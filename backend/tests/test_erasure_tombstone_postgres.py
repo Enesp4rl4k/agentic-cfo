@@ -497,7 +497,8 @@ async def test_the_raw_inserts_of_the_usage_meter_conflicts_and_temporal_events_
             async with maker() as db:
                 await TemporalIntelligenceEngine(db=db)._persist_to_db(AnalysisEvent(
                     event_id=uuid.uuid4().hex, org_id=org, agent="cfo", period="2026-11", period_type="monthly",
-                    metrics={"cash": 1}, narrative="özet", confidence=0.9, data_source="manual"))
+                    metrics={"cash": 1}, narrative="özet", confidence=0.9, data_source="manual",
+                    recorded_at=1_795_000_000.0))  # the column is a Unix timestamp (a datetime is refused by the driver)
         async with maker() as db:
             for table in ("usage_events", "agent_conflicts", "temporal_analysis_events"):
                 rows = dict((await db.execute(text(
