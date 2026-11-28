@@ -250,7 +250,8 @@ async def resolve_settlement(
     role = await acting_role(db, user)
     won = await db.execute(
         update(OpenItemMatch)
-        .where(OpenItemMatch.id.in_([m[0] for m in members]), OpenItemMatch.status == PROPOSED)
+        .where(OpenItemMatch.id.in_([m[0] for m in members]), OpenItemMatch.org_id == org_id,
+               OpenItemMatch.status == PROPOSED)
         .values(status=CONFIRMED if body.action == "confirm" else REJECTED, decided_by=str(user.id))
         .execution_options(synchronize_session=False)
     )
@@ -339,7 +340,8 @@ async def resolve_possible_duplicate(
     org_id = str(row.org_id)   # the commit below expires the row
     won = await db.execute(
         update(CanonicalTransaction)
-        .where(CanonicalTransaction.id == row_id, CanonicalTransaction.ledger_status == POSSIBLE_DUPLICATE)
+        .where(CanonicalTransaction.id == row_id, CanonicalTransaction.org_id == org_id,
+               CanonicalTransaction.ledger_status == POSSIBLE_DUPLICATE)
         .values(ledger_status=ACTIVE if body.action == "keep" else EXCLUDED)
         .execution_options(synchronize_session=False)
     )

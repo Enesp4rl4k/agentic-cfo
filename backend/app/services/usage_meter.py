@@ -92,8 +92,17 @@ async def record_usage_event(
     try:
         from sqlalchemy import text
 
+        from app.services.privacy.tombstone import refuse_if_erased
+
         # Try to use usage_events table (may not exist in old migrations)
         async with _guard(db):
+            # A raw INSERT is invisible to the session guard (privacy.write_guard): the same lock and tombstone, by
+            # hand, inside the savepoint so that any failure of it stays as soft as the INSERT's (an erased
+            # company's event is simply not recorded). PostgreSQL only: SQLite has no advisory lock to take, and a
+            # read before the INSERT there turns two concurrent writers into "database is locked" (a lost event; the
+            # strict xfail race test in tests/test_usage_meter.py would pass for that wrong reason).
+            if db.get_bind().dialect.name == "postgresql":
+                await refuse_if_erased(db, org_id)
             await db.execute(
                 text(
                     "INSERT INTO usage_events (id, org_id, resource, quantity, recorded_at) "

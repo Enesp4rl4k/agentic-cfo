@@ -606,7 +606,9 @@ async def accept_invite(
         # `accepted` goes on; the other changes nothing and is refused. Done after the caller has proved
         # who they are (a wrong password must not burn the token) and before anything else is written.
         claimed = await db.execute(
-            update(OrgInvite).where(OrgInvite.id == invite.id, OrgInvite.accepted.is_(False)).values(accepted=True)
+            update(OrgInvite)
+            .where(OrgInvite.id == invite.id, OrgInvite.org_id == invite.org_id, OrgInvite.accepted.is_(False))
+            .values(accepted=True)
         )
         if claimed.rowcount != 1:
             await db.rollback()

@@ -4,12 +4,18 @@
   UPDATE and an ORM add for an erased organisation are refused there, table by table: a new org-scoped table is
   covered or fails here by name;
 * a DELETE is never refused; the erasure's own writes (exempt) are not;
+* a raw SQL write (`text(...)`, `exec_driver_sql`, `execute("...")`, any SQL string) into an organisation-scoped table
+  is invisible to the session hooks, so each one in app/ checks the tombstone by hand first (`refuse_if_erased`) or is
+  listed in `RAW_WRITE_EXEMPT` with the reason: a new raw write cannot be added silently;
+* a rolled-back SAVEPOINT empties the guard's per-transaction cache (Postgres releases the lock taken inside it);
 * every Redis write call in app/ checks the tombstone first (`redis_write_allowed` / `org_erased_now`) or is listed in
   `REDIS_EXEMPT` with the reason: a new Redis write of company data without the check fails here by file and function.
 """
 from __future__ import annotations
 
 import ast
+import re
+import types
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -193,3 +199,181 @@ async def test_a_redis_write_naming_an_erased_organisation_is_refused(maker, mon
     assert await tombstone.redis_write_allowed(erased.upper()) is False
     assert await tombstone.redis_write_allowed(f"analytics:{live}:monthly") is True
     assert await tombstone.redis_write_allowed("scheduler:lock:x", None) is True
+
+# ── raw SQL writes (review of #164, follow-up 1) ─────────────────────────────────────────────────────────────
+
+# file:scope -> why a raw write into company data needs no tombstone check there. Scope is the enclosing function
+# (`Class.method` inside a class), or the class for a class-level constant.
+RAW_WRITE_EXEMPT = {
+    "services/agent_memory.py:_SQLiteBackend": "the development-only SQLite file store (`use_sqlite`), a database of its "
+                                               "own that holds no live company: no advisory lock exists there, and "
+                                               "production uses the Postgres backend, whose write takes the lock and "
+                                               "carries the tombstone in its own INSERT",
+}
+RAW_GUARD_CALL = "refuse_if_erased"
+RAW_GUARD_LOCK = "pg_advisory_xact_lock_shared"
+_RAW_WRITE = re.compile(
+    r"\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+[\"`]?(\w+)"
+    r"|\b(?:REPLACE|MERGE)\s+INTO\s+[\"`]?(\w+)"
+    r"|\bUPSERT\s+(?:INTO\s+)?[\"`]?(\w+)"
+    r"|\bUPDATE\s+[\"`]?(\w+)[\"`]?\s+SET\b",
+    re.IGNORECASE,
+)
+
+
+def _raw_write_sites(source: str, tables: set[str]) -> list[tuple[str, int, str, bool]]:
+    """(enclosing scope, line, table, guarded) for every SQL string that writes into an organisation-scoped table
+    (one of `tables`, or any statement naming `org_id`, which also catches a table that exists only as a migration).
+    Guarded: a `refuse_if_erased(...)` call or the shared advisory lock comes earlier in the same function. The scan
+    reads string constants, so it covers `text(...)`, `exec_driver_sql(...)`, `execute("...")` and driver calls alike."""
+    tree = ast.parse(source)
+    sites: list[tuple[str, int, str, bool]] = []
+    docstrings = {
+        id(n.body[0].value) for n in ast.walk(tree)
+        if isinstance(n, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef)
+        and n.body and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)
+    }
+
+    def visit(node: ast.AST, scope: list[str], fn: ast.AST | None) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+                visit(child, [*scope, child.name], child if fn is None else fn)
+                continue
+            if isinstance(child, ast.ClassDef):
+                visit(child, [*scope, child.name], fn)
+                continue
+            if isinstance(child, ast.Constant) and isinstance(child.value, str) and id(child) not in docstrings:
+                m = _RAW_WRITE.search(child.value)
+                if m:
+                    table = next(g for g in m.groups() if g).lower()
+                    if table in tables or re.search(r"\borg_id\b", child.value):
+                        guard_lines = _guard_lines(fn) if fn is not None else []
+                        sites.append((".".join(scope), child.lineno, table, any(g < child.lineno for g in guard_lines)))
+            visit(child, scope, fn)
+
+    visit(tree, [], None)
+    return sites
+
+
+def _guard_lines(fn: ast.AST) -> list[int]:
+    out = []
+    for n in ast.walk(fn):
+        call = isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", "")) == RAW_GUARD_CALL
+        lock = isinstance(n, ast.Constant) and isinstance(n.value, str) and RAW_GUARD_LOCK in n.value
+        if call or lock:
+            out.append(n.lineno)
+    return out
+
+
+def _all_raw_write_sites() -> list[tuple[str, str, int, str, bool]]:
+    tables = set(SCOPE)
+    out = []
+    for path in sorted(APP.rglob("*.py")):
+        rel = path.relative_to(APP).as_posix()
+        for scope, line, table, guarded in _raw_write_sites(path.read_text(encoding="utf-8"), tables):
+            out.append((rel, scope, line, table, guarded))
+    return out
+
+
+def test_every_raw_sql_write_into_company_data_checks_the_tombstone_first_or_is_exempt_with_a_reason() -> None:
+    sites = _all_raw_write_sites()
+    assert len(sites) >= 4, "the scan found too few raw writes: the pattern no longer matches the code"
+    unguarded = sorted({f"{f}:{scope}" for f, scope, _line, _t, guarded in sites if not guarded} - RAW_WRITE_EXEMPT.keys())
+    assert not unguarded, (
+        f"raw SQL writes into organisation data without the erasure check: {unguarded}. Call "
+        "privacy.tombstone.refuse_if_erased(db, org_id) before the statement (it takes the shared lock and reads the "
+        "tombstone, as the session guard does for ORM and Core writes), or add the site to RAW_WRITE_EXEMPT with the "
+        "reason it needs none."
+    )
+    stale = sorted(RAW_WRITE_EXEMPT.keys() - {f"{f}:{scope}" for f, scope, _l, _t, _g in sites})
+    assert not stale, f"RAW_WRITE_EXEMPT names sites that no longer write raw SQL: {stale}"
+    assert all(RAW_WRITE_EXEMPT.values())
+
+
+def test_the_raw_write_scan_flags_an_unguarded_write_and_accepts_a_guarded_one() -> None:
+    bad = (
+        "async def f(db, org):\n"
+        "    await db.execute(text('INSERT INTO in_app_notifications (id, org_id) VALUES (1, :o)'), {'o': org})\n"
+    )
+    migration_only = "def g(db):\n    db.execute('UPDATE some_new_table SET x = 1 WHERE org_id = 2')\n"
+    good = (
+        "async def f(db, org):\n"
+        "    await refuse_if_erased(db, org)\n"
+        "    await db.execute(text('INSERT INTO in_app_notifications (id, org_id) VALUES (1, :o)'), {'o': org})\n"
+    )
+    late = (
+        "async def f(db, org):\n"
+        "    await db.execute(text('UPDATE in_app_notifications SET is_read = 1'))\n"
+        "    await refuse_if_erased(db, org)\n"
+    )
+    docstring = 'def h():\n    """INSERT INTO in_app_notifications is what this does."""\n'
+    tables = set(SCOPE)
+    assert [g for *_, g in _raw_write_sites(bad, tables)] == [False]
+    assert [g for *_, g in _raw_write_sites(migration_only, tables)] == [False]
+    assert [g for *_, g in _raw_write_sites(good, tables)] == [True]
+    assert [g for *_, g in _raw_write_sites(late, tables)] == [False]  # a guard AFTER the write is no guard
+    assert _raw_write_sites(docstring, tables) == []
+    assert _raw_write_sites("x = 'SELECT 1 FROM in_app_notifications'", tables) == []
+
+
+async def test_the_raw_inserts_of_conflicts_and_temporal_events_are_refused_for_an_erased_organisation(maker) -> None:
+    from sqlalchemy import text
+
+    from app.services.negotiation.consensus_engine import ConsensusEngine
+    from app.services.temporal_intelligence import AnalysisEvent, TemporalIntelligenceEngine
+
+    claim = types.SimpleNamespace(value=1.0, label="Nakit 100.000 TL")
+    conflict = types.SimpleNamespace(agent_a="cfo", agent_b="risk", claim_a=claim, claim_b=claim)
+    result = types.SimpleNamespace(agreement_score=0.5, winning_agent="cfo", narrative="karar")
+
+    def event_of(org: str) -> Any:
+        return AnalysisEvent(event_id=uuid.uuid4().hex, org_id=org, agent="cfo", period="2026-11", period_type="monthly",
+                             metrics={"cash": 1}, narrative="özet", confidence=0.9, data_source="manual")
+
+    async with maker() as db:
+        # the table exists only as a migration (008), not as a model: the same columns, by hand
+        await db.execute(text(
+            "CREATE TABLE temporal_analysis_events (event_id VARCHAR(64) PRIMARY KEY, org_id VARCHAR(36) NOT NULL, "
+            "agent VARCHAR(30), period VARCHAR(20), period_type VARCHAR(20), metrics TEXT, narrative TEXT, "
+            "confidence FLOAT, data_source VARCHAR(30), recorded_at DATETIME, schema_version INTEGER)"))
+        await db.commit()
+        erased = await _erased_company(db)
+        live = str(uuid.uuid4())
+        for org in (erased, live):
+            await ConsensusEngine()._persist_conflicts(org, "cash", {}, [conflict], result, db)
+            await TemporalIntelligenceEngine(db=db)._persist_to_db(event_of(org))
+            await db.rollback()
+        for table in ("agent_conflicts", "temporal_analysis_events"):
+            rows = dict((await db.execute(text(f"SELECT org_id, count(*) FROM {table} GROUP BY org_id"))).all())
+            assert rows.get(erased, 0) == 0, f"{table}: a raw INSERT for an erased organisation went through"
+            assert rows.get(live) == 1, f"{table}: the live organisation's row was not written"
+
+
+# ── the per-transaction cache and SAVEPOINTs (review of #164, follow-up 2) ──────────────────────────────────
+
+
+async def test_a_rolled_back_savepoint_empties_the_checked_cache_and_a_released_one_keeps_it(maker) -> None:
+    """On PostgreSQL the shared lock taken inside a savepoint is released when the savepoint is rolled back, so the
+    cache that says "locked" cannot outlive that rollback. (The lock itself: tests/test_erasure_tombstone_postgres.py.)"""
+    org = str(uuid.uuid4())
+
+    def mark(session: Any) -> None:
+        session.info["tombstone_checked"] = {org}
+        session.info["tombstone_parents"] = {("analysis_jobs", "x"): org}
+
+    async with maker() as db:
+        mark(db)
+        sp = await db.begin_nested()
+        await sp.commit()  # RELEASE SAVEPOINT: what was locked inside stays locked
+        assert db.info.get("tombstone_checked") == {org}
+        sp = await db.begin_nested()
+        await sp.rollback()
+        assert "tombstone_checked" not in db.info and "tombstone_parents" not in db.info
+        mark(db)
+        with pytest.raises(RuntimeError):
+            async with db.begin_nested():  # the usage meter's form: an error inside rolls the savepoint back
+                raise RuntimeError("boom")
+        assert "tombstone_checked" not in db.info
+        mark(db)
+        await db.rollback()
+        assert "tombstone_checked" not in db.info
