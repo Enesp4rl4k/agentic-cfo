@@ -41,6 +41,7 @@ async def test_reads_behind_the_lists_run_on_postgres(pg_db):
     await _exercise(pg_db)
 
 
+@pytest.mark.skipif(_ON_POSTGRES, reason="the schema has JSONB columns; the Postgres test above covers this run")
 async def test_reads_behind_the_lists_run_on_sqlite():
     from tests.db_helpers import gecici_veritabani
 

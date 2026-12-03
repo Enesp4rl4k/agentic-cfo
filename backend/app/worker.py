@@ -165,9 +165,14 @@ async def run_ceo_analysis(
         )
 
         # The erasure tombstone: a company whose erasure was claimed while this ran gets no stored result.
-        from app.services.privacy.tombstone import org_erased_now
+        from app.services.privacy.tombstone import TombstoneUnreadableError, org_erased_now
 
-        if await org_erased_now(job_org):
+        try:
+            erased = await org_erased_now(job_org)
+        except TombstoneUnreadableError:  # unknown is not "not erased": nothing is stored (fail closed)
+            logger.error("ARQ worker: CEO job=%s stopped: the erasure state is unreadable; nothing stored", job_id)
+            return {"ok": False, "job_id": job_id, "erasure_state_unreadable": True}
+        if erased:
             logger.warning("ARQ worker: CEO job=%s stopped: its organisation is being erased; nothing stored", job_id)
             return {"ok": False, "job_id": job_id, "erased": True}
 
