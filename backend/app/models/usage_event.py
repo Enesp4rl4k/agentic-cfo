@@ -7,12 +7,16 @@ no schema change, the Alembic drift check stays as it was. `usage_meter` still w
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import Boolean, DateTime, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)  # the application clock (app/core/clock.py), next to the database's own server default
 
 
 class UsageEvent(Base):
@@ -25,7 +29,7 @@ class UsageEvent(Base):
     org_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     resource: Mapped[str] = mapped_column(String(50), nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
-    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False,
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow,
                                                   server_default=text("CURRENT_TIMESTAMP"))
 
 
@@ -42,7 +46,7 @@ class BillingSubscription(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="active")
     current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False,
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow,
                                                  server_default=text("CURRENT_TIMESTAMP"))
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False,
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow,
                                                  server_default=text("CURRENT_TIMESTAMP"))
