@@ -903,7 +903,7 @@ def get_scheduler() -> AsyncIOScheduler:
         # RAG maintenance: her 2 saatte bir eksik chunk indexlerini tamamla.
         _add(sched, _rag_backfill_maintenance, "rag_backfill_maintenance", CronTrigger(minute=5, hour="*/2"),
              grace=GRACE_DAILY)
-        # P4: hourly — `schedule` trigger rules, evaluated once per UTC day
+        # P4: hourly — `schedule` trigger rules, evaluated once per business (Istanbul) day
         # (the date is the idempotency key, so a missed midnight still runs).
         _add(sched, _trigger_schedule_tick, "trigger_schedule_tick", CronTrigger(minute=10), grace=GRACE_HOURLY,
              ttl=3000)

@@ -78,7 +78,14 @@ def business_tz() -> _dt.tzinfo:
 
     An unknown name raises ValueError (a typo must not silently become UTC). Only the default may fall back to a
     fixed UTC+03:00 when the tz database is absent (slim images; Türkiye has been on +03 all year since 2016)."""
-    name = (os.environ.get(BUSINESS_TZ_ENV) or "").strip() or DEFAULT_BUSINESS_TZ
+    return resolve_business_tz(os.environ)
+
+
+def resolve_business_tz(environ: Any = None) -> _dt.tzinfo:
+    """`business_tz()` over an explicit environment (preflight validates the process's own). Raises ValueError for an
+    unknown name: a configuration error is never a default, and no caller may turn it into "0" or "UTC"."""
+    env = os.environ if environ is None else environ
+    name = (env.get(BUSINESS_TZ_ENV) or "").strip() or DEFAULT_BUSINESS_TZ
     try:
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError, OSError):

@@ -164,11 +164,12 @@ async def get_monthly_usage(
     """Return how many times resource was used this calendar month."""
     if db is None:
         return 0
+    # The quota month is the business (Europe/Istanbul) month: its first instant, as an aware-UTC value. Resolved
+    # OUTSIDE the try: a mistyped BUSINESS_TIMEZONE is a configuration error and must never read as "0 used"
+    # (a company at its limit would upload without bound). Preflight refuses it at start as well.
+    month_start = business_month_start_utc()
     try:
         from sqlalchemy import text
-
-        # The quota month is the business (Europe/Istanbul) month: its first instant, as an aware-UTC value.
-        month_start = business_month_start_utc()
 
         async with _guard(db):
             result = await db.execute(

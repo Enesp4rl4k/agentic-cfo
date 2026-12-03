@@ -107,8 +107,14 @@ def vkn_ok(d: str) -> bool:
 _GAP = r"""(?:['"’]?\s*(?:[:=#\-–]|no\b|nr\b|numaras[ıi]\b|numara\b)?\s*['"’]?\s*(?:[:=#\-–]\s*){0,3}['"’]?\s*)"""
 
 
-def _label(words: str) -> re.Pattern[str]:
-    return re.compile(r"(?<![\w])(?:" + words + r")" + _GAP + r"$", re.IGNORECASE)
+# ...and, for the identity labels, ONE table / CSV cell boundary (`|` or `;`, then an optional sign): "Kimlik | -10000000146 |",
+# "Vergi No; 7291045386;". The label is then in the PREVIOUS cell. Not for the account and plate labels: "Hesap" and
+# "Araç" are everyday row labels whose next cell is often an amount, and an integer there must stay an amount.
+_CELL_GAP = r"(?:[|;]\s*(?:[:=#\-–]\s*){0,3})?"
+
+
+def _label(words: str, cells: bool = True) -> re.Pattern[str]:
+    return re.compile(r"(?<![\w])(?:" + words + r")" + _GAP + (_CELL_GAP if cells else "") + r"$", re.IGNORECASE)
 
 
 _IBAN_LABEL = _label(r"iban")
@@ -117,8 +123,8 @@ _TCKN_LABEL = _label(r"tckn|tc|t\.\s?c\.?|tc\s*kimlik|t\.\s?c\.\s*kimlik|kimlik|
                      r"vatanda[sş]l[ıi]k|identity|national_?id")
 _VKN_LABEL = _label(r"vkn|vergi\s*(?:kimlik)?|vergi_?(?:kimlik_?)?no|tax_?(?:id|no|number)|v\.\s?d\.?")
 _PHONE_LABEL = _label(r"tel|tel\.|telefon|gsm|cep|cep\s*tel|mobil|mobile|phone|phone_?number|whatsapp|faks|fax")
-_ACCOUNT_LABEL = _label(r"hesap|hes\.|account|account_?(?:no|number)|hesap_?no")
-_PLATE_LABEL = _label(r"plaka|plakal[ıi]|ara[cç]|plate|ruhsat")
+_ACCOUNT_LABEL = _label(r"hesap|hes\.|account|account_?(?:no|number)|hesap_?no", cells=False)
+_PLATE_LABEL = _label(r"plaka|plakal[ıi]|ara[cç]|plate|ruhsat", cells=False)
 
 
 _DIGIT_LABELS = (
@@ -133,7 +139,9 @@ def _labelled(rx: re.Pattern[str], text: str, start: int) -> bool:
 # ── candidate shapes ─────────────────────────────────────────────────────────
 
 _SEP = r"(?:[ \t\- ]|\r?\n){0,2}"
-_IBAN_CAND = re.compile(r"(?<![\w])[A-Za-z]{2}\d{2}(?:" + _SEP + r"[A-Za-z0-9]){11,30}")
+_IBAN_BODY = r"[A-Za-z]{2}\d{2}(?:" + _SEP + r"[A-Za-z0-9]){11,30}"
+_IBAN_CAND = re.compile(r"(?<![\w])" + _IBAN_BODY)
+_IBAN_GLUED = re.compile(_IBAN_BODY)  # right after a valid IBAN: no word boundary there ("TR33...TR12...")
 _DIGITS_CAND = re.compile(r"(?<![\w.,])\d(?:" + _SEP + r"\d){5,25}(?![\w]|[.,]\d)")
 _EMAIL = re.compile(r"(?<![\w.+\-])[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)*\.[^\W\d_]{2,}(?![\w\-])")
 _PHONE_SHAPE = re.compile(
@@ -155,9 +163,13 @@ def _compact(raw: str) -> str:
 def _iban_spans(text: str, protected: list) -> list[Span]:
     out: list[Span] = []
     pos = 0
+    glued = False
     # A candidate may run on into the next word ("<IBAN> IBAN TR33..."): take the valid IBAN at its start and search
-    # again right after it, so a second IBAN swallowed by the first candidate is still found.
-    while (m := _IBAN_CAND.search(text, pos)) is not None:
+    # again right after it, so a second IBAN swallowed by the first candidate is still found. A second IBAN written
+    # right behind the first with no separator at all ("TR33...TR12...") has no word boundary before it: it is
+    # looked for exactly at the end of the first.
+    while (m := (_IBAN_GLUED.match(text, pos) if glued else None) or _IBAN_CAND.search(text, pos)) is not None:
+        glued = False
         pos = m.start() + 1
         positions = [i for i in range(m.start(), m.end()) if not (text[i].isspace() or text[i] in "- ")]
         chars = "".join(text[i] for i in positions).upper()
@@ -165,6 +177,7 @@ def _iban_spans(text: str, protected: list) -> list[Span]:
         if length and len(chars) >= length and iban_ok(chars[:length]):
             out.append(Span(positions[0], positions[length - 1] + 1, IBAN, chars[:length]))
             pos = positions[length - 1] + 1
+            glued = True
     for m in _DIGITS_CAND.finditer(text):  # digits only: the label IBAN is the evidence
         digits = _compact(m.group(0))
         if not _labelled(_IBAN_LABEL, text, m.start()) or overlaps(protected, m.start(), m.end(), labelled=True):

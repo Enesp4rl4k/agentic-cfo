@@ -30,7 +30,6 @@ remove_index agent_conflicts.ix_agent_conflicts_org_topic (org_id, topic) unique
 remove_index alert_history.ix_alert_history_org_severity (org_id, severity) unique=False
 remove_index alert_history.ix_alert_history_unacked (org_id, acknowledged) unique=False
 remove_index anomalies.ix_anomalies_severity (severity) unique=False
-remove_index billing_subscriptions.ix_billing_subscriptions_org_id (org_id) unique=True
 remove_index data_sources.ix_data_sources_domain (domain) unique=False
 remove_index erp_integrations.ix_erp_integrations_provider (provider) unique=False
 remove_index erp_integrations.ix_erp_integrations_status (status) unique=False
@@ -41,11 +40,3 @@ remove_index rag_chunks.ix_rag_chunks_embedding_ivfflat (embedding) unique=False
 remove_index rag_chunks.ix_rag_chunks_source_type_created_at (source_type, created_at) unique=False
 remove_index smmm_musteri_kayit.ix_smmm_musteri_muhasebeci (muhasebeci_id) unique=False
 remove_index sync_schedules.ix_sync_schedules_org_enabled (org_id, enabled) unique=False
-remove_index temporal_analysis_events.ix_tae_org_agent (org_id, agent) unique=False
-remove_index temporal_analysis_events.ix_tae_org_recorded_at (org_id, recorded_at) unique=False
-remove_index temporal_analysis_events.ix_tae_period (org_id, agent, period) unique=False
-remove_index usage_events.ix_usage_events_org_id (org_id) unique=False
-remove_index usage_events.ix_usage_events_org_resource_month (org_id, resource, recorded_at) unique=False
-remove_table billing_subscriptions
-remove_table temporal_analysis_events
-remove_table usage_events

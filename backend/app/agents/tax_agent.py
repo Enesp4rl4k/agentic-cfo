@@ -17,7 +17,6 @@ done_when: state['tax'] contains vat_payable, withholding_tax,
 from __future__ import annotations
 
 import logging
-from datetime import datetime
 from typing import Any
 
 from app.agents.narrative_guard import labels_skipped_ai_step
@@ -174,7 +173,8 @@ def _build_payment_calendar(
     try:
         year, month = int(reference_month[:4]), int(reference_month[5:7])
     except (ValueError, IndexError):
-        year, month = datetime.now().year, datetime.now().month
+        today = business_today()  # never the machine's local clock
+        year, month = today.year, today.month
 
     # Bir sonraki ay
     if month == 12:

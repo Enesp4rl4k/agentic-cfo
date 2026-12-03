@@ -93,3 +93,30 @@ async def test_two_parallel_uploads_for_the_last_slot_do_not_both_get_it(org):
 
     await asyncio.gather(request(), request())
     assert await used(org) <= 3
+
+
+async def test_orm_stamped_and_raw_rows_meet_the_istanbul_month_start_the_same_way(org):
+    """timestamptz on Postgres: rows from the ORM model and from the raw INSERT, at the first instant of the business
+    month (Dec 1 00:00 TRT = Nov 30 21:00 UTC), count from the instant itself and not a microsecond before."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.core import clock
+    from app.models.usage_event import UsageEvent
+
+    with clock.pinned(datetime(2026, 11, 30, 21, 30, tzinfo=UTC), tick=False):
+        start = clock.business_month_start_utc()
+        assert start == datetime(2026, 11, 30, 21, 0, tzinfo=UTC)
+        async with session() as s:
+            for at in (start - timedelta(microseconds=1), start):
+                s.add(UsageEvent(id=uuid.uuid4().hex, org_id=org, resource="upload", quantity=1, recorded_at=at))
+            s.add(UsageEvent(id=uuid.uuid4().hex, org_id=org, resource="upload", quantity=1))
+            await s.commit()
+            for at in (start, start - timedelta(seconds=1)):
+                await s.execute(
+                    text("INSERT INTO usage_events (id, org_id, resource, quantity, recorded_at) "
+                         "VALUES (:i, :o, 'upload', 1, :t)"),
+                    {"i": uuid.uuid4().hex, "o": org, "t": at},
+                )
+            await s.commit()
+            await record_usage_event(org, "upload", db=s)
+        assert await used(org) == 4  # ORM@start, ORM default stamp, raw@start, record_usage_event

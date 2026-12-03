@@ -390,6 +390,20 @@ def _clock_findings(settings: Settings, env: Mapping[str, str]) -> list[Finding]
     return []
 
 
+def _timezone_findings(settings: Settings, env: Mapping[str, str]) -> list[Finding]:
+    """BUSINESS_TIMEZONE (app/core/clock.py) decides the quota month and every business date. A name the tz database
+    does not know used to surface only at first use, inside a quota check; it is refused at start instead."""
+    from app.core.clock import BUSINESS_TZ_ENV, resolve_business_tz
+
+    try:
+        resolve_business_tz(env)
+    except ValueError:
+        return [_fatal("invalid_business_timezone", (
+            f"{BUSINESS_TZ_ENV}={(env.get(BUSINESS_TZ_ENV) or '').strip()!r} is not an IANA time zone known to this image: "
+            "the quota month and every business date would fail. Use a name like Europe/Istanbul or unset it."))]
+    return []
+
+
 def check_settings(settings: Settings, environ: Mapping[str, str] | None = None, process: str | None = None) -> list[Finding]:
     """Every finding for these settings. Pure: logs nothing, raises nothing."""
     env = os.environ if environ is None else environ
@@ -403,6 +417,7 @@ def check_settings(settings: Settings, environ: Mapping[str, str] | None = None,
         *_llm_egress_findings(settings, env),
         *_parser_memory_findings(settings, process),
         *_clock_findings(settings, env),
+        *_timezone_findings(settings, env),
         *_retention_findings(settings, env),
     ]
     if settings.use_sqlite and app_env(env) in _PRODUCTION_ENVS:

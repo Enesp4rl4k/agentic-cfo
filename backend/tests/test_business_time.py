@@ -80,13 +80,17 @@ def test_storage_clock_stays_utc():
 _UTC_DATE_ALLOWED = {
     ("services/notification_service.py", "strftime('%Y%m%d')"): "outbox dedupe key, never shown",
     ("services/ledger_period.py", "strftime('%Y-%m')"): "already on the Istanbul calendar (`istanbul()`): the ledger's legal month",
-    ("services/temporal_intelligence.py", "strftime('%Y-%m')"): "follow-up: another agent owns this file; still the UTC month",
+
 }
 
 
 def _is_now_call(node: ast.AST) -> bool:
     """`datetime.now(...)`, `.utcnow()` or `.today()`: the wall instant, UTC or the machine's zone."""
     return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in {"now", "utcnow", "today"}
+
+
+def _has_now_call(node: ast.AST) -> bool:
+    return any(_is_now_call(n) for n in ast.walk(node))
 
 
 def _utc_date_derivations() -> set[tuple[str, str]]:
@@ -96,14 +100,32 @@ def _utc_date_derivations() -> set[tuple[str, str]]:
         if rel == "core/clock.py":
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and _is_now_call(node.func.value)):
-                continue
-            if node.func.attr == "date":
-                found.add((rel, "date()"))
-            elif node.func.attr == "strftime" and node.args and isinstance(node.args[0], ast.Constant):
-                fmt = str(node.args[0].value)
-                if "%Y" in fmt and "%H" not in fmt:  # a date or month ("... UTC" stamps state their zone)
-                    found.add((rel, f"strftime({fmt!r})"))
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                # a bare `date.today()` is the machine's calendar, never the business one
+                if node.func.attr == "today" and isinstance(node.func.value, ast.Name) and node.func.value.id == "date":
+                    found.add((rel, "date.today()"))
+                if _is_now_call(node.func.value):
+                    if node.func.attr == "date":
+                        found.add((rel, "date()"))
+                    elif node.func.attr == "strftime" and node.args and isinstance(node.args[0], ast.Constant):
+                        fmt = str(node.args[0].value)
+                        if "%Y" in fmt and "%H" not in fmt:  # a date or month ("... UTC" stamps state their zone)
+                            found.add((rel, f"strftime({fmt!r})"))
+            # `now().year` / `.month` / `.day`: a calendar field of the UTC (or machine-local) instant
+            if isinstance(node, ast.Attribute) and node.attr in {"year", "month", "day"} and _has_now_call(node.value):
+                found.add((rel, f"now().{node.attr}"))
+            # `now().isoformat()[:10]` / `[:7]`: a date or month cut out of an instant's text
+            if (
+                isinstance(node, ast.Subscript)
+                and isinstance(node.slice, ast.Slice)
+                and isinstance(node.slice.upper, ast.Constant)
+                and node.slice.upper.value in (7, 10)
+                and isinstance(node.value, ast.Call)
+                and isinstance(node.value.func, ast.Attribute)
+                and node.value.func.attr == "isoformat"
+                and _has_now_call(node.value.func.value)
+            ):
+                found.add((rel, f"isoformat()[:{node.slice.upper.value}]"))
     return found
 
 

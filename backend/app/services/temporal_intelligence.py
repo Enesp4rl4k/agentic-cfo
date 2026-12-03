@@ -38,11 +38,27 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from app.core import clock
+
 logger = logging.getLogger(__name__)
+
+# Failed writes of the durable log since the process started, by exception type (never a message: it can hold the
+# narrative). The repo's counter pattern: a module Counter and a getter (`llm_egress/refusals.py`).
+_PERSIST_FAILURES: Counter[str] = Counter()
+
+
+def persist_failures() -> dict[str, int]:
+    """How many durable writes failed since start, by exception type; empty when none did."""
+    return dict(_PERSIST_FAILURES)
+
+
+def reset_persist_failures() -> None:
+    _PERSIST_FAILURES.clear()
 
 
 # ── Immutable Event Record (append-only) ──────────────────────────────────────
@@ -64,14 +80,19 @@ class AnalysisEvent:
     narrative:  str       # LLM ozet
     confidence: float     # 0.0-1.0
     data_source: str      # "parasut" | "logo_tiger" | "manual" | "benchmark"
-    recorded_at: datetime | float = field(default_factory=lambda: datetime.now(UTC))  # datetime or Unix timestamp
+    # Unix timestamp (seconds), always: the column is FLOAT and every reader sorts and compares it as a number
+    # (`ORDER BY recorded_at`, the Redis sorted-set score, the health timeline). It was a datetime: asyncpg refused
+    # the INSERT and the Redis score. The clock seam gives the instant, so a pinned test clock is honoured.
+    recorded_at: float = field(default_factory=lambda: clock.now().timestamp())
     schema_version: int = 1   # gelecek migrasyon icin
 
+    def __post_init__(self) -> None:
+        if isinstance(self.recorded_at, datetime):  # a caller that still passes an instant
+            self.recorded_at = (self.recorded_at if self.recorded_at.tzinfo else self.recorded_at.replace(tzinfo=UTC)).timestamp()
+        self.recorded_at = float(self.recorded_at)
+
     def to_dict(self) -> dict[str, Any]:
-        d = asdict(self)
-        if isinstance(self.recorded_at, datetime):
-            d["recorded_at"] = self.recorded_at.isoformat()
-        return d
+        return asdict(self)
 
     @classmethod
     def create(
@@ -95,7 +116,7 @@ class AnalysisEvent:
             narrative    = narrative,
             confidence   = confidence,
             data_source  = data_source,
-            recorded_at  = datetime.now(UTC),
+            recorded_at  = clock.now().timestamp(),
         )
 
 
@@ -201,7 +222,7 @@ class TemporalIntelligenceEngine:
         DDIA: append-only log. Onceki kayit degistirilmez.
         """
         if not period:
-            period = datetime.now(UTC).strftime("%Y-%m")
+            period = clock.business_month()  # the company's month (Europe/Istanbul), not the UTC one
 
         event = AnalysisEvent.create(
             org_id     = org_id,
@@ -269,13 +290,20 @@ class TemporalIntelligenceEngine:
                     "narrative":      event.narrative,
                     "confidence":     event.confidence,
                     "data_source":    event.data_source,
-                    "recorded_at":    event.recorded_at,
+                    "recorded_at":    float(event.recorded_at),
                     "schema_version": event.schema_version,
                 }
             )
             await self.db.commit()
         except Exception as exc:
-            logger.warning("DB persist hatasi (non-fatal): %s", exc)
+            # Visible, and never silent again: the type only (a message can carry the narrative), and a counter.
+            kind = type(exc).__name__
+            _PERSIST_FAILURES[kind] += 1
+            logger.warning("temporal_analysis_events write failed (non-fatal): %s", kind)
+            try:
+                await self.db.rollback()  # on PostgreSQL a failed statement aborts the transaction for the next user
+            except Exception:  # pragma: no cover - nothing more to do for a dead connection
+                logger.debug("rollback after a failed temporal write also failed")
 
     async def _cache_in_redis(self, event: AnalysisEvent) -> None:
         """Redis sorted set'e kaydet (timestamp score ile)."""
@@ -288,7 +316,7 @@ class TemporalIntelligenceEngine:
             data = json.dumps(event.to_dict())
             await self.redis.zadd(key, {data: event.recorded_at})
             # 6 aylik veri tut (en eski 180 gunu at)
-            cutoff = datetime.now(UTC).timestamp() - 180 * 86400
+            cutoff = clock.now().timestamp() - 180 * 86400
             await self.redis.zremrangebyscore(key, "-inf", cutoff)
             await self.redis.expire(key, 7 * 86400)  # 7 gun TTL
         except Exception as exc:

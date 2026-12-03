@@ -17,8 +17,7 @@ document. That is the one fact a reviewer can establish and the machine cannot.
 """
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta, timezone, tzinfo
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from datetime import UTC, datetime, tzinfo
 
 # Formats a Turkish statement, ERP export or ISO source realistically carries.
 _FORMATS = (
@@ -32,10 +31,11 @@ _FORMATS = (
 
 def istanbul() -> tzinfo:
     """The company's calendar: Europe/Istanbul (fixed UTC+3 where the tz database is missing)."""
-    try:
-        return ZoneInfo("Europe/Istanbul")
-    except ZoneInfoNotFoundError:   # slim images carry no tz database; Turkey has been UTC+3 since 2016
-        return timezone(timedelta(hours=3))
+    from app.core.clock import (
+        business_tz,  # the one source of the business zone (BUSINESS_TIMEZONE)
+    )
+
+    return business_tz()
 
 
 def _calendar_day(value: datetime) -> datetime:
