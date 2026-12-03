@@ -297,7 +297,7 @@ async def temporal_auto_record(
             return {"ok": False, "reason": f"{req.agent} icin metrik bulunamadi"}
 
         engine = get_temporal_engine(db=db)
-        event  = await engine.record_analysis(
+        event  = await engine.record_analysis_async(
             org_id      = org_id,
             agent       = req.agent,
             period      = req.period,

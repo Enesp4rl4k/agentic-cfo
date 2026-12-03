@@ -331,12 +331,6 @@ async def test_the_raw_inserts_of_conflicts_and_temporal_events_are_refused_for_
                              metrics={"cash": 1}, narrative="özet", confidence=0.9, data_source="manual")
 
     async with maker() as db:
-        # the table exists only as a migration (008), not as a model: the same columns, by hand
-        await db.execute(text(
-            "CREATE TABLE temporal_analysis_events (event_id VARCHAR(64) PRIMARY KEY, org_id VARCHAR(36) NOT NULL, "
-            "agent VARCHAR(30), period VARCHAR(20), period_type VARCHAR(20), metrics TEXT, narrative TEXT, "
-            "confidence FLOAT, data_source VARCHAR(30), recorded_at DATETIME, schema_version INTEGER)"))
-        await db.commit()
         erased = await _erased_company(db)
         live = str(uuid.uuid4())
         for org in (erased, live):

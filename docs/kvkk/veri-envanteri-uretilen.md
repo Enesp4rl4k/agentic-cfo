@@ -8,7 +8,7 @@
 
 ## Tables
 
-66 tables hold or may hold personal data (69 tables exist).
+69 tables hold or may hold personal data (72 tables exist).
 
 | Table | Whose | Purpose | Columns (category) | Retention class | Retention job | On organisation erasure | Third parties |
 |---|---|---|---|---|---|---|---|
@@ -21,6 +21,7 @@
 | `anomalies` | counterparty | detected anomalies | `description` (free_text), `evidence` (free_text), `title` (free_text) | operational | `erasure_leftovers` (enforced) | deleted | llm_provider |
 | `audit_logs` | member | who did what, when, from where | `ip_address` (network), `reason` (free_text), `request_body` (free_text), `user_agent` (network), `user_email` (contact), `user_id` (pseudonym) | operational | `audit_ip` (dry_run_default) | kept, columns scrubbed | - |
 | `authority_policies` | company | who may approve what | `note` (free_text) | account | `erasure_leftovers` (enforced) | deleted | - |
+| `billing_subscriptions` | company | a company's plan and Stripe ids | `stripe_customer_id` (pseudonym), `stripe_subscription_id` (pseudonym) | account | `erasure_leftovers` (enforced) | deleted | - |
 | `breach_notifications` | company | the company's breach record (KVKK Art. 12) | `description` (free_text) | books | `erasure_leftovers` (enforced) | deleted | - |
 | `canonical_eng_signals` | anyone | engineering signals (GitHub) | `actor` (identity), `attributes` (free_text), `title` (free_text) | operational | `erasure_leftovers` (enforced) | deleted | - |
 | `canonical_transactions` | counterparty | the single ledger | `counterparty` (identity), `description` (free_text) | books | `erasure_leftovers` (enforced) | kept, columns scrubbed | llm_provider |
@@ -72,10 +73,12 @@
 | `smmm_onay_kayitlari` | counterparty | accountant approvals and corrections | `created_by_user_id` (pseudonym), `duzeltme_aciklama` (free_text), `onay_neden` (free_text), `onay_notu` (free_text), `onaylayan_user_id` (pseudonym), `orijinal_kayit` (free_text), `tx_description` (free_text) | books | `erasure_leftovers` (enforced) | kept, columns scrubbed | - |
 | `sync_runs` | anyone | connector sync runs | `error_message` (free_text) | operational | `erasure_leftovers` (enforced) | deleted | - |
 | `sync_schedules` | company | scheduled syncs | `last_error` (free_text), `source_config` (free_text) | account | `erasure_leftovers` (enforced) | deleted | - |
+| `temporal_analysis_events` | counterparty | append-only log of every analysis run: agent, period, metrics, narrative | `metrics` (free_text), `narrative` (free_text) | operational | `erasure_leftovers` (enforced) | deleted | - |
 | `terms_acceptances` | member | which notice and terms version a person accepted, and when | `user_id` (pseudonym) | account | - (no retention job: kept until erasure) | deleted | - |
 | `transactions` | counterparty | income and expense lines read from documents | `counterparty` (identity), `description` (free_text), `payment_note` (free_text), `raw_text` (document), `vendor` (identity) | books | `uploads` (dry_run_default), `erasure_leftovers` (enforced) | kept, columns scrubbed | llm_provider |
 | `trigger_definitions` | company | automation rules | `action_params` (free_text), `condition` (free_text) | account | `erasure_leftovers` (enforced) | deleted | - |
 | `trigger_runs` | anyone | results of automation rules | `action_result` (free_text), `event_ref` (free_text) | operational | `erasure_leftovers` (enforced) | deleted | - |
+| `usage_events` | company | billable actions of a company (upload, agent run, connector sync): organisation id, resource name, count, time | - | operational | `erasure_leftovers` (enforced) | deleted | - |
 | `user_feedback` | member | in-product feedback | `biggest_benefit` (free_text), `biggest_gap` (free_text), `comment` (free_text), `page_context` (free_text), `user_id` (pseudonym) | operational | `erasure_leftovers` (enforced) | deleted | - |
 | `users` | member | accounts and sign-in | `api_key` (credential), `email` (contact), `full_name` (identity), `hashed_password` (credential), `sso_id` (pseudonym) | account | - (no retention job: kept until erasure) | deleted | sso_provider |
 
