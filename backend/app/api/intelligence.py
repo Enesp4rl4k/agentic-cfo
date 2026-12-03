@@ -116,7 +116,7 @@ async def record_analysis(
     engine = get_temporal_engine(db=db)
 
     try:
-        event = await engine.record_analysis(
+        event = await engine.record_analysis_async(
             org_id      = org_id,
             agent       = req.agent,
             period      = req.period,

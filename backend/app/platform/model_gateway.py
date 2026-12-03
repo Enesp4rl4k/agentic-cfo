@@ -34,6 +34,7 @@ from app.core.llm_key import (
     is_placeholder_key,  # one shared predicate (re-exported: chat.py imports it from here)
 )
 from app.platform import llm_egress as egress
+from app.platform.llm_egress.audit import error_code as _error_code
 from app.platform.llm_egress.audit import failure_code as _failure_code
 from app.platform.llm_egress.audit import persist_call_log as _persist_call_log
 from app.platform.model_catalog import (
@@ -417,6 +418,12 @@ async def complete(
             except LLMUnavailable:
                 # No API key configured — not a real call. Don't touch the ledger
                 # or spawn a DB write; the caller falls back to a template.
+                raise
+            except asyncio.CancelledError as exc:  # the caller gave up mid-flight (the loop's time limit): the provider may
+                # still bill it, so one row: fixed code, counts only, tokens unknown (0); never a prompt or a reply
+                _persist_call_log(org_id=org_id, job_id=job_id, task=task, model=cfg.model_id, ok=False, tally=egress.current_tally(),
+                                  res=GatewayResult(text="", model=cfg.model_id, task=task, attempts=attempts),
+                                  error=_error_code(exc, "cancelled"))
                 raise
             except (TimeoutError, Exception) as exc:
                 rejected = is_provider_rejection(exc)

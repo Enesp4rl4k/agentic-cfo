@@ -55,8 +55,10 @@ from app.models.smmm_onay import OnayDurumu, SMMMOnayKaydi
 from app.models.smmm_portal import SMMMMuhasebeci, SMMMMusteriKayit
 from app.models.sync_run import SyncRun
 from app.models.sync_schedule import SyncSchedule
+from app.models.temporal_event import TemporalAnalysisEvent
 from app.models.transaction import Transaction, TransactionCategory, TransactionType
 from app.models.trigger import TriggerDefinitionRow, TriggerRunRow
+from app.models.usage_event import BillingSubscription, UsageEvent
 from app.models.user import User
 
 __all__ = [
@@ -72,6 +74,7 @@ __all__ = [
     "Anomaly",
     "AuditLog",
     "AuthorityPolicy",
+    "BillingSubscription",
     "BreachNotification",
     "CanonicalEngSignal",
     "CanonicalTransaction",
@@ -129,12 +132,14 @@ __all__ = [
     "ScheduledJobRun",
     "SyncRun",
     "SyncSchedule",
+    "TemporalAnalysisEvent",
     "TermsAcceptance",
     "Transaction",
     "TransactionCategory",
     "TransactionType",
     "TriggerDefinitionRow",
     "TriggerRunRow",
+    "UsageEvent",
     "User",
     "UserFeedback",
 ]

@@ -39,23 +39,7 @@ from app.services.usage_meter import (
 from tests.api_helpers import kullanici
 from tests.db_helpers import gecici_veritabani
 
-# The two tables exist only as a migration (014_usage_events), not as models: the same columns, by hand.
-_DDL = (
-    "CREATE TABLE usage_events (id VARCHAR(32) PRIMARY KEY, org_id VARCHAR(36) NOT NULL, resource VARCHAR(50) NOT NULL, "
-    "quantity INTEGER NOT NULL DEFAULT 1, recorded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-    "CREATE TABLE billing_subscriptions (id VARCHAR(36) PRIMARY KEY, org_id VARCHAR(36) NOT NULL UNIQUE, "
-    "plan VARCHAR(20) NOT NULL DEFAULT 'free', status VARCHAR(20) NOT NULL DEFAULT 'active', "
-    "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-)
-
 NOW = clock.TEST_INSTANT  # 2026-11-25 10:00 UTC, a Wednesday
-
-
-async def create_tables(maker) -> None:
-    async with maker() as s:
-        for ddl in _DDL:
-            await s.execute(text(ddl))
-        await s.commit()
 
 
 async def seed(maker, org: str, resource: str = "upload", n: int = 1, at: datetime | None = None, qty: int = 1) -> None:
@@ -90,7 +74,6 @@ async def rows(maker, org: str) -> int:
 @pytest_asyncio.fixture
 async def maker():
     async with gecici_veritabani() as m:
-        await create_tables(m)
         yield m
 
 
@@ -338,7 +321,6 @@ async def test_a_free_org_has_no_agent_runs(maker):
 async def test_the_billing_endpoints_read_the_callers_org_only(client):
     ha, a, _ = await kullanici(client, "ua@example.com")
     hb, _, _ = await kullanici(client, "ub@example.com")
-    await create_tables(client._maker)
     await seed(client._maker, a, n=3)
 
     r = (await client.get("/api/v1/billing/check-limit/upload", headers=ha)).json()["data"]
@@ -363,7 +345,6 @@ async def post_upload(client, headers):
 
 async def test_upload_at_the_limit_is_refused_with_402_and_not_counted(client):
     h, org, _ = await kullanici(client, "full@example.com")
-    await create_tables(client._maker)
     await seed(client._maker, org, n=3)
     r = await post_upload(client, h)
     assert r.status_code == 402, r.text
@@ -374,7 +355,6 @@ async def test_upload_at_the_limit_is_refused_with_402_and_not_counted(client):
 
 async def test_a_successful_upload_is_counted_once_and_the_last_free_one_is_the_third(client):
     h, org, _ = await kullanici(client, "third@example.com")
-    await create_tables(client._maker)
     await seed(client._maker, org, n=2)
     r = await post_upload(client, h)
     assert r.status_code == 201, r.text
@@ -385,7 +365,6 @@ async def test_a_successful_upload_is_counted_once_and_the_last_free_one_is_the_
 
 async def test_an_upload_that_fails_validation_is_not_counted(client):
     h, org, _ = await kullanici(client, "bad@example.com")
-    await create_tables(client._maker)
     r = await client.post("/api/v1/upload", files={"file": ("x.exe", b"MZ\x00\x00", "application/octet-stream")}, headers=h)
     assert r.status_code >= 400
     assert await rows(client._maker, org) == 0

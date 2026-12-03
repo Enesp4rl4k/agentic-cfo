@@ -511,3 +511,121 @@ async def test_the_raw_inserts_of_the_usage_meter_conflicts_and_temporal_events_
             for table in ("usage_events", "agent_conflicts", "temporal_analysis_events"):
                 await db.execute(text(f"DELETE FROM {table} WHERE org_id IN (:a, :b)"), {"a": erased, "b": live})
             await db.commit()
+
+
+# ── tables that exist as migrations 008 / 014 made them (review of #166) ─────────────────────────────────────
+
+MIGRATION_TABLES = ("usage_events", "temporal_analysis_events", "billing_subscriptions")
+
+
+async def _seed_migration_tables(db: AsyncSession, org: str) -> None:
+    await put(db, "usage_events", id=uuid.uuid4().hex, org_id=org, resource="upload")  # id is VARCHAR(32): a UUID hex
+    await put(db, "temporal_analysis_events", org_id=org, event_id=str(uuid.uuid4()), agent="cfo", period="2026-11",
+              metrics="{}", narrative="Tedarikçi ZZGIZLIAD A.Ş. ödemesi gecikti", recorded_at=1_795_000_000.0)
+    await put(db, "billing_subscriptions", org_id=org)
+
+
+async def _migration_rows(db: AsyncSession, org: str) -> dict[str, int]:
+    return {t: int((await db.execute(text(f"SELECT count(*) FROM {t} WHERE org_id = :o"), {"o": org})).scalar_one())
+            for t in MIGRATION_TABLES}
+
+
+async def test_erasing_an_organisation_removes_its_rows_of_the_migration_only_tables_and_not_a_neighbours(
+    maker, tmp_path: Path
+) -> None:
+    """`usage_events`, `temporal_analysis_events` (narratives, metrics) and `billing_subscriptions` had no model, so the
+    erasure plan never listed them and an erased company's rows stayed. Now: gone with the erasure, the neighbour's stay,
+    a late write that got past the guard is removed by the final sweep (the retention run), and the guard refuses new
+    writes for an erased company."""
+    from app.services.privacy import retention, write_guard
+
+    now = datetime.now(UTC)
+    async with maker() as db:
+        erased, other = await company(db), await company(db)
+        for org in (erased, other):
+            await _seed_migration_tables(db, org)
+        await db.commit()
+        assert await _migration_rows(db, erased) == dict.fromkeys(MIGRATION_TABLES, 1)
+    try:
+        async with maker() as db:
+            result = await org_erasure.erase_org(db, erased, storage_root=tmp_path)
+        assert all(table in result.counts for table in MIGRATION_TABLES), sorted(result.counts)
+        async with maker() as db:
+            assert await _migration_rows(db, erased) == dict.fromkeys(MIGRATION_TABLES, 0)
+            assert await _migration_rows(db, other) == dict.fromkeys(MIGRATION_TABLES, 1), "a neighbour's rows were touched"
+            for table in MIGRATION_TABLES:  # the session guard now refuses a write for the erased company
+                with pytest.raises(OrgErasedError):
+                    await _seed_one(db, table, erased)
+                await db.rollback()
+        # a writer that raced the claim: the rows are there after the commit; the retention run's final sweep removes them
+        async with maker() as db:
+            with write_guard.exempt(db):
+                await _seed_migration_tables(db, erased)
+                await db.commit()
+            assert await _migration_rows(db, erased) == dict.fromkeys(MIGRATION_TABLES, 1)
+        async with maker() as db:
+            await retention.run_retention(db, dry_run=True, now=now)  # dry-run on: the sweep is enforced anyway
+        async with maker() as db:
+            assert await _migration_rows(db, erased) == dict.fromkeys(MIGRATION_TABLES, 0), "the final sweep missed a table"
+            assert await _migration_rows(db, other) == dict.fromkeys(MIGRATION_TABLES, 1)
+    finally:
+        async with maker() as db:
+            for table in MIGRATION_TABLES:
+                await db.execute(text(f"DELETE FROM {table} WHERE org_id IN (:a, :b)"), {"a": erased, "b": other})
+            await db.commit()
+
+
+async def _seed_one(db: AsyncSession, table: str, org: str) -> None:
+    kwargs: dict[str, Any] = {"usage_events": {"id": uuid.uuid4().hex, "resource": "upload"},
+                              "temporal_analysis_events": {"event_id": str(uuid.uuid4()), "agent": "cfo", "period": "2026-11",
+                                                           "metrics": "{}", "recorded_at": 1_795_000_000.0},
+                              "billing_subscriptions": {}}[table]
+    await put(db, table, org_id=org, **kwargs)
+
+
+async def test_record_analysis_writes_a_row_on_postgres_and_reads_it_back(maker) -> None:
+    """`recorded_at` is a FLOAT column: the writer gave a datetime, asyncpg refused it, the error was swallowed and the
+    table stayed empty. The row is really there now, with a Unix timestamp, and the engine reads it back."""
+    from app.services import temporal_intelligence as ti
+
+    ti.reset_persist_failures()
+    async with maker() as db:
+        org = await company(db)
+    try:
+        async with maker() as db:
+            event = await ti.TemporalIntelligenceEngine(db=db).record_analysis_async(
+                org, "cfo", {"revenue": 1500.5, "net_margin": 0.12}, period="2026-11", narrative="özet")
+        assert ti.persist_failures() == {}, "the INSERT failed (see the WARNING log)"
+        async with maker() as db:
+            rows = (await db.execute(text(
+                "SELECT event_id, agent, period, recorded_at, schema_version FROM temporal_analysis_events WHERE org_id = :o"),
+                {"o": org})).all()
+            assert [(r.event_id, r.agent, r.period, r.schema_version) for r in rows] == [(event.event_id, "cfo", "2026-11", 1)]
+            assert isinstance(rows[0].recorded_at, float) and rows[0].recorded_at == event.recorded_at
+            back = await ti.TemporalIntelligenceEngine(db=db)._read_from_db(org, "cfo", 5)
+        assert [e.event_id for e in back] == [event.event_id]
+        assert back[0].metrics == {"revenue": 1500.5, "net_margin": 0.12} and back[0].narrative == "özet"
+        assert back[0].recorded_at == event.recorded_at
+    finally:
+        async with maker() as db:
+            await db.execute(text("DELETE FROM temporal_analysis_events WHERE org_id = :o"), {"o": org})
+            await db.commit()
+
+
+async def test_every_table_of_the_migrated_schema_with_an_organisation_reference_is_in_the_erasure_inventory(maker) -> None:
+    """The class of bug, on the database the migrations built: a table with an `org_id` (or `client_org_id`, ...) that the
+    erasure plan, the write guard, the registry or the models do not know fails here BY NAME."""
+    from sqlalchemy import inspect
+
+    from tests.erasure_inventory import explain, missing_from_inventory
+
+    async with maker() as db:
+        conn = await db.connection()
+        schema = await conn.run_sync(
+            lambda sync: {t: [c["name"] for c in inspect(sync).get_columns(t)] for t in inspect(sync).get_table_names()})
+    assert {"organizations", "usage_events", "temporal_analysis_events"} <= set(schema), "not a migrated database"
+    missing = missing_from_inventory(schema)
+    assert not missing, (
+        f"tables of the migrated schema that point at an organisation and are missing from the erasure inventory: "
+        f"{explain(missing)}"
+    )

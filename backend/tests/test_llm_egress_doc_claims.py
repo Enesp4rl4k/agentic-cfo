@@ -138,6 +138,21 @@ def test_the_label_wins_over_a_minus_sign_as_documented() -> None:
     assert Pseudonymizer().mask("| -10000000146 | 05.03.2024 |") == "| -10000000146 | 05.03.2024 |"
 
 
+def test_the_label_in_the_previous_cell_and_the_back_to_back_ibans_are_as_documented() -> None:
+    doc = _doc()
+    assert "önceki tablo/CSV hücresinde" in doc and "Kimlik etiketli hücrenin ardındaki eksi işaretli tam sayı" in doc
+    for text, value in (("Kimlik | -10000000146 |", "10000000146"), ("| Vergi No | 7291045386 |", "7291045386"),
+                        ("Tel; -0532 123 45 67;", "5321234567")):
+        assert value not in re.sub(r"\D", "", Pseudonymizer().mask(text)), text
+    # the three conditions the "Kalan risk" bullet names: a non-identity label, a decimal amount or a number that is no
+    # identifier all stay exactly as written
+    for text in ("| Hesap | -10000000146 |", "| Kimlik | -1.250,50 |", "| Kimlik | -1500 |", "| Kart | -150000 |"):
+        assert Pseudonymizer().mask(text) == text, text
+    first, second = "TR330006100519786457841326", "TR320010009999901234567890"
+    masked = Pseudonymizer().mask(first + second)
+    assert first not in masked and second not in masked and "ayraçsız yazılmış ikinci bir IBAN" in doc
+
+
 def test_bracketless_codes_of_another_nonce_stay_as_documented() -> None:
     assert "bu çağrının ekini" in _doc() and "**olduğu gibi kalır**" in _doc()
     p = Pseudonymizer()

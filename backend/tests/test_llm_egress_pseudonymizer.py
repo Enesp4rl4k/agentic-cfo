@@ -215,6 +215,11 @@ MINUS_AFTER_A_LABEL = (
     ("Tel:-0532 123 45 67", "5321234567"),
     # follow-up 4 (leaked on master too): a dash between a VKN label and its value
     ("Vergi No:-7291045386", "7291045386"), ("VKN – 7291045386", "7291045386"), ("Vergi No: --7291045386", "7291045386"),
+    # PR #165 review, left open: the label in the PREVIOUS table / CSV cell, then a minus-prefixed value
+    ("Kimlik | -10000000146 |", "10000000146"), ("| TC | -10000000146 |", "10000000146"),
+    ("| Kimlik |-10000000146|", "10000000146"), ("Kimlik; -10000000146;", "10000000146"),
+    ("| Vergi No | -7291045386 |", "7291045386"), ("| Tel | -0532 123 45 67 |", "5321234567"),
+    ("| Kart | -4111111111111111 |", "4111111111111111"), ("| Vergi No | 7291045386 |", "7291045386"),
 )
 
 
@@ -229,6 +234,25 @@ def test_a_minus_sign_is_an_amount_only_in_an_accounting_column() -> None:
         assert Pseudonymizer().mask(text) == text, text
     # no context at all: master's behaviour (an 11-digit TCKN-checksum token is masked, the sign stays)
     assert Pseudonymizer().mask("Düzeltme -10000000146").startswith("Düzeltme -[[TCKN_")
+
+
+def test_real_negative_amounts_in_a_table_stay_amounts_even_behind_a_label_cell() -> None:
+    """The label-in-the-previous-cell rule must not touch an amount: a decimal or grouped one is data whatever stands
+    before it; an integer is un-protected behind an identity label cell but is only changed when it ALSO passes that
+    identifier's own check (so a small amount, or one behind "Hesap" / "Araç", is never altered)."""
+    for text in ("| Kimlik | -1.250,50 |", "| Vergi No | -1,250.50 |", "| Tel | -41176993.01 |", "| Kart | -1 250 000,00 |",
+                 "| Kimlik | -1500 |", "| Kart | -150000 |", "| Vergi | -5000000 |", "Tel; -12500;",
+                 "| Hesap | -10000000146 |", "| Araç | -10000000146 |", "| Gider | -10000000146 |",
+                 "| Tutar | -10000000146 |", "| Kimlik | 05.03.2024 |", "| TC | 14:05 |"):
+        assert Pseudonymizer().mask(text) == text, text
+
+
+def test_a_second_iban_written_right_behind_the_first_is_masked_too() -> None:
+    first, second = "TR330006100519786457841326", "TR320010009999901234567890"
+    for text in (first + second, f"IBAN: {first}{second}", first + second + first, (first + second).lower()):
+        masked = Pseudonymizer().mask(text)
+        assert first not in masked.upper() and second not in masked.upper(), masked
+        assert masked.count("[[IBAN_") == (3 if text.upper().count("TR33") == 2 else 2), masked
 
 
 def test_a_placeholder_with_its_brackets_dropped_is_still_a_placeholder() -> None:
