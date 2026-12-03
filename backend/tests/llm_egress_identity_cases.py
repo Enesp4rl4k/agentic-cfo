@@ -23,6 +23,17 @@ TYPES: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = {
 }
 SEPARATORS = (": ", "=", " - ", " – ", ":-", ": -", " ", ":")
 SIGNS = ("", "-")
+# The label in the PREVIOUS table / CSV cell: "Kimlik | -10000000146 |" (the review of #165 and #166 found the signed
+# one read as an amount). {label} {sign}{value}
+CELL_SHAPES = ("{label} | {sign}{value} |", "| {label} | {sign}{value} |", "| {label} |{sign}{value}|",
+               "{label}; {sign}{value};", "{label}\t{sign}{value}\t")
+# Two IBANs written one right behind the other, with nothing between them (and with the usual separators).
+IBAN_B = "TR320010009999901234567890"
+IBAN_DE = "DE89370400440532013000"
+IBAN_PAIRS = ((IBAN, IBAN_B), (IBAN_B, IBAN), (IBAN, IBAN_DE), (IBAN_DE, IBAN), (IBAN, IBAN),
+              ("TR33 0006 1005 1978 6457 8413 26", IBAN_B))
+PAIR_SHAPES = ("{a}{b}", "IBAN: {a}{b}", "IBAN {a} {b}", "{a}{b}{a}", "{a}\n{b}", "{a_low}{b_low}",
+               "Alıcı {a}{b} tutar 1.500,00 TL")
 
 
 def _core(value: str) -> str:
@@ -43,6 +54,12 @@ def identity_cases() -> list[tuple[str, str]]:
                 cases.append((f"{key}={sign}{value}", core))
                 if value.isdigit():
                     cases.append((f'{{"{key}": {sign}{value}, "tutar": 1500}}', core))
+            for label, shape in product(labels, CELL_SHAPES):
+                cases.append((shape.format(label=label, sign=sign, value=value), core))
+    for first, second in IBAN_PAIRS:  # both IBANs of a pair must go: the first and the second
+        for shape in PAIR_SHAPES:
+            text = shape.format(a=first, b=second, a_low=first.lower(), b_low=second.lower())
+            cases += [(text, _core(first)), (text, _core(second))]
     return cases
 
 

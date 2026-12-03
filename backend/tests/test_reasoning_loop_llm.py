@@ -103,6 +103,32 @@ async def test_the_whole_loop_has_a_time_limit(monkeypatch) -> None:
     assert [(r["task"], r["error"]) for r in rows] == [("reasoning_loop.loop", "TimeoutError:loop_timeout")]
 
 
+async def test_a_call_cancelled_by_the_loop_time_limit_is_audited_without_content(monkeypatch) -> None:
+    """PR #165 review: the in-flight call the time limit cancelled left no `llm_call_logs` row (its cost vanished). The
+    gateway now writes one with the code `CancelledError:cancelled`: counts only, never the prompt or a reply."""
+    import asyncio
+
+    from app.config import get_settings
+    from app.platform import model_gateway as mg
+
+    class _Hangs:
+        async def ainvoke(self, messages):
+            await asyncio.sleep(30)
+
+    rows: list[dict] = []
+    async with open_world(monkeypatch, Recorder(reply=_reply), tenant=True) as env:
+        monkeypatch.setattr(get_settings(), "reasoning_loop_timeout_seconds", 0.2)
+        monkeypatch.setattr(mg, "_build_client", lambda cfg, temperature, max_tokens: _Hangs())
+        monkeypatch.setattr(mg, "_persist_call_log", lambda **kw: rows.append(kw))
+        result = await rl.ReasoningLoop().run(QUESTION, CONTEXT)
+    assert result.llm["timed_out"]
+    cancelled = [r for r in rows if r["error"] == "CancelledError:cancelled"]
+    assert len(cancelled) == 1 and not cancelled[0]["ok"] and cancelled[0]["task"] == "think", rows
+    assert cancelled[0]["res"].text == "" and cancelled[0]["res"].cost_usd == 0.0
+    assert leaked_in(repr(cancelled)) == [], "the audit row carries no prompt or reply"
+    assert all(r["error"] is None or ":" in r["error"] or r["error"].isidentifier() for r in rows)
+
+
 async def test_a_provider_failure_is_one_audit_row_not_two(monkeypatch) -> None:
     """The gateway writes the failed call's row; the loop counts its fallback but writes no second row."""
     from app.platform import model_gateway as mg

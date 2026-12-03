@@ -103,6 +103,10 @@ sonucu "Yapay zekâ adımı atlandı" der (karar: kullanıcı boşluğu sessizce
   `Tel:-0532 123 45 67`, `Vergi No:-…` maskelenir: etiket kazanır; etiketle değer arasında `: = - –` ayırıcılarından üçe kadarı olabilir). Aynı kural
   para birimi için de geçerlidir: kimlik etiketinin hemen arkasındaki sayıdan **sonra** gelen para birimi (`TCKN 10000000146 USD−109,65`)
   o sayıyı tutar yapmaz; bir sonraki sayıya yapışık para birimi (`TL-974`, `%34`) de önceki sayının birimi sayılmaz.
+  Etiket bir **önceki tablo/CSV hücresinde** de olabilir (`Kimlik | -10000000146 |`, `| Vergi No | 7291045386 |`, `Tel; -0532 123 45 67;`):
+  etiketten sonra yalnızca **bir** hücre ayırıcısı (`|` ya da `;`, ardından isteğe bağlı bir işaret) kabul edilir ve bu yalnızca kimlik
+  etiketleri (TC, Kimlik, VKN, Vergi No, Tel/GSM, Kart, IBAN) için geçerlidir; "Hesap" ve "Araç" etiketleri için değil, çünkü onlardan
+  sonraki hücre çoğu zaman bir tutardır. Aynı IBAN'dan hemen sonra ayraçsız yazılmış ikinci bir IBAN (`TR33…TR32…`) de maskelenir.
   **Güvencenin tam sınırı:** tutar olduğunu gösteren bu işaretlerden biri ya da tarih biçimi olan sayı hiçbir zaman
   değiştirilmez. Bunların hiçbiri olmayan bir rakam dizisi (ör. `Açıklama: "10000000146"`, tutar adı taşımayan bir alan) yalnızca şu
   biçimlerde kimlik sayılabilir: ülke harfli IBAN, basılı kart gruplaması, `+90`/boşluklu telefon, iki TCKN kontrol basamağını tutan tek
@@ -244,6 +248,12 @@ maskelenmez ve olduğu gibi gider (bir tutarı bozmak, onu maskelememekten köt�
   (`0532.123.45.67`), önünde "Tel/GSM/Cep" etiketi yoksa;
 * etiketsiz yazılmış bir TCKN ise maskelenir (11 hane, iki kontrol basamağı tutuyor); ama boşluklarla gruplara bölünmüşse yalnızca
   önünde kimlik etiketi ("TC", "Kimlik", "TCKN") varken bulunur.
+* **Kimlik etiketli hücrenin ardındaki eksi işaretli tam sayı tutar sayılmaz.** `| Kimlik | -10000000146 |` gibi satırlarda etiket
+  kazanır (bir kimliğin maskelenmemesi, bir tutarın bozulmasından kötü sayıldı). Gerçek bir negatif tutarın değişmesi için üç şart birlikte
+  gerekir: önceki hücre bir kimlik etiketiyle bitmeli (TC, Kimlik, VKN, Vergi No, Tel, GSM, Kart, IBAN), sayı ondalıksız ve ayraçsız tam
+  sayı olmalı ve o etiketin kimlik sağlamasını da tutmalı (TCKN için 11 hane iki kontrol basamağı, VKN için 10 hane sağlaması, kart için
+  Luhn, telefon biçimi). `| Kimlik | -1500 |`, `| Kart | -150000 |`, `| Vergi | -5000000 |`, `| Hesap | -10000000146 |` ve her ondalıklı ya da
+  ayraçlı tutar (`-1.250,50`) olduğu gibi gider (`test_real_negative_amounts_in_a_table_stay_amounts_even_behind_a_label_cell`).
 
 **5. Her zaman gidenler.** Tutarlar, tarihler, para birimleri, oranlar ve **defterin yapısı** (kaç işlem, hangi aylar, hangi hesaplar ve
 kategoriler, hangi tutarın kime ait bir yer tutucuyla eşleştiği) maskeli kipte de olduğu gibi gider. Sağlayıcı bir şirketin adını

@@ -374,9 +374,9 @@ class TestTemporalIntelligenceEngine:
             narrative="Tech debt is high",
         )
         assert event.recorded_at is not None
-        # Should be a recent timestamp
-        now = datetime.now(UTC)
-        diff = abs((now - event.recorded_at).total_seconds())
+        # A recent Unix timestamp (the column is FLOAT), read from the clock seam
+        assert isinstance(event.recorded_at, float)
+        diff = abs(datetime.now(UTC).timestamp() - event.recorded_at)
         assert diff < 10  # Within 10 seconds
 
     def test_compute_delta_positive_change(self):

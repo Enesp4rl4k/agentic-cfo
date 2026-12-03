@@ -32,11 +32,11 @@ _HTTP_RE = re.compile(r"\b(?:error code|status(?: code)?|http)\W{0,3}([1-5][0-9]
 
 # The codes a caller may attach to an exception type (`<Type>:<code>`, built by `error_code` / `failure_code`): a
 # closed vocabulary, so nothing a provider or a model wrote can pass as a code.
-_CODE_RE = re.compile(r"timeout|failed|fallback|loop_timeout|provider_rejected(?:_[1-5][0-9]{2})?|http_[1-5][0-9]{2}")
+_CODE_RE = re.compile(r"timeout|failed|fallback|loop_timeout|cancelled|provider_rejected(?:_[1-5][0-9]{2})?|http_[1-5][0-9]{2}")
 
 
 def error_code(exc: BaseException, code: str | None = None) -> str:
-    """What the audit row stores for a failure: `TimeoutError`, `RuntimeError:fallback`, ..."""
+    """What the audit row stores for a failure: `TimeoutError`, `RuntimeError:fallback`, `CancelledError:cancelled`..."""
     name = type(exc).__name__
     return f"{name}:{code}" if code else name
 

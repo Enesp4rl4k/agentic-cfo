@@ -140,6 +140,16 @@ TABLES: dict[str, Table] = {
     "retention_runs": Table("one row per run of the retention job: counts only", S.COMPANY, R.PROOF, {}, note="counts and day numbers, no content"),
     "scheduled_job_runs": Table("one claim per scheduled job, company and period (idempotency ledger)", S.COMPANY, R.OPERATIONAL,
                                 {"last_error": _TXT}, note="a job name, a period and a short error code"),
+    "temporal_analysis_events": Table("append-only log of every analysis run: agent, period, metrics, narrative", S.COUNTERPARTY,
+                                      R.OPERATIONAL, {"metrics": _TXT, "narrative": _TXT},
+                                      note="had no model until 2026-12: the erasure, the final sweep and the write guard did not see it; "
+                                           "the narrative is the agent's summary and may name a counterparty"),
+    "usage_events": Table("billable actions of a company (upload, agent run, connector sync): organisation id, resource name, "
+                          "count, time", S.COMPANY, R.OPERATIONAL, {},
+                          note="no content; pruned after 90 days by the nightly usage prune (usage_meter), outside the retention job"),
+    "billing_subscriptions": Table("a company's plan and Stripe ids", S.COMPANY, R.ACCOUNT,
+                                   {"stripe_customer_id": _PSE, "stripe_subscription_id": _PSE},
+                                   note="the usage meter reads the plan from here; no writer in the code today"),
     "org_erasure_records": Table("hash-chained proof that an erasure ran", S.COMPANY, R.PROOF, {}, note="hashes and counts only"),
 }
 

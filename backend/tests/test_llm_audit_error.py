@@ -26,6 +26,7 @@ SECRET_TEXT = f"model said: {CANARY.person} owes 1.234.567,89 TL to {CANARY.coun
     ("egress_refused:no_organisation_context", "egress_refused:no_organisation_context"),
     (f"ValidationError: {SECRET_TEXT}", "ValidationError"),
     ("RuntimeError:fallback", "RuntimeError:fallback"), ("TimeoutError:loop_timeout", "TimeoutError:loop_timeout"),
+    ("CancelledError:cancelled", "CancelledError:cancelled"),
     ("X:provider_rejected_400", "X:provider_rejected_400"), (f"RuntimeError:{SECRET_TEXT}", "RuntimeError"),
     (SECRET_TEXT, "error"),
     ("çok gizli: Selin", "error"),
