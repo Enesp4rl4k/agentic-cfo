@@ -9,6 +9,8 @@ FastAPI lifespan'ında başlatılır, uygulama kapanışında durdurulur.
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import functools
 import logging
 import socket
@@ -311,7 +313,7 @@ async def _record_radar_forecasts() -> None:
     from app.services.radar_forecast_log import record_daily_forecasts
 
     async with get_session_factory(engine())() as db:
-        written = await record_daily_forecasts(db, today=datetime.now(UTC).date())
+        written = await record_daily_forecasts(db, today=business_today())
         await db.commit()
     logger.info("Scheduler: radar forecast log wrote %d forecasts", written)
 
@@ -475,7 +477,7 @@ async def _generate_morning_brief_for_org(org_id: str) -> None:
 
         facts = await morning_brief.build_facts(
             db, org_id, job_count=len(jobs), critical_count=len(digest["critical"]),
-            high_count=len(digest["high"]), today=datetime.now(UTC).date(),
+            high_count=len(digest["high"]), today=business_today(),
         )
         brief_text = morning_brief.template_brief(facts)
         narrative = "template"

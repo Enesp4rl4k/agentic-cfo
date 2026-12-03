@@ -52,11 +52,12 @@ Usage
 
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import json
 import logging
 import time
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -144,7 +145,7 @@ class ConversationMemoryService:
 
     def make_session_id(self, user_id: str) -> str:
         """Generate a daily session ID (one session per calendar day)."""
-        today = datetime.now(tz=UTC).strftime("%Y-%m-%d")
+        today = business_today().isoformat()
         return f"{user_id}:{today}"
 
     def _redis_key(self, user_id: str, session_id: str) -> str:

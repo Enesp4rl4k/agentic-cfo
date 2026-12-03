@@ -20,8 +20,10 @@ Deterministic, and only from what the company's documents say:
 
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -284,7 +286,7 @@ async def compute_cash_radar(
     anchor_date: date | None = None,
 ) -> CashRadar:
     """The 13 weeks from `anchor_date` (today, UTC, by default)."""
-    anchor = anchor_date or datetime.now(UTC).date()
+    anchor = anchor_date or business_today()
     ranges = _weeks_from(anchor)
     horizon_end = ranges[-1][1]
     from app.services.ledger import effective_base_of

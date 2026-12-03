@@ -10,9 +10,10 @@ GET  /reports/pdf/{report_id}/download → Oluşturulan raporu indir
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import html
 import logging
-from datetime import UTC, datetime
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -157,7 +158,7 @@ async def generate_cfo_summary_pdf(
     engine    = PDFEngine()
     pdf_bytes = await _render(engine.render("cfo_summary", context))
 
-    date_str = datetime.now(UTC).strftime("%Y%m%d")
+    date_str = business_today().strftime("%Y%m%d")
     filename = f"cfo_summary_{date_str}.pdf"
 
     logger.info(
@@ -204,7 +205,7 @@ async def generate_executive_brief_pdf(
     engine    = PDFEngine()
     pdf_bytes = await _render(engine.render("executive_brief", context))
 
-    date_str = datetime.now(UTC).strftime("%Y%m%d")
+    date_str = business_today().strftime("%Y%m%d")
     filename = f"executive_brief_{date_str}.pdf"
 
     logger.info(

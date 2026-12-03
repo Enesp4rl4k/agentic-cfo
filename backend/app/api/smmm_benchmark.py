@@ -22,6 +22,8 @@ Benchmark endpoint'leri:
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import logging
 from typing import Any
 
@@ -182,7 +184,6 @@ async def smmm_takvim(
     Tarih kuralları resmi metinle henüz doğrulanmadı (`kurallar_dogrulandi`); tutar
     yalnızca o müşterinin kendi bankadan yaptığı ödemelerden gelir, yoksa boştur.
     """
-    from datetime import UTC, datetime
 
     from app.models.smmm_portal import SMMMMuhasebeci
     from app.services.smmm_takvim import musteri_takvimi
@@ -192,7 +193,7 @@ async def smmm_takvim(
     ).scalar_one_or_none()
     if not m:
         raise HTTPException(status_code=404, detail="SMMM kaydı bulunamadı")
-    return {"data": await musteri_takvimi(db, m.id, datetime.now(UTC).date(), gun), "error": None}
+    return {"data": await musteri_takvimi(db, m.id, business_today(), gun), "error": None}
 
 
 @router.post("/smmm/clients")

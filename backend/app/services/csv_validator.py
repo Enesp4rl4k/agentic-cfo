@@ -60,6 +60,8 @@ Usage
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import io
 import logging
 import re
@@ -544,7 +546,7 @@ class CSVValidator:
                     for row in data_rows
                 ]
                 parsed_dates: list[date] = []
-                today = datetime.now().date()
+                today = business_today()
 
                 for row_idx, val in enumerate(raw_dates):
                     parsed = _parse_date(val)

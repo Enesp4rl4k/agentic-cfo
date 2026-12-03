@@ -11,9 +11,10 @@ Redis pool the trend alert is written to.
 """
 from __future__ import annotations
 
+from app.core.clock import business_month
+
 import logging
 import uuid
-from datetime import UTC
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -385,14 +386,13 @@ async def _save_to_memory_and_trend(
     Fire-and-forget background task — non-fatal.
     """
     try:
-        from datetime import datetime
 
         from app.services.agent_memory import EpisodeRecord, get_memory_store
         from app.services.trend_detector import TrendDetector
 
         pnl = (result.get("dashboard_json") or {}).get("pnl") or {}
         anomalies = result.get("anomalies") or []
-        period = datetime.now(UTC).strftime("%Y-%m")
+        period = business_month()
 
         store = get_memory_store()  # auto-configured from settings
 

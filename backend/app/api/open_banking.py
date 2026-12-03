@@ -31,6 +31,8 @@ SETUP:
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -259,8 +261,8 @@ async def sync_transactions(
     from app.services.ingest.ekle import EKLENDI, Sahip, islemleri_ekle
     from app.services.ingest.feed import rows_for_pipeline
 
-    start_date = (datetime.now(UTC) - timedelta(days=body.days_back)).strftime("%Y-%m-%d")
-    end_date   = datetime.now(UTC).strftime("%Y-%m-%d")
+    start_date = (business_today() - timedelta(days=body.days_back)).isoformat()
+    end_date   = business_today().isoformat()
 
     client_id, client_secret, sandbox = _get_bank_settings(body.bank_id)
 

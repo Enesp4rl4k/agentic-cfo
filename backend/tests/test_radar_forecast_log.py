@@ -7,7 +7,9 @@ day, and only a radar anchored on the day it is computed counts as a forecast.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from app.core.clock import business_today
+
+from datetime import date, timedelta
 
 import pytest
 import pytest_asyncio
@@ -158,7 +160,7 @@ async def test_the_daily_job_writes_a_forecast_only_for_companies_it_knows_somet
     _, known = await _company_with_balance(client, "g@forecast-log.com")
     _, empty, _ = await kullanici(client, "h@forecast-log.com")
     async with client._maker() as db:
-        written = await record_daily_forecasts(db, today=datetime.now(UTC).date())
+        written = await record_daily_forecasts(db, today=business_today())
         await db.commit()
     assert written >= 1
     assert await _count(client, known) == 1

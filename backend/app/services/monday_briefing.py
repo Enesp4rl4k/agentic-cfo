@@ -16,6 +16,8 @@ Plan v10 §4 (O4) & Plan v11 Faz 3:
 
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -239,7 +241,7 @@ async def assemble_monday_briefing(
     candidate_narrative: str | None = None,
 ) -> MondayBriefing:
     """Assemble a deterministic 3-sentence Monday morning briefing from the company's ledger and radar."""
-    anchor = anchor_date or datetime.now(UTC).date()
+    anchor = anchor_date or business_today()
     radar = await compute_cash_radar(db, org_id, anchor_date=anchor)
 
     week_1 = radar.weeks[0] if radar.weeks else None

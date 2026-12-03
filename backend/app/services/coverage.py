@@ -16,8 +16,10 @@ A month inside the coverage with no rows is a real zero month; one outside it is
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import calendar
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Any
 
 from app.services.bank_balance import assess, statement_extent
@@ -67,7 +69,7 @@ month whole and its burn read five days of income-or-nothing as a full month."""
 
 
 def _today(today: date | None) -> date:
-    return today or datetime.now(UTC).date()
+    return today or business_today()
 
 
 def apply_period(

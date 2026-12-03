@@ -1,3 +1,4 @@
+from app.core.clock import business_today
 import asyncio
 import logging
 import os
@@ -229,8 +230,7 @@ async def download_unified_pdf(
         raise HTTPException(status_code=500, detail=f"PDF üretimi başarısız: {exc}")
 
     company = (ctx.company_name or "sirket").lower().replace(" ", "-")[:25]
-    from datetime import datetime
-    date_str = datetime.now().strftime("%Y%m%d")
+    date_str = business_today().strftime("%Y%m%d")
     filename = f"{company}-yonetim-raporu-{date_str}.pdf"
 
     return Response(

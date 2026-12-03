@@ -35,6 +35,8 @@ Model stored in PostgreSQL (sync_schedules table via Alembic migration).
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import logging
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -984,7 +986,7 @@ def feed_row_for_csv(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _today_str() -> str:
-    return datetime.now(UTC).strftime("%Y%m%d")
+    return business_today().strftime("%Y%m%d")
 
 
 def _canonical_fingerprint(rows: list[Any]) -> str:

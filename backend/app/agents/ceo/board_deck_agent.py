@@ -30,6 +30,8 @@ done_when: state['board_deck']['slides'] has >= 4 items with benchmarks.
 """
 from __future__ import annotations
 
+from app.core.clock import business_month
+
 import logging
 from datetime import UTC, datetime
 from functools import partial
@@ -561,7 +563,7 @@ async def run_board_deck_agent(
     tech        = state.get("tech_summary") or {}
     cross_risks = state.get("cross_risks") or []
     priorities  = state.get("strategic_priorities") or []
-    period      = state.get("period") or datetime.now(UTC).strftime("%Y-%m")
+    period      = state.get("period") or business_month()
     company     = state.get("company_name") or "Şirket"
 
     try:

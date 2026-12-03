@@ -26,6 +26,8 @@ Events older than 90 days are pruned by the nightly scheduler.
 """
 from __future__ import annotations
 
+from app.core.clock import business_month, business_month_start_utc
+
 import logging
 from datetime import UTC, datetime
 from typing import Any
@@ -165,8 +167,8 @@ async def get_monthly_usage(
     try:
         from sqlalchemy import text
 
-        now = datetime.now(UTC)
-        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        # The quota month is the business (Europe/Istanbul) month: its first instant, as an aware-UTC value.
+        month_start = business_month_start_utc()
 
         async with _guard(db):
             result = await db.execute(
@@ -289,7 +291,7 @@ async def get_usage_summary(org_id: str, db: Any) -> dict[str, Any]:
         "org_id":       org_id,
         "plan":         plan_name,
         "plan_display": limits["display_name"],
-        "period":       datetime.now(UTC).strftime("%Y-%m"),
+        "period":       business_month(),
         "resources":    usage_data,
         "allowed_agents": limits["allowed_agents"],
     }

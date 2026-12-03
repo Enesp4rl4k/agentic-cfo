@@ -27,12 +27,14 @@ Dosya adlandırma GİB kuralıdır: VKN-YYYYMM-Y-000000.xml (yevmiye),
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import hashlib
 import logging
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -487,7 +489,7 @@ class EDefterXBRLGenerator:
             f"{period.replace('-', '')}{sequence:06d}",
         )
         _fact(doc_info, "gl-cor", "language", "iso639:tr")
-        _fact(doc_info, "gl-cor", "creationDate", datetime.now(UTC).date().isoformat())
+        _fact(doc_info, "gl-cor", "creationDate", business_today().isoformat())
         if owner.creator:
             _fact(doc_info, "gl-bus", "creator", owner.creator)
         _fact(doc_info, "gl-cor", "periodCoveredStart", f"{period}-01")

@@ -25,9 +25,10 @@ Demo modda statik benchmark verileri kullanılır (API key gerektirmez).
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import json
 import logging
-from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -318,7 +319,7 @@ class TCMBClient:
             return []
 
         if not end_date:
-            end_date = datetime.now(UTC).strftime("%d-%m-%Y")
+            end_date = business_today().strftime("%d-%m-%Y")
 
         try:
             resp = await self._http.get(

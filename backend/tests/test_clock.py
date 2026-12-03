@@ -46,7 +46,7 @@ class TestTheSessionClock:
     def test_pinning_moves_the_products_today(self) -> None:
         from app.services.runway import opening_cash_for
 
-        with clock.pinned(datetime(2028, 2, 29, 23, 59, 30, tzinfo=UTC), tick=False):
+        with clock.pinned(datetime(2028, 2, 29, 20, 59, 30, tzinfo=UTC), tick=False):  # 23:59:30 in Istanbul
             got = opening_cash_for({"opening_cash": {"date": "2028-02-27", "balance_cents": 5}})
         assert got is not None and got["age_days"] == 2
         assert clock.today() == SESSION_INSTANT.date()  # restored
@@ -91,7 +91,7 @@ class TestTheOverride:
     @pytest.mark.parametrize(("env", "expect"), [("test", "2026-11-25"), ("development", None)])
     def test_the_api_process_runs_on_the_simulated_date_only_in_a_test_environment(self, env: str, expect: str | None) -> None:
         code = (
-            "import json; from datetime import UTC, date, datetime; import app.services.runway as r; "
+            "import json; from datetime import UTC, date, datetime; import app.services.usage_meter as r; "
             "print(json.dumps([r.datetime.now(UTC).date().isoformat(), date.today().isoformat()]))"
         )
         child = {k: v for k, v in os.environ.items() if k not in ("APP_CLOCK_START", "APP_ENV", "TEST_CLOCK_INSTANT")}
@@ -110,7 +110,7 @@ class TestProductionIsInert:
     PROBE = (
         "import builtins, json, sys\n"
         "before = builtins.__import__\n"
-        "import app, app.services.runway as r\n"
+        "import app, app.services.usage_meter as r\n"
         "import datetime as stdlib\n"
         "from app.core import clock\n"
         "wall = stdlib.datetime.now(stdlib.UTC)\n"

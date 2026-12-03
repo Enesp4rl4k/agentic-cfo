@@ -14,8 +14,10 @@ No network, no model: the narrative is stubbed.
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import os
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -37,7 +39,7 @@ _AYLAR = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağ
 
 
 def _days_ago(n: int) -> str:
-    return (datetime.now(UTC).date() - timedelta(days=n)).isoformat()
+    return (business_today() - timedelta(days=n)).isoformat()
 
 
 def _series(nets: list[int]) -> list[dict[str, Any]]:
@@ -115,7 +117,7 @@ class TestRunwayFromProvenBalance:
 
     async def test_one_source_of_truth_with_the_cash_radar(self) -> None:
         # Same proven balance, same staleness rule as the radar: age and stale agree.
-        today = datetime.now(UTC).date()
+        today = business_today()
         for age in (2, 7, 8, 40):
             as_of = (today - timedelta(days=age)).isoformat()
             ours = opening_cash_for({"opening_cash": {"date": as_of, "balance_cents": 5}}, today)
@@ -249,7 +251,7 @@ def _statement(
     path: Path, balances_by_month: list[tuple[int, str, int]], *, currency: bool = True, opening: int = 120_000
 ) -> str:
     """A bank statement whose running balance chains. Rows: (days ago, text, signed lira)."""
-    today = datetime.now(UTC).date()
+    today = business_today()
     lines = ["Tarih;Açıklama;Tutar;Bakiye" + (";Para Birimi" if currency else "")]
     balance = opening
     for ago, text, amount in sorted(balances_by_month, reverse=True):
@@ -395,7 +397,7 @@ class TestAlertsApiReadsOnlyMeasuredRisk:
 
 
 def _dom(months_back: int, day: int) -> date:
-    today = datetime.now(UTC).date()
+    today = business_today()
     year, month = today.year, today.month - months_back
     while month <= 0:
         month, year = month + 12, year - 1
@@ -403,12 +405,12 @@ def _dom(months_back: int, day: int) -> date:
 
 
 def _last_row() -> date:
-    today = datetime.now(UTC).date()
+    today = business_today()
     return max(today - timedelta(days=2), today.replace(day=1))
 
 
 def _ago(d: date) -> int:
-    return (datetime.now(UTC).date() - d).days
+    return (business_today() - d).days
 
 
 class TestTheJourneysFixtures:

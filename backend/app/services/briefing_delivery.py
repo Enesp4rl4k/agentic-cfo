@@ -18,9 +18,11 @@ release is a decision record written in the same transaction as the release.
 
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import hashlib
 import json
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Any
 
 from sqlalchemy import or_, select
@@ -263,7 +265,7 @@ async def release_briefing(
         return {"released": 0, "refreshed": False, "needs_confirmation": False, "changes": []}
     hold = await _held_decision(db, org_id, briefing_id)
     old = dict(hold.after) if hold is not None and hold.after else None
-    today = datetime.now(UTC).date()
+    today = business_today()
     anchor = date.fromisoformat(old["anchor_date"]) if old else today
     current = await assemble_monday_briefing(db, org_id, anchor_date=anchor)
     new = await collect_facts(db, org_id, current, anchor_date=anchor, data_date=today)

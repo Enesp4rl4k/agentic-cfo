@@ -18,6 +18,8 @@ account-level listing mapped back to this organisation's charges. Until then the
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import logging
 from datetime import UTC, datetime
 from typing import Any
@@ -169,5 +171,5 @@ async def pull_stripe_revenue_csv(
     ]
     if not rows:
         return b"", "", feed.partial
-    today = datetime.now(UTC).strftime("%Y%m%d")
+    today = business_today().strftime("%Y%m%d")
     return transactions_to_csv(rows), f"stripe_revenue_{today}.csv", feed.partial

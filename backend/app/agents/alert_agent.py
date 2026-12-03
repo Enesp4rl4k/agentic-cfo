@@ -17,8 +17,9 @@ done_when: state['triggered_alerts'] is a list (may be empty)
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import logging
-from datetime import UTC
 from typing import Any
 
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
@@ -230,7 +231,7 @@ def _check_tax(tax: dict[str, Any] | None) -> list[dict[str, Any]]:
         return alerts
 
     from datetime import datetime
-    today = datetime.now(UTC).date()
+    today = business_today()
 
     for payment in tax.get("payment_calendar", []):
         try:

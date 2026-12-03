@@ -22,9 +22,11 @@ SETUP:
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import logging
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -115,9 +117,9 @@ async def list_invoices(
 
     # Default: last 30 days
     if not end_date:
-        end_date = datetime.now(UTC).strftime("%Y-%m-%d")
+        end_date = business_today().isoformat()
     if not start_date:
-        start_date = (datetime.now(UTC) - timedelta(days=30)).strftime("%Y-%m-%d")
+        start_date = (business_today() - timedelta(days=30)).isoformat()
 
     try:
         await client.authenticate()

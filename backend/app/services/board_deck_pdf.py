@@ -6,9 +6,10 @@ for Board of Directors, Investors, and Banks.
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import io
 import os
-from datetime import datetime
 from typing import Any
 
 try:
@@ -151,7 +152,7 @@ class BoardDeckPDFExporter(IReportExporter):
 
         # ── Header ────────────────────────────────────────────────────────────
         story.append(Paragraph(f"<b>{rl_text(company_name)}</b>", title_style))
-        story.append(Paragraph(f"Yönetim Kurulu Finansal Değerlendirme Raporu · Dönem: {rl_text(period)} · Oluşturulma: {datetime.now().strftime('%d.%m.%Y')}", subtitle_style))
+        story.append(Paragraph(f"Yönetim Kurulu Finansal Değerlendirme Raporu · Dönem: {rl_text(period)} · Oluşturulma: {business_today().strftime('%d.%m.%Y')}", subtitle_style))
         story.append(Spacer(1, 10))
         story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#2563EB"), spaceAfter=14))
 
@@ -383,7 +384,7 @@ class BoardDeckPDFBuilder:
             Paragraph(f"<b>{rl_text(company)}</b>", h1),
             Paragraph(
                 f"Board Deck · Period {rl_text(period)} · "
-                f"Generated {datetime.now().strftime('%d.%m.%Y')}",
+                f"Generated {business_today().strftime('%d.%m.%Y')}",
                 sub,
             ),
             Spacer(1, 8),

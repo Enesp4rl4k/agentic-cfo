@@ -17,6 +17,8 @@ POST /compliance/report/generate         → Uyum raporu oluştur (async)
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import hashlib
 import json
 import logging
@@ -395,7 +397,7 @@ async def gdpr_article30_register(
             "controller_email":  brand.privacy_email or None,
             "dpo_email":         brand.dpo_email or None,
             "contact_configured": brand.has_domain,
-            "last_updated":      datetime.now(UTC).date().isoformat(),
+            "last_updated":      business_today().isoformat(),
             "activities":        activities,
             "total_activities":  len(activities),
         },

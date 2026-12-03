@@ -20,8 +20,12 @@ Who pins it:
 - the browser journey's API: `APP_CLOCK_START` (an ISO-8601 instant), honoured ONLY when `APP_ENV` is
   `test` or `ci`, and refused by preflight (`clock_override_in_production`, FATAL) in production.
 
-"Today" is the UTC calendar day of `now()`, as the radar, runway and briefing already use it (whether that
-should be Europe/Istanbul is an open product question: see docs/ops/configuration.md, APP_CLOCK_START).
+Two calendars, on purpose. STORAGE and machine-checked expiries are UTC (`now()`, `today()`, `wall_now()`):
+timestamps in the database, token `exp`, retention ages. The BUSINESS calendar is the customer's: Turkish SMEs
+live on Europe/Istanbul, so "today", "this month" and a month's first instant are `business_today()`,
+`business_month_start()` and `business_month_start_utc()` (zone: `BUSINESS_TIMEZONE`, default Europe/Istanbul).
+Türkiye has had no DST since 2016 (fixed UTC+3), so a business day is always exactly 24 hours long and the UTC
+offset never changes; the tz database still decides it, with a fixed +03:00 fallback where the image has none.
 """
 from __future__ import annotations
 
@@ -33,6 +37,7 @@ import types
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 real_datetime = _dt.datetime
 real_date = _dt.date
@@ -62,6 +67,55 @@ def now() -> real_datetime:
 def today() -> real_date:
     """Today's UTC calendar date (the product's "today" for radar, runway and briefing)."""
     return now().date()
+
+
+BUSINESS_TZ_ENV = "BUSINESS_TIMEZONE"
+DEFAULT_BUSINESS_TZ = "Europe/Istanbul"
+
+
+def business_tz() -> _dt.tzinfo:
+    """The business time zone: `BUSINESS_TIMEZONE` (an IANA name), default Europe/Istanbul.
+
+    An unknown name raises ValueError (a typo must not silently become UTC). Only the default may fall back to a
+    fixed UTC+03:00 when the tz database is absent (slim images; Türkiye has been on +03 all year since 2016)."""
+    name = (os.environ.get(BUSINESS_TZ_ENV) or "").strip() or DEFAULT_BUSINESS_TZ
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        if name == DEFAULT_BUSINESS_TZ:
+            return _dt.timezone(_dt.timedelta(hours=3), "+03")
+        raise ValueError(f"{BUSINESS_TZ_ENV}={name!r} is not a known IANA time zone") from None
+
+
+def business_now() -> real_datetime:
+    """The current instant as an aware datetime in the business zone."""
+    return now().astimezone(business_tz())
+
+
+def business_today() -> real_date:
+    """Today's calendar date in the business zone (the "today" of runway, radar, briefing, quota)."""
+    return business_now().date()
+
+
+def business_month() -> str:
+    """The business month as `YYYY-MM`."""
+    return business_now().strftime("%Y-%m")
+
+
+def business_month_start(day: real_date | None = None) -> real_date:
+    """The first calendar day of the business month (of `day`'s month, default today's)."""
+    d = day or business_today()
+    return real_date(d.year, d.month, 1)
+
+
+def business_midnight_utc(day: real_date) -> real_datetime:
+    """The aware-UTC instant at which business calendar day `day` begins."""
+    return real_datetime(day.year, day.month, day.day, tzinfo=business_tz()).astimezone(_dt.UTC)
+
+
+def business_month_start_utc() -> real_datetime:
+    """The aware-UTC instant at which the current business month began (for `recorded_at >= :start` filters)."""
+    return business_midnight_utc(business_month_start())
 
 
 def wall_now() -> real_datetime:

@@ -27,6 +27,8 @@ failure is reported, never silently empty.
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import base64
 import hashlib
 import hmac
@@ -379,9 +381,9 @@ class ParasutConnector:
             token = await self._gecerli_token(integration)
             # Newest first, stopping at the first page that reaches past the
             # window: only JSON:API's own `sort` and `page`, no guessed filter syntax.
-            ilk = str(datetime.now(UTC).date() - timedelta(days=gun))
+            ilk = str(business_today() - timedelta(days=gun))
             feed = Feed("parasut")
-            feed.window = (ilk, str(datetime.now(UTC).date()))
+            feed.window = (ilk, str(business_today()))
             for yol, tip in (("sales_invoices", "income"), ("purchase_bills", "expense")):
                 sayfa = 1
                 while sayfa <= 200:

@@ -13,6 +13,8 @@ SEC-5 Endpoint'ler:
 """
 from __future__ import annotations
 
+from app.core.clock import business_today
+
 import csv
 import io
 import logging
@@ -153,7 +155,7 @@ async def export_audit_csv(
         ])
 
     csv_bytes = output.getvalue().encode("utf-8-sig")  # BOM for Excel
-    filename  = f"audit-log-{days}d-{datetime.now().strftime('%Y%m%d')}.csv"
+    filename  = f"audit-log-{days}d-{business_today().strftime('%Y%m%d')}.csv"
 
     return StreamingResponse(
         io.BytesIO(csv_bytes),
