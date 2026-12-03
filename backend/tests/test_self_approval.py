@@ -9,13 +9,12 @@ of one's own proposal, and an inactive admin (does not count as a second decider
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 from datetime import UTC, date, datetime, timedelta
 
 import pytest_asyncio
 from sqlalchemy import select
 
+from app.core.clock import business_today
 from app.models.decision import Decision
 from app.models.open_item import OpenItem
 from app.models.user import User

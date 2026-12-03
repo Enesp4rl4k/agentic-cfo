@@ -52,13 +52,13 @@ Usage
 
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import json
 import logging
 import time
 from dataclasses import dataclass, field
 from typing import Any
+
+from app.core.clock import business_today
 
 logger = logging.getLogger(__name__)
 

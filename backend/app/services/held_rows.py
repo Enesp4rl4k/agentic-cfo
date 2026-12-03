@@ -15,8 +15,6 @@ Rows of one document are resolved together, as they were held together.
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import hashlib
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
@@ -25,6 +23,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import business_today
 from app.core.dates import parse_transaction_date
 from app.core.row_confidence import label, parse_confidence
 from app.core.turkish import fold

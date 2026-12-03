@@ -1,8 +1,6 @@
 """The company ledger: what it holds, and the rows waiting for a person."""
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 from datetime import date
 from typing import Any, Literal
 
@@ -16,6 +14,7 @@ from app.api.auth import get_current_user
 from app.api.contract import Envelope
 from app.api.ledger_schema import LedgerSummaryOut
 from app.api.radar_schema import CashRadarOut
+from app.core.clock import business_today
 from app.database import get_db
 from app.models.canonical_transaction import CanonicalTransaction
 from app.models.open_item import OpenItem

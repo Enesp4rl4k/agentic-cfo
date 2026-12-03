@@ -16,8 +16,6 @@ Plan v10 §4 (O4) & Plan v11 Faz 3:
 
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -25,6 +23,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import business_today
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.decision_log import DecisionLog
 from app.services import decisions

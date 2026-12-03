@@ -35,13 +35,12 @@ Model stored in PostgreSQL (sync_schedules table via Alembic migration).
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import logging
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
+from app.core.clock import business_today
 from app.services.ingest.feed import FeedFailed, pull_coverage
 
 logger = logging.getLogger(__name__)

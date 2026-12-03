@@ -25,14 +25,14 @@ Demo modda statik benchmark verileri kullanılır (API key gerektirmez).
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import json
 import logging
 from typing import Any
 
 import httpx
 import redis.asyncio as redis
+
+from app.core.clock import business_today
 
 logger = logging.getLogger(__name__)
 

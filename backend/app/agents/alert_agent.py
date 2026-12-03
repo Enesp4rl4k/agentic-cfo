@@ -17,12 +17,11 @@ done_when: state['triggered_alerts'] is a list (may be empty)
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import logging
 from typing import Any
 
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
+from app.core.clock import business_today
 from app.services.runway import RUNWAY_CRITICAL_MONTHS, RUNWAY_WARNING_MONTHS
 from app.services.runway_display import runway_for_display
 

@@ -26,11 +26,11 @@ Events older than 90 days are pruned by the nightly scheduler.
 """
 from __future__ import annotations
 
-from app.core.clock import business_month, business_month_start_utc
-
 import logging
 from datetime import UTC, datetime
 from typing import Any
+
+from app.core.clock import business_month, business_month_start_utc
 
 logger = logging.getLogger(__name__)
 

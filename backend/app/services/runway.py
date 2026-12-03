@@ -14,13 +14,12 @@ Growth rates the forecast's scenarios assume are not measurements and never reac
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import statistics
 from datetime import date
 from typing import Any
 
 from app.config import get_settings
+from app.core.clock import business_today
 from app.core.currency_totals import fmt_money
 from app.services.bank_balance import (
     aged_basis,

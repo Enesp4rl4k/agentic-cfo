@@ -7,8 +7,6 @@ around it — who may connect, what the callback accepts, where the data goes.
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import base64
 import json
 import time
@@ -18,6 +16,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
+from app.core.clock import business_today
 from app.services.erp import parasut_connector as pc
 from tests.test_ingest import _login
 

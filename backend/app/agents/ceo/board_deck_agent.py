@@ -30,14 +30,13 @@ done_when: state['board_deck']['slides'] has >= 4 items with benchmarks.
 """
 from __future__ import annotations
 
-from app.core.clock import business_month
-
 import logging
 from datetime import UTC, datetime
 from functools import partial
 from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
+from app.core.clock import business_month
 from app.core.currency_totals import fmt_compact
 from app.services.runway_display import RunwayView, view_from_fin
 

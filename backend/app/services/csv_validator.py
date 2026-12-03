@@ -60,14 +60,14 @@ Usage
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import io
 import logging
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
+
+from app.core.clock import business_today
 
 logger = logging.getLogger(__name__)
 

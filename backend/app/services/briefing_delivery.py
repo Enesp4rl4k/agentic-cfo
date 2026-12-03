@@ -18,8 +18,6 @@ release is a decision record written in the same transaction as the release.
 
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import hashlib
 import json
 from datetime import date
@@ -29,6 +27,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.core.clock import business_today
 from app.models.decision import DecidedVia, Decision, DecisionKind
 from app.models.organization import Organization, OrgMembership
 from app.models.outbox_message import OutboxMessage

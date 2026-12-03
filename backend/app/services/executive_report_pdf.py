@@ -13,14 +13,13 @@ Usage:
 """
 from __future__ import annotations
 
-from app.core.clock import business_month
-
 import html
 import logging
 from datetime import UTC, datetime
 from functools import partial
 from typing import Any
 
+from app.core.clock import business_month
 from app.core.currency_totals import fmt_compact
 from app.services.pdf_escape import css_string, escape_tree
 from app.services.runway_display import runway_for_display

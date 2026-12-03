@@ -10,8 +10,6 @@ GET  /reports/pdf/{report_id}/download → Oluşturulan raporu indir
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import html
 import logging
 from typing import Any, cast
@@ -23,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.access import load_owned_job
 from app.api.auth import get_current_user
 from app.core.branding import get_brand
+from app.core.clock import business_today
 from app.core.http_headers import content_disposition
 from app.database import get_db
 from app.models.user import User

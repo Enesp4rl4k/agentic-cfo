@@ -12,8 +12,6 @@ written from its public shape and not checked against a real account.
 
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 from datetime import date, timedelta
 
 import httpx
@@ -21,6 +19,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
+from app.core.clock import business_today
 from app.core.dates import parse_transaction_date
 from app.core.invoice_identity import document_key, open_item_key
 from app.models.analysis_job import AnalysisJob, JobStatus

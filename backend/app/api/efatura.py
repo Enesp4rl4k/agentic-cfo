@@ -22,8 +22,6 @@ SETUP:
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import logging
 import uuid
 from datetime import timedelta
@@ -35,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import require_writer
 from app.api.deps_regional import require_tr_pack
+from app.core.clock import business_today
 from app.database import get_db
 
 router = APIRouter(dependencies=[Depends(require_tr_pack)])

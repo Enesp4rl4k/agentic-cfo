@@ -20,8 +20,6 @@ Deterministic, and only from what the company's documents say:
 
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from typing import Any
@@ -30,6 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.core.clock import business_today
 from app.core.currency_totals import (
     DEFAULT_BASE,
     currency_notes,

@@ -9,8 +9,6 @@ FastAPI lifespan'ında başlatılır, uygulama kapanışında durdurulur.
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import functools
 import logging
 import socket
@@ -22,6 +20,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
+from app.core.clock import business_today
 from app.services.schedule_runner import (
     GLOBAL,
     HOURLY_KRI_SCAN,

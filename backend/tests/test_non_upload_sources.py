@@ -15,8 +15,6 @@ Network is mocked everywhere (httpx.MockTransport).
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import json
 import random
 from typing import Any
@@ -24,6 +22,7 @@ from typing import Any
 import httpx
 import pytest
 
+from app.core.clock import business_today
 from app.services.data_plane.normalization_service import normalize_csv_transactions
 from app.services.ingest.feed import (
     AMOUNT_AMBIGUOUS,

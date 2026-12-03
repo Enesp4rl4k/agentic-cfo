@@ -11,11 +11,11 @@ Redis pool the trend alert is written to.
 """
 from __future__ import annotations
 
-from app.core.clock import business_month
-
 import logging
 import uuid
 from typing import Any
+
+from app.core.clock import business_month
 
 logger = logging.getLogger(__name__)
 

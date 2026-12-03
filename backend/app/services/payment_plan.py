@@ -10,13 +10,12 @@ is expected and the document's own due date stays on the open item.
 
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import business_today
 from app.models.open_item import OpenItem
 from app.models.organization import Organization
 from app.models.payment_plan_change import (

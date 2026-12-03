@@ -34,8 +34,6 @@ that misbehaves must never fail the analysis it rode in on.
 """
 from __future__ import annotations
 
-from app.core.clock import business_tz
-
 import hashlib
 import json
 import logging
@@ -46,6 +44,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import business_tz
 from app.models.trigger import TriggerDefinitionRow
 from app.services.triggers.engine import TriggerRunOutcome, handle_event
 

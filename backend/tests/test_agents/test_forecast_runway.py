@@ -14,14 +14,14 @@ No network, no model: the narrative is stubbed.
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import os
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+
+from app.core.clock import business_today
 
 os.environ.setdefault("USE_SQLITE", "true")
 

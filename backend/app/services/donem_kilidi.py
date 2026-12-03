@@ -13,14 +13,13 @@ month are not covered yet (next slice).
 
 from __future__ import annotations
 
-from app.core.clock import business_month
-
 import re
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import business_month
 from app.models.donem_kilidi import DonemKilidi
 from app.models.organization import Organization
 

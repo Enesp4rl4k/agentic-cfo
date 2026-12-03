@@ -5,13 +5,12 @@ route by route, the organisation boundary, and what the radar does (and does not
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 from datetime import date, timedelta
 
 import pytest_asyncio
 from sqlalchemy import select
 
+from app.core.clock import business_today
 from app.models.open_item import OpenItem
 from app.models.user import User
 from app.services.self_approval import SELF_DECISION_ACK

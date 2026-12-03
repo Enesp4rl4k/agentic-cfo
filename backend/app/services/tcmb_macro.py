@@ -27,8 +27,6 @@ API dokümantasyonu: https://evds2.tcmb.gov.tr/help/videos/EVDS_Web_Service.pdf
 """
 from __future__ import annotations
 
-from app.core.clock import business_now
-
 import json
 import logging
 from dataclasses import asdict, dataclass, field
@@ -36,6 +34,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+
+from app.core.clock import business_now
 
 logger = logging.getLogger(__name__)
 

@@ -14,8 +14,6 @@ Her connector:
 """
 from __future__ import annotations
 
-from app.core.clock import business_now
-
 import asyncio
 import json
 import logging
@@ -27,6 +25,7 @@ from urllib.parse import urlencode
 import httpx
 
 from app.core import outbound
+from app.core.clock import business_now
 from app.core.dates import istanbul
 from app.services.ingest.feed import (
     Feed,

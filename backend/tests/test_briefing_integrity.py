@@ -7,14 +7,13 @@ released; `outbox.release` recorded neither who nor when; "Yaptım" read as a fa
 
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 from datetime import date
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
+from app.core.clock import business_today
 from app.models.decision import Decision
 from app.models.organization import OrgMembership
 from app.models.outbox_message import OutboxMessage

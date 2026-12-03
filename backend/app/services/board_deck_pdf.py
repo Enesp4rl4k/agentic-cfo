@@ -6,11 +6,11 @@ for Board of Directors, Investors, and Banks.
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import io
 import os
 from typing import Any
+
+from app.core.clock import business_today
 
 try:
     from reportlab.lib import colors

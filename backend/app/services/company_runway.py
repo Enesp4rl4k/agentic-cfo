@@ -14,14 +14,13 @@ second opinion.
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 from datetime import date
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.core.clock import business_today
 from app.core.currency_totals import DEFAULT_BASE, normalise
 from app.services.bank_accounts import proven_balances
 from app.services.bank_balance import aged_basis, balance_age

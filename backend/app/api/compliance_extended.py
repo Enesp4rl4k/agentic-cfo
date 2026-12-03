@@ -17,8 +17,6 @@ POST /compliance/report/generate         → Uyum raporu oluştur (async)
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import hashlib
 import json
 import logging
@@ -34,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.access import current_user_org_matches, require_decider
 from app.api.auth import get_current_user
 from app.core.branding import get_brand
+from app.core.clock import business_today
 from app.core.timeutil import as_utc
 from app.database import get_db
 from app.models.compliance_extended import BreachNotification, ComplianceCertification

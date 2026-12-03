@@ -5,12 +5,12 @@ Analyzes organizational structure, FTE counts, hiring/promotion trends, and staf
 Pure calculation — no LLM required.
 """
 
-from app.core.clock import business_today
 import csv
 from datetime import datetime
 from typing import Any
 
 from app.agents.chro.state import CHROState, CHROStepLog
+from app.core.clock import business_today
 from app.core.financial import format_currency_try
 
 

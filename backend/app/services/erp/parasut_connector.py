@@ -27,8 +27,6 @@ failure is reported, never silently empty.
 """
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 import base64
 import hashlib
 import hmac
@@ -43,6 +41,7 @@ from typing import Any
 import httpx
 
 from app.config import get_settings
+from app.core.clock import business_today
 from app.services.ingest.feed import Feed, FeedResult, iso_date, item_is_blank, rows_for_pipeline
 
 logger = logging.getLogger(__name__)

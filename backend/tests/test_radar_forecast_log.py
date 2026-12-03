@@ -7,14 +7,13 @@ day, and only a radar anchored on the day it is computed counts as a forecast.
 
 from __future__ import annotations
 
-from app.core.clock import business_today
-
 from datetime import date, timedelta
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import func, select
 
+from app.core.clock import business_today
 from app.models.cash_radar_snapshot import CashRadarSnapshot
 from app.models.open_item import OpenItem
 from app.services.cash_radar import compute_cash_radar
