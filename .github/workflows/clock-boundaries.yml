@@ -72,7 +72,8 @@ jobs:
         # cooling-off, export expiry, token/invite/reset expiry, freshness, materiality, and the clock itself.
         run: |
           python -m pytest -q -rfE \
-            tests/test_clock.py tests/test_clock_guard.py tests/test_clock_db_stamps.py tests/test_trigger_engine.py \n            tests/test_business_time.py tests/test_usage_meter.py tests/test_configuration_docs.py \
+            tests/test_clock.py tests/test_clock_guard.py tests/test_clock_db_stamps.py tests/test_trigger_engine.py \
+            tests/test_business_time.py tests/test_usage_meter.py tests/test_configuration_docs.py \
             tests/test_runway_coverage.py tests/test_agents/test_forecast_runway.py \
             tests/test_runway_*.py tests/test_pull_coverage_account_life.py tests/test_materiality.py \
             tests/test_cash_radar.py tests/test_radar_*.py tests/test_balance_age.py \
