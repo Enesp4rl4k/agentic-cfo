@@ -97,7 +97,7 @@ def _literal(node: ast.AST | None) -> str:
         return "None"
     try:
         return ast.unparse(node)[:40]
-    except Exception:  # noqa: BLE001  (script helper)
+    except Exception:
         return "?"
 
 
@@ -185,7 +185,7 @@ class _Visitor(ast.NodeVisitor):
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         self._enter(node, node.name)
 
-    visit_AsyncFunctionDef = visit_FunctionDef  # noqa: N815
+    visit_AsyncFunctionDef = visit_FunctionDef
 
     def visit_Try(self, node: ast.Try) -> None:
         for handler in node.handlers:
@@ -194,7 +194,7 @@ class _Visitor(ast.NodeVisitor):
                 self._add(handler, "except", caught, handler.body, handled=_reraises(handler.body))
         self.generic_visit(node)
 
-    visit_TryStar = visit_Try  # noqa: N815
+    visit_TryStar = visit_Try
 
     def visit_With(self, node: ast.With) -> None:
         for item in node.items:
@@ -204,7 +204,7 @@ class _Visitor(ast.NodeVisitor):
                     self._add(node, "suppress", "Exception", [ast.Pass()], handled=False)
         self.generic_visit(node)
 
-    visit_AsyncWith = visit_With  # noqa: N815
+    visit_AsyncWith = visit_With
 
 
 def scan_source(source: str, rel: str = "app/example.py") -> list[Site]:

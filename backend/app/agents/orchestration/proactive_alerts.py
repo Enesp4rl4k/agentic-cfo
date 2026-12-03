@@ -504,7 +504,6 @@ class ProactiveAlertOrchestrator:
                 exists = await self.redis.exists(key)
                 return bool(exists)
             except Exception as exc:
-                # Broker down: no cooldown (fail open, the alert may repeat). A bug is not an outage: it propagates.
                 degraded.soft_fail("proactive_alerts.cooldown_check", exc)
         return False
 
@@ -528,8 +527,7 @@ class ProactiveAlertOrchestrator:
             stmt = select(AlertPreference).where(AlertPreference.org_id == org_id)
             return (await self.db.execute(stmt)).scalar_one_or_none()
         except Exception as exc:
-            # None meant "no channel configured": a critical alert then stayed in the app. The scan records that
-            # it could not look (like `_compute_current_kris`); a bug in the query propagates.
+            # None meant "no channel" (critical alert stayed in-app): now recorded as "could not look".
             degraded.soft_fail("proactive_alerts.preference", exc)
             self.failed_orgs.append(org_id)
             return None

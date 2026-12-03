@@ -491,3 +491,13 @@ async def test_a_lost_audit_row_is_counted_and_logged_not_debug(monkeypatch):
     monkeypatch.setattr(database, "get_session_factory", boom)
     await AuditLogMiddleware._write_audit({"id": "1"})  # never fails the request...
     assert degraded.counts() == {"audit.write": 1}      # ...but it is not silent
+
+
+async def test_pdf_export_does_not_answer_no_report_data_when_the_database_failed():
+    from app.api.reports_pdf import _load_dashboard_for_job
+
+    with pytest.raises(TypeError):
+        await _load_dashboard_for_job("job", _DB(TypeError("bug")))
+    with pytest.raises(HTTPException) as err:
+        await _load_dashboard_for_job("job", _DB(_down()))
+    assert err.value.status_code == 503

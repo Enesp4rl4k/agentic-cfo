@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import load_owned_job
 from app.api.auth import get_current_user
+from app.core import degraded
 from app.core.branding import get_brand
 from app.core.http_headers import content_disposition
 from app.database import get_db
@@ -79,7 +80,9 @@ async def _load_dashboard_for_job(job_id: str, db: AsyncSession) -> dict[str, An
         if report and report.data:
             return report.data
     except Exception as exc:
-        logger.warning("Failed to load dashboard for job=%s: %s", job_id, exc)
+        # Used to return {}: the endpoint then answered 404 "no report data for this job" for a database failure.
+        degraded.soft_fail("reports_pdf.load_dashboard", exc)
+        raise HTTPException(status_code=503, detail="Rapor verisi şu an okunamadı; lütfen tekrar deneyin.") from exc
     return {}
 
 

@@ -520,7 +520,6 @@ async def get_onay_package(
             cq = cq.where(CanonicalTransaction.sync_run_id == str(sync_run_id))
         canonical_count = int((await db.execute(cq)).scalar_one() or 0)
     except Exception as exc:
-        # 0 canonical rows in the approval package read as "nothing was booked". Unreadable is said.
         degraded.soft_fail("smmm_onay.canonical_count", exc)
         raise HTTPException(status_code=503, detail="Onay paketi şu an hazırlanamadı; lütfen tekrar deneyin.") from exc
 
