@@ -31,6 +31,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from app.core import degraded
 from app.core.currency_totals import fmt_amount
 from app.core.llm_key import is_placeholder_key as _is_placeholder_key  # one shared predicate
 from app.services.runway import watch_phrase
@@ -407,6 +408,19 @@ def _forecast_narrative_template(forecast: dict[str, Any]) -> ForecastNarrative:
 
 # ── LLM-powered structured output ─────────────────────────────────────────────
 
+def _template_or_raise(site: str, exc: BaseException) -> None:
+    """The AI step failed: return (the caller shows its deterministic text) only for a failure that belongs to the
+    model path. A refusal / disabled / budget stop is a normal state (logged at INFO); any other provider failure
+    is counted and logged at ERROR; a programming error is re-raised."""
+    from app.platform.llm_egress.policy import PolicyOff
+    from app.platform.model_gateway import LLMBudgetExceeded, LLMUnavailable
+
+    if isinstance(exc, LLMUnavailable | LLMBudgetExceeded | PolicyOff):
+        logger.info("%s: AI step not run (%s), deterministic text used", site, type(exc).__name__)
+        return
+    degraded.soft_fail(site, exc)
+
+
 async def _structured(
     *,
     task: str,
@@ -460,7 +474,7 @@ async def call_llm(
         except LLMUnavailable:
             return ""
     except Exception as exc:
-        logger.debug("call_llm failed: %s", exc)
+        _template_or_raise("llm.call_llm", exc)
         return ""
 
 
@@ -532,7 +546,9 @@ async def get_pnl_narrative(
         )
 
     except Exception as exc:
-        logger.warning("LLM structured P&L narrative failed (%s) — using template", exc)
+        # The template is the product's no-AI mode, not a stand-in for a bug: a wrong keyword argument used to
+        # turn every "AI" narrative into this template with one WARNING nobody read (ReasoningLoop, same shape).
+        _template_or_raise("llm.pnl_narrative", exc)
         return _pnl_narrative_template(pnl)
 
 
@@ -577,7 +593,9 @@ async def get_cashflow_narrative(
         )
 
     except Exception as exc:
-        logger.warning("LLM structured cashflow narrative failed (%s) — using template", exc)
+        # The template is the product's no-AI mode, not a stand-in for a bug: a wrong keyword argument used to
+        # turn every "AI" narrative into this template with one WARNING nobody read (ReasoningLoop, same shape).
+        _template_or_raise("llm.cashflow_narrative", exc)
         return _cashflow_narrative_template(cashflow)
 
 
@@ -616,7 +634,9 @@ async def get_forecast_narrative(
         )
 
     except Exception as exc:
-        logger.warning("LLM structured forecast narrative failed (%s) — using template", exc)
+        # The template is the product's no-AI mode, not a stand-in for a bug: a wrong keyword argument used to
+        # turn every "AI" narrative into this template with one WARNING nobody read (ReasoningLoop, same shape).
+        _template_or_raise("llm.forecast_narrative", exc)
         return _forecast_narrative_template(forecast)
 
 

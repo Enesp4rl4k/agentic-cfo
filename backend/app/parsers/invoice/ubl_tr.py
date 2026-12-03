@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import xml.etree.ElementTree as ET
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from app.parsers.invoice.ubl_tr_models import (
     BALANCE_TOLERANCE,
@@ -136,7 +136,7 @@ class UBLTRInvoiceParser:
             try:
                 clean = re.sub(r"[^\d.-]", "", val_str.replace(",", "."))
                 return Decimal(clean) if clean else Decimal("0.0")
-            except Exception:
+            except InvalidOperation:  # "1.2.3", "-": not a number; a bug elsewhere is not a zero amount
                 return Decimal("0.0")
 
         # 1. Header Information

@@ -40,6 +40,7 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
+from app.core import degraded
 from app.services.ingest.feed import FeedFailed, pull_coverage
 
 logger = logging.getLogger(__name__)
@@ -1128,6 +1129,8 @@ async def _load_active_schedules(db: Any) -> list[SyncScheduleConfig]:
                 )
             )
         return schedules
-    except Exception as e:
-        logger.debug("sync_schedules table not available: %s", e)
-        return []
+    except Exception as exc:
+        # Used to return [] at DEBUG: with no schedule loaded no sync ever ran, and nothing said so. The failure
+        # now reaches the scheduler job, which logs it at ERROR.
+        degraded.soft_fail("scheduled_sync.load_schedules", exc)
+        raise

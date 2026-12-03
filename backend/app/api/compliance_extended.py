@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import current_user_org_matches, require_decider
 from app.api.auth import get_current_user
+from app.core import degraded
 from app.core.branding import get_brand
 from app.core.timeutil import as_utc
 from app.database import get_db
@@ -185,9 +186,10 @@ async def sox_status(
             .limit(1)
         )
         last_cert = cert_result.scalar_one_or_none()
-    except Exception:
-        logger.exception("SOX certification lookup failed for org=%s", org_id)
-        last_cert = None
+    except Exception as exc:
+        # last_cert=None read as "never certified" in the SOX status. Unreadable is said.
+        degraded.soft_fail("compliance.sox_certification", exc)
+        raise HTTPException(status_code=503, detail="SOX sertifika kaydı şu an okunamadı; lütfen tekrar deneyin.") from exc
 
     section_302 = {
         "status":         "certified" if last_cert else "pending",
@@ -492,9 +494,10 @@ async def list_breaches(
             .limit(20)
         )
         rows = list(result.scalars().all())
-    except Exception:
-        logger.exception("breach list failed for org=%s", org_id)
-        rows = []
+    except Exception as exc:
+        # An empty list here read as "no breach on record" in a 72-hour notification clock. Unreadable is said.
+        degraded.soft_fail("compliance.list_breaches", exc)
+        raise HTTPException(status_code=503, detail="İhlal kayıtları şu an okunamadı; lütfen tekrar deneyin.") from exc
 
     breaches = []
     for row in rows:

@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import degraded
 from app.services.semantic.brief import build_from_snapshot, enrich_brief_from_ceo_synthesis
 from app.services.semantic.conflicts import (
     detect_metric_conflicts,
@@ -112,7 +113,9 @@ async def _load_canonical(
             quality = 0.8
         return totals, quality
     except Exception as exc:
-        logger.debug("canonical load failed: %s", exc)
+        # An unreadable database leaves the canonical metrics out (a missing figure is shown as missing); a bug
+        # in the query above (wrong column, type mismatch on PostgreSQL) used to do the same, forever, at DEBUG.
+        degraded.soft_fail("semantic.load_canonical", exc)
         return CanonicalTotals(), None
 
 

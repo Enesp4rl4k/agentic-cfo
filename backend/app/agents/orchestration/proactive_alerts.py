@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.agents.orchestration.scan_support import active_orgs, kri_alert_words, kri_key
+from app.core import degraded
 from app.services import outbox
 
 logger = logging.getLogger(__name__)
@@ -502,8 +503,9 @@ class ProactiveAlertOrchestrator:
                 key   = f"alert_cooldown:{org_id}:{kri_name}"
                 exists = await self.redis.exists(key)
                 return bool(exists)
-            except Exception:
-                pass
+            except Exception as exc:
+                # Broker down: no cooldown (fail open, the alert may repeat). A bug is not an outage: it propagates.
+                degraded.soft_fail("proactive_alerts.cooldown_check", exc)
         return False
 
     async def _set_cooldown(self, org_id: str, kri_name: str) -> None:
@@ -511,8 +513,8 @@ class ProactiveAlertOrchestrator:
             try:
                 key = f"alert_cooldown:{org_id}:{kri_name}"
                 await self.redis.setex(key, self.ALERT_COOLDOWN_SECONDS, "1")
-            except Exception:
-                pass
+            except Exception as exc:
+                degraded.soft_fail("proactive_alerts.cooldown_set", exc)
 
     async def _preference(self, org_id: str) -> Any:
         """The org's AlertPreference row, or None. A failed read is logged, not hidden."""
@@ -526,7 +528,10 @@ class ProactiveAlertOrchestrator:
             stmt = select(AlertPreference).where(AlertPreference.org_id == org_id)
             return (await self.db.execute(stmt)).scalar_one_or_none()
         except Exception as exc:
-            logger.warning("Alert tercihi okunamadi: org=%s err=%s", org_id, exc)
+            # None meant "no channel configured": a critical alert then stayed in the app. The scan records that
+            # it could not look (like `_compute_current_kris`); a bug in the query propagates.
+            degraded.soft_fail("proactive_alerts.preference", exc)
+            self.failed_orgs.append(org_id)
             return None
 
     async def _get_alert_channels(self, org_id: str, severity: str) -> list[str]:

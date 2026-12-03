@@ -21,6 +21,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
+from app.core import degraded
 from app.core.branding import get_brand
 from app.services.alert_router import AlertDecision
 
@@ -105,6 +106,8 @@ class NotificationService:
 
         # Determine active channels
         channels = set(prefs.get("channels", ["dashboard"]))
+        if prefs.get("preferences_unavailable"):
+            results["preferences_unavailable"] = 1  # the chosen channels could not be read: dashboard only
 
         # Slack delivery
         if "slack" in channels:
@@ -292,8 +295,10 @@ class NotificationService:
                 await db.flush()
             return count
         except Exception as exc:
-            logger.warning("In-app notification save failed: %s", exc)
-            return 0
+            # Used to return 0 ("nothing to save"): an alert that was never stored. It now reaches the caller (the
+            # scheduler's ledger run marks the job failed instead of done).
+            degraded.soft_fail("notification.save_in_app", exc)
+            raise
 
     # ── Preferences ───────────────────────────────────────────────────────────
 
@@ -323,8 +328,10 @@ class NotificationService:
                 "quiet_hours_end": pref.quiet_hours_end,
             }
         except Exception as exc:
-            logger.warning("Could not load alert preferences: %s", exc)
-            return {"channels": ["dashboard"]}
+            # Falling back to "dashboard only" silently dropped the e-mail / Slack / WhatsApp channels the company
+            # chose. The fallback stays (an alert should still reach the dashboard) but says so.
+            degraded.soft_fail("notification.load_preferences", exc)
+            return {"channels": ["dashboard"], "preferences_unavailable": True}
 
     async def _global_slack_url(self) -> str | None:
         """Return global Slack webhook from settings (fallback)."""
