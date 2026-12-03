@@ -8,13 +8,13 @@
 
 | Sınıf | Adet | Anlamı |
 |---|---:|---|
-| A, düzeltildi | 48 | Programlama hatasını "kullanılamıyor / veri yok / 0 / boş liste / şablon" gibi gösteriyordu; bu PR'da düzeltildi |
+| A, düzeltildi | 52 | Programlama hatasını "kullanılamıyor / veri yok / 0 / boş liste / şablon" gibi gösteriyordu; bu PR'da düzeltildi |
 | A, ertelendi | 219 | Aynı kusur; bu PR'da dokunulmadı, aşağıda öncelik sırasıyla (allow-list'te `DEFERRED_A`, yalnız azalabilir) |
-| A/B?, kapsam dışı | 32 | Başka ajanın değiştirdiği dosyalar (`privacy/*`, `llm_egress/*`, `temporal_intelligence.py`, `usage_meter.py`); bulgular aşağıda, düzeltilmedi |
+| A/B?, kapsam dışı | 27 | Başka ajanın değiştirdiği dosyalar (`privacy/*`, `llm_egress/*`, `temporal_intelligence.py`, `usage_meter.py`); bulgular aşağıda, düzeltilmedi |
 | B | 184 | Dış bağımlılığın (ağ, sağlayıcı, Redis, tehlikeli girdi) yumuşak başarısızlığı; loglanıyor ve çağırana açık bir sonuç (`ok=False`, `error`, `delivered=False`, `failed:<Tür>`) dönüyor |
-| C | 63 | Temizlik / en iyi çaba; başarısızlığı zararsız (önbellek, soket kapatma, izleme özniteliği) |
+| C | 64 | Temizlik / en iyi çaba; başarısızlığı zararsız (önbellek, soket kapatma, izleme özniteliği) |
 
-Nasıl sayıldı: `backend/scripts/broad_handlers.py` (AST; `python backend/scripts/broad_handlers.py [--summary|--json]`). Her işleyici `dosya::işlev#sıra` anahtarıyla izlenir (satır numarasıyla değil). **Sınıflandırma yöntemi:** düzeltilen 48 yer ve ertelenen öncelik kümelerinden yaklaşık 70 yer kod okunarak karara bağlandı; kalan işleyicilerde sınıf, dosya rolü + işlev adı + gövde biçimi + log seviyesinden kurallarla atandı (kurallar bu PR'ın üreticisinde, sonuç `tests/silent_failure_allowlist.py` içinde gerekçesiyle). Ertelenen A listesi bu yüzden "kesin" değil, "kuşkulu ve öncelikli" olarak okunmalıdır; bir satırı düzeltirken sınıfı yeniden doğrulayın.
+Nasıl sayıldı: `backend/scripts/broad_handlers.py` (AST; `python backend/scripts/broad_handlers.py [--summary|--json]`). Her işleyici `dosya::işlev#sıra` anahtarıyla izlenir (satır numarasıyla değil). **Sınıflandırma yöntemi:** düzeltilen 52 yer ve ertelenen öncelik kümelerinden yaklaşık 70 yer kod okunarak karara bağlandı; kalan işleyicilerde sınıf, dosya rolü + işlev adı + gövde biçimi + log seviyesinden kurallarla atandı (kurallar bu PR'ın üreticisinde, sonuç `tests/silent_failure_allowlist.py` içinde gerekçesiyle). Ertelenen A listesi bu yüzden "kesin" değil, "kuşkulu ve öncelikli" olarak okunmalıdır; bir satırı düzeltirken sınıfı yeniden doğrulayın.
 
 ## Düzeltmenin kalıbı
 
@@ -96,10 +96,14 @@ Her satır için `tests/test_silent_failures_fixed.py` içinde (a) araya `TypeEr
 | `services/llm_structured.py:618` | aynı | aynı |
 | `services/notification_service.py:294` | `0` = "kaydedilecek yok": uyarı hiç saklanmaz | `soft_fail` + yeniden fırlatma (zamanlayıcı işi başarısız işaretler) |
 | `services/notification_service.py:325` | seçilen e-posta/Slack/WhatsApp kanalları sessizce düşer (yalnız pano) | pano tabanı kalır ama `preferences_unavailable` işareti sonuçta; programlama hatası yayılır |
+| `services/privacy/tombstone.py:126` | okunamayan mezar taşı = "silinmemiş", yazıma izin | `TombstoneUnreadableError` (açık "durum okunamadı"); `redis_write_allowed` yazımı reddeder (fail-closed) |
 | `services/scheduled_sync.py:1131` | `[]`: hiçbir senkron çalışmaz, DEBUG | `soft_fail` + yeniden fırlatma |
 | `services/semantic/conflicts.py:132` | `0` | `soft_fail` (depolama kaybı sayılır; çelişkiler bellekte yine anlık görüntüye girer) |
 | `services/semantic/conflicts.py:225` | `[]` = "açık çelişki yok" | `soft_fail` + yeniden fırlatma |
 | `services/semantic/rebuild.py:114` | boş toplam, DEBUG (metrikler sonsuza dek yok) | `soft_fail`: eksik rakam eksik kalır ama sayılır/ERROR; hata yayılır |
+| `services/usage_meter.py:121` | olay kaydı DEBUG'da düşer (eksik sayım) | yalnız "tablo yok" yumuşak; gerçek hata `degraded.report` (ERROR+sayaç) |
+| `services/usage_meter.py:150` | hatada **"free"** | "tablo yok" dışında `MeteringUnavailable`; yükleme/faturalama uçları 503 (fail-closed), WARNING |
+| `services/usage_meter.py:187` | hatada **0 kullanım**: limiti dolmuş şirket sınırsız yükler | aynı |
 
 ## Ertelenen sınıf A: öneri sırası
 
@@ -120,10 +124,9 @@ Hepsinde aynı çözüm: yalnız beklenen istisnaları yakala (`csv.Error`, `Val
 
 ## Dokunulmayan dosyalar (başka ajan değiştiriyor): bulgular
 
-Düzeltilmedi; sahibi PR'ını indirdikten sonra aynı kalıpla ele alınmalı. İzleme: allow-list'te `OFF_LIMITS`.
+Aşağıdakiler düzeltilmedi; sahibi PR'ını indirdikten sonra aynı kalıpla ele alınmalı. İzleme: allow-list'te `OFF_LIMITS`.
 
-- `services/usage_meter.py` (4): `record_usage_event` hatada DEBUG ve olay **kaydedilmez**; `get_org_plan` hatada **"free"**; `get_monthly_usage` hatada **0** (kota "hiç kullanılmamış" okunur: sınırsız yükleme); `prune_old_usage_events` 0. Üçü de bu PR'ın konusu olan türden. Postgres'te sorgu hatası işlemi iptal eder; SAVEPOINT bunu hafifletti ama hata yine DEBUG'da yutuluyor.
-- `services/privacy/tombstone.py:126` `org_erased_now`: hatada **`False`** ("silinmemiş") döner: silinen bir şirkete yazma/okuma, tombstone okunamadığında serbest kalır (WARNING). Gizlilik yolu; en önemli bulgu. Öneri: hatada `True`'ya (kapalı kalma) veya yeniden fırlatma.
+- `services/privacy/tombstone.py:126` `org_erased_now` ve `services/usage_meter.py` (`get_org_plan` -> "free", `get_monthly_usage` -> 0, DEBUG'da düşen olay kayıtları): **bu PR'da düzeltildi** (dosyalar serbest bırakıldı); "Düzeltilenler" tablosuna bakın. Kalan: `prune_old_usage_events` yalnız WARNING (zararsız).
 - `services/privacy/export_flow.py` (3): `build_export` hatada `fresh`/`'missing'`; `enqueue` `False`. `services/privacy/ephemeral.py` (2): süpürme hatası değer olarak döner. `erasure_flow.py` (3), `retention.py` (2), `jobs.py` (4): ERROR'a yazılıyor ama sayılmıyor; silme/tutma işi başarısız olduğunda operatör uyarısı yok.
 - `platform/llm_egress/*` (7): `audit.persist_call_log._write` ve `refusals.refuse` denetim satırı yazımını DEBUG'da yutuyor (red kaydı yazılamazsa sayaç artıyor ama defter boş kalır); `dictionary._load` hatada `False`; `policy.effective_mode` hatada geri düşüş modu (WARNING); `session.restore_obj` hatada ayrıştırılmış nesne olduğu gibi (maskeli ad geri konmadan).
 - `services/temporal_intelligence.py` (5): `_read_from_db` / `_read_from_redis` hatada `[]` ("geçmiş analiz yok" — ajan önceki dönemi hatırlamaz), `_persist_to_db` DEBUG.
@@ -556,7 +559,6 @@ Satır numaraları `origin/master` (merge tabanı) üzerindedir. "Yutulan" her s
 | `services/privacy/jobs.py:87` | adım atlanır, yalnız log (log: error) | A/B? (kapsam dışı) | Dokunulmadı (başka ajan); bkz. "Dokunulmayan dosyalar" |
 | `services/privacy/retention.py:327` | kısmi sonuç / hata alanı (log: exception) | A/B? (kapsam dışı) | Dokunulmadı (başka ajan); bkz. "Dokunulmayan dosyalar" |
 | `services/privacy/retention.py:349` | kısmi sonuç / hata alanı (log: exception) | A/B? (kapsam dışı) | Dokunulmadı (başka ajan); bkz. "Dokunulmayan dosyalar" |
-| `services/privacy/tombstone.py:126` | döner: `False` (log: warning) | A/B? (kapsam dışı) | Dokunulmadı (başka ajan); bkz. "Dokunulmayan dosyalar" |
 | `services/pull_coverage.py:46` | döner: `patch` (log yok) | A (ertelendi) | context-plumbing P2: context/evidence plumbing returns the base state / {} / None on any error |
 | `services/radar_forecast_log.py:138` | adım atlanır, yalnız log (log: exception) | B | Kalır (allow-list): forecast log write: logged with traceback |
 | `services/rag/retriever.py:192` | döner: `await self._fallback.retrieve(db=db, org` (log: warning) | B | Kalır (allow-list): retrieval falls back to keyword retriever, logged |
@@ -623,10 +625,7 @@ Satır numaraları `origin/master` (merge tabanı) üzerindedir. "Yutulan" her s
 | `services/trend_detector.py:270` | döner: `{}` (log: debug) | A (ertelendi) | uncategorised P3: silent (no log or DEBUG) and a default is returned / the step is skipped |
 | `services/triggers/engine.py:193` | döner: `TriggerRunOutcome(trigger_id, row.name, ` (log: exception) | B | Kalır (allow-list): trigger engine records the failed outcome |
 | `services/triggers/sources.py:199` | kısmi sonuç / hata alanı (log: warning) | B | Kalır (allow-list): trigger engine records the failed outcome |
-| `services/usage_meter.py:121` | adım atlanır, yalnız log (log: debug) | A/B? (kapsam dışı) | Dokunulmadı (başka ajan); bkz. "Dokunulmayan dosyalar" |
-| `services/usage_meter.py:150` | adım atlanır, yalnız log (log: debug) | A/B? (kapsam dışı) | Dokunulmadı (başka ajan); bkz. "Dokunulmayan dosyalar" |
-| `services/usage_meter.py:187` | döner: `0` (log: debug) | A/B? (kapsam dışı) | Dokunulmadı (başka ajan); bkz. "Dokunulmayan dosyalar" |
-| `services/usage_meter.py:324` | döner: `0` (log: debug) | A/B? (kapsam dışı) | Dokunulmadı (başka ajan); bkz. "Dokunulmayan dosyalar" |
+| `services/usage_meter.py:324` | döner: `0` (log: debug) | C | Kalır (allow-list): cleanup / best-effort, harmless |
 | `services/ws_alert_manager.py:86` | hiçbir şey (adım sessizce atlanır) (log yok) | C | Kalır (allow-list): socket cleanup / broadcast to a dead peer |
 | `services/ws_alert_manager.py:164` | kısmi sonuç / hata alanı (log yok) | C | Kalır (allow-list): socket cleanup / broadcast to a dead peer |
 | `streaming/sse.py:143` | kısmi sonuç / hata alanı (log yok) | C | Kalır (allow-list): stream of a disconnected client / reconnect back-off |

@@ -28,6 +28,7 @@ from app.services.upload_service import (
     validate_extension,
 )
 from app.services.usage_meter import (
+    MeteringUnavailable,
     UsageLimitExceeded,
     check_upload_limit,
     record_usage_event,
@@ -79,6 +80,11 @@ async def upload_file(
     if org_id:
         try:
             await check_upload_limit(org_id, db)
+        except MeteringUnavailable as exc:  # fail closed: a limit that cannot be counted is not "0 used"
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Kullanım sayacı şu an okunamıyor; yükleme geçici olarak durduruldu. Lütfen tekrar deneyin.",
+            ) from exc
         except UsageLimitExceeded as exc:
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,

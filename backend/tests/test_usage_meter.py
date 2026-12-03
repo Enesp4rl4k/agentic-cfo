@@ -27,6 +27,7 @@ from app.core import clock
 from app.services.usage_meter import (
     PLAN_LIMITS,
     AgentNotAllowed,
+    MeteringUnavailable,
     UsageLimitExceeded,
     check_agent_access,
     check_upload_limit,
@@ -401,14 +402,19 @@ class BrokenDb:
         return _Savepoint(self)
 
 
-async def test_a_failing_database_never_crashes_recording_counting_or_pruning():
+async def test_a_failing_database_never_crashes_recording_or_pruning_but_is_never_read_as_zero_use():
+    from app.core import degraded
+
     db = BrokenDb()
-    await record_usage_event(org_id(), "upload", db=db)           # fire-and-forget: logged, never raised
-    assert await get_org_plan(org_id(), db) == "free"
-    assert await get_monthly_usage(org_id(), "upload", db) == 0
+    degraded.reset()
+    await record_usage_event(org_id(), "upload", db=db)           # fire-and-forget: never raised, but counted
+    assert degraded.counts() == {"usage_meter.record": 1}
     assert await prune_old_usage_events(db) == 0
-    summary = await get_usage_summary(org_id(), db)
-    assert summary["plan"] == "free"
+    # A read that decides a limit does not guess: not "free", not "0 used".
+    for read in (lambda: get_org_plan(org_id(), db), lambda: get_monthly_usage(org_id(), "upload", db),
+                 lambda: get_usage_summary(org_id(), db)):
+        with pytest.raises(MeteringUnavailable):
+            await read()
 
 
 async def test_a_missing_usage_table_is_tolerated_while_the_migration_is_pending():
@@ -419,22 +425,49 @@ async def test_a_missing_usage_table_is_tolerated_while_the_migration_is_pending
             await check_upload_limit(org_id(), s)  # documented: metering is off until the table exists
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Fail-open, left for a product decision: when the counting query fails for any reason (not only the "
-    "deliberate 'table not migrated yet' case) `get_monthly_usage` logs at DEBUG and returns 0, so "
-    "`check_upload_limit` waves the upload through and an org at its limit gets unlimited usage for as long as the "
-    "database is unwell. Failing closed would also stop uploads wherever the table is missing (SQLite dev "
-    "schemas), so telling 'missing table' from 'database error' and the refusal's status code are decisions."))
 async def test_a_database_error_does_not_grant_the_upload():
-    with pytest.raises(Exception):  # noqa: B017 - UsageLimitExceeded or a 503, whichever is chosen
+    with pytest.raises(MeteringUnavailable):  # fail closed: the upload endpoints answer 503
         await check_upload_limit(org_id(), BrokenDb())
+
+
+async def test_a_real_database_error_is_a_503_on_upload_and_billing_not_an_unlimited_upload(client, monkeypatch):
+    import app.services.usage_meter as meter
+
+    h, org, _ = await kullanici(client, "unwell@example.com")
+    real = meter.get_monthly_usage
+
+    async def broken(*a, **k):
+        raise meter.MeteringUnavailable()
+
+    monkeypatch.setattr(meter, "get_monthly_usage", broken)
+    r = await post_upload(client, h)
+    assert r.status_code == 503, r.text
+    assert await rows(client._maker, org) == 0
+    assert (await client.get("/api/v1/billing/check-limit/upload", headers=h)).status_code == 503
+    assert (await client.get("/api/v1/billing/usage", headers=h)).status_code == 503
+    monkeypatch.setattr(meter, "get_monthly_usage", real)
+    assert (await post_upload(client, h)).status_code == 201  # the normal path is untouched
+
+
+def test_only_a_missing_table_is_the_soft_case():
+    from app.services.usage_meter import _table_missing
+
+    class Pg(Exception):
+        sqlstate = "42P01"
+
+    assert _table_missing(OperationalError("S", {}, Exception("no such table: usage_events")))
+    assert _table_missing(OperationalError("S", {}, Pg("relation \"usage_events\" does not exist")))
+    assert not _table_missing(OperationalError("S", {}, Exception("connection lost")))
+    assert not _table_missing(OperationalError("S", {}, Exception("database is locked")))
 
 
 async def test_a_failed_statement_is_rolled_back_to_its_savepoint_so_the_session_stays_usable():
     db = BrokenDb()
     await record_usage_event(org_id(), "upload", db=db)
-    await get_org_plan(org_id(), db)
-    await get_monthly_usage(org_id(), "upload", db)
+    with pytest.raises(MeteringUnavailable):
+        await get_org_plan(org_id(), db)
+    with pytest.raises(MeteringUnavailable):
+        await get_monthly_usage(org_id(), "upload", db)
     assert db.rolled_back == 3  # on Postgres a failed statement aborts the transaction until it is rolled back
 
 

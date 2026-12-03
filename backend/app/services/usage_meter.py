@@ -33,6 +33,34 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+class MeteringUnavailable(RuntimeError):
+    """The usage meter could not be read: the database failed (not "the table is not migrated yet"). A limit check
+    that cannot count must not read that as "0 used" (an org at its limit would upload without bound) nor the plan
+    as "free": the caller refuses the upload (HTTP 503). The message is fixed (no id, no figure)."""
+
+    def __init__(self) -> None:
+        super().__init__("usage meter unavailable")
+
+
+def _table_missing(exc: BaseException) -> bool:
+    """True for "the usage tables do not exist yet" (a development SQLite schema, a migration still pending): the one
+    soft case. SQLite says `no such table`; PostgreSQL reports SQLSTATE 42P01 (`UndefinedTable`)."""
+    orig = getattr(exc, "orig", exc)
+    if getattr(orig, "sqlstate", None) == "42P01" or getattr(orig, "pgcode", None) == "42P01":
+        return True
+    text_ = str(orig).lower()
+    return "no such table" in text_ or ("relation" in text_ and "does not exist" in text_)
+
+
+def _unavailable(site: str, exc: BaseException) -> MeteringUnavailable:
+    """A real database failure on a read that decides a limit: WARNING (type only), counted; the error to raise."""
+    from app.core import degraded
+
+    logger.warning("UsageMeter: %s failed (%s): refusing instead of guessing", site, type(exc).__name__)
+    degraded.report(f"usage_meter.{site}", exc)
+    return MeteringUnavailable()
+
+
 def _guard(db: Any) -> Any:
     """A SAVEPOINT around one metering statement: if it fails, only the savepoint is rolled back. Postgres aborts the
     whole transaction on a failed statement, which would make every later statement of the session fail (the plan
@@ -119,8 +147,12 @@ async def record_usage_event(
         await db.commit()
         logger.debug("UsageMeter: recorded %s x%d for org=%s", resource, quantity, org_id)
     except Exception as exc:
-        # Table may not exist yet (migration pending) — non-fatal
-        logger.debug("UsageMeter: record failed (non-fatal): %s", exc)
+        if _table_missing(exc):
+            logger.debug("UsageMeter: usage_events not migrated yet, event not recorded")
+        else:  # a lost event is an undercount: counted and logged at ERROR, the upload itself stands
+            from app.core import degraded
+
+            degraded.report("usage_meter.record", exc)
 
 
 # ── Plan resolution ────────────────────────────────────────────────────────────
@@ -148,7 +180,9 @@ async def get_org_plan(org_id: str, db: Any) -> str:
         if row and row[0] in PLAN_LIMITS:
             return row[0]
     except Exception as exc:
-        logger.debug("UsageMeter: plan lookup failed: %s", exc)
+        if not _table_missing(exc):
+            raise _unavailable("plan_lookup", exc) from exc
+        logger.debug("UsageMeter: billing_subscriptions not migrated yet: plan is free")
     return "free"
 
 
@@ -185,7 +219,9 @@ async def get_monthly_usage(
         row = result.fetchone()
         return int(row[0]) if row else 0
     except Exception as exc:
-        logger.debug("UsageMeter: count failed: %s", exc)
+        if not _table_missing(exc):
+            raise _unavailable("count", exc) from exc
+        logger.debug("UsageMeter: usage_events not migrated yet: metering is off")
         return 0
 
 
@@ -322,5 +358,6 @@ async def prune_old_usage_events(db: Any, days: int = 90) -> int:
             logger.info("UsageMeter: pruned %d old usage events (older than %dd)", deleted, days)
         return deleted
     except Exception as exc:
-        logger.debug("UsageMeter: prune failed: %s", exc)
+        if not _table_missing(exc):
+            logger.warning("UsageMeter: prune failed (%s)", type(exc).__name__)
         return 0
