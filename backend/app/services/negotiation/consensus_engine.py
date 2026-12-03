@@ -543,6 +543,10 @@ class ConsensusEngine:
 
             from sqlalchemy import text
 
+            from app.services.privacy.tombstone import refuse_if_erased
+
+            # A raw INSERT is invisible to the session guard (privacy.write_guard): the same lock and tombstone, by hand.
+            await refuse_if_erased(db, org_id)
             for conflict in conflicts[:3]:  # persist top 3
                 await db.execute(
                     text(

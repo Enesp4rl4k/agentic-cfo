@@ -243,6 +243,11 @@ class TemporalIntelligenceEngine:
         """PostgreSQL'e append-only INSERT."""
         try:
             from sqlalchemy import text
+
+            from app.services.privacy.tombstone import refuse_if_erased
+
+            # A raw INSERT is invisible to the session guard (privacy.write_guard): the same lock and tombstone, by hand.
+            await refuse_if_erased(self.db, event.org_id)
             await self.db.execute(
                 text("""
                     INSERT INTO temporal_analysis_events

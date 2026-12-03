@@ -18,7 +18,7 @@ refused here: the explicit guards of the analysis paths and the final sweep, whi
 
 Cost, measured by `tests/test_write_guard.py`: on PostgreSQL two short statements (the lock, the tombstone read) per
 organisation per TRANSACTION, not per write: the answer is cached on the transaction (`session.info`) and dropped when
-it ends. The cache cannot hide an erasure: while the transaction holds the shared lock, no erasure of that company can
+it ends or any (nested) transaction of it is rolled back (a rolled-back savepoint releases the locks taken inside it). The cache cannot hide an erasure: while the transaction holds the shared lock, no erasure of that company can
 commit. SQLite has no such lock, so there the read is repeated on every flush (still no false negative).
 
 Exempt (`exempt(session)`): the erasure's own transaction and the final sweep, which write the scrubbed values of the
@@ -253,6 +253,18 @@ def _transaction_end(session: Session, transaction: Any) -> None:
         session.info.pop("tombstone_parents", None)
 
 
+def _soft_rollback(session: Session, previous_transaction: Any) -> None:
+    """A rolled-back SAVEPOINT (`begin_nested()`) releases the advisory locks taken inside it: PostgreSQL drops a
+    transaction-level lock (`pg_advisory_xact_lock_shared`) acquired after a savepoint when that savepoint is rolled
+    back (https://www.postgresql.org/docs/current/explicit-locking.html, "Table-Level Locks"; the same lock manager
+    serves advisory locks). The cache would still say "checked", and a later write of the same outer transaction
+    would skip the lock. So nothing the cache holds survives a rollback: the next write takes the lock (re-entrant,
+    two short statements) again. Entries from before the savepoint are dropped too: cheaper than telling them apart,
+    and it never errs towards skipping."""
+    session.info.pop(_CHECKED, None)
+    session.info.pop("tombstone_parents", None)
+
+
 def install() -> None:
     """Register the hooks on every ORM session of this process (idempotent). Called by the API, the workers and the
     test suite at start-up."""
@@ -261,6 +273,7 @@ def install() -> None:
     event.listen(Session, "before_flush", _before_flush)
     event.listen(Session, "do_orm_execute", _do_orm_execute)
     event.listen(Session, "after_transaction_end", _transaction_end)
+    event.listen(Session, "after_soft_rollback", _soft_rollback)
     _INSTALLED["done"] = True
 
 

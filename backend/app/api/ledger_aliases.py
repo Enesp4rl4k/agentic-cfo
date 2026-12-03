@@ -168,7 +168,7 @@ async def undo_settlement(
     role = await acting_role(db, user)
     won = await db.execute(
         update(OpenItemMatch)
-        .where(OpenItemMatch.id == match_id, OpenItemMatch.status == CONFIRMED)
+        .where(OpenItemMatch.id == match_id, OpenItemMatch.org_id == org_id, OpenItemMatch.status == CONFIRMED)
         .values(status=REJECTED, decided_by=str(user.id))
         .execution_options(synchronize_session=False)
     )

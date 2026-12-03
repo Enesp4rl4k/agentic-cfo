@@ -300,7 +300,7 @@ async def approve_review(
     # continuation running twice.
     stmt = (
         update(AnalysisJob)
-        .where(AnalysisJob.id == job_id, AnalysisJob.awaiting_review.is_(True))
+        .where(AnalysisJob.id == job_id, AnalysisJob.org_id == job.org_id, AnalysisJob.awaiting_review.is_(True))
         .values(
             awaiting_review=False,
             status=JobStatus.COMPLETED,
@@ -356,7 +356,7 @@ async def reject_review(
     meta["review"] = {"rejected_by": current_user.id, "rejected_at": now.isoformat(), "reason": reason}
     result = await db.execute(
         update(AnalysisJob)
-        .where(AnalysisJob.id == job_id, AnalysisJob.awaiting_review.is_(True))
+        .where(AnalysisJob.id == job_id, AnalysisJob.org_id == job.org_id, AnalysisJob.awaiting_review.is_(True))
         .values(
             awaiting_review=False,
             status=JobStatus.FAILED,

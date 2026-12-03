@@ -333,7 +333,8 @@ async def update_waiting(
         new = payloads[row.id]
         new["hold_reasons"] = row_reasons(new)
         won = await db.execute(
-            update(HeldTransaction).where(HeldTransaction.id == row.id, HeldTransaction.status == PENDING)
+            update(HeldTransaction)
+            .where(HeldTransaction.id == row.id, HeldTransaction.org_id == org_id, HeldTransaction.status == PENDING)
             .values(payload=new).execution_options(synchronize_session=False)
         )
         if won.rowcount != 1:
@@ -408,7 +409,7 @@ async def resolve_uncommitted(
         status = RELEASED if release else REJECTED
         won = await db.execute(
             update(HeldTransaction)
-            .where(HeldTransaction.id == row.id, HeldTransaction.status == PENDING)
+            .where(HeldTransaction.id == row.id, HeldTransaction.org_id == org_id, HeldTransaction.status == PENDING)
             .values(status=status, resolved_at=now, resolved_by=user_id, payload=payload)
             .execution_options(synchronize_session=False)
         )

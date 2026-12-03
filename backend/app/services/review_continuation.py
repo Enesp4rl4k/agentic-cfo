@@ -51,7 +51,7 @@ async def _devam_yaz(db: Any, job: Any, **alanlar: Any) -> bool:
     meta["review"] = review
     sonuc = await db.execute(
         update(AnalysisJob)
-        .where(AnalysisJob.id == job.id, AnalysisJob.updated_at == job.updated_at)
+        .where(AnalysisJob.id == job.id, AnalysisJob.org_id == job.org_id, AnalysisJob.updated_at == job.updated_at)
         .values(result_metadata=meta, updated_at=datetime.now(UTC))
         .execution_options(synchronize_session=False)
     )

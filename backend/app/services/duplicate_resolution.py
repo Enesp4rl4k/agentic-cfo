@@ -181,7 +181,7 @@ async def confirm_alias(db: AsyncSession, *, user: User, row: CanonicalTransacti
     )
     # Whatever pointed at the alias now points at the canonical token: one hop, always.
     if repointed:
-        await db.execute(update(CounterpartyAlias).where(CounterpartyAlias.id.in_(repointed))
+        await db.execute(update(CounterpartyAlias).where(CounterpartyAlias.id.in_(repointed), CounterpartyAlias.org_id == org_id)
                          .values(canonical_token=proposal.canonical_token))
     if existing is None:
         existing = CounterpartyAlias(org_id=org_id, alias_token=proposal.alias_token)

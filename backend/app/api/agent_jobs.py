@@ -397,7 +397,7 @@ async def _close_review(
     now = datetime.now(UTC)
     won = await db.execute(
         update(AgentJob)
-        .where(AgentJob.id == job.id, AgentJob.status == AgentJobStatus.AWAITING_REVIEW)
+        .where(AgentJob.id == job.id, AgentJob.org_id == job.org_id, AgentJob.status == AgentJobStatus.AWAITING_REVIEW)
         .values(
             status=status,
             completed_at=now,

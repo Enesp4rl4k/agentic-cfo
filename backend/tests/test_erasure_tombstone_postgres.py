@@ -410,3 +410,104 @@ async def test_the_tombstone_costs_two_statements_per_organisation_per_transacti
         finally:
             event.remove(engine, "before_cursor_execute", record)
     assert seen == ["lock", "tombstone", "lock", "tombstone"], seen
+
+
+# ── #164 review follow-ups: a rolled-back SAVEPOINT releases the lock; raw INSERTs ──────────────────────────
+
+
+async def _exclusive_lock_is_free(maker: Any, org: str) -> bool:
+    """Whether an erasure could take the organisation's lock exclusively right now (a probe that never waits)."""
+    async with maker() as probe:
+        got = bool((await probe.execute(select(func.pg_try_advisory_xact_lock(org_erasure.org_lock_key(org))))).scalar())
+        await probe.rollback()
+    return got
+
+
+async def test_a_write_after_a_rolled_back_savepoint_takes_the_shared_lock_again(maker, tmp_path: Path) -> None:
+    """PostgreSQL releases a transaction-level advisory lock taken inside a savepoint when that savepoint is rolled
+    back. The guard's per-transaction cache must not say "locked" afterwards: the next guarded write of the same outer
+    transaction takes the lock again, and the erasure waits for that transaction."""
+    from app.models.in_app_notification import InAppNotification
+
+    async with maker() as db:
+        org = await company(db)
+    async with maker() as writer, maker() as eraser:
+        savepoint = await writer.begin_nested()
+        writer.add(InAppNotification(org_id=org, level="info", domain="cfo", message="inside the savepoint"))
+        await writer.flush()  # the guard takes the shared lock HERE, inside the savepoint
+        assert not await _exclusive_lock_is_free(maker, org), "the guard did not lock at the first write"
+        await savepoint.rollback()
+        # The premise of the fix, observed: the lock taken inside the savepoint is gone.
+        assert await _exclusive_lock_is_free(maker, org), "PostgreSQL kept the lock of a rolled-back savepoint"
+        writer.add(InAppNotification(org_id=org, level="info", domain="cfo", message="after the rollback"))
+        await writer.flush()  # a stale cache would skip the lock here
+        assert not await _exclusive_lock_is_free(maker, org), "the write after the savepoint's rollback holds no lock"
+        erasure = asyncio.create_task(org_erasure.erase_org(eraser, org, storage_root=tmp_path))
+        await asyncio.sleep(1.0)
+        assert not erasure.done(), "the erasure did not wait for the transaction that wrote after the rollback"
+        await writer.commit()
+        await asyncio.wait_for(erasure, 60)
+    async with maker() as db:
+        t = T["in_app_notifications"]
+        assert (await db.execute(select(func.count()).select_from(t).where(t.c.org_id == org))).scalar_one() == 0
+    async with maker() as late:
+        late.add(InAppNotification(org_id=org, level="info", domain="cfo", message="too late"))
+        with pytest.raises(OrgErasedError):
+            await late.flush()
+
+
+async def test_a_released_savepoint_keeps_its_lock_and_the_cache(maker) -> None:
+    from app.models.in_app_notification import InAppNotification
+
+    async with maker() as db:
+        org = await company(db)
+    async with maker() as writer:
+        async with writer.begin_nested():
+            writer.add(InAppNotification(org_id=org, level="info", domain="cfo", message="released, not rolled back"))
+            await writer.flush()
+        assert not await _exclusive_lock_is_free(maker, org)  # RELEASE SAVEPOINT keeps the lock
+        assert org in writer.info.get("tombstone_checked", set())
+        await writer.rollback()
+
+
+async def test_the_raw_inserts_of_the_usage_meter_conflicts_and_temporal_events_refuse_an_erased_organisation(
+    maker, tmp_path: Path
+) -> None:
+    """The three raw INSERTs the session guard cannot see, on the real schema (migrations 008, 014, 016): nothing is
+    written for an erased company, the live one is unaffected, and the usage meter still fails soft."""
+    import types
+
+    from app.services.negotiation.consensus_engine import ConsensusEngine
+    from app.services.temporal_intelligence import AnalysisEvent, TemporalIntelligenceEngine
+    from app.services.usage_meter import record_usage_event
+
+    async with maker() as db:
+        erased, live = await company(db), await company(db)
+    async with maker() as db:
+        await org_erasure.erase_org(db, erased, storage_root=tmp_path)
+    claim = types.SimpleNamespace(value=1.0, label="Nakit 100.000 TL")
+    conflict = types.SimpleNamespace(agent_a="cfo", agent_b="risk", claim_a=claim, claim_b=claim)
+    result = types.SimpleNamespace(agreement_score=0.5, winning_agent="cfo", narrative="karar")
+    try:
+        for org in (erased, live):
+            async with maker() as db:
+                await record_usage_event(org, "upload", db=db)  # fire-and-forget: never raises
+            async with maker() as db:
+                await ConsensusEngine()._persist_conflicts(org, "cash", {}, [conflict], result, db)
+            async with maker() as db:
+                await TemporalIntelligenceEngine(db=db)._persist_to_db(AnalysisEvent(
+                    event_id=uuid.uuid4().hex, org_id=org, agent="cfo", period="2026-11", period_type="monthly",
+                    metrics={"cash": 1}, narrative="özet", confidence=0.9, data_source="manual",
+                    recorded_at=1_795_000_000.0))  # the column is a Unix timestamp (a datetime is refused by the driver)
+        async with maker() as db:
+            for table in ("usage_events", "agent_conflicts", "temporal_analysis_events"):
+                rows = dict((await db.execute(text(
+                    f"SELECT org_id, count(*) FROM {table} WHERE org_id IN (:a, :b) GROUP BY org_id"),
+                    {"a": erased, "b": live})).all())
+                assert rows.get(erased, 0) == 0, f"{table}: a raw INSERT for an erased organisation went through"
+                assert rows.get(live) == 1, f"{table}: the live organisation's row was not written"
+    finally:
+        async with maker() as db:
+            for table in ("usage_events", "agent_conflicts", "temporal_analysis_events"):
+                await db.execute(text(f"DELETE FROM {table} WHERE org_id IN (:a, :b)"), {"a": erased, "b": live})
+            await db.commit()
