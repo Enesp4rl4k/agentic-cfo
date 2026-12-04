@@ -550,19 +550,14 @@ async def schema_state(conn: Any) -> SchemaState:
 
 
 async def _golden_warning() -> str:
-    """With DEMO_MODE on, say loudly when /demo/guest would refuse (no golden org) or serve less than the full demo."""
+    """With DEMO_MODE on, say loudly when /demo/guest would refuse (no golden org), serve less than the full demo,
+    or serve sample statements that are going stale (the text lives in demo_nakit.golden_uyarisi)."""
+    from app.core.clock import business_today
     from app.database import engine, get_session_factory
-    from app.services.demo_template import golden_durumu
+    from app.services.demo_nakit import golden_uyarisi
 
     async with get_session_factory(engine())() as db:
-        golden = await golden_durumu(db)
-    if golden.nakit_tam:
-        return "DEMO golden org ready (statements: all)"
-    return (
-        f"WARN  [demo_golden_missing] DEMO_MODE=true but the golden demo org is not ready ({golden.neden}, "
-        f"{golden.ekstre_isleri} sample statements): /demo/guest answers 503 or serves no cash radar. "
-        "Run `python scripts/demo_prefill.py` (docs/ops/demo-modu.md)."
-    )
+        return await golden_uyarisi(db, business_today())
 
 
 def main(argv: list[str] | None = None) -> int:

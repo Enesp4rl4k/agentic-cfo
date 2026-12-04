@@ -139,6 +139,7 @@ ALLOWED: dict[str, tuple[str, str]] = {
     "app/post_completion.py::_job_side_effects._invalidate_analytics_cache#1": ("C", "Redis/cache layer is optional; the authoritative store is read next"),
     "app/scheduler.py::_daily_active_org_analysis#1": ("B", "scheduled job: failure logged at ERROR; the scheduler ledger / operator alert tracks repeats"),
     "app/scheduler.py::_daily_erp_sync#1": ("B", "scheduled job: failure logged at ERROR; the scheduler ledger / operator alert tracks repeats"),
+    "app/scheduler.py::_demo_golden_refresh#1": ("B", "scheduled job: failure logged at ERROR, the old golden keeps serving; preflight warns when it goes stale"),
     "app/scheduler.py::_demo_guest_ttl_purge#1": ("B", "scheduled job: failure logged at ERROR; the scheduler ledger / operator alert tracks repeats"),
     "app/scheduler.py::_generate_morning_brief_for_org#1": ("B", "scheduled job: failure logged at ERROR; the scheduler ledger / operator alert tracks repeats"),
     "app/scheduler.py::_generate_morning_brief_for_org#2": ("B", "scheduled job: failure logged at ERROR; the scheduler ledger / operator alert tracks repeats"),

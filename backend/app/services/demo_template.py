@@ -354,7 +354,7 @@ async def purge_demo_workspace(db: AsyncSession, org_id: str) -> dict[str, int]:
     Konuk demo workspace'ini sil — `clone_demo_workspace`'ın tersi (DEMO_PLAN §D4).
 
     `DELETE /demo/reset` ile TTL cron'unun (`_demo_guest_ttl_purge`) ortak
-    çekirdeği. Silinenler: org'un DEMO_FILENAME job'ları ve onlara sert FK ile
+    çekirdeği. Silinenler: org'un tüm job'ları (konuğun yüklediği dosyalar dahil) ve onlara sert FK ile
     bağlı satırlar (Report / Transaction / Anomaly / DecisionLog / HeldTransaction), org'un
     CompanyContextSnapshot'ı (Redis cache dahil) ve CompanySemanticSnapshotRow.
 
@@ -379,10 +379,10 @@ async def purge_demo_workspace(db: AsyncSession, org_id: str) -> dict[str, int]:
 
     job_rows = (
         await db.execute(
-            select(AnalysisJob).where(
-                AnalysisJob.org_id == org_id,
-                AnalysisJob.filename.in_((DEMO_FILENAME, *NAKIT_DOSYALARI)),
-            )
+            # Org'un TÜM işleri, dosya adı ne olursa olsun: konuk kendi dosyasını da yükleyebilir ve 24 saat sonra
+            # o da gitmeli. Bu fonksiyon yalnızca konuk org'larda ve golden'da çağrılır (api/demo.py `_require_guest_org`,
+            # zamanlayıcı `is_guest_org`, `demo_prefill --force`); gerçek bir şirkete asla.
+            select(AnalysisJob).where(AnalysisJob.org_id == org_id)
         )
     ).scalars().all()
     job_ids = [str(j.id) for j in job_rows]
@@ -467,3 +467,23 @@ async def purge_demo_workspace(db: AsyncSession, org_id: str) -> dict[str, int]:
     await invalidate_company_context(org_id, db)
     logger.info("Demo workspace purged: org=%s counts=%s", org_id, counts)
     return counts
+
+
+async def purge_konuk_kimligi(db: AsyncSession, org_id: str) -> dict[str, int]:
+    """Süresi dolan konuğun kimlik satırlarını sil: yalnızca `is_guest_org` org'u ve `@demo.local` kullanıcıları.
+
+    Konuğun kullanıcısı ve org'u yalnızca `/demo/guest` için üretilmiştir (rastgele parola, uydurma e-posta);
+    başka kimse onlara bağlı değildir. Kullanım sayacı da silinir. Başka bir org'un ya da gerçek bir kullanıcının
+    satırına dokunulmaz: org konuk parmak izini taşımıyorsa hiçbir şey silinmez."""
+    from sqlalchemy import text
+
+    from app.models.user import User
+
+    org = await db.get(Organization, org_id)
+    if org is None or not is_guest_org(org):
+        return {"users": 0, "orgs": 0}
+    await db.execute(text("DELETE FROM usage_events WHERE org_id = :o"), {"o": org_id})
+    users = await db.execute(delete(User).where(User.org_id == org_id, User.email.like("%@demo.local")))
+    orgs = await db.execute(delete(Organization).where(Organization.id == org_id))
+    await db.commit()
+    return {"users": int(users.rowcount or 0), "orgs": int(orgs.rowcount or 0)}

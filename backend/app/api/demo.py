@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NoReturn
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import require_decider
@@ -63,6 +63,27 @@ def _golden_hatasi(neden: str) -> NoReturn:
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         detail="Demo verisi şu an hazır değil; hiçbir boş çalışma alanı oluşturulmadı. Lütfen biraz sonra tekrar deneyin.",
     )
+
+
+# Her konuk bir org + kullanıcı + golden klonu üretir: genel API limitinden (dakikada 120) çok daha sıkı, IP başına.
+KONUK_LIMITLERI = (("dakika", 5, 60), ("gun", 30, 86400))
+
+
+async def _konuk_hiz_siniri(request: Request) -> None:
+    """IP başına dakikada 5 ve günde 30 konuk; aşılırsa düz Türkçe bir 429. Sayaç mevcut limitleyicidir
+    (Redis'te ortak, yoksa süreç içi); IP, güvenilir vekil kurallarıyla `client_ip`ten gelir."""
+    from app.core.client_ip import client_ip
+    from app.middleware.rate_limit import consume
+
+    ip = client_ip(request)
+    for ad, adet, saniye in KONUK_LIMITLERI:
+        if not await consume(f"demo-guest:{ad}:{ip}", adet, saniye):
+            logger.warning("Demo konuk sınırı aşıldı: ip=%s pencere=%s", ip, ad)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=("Çok fazla demo isteği gönderdiniz. Lütfen bir dakika sonra tekrar deneyin." if ad == "dakika"
+                        else "Bugün için demo hakkınız doldu. Lütfen yarın tekrar deneyin."),
+            )
 
 
 async def _konuk_sil(db: AsyncSession, user_id: Any, org_id: Any) -> None:
@@ -123,7 +144,7 @@ async def _get_demo_csv_content() -> bytes:
 
 
 @router.post("/demo/guest", status_code=status.HTTP_201_CREATED)
-async def create_demo_guest(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+async def create_demo_guest(request: Request, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """
     One-click guest demo session — try the product without signing up.
 
@@ -147,6 +168,7 @@ async def create_demo_guest(db: AsyncSession = Depends(get_db)) -> dict[str, Any
     settings = get_settings()
     if not settings.demo_mode:
         raise HTTPException(status_code=403, detail="Demo modu kapalı.")
+    await _konuk_hiz_siniri(request)
 
     # Boş golden = boş konuk. Konuğa boş bir çalışma alanı vermektense, hiçbir şey oluşturmadan açık hata döneriz
     # (operatöre log: python scripts/demo_prefill.py, docs/ops/demo-modu.md).

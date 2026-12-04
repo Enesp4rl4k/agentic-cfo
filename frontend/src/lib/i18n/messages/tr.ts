@@ -448,6 +448,8 @@ export const tr: MessageTree = {
     starting: "Analiz başlatılıyor…",
     startSample: "Örnek şirket analizini başlat",
     startFailed: "Demo başlatılamadı.",
+    sampleLabel: "Örnek veri — Örnek Ticaret A.Ş. (kurgusal şirket)",
+    sampleApprovedNote: "USD ekstresi güven kapısında beklemişti; onu sistem kendiliğinden değil, demo kurulumu onayladı.",
   },
   decisionPacket: {
     unavailable: "Hesaplanamadı",
@@ -632,7 +634,7 @@ export const tr: MessageTree = {
     subtitle: "CSV, XLSX veya PDF — CFO pipeline ile analiz.",
     sampleStatements: {
       title: "Örnek ekstre indir",
-      body: "Kendi verinizi yüklemek istemezseniz, kurgusal \"Örnek Ticaret A.Ş.\" şirketinin iki banka ekstresini indirip aşağıya bırakın (her birini ayrı yükleyin). Gerçek kişi ya da kuruluş verisi içermez; birkaç satır sistemin okuyamayacağı biçimde bırakılmıştır ve \"Bekleyen kayıtlar\" ekranında size sorulur.",
+      body: "Kendi verinizi yüklemek istemezseniz, kurgusal \"Örnek Ticaret A.Ş.\" şirketinin iki banka ekstresini indirip aşağıya bırakın (her birini ayrı yükleyin). Gerçek kişi ya da kuruluş verisi içermez; bazı satırlar bilerek eksik bırakılmıştır (bakiye sütunu boş blokaj satırları, tutarı 0,00 olan bir iade); sistem bunları okur ama bakiye zincirine katmaz, bekletir ve \"Bekleyen kayıtlar\" ekranında size sorar. Bu dosyalar sabit tarihlidir (dönem sonu 30.11.2026): bugünden eskiyse nakit radarı bakiyeyi \"son bilinen\" diye etiketler. Demo oturumundaki ekstreler ise çalışma tarihine göre yeniden üretilir.",
       tl: "TL hesap ekstresi (CSV)",
       usd: "USD hesap ekstresi (CSV)",
     },

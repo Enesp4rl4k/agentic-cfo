@@ -8,6 +8,8 @@ döndüğünü doğrular.
 from __future__ import annotations
 
 import importlib.util
+import subprocess
+import sys
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -31,17 +33,14 @@ from app.services.demo_template import golden_durumu
 from tests.api_helpers import arka_plan_bitsin, bellek_istemcisi
 from tests.golden_seed import _auth, _seed_golden
 
-_URETEC = Path(__file__).resolve().parents[1] / "scripts" / "ornek_ekstre_uret.py"
 _BUGUN = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)   # ekstreler 30 Kasım'da biter: bakiye 2 günlük, güncel
 ANCHOR = date(2026, 12, 2)
 
 
 def _uretec():
-    spec = importlib.util.spec_from_file_location("ornek_ekstre_uret", _URETEC)
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    from app.services import demo_ornek_ekstre
+
+    return demo_ornek_ekstre
 
 
 @pytest_asyncio.fixture
@@ -125,6 +124,8 @@ def test_the_frontend_download_copies_match_the_fixtures():
 
 # ── prefill: gerçek yoldan golden ────────────────────────────────────────────────────────────────
 
+FIGUR_2_ARALIK = ("2026-12-01", 307_395_00)
+FIGUR_USD = [("USD", 193_518_00)]
 BEKLEYEN = {("Blokaj - provizyon tutarı (bakiyeye yansımadı)", "balance_outside_chain"): 3,
             ("Hesap işletim ücreti iadesi", "amount_zero"): 1}
 
@@ -156,8 +157,7 @@ async def test_the_fixture_holds_rows_the_parser_legitimately_holds(ortam):
         for neden in r.payload["hold_reasons"]:
             anahtar = (r.payload["description"], neden)
             sayim[anahtar] = sayim.get(anahtar, 0) + 1
-    assert sayim == {**BEKLEYEN, ("Blokaj - provizyon tutarı (bakiyeye yansımadı)", "balance_outside_chain"): 3} or \
-        sum(sayim.values()) == 4
+    assert sayim == BEKLEYEN
     assert {isimler[r.job_id] for r in rows} == set(NAKIT_DOSYALARI)   # biri TL, biri USD ekstresinde
 
 
@@ -341,3 +341,259 @@ async def test_refreshing_the_golden_replaces_the_statements_without_doubling_an
     assert ledger_after == ledger_before > 0
     assert len(await _pending(ortam, org_id)) == 4
     assert (await _radar(ortam, org_id)).starting_cash_cents == 399_648_00
+
+
+def test_the_generator_cli_writes_the_same_bytes(tmp_path):
+    """`scripts/ornek_ekstre_uret.py` yalnızca ince bir sarmalayıcıdır; mantık app/ altındaki modüldedir."""
+    betik = Path(__file__).resolve().parents[1] / "scripts" / "ornek_ekstre_uret.py"
+    subprocess.run([sys.executable, str(betik), "--cikti", str(tmp_path)], check=True, capture_output=True)
+    for ad in NAKIT_DOSYALARI:
+        assert (tmp_path / ad).read_bytes() == (ORNEK_KLASOR / ad).read_bytes()
+
+
+# ── çalışma tarihine göre ekstre: bayatlama, yenileme, saat sabitleme ───────────────────────────
+
+
+def _son_is_gunu(g: date) -> date:
+    """Ekstrenin son satırı bitişin kendisine ya da ondan önceki son iş gününe düşer."""
+    from datetime import timedelta
+
+    while g.weekday() >= 5:
+        g -= timedelta(days=1)
+    return g
+
+
+def _gun(g: date) -> datetime:
+    return datetime(g.year, g.month, g.day, 10, 0, tzinfo=UTC)
+
+
+async def _golden_org_id(c) -> str:
+    from app.models.organization import Organization
+    from app.services.demo_template import GOLDEN_SLUG
+
+    async with c._maker() as db:
+        return str((await db.execute(select(Organization.id).where(Organization.slug == GOLDEN_SLUG))).scalar_one())
+
+
+async def _prefill_gibi(c, org_id: str) -> dict:
+    """`demo_prefill`'in ekstre adımı: son gün = İstanbul iş gününün dünü."""
+    from datetime import timedelta
+
+    async with c._maker() as db:
+        ozet = await ekstreleri_yukle(db, org_id, bitis=clock.business_today() - timedelta(days=1))
+    await arka_plan_bitsin()
+    return ozet
+
+
+async def _radar_bugun(c, org_id: str):
+    async with c._maker() as db:
+        return await compute_cash_radar(db, org_id, anchor_date=clock.business_today())
+
+
+def test_the_generator_is_deterministic_for_one_end_date_and_moves_with_it():
+    uretec = _uretec()
+    d = date(2026, 12, 1)
+    assert uretec.uret(d) == uretec.uret(d)
+    assert uretec.uret(d) != uretec.uret(date(2027, 1, 1))
+    assert "01.12.2026" in uretec.uret(d)[uretec.DOSYA_TRY].splitlines()[1]      # "Dönem: 01.09.2026 - 01.12.2026"
+
+
+async def test_figures_for_a_pinned_date_are_fixed(ortam):
+    """Saat 2 Aralık 2026'ya sabit: ekstreler 1 Aralık'ta biter, rakam sabit tohumdan çıkar."""
+    await _seed_golden(ortam._maker)
+    org_id = await _golden_org_id(ortam)
+    ozet = await _prefill_gibi(ortam, org_id)
+    radar = await _radar_bugun(ortam, org_id)
+    assert ozet["bekleyen_kayit"] == 4
+    assert radar.opening_cash is not None
+    assert (radar.starting_cash_as_of, radar.starting_cash_cents) == FIGUR_2_ARALIK
+    assert [(b["currency"], b["balance_cents"]) for b in radar.other_currency_balances] == FIGUR_USD
+    assert radar.opening_cash.age_days == 1 and not radar.opening_cash.stale
+
+
+async def test_prefill_on_day_d_and_on_d_plus_30_both_give_a_radar_that_is_not_stale(ortam):
+    from datetime import timedelta
+
+    await _seed_golden(ortam._maker)
+    org_id = await _golden_org_id(ortam)
+    for gun in (date(2026, 12, 2), date(2026, 12, 2) + timedelta(days=30)):
+        with clock.pinned(_gun(gun)):
+            await _prefill_gibi(ortam, org_id)          # ikincisi eskiyi (bayat) yeniler
+            radar = await _radar_bugun(ortam, org_id)
+            assert radar.opening_cash is not None and not radar.opening_cash.stale, gun
+            assert radar.starting_cash_as_of == _son_is_gunu(gun - timedelta(days=1)).isoformat()
+            assert radar.runway["status"] == "computed"
+            async with ortam._maker() as db:
+                assert (await db.execute(select(func.count()).select_from(AnalysisJob).where(
+                    AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalar_one() == 2     # eskiler birikmez
+
+
+async def test_a_golden_older_than_the_threshold_is_refreshed_and_a_fresh_one_is_left_alone(ortam):
+    from datetime import timedelta
+
+    from app.services.demo_nakit import golden_yenile_gerekirse, yenileme_esigi_gun
+
+    await _seed_golden(ortam._maker)
+    org_id = await _golden_org_id(ortam)
+    await _prefill_gibi(ortam, org_id)                       # 2 Aralık: ekstreler 1 Aralık'ta biter
+    assert yenileme_esigi_gun() < get_settings().radar_balance_stale_after_days
+    async with ortam._maker() as db:
+        eski = set((await db.execute(select(AnalysisJob.id).where(AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalars())
+    esik = yenileme_esigi_gun()
+    with clock.pinned(_gun(date(2026, 12, 1) + timedelta(days=esik))):          # tam eşikte: henüz taze
+        async with ortam._maker() as db:
+            assert await golden_yenile_gerekirse(db, clock.business_today()) == "taze"
+    bugun = date(2026, 12, 1) + timedelta(days=esik + 1)
+    with clock.pinned(_gun(bugun)):                                             # eşiği aştı: yenilenir
+        async with ortam._maker() as db:
+            assert await golden_yenile_gerekirse(db, bugun) == "yenilendi"
+        await arka_plan_bitsin()
+        async with ortam._maker() as db:
+            yeni = set((await db.execute(select(AnalysisJob.id).where(AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalars())
+            sayi = (await db.execute(select(func.count()).select_from(HeldTransaction).where(HeldTransaction.org_id == org_id))).scalar_one()
+        assert len(yeni) == 2 and yeni.isdisjoint(eski)
+        assert sayi == 4                                                        # eski sorular gitti, yenileri geldi: çiftlenmedi
+        radar = await _radar_bugun(ortam, org_id)
+        assert radar.opening_cash is not None and not radar.opening_cash.stale
+        assert radar.starting_cash_as_of == _son_is_gunu(bugun - timedelta(days=1)).isoformat()
+
+
+async def test_the_scheduler_job_refreshes_only_in_demo_mode(ortam, monkeypatch):
+    from datetime import timedelta
+
+    from app.scheduler import _demo_golden_refresh
+
+    await _seed_golden(ortam._maker)
+    org_id = await _golden_org_id(ortam)
+    await _prefill_gibi(ortam, org_id)
+    uzak = date(2026, 12, 20)
+    with clock.pinned(_gun(uzak)):
+        monkeypatch.setattr(get_settings(), "demo_mode", False)
+        await _demo_golden_refresh()                                            # demo_mode kapalı: dokunmaz
+        assert (await _radar_bugun(ortam, org_id)).starting_cash_as_of == "2026-12-01"
+        monkeypatch.setattr(get_settings(), "demo_mode", True)
+        await _demo_golden_refresh()
+        await arka_plan_bitsin()
+        assert (await _radar_bugun(ortam, org_id)).starting_cash_as_of == _son_is_gunu(uzak - timedelta(days=1)).isoformat()
+
+
+async def test_a_failed_refresh_keeps_serving_the_old_golden_and_the_preflight_warns(ortam, monkeypatch):
+    from datetime import timedelta
+
+    import app.services.demo_nakit as nakit
+    from app.core.preflight import _golden_warning
+
+    await _seed_golden(ortam._maker)
+    org_id = await _golden_org_id(ortam)
+    await _prefill_gibi(ortam, org_id)
+    async with ortam._maker() as db:
+        eski = set((await db.execute(select(AnalysisJob.id).where(AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalars())
+    onceki = (await _radar_bugun(ortam, org_id)).starting_cash_cents
+
+    gercek, cagri = nakit._yukle, {"n": 0}
+
+    async def ikincide_dus(*a, **k):
+        cagri["n"] += 1
+        if cagri["n"] == 2:                       # TL yüklendi, USD düşer: yenileme yarıda kalır
+            raise nakit.NakitYuklemeHatasi("deneme: USD ekstresi alınamadı")
+        return await gercek(*a, **k)
+
+    monkeypatch.setattr(nakit, "_yukle", ikincide_dus)
+    bugun = date(2026, 12, 1) + timedelta(days=get_settings().radar_balance_stale_after_days + 3)
+    with clock.pinned(_gun(bugun)):
+        async with ortam._maker() as db:
+            try:
+                await nakit.golden_yenile_gerekirse(db, bugun)
+                raise AssertionError("yenileme düşmeliydi")
+            except nakit.NakitYuklemeHatasi:
+                pass
+        async with ortam._maker() as db:
+            kalan = set((await db.execute(select(AnalysisJob.id).where(AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalars())
+            assert kalan == eski                                                # yarım yeniler geri alındı, eski aynen duruyor
+            assert (await golden_durumu(db)).nakit_tam
+        # Eski golden sunulur (boş org yok); radar bayat etiketiyle, çökmeden.
+        g = await _guest(ortam)
+        veri = (await ortam.get(f"/api/v1/ledger/cash-radar?anchor_date={bugun.isoformat()}", headers=_auth(g))).json()["data"]
+        assert veri["starting_cash_cents"] == onceki
+        assert veri["opening_cash"]["stale"] is True and veri["opening_cash"]["basis"] != "known"
+        assert "demo_golden_stale" in await _golden_warning()
+
+
+async def test_a_stale_golden_renders_with_the_stale_label_and_does_not_crash(ortam):
+    """Fixture 30 Kasım'da biter; 20 Aralık'ta radar bakiyeyi "son bilinen" diye etiketler, rakamı silmez."""
+    org_id = await _golden_with_statements(ortam)
+    async with ortam._maker() as db:
+        radar = await compute_cash_radar(db, org_id, anchor_date=date(2026, 12, 20))
+    oc = radar.opening_cash
+    assert oc is not None and oc.stale and oc.age_days == 20 and oc.balance_cents == 399_648_00
+    assert oc.basis == "assumed" and oc.basis_note
+    assert radar.starting_cash_cents == 399_648_00
+
+
+async def test_the_guest_image_has_the_generator_inside_app():
+    """Zamanlayıcı imajda koşar; imajda yalnızca `app/` vardır (scripts/ ve demo/ yok): üretici app/ altında olmalı."""
+    import app.services.demo_ornek_ekstre as mod
+
+    assert "/app/services/" in Path(mod.__file__).as_posix()
+
+
+# ── 24 saatlik temizlik: her dosya adı ve konuğun kimliği ────────────────────────────────────────
+
+
+async def test_the_ttl_purge_removes_every_guest_upload_and_the_guest_identity(ortam):
+    from datetime import timedelta
+
+    from app.models.organization import Organization
+    from app.models.user import User
+    from app.scheduler import _purge_expired_guests
+
+    await _golden_with_statements(ortam)
+    g = await _guest(ortam)
+    org = g["user"]["org_id"]
+    from app.models.analysis_job import JobStatus
+
+    async with ortam._maker() as db:
+        for ad in ("benim_dosyam.csv", "ekstre-2026.xlsx"):          # konuğun kendi yüklediği, demo adı taşımayan dosyalar
+            j = AnalysisJob(status=JobStatus.COMPLETED, filename=ad, file_path=f"x-{ad}", file_type="csv", org_id=org, user_id=None)
+            db.add(j)
+            await db.flush()
+            db.add(HeldTransaction(job_id=j.id, org_id=org, row_key=ad, status="pending", payload={"hold_reasons": ["amount_zero"]}))
+        o = await db.get(Organization, org)
+        o.created_at = datetime.now(UTC) - timedelta(hours=25)
+        await db.commit()
+        assert await _purge_expired_guests(db, ttl_hours=24) == 1
+    async with ortam._maker() as db:
+        assert (await db.execute(select(func.count()).select_from(AnalysisJob).where(AnalysisJob.org_id == org))).scalar_one() == 0
+        assert (await db.execute(select(func.count()).select_from(HeldTransaction).where(HeldTransaction.org_id == org))).scalar_one() == 0
+        assert await db.get(Organization, org) is None
+        assert (await db.execute(select(func.count()).select_from(User).where(User.org_id == org))).scalar_one() == 0
+        assert (await golden_durumu(db)).nakit_tam                    # golden'a dokunulmadı
+
+
+async def test_the_identity_purge_never_touches_a_real_organisation(ortam):
+    from app.api.org import _regional_defaults
+    from app.models.organization import Organization
+    from app.services.demo_template import purge_konuk_kimligi
+
+    async with ortam._maker() as db:
+        db.add(Organization(name="Gerçek AŞ", slug="demo-0123456789ab", **_regional_defaults("TR")))   # slug taklidi, konuk değil
+        await db.commit()
+        org = (await db.execute(select(Organization.id).where(Organization.slug == "demo-0123456789ab"))).scalar_one()
+        assert await purge_konuk_kimligi(db, str(org)) == {"users": 0, "orgs": 0}
+        assert await db.get(Organization, org) is not None
+
+
+# ── /demo/guest hız sınırı ───────────────────────────────────────────────────────────────────────
+
+
+async def test_demo_guest_is_rate_limited_per_ip_with_a_plain_turkish_message(ortam, monkeypatch):
+    from app.middleware import rate_limit
+
+    rate_limit._counters.clear()
+    await _golden_with_statements(ortam)
+    for _ in range(5):
+        assert (await ortam.post("/api/v1/demo/guest")).status_code == 201
+    r = await ortam.post("/api/v1/demo/guest")
+    assert r.status_code == 429
+    assert "bir dakika sonra" in r.json()["error"]
+    rate_limit._counters.clear()

@@ -42,6 +42,7 @@ _BUSINESS_KEY = re.compile(
 
 # Each entry: path -> {rule: reason}. Rules: "amount", "name", "status", "random", "default".
 ALLOWED: dict[str, dict[str, str]] = {
+    "app/services/demo_ornek_ekstre.py": {"random": "seeded generator of the labelled fictitious sample company's statements (demo mode only)"},
     "app/services/monte_carlo.py": {"random": "Monte Carlo draws from the caller's real inputs and volatility"},
     "app/agents/orchestration/anomaly_ml_service.py": {"random": "seeded bootstrap of real anomaly scores"},
     "app/agents/compliance/turkey_regulations.py": {"amount": "statutory fine ranges quoted from Turkish law, not company data"},

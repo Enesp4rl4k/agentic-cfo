@@ -4,26 +4,35 @@ LinkedIn bağlantısından gelen test kullanıcıları tek tıkla bir **konuk ç
 Konuk, önceden hesaplanmış "golden" org'un (`slug=demo-golden`) kopyasıdır. Golden org şunları taşır:
 
 - **Örnek Ticaret A.Ş.** (kurgusal): iki banka ekstresi, TL ve USD hesap, Ağustos-Kasım 2026, maaş, kira, vergi/SGK, kredi
-  taksiti, tedarikçi ödemeleri, müşteri tahsilatları, POS aktarımları. Dosyalar `demo/ornek_sirket/`, üretici
-  `backend/scripts/ornek_ekstre_uret.py` (sabit tohum: her seferinde aynı baytlar). Ad, IBAN ve karşı taraflar uydurmadır;
+  taksiti, tedarikçi ödemeleri, müşteri tahsilatları, POS aktarımları. Üretici `backend/app/services/demo_ornek_ekstre.py`
+  (sabit tohum: aynı bitiş tarihi her seferinde aynı baytları verir; CLI: `backend/scripts/ornek_ekstre_uret.py`).
+  **Golden org'a giren ekstreler çalışma tarihine göre üretilir** (son gün = o günün İstanbul takvimindeki dünü, bkz. bölüm 5).
+  `demo/ornek_sirket/` içindeki dosyalar ise 30 Kasım 2026'da biten, sabit tarihli kanonik örnektir ve yalnızca
+  "Örnek ekstre indir" bağlantısının kaynağıdır. Ad, IBAN ve karşı taraflar uydurmadır;
   IBAN'lar `TR00` sağlama hanesiyle yazılmıştır, hiçbir gerçek hesap olamaz.
 - Ekstreler **gerçek yükleme yolundan** geçer (yükleme kapısı, worker, defter): el yazması sonuç yoktur. Nakit radarı,
   bekleyen kayıtlar ve nakit pisti sistemin kendi hesabıdır. Eksik olan eksik görünür.
 - Logo Tiger 2024 örnek CSV'si (eskisi gibi) ve altı rol ajanının örnek girdileri.
 
-Sistemin bu veriden bugün hesapladığı değerler (`tests/test_demo_nakit.py` kilitler; parser değişirse test düşer, demo
-sessizce değişmez): kasa ₺399.648,00 (30 Kasım 2026; dayanak "varsayım": iki satır bakiye zincirinin dışında kalıyor),
-USD hesap 183.905,00 USD (TRY'ye çevrilmez, ayrı gösterilir), nakit pisti 2,9 ay, **4 bekleyen kayıt**: 3 provizyon/blokaj
-satırı (bakiye sütunu boş, `balance_outside_chain`) ve 1 sıfır tutarlı satır (`amount_zero`).
+Sistemin bu veriden hesapladığı değerler tarihe bağlıdır (rakamlar bitiş tarihiyle değişir). Testler saati sabitler:
+2 Aralık 2026 için kasa ₺307.395,00 (1 Aralık 2026 bakiyesi; dayanak "varsayım": blokaj satırları bakiye zincirinin dışında
+kalıyor), USD hesap 193.518,00 USD (TRY'ye çevrilmez, ayrı gösterilir), **4 bekleyen kayıt**: 3 provizyon/blokaj satırı
+(bakiye sütunu boş, `balance_outside_chain`) ve 1 sıfır tutarlı satır (`amount_zero`). Parser değişirse test düşer, demo
+sessizce değişmez.
 
 ## 1. Demo asla gerçek şirketlerin olduğu yığında çalışmaz
+
+> **`docker-compose.demo.yml` yalnızca localhost içindir; herkese açık bir dağıtım DEĞİLDİR.** Düz HTTP çalışır, Postgres
+> (5432) ve Redis (6379) portları ana makineye yayımlanır (varsayılan parola `demo-local-only`), sırlar `.env.demo.example` örnek dosyasından gelir, CORS sabittir
+> (`http://localhost:3000,http://127.0.0.1:3000`) ve frontend API adresi `http://localhost:8000` olarak derlenir. İnternete
+> açılan bir demo için bölüm 7'deki açık maddeler tamamlanmadan bu dosyayı bir sunucuya koymayın.
 
 `DEMO_MODE=true` iken `APP_ENV=production` ya da `staging` ise preflight **FATAL** verir (konuk girişi ve örnek veri,
 gerçek şirketlerin imzaladığı yerde çalışmamalı). Bu bilerek böyledir. Demo için **ayrı bir yığın** kurun: kendi veritabanı,
 kendi volume'leri, kendi alan adları, `APP_ENV=demo`.
 
-- Yerel / hızlı deneme: `docker compose -f docker-compose.demo.yml up --build -d` (APP_ENV=demo, frontend `NEXT_PUBLIC_DEMO_MODE=true`).
-- Sunucuda: `docker-compose.prod.yml`'in ayrı bir proje adıyla (`-p aicfo-demo`) ve ayrı `.env` ile kopyası. Dikkat:
+- Yerel / hızlı deneme (yalnızca kendi makineniz): `docker compose -f docker-compose.demo.yml up --build -d` (APP_ENV=demo, frontend `NEXT_PUBLIC_DEMO_MODE=true`).
+- Sunucuda (henüz hazır değil, bölüm 7): `docker-compose.prod.yml`'in ayrı bir proje adıyla (`-p aicfo-demo`) ve ayrı `.env` ile kopyası. Dikkat:
   prod compose frontend'i `NEXT_PUBLIC_DEMO_MODE: "false"` ile **derler** (tarayıcı paketine gömülür); demo yığınında bunun
   `"true"` olduğu bir override dosyasıyla derleyin. Bu override'ı ve ayrı proje adıyla kurulumu bu PR'da çalıştırıp
   **doğrulamadım**; ilk kurulumda elle doğrulayın.
@@ -83,28 +92,56 @@ Operatör logunda `Demo konuğu verilemedi (neden=...)` satırı bu betiğe yön
 Logo Tiger 2024 örnek analizinin satırları golden'da para birimi belirsiz olduğu için hep bekler (163 satır); bunlar konuğa
 **klonlanmaz** (eskiden de klonlanmıyordu), "Bekleyen kayıtlar" yalnızca ekstre sorularını gösterir.
 
-## 5. Bakiye bayatlaması (önemli)
+## 5. Bakiye bayatlaması: ekstreler çalışma tarihine göre üretilir
 
-Radar, ekstre bakiyesini `RADAR_BALANCE_STALE_AFTER_DAYS` (varsayılan 7) günden eskiyse "bayat" sayar ve bunu söyler.
-Committed ekstreler 30 Kasım 2026'da biter: demo, bu tarihten bir hafta sonra "bakiye eski" uyarısıyla görünür (dürüst, ama
-vitrin için istenmeyen). Lansmandan önce dönemi kaydırın:
+Radar, ekstre bakiyesini `RADAR_BALANCE_STALE_AFTER_DAYS` (varsayılan 7) günden eskiyse "bayat" sayar, "son bilinen" diye
+etiketler ve nakit pistinde varsayım diye işaretler. Sabit tarihli ekstreler bu yüzden vitrinde bayatlar. Çözüm:
 
-```bash
-cd backend && python scripts/ornek_ekstre_uret.py --bitis 2027-02-28     # son 4 ay; ../demo/ornek_sirket/ içine yazar
-cp ../demo/ornek_sirket/*.csv ../frontend/public/ornek-ekstre/           # indirme kopyaları aynı kalmalı (test kilitler)
-```
+- **Prefill**: `demo_prefill.py` ekstreleri bellekte üretir (`ekstreleri_yukle(..., bitis=dün)`); dosya okumaz. Aynı bitiş tarihi
+  aynı baytları verir (sabit tohum). Ekstre bitişten sonraki hareketleri içermez ve son satır son iş gününe düşer.
+- **Otomatik yenileme**: zamanlayıcı (`demo_golden_refresh`, saatlik, yalnızca `DEMO_MODE=true`) golden'ın kanıtlı bakiyesi
+  `RADAR_BALANCE_STALE_AFTER_DAYS - 3` günden (varsayılanda 4) eskiyse ekstreleri yeniden üretip yükler. Eşik radarın
+  bayatlık sabitinden türer, onun altında kalır. Yenilemeden önce eski ekstreler **silinmez**: yeniler başarıyla tamamlanınca
+  eskiler (satırları, bekleyen soruları, defter kayıtlarıyla) silinir; yenileme düşerse yarım yeniler geri alınır ve eski golden
+  olduğu gibi kalır. Zamanlayıcı yalnızca ekstre kısmını yeniler; Logo analizi ve rol ajanları için `demo_prefill.py` gerekir.
+- **Yenileme düşerse**: `/demo/guest` eski golden'ı sunmaya devam eder (asla boş org vermez), radar bakiyeyi bayat etiketiyle
+  gösterir (çökmez) ve preflight `WARN [demo_golden_stale]` verir. Operatör worker logunda `Demo golden yenileme hatasi` satırını
+  arar; çözülmezse `demo_prefill.py --force` çalıştırır.
+- Konuklar golden'dan kopyalanır; golden o gün taze ise konuk da taze görür. Konuk ekranlarında "Örnek veri — Örnek Ticaret
+  A.Ş. (kurgusal şirket)" etiketi kalıcıdır (Nakit Radarı ve Bekleyen kayıtlar) ve USD ekstresinin güven kapısını
+  sistemin değil demo kurulumunun onayladığını söyler.
 
-Sonra `demo_prefill.py --force` (yukarıdaki kopyalama adımlarıyla). `--bitis` verilmeden üretilen dosyalar committed olanla
-birebir aynıdır; farklı `--bitis` ile commit edilmiş dosyaları da güncelleyin (aksi halde
-`test_committed_fixtures_are_exactly_what_the_generator_writes` düşer). Rakamlar tarihe göre değişir; testteki sabit
-değerleri de güncelleyin.
+`demo/ornek_sirket/` ve `frontend/public/ornek-ekstre/` hâlâ 30 Kasım 2026'da biten kanonik örnektir; indirme metni bunun
+sabit tarihli olduğunu söyler. Başka bir örnek dönem isterseniz:
+`cd backend && python scripts/ornek_ekstre_uret.py --bitis 2027-02-28` ve çıktıyı iki klasöre de kopyalayın (testler ikisinin
+birebir aynı olmasını ve üreticiyle eşleşmesini kilitler).
 
 ## 6. Bilinen sınırlar
 
 - Bu doküman bir sunucuda baştan sona **koşturulmadı**: komutlar yerel SQLite üzerinde (`demo_prefill.py` tam koşu,
   `--check`, `--force` yolu testte) doğrulandı; `docker cp`/`exec` adımları ve demo yığınının prod compose'tan türetilmesi
   elle doğrulanmalıdır.
-- Ücretsiz planın yükleme sınırı (ayda 3) yükleme kapısında uygulanır. Golden'a yazılan 2 yükleme sayaca girer; `--force`
-  sayacı sıfırlar. Konuklara klon yazılırken sayaç artmaz, her konuk kendi 3 yüklemesini kullanır.
+- Ücretsiz planın yükleme sınırı (ayda 3) yükleme kapısında uygulanır. Golden'a yazılan 2 yükleme sayaca girer; `--force` ve
+  otomatik yenileme sayacı sıfırlar (golden'ın sahibi yoktur). Konuklara klon yazılırken sayaç artmaz, her konuk kendi 3 yüklemesini kullanır.
 - Prefill'in Logo adımı `demo/data/logo_tiger_2024.csv` bulunamazsa 25 satırlık yedek CSV'ye düşer (logda uyarı): `/demo`
   kopyalamasını atlamayın.
+- `/demo/guest` IP başına dakikada 5 ve günde 30 konukla sınırlıdır (mevcut limitleyici: Redis'te ortak; güvenilir vekil
+  kurallarıyla istemci IP'si). Aşılınca düz Türkçe bir 429 döner. Vekil arkasında `TRUSTED_PROXY_CIDRS`/`TRUSTED_PROXY_COUNT`
+  doğru ayarlanmazsa herkes tek IP görünür.
+- 24 saatlik temizlik konuğun tüm işlerini (hangi dosya adıyla yüklenmiş olursa olsun), bekleyen satırlarını, defterini,
+  kullanım sayacını ve yalnızca demo'ya ait kimlik satırlarını (`@demo.local` kullanıcı ve konuk org'u) siler. Kimlik satırları
+  `/demo/guest`'in ürettiği, rastgele parolalı, başka kimsenin bağlanmadığı satırlardır; konuk parmak izi taşımayan bir org'a
+  dokunulmaz.
+
+## 7. Açık madde: herkese açık demo yığını (bu PR'da kurulmadı)
+
+Aşağıdakiler yapılmadan demo internete açılmamalıdır; hiçbiri bu PR'da inşa edilmedi:
+
+1. **TLS ve alan adı**: ters vekil (HTTPS), `NEXT_PUBLIC_API_URL` ve CORS'un gerçek alan adlarına göre ayarlanması.
+2. **Postgres ve Redis portlarını kapatmak**: `5432` ve `6379` yayımı kaldırılmalı, `DEMO_POSTGRES_PASSWORD` güçlü ve gizli olmalı.
+3. **Gizli anahtarlar**: JWT/oturum sırları ve diğer sırlar yerel varsayılanlarla bırakılamaz.
+4. **Güvenilir vekil ayarı**: `TRUSTED_PROXY_CIDRS` ya da `TRUSTED_PROXY_COUNT`; aksi halde konuk hız sınırı vekil adresini sayar.
+5. **Frontend derlemesi**: `NEXT_PUBLIC_DEMO_MODE=true` ile ayrı derleme (prod compose `false` gömer) ve ayrı proje adı/volume.
+6. **Operasyon**: yedekleme/izleme, worker ve zamanlayıcı süreçlerinin çalıştığının doğrulanması (konuk temizliği ve golden
+   yenilemesi zamanlayıcıdadır), `demo_golden_stale` uyarısına alarm bağlanması.
+7. **Kötüye kullanım**: IP başına sınırın ötesinde (bot koruması, genel yük) bir koruma düşünülmedi.

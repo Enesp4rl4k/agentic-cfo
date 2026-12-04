@@ -10,7 +10,7 @@ Kurgusal şirket: "Örnek Ticaret A.Ş." — ad, IBAN ve karşı taraflar uydurm
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -86,47 +86,218 @@ async def yukleme_sayacini_sifirla(db: AsyncSession, org_id: str) -> None:
     await db.commit()
 
 
-async def ekstreleri_yukle(db: AsyncSession, org_id: str, klasor: Path | None = None) -> dict[str, Any]:
-    """Her örnek ekstreyi ayrı bir iş olarak yükle ve analiz et. Idempotent: tamamlanmış olan atlanır.
+def yenileme_esigi_gun() -> int:
+    """Golden'ın son ekstresi bundan eski olursa yenilenir. Radarın bayatlık sınırının (`radar_balance_stale_after_days`)
+    ALTINDA tutulur: yenileme, konuğun gördüğü bakiye "bayat" etiketine düşmeden önce koşar. Aynı sabitten türer."""
+    return max(1, get_settings().radar_balance_stale_after_days - 3)
+
+
+async def yenileme_gerekli(db: AsyncSession, org_id: str, bugun: date) -> bool:
+    """Ekstrelerden biri eksikse ya da kanıtlı bakiyenin tarihi `yenileme_esigi_gun` günden eskiyse True.
+
+    Bakiye kanıtı yoksa (ekstre var ama zincir doğrulanamadı) da True: sınırı belirleyecek bir tarih yoktur."""
+    from app.services.bank_accounts import proven_balances
+
+    for ad in NAKIT_DOSYALARI:
+        if not await _tamam_mi(db, org_id, ad):
+            return True
+    acilis = (await proven_balances(db, org_id, "TRY")).get("opening")
+    if not acilis:
+        return True
+    return (bugun - date.fromisoformat(str(acilis["date"])[:10])).days > yenileme_esigi_gun()
+
+
+async def _eski_sorulari_ayir(db: AsyncSession, job_ids: list[str], *, org_id: str | None) -> None:
+    """Eski ekstre işlerinin bekleyen satırlarının org bağını ayır (`org_id=None`) ya da geri bağla."""
+    from sqlalchemy import update
+
+    from app.models.held_transaction import HeldTransaction
+
+    await db.execute(update(HeldTransaction).where(HeldTransaction.job_id.in_(job_ids)).values(org_id=org_id)
+                     .execution_options(synchronize_session=False))
+    await db.commit()
+
+
+async def _isleri_sil(db: AsyncSession, org_id: str, job_ids: list[str]) -> None:
+    """Eski ekstre işlerini ve onlara bağlı her satırı (defter dahil) sil. Dosya başka iş paylaşmıyorsa kalkar
+    (konuk klonları golden'ın dosyasını paylaşır)."""
+    from pathlib import Path as _P
+
+    from sqlalchemy import delete, func
+
+    from app.models.anomaly import Anomaly
+    from app.models.canonical_transaction import CanonicalTransaction
+    from app.models.decision_log import DecisionLog
+    from app.models.held_transaction import HeldTransaction
+    from app.models.report import Report
+    from app.models.transaction import Transaction
+
+    if not job_ids:
+        return
+    await db.execute(delete(CanonicalTransaction).where(
+        CanonicalTransaction.org_id == org_id, CanonicalTransaction.source_job_id.in_(job_ids)))
+    for model in (Report, Transaction, Anomaly, DecisionLog, HeldTransaction):
+        await db.execute(delete(model).where(model.job_id.in_(job_ids)).execution_options(synchronize_session=False))
+    jobs = (await db.execute(select(AnalysisJob).where(AnalysisJob.id.in_(job_ids)))).scalars().all()
+    for job in jobs:
+        if job.file_path:
+            paylasan = (await db.execute(select(func.count()).select_from(AnalysisJob).where(
+                AnalysisJob.file_path == job.file_path, AnalysisJob.id.notin_(job_ids)))).scalar_one()
+            try:
+                yol = _P(job.file_path)
+                if not paylasan and yol.is_file():
+                    yol.unlink()
+            except OSError:
+                logger.warning("Eski örnek ekstre dosyası silinemedi: %s", job.file_path)
+        await db.delete(job)
+    await db.commit()
+
+
+async def ekstreleri_yukle(
+    db: AsyncSession, org_id: str, klasor: Path | None = None, bitis: date | None = None,
+) -> dict[str, Any]:
+    """Her örnek ekstreyi ayrı bir iş olarak yükle ve analiz et. Idempotent: taze ve tamamlanmış olan atlanır.
+
+    `bitis` verilirse ekstreler çalışma tarihine göre YERİNDE üretilir (`demo_ornek_ekstre.uret(bitis)`, aynı
+    bitiş = aynı bayt); verilmezse `klasor` altındaki sabit dosyalar okunur. `bitis` modunda golden bayatsa
+    (`yenileme_gerekli`) yenisi yüklenir ve ESKİSİ yalnızca yenisi tamamen başarılı olunca silinir: yenileme
+    düşerse eski golden olduğu gibi kalır, boş org oluşmaz.
 
     İki dosya BİR istekte verilseydi tek analizde birleşirdi; iki hesap iki iştir (hesap kimliği işten okunur).
     Döviz hesabı TRY P&L'inde gelir üretmez (güven 0.5), güven kapısında bekler: `demo_onayi` kayda geçen
     standart demo onayını verir. Tamamlanmayan iş hata verir, golden eksik kalmış sayılır."""
     from app.services.held_rows import pending_count
-    from app.services.ingest.ekle import EKLENDI, Sahip, dosyalari_ekle
-    from app.worker import run_cfo_analysis
 
     kok = klasor or ORNEK_KLASOR
-    settings = get_settings()
+    icerik: dict[str, str] = {}
+    if bitis is not None:
+        from app.services.demo_ornek_ekstre import uret
+
+        icerik = uret(bitis)
+    bayat = bitis is not None and await yenileme_gerekli(db, org_id, bitis + timedelta(days=1))
+    eski = [str(i) for i in (await db.execute(select(AnalysisJob.id).where(
+        AnalysisJob.org_id == org_id, AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalars().all()] if bayat else []
+    if bayat:
+        await yukleme_sayacini_sifirla(db, org_id)  # golden'ın sahibi yok; aylık paket sayacı yenilemeyi kesmesin
+    if eski:
+        # Bekleyen satır kimliği içeriktendir (tarih, tutar, açıklama), iş değil: yenisinin aynı satırı "zaten bekliyor"
+        # sayılıp saklanmaz, eskisi silinince soru kaybolurdu. Eski satırlar yenileme süresince org'dan ayrılır (org_id
+        # boş), yenisi kendi sorularını tam olarak yazar; düşerse geri bağlanır, başarırsa zaten silinir.
+        await _eski_sorulari_ayir(db, eski, org_id=None)
+    yeniler: list[str] = []
     ozet: dict[str, Any] = {}
-    for ad in NAKIT_DOSYALARI:
-        if await _tamam_mi(db, org_id, ad):
-            ozet[ad] = "mevcut"
-            continue
-        yol = kok / ad
-        if not yol.is_file():
-            raise NakitYuklemeHatasi(f"Örnek ekstre bulunamadı: {yol} (demo/ klasörü imaja bağlı mı?)")
-        # Kuyruğa atma: analizi aşağıda satır içi koşuyoruz (Redis/ARQ gerekmez), ikisi yarışmasın.
-        onceki = settings.auto_enqueue_analysis_on_upload
-        settings.auto_enqueue_analysis_on_upload = False
-        try:
-            sonuc = await dosyalari_ekle(db, Sahip(org_id, None), [(ad, yol.read_bytes())])
-        finally:
-            settings.auto_enqueue_analysis_on_upload = onceki
-        dosya = sonuc["dosyalar"][0]
-        if dosya.get("durum") != EKLENDI or not sonuc.get("job_id"):
-            raise NakitYuklemeHatasi(f"{ad} yükleme kapısından geçmedi: {dosya.get('durum')} — {dosya.get('mesaj')}")
-        job_id = str(sonuc["job_id"])
-        await run_cfo_analysis({}, job_id, None)
-        await demo_onayi(db, job_id)
-        db.expire_all()
-        job = await db.get(AnalysisJob, job_id)
-        if job is None or job.status != JobStatus.COMPLETED:
-            raise NakitYuklemeHatasi(f"{ad} analizi tamamlanmadı (durum: {getattr(job, 'status', None)})")
-        ozet[ad] = job_id
-        logger.info("Örnek ekstre yüklendi: %s job=%s", ad, job_id)
+    try:
+        for ad in NAKIT_DOSYALARI:
+            if not bayat and await _tamam_mi(db, org_id, ad):
+                ozet[ad] = "mevcut"
+                continue
+            if bitis is not None:
+                veri = icerik[ad].encode("utf-8")
+            else:
+                yol = kok / ad
+                if not yol.is_file():
+                    raise NakitYuklemeHatasi(f"Örnek ekstre bulunamadı: {yol} (demo/ klasörü imaja bağlı mı?)")
+                veri = yol.read_bytes()
+            ozet[ad] = await _yukle(db, org_id, ad, veri, yeniler)
+    except Exception:
+        if eski:  # yenileme yarıda kaldı: yarım yenileri geri al, eski golden aynen kalsın
+            await db.rollback()
+            await _isleri_sil(db, org_id, yeniler)
+            await _eski_sorulari_ayir(db, eski, org_id=org_id)
+        raise
+    if eski:
+        from app.services.ledger import append_job
+
+        await _isleri_sil(db, org_id, eski)
+        for jid in yeniler:  # eskiyle çakışıp elenen satırlar eskisi silinince deftere girsin (idempotent)
+            await append_job(db, jid)
+        await db.commit()
+        ozet["yenilendi"] = True
     # Yalnızca ekstrelerin soruları: Logo CSV'sinin 163 satırı (para birimi belirsiz) bu sayıya girmez.
     ids = (await db.execute(select(AnalysisJob.id).where(
         AnalysisJob.org_id == org_id, AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalars().all()
     ozet["bekleyen_kayit"] = sum([await pending_count(db, org_id, str(i)) for i in ids])
     return ozet
+
+
+async def _yukle(db: AsyncSession, org_id: str, ad: str, veri: bytes, yeniler: list[str]) -> str:
+    """Tek ekstre: gerçek yükleme kapısı, satır içi analiz, demo onayı. Oluşan iş `yeniler`e hemen yazılır."""
+    from app.services.ingest.ekle import EKLENDI, Sahip, dosyalari_ekle
+    from app.worker import run_cfo_analysis
+
+    settings = get_settings()
+    # Kuyruğa atma: analizi aşağıda satır içi koşuyoruz (Redis/ARQ gerekmez), ikisi yarışmasın.
+    onceki = settings.auto_enqueue_analysis_on_upload
+    settings.auto_enqueue_analysis_on_upload = False
+    try:
+        sonuc = await dosyalari_ekle(db, Sahip(org_id, None), [(ad, veri)])
+    finally:
+        settings.auto_enqueue_analysis_on_upload = onceki
+    dosya = sonuc["dosyalar"][0]
+    if dosya.get("durum") != EKLENDI or not sonuc.get("job_id"):
+        raise NakitYuklemeHatasi(f"{ad} yükleme kapısından geçmedi: {dosya.get('durum')} — {dosya.get('mesaj')}")
+    job_id = str(sonuc["job_id"])
+    yeniler.append(job_id)
+    await run_cfo_analysis({}, job_id, None)
+    await demo_onayi(db, job_id)
+    db.expire_all()
+    job = await db.get(AnalysisJob, job_id)
+    if job is None or job.status != JobStatus.COMPLETED:
+        raise NakitYuklemeHatasi(f"{ad} analizi tamamlanmadı (durum: {getattr(job, 'status', None)})")
+    logger.info("Örnek ekstre yüklendi: %s job=%s", ad, job_id)
+    return job_id
+
+
+async def golden_yenile_gerekirse(db: AsyncSession, bugun: date) -> str:
+    """Zamanlayıcının çağırdığı yenileme: "yok" (golden yok, hiçbir şey oluşturulmaz) | "taze" | "yenilendi".
+
+    Ekstreler `bugun - 1 gün` sonlu üretilir. Hata fırlatır (çağıran loglar); düşen yenileme eski golden'ı
+    bozmaz, `/demo/guest` onu sunmaya devam eder ve preflight bayatlığı uyarır (`golden_ekstre_durumu`)."""
+    from app.models.organization import Organization
+    from app.services.demo_template import GOLDEN_SLUG
+
+    golden = (await db.execute(select(Organization).where(Organization.slug == GOLDEN_SLUG))).scalar_one_or_none()
+    if golden is None:
+        return "yok"
+    gid = str(golden.id)
+    if not await yenileme_gerekli(db, gid, bugun):
+        return "taze"
+    await ekstreleri_yukle(db, gid, bitis=bugun - timedelta(days=1))
+    return "yenilendi"
+
+
+async def golden_ekstre_yasi(db: AsyncSession, bugun: date) -> int | None:
+    """Golden'ın kanıtlı TRY bakiyesinin gün olarak yaşı; golden ya da kanıt yoksa None (preflight uyarısı için)."""
+    from app.models.organization import Organization
+    from app.services.bank_accounts import proven_balances
+    from app.services.demo_template import GOLDEN_SLUG
+
+    golden = (await db.execute(select(Organization).where(Organization.slug == GOLDEN_SLUG))).scalar_one_or_none()
+    if golden is None:
+        return None
+    acilis = (await proven_balances(db, str(golden.id), "TRY")).get("opening")
+    if not acilis:
+        return None
+    return max(0, (bugun - date.fromisoformat(str(acilis["date"])[:10])).days)
+
+
+async def golden_uyarisi(db: AsyncSession, bugun: date) -> str:
+    """Preflight/sağlık satırı: golden hazır mı, ekstreler tam mı, bayatlıyor mu. "WARN" ile başlayan satır uyarıdır."""
+    from app.services.demo_template import golden_durumu
+
+    golden = await golden_durumu(db)
+    if not golden.nakit_tam:
+        return (
+            f"WARN  [demo_golden_missing] DEMO_MODE=true but the golden demo org is not ready ({golden.neden}, "
+            f"{golden.ekstre_isleri} sample statements): /demo/guest answers 503 or serves no cash radar. "
+            "Run `python scripts/demo_prefill.py` (docs/ops/demo-modu.md)."
+        )
+    yas = await golden_ekstre_yasi(db, bugun)
+    limit = get_settings().radar_balance_stale_after_days
+    if yas is None or yas > limit:
+        return (
+            f"WARN  [demo_golden_stale] the golden org's sample statements are {'of unknown age' if yas is None else f'{yas} days old'} "
+            f"(radar staleness limit: {limit} days): guests see the balance labelled as last known. The scheduler refreshes it "
+            "hourly while DEMO_MODE is on; if this persists, check the worker log or run `python scripts/demo_prefill.py --force`."
+        )
+    return f"DEMO golden org ready (statements: all, {yas} days old)"

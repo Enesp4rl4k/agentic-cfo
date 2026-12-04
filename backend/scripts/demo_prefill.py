@@ -32,6 +32,7 @@ import logging
 import sys
 import time
 import uuid
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,7 @@ from app.api.demo import _get_demo_csv_content
 from app.api.org import _regional_defaults
 from app.config import get_settings
 from app.core.atomic_io import atomic_write_bytes
+from app.core.clock import business_today
 from app.database import engine, get_session_factory
 from app.models.agent_job import AgentJob, AgentJobStatus
 from app.models.analysis_job import AnalysisJob, JobStatus
@@ -583,7 +585,8 @@ async def prefill(force: bool = False) -> dict[str, Any]:
         # Logo analizi de yenilenir: sıra (ekstreler, sonra Logo) her kurulumda aynı kalsın.
         logo_vardi = bool((await db.execute(select(AnalysisJob.id).where(
             AnalysisJob.org_id == org_id, AnalysisJob.filename == DEMO_FILENAME).limit(1))).scalar_one_or_none())
-        summary["nakit"] = await ekstreleri_yukle(db, org_id)
+        # Ekstreler çalışma tarihine göre üretilir (son gün = dün, İstanbul takvimi): sabit tarihli dosyalar bayatlar.
+        summary["nakit"] = await ekstreleri_yukle(db, org_id, bitis=business_today() - timedelta(days=1))
         eklendi = any(summary["nakit"][ad] != "mevcut" for ad in NAKIT_DOSYALARI)
         summary["agents"] = {"cfo": await _run_cfo(db, org_id, force or (logo_vardi and eklendi))}
         for agent in _SUITE_AGENTS:

@@ -803,6 +803,7 @@ async def _purge_expired_guests(db: Any, *, ttl_hours: int) -> int:
         GUEST_SLUG_RE,
         is_guest_org,
         purge_demo_workspace,
+        purge_konuk_kimligi,
     )
 
     cutoff = datetime.now(UTC) - timedelta(hours=ttl_hours)
@@ -820,6 +821,7 @@ async def _purge_expired_guests(db: Any, *, ttl_hours: int) -> int:
         if not is_guest_org(org) or not GUEST_SLUG_RE.match(org.slug or ""):
             continue  # belt & braces: yalnızca kesin konuklar
         counts = await purge_demo_workspace(db, str(org.id))
+        counts.update(await purge_konuk_kimligi(db, str(org.id)))  # kimlik satırları yalnızca demo'ya ait: onlar da gider
         purged += 1
         logger.info("Demo TTL purge: org=%s slug=%s counts=%s", org.id, org.slug, counts)
     if purged:
@@ -844,6 +846,26 @@ async def _demo_guest_ttl_purge() -> None:
             await _purge_expired_guests(db, ttl_hours=settings.demo_guest_ttl_hours)
     except Exception as exc:
         logger.error("Demo TTL purge hatasi: %s", exc)
+
+
+async def _demo_golden_refresh() -> None:
+    """Golden demo org'unun örnek ekstreleri bayatlamasın: son ekstre `radar_balance_stale_after_days`'in altındaki
+    eşikten eskiyse yenilenir (`demo_nakit.golden_yenile_gerekirse`). Yalnızca demo_mode açıkken. Hata olursa eski
+    golden kalır ve `/demo/guest` onu sunar (asla boş org); preflight bayatlığı uyarır."""
+    try:
+        from app.config import get_settings
+        from app.core.clock import business_today
+        from app.database import engine, get_session_factory
+        from app.services.demo_nakit import golden_yenile_gerekirse
+
+        if not get_settings().demo_mode:
+            return
+        async with get_session_factory(engine())() as db:
+            sonuc = await golden_yenile_gerekirse(db, business_today())
+        if sonuc == "yenilendi":
+            logger.info("Demo golden ekstreleri çalışma tarihine göre yenilendi")
+    except Exception as exc:
+        logger.error("Demo golden yenileme hatasi (eski golden korunuyor): %s", exc)
 
 
 # misfire_grace_time (seconds): how late a tick may still run when the event loop was busy or blocked.
@@ -944,6 +966,7 @@ def get_scheduler() -> AsyncIOScheduler:
         # demo_mode kapalıysa hiç kaydedilmez (production'da cron tetiklenmez).
         if get_settings().demo_mode:
             _add(sched, _demo_guest_ttl_purge, "demo_guest_ttl_purge", CronTrigger(minute=25), grace=GRACE_HOURLY)
+            _add(sched, _demo_golden_refresh, "demo_golden_refresh", CronTrigger(minute=40), grace=GRACE_HOURLY)
 
     from app.services.privacy.jobs import register_privacy_jobs
 
