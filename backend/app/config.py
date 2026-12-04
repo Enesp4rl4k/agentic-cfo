@@ -6,7 +6,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # ── Known-insecure default values (SEC-7) ─────────────────────────────────────
@@ -331,6 +331,13 @@ class Settings(BaseSettings):
     # May an organisation's owner choose a MORE permissive mode than LLM_DATA_MODE? false: LLM_DATA_MODE is the
     # operator's ceiling and an owner can only tighten it (masked -> off); true: the owner's choice stands.
     llm_org_may_relax: bool = False
+    # Token budget enforced at the Model Gateway (app/platform/llm_budget.py): prompt + completion tokens, counted per
+    # business day / month (Europe/Istanbul). A company, a demo guest workspace, and the whole service (kill-switch).
+    llm_budget_org_daily_tokens: int = Field(300_000, ge=1)
+    llm_budget_org_monthly_tokens: int = Field(3_000_000, ge=1)
+    llm_budget_guest_daily_tokens: int = Field(60_000, ge=1)
+    llm_budget_guest_monthly_tokens: int = Field(300_000, ge=1)
+    llm_budget_global_daily_tokens: int = Field(5_000_000, ge=1)
     # The chat's Think -> Plan -> Act -> Synthesize loop (`use_reasoning=true`, app/services/reasoning_loop.py). Off
     # by default: when off, `use_reasoning` is ignored and the reply says so. At most 6 model calls per question (think,
     # plan, up to 3 act steps, synthesize), all inside REASONING_LOOP_TIMEOUT_SECONDS; past it the labelled template.

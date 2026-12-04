@@ -318,7 +318,9 @@ class ReasoningLoop:
         if timed_out:
             answer = f"{LOOP_TIMEOUT_NOTE}\n{answer}"
         elif skipped and not state.used_llm:  # the template answered because the data mode said so: say it
-            note = AI_STEP_SKIPPED["refused" if "refused" in skipped else "off"]
+            from app.platform.llm_budget import skip_note
+
+            note = skip_note(skipped, AI_STEP_SKIPPED["refused" if "refused" in skipped else "off"])
             answer = f"{note}\n{answer}"
 
         total_ms = int(time.time() * 1000) - start_ms
