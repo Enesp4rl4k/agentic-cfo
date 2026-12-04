@@ -4,13 +4,14 @@ D2 — golden → konuk klonlama kapıları (DEMO_PLAN §D2).
 `scripts/demo_prefill.py` golden org'u (slug=demo-golden) bir kez doldurur;
 `/demo/guest` her yeni konuk için bu golden'dan satır kopyası alır. Gates:
 
-1. Golden yokken konuk davranışı değişmez (boş org — D1 davranışı)
+1. Golden yokken konuk boş org almaz: açık hata (503)
 2. Golden varken konuk: context + report anında dolu, job id yeniden üretilir,
    context_json içindeki org_id bile konuğa patch'lenir
 3. Dashboard sahiplik: konuk klonlanmış job'ını çeker (200), payload id patch'li
 4. İki konuk birbirini görmez — yabancı job'a istek 404
 5. /demo/status klonlu konukta has_demo=True (QuickDemoBanner hazır göstergesi)
 6. İdempotent: aynı org'a ikinci klon denemesi already_cloned
+7. Golden yoksa konuk boş org'la başlamaz: 503 (test_demo_nakit.py boş golden ve ekstreli klonu da kilitler)
 """
 from __future__ import annotations
 
@@ -45,18 +46,11 @@ async def _context(client: AsyncClient, data: dict) -> dict:
 
 
 @pytest.mark.asyncio
-async def test_guest_without_golden_starts_empty(test_client):
-    """No golden in the DB → the guest keeps the plain D1 behaviour."""
-    data = await _guest(test_client)
-
-    ctx = await _context(test_client, data)
-    assert not ctx.get("last_cfo_result")
-
-    status = await test_client.get(
-        "/api/v1/demo/status", headers=_auth(data)
-    )
-    assert status.status_code == 200
-    assert status.json()["data"]["has_demo"] is False
+async def test_guest_without_golden_gets_a_clear_error_not_an_empty_org(test_client):
+    """No golden in the DB → 503 and nothing minted (the old "start empty" fallback hid a broken demo)."""
+    resp = await test_client.post("/api/v1/demo/guest")
+    assert resp.status_code == 503
+    assert "hazır değil" in resp.json()["error"]
 
 
 @pytest.mark.asyncio

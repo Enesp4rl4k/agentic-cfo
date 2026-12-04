@@ -238,7 +238,7 @@ starts without them, the pilot should not.
 | `USE_SQLITE` | True | REQUIRED | FATAL with APP_ENV=production or staging | must be `false` |
 | `SQLITE_BUSY_TIMEOUT_SEC` | 15.0 | optional | - |  |
 | `DEMO_MODE` | `False` | optional | FATAL with APP_ENV production/staging, else WARN | never on where real companies sign in |
-| `DEMO_COMPANY_NAME` | `TechNova Yazılım A.Ş.` | optional | - |  |
+| `DEMO_COMPANY_NAME` | `Örnek Ticaret A.Ş.` | optional | - |  |
 | `DEMO_GUEST_TTL_HOURS` | 24 | optional | - |  |
 | `STRIPE_SECRET_KEY` | (empty) | optional | - |  |
 | `STRIPE_WEBHOOK_SECRET` | (empty) | optional | - |  |

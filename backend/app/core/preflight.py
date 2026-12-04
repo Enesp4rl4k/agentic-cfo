@@ -549,6 +549,22 @@ async def schema_state(conn: Any) -> SchemaState:
 # ── Command line ───────────────────────────────────────────────────────────────
 
 
+async def _golden_warning() -> str:
+    """With DEMO_MODE on, say loudly when /demo/guest would refuse (no golden org) or serve less than the full demo."""
+    from app.database import engine, get_session_factory
+    from app.services.demo_template import golden_durumu
+
+    async with get_session_factory(engine())() as db:
+        golden = await golden_durumu(db)
+    if golden.nakit_tam:
+        return "DEMO golden org ready (statements: all)"
+    return (
+        f"WARN  [demo_golden_missing] DEMO_MODE=true but the golden demo org is not ready ({golden.neden}, "
+        f"{golden.ekstre_isleri} sample statements): /demo/guest answers 503 or serves no cash radar. "
+        "Run `python scripts/demo_prefill.py` (docs/ops/demo-modu.md)."
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     """`python -m app.core.preflight [--db]`: print findings; exit 1 on a fatal one or a stale schema."""
     import asyncio
@@ -572,6 +588,8 @@ def main(argv: list[str] | None = None) -> int:
         state = asyncio.run(_state())
         print(f"SCHEMA {state.status}: database={state.current} code={','.join(state.heads) or '-'}")
         failed = failed or state.status in ("behind", "ahead", "unknown")
+        if settings.demo_mode:
+            print(asyncio.run(_golden_warning()))
     print("PREFLIGHT " + ("FAILED" if failed else "ok") + (" (production)" if production else " (not production)"))
     return 1 if failed else 0
 

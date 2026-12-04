@@ -630,6 +630,12 @@ export const tr: MessageTree = {
   upload: {
     title: "Finansal veri yükle",
     subtitle: "CSV, XLSX veya PDF — CFO pipeline ile analiz.",
+    sampleStatements: {
+      title: "Örnek ekstre indir",
+      body: "Kendi verinizi yüklemek istemezseniz, kurgusal \"Örnek Ticaret A.Ş.\" şirketinin iki banka ekstresini indirip aşağıya bırakın (her birini ayrı yükleyin). Gerçek kişi ya da kuruluş verisi içermez; birkaç satır sistemin okuyamayacağı biçimde bırakılmıştır ve \"Bekleyen kayıtlar\" ekranında size sorulur.",
+      tl: "TL hesap ekstresi (CSV)",
+      usd: "USD hesap ekstresi (CSV)",
+    },
     modeTabs: {
       aria: "Yükleme modu",
       single: "Tekli Yükleme",

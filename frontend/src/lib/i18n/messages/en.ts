@@ -611,6 +611,12 @@ export type MessageTree = {
   upload: {
     title: string;
     subtitle: string;
+    sampleStatements: {
+      title: string;
+      body: string;
+      tl: string;
+      usd: string;
+    };
     modeTabs: {
       aria: string;
       single: string;
@@ -4110,6 +4116,12 @@ export const en: MessageTree = {
   upload: {
     title: "Upload financial data",
     subtitle: "CSV, XLSX, or PDF — analyzed by the CFO pipeline.",
+    sampleStatements: {
+      title: "Download sample statements",
+      body: "If you would rather not upload your own data, download the two bank statements of the fictitious \"Örnek Ticaret A.Ş.\" and drop them below (upload each one separately). They contain no real person or company data; a few rows are deliberately left in a form the system cannot read, and it asks you about them on the \"Pending items\" screen.",
+      tl: "TL account statement (CSV)",
+      usd: "USD account statement (CSV)",
+    },
     modeTabs: {
       aria: "Upload mode",
       single: "Single upload",

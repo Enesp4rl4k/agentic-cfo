@@ -7,12 +7,19 @@ tamamlar. Sonuç: golden org (slug=demo-golden) için AnalysisJob + Report JSON
 + company_context (`last_*_result`) + semantic snapshot DB'de hazır —
 `/demo/guest` konuk org'unu buradan klonlar, ziyaret anında hydration yeter.
 
+Nakit radarı verisi: Logo CSV'den ÖNCE, örnek şirketin iki banka ekstresi (TL + USD,
+`demo/ornek_sirket/`) gerçek yükleme yolundan geçirilir (`app.services.demo_nakit`): bekletilen
+satırlar, bakiye kanıtı ve radar sistemin hesabıdır, elle yazılmış sonuç yoktur. Logo analizi
+atlanmaz ve kendi işinde durur; ama şirket görünümü (CFO paneli) deftere göre kurulduğundan son
+hali Örnek Ticaret'in banka verisini gösterir (Logo satırları para birimi belirsiz olduğu için bekler).
+
 Harici servis gerekmez: Redis/ARQ yok (`run_cfo_analysis` inline çalışır),
 LLM anahtarı placeholder ise şablon anlatım fallback'i devreye girer.
 
 Kullanım (backend çalışma dizininden):
     python scripts/demo_prefill.py            # eksik parçaları tamamla (idempotent)
     python scripts/demo_prefill.py --force    # her şeyi yeniden üret
+    python scripts/demo_prefill.py --check    # yalnızca golden org'u denetle (yazmaz; eksikse çıkış kodu 1)
 
 Çıkış kodu: bir last_*_result yazılmadan ya da uzlaşma doğrulaması
 (context job'larla eşleşmiyor) tutmazsa 1 (kapı testleri için).
@@ -25,7 +32,6 @@ import logging
 import sys
 import time
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +48,13 @@ from app.database import engine, get_session_factory
 from app.models.agent_job import AgentJob, AgentJobStatus
 from app.models.analysis_job import AnalysisJob, JobStatus
 from app.models.organization import Organization
+from app.services.demo_nakit import (
+    NAKIT_DOSYALARI,
+    demo_onayi,
+    ekstreleri_yukle,
+    yukleme_sayacini_sifirla,
+)
+from app.services.demo_template import golden_durumu
 
 logger = logging.getLogger("demo_prefill")
 
@@ -338,57 +351,17 @@ async def _create_cfo_job(db: Any, org_id: str) -> str:
     return job_id
 
 
-async def _approve_if_held(db: Any, job_id: str) -> bool:
-    """Standing approval for the showcase analysis (mirrors api/analysis.py).
-
-    The confidence gate may hold the run (AWAITING_REVIEW); the demo org's
-    analysis is pre-approved, so flip the flag atomically and run the held
-    continuation (company context + semantic + auto-chain) once.
-    """
-    from sqlalchemy import update
-
-    from app.services.review_continuation import devam_et
-
-    job = await db.get(AnalysisJob, job_id)
-    if job is None or not job.awaiting_review:
-        return False
-
-    now = datetime.now(UTC)
-    meta = dict(job.result_metadata or {})
-    meta["review"] = {
-        "approved_by": "demo-prefill",
-        "approved_at": now.isoformat(),
-        "devam": "bekliyor",
-    }
-    stmt = (
-        update(AnalysisJob)
-        .where(AnalysisJob.id == job_id, AnalysisJob.awaiting_review.is_(True))
-        .values(
-            awaiting_review=False,
-            status=JobStatus.COMPLETED,
-            updated_at=now,
-            result_metadata=meta,
-        )
-        .execution_options(synchronize_session=False)
-    )
-    res = await db.execute(stmt)
-    await db.commit()
-    if res.rowcount != 1:
-        return False
-
-    logger.info("Job %s held for review — approved, running continuation", job_id)
-    outcome = await devam_et(job_id)
-    logger.info("Continuation: %s", outcome)
-    return True
-
-
 async def _run_cfo(db: Any, org_id: str, force: bool) -> bool:
     """Run the CFO pipeline for the golden org unless context already exists."""
     from app.services.company_context import get_company_context
     from app.worker import run_cfo_analysis
 
     ctx = await get_company_context(org_id, db)
-    if ctx.last_cfo_result and not force:
+    # Ekstre işleri de last_cfo_result yazar: "context var" tek başına Logo analizinin yapıldığını göstermez.
+    logo_job = (await db.execute(select(AnalysisJob.id).where(
+        AnalysisJob.org_id == org_id, AnalysisJob.filename == DEMO_FILENAME,
+        AnalysisJob.status == JobStatus.COMPLETED).limit(1))).scalar_one_or_none()
+    if ctx.last_cfo_result and logo_job and not force:
         logger.info("CFO context already present — skipping (use --force to redo)")
         return True
 
@@ -398,7 +371,7 @@ async def _run_cfo(db: Any, org_id: str, force: bool) -> bool:
     await run_cfo_analysis({}, job_id, None)
     logger.info("CFO pipeline finished in %.1fs", time.monotonic() - t0)
 
-    await _approve_if_held(db, job_id)
+    await demo_onayi(db, job_id)
 
     db.expire_all()
     job = await db.get(AnalysisJob, job_id)
@@ -599,7 +572,20 @@ async def prefill(force: bool = False) -> dict[str, Any]:
         org_id = str(org.id)
         summary["org_id"] = org_id
 
-        summary["agents"] = {"cfo": await _run_cfo(db, org_id, force)}
+        if force:
+            # --force = baştan: golden'ın işleri/defteri/bekleyen satırları silinir (org ve ajan işleri kalır),
+            # böylece yenilenen ekstre (başka --bitis) eski olanın üstüne binmez, defterde çift satır olmaz.
+            from app.services.demo_template import purge_demo_workspace
+
+            logger.info("--force: golden workspace purged %s", await purge_demo_workspace(db, org_id))
+            await yukleme_sayacini_sifirla(db, org_id)
+        # Önce örnek ekstreler (gerçek yoldan), sonra Logo analizi. Eski bir golden'a ekstre SONRADAN eklenirse
+        # Logo analizi de yenilenir: sıra (ekstreler, sonra Logo) her kurulumda aynı kalsın.
+        logo_vardi = bool((await db.execute(select(AnalysisJob.id).where(
+            AnalysisJob.org_id == org_id, AnalysisJob.filename == DEMO_FILENAME).limit(1))).scalar_one_or_none())
+        summary["nakit"] = await ekstreleri_yukle(db, org_id)
+        eklendi = any(summary["nakit"][ad] != "mevcut" for ad in NAKIT_DOSYALARI)
+        summary["agents"] = {"cfo": await _run_cfo(db, org_id, force or (logo_vardi and eklendi))}
         for agent in _SUITE_AGENTS:
             summary["agents"][agent] = await _run_suite_agent(db, org_id, agent, force)
 
@@ -629,7 +615,31 @@ async def prefill(force: bool = False) -> dict[str, Any]:
         )
         summary["active_cfo_job"] = getattr(ctx, "active_cfo_job_id", None)
 
+        from app.services.cash_radar import compute_cash_radar
+
+        radar = await compute_cash_radar(db, org_id)   # sistemin hesabı; elle yazılmış rakam yok
+        summary["nakit_radari"] = {
+            "baslangic_kasa_kurus": radar.starting_cash_cents,
+            "bakiye_tarihi": radar.starting_cash_as_of,
+            "bakiye_dayanagi": radar.opening_cash.basis if radar.opening_cash else None,
+            "diger_para_birimleri": radar.other_currency_balances,
+            "runway_ay": radar.runway.get("runway_months"),
+            "bekleyen_kayit": summary["nakit"]["bekleyen_kayit"],
+            "golden_nakit_tam": (await golden_durumu(db)).nakit_tam,
+        }
+
     return summary
+
+
+async def _check() -> int:
+    """Golden org hazır mı? `/demo/guest`'in baktığı aynı ölçüt (yazmaz). Eksikse 1."""
+    async with get_session_factory(engine())() as db:
+        durum = await golden_durumu(db)
+    print(f"golden hazir={durum.hazir} neden={durum.neden} ekstre_isleri={durum.ekstre_isleri}/{len(NAKIT_DOSYALARI)}")
+    if not durum.nakit_tam:
+        print("FAILED: golden demo org'u eksik ya da nakit radarı ekstreleri yok — python scripts/demo_prefill.py çalıştırın")
+        return 1
+    return 0
 
 
 def main() -> int:
@@ -637,6 +647,7 @@ def main() -> int:
     parser.add_argument(
         "--force", action="store_true", help="existing results are redone"
     )
+    parser.add_argument("--check", action="store_true", help="only report whether the golden org is ready; writes nothing")
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -650,6 +661,8 @@ def main() -> int:
     except Exception:  # pragma: no cover - exotic stdio
         pass
 
+    if args.check:
+        return asyncio.run(_check())
     summary = asyncio.run(prefill(force=args.force))
     print("\n-- demo_prefill summary " + "-" * 40)
     for key, value in summary.items():
@@ -661,6 +674,9 @@ def main() -> int:
         return 1
     if not summary.get("context_verified", False):
         print("FAILED: reconciled context does not match this run's jobs")
+        return 1
+    if not summary["nakit_radari"]["golden_nakit_tam"] or summary["nakit_radari"]["baslangic_kasa_kurus"] is None:
+        print("FAILED: golden org has no cash radar data (ornek ekstreler eksik ya da kasa bilinmiyor)")
         return 1
     return 0
 
