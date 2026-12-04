@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from functools import partial
 from typing import Any
 
+from app.core.clock import business_month
 from app.core.currency_totals import fmt_compact
 from app.services.pdf_escape import css_string, escape_tree
 from app.services.runway_display import runway_for_display
@@ -479,7 +480,7 @@ def generate_executive_report(
             months = sorted(m["month"] for m in series)
             period = f"{months[0]} – {months[-1]}"
         else:
-            period = datetime.now(UTC).strftime("%Y-%m")
+            period = business_month()
 
     generated_at = datetime.now(UTC).strftime("%d.%m.%Y %H:%M UTC")
 

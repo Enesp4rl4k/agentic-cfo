@@ -11,12 +11,12 @@ import base64
 import json
 import time
 import urllib.parse
-from datetime import UTC, datetime
 
 import httpx
 import pytest
 from sqlalchemy import select
 
+from app.core.clock import business_today
 from app.services.erp import parasut_connector as pc
 from tests.test_ingest import _login
 
@@ -43,7 +43,7 @@ class Parasut:
                 {"id": c["id"], "type": "companies", "attributes": {"name": c["name"]}} for c in self.companies]})
         if self.fail_invoices:
             return httpx.Response(403, json={"errors": [{"title": "Forbidden"}]})
-        today = datetime.now(UTC).date().isoformat()  # the pinned test day (UTC)
+        today = business_today().isoformat()  # the pinned test day (UTC)
         if url.path == "/v4/123456/sales_invoices":
             return httpx.Response(200, json={"data": [
                 {"id": "s1", "type": "sales_invoices",

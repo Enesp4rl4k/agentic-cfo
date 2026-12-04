@@ -41,6 +41,7 @@ from typing import Any
 import httpx
 
 from app.config import get_settings
+from app.core.clock import business_today
 from app.services.ingest.feed import Feed, FeedResult, iso_date, item_is_blank, rows_for_pipeline
 
 logger = logging.getLogger(__name__)
@@ -379,9 +380,9 @@ class ParasutConnector:
             token = await self._gecerli_token(integration)
             # Newest first, stopping at the first page that reaches past the
             # window: only JSON:API's own `sort` and `page`, no guessed filter syntax.
-            ilk = str(datetime.now(UTC).date() - timedelta(days=gun))
+            ilk = str(business_today() - timedelta(days=gun))
             feed = Feed("parasut")
-            feed.window = (ilk, str(datetime.now(UTC).date()))
+            feed.window = (ilk, str(business_today()))
             for yol, tip in (("sales_invoices", "income"), ("purchase_bills", "expense")):
                 sayfa = 1
                 while sayfa <= 200:

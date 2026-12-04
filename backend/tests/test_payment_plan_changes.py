@@ -5,11 +5,12 @@ route by route, the organisation boundary, and what the radar does (and does not
 """
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 
 import pytest_asyncio
 from sqlalchemy import select
 
+from app.core.clock import business_today
 from app.models.open_item import OpenItem
 from app.models.user import User
 from app.services.self_approval import SELF_DECISION_ACK
@@ -23,7 +24,7 @@ async def client():
 
 
 def today() -> date:
-    return datetime.now(UTC).date()
+    return business_today()
 
 
 async def member(client, email: str, org_id: str, role: str) -> dict[str, str]:

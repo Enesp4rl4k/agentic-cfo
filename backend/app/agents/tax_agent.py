@@ -17,11 +17,11 @@ done_when: state['tax'] contains vat_payable, withholding_tax,
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
 from typing import Any
 
 from app.agents.narrative_guard import labels_skipped_ai_step
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
+from app.core.clock import business_month, business_today
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +173,8 @@ def _build_payment_calendar(
     try:
         year, month = int(reference_month[:4]), int(reference_month[5:7])
     except (ValueError, IndexError):
-        year, month = datetime.now().year, datetime.now().month
+        today = business_today()  # never the machine's local clock
+        year, month = today.year, today.month
 
     # Bir sonraki ay
     if month == 12:
@@ -276,7 +277,7 @@ def _son_ay_takvimi(
     takvim = _build_payment_calendar(
         _compute_vat(son_ay), _compute_withholding(son_ay), yillik, reference_month
     )
-    bugun = datetime.now(UTC).strftime("%Y-%m-%d")
+    bugun = business_today().isoformat()
     for p in takvim:
         p["status"] = "gecti" if p["due_date"] < bugun else "yaklasan"
     return takvim
@@ -366,7 +367,7 @@ async def run_tax(
             for t in transactions
             if t.get("transaction_date")
         ]
-        reference_month = max(dates) if dates else datetime.now(UTC).strftime("%Y-%m")
+        reference_month = max(dates) if dates else business_month()
 
         donem = _donem(transactions)
         calendar = _son_ay_takvimi(transactions, corp_tax, reference_month, donem["months"])

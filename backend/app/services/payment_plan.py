@@ -15,6 +15,7 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import business_today
 from app.models.open_item import OpenItem
 from app.models.organization import Organization
 from app.models.payment_plan_change import (
@@ -74,7 +75,7 @@ async def propose(
 ) -> PaymentPlanChange:
     if await acting_role(db, user) not in PROPOSER_ROLES:
         raise PlanChangeError(403, "Ödeme tarihi önermek için yazma yetkisi gerekir.")
-    today = today or datetime.now(UTC).date()
+    today = today or business_today()
     item = (
         await db.execute(select(OpenItem).where(OpenItem.id == open_item_id, OpenItem.org_id == org_id))
     ).scalar_one_or_none()

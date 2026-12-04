@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import require_platform_operator
 from app.api.auth import get_current_user
+from app.core.clock import business_today
 from app.core.http_headers import content_disposition
 from app.database import get_db
 from app.models.decision import DecidedVia, DecisionKind
@@ -153,7 +154,7 @@ async def export_audit_csv(
         ])
 
     csv_bytes = output.getvalue().encode("utf-8-sig")  # BOM for Excel
-    filename  = f"audit-log-{days}d-{datetime.now().strftime('%Y%m%d')}.csv"
+    filename  = f"audit-log-{days}d-{business_today().strftime('%Y%m%d')}.csv"
 
     return StreamingResponse(
         io.BytesIO(csv_bytes),

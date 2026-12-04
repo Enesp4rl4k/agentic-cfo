@@ -27,11 +27,12 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 import redis.asyncio as redis
+
+from app.core.clock import business_today
 
 logger = logging.getLogger(__name__)
 
@@ -318,7 +319,7 @@ class TCMBClient:
             return []
 
         if not end_date:
-            end_date = datetime.now(UTC).strftime("%d-%m-%Y")
+            end_date = business_today().strftime("%d-%m-%Y")
 
         try:
             resp = await self._http.get(

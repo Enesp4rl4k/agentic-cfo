@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import business_today
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.decision_log import DecisionLog
 from app.services import decisions
@@ -239,7 +240,7 @@ async def assemble_monday_briefing(
     candidate_narrative: str | None = None,
 ) -> MondayBriefing:
     """Assemble a deterministic 3-sentence Monday morning briefing from the company's ledger and radar."""
-    anchor = anchor_date or datetime.now(UTC).date()
+    anchor = anchor_date or business_today()
     radar = await compute_cash_radar(db, org_id, anchor_date=anchor)
 
     week_1 = radar.weeks[0] if radar.weeks else None

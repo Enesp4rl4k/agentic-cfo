@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import business_today
 from app.core.dates import parse_transaction_date
 from app.core.row_confidence import label, parse_confidence
 from app.core.turkish import fold
@@ -233,7 +234,7 @@ def _valid_date(value: Any) -> str:
     parsed, estimated = parse_transaction_date(str(value))
     if estimated:
         raise CorrectionError("transaction_date must be a readable date (YYYY-MM-DD)")
-    if not (_EARLIEST <= parsed.date() <= datetime.now(UTC).date() + _LATEST_AHEAD):
+    if not (_EARLIEST <= parsed.date() <= business_today() + _LATEST_AHEAD):
         raise CorrectionError("transaction_date is outside the plausible range (2000 to a year ahead)")
     return str(value)
 

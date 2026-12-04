@@ -30,6 +30,7 @@ import { MacroStressTestCard } from "@/components/macro/MacroStressTestCard";
 import type { AgentHealthItem, CrossRiskItem, QuickWinItem } from "@/lib/api/cfo";
 import type { ContextSummary } from "@/lib/api/context";
 import { brand } from "@/lib/branding";
+import { businessToday } from "@/lib/businessDate";
 import { codeLabel } from "@/lib/i18n/codes";
 
 function agentName(t: MessageTree, name: string): string {
@@ -635,7 +636,7 @@ function DownloadBoardDeckButton() {
       const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `yonetim-raporu-${new Date().toISOString().slice(0, 10)}.pdf`;
+      a.download = `yonetim-raporu-${businessToday()}.pdf`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
