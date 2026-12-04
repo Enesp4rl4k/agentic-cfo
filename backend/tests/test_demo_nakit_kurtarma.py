@@ -164,3 +164,34 @@ async def test_recovery_reattaches_the_old_rows_even_when_no_refresh_is_due(orta
     async with ortam._maker() as db:
         assert (await db.execute(select(func.count()).select_from(HeldTransaction).where(
             HeldTransaction.org_id == org_id))).scalar_one() == 4
+
+
+async def test_a_new_job_deleted_before_the_swap_aborts_it_and_keeps_the_old_generation(ortam, monkeypatch):
+    """Başka bir sürecin kurtarması bu koşunun işini silerse takas eskiyi silmez, koşu hata verir."""
+    await _seed_golden(ortam._maker)
+    org_id = await _golden_org_id(ortam)
+    await _prefill_gibi(ortam, org_id)
+    eski_isler = {str(j.id) for j in await _statement_jobs(ortam, org_id)}
+    async with ortam._maker() as db:
+        eski_satirlar = sorted((await db.execute(select(HeldTransaction.id).where(HeldTransaction.org_id == org_id))).scalars().all())
+    gercek, yeniler = nakit._yukle, []
+
+    async def yukle_sonra_birini_sil(db, org, ad, veri, liste, **k):
+        sonuc = await gercek(db, org, ad, veri, liste, **k)
+        yeniler.append(sonuc)
+        if len(yeniler) == 2:                                # iki yeni iş tamam, takas daha yok
+            async with ortam._maker() as baska:
+                await nakit._isleri_sil(baska, org, [yeniler[0]])
+        return sonuc
+
+    monkeypatch.setattr(nakit, "_yukle", yukle_sonra_birini_sil)
+    bugun = date(2026, 12, 1) + timedelta(days=get_settings().radar_balance_stale_after_days + 3)
+    with clock.pinned(_gun(bugun)):
+        async with ortam._maker() as db:
+            with pytest.raises(nakit.NakitYuklemeHatasi):
+                await nakit.golden_yenile_gerekirse(db, bugun)
+        assert {str(j.id) for j in await _statement_jobs(ortam, org_id)} == eski_isler       # eski nesil tam
+        async with ortam._maker() as db:
+            assert sorted((await db.execute(select(HeldTransaction.id).where(
+                HeldTransaction.org_id == org_id))).scalars().all()) == eski_satirlar
+        assert (await _radar_bugun(ortam, org_id)).starting_cash_as_of == "2026-12-01"

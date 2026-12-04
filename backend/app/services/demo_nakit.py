@@ -241,10 +241,17 @@ async def ekstreleri_yukle(
 
             # Kilit zaman aşımı da bu bloğun içindedir: kilit alınamazsa eski satırlar org'dan ayrık kalmaz.
             async with distributed_lock(TAKAS_KILIDI, ttl_seconds=120, timeout_seconds=30):   # klon okuması takasın ortasına düşmez
-                for jid in yeniler:
-                    yj = await db.get(AnalysisJob, jid)
-                    if yj is not None:
-                        yj.result_metadata = {k: v for k, v in (yj.result_metadata or {}).items() if k != YENILEME_ISARETI}
+                # Eskiye dokunmadan önce her yeni iş durmalı: başka bir sürecin kurtarması (kilit Redis'siz süreç içine düştüyse
+                # ya da yenileme kilidinin TTL'i dolduysa) bu koşunun işlerini silmiş olabilir; eski nesli silip golden'ı boş bırakmayız.
+                var = {str(j.id): j for j in (await db.execute(select(AnalysisJob).where(AnalysisJob.id.in_(yeniler))
+                       .execution_options(populate_existing=True))).scalars().all()}
+                eksik = [jid for jid in yeniler if jid not in var or var[jid].status != JobStatus.COMPLETED
+                         or not _isaretli_mi(var[jid])]
+                if eksik:
+                    logger.warning("Demo golden takası iptal: yeni iş(ler) kayboldu ya da tamam değil (%s); eski nesil korunuyor", eksik)
+                    raise NakitYuklemeHatasi(f"Yenileme takası iptal edildi: yeni iş(ler) yok ya da işaretsiz: {eksik}")
+                for yj in var.values():
+                    yj.result_metadata = {k: v for k, v in (yj.result_metadata or {}).items() if k != YENILEME_ISARETI}
                 await db.flush()
                 await _isleri_sil(db, org_id, eski)       # tek commit: işaret kalkışı + eskilerin silinişi birlikte
                 takas_tamam = True
