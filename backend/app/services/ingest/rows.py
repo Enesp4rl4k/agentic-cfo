@@ -271,6 +271,7 @@ def _csv_satiri(
         # nothing, and the document's header or the organisation's base currency (marked as assumed) is applied by
         # the caller (app.services.ingest.hold). It used to be "TRY" whatever the file held.
         "currency": _para_birimi(sutun_para) if sutun_para else (r_lower.get(HUCRE_PARA_SUTUNU) or None),
+        **({"currency_from_cell": True} if not sutun_para and r_lower.get(HUCRE_PARA_SUTUNU) else {}),
         "description": raw_desc,
         "vendor": _ilk(r_lower, "vendor", "tedarikci") or raw_desc,
         "transaction_date": parsed_dt.isoformat() if parsed_dt else None,

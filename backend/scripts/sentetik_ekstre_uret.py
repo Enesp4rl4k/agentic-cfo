@@ -823,6 +823,16 @@ def _ucuncu_inceleme(H: list[str]) -> list[Fixture]:
     f.append(_elle_xlsx("para_hucrede_eur_sayfa_basligi_usd_xlsx", "para", "XLSX sayfa başlığı 'Hesap Para Birimi: USD', hücre '50,00 EUR': satır bekler",
                         [("Hareketler", [["Hesap Para Birimi: USD"], HG, ["03.01.2026", "R001 a", "", "50,00 EUR"], ["04.01.2026", "R002 b", "20,00", ""]], False)],
                         _bek([_s("R001", "2026-01-03", 5_000, neden="currency_unreadable"), _s("R002", "2026-01-04", -2_000, "USD")])))
+    # B1 devamı: bazı tutar hücrelerinde para birimi var, bazılarında yok; karar verecek başlık yoksa jetonsuz satır bekler
+    f.append(_elle_csv("para_hucrede_usd_ve_jetonsuz", "para", "'1.234,50 USD' + jetonsuz '10,00', başlıkta para birimi yok, taban TRY: USD satırı USD, jetonsuz satır bekler (ne TRY ne USD tahmin edilir)",
+                       [HG, ["03.01.2026", "R001 a", "", "1.234,50 USD"], ["04.01.2026", "R002 b", "10,00", ""]],
+                       _bek([_s("R001", "2026-01-03", 123_450, "USD"), _s("R002", "2026-01-04", -1_000, neden="currency_unreadable")], "karma")))
+    f.append(_elle_csv("para_hucrede_tl_ve_jetonsuz", "para", "'100,00 TL' + jetonsuz '10,00', taban TRY: jetonlar tabanla uyuşuyor, jetonsuz satır da kabul",
+                       [HG, ["03.01.2026", "R001 a", "", "100,00 TL"], ["04.01.2026", "R002 b", "10,00", ""]],
+                       _bek([_s("R001", "2026-01-03", 10_000, "TRY"), _s("R002", "2026-01-04", -1_000, "TRY")])))
+    f.append(_elle_csv("para_hucrede_usd_ve_jetonsuz_baslik_usd", "para", "başlık 'Hesap Para Birimi: USD', '1.234,50 USD' + jetonsuz '10,00': başlık jetonsuz satırın kaynağı, ikisi de USD",
+                       [["Hesap Para Birimi: USD"], HG, ["03.01.2026", "R001 a", "", "1.234,50 USD"], ["04.01.2026", "R002 b", "10,00", ""]],
+                       _bek([_s("R001", "2026-01-03", 123_450, "USD"), _s("R002", "2026-01-04", -1_000, "USD")])))
     # B2: gün/ay sırası YALNIZ aynı sayfanın kendi işlem tarihi sütunundan
     f.append(_elle_xlsx("tarih_hesap_ve_kart_sayfasi", "tarih", "'Hesap' (03/01, 05/01, 09/01: sütun karar vermiyor) + 'Kart' (01/25/2026): Kart'ın ay-önce kanıtı Hesap'ı ÇEVİRMEZ; Hesap bekler",
                         [("Hesap", [["Hesap Para Birimi: TRY"], HG, ["03/01/2026", "R001 a", "", "100,00"], ["05/01/2026", "R002 b", "20,00", ""], ["09/01/2026", "R003 c", "", "5,00"]], False),

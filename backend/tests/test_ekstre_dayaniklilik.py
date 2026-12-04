@@ -406,6 +406,14 @@ async def test_hucredeki_para_birimi_taban_para_birimi_olmadan_da_okunur(kimlik:
         assert para is None or r["currency"] == para
 
 
+@pytest.mark.real_currency
+async def test_kismen_jetonlu_para_birimi_taban_yokken_jetonsuz_satir_bekler(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sonuc = await oku("para_hucrede_usd_ve_jetonsuz", tmp_path, monkeypatch)
+    assert [(r["currency"], r.get("currency_assumed")) for r in sonuc["kabul"]] == [("USD", None)] or         [(r["currency"], bool(r.get("currency_assumed"))) for r in sonuc["kabul"]] == [("USD", False)]
+    assert len(sonuc["bekleyen"]) == 1 and not sonuc["bekleyen"][0].get("currency")
+    assert sonuc["bekleyen"][0]["hold_reasons"] == ["currency_unreadable"]
+
+
 def test_gun_ay_kaniti_baska_sayfadan_alinmaz() -> None:
     """B2: kanıt yalnız aynı sayfanın işlem tarihi sütunundan gelir; sayfalar arası kanıt yolu kodda yok."""
     import inspect

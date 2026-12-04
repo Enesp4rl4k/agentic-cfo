@@ -27450,6 +27450,47 @@
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "para"
   },
+  "para_hucrede_tl_ve_jetonsuz": {
+   "aciklama": "'100,00 TL' + jetonsuz '10,00', taban TRY: jetonlar tabanla uyuşuyor, jetonsuz satır da kabul",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 10000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 1000,
+    "toplam_giris_kurus": 10000,
+    "zincir": "yok"
+   },
+   "dosya": "para_hucrede_tl_ve_jetonsuz.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
   "para_hucrede_usd": {
    "aciklama": "tutar hücresi '1.234,50 USD' / '10,00 USD', başka para kaynağı yok: satırlar USD (TRY varsayılmaz)",
    "beklenen": {
@@ -27529,6 +27570,88 @@
     "zincir": "yok"
    },
    "dosya": "para_hucrede_usd_sayfa_basligi_try.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_hucrede_usd_ve_jetonsuz": {
+   "aciklama": "'1.234,50 USD' + jetonsuz '10,00', başlıkta para birimi yok, taban TRY: USD satırı USD, jetonsuz satır bekler (ne TRY ne USD tahmin edilir)",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "currency_unreadable",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "karma",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 123450,
+    "zincir": "yok"
+   },
+   "dosya": "para_hucrede_usd_ve_jetonsuz.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_hucrede_usd_ve_jetonsuz_baslik_usd": {
+   "aciklama": "başlık 'Hesap Para Birimi: USD', '1.234,50 USD' + jetonsuz '10,00': başlık jetonsuz satırın kaynağı, ikisi de USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 1000,
+    "toplam_giris_kurus": 123450,
+    "zincir": "yok"
+   },
+   "dosya": "para_hucrede_usd_ve_jetonsuz_baslik_usd.csv",
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "para"
   },

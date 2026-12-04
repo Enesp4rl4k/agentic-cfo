@@ -20,6 +20,10 @@ def _sayfa_para_birimi(tablo: Any, txs: list[dict[str, Any]]) -> None:
     from app.services.ingest.cells import _detect_currency
 
     baslik = _detect_currency(tablo.ust_metin)
+    # Currencies written in this sheet's amount cells: an unlabeled row of a sheet without a header currency cannot be
+    # given the base currency when they differ (`hold.resolve_currency` holds it).
+    jetonlar = sorted({str(tx["currency"]) for tx in txs
+                       if tx.get("currency_from_cell") and tx.get("currency") and not tx.get("currency_unreadable")})
     for tx in txs:
         if tx.get("currency_unreadable"):
             continue
@@ -31,6 +35,8 @@ def _sayfa_para_birimi(tablo: Any, txs: list[dict[str, Any]]) -> None:
             tx["currency"] = baslik
         elif not kendi:
             tx["currency_sheet_only"] = True
+            if jetonlar:
+                tx["currency_cell_tokens"] = jetonlar
 
 
 def _satir_anahtari(tx: dict[str, Any]) -> tuple[str, Any, Any, str]:

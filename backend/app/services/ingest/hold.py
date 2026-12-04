@@ -55,7 +55,16 @@ def resolve_currency(
         # A statement sheet's currency is that sheet's own (rows.py `_sayfa_para_birimi`): the document text is not a
         # source for it, so a sheet that states none goes to the base currency (assumed) or waits.
         sheet_only = row.pop("currency_sheet_only", False)
+        tokens = row.pop("currency_cell_tokens", None)
+        row.pop("currency_from_cell", None)
         if str(row.get("currency") or "").strip() or row.get("currency_unreadable"):
+            continue
+        if tokens and set(tokens) != {base_currency}:
+            # Other rows of this sheet write a currency in their amount cell and this one writes none: it cannot be
+            # told whether it shares it or the base currency (master guessed the cell's, the base would guess the
+            # other), so it waits. Only when every written currency IS the base currency is the base currency safe.
+            row["currency"], row["currency_unreadable"] = None, f"satırlar: {'/'.join(tokens)}"[:20]
+            row["raw_text"] = f"{row.get('raw_text', '')}{chr(10)}[para birimi] bu satır yazmıyor, sayfanın başka hücreleri {'/'.join(tokens)} yazıyor: belirsiz"
             continue
         if stated and not sheet_only:
             row["currency"] = stated
