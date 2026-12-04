@@ -3215,6 +3215,35 @@ export type MessageTree = {
     closeMenu: string;
     openMenu: string;
   };
+  feedback: {
+    open: string;
+    title: string;
+    subtitle: string;
+    close: string;
+    ratingAnalysis: string;
+    ratingAccuracy: string;
+    ratingUsefulness: string;
+    ratingSpeed: string;
+    starAria: string;
+    npsQuestion: string;
+    npsAria: string;
+    npsLow: string;
+    npsHigh: string;
+    commentPlaceholder: string;
+    gapPlaceholder: string;
+    needInput: string;
+    submit: string;
+    sending: string;
+    later: string;
+    successTitle: string;
+    successBody: string;
+    errorGeneric: string;
+    errorSession: string;
+    errorInvalid: string;
+    errorSummary: string;
+    errorReport: string;
+    errorReportHint: string;
+  };
   billingSuccess: {
     title: string;
     bodyPlan: string;
@@ -7082,6 +7111,35 @@ export const en: MessageTree = {
     mobileNav: "Mobile navigation",
     closeMenu: "Close menu",
     openMenu: "Open menu",
+  },
+  feedback: {
+    open: "Feedback",
+    title: "Leave feedback",
+    subtitle: "Tell us what is missing and what works; it takes a minute.",
+    close: "Close",
+    ratingAnalysis: "Overall analysis",
+    ratingAccuracy: "Accuracy",
+    ratingUsefulness: "Usefulness",
+    ratingSpeed: "Speed",
+    starAria: "{label}: {n} out of 5 stars",
+    npsQuestion: "How likely are you to recommend this product to a colleague?",
+    npsAria: "Recommendation score: {n}",
+    npsLow: "Not at all likely",
+    npsHigh: "Extremely likely",
+    commentPlaceholder: "How did this page help you? (optional)",
+    gapPlaceholder: "Is anything missing? (optional)",
+    needInput: "To send, give a rating or write a few words.",
+    submit: "Send",
+    sending: "Sending…",
+    later: "Not now",
+    successTitle: "Thank you, your note reached us.",
+    successBody: "Your feedback is saved. You can leave another note if you like.",
+    errorGeneric: "Your note could not be sent. What you wrote is kept; try again in a moment.",
+    errorSession: "Your session seems to have expired. What you wrote is kept; sign in again and retry.",
+    errorInvalid: "Your note was not accepted. Shorten the text and try again.",
+    errorSummary: "Page error report. Page: {path}. Error type: {name}. Reference: {digest}.",
+    errorReport: "Report the problem",
+    errorReportHint: "Tell us what you were doing and we can fix it faster. No personal data is sent.",
   },
   billingSuccess: {
     title: "Subscription activated",

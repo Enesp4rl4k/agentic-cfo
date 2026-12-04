@@ -33,7 +33,6 @@
     "components/ui/demo-banner.tsx": 4,
     "components/ui/empty-state.tsx": 18,
     "components/ui/evidence-chain-panel.tsx": 32,
-    "components/ui/feedback-widget.tsx": 16,
     "components/ui/notification-bell.tsx": 8,
     "components/ui/onboarding-banner.tsx": 2,
     "components/ui/proactive-actions.tsx": 8,
