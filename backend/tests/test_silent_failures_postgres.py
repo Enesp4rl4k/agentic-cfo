@@ -3,7 +3,7 @@
 Each of these used to catch every exception and answer `[]` / `0` / "no data". A statement PostgreSQL rejects (a
 type mismatch, a column the migration did not create) is a ProgrammingError there, where SQLite is lenient, so on
 Postgres the only proof that the query works is to run it and see no exception and no `degraded` count. Runs only
-where `DATABASE_URL_OVERRIDE` is a Postgres URL over a migrated schema (the "Migrations on Postgres" CI job); the SQLite twin below runs the same
+where `DATABASE_URL_OVERRIDE` is a Postgres URL over a migrated schema (the "Migrations on Postgres" CI job); the SQLite twin (`test_silent_failures_reads_sqlite.py`) runs the same
 reads everywhere. Nothing is committed: every test ends in a rollback.
 """
 from __future__ import annotations
@@ -39,19 +39,6 @@ def _user(org_id: str):
 @needs_postgres
 async def test_reads_behind_the_lists_run_on_postgres(pg_db):
     await _exercise(pg_db)
-
-
-@pytest.mark.skipif(_ON_POSTGRES, reason="the schema has JSONB columns; the Postgres test above covers this run")
-async def test_reads_behind_the_lists_run_on_sqlite():
-    from tests.db_helpers import gecici_veritabani
-
-    degraded.reset()
-    async with gecici_veritabani() as maker:
-        async with maker() as session:
-            await _exercise(session)
-            await session.rollback()
-    assert degraded.counts() == {}
-    degraded.reset()
 
 
 async def _exercise(db):
