@@ -144,6 +144,34 @@ async def test_the_three_chat_streams_end_with_the_note_and_done(monkeypatch, pa
     assert f"data: {NOTE_TR}\n\n" in res.text and res.text.endswith("data: [DONE]\n\n")
 
 
+@pytest.mark.parametrize(("partial", "stored"), [("", None), ("Önce bir şey. ", "Önce bir şey. ")])
+async def test_the_skip_note_is_shown_but_never_remembered_as_the_assistants_answer(monkeypatch, partial, stored):
+    """The note is for the reader. Remembered as an assistant turn, later questions would be answered with it as context."""
+    from app.services import conversation_memory as memory
+
+    monkeypatch.setattr(get_settings(), "openai_api_key", "sk-test-not-real")
+    memory._fallback_store.clear()
+
+    async def refused(*_a, **_k):
+        if partial:
+            yield partial
+        raise LLMBudgetExceeded("org_daily")
+        yield  # pragma: no cover (an async generator)
+
+    import app.agents.chat_agent as ca
+
+    monkeypatch.setattr(ca, "stream_chat_with_cfo", refused)
+    async with bellek_istemcisi() as client:
+        headers, _org, _ = await kullanici(client, f"note-{int(bool(partial))}@example.com")
+        res = await client.post("/api/v1/chat/agent", headers=headers,
+                                json={"question": "Strateji nedir?", "stream": True, "session_id": "s-note"})
+    assert res.status_code == 200 and f"data: {NOTE_TR}\n\n" in res.text      # the reader still sees it
+    contents = [t["content"] for turns in memory._fallback_store.values() for t in turns]
+    assert NOTE_TR not in contents and not any("kotası doldu" in c for c in contents)
+    assert [t["content"] for turns in memory._fallback_store.values() for t in turns if t["role"] == "assistant"] == (
+        [stored] if stored else [])
+
+
 # ── 2. guests have a ceiling of their own ────────────────────────────────────
 
 async def test_guests_share_one_pool_and_cannot_switch_off_the_ai_for_real_organisations(monkeypatch, limits):
