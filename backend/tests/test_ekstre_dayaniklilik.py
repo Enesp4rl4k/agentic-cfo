@@ -436,8 +436,9 @@ async def test_rastlantisal_anma_ya_da_celisen_acik_kaynak_taban_yokken_de_bekle
     beklenen = {e["ref"] for e in FIXTURELER[kimlik]["beklenen"]["satirlar"]}
     hareketler = [r for r in sonuc["bekleyen"] if satir_ref(r) in beklenen and r.get("transaction_date")]
     assert not sonuc["kabul"] and len(hareketler) == len(beklenen)
-    # (başka sayfadaki beyanı yalnız ana dalın oracle'ı görür ve yalnız varsayım yolunda: taban yokken satır zaten `currency_unknown` ile bekler)
-    neden = ("currency_unreadable", "currency_unknown") if "_sayfa_" in kimlik else ("currency_unreadable",)
+    # (başka sayfadaki beyanı yalnız ana dalın oracle'ı görür; taban yokken de sorulur: satır `currency_unreadable` ile bekler, `currency_unknown`
+    # ile değil, çünkü şirket para birimi onaylanınca `currency_unknown` satırlar o para birimiyle serbest kalır)
+    neden = ("currency_unreadable",)
     assert all(any(n in r["hold_reasons"] for n in neden) and not r.get("currency") for r in hareketler)
 
 

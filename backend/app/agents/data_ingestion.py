@@ -46,6 +46,7 @@ from app.services.ingest.readers import (
     _read_excel,
     _read_pdf,
     _read_xml,
+    kaynak_metni,
 )
 from app.services.ingest.rows import (
     _pdf_yonu,
@@ -362,7 +363,7 @@ async def _belgeyi_al(
         from app.services.org_identity import own_base_currency
 
         resolve_currency(
-            rows, str((sonuc.patch or {}).get("raw_text") or ""),
+            rows, kaynak_metni(file_path, str((sonuc.patch or {}).get("raw_text") or "")),
             await own_base_currency(state.get("org_id")),
         )
     return sonuc

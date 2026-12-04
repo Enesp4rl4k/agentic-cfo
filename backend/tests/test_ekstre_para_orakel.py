@@ -9,50 +9,45 @@
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-from app.agents.data_ingestion import run_data_ingestion
-from app.agents.state import AgentRunConfig
 from app.parsers.direction import RAW_PREFIX
 from app.services.ingest.ana_surum_para_birimi import ana_surum_para_birimi
 from app.services.ingest.para_beyani import anmalar, baslik_beyani
+from app.services.ingest.rows import IC_ISARETLER
+from tests.ekstre_yol import KLASOR, ORNEKLER, dogrudan, dosyalar, imza, ornekler, yukleme
 
-TESTS = Path(__file__).resolve().parent
-KLASOR = TESTS / "fixtures" / "ekstre_sentetik"
-ORNEKLER = TESTS / "fixtures" / "xlsx_statements"
-DOSYALAR = sorted(v["dosya"] for v in json.loads((KLASOR / "manifest.json").read_text(encoding="utf-8"))["fixtureler"].values())
-DOSYALAR_2 = sorted(p.name for p in ORNEKLER.glob("*.xlsx"))
-
-
-async def calistir(yol: Path, taban: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
-    async def model_yok(*_a: Any, **_k: Any) -> list[dict[str, Any]]:
-        return []
-
-    async def taban_para(_org: Any) -> str | None:
-        return taban
-
-    monkeypatch.setattr("app.agents.data_ingestion._extract_transactions_with_llm", model_yok)
-    monkeypatch.setattr("app.services.org_identity.own_base_currency", taban_para)
-    hedef = tmp_path / yol.name
-    hedef.write_bytes(yol.read_bytes())
-    sonuc = await run_data_ingestion({"file_path": str(hedef), "file_type": yol.suffix.lstrip("."), "job_id": "j"}, AgentRunConfig())
-    patch = sonuc.patch or {}
-    return patch, list(patch.get("transactions") or []), list(patch.get("held_transactions") or [])
+# Varsayılan: her ailenin en küçüğü + risk taşıyan ailelerden örnekler; hepsi için EKSTRE_TAM=1 (bkz. tests/ekstre_yol.py).
+DOSYALAR = dosyalar()
+DOSYALAR_2 = ornekler()
 
 
 async def _kontrol(yol: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for taban in ("TRY", None):
-        patch, kabul, bekleyen = await calistir(yol, taban, tmp_path, monkeypatch)
-        orakel = ana_surum_para_birimi(str(patch.get("raw_text") or ""))
-        for r in kabul:
-            if r.get("currency_assumed"):
-                assert orakel in (None, r["currency"]), f"{yol.name} taban={taban}: varsayılan {r['currency']} ile kabul, ana dal {orakel} okurdu"
-        assert RAW_PREFIX not in str({k: v for k, v in patch.items() if k != "raw_text"}), f"{yol.name} taban={taban}: ham işaret sızdı"
-        assert not any(RAW_PREFIX in str(r) for r in (*kabul, *bekleyen))
+        sonuclar = {}
+        for yontem in (dogrudan, yukleme):
+            patch, kabul, bekleyen = await yontem(yol, taban, tmp_path, monkeypatch)
+            sonuclar[yontem.__name__] = imza(kabul, bekleyen)
+            # ana dalın girdisi: doğrudan yolda belgenin metni, yükleme yolunda özgün dosyanın metni (readers.kaynak_metni)
+            orakel = ana_surum_para_birimi(patch["oracle_metni"])
+            etiket = f"{yol.name} {yontem.__name__} taban={taban}"
+            for r in kabul:
+                if r.get("currency_assumed"):
+                    assert orakel in (None, r["currency"]), f"{etiket}: varsayılan {r['currency']} ile kabul, ana dal {orakel} okurdu"
+            # taban YOK: ana dal bir para birimi okuyor ve satır açık bir para birimi söylemiyorsa satır `currency_unknown` olamaz
+            # (şirket para birimi sonradan onaylanınca o para birimiyle serbest kalırdı)
+            if taban is None and orakel:
+                for r in bekleyen:
+                    assert "currency_unknown" not in (r.get("hold_reasons") or []) or r.get("currency_unreadable"), f"{etiket}: {r}"
+            # hiçbir iç işaret saklanan alana, açıklamaya ya da dışa aktarıma sızmaz
+            for r in (*kabul, *bekleyen):
+                sizan = [k for k in IC_ISARETLER if k in str(r) or k in str(r.get("raw_text", ""))]
+                assert not sizan, f"{etiket}: iç işaret sızdı {sizan}"
+            assert RAW_PREFIX not in str({k: v for k, v in patch.items() if k != "raw_text"})
+        # YOL EŞDEĞERLİĞİ: yükleme sayfasının yolu (dosyayı normalleştirir) doğrudan okumayla aynı sonucu verir
+        assert sonuclar["yukleme"] == sonuclar["dogrudan"], f"{yol.name} taban={taban}: yükleme yolu doğrudan okumadan farklı"
 
 
 @pytest.mark.parametrize("dosya", DOSYALAR)

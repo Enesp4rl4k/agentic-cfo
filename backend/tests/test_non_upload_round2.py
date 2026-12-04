@@ -311,9 +311,16 @@ async def test_a_stated_but_unreadable_currency_is_held_not_booked_as_the_base_c
     booked = {x["description"]: x for x in patch["transactions"]}
     assert "STATED" in held and "currency_unreadable" in held["STATED"]["hold_reasons"] and held["STATED"]["currency"] is None
     assert "STATED" not in booked
-    # the accepted policy for a row that stated nothing is unchanged: the document's currency if it names one (a "$" in
-    # the file does), else the confirmed base currency, marked assumed
-    if stated in ("XXX", "12"):
+    # A row that stated nothing, in a currency column whose other cell WROTE something unreadable ("XXX", "US$1"), is
+    # not booked in the base currency any more: the blank cell may belong to the currency its neighbour wrote, and a
+    # wrong currency on an accepted row is the worst outcome, a held row is not (hold.resolve_currency: a named currency
+    # column that is only partly filled holds its blank cells, reason `currency_unreadable`). What the test protects is
+    # unchanged: the STATED row is never booked as the base currency. For "12" and "TL?" the neighbour is not a
+    # currency statement at all and the earlier policy holds: the base currency, marked assumed (or the document's).
+    if stated in ("XXX", "US$1"):
+        assert "UNSTATED" not in booked
+        assert "currency_unreadable" in held["UNSTATED"]["hold_reasons"] and held["UNSTATED"]["currency"] is None
+    elif stated == "12":
         assert booked["UNSTATED"]["currency"] == "TRY" and booked["UNSTATED"]["currency_assumed"] is True
     else:
         assert booked["UNSTATED"]["currency"] in ("TRY", "USD")
@@ -326,8 +333,11 @@ def test_an_uploaded_csv_with_a_stated_unreadable_currency_is_held_too() -> None
     rows = _try_parse_csv("tarih,açıklama,tutar,tip,currency\n2026-01-05,A,100.00,income,XXX\n2026-01-06,B,100.00,income,\n") or []
     resolve_currency(rows, "", "TRY")
     accepted, held = split_uncertain(rows)
-    assert [r["description"] for r in accepted] == ["B"] and "currency_unreadable" in held[0]["hold_reasons"]
-    assert "currency_unknown" not in held[0]["hold_reasons"]
+    # Row B wrote no currency in a column whose row A wrote an unreadable one ("XXX"): B may share it, so B is held too
+    # (a wrong currency on a booked row is the worst outcome; a held row is not). Neither is booked as the base
+    # currency, and neither is "currency_unknown" (confirming the company currency would book it).
+    assert accepted == [] and sorted(r["description"] for r in held) == ["A", "B"]
+    assert all("currency_unreadable" in r["hold_reasons"] and "currency_unknown" not in r["hold_reasons"] for r in held)
 
 
 # every safety flag a feed row can carry must survive every projection it goes through

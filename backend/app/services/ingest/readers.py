@@ -96,3 +96,22 @@ def _pdf_embedded_xml(file_path: str) -> list[str]:
 def _read_xml(file_path: str) -> str:
     with open(file_path, encoding="utf-8", newline="") as f:
         return f.read()
+
+
+KAYNAK_ADI = "kaynak"
+
+
+def kaynak_metni(file_path: str, raw_text: str) -> str:
+    """The text the main branch's currency reading is run on (`ana_surum_para_birimi`).
+
+    A statement the upload page rewrote as a normalised CSV (`ekle._finansal_ekle`) keeps the file as it came beside it,
+    as `kaynak.<ext>`: the reading is run on THAT text, so the upload path and a file read directly give one verdict.
+    Without such a file the document's own text is the text."""
+    import os
+
+    klasor = os.path.dirname(file_path)
+    for uzanti, okuyucu in (("csv", _read_csv), ("txt", _read_csv), ("xlsx", _read_excel)):
+        yol = os.path.join(klasor, f"{KAYNAK_ADI}.{uzanti}")
+        if os.path.isfile(yol):
+            return okuyucu(yol)
+    return raw_text

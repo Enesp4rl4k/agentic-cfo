@@ -50,6 +50,9 @@ from app.services.ingest.okuma import ReadLedger
 
 logger = logging.getLogger(__name__)
 
+# The marker keys a statement row carries between the readers and its parse: none of them is stored.
+IC_ISARETLER = (RAW_PREFIX, BELIRSIZ_TARIH_SUTUNU, BELIRSIZ_TUTAR_SUTUNU, BELIRSIZ_PARA_SUTUNU, HUCRE_PARA_SUTUNU)
+
 
 def _statement_to_transactions(statement: ParsedStatement) -> list[dict[str, Any]]:
     """Convert ParsedStatement (bank parser output) to the CFO pipeline's transaction format."""
@@ -277,7 +280,7 @@ def _csv_satiri(
         "description": raw_desc,
         "vendor": _ilk(r_lower, "vendor", "tedarikci") or raw_desc,
         "transaction_date": parsed_dt.isoformat() if parsed_dt else None,
-        "raw_text": str({k: v for k, v in r_lower.items() if not k.startswith(RAW_PREFIX)}),   # the rewrite marker never reaches stored data
+        "raw_text": str({k: v for k, v in r_lower.items() if not k.startswith(IC_ISARETLER)}),   # no internal marker reaches stored data
         "account_code": account_code,
         # A code this map does not know is an income-statement account nobody
         # has classified: the row is read by its words and its sign, and says so.

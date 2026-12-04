@@ -31,6 +31,7 @@ from app.models.analysis_job import AnalysisJob, JobStatus
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.held_transaction import PENDING, REJECTED, RELEASED, HeldTransaction
 from app.services.decisions import record_decision
+from app.services.ingest.ana_surum_para_birimi import ana_surum_para_birimi
 from app.services.ingest.currencies import is_currency_code
 from app.services.ingest.hold import (
     AMOUNT_UNCERTAIN,
@@ -499,6 +500,13 @@ async def fill_currency(
     for row in await pending_rows(db, org_id, reason=CURRENCY_REASON):
         payload = dict(row.payload)
         reasons = [r for r in payload.get("hold_reasons", []) if r != CURRENCY_REASON]
+        if (orakel := ana_surum_para_birimi(str(payload.get("raw_text") or ""))) and orakel != code:
+            # The main branch reads ANOTHER currency from this row's own text: confirming the company currency does not
+            # book it in that currency; it keeps waiting, now as a currency nobody could read.
+            payload.update(currency=None, currency_unreadable=f"belge: {orakel}"[:20],
+                           hold_reasons=[*reasons, CURRENCY_UNREADABLE])
+            waiting[row.id] = payload
+            continue
         payload.update(currency=code, currency_assumed=True, hold_reasons=reasons)
         if reasons:
             waiting[row.id] = payload

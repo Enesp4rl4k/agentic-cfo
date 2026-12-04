@@ -69,13 +69,14 @@ def resolve_currency(
             continue
         if stated and not sheet_only:
             row["currency"] = stated
+        elif (orakel := ana_surum_para_birimi(raw_text)) and orakel != base_currency:
+            # ORACLE GUARD: the main branch read ANOTHER currency from this document's text (`ana_surum_para_birimi`): the
+            # assumption is not accepted, the row waits. It is asked whether or not a company currency is known: without
+            # one the row is `currency_unreadable`, which confirming the company currency does NOT release (a
+            # `currency_unknown` row would be released in that currency). The oracle never sets a currency.
+            row["currency"], row["currency_unreadable"] = None, f"belge: {orakel}"[:20]
+            row["raw_text"] = f"{row.get('raw_text', '')}{chr(10)}[para birimi] belgenin metni {orakel} diyor, taban {base_currency or 'yok'}: belirsiz"
         elif base_currency:
-            if (orakel := ana_surum_para_birimi(raw_text)) and orakel != base_currency:
-                # ORACLE GUARD: the main branch read ANOTHER currency from this document's text (`ana_surum_para_birimi`): the
-                # assumption is not accepted, the row waits. The oracle never sets a currency.
-                row["currency"], row["currency_unreadable"] = None, f"belge: {orakel}"[:20]
-                row["raw_text"] = f"{row.get('raw_text', '')}{chr(10)}[para birimi] belgenin metni {orakel} diyor, taban {base_currency}: belirsiz"
-                continue
             row["currency"] = base_currency
             row["currency_assumed"] = True
         else:
