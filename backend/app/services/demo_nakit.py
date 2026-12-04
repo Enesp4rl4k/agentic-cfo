@@ -38,16 +38,45 @@ class NakitYuklemeHatasi(RuntimeError):
     """Örnek ekstre alınamadı ya da analizi tamamlanmadı: golden org eksik kalır, sessizce geçilmez."""
 
 
+def _isaretli_mi(job: AnalysisJob) -> bool:
+    return bool((job.result_metadata or {}).get(YENILEME_ISARETI))
+
+
 async def _tamam_mi(db: AsyncSession, org_id: str, ad: str) -> bool:
-    return (
-        await db.execute(
-            select(AnalysisJob.id).where(
-                AnalysisJob.org_id == org_id,
-                AnalysisJob.filename == ad,
-                AnalysisJob.status == JobStatus.COMPLETED,
-            ).limit(1)
+    """Yayımlanmış (takas edilmiş) tamamlanmış iş var mı: işaretli yeni nesil işi "tamam" sayılmaz."""
+    isler = (await db.execute(
+        select(AnalysisJob).where(
+            AnalysisJob.org_id == org_id,
+            AnalysisJob.filename == ad,
+            AnalysisJob.status == JobStatus.COMPLETED,
         )
-    ).scalar_one_or_none() is not None
+    )).scalars().all()
+    return any(not _isaretli_mi(j) for j in isler)
+
+
+async def _yarim_yenilemeyi_kurtar(db: AsyncSession, org_id: str) -> int:
+    """Ölen bir yenilemenin kalıntısını temizle: işaretli (takas edilmemiş) işleri, satırlarını ve dosyalarını sil,
+    eski nesil satırlarını org'a geri bağla. Yenileme kilidi altında, her yenilemenin başında çağrılır.
+
+    Temizlik yalnız yenileme süreci düşerse atlanır (süreç ölür, `except` çalışmaz); o zaman işaretli işler COMPLETED
+    kalır, eski satırlar org'dan ayrık (org_id boş) kalır. Döner: silinen yetim iş sayısı."""
+    from sqlalchemy import update
+
+    from app.models.held_transaction import HeldTransaction
+
+    isler = (await db.execute(select(AnalysisJob).where(
+        AnalysisJob.org_id == org_id, AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalars().all()
+    yetim = [str(j.id) for j in isler if _isaretli_mi(j)]
+    eski = [str(j.id) for j in isler if not _isaretli_mi(j)]
+    if yetim:
+        await _isleri_sil(db, org_id, yetim)
+        logger.warning("Demo golden: yarım kalmış yenilemenin %d işi silindi (süreç yenileme ortasında ölmüş)", len(yetim))
+    if eski:
+        await db.execute(update(HeldTransaction).where(
+            HeldTransaction.job_id.in_(eski), HeldTransaction.org_id.is_(None)).values(org_id=org_id)
+            .execution_options(synchronize_session=False))
+        await db.commit()
+    return len(yetim)
 
 
 async def demo_onayi(db: AsyncSession, job_id: str) -> bool:
@@ -181,8 +210,9 @@ async def ekstreleri_yukle(
 
         icerik = uret(bitis)
     bayat = bitis is not None and await yenileme_gerekli(db, org_id, bitis + timedelta(days=1))
-    eski = [str(i) for i in (await db.execute(select(AnalysisJob.id).where(
-        AnalysisJob.org_id == org_id, AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalars().all()] if bayat else []
+    eski = [str(j.id) for j in (await db.execute(select(AnalysisJob).where(
+        AnalysisJob.org_id == org_id, AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalars().all()
+        if not _isaretli_mi(j)] if bayat else []
     if bayat:
         await yukleme_sayacini_sifirla(db, org_id)  # golden'ın sahibi yok; aylık paket sayacı yenilemeyi kesmesin
     if eski:
@@ -296,6 +326,7 @@ async def golden_yenile_gerekirse(db: AsyncSession, bugun: date) -> str:
     try:
         # İki zamanlayıcı/worker aynı anda yenilemesin: kilit doluysa bu tur atlanır.
         async with distributed_lock(YENILEME_KILIDI, ttl_seconds=1800, timeout_seconds=0.3):
+            await _yarim_yenilemeyi_kurtar(db, gid)   # önceki ölü koşunun kalıntısı "taze" görünmesin
             if not await yenileme_gerekli(db, gid, bugun):
                 return "taze"
             await ekstreleri_yukle(db, gid, bitis=bugun - timedelta(days=1))
