@@ -7,6 +7,7 @@ import pytest
 from app.platform.llm_egress.pseudonymizer import Pseudonymizer
 
 A, B, V, T = "3744112455", "13797895964", "7291045386", "5321234567"
+N, M = "1500000000", "1500000"  # fail the VKN checksum / the phone shape
 
 
 def _same(text: str) -> None:
@@ -45,9 +46,11 @@ def test_an_11_digit_amount_in_the_first_cell_under_a_non_identity_header_is_nev
 
 
 @pytest.mark.parametrize("text", (
-    f'{{"vknDebit": {A}}}', f"vkn_credit: {A}", f"tel_debit={T}", f"vkn-debit: {A}", f'{{"telCredit": "{T}"}}',
+    f'{{"vknDebit": {N}}}', f"vkn_credit: {N}", f"tel_debit={M}", f"vkn-debit: {N}", f'{{"telCredit": "{M}"}}',
 ))
 def test_a_key_with_credit_or_debit_is_an_amount(text: str) -> None:
+    # PR "kredi anahtari" narrowed this: an explicit identity segment wins when the value ALSO passes its check (A: VKN checksum, T: phone
+    # shape; see test_llm_egress_credit_keys.py). N / M fail those checks, so they stay amounts.
     _same(text)
 
 

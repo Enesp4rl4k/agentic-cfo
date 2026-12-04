@@ -39,6 +39,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from app.platform.llm_egress.credit_keys import credit_key_types
 from app.platform.llm_egress.figures import _own_line_before, overlaps, protected_spans
 from app.platform.llm_egress.tables import (  # noqa: F401  (is_header_row / row_lines_up: used by `figures`)
     _cell_value,
@@ -247,11 +248,13 @@ def _key_types(before: str) -> set[str]:
         return set()
     ordered = _key_words(m.group("key"))
     words = set(ordered)
+    if words & {"dairesi", "daire"} or _TAX_BEFORE.search(before[:m.start("key")]):  # a tax-OFFICE field: master's path (`types_at`)
+        return set()
+    if (credit := credit_key_types(m.group("key"))):  # `kredi_tckn`, `kredi_tel`, bare `kredi`: see `credit_keys`
+        return credit
     if not words <= _KEY_VOCABULARY:  # another word in the key (Kasa, Kadıköy, ...): not an identifier label
         return set()
     if has_strong_amount_word(ordered):  # a key that names an amount AND an identifier is an amount ("telefon_faturasi")
-        return set()
-    if words & {"dairesi", "daire"} or _TAX_BEFORE.search(before[:m.start("key")]):  # a tax-OFFICE field: master's path (`types_at`)
         return set()
     joined = "".join(_key_words(m.group("key")))
     types: set[str] = set()
