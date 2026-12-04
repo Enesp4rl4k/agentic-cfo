@@ -10,7 +10,11 @@ Job id yeniden üretilir ve JSON gövdelerindeki eski referanslar patch'lenir
 sahip olur: tenant izolasyonu korunur, /dashboard/{job} sahiplik denetimi ile
 /context/me aynı anda doğru org'u görür.
 
-Golden yoksa sessizce no-op döner (konuk boş org'la başlar — D1 davranışı).
+Örnek şirketin banka ekstresi işleri de (`demo_nakit.NAKIT_DOSYALARI`) aynı yoldan klonlanır: iş + işlemler +
+bekleyen satırlar (HeldTransaction) + defter. Nakit radarı bu satırlardan canlı hesaplanır; klon kendi
+sayısını üretmez, golden'ın aldığı yükleme sonucunu taşır.
+
+Golden yoksa ya da boşsa `golden_durumu` bunu söyler; `/demo/guest` o zaman konuğa BOŞ org vermez, hata döner.
 """
 from __future__ import annotations
 
@@ -18,8 +22,9 @@ import json
 import logging
 import re
 import uuid
+from collections import Counter
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -33,11 +38,14 @@ from app.models.category_override import CategoryOverride
 from app.models.company_context import CompanyContextSnapshot
 from app.models.company_semantic_snapshot import CompanySemanticSnapshotRow
 from app.models.decision_log import DecisionLog
+from app.models.held_transaction import HeldTransaction
 from app.models.open_item import OpenItem
 from app.models.open_item_match import OpenItemMatch
 from app.models.organization import Organization
 from app.models.report import Report
 from app.models.transaction import Transaction
+from app.services.demo_nakit import NAKIT_DOSYALARI, YENILEME_ISARETI
+from app.services.held_rows import row_key
 from app.services.ledger import append_job
 
 logger = logging.getLogger(__name__)
@@ -72,6 +80,38 @@ class CloneOutcome:
     counts: dict[str, int] = field(default_factory=dict)
 
 
+@dataclass
+class GoldenDurumu:
+    hazir: bool           # konuğa verilecek bir şey var (golden org + tamamlanmış demo analizi)
+    neden: str            # ok | no_golden | no_golden_job
+    ekstre_isleri: int = 0   # golden'daki tamamlanmış örnek ekstre sayısı (NAKIT_DOSYALARI içinden)
+
+    @property
+    def nakit_tam(self) -> bool:
+        return self.hazir and self.ekstre_isleri == len(NAKIT_DOSYALARI)
+
+
+async def golden_durumu(db: AsyncSession) -> GoldenDurumu:
+    """Golden org var mı ve içinde tamamlanmış analiz var mı — `/demo/guest` ve preflight'ın tek kaynağı."""
+    golden = (
+        await db.execute(select(Organization).where(Organization.slug == GOLDEN_SLUG))
+    ).scalar_one_or_none()
+    if golden is None:
+        return GoldenDurumu(False, "no_golden")
+    done = (
+        await db.execute(
+            select(AnalysisJob.filename).where(
+                AnalysisJob.org_id == str(golden.id),
+                AnalysisJob.status == JobStatus.COMPLETED,
+                AnalysisJob.filename.in_((DEMO_FILENAME, *NAKIT_DOSYALARI)),
+            )
+        )
+    ).scalars().all()
+    if DEMO_FILENAME not in done:
+        return GoldenDurumu(False, "no_golden_job", len(set(done) & set(NAKIT_DOSYALARI)))
+    return GoldenDurumu(True, "ok", len(set(done) & set(NAKIT_DOSYALARI)))
+
+
 def _patch_str(text: str | None, pairs: list[tuple[str, str]]) -> str | None:
     """Replace id references inside a JSON string column."""
     if text is None:
@@ -100,6 +140,50 @@ def _copy_row(model: Any, source: Any, **overrides: Any) -> Any:
         if name != "id" and name not in overrides
     }
     return model(**data, **overrides)
+
+
+async def _clone_children(
+    db: AsyncSession, old_job_id: str, new_job_id: str, target_org_id: str,
+    pairs: list[tuple[str, str]], counts: dict[str, int], *, with_held: bool,
+) -> None:
+    """Job-scoped rows the dashboard, the ledger and the pending-items screen read, re-homed to the new job.
+
+    `with_held`: örnek ekstrelerin bekleyen satırları konuğa taşınır (nakit demosunun soruları bunlardır). Logo
+    CSV'sinin satırları golden'da para birimi belirsiz olduğu için hep bekler (163 satır); onlar eskiden de
+    klonlanmazdı ve ekranı aynı soruyla doldurmasınlar diye öyle kalır."""
+    reports = (await db.execute(select(Report).where(Report.job_id == old_job_id))).scalars().all()
+    for report_row in reports:
+        db.add(
+            _copy_row(
+                Report, report_row, id=str(uuid.uuid4()), job_id=new_job_id,
+                data=_patch_value(report_row.data, pairs),
+            )
+        )
+    txs = (await db.execute(select(Transaction).where(Transaction.job_id == old_job_id))).scalars().all()
+    for tx_row in txs:
+        db.add(_copy_row(Transaction, tx_row, id=str(uuid.uuid4()), job_id=new_job_id))
+    anomalies = (await db.execute(select(Anomaly).where(Anomaly.job_id == old_job_id))).scalars().all()
+    for anomaly_row in anomalies:
+        db.add(_copy_row(Anomaly, anomaly_row, id=str(uuid.uuid4()), job_id=new_job_id))
+    # Bekleyen satırlar: soru olduğu gibi (payload + gerekçe kodları) konuğun org'una taşınır. `row_key` org'u
+    # içerir; yeniden hesaplanır, aynı dosya yeniden yüklenirse aynı soru bir kez sorulur (register_held ile aynı sayım).
+    held = (
+        await db.execute(
+            select(HeldTransaction).where(HeldTransaction.job_id == old_job_id).order_by(HeldTransaction.created_at)
+        )
+    ).scalars().all() if with_held else []
+    seen: Counter[str] = Counter()
+    for held_row in held:
+        base = row_key(target_org_id, held_row.payload, 1)
+        seen[base] += 1
+        db.add(
+            _copy_row(
+                HeldTransaction, held_row, id=str(uuid.uuid4()), job_id=new_job_id, org_id=target_org_id,
+                row_key=row_key(target_org_id, held_row.payload, seen[base]),
+            )
+        )
+    for key, n in (("reports", len(reports)), ("transactions", len(txs)), ("anomalies", len(anomalies)), ("held", len(held))):
+        counts[key] = counts.get(key, 0) + n
 
 
 async def clone_demo_workspace(db: AsyncSession, target_org_id: str) -> CloneOutcome:
@@ -147,15 +231,48 @@ async def clone_demo_workspace(db: AsyncSession, target_org_id: str) -> CloneOut
 
     old_job_id = str(job.id)
     new_job_id = str(uuid.uuid4())
+    # Örnek ekstre işleri: her dosyanın en yeni tamamlanmış işi, eskiden yeniye (golden'ın yükleme sırası).
+    statements = list(
+        (
+            await db.execute(
+                select(AnalysisJob)
+                .where(
+                    AnalysisJob.org_id == golden_org_id,
+                    AnalysisJob.filename.in_(NAKIT_DOSYALARI),
+                    AnalysisJob.status == JobStatus.COMPLETED,
+                )
+                .order_by(AnalysisJob.created_at)
+            )
+        ).scalars().all()
+    )
+    # Yenilemenin henüz takas edilmemiş yeni işleri atlanır: iki ekstre de aynı nesilden gelir.
+    statements = [j for j in statements if not (j.result_metadata or {}).get(YENILEME_ISARETI)]
+    statements = list({j.filename: j for j in statements}.values())
+    stmt_ids = {str(j.id): str(uuid.uuid4()) for j in statements}
     pairs: list[tuple[str, str]] = [
         (old_job_id, new_job_id),
+        *stmt_ids.items(),
         (golden_org_id, target_org_id),
     ]
     counts: dict[str, int] = {}
+    now = datetime.now(UTC)
 
     # AnalysisJob: created_at must read "now" — /demo/seed idempotency and
     # /demo/status key off recency; a clone looks freshly seeded. Status,
-    # filename, file_path, result_metadata copy unchanged.
+    # filename, file_path, result_metadata copy unchanged. Ekstre işleri demo
+    # analizinden hemen ÖNCE oluşmuş görünür (golden'daki sıra: ekstreler, sonra Logo).
+    for offset, stmt in enumerate(reversed(statements), start=1):
+        db.add(
+            _copy_row(
+                AnalysisJob,
+                stmt,
+                id=stmt_ids[str(stmt.id)],
+                org_id=target_org_id,
+                user_id=None,
+                created_at=now - timedelta(minutes=offset),
+                result_metadata=_patch_value(stmt.result_metadata, pairs),
+            )
+        )
     db.add(
         _copy_row(
             AnalysisJob,
@@ -163,42 +280,14 @@ async def clone_demo_workspace(db: AsyncSession, target_org_id: str) -> CloneOut
             id=new_job_id,
             org_id=target_org_id,
             user_id=None,
-            created_at=datetime.now(UTC),
+            created_at=now,
         )
     )
+    counts["statement_jobs"] = len(statements)
 
-    # Reports (dashboard JSON payload carries the old job id inside data)
-    reports = (
-        await db.execute(select(Report).where(Report.job_id == old_job_id))
-    ).scalars().all()
-    for report_row in reports:
-        db.add(
-            _copy_row(
-                Report,
-                report_row,
-                id=str(uuid.uuid4()),
-                job_id=new_job_id,
-                data=_patch_value(report_row.data, pairs),
-            )
-        )
-    counts["reports"] = len(reports)
-
-    # Transactions + anomalies (job-scoped rows the dashboard endpoints read)
-    txs = (
-        await db.execute(select(Transaction).where(Transaction.job_id == old_job_id))
-    ).scalars().all()
-    for tx_row in txs:
-        db.add(_copy_row(Transaction, tx_row, id=str(uuid.uuid4()), job_id=new_job_id))
-    counts["transactions"] = len(txs)
-
-    anomalies = (
-        await db.execute(select(Anomaly).where(Anomaly.job_id == old_job_id))
-    ).scalars().all()
-    for anomaly_row in anomalies:
-        db.add(
-            _copy_row(Anomaly, anomaly_row, id=str(uuid.uuid4()), job_id=new_job_id)
-        )
-    counts["anomalies"] = len(anomalies)
+    await _clone_children(db, old_job_id, new_job_id, target_org_id, pairs, counts, with_held=False)
+    for old_id, new_id in stmt_ids.items():
+        await _clone_children(db, old_id, new_id, target_org_id, pairs, counts, with_held=True)
 
     # CompanyContext: one row per org; context_json embeds org_id and the
     # active_cfo_job_id / last_cfo_result.job_id references — all patched.
@@ -255,7 +344,10 @@ async def clone_demo_workspace(db: AsyncSession, target_org_id: str) -> CloneOut
         counts,
     )
     await db.flush()
-    counts["ledger"] = (await append_job(db, new_job_id))["new"]
+    # Defter: ekstreler önce, demo analizi sonra (golden'daki sıra); radar bu satırlardan hesaplanır.
+    counts["ledger"] = sum(
+        [(await append_job(db, jid))["new"] for jid in [*stmt_ids.values(), new_job_id]]
+    )
     return CloneOutcome(cloned=True, reason="ok", job_id=new_job_id, counts=counts)
 
 
@@ -264,8 +356,8 @@ async def purge_demo_workspace(db: AsyncSession, org_id: str) -> dict[str, int]:
     Konuk demo workspace'ini sil — `clone_demo_workspace`'ın tersi (DEMO_PLAN §D4).
 
     `DELETE /demo/reset` ile TTL cron'unun (`_demo_guest_ttl_purge`) ortak
-    çekirdeği. Silinenler: org'un DEMO_FILENAME job'ları ve onlara sert FK ile
-    bağlı satırlar (Report / Transaction / Anomaly / DecisionLog), org'un
+    çekirdeği. Silinenler: org'un tüm job'ları (konuğun yüklediği dosyalar dahil) ve onlara sert FK ile
+    bağlı satırlar (Report / Transaction / Anomaly / DecisionLog / HeldTransaction), org'un
     CompanyContextSnapshot'ı (Redis cache dahil) ve CompanySemanticSnapshotRow.
 
     Dosya yalnızca başka hiçbir job'la paylaşılmıyorsa disetten kalkar — clone
@@ -282,16 +374,17 @@ async def purge_demo_workspace(db: AsyncSession, org_id: str) -> dict[str, int]:
         "transactions": 0,
         "anomalies": 0,
         "decision_logs": 0,
+        "held": 0,
         "semantic": 0,
         "context": 0,
     }
 
     job_rows = (
         await db.execute(
-            select(AnalysisJob).where(
-                AnalysisJob.org_id == org_id,
-                AnalysisJob.filename == DEMO_FILENAME,
-            )
+            # Org'un TÜM işleri, dosya adı ne olursa olsun: konuk kendi dosyasını da yükleyebilir ve 24 saat sonra
+            # o da gitmeli. Bu fonksiyon yalnızca konuk org'larda ve golden'da çağrılır (api/demo.py `_require_guest_org`,
+            # zamanlayıcı `is_guest_org`, `demo_prefill --force`); gerçek bir şirkete asla.
+            select(AnalysisJob).where(AnalysisJob.org_id == org_id)
         )
     ).scalars().all()
     job_ids = [str(j.id) for j in job_rows]
@@ -311,6 +404,7 @@ async def purge_demo_workspace(db: AsyncSession, org_id: str) -> dict[str, int]:
             ("transactions", Transaction),
             ("anomalies", Anomaly),
             ("decision_logs", DecisionLog),
+            ("held", HeldTransaction),
         ):
             result = await db.execute(
                 delete(model)
@@ -375,3 +469,29 @@ async def purge_demo_workspace(db: AsyncSession, org_id: str) -> dict[str, int]:
     await invalidate_company_context(org_id, db)
     logger.info("Demo workspace purged: org=%s counts=%s", org_id, counts)
     return counts
+
+
+async def purge_konuk_kimligi(db: AsyncSession, org_id: str) -> dict[str, int]:
+    """Süresi dolan konuğun kimlik satırlarını sil: yalnızca `is_guest_org` org'u ve `@demo.local` kullanıcıları.
+
+    Konuğun kullanıcısı ve org'u yalnızca `/demo/guest` için üretilmiştir (rastgele parola, uydurma e-posta);
+    başka kimse onlara bağlı değildir. Kullanım sayacı da silinir. Başka bir org'un ya da gerçek bir kullanıcının
+    satırına dokunulmaz: org konuk parmak izini taşımıyorsa hiçbir şey silinmez."""
+    from sqlalchemy import text
+
+    from app.models.user import User
+
+    org = await db.get(Organization, org_id)
+    if org is None or not is_guest_org(org):
+        return {"users": 0, "orgs": 0}
+    await db.execute(text("DELETE FROM usage_events WHERE org_id = :o"), {"o": org_id})
+    from app.core.email_address import normalize_email
+
+    demo_users = [
+        u.id for u in (await db.execute(select(User).where(User.org_id == org_id))).scalars()
+        if normalize_email(u.email).endswith("@demo.local")
+    ]
+    users = await db.execute(delete(User).where(User.id.in_(demo_users))) if demo_users else None
+    orgs = await db.execute(delete(Organization).where(Organization.id == org_id))
+    await db.commit()
+    return {"users": int(users.rowcount or 0) if users is not None else 0, "orgs": int(orgs.rowcount or 0)}

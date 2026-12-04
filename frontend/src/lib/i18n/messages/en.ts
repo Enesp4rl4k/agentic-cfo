@@ -442,6 +442,8 @@ export type MessageTree = {
     starting: string;
     startSample: string;
     startFailed: string;
+    sampleLabel: string;
+    sampleApprovedNote: string;
   };
   decisionPacket: {
     unavailable: string;
@@ -611,6 +613,12 @@ export type MessageTree = {
   upload: {
     title: string;
     subtitle: string;
+    sampleStatements: {
+      title: string;
+      body: string;
+      tl: string;
+      usd: string;
+    };
     modeTabs: {
       aria: string;
       single: string;
@@ -3957,6 +3965,8 @@ export const en: MessageTree = {
     starting: "Starting analysis…",
     startSample: "Start sample company analysis",
     startFailed: "Could not start the demo.",
+    sampleLabel: "Sample data — Örnek Ticaret A.Ş. (fictitious company)",
+    sampleApprovedNote: "The USD statement was held at the confidence gate; the demo setup approved it, not the system on its own.",
   },
   decisionPacket: {
     unavailable: "Could not be calculated",
@@ -4139,6 +4149,12 @@ export const en: MessageTree = {
   upload: {
     title: "Upload financial data",
     subtitle: "CSV, XLSX, or PDF — analyzed by the CFO pipeline.",
+    sampleStatements: {
+      title: "Download sample statements",
+      body: "If you would rather not upload your own data, download the two bank statements of the fictitious \"Örnek Ticaret A.Ş.\" and drop them below (upload each one separately). They contain no real person or company data; some rows are deliberately incomplete (blocked-amount lines with an empty balance column, a refund of 0.00); the system reads them but keeps them out of the balance chain, holds them and asks you about them on the \"Pending items\" screen. These files are dated samples (period ends 30 Nov 2026): once that is old, the cash radar labels the balance as last known. The statements in a demo session are regenerated relative to the run date.",
+      tl: "TL account statement (CSV)",
+      usd: "USD account statement (CSV)",
+    },
     modeTabs: {
       aria: "Upload mode",
       single: "Single upload",

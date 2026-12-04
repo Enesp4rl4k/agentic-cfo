@@ -16,9 +16,9 @@ import secrets
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import require_decider
@@ -51,6 +51,52 @@ async def _require_guest_org(db: AsyncSession, user: User) -> str:
             detail="Demo yalnızca konuk demo çalışma alanında kullanılabilir; gerçek bir şirkette kapalıdır.",
         )
     return str(org.id)
+
+
+def _golden_hatasi(neden: str) -> NoReturn:
+    """Konuğa açık hata (503), operatöre log. Boş bir konuk org'u asla dönmez."""
+    logger.error(
+        "Demo konuğu verilemedi (neden=%s): golden demo org'u eksik ya da boş. Operatör: "
+        "`python scripts/demo_prefill.py` çalıştırın (docs/ops/demo-modu.md).", neden,
+    )
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Demo verisi şu an hazır değil; hiçbir boş çalışma alanı oluşturulmadı. Lütfen biraz sonra tekrar deneyin.",
+    )
+
+
+# Her konuk bir org + kullanıcı + golden klonu üretir: genel API limitinden (dakikada 120) çok daha sıkı, IP başına.
+KONUK_LIMITLERI = (("dakika", 5, 60), ("gun", 30, 86400))
+
+
+async def _konuk_hiz_siniri(request: Request) -> None:
+    """IP başına dakikada 5 ve günde 30 konuk; aşılırsa düz Türkçe bir 429. Sayaç mevcut limitleyicidir
+    (Redis'te ortak, yoksa süreç içi); IP, güvenilir vekil kurallarıyla `client_ip`ten gelir."""
+    from app.core.client_ip import client_ip
+    from app.middleware.rate_limit import consume
+
+    ip = client_ip(request)
+    for ad, adet, saniye in KONUK_LIMITLERI:
+        if not await consume(f"demo-guest:{ad}:{ip}", adet, saniye):
+            logger.warning("Demo konuk sınırı aşıldı: ip=%s pencere=%s", ip, ad)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=("Çok fazla demo isteği gönderdiniz. Lütfen bir dakika sonra tekrar deneyin." if ad == "dakika"
+                        else "Bugün için demo hakkınız doldu. Lütfen yarın tekrar deneyin."),
+            )
+
+
+async def _konuk_sil(db: AsyncSession, user_id: Any, org_id: Any) -> None:
+    """Klonlanamayan konuğun kullanıcısını ve org'unu geri al (henüz hiçbir çocuk satırı yok)."""
+    from sqlalchemy import delete
+
+    from app.models.organization import Organization
+
+    await db.execute(delete(User).where(User.id == user_id))
+    await db.execute(delete(Organization).where(Organization.id == org_id))
+    await db.commit()
+
+
 logger = logging.getLogger(__name__)
 
 # Path to bundled demo CSV (relative to repo root):
@@ -98,7 +144,7 @@ async def _get_demo_csv_content() -> bytes:
 
 
 @router.post("/demo/guest", status_code=status.HTTP_201_CREATED)
-async def create_demo_guest(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+async def create_demo_guest(request: Request, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """
     One-click guest demo session — try the product without signing up.
 
@@ -122,6 +168,20 @@ async def create_demo_guest(db: AsyncSession = Depends(get_db)) -> dict[str, Any
     settings = get_settings()
     if not settings.demo_mode:
         raise HTTPException(status_code=403, detail="Demo modu kapalı.")
+    await _konuk_hiz_siniri(request)
+
+    # Boş golden = boş konuk. Konuğa boş bir çalışma alanı vermektense, hiçbir şey oluşturmadan açık hata döneriz
+    # (operatöre log: python scripts/demo_prefill.py, docs/ops/demo-modu.md).
+    from app.services.demo_template import golden_durumu
+
+    golden = await golden_durumu(db)
+    if not golden.hazir:
+        _golden_hatasi(golden.neden)
+    if not golden.nakit_tam:
+        logger.warning(
+            "Golden demo org'unda nakit radarı ekstreleri eksik (%d/2): konuk yalnızca Logo verisini görür. "
+            "Eksikleri tamamlamak için demo_prefill.py'yi yeniden çalıştırın.", golden.ekstre_isleri,
+        )
 
     # 12 hex chars → unique-index collision risk negligible (slug + email).
     suffix = secrets.token_hex(6)
@@ -153,24 +213,28 @@ async def create_demo_guest(db: AsyncSession = Depends(get_db)) -> dict[str, Any
     await db.flush()
     await db.commit()
 
-    # D2: clone the pre-computed golden demo workspace so the visitor lands on
-    # a full dashboard. A clone failure must never block guest entry — the
-    # session still works, the org just starts empty (D1 behaviour).
+    # D2: clone the pre-computed golden demo workspace so the visitor lands on a full dashboard. A guest is never
+    # handed an empty org: if the clone fails or copies nothing, the org and user minted above are removed and the
+    # visitor gets the same clear error as a missing golden (the earlier "start empty" fallback hid exactly this).
     try:
-        outcome = await clone_demo_workspace(db, str(org.id))
-        if outcome.cloned:
-            logger.info(
-                "Guest org=%s cloned golden demo job=%s counts=%s",
-                org.id,
-                outcome.job_id,
-                outcome.counts,
-            )
+        from app.core.distributed_lock import distributed_lock
+        from app.services.demo_nakit import TAKAS_KILIDI
+
+        async with distributed_lock(TAKAS_KILIDI, ttl_seconds=60, timeout_seconds=10):   # golden ekstre takası sürerken okuma
+            outcome = await clone_demo_workspace(db, str(org.id))
     except Exception as exc:
-        logger.warning("Demo clone failed for org=%s: %s", org.id, exc)
+        logger.error("Demo clone failed for org=%s: %s", org.id, exc)
+        outcome = None
         try:
             await db.rollback()
         except Exception:  # pragma: no cover - session already clean
             pass
+    if outcome is None or not outcome.cloned:
+        await _konuk_sil(db, user.id, org.id)
+        _golden_hatasi(outcome.reason if outcome else "clone_failed")
+    logger.info(
+        "Guest org=%s cloned golden demo job=%s counts=%s", org.id, outcome.job_id, outcome.counts,
+    )
 
     access_token = create_access_token(user.id, user.email, user.role, token_version=user.token_version)
     refresh_token = create_refresh_token(user.id, token_version=user.token_version)

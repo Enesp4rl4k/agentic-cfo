@@ -553,6 +553,17 @@ async def schema_state(conn: Any) -> SchemaState:
 # ── Command line ───────────────────────────────────────────────────────────────
 
 
+async def _golden_warning() -> str:
+    """With DEMO_MODE on, say loudly when /demo/guest would refuse (no golden org), serve less than the full demo,
+    or serve sample statements that are going stale (the text lives in demo_nakit.golden_uyarisi)."""
+    from app.core.clock import business_today
+    from app.database import engine, get_session_factory
+    from app.services.demo_nakit import golden_uyarisi
+
+    async with get_session_factory(engine())() as db:
+        return await golden_uyarisi(db, business_today())
+
+
 def main(argv: list[str] | None = None) -> int:
     """`python -m app.core.preflight [--db]`: print findings; exit 1 on a fatal one or a stale schema."""
     import asyncio
@@ -576,6 +587,8 @@ def main(argv: list[str] | None = None) -> int:
         state = asyncio.run(_state())
         print(f"SCHEMA {state.status}: database={state.current} code={','.join(state.heads) or '-'}")
         failed = failed or state.status in ("behind", "ahead", "unknown")
+        if settings.demo_mode:
+            print(asyncio.run(_golden_warning()))
     print("PREFLIGHT " + ("FAILED" if failed else "ok") + (" (production)" if production else " (not production)"))
     return 1 if failed else 0
 

@@ -42,12 +42,12 @@ _BUSINESS_KEY = re.compile(
 
 # Each entry: path -> {rule: reason}. Rules: "amount", "name", "status", "random", "default".
 ALLOWED: dict[str, dict[str, str]] = {
+    "app/services/demo_ornek_ekstre.py": {"random": "seeded generator of the labelled fictitious sample company's statements (demo mode only)"},
     "app/services/monte_carlo.py": {"random": "Monte Carlo draws from the caller's real inputs and volatility"},
     "app/agents/orchestration/anomaly_ml_service.py": {"random": "seeded bootstrap of real anomaly scores"},
     "app/agents/compliance/turkey_regulations.py": {"amount": "statutory fine ranges quoted from Turkish law, not company data"},
     "app/agents/risk/turkey_macro_risks.py": {"amount": "statutory fine range in a macro-risk catalogue entry"},
     "app/platform/authority_matrix.py": {"amount": "label of a lira approval-limit policy threshold, set by policy"},
-    "app/config.py": {"name": "demo_company_name default; used only when demo mode is switched on by the environment"},
     "app/services/agent_memory.py": {"amount": "false positive: SQL text with a column list, no amount"},
     "app/services/ocr_service.py": {"amount": "regex replacement that normalises 'TL' in scanned text"},
     "app/agents/orchestration/auto_chain.py": {"default": "default chosen so a missing value never fires the feedback rule"},

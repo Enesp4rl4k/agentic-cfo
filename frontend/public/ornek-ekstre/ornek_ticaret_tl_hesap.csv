@@ -1,0 +1,104 @@
+Örnek Bank A.Ş. - Hesap Özeti (TL vadesiz)
+Dönem: 01.08.2026 - 30.11.2026
+Hesap Sahibi: Örnek Ticaret A.Ş.
+IBAN: TR00 0000 0000 0000 0000 0000 01
+
+Tarih;Açıklama;Tutar;Bakiye;Para Birimi
+03.08.2026;Ofis ve depo kirası;"-85.000,00";"965.000,00";TRY
+03.08.2026;Satış tahsilatı - Örnek Müşteri Beta Lojistik;"118.150,00";"1.083.150,00";TRY
+05.08.2026;Tedarikçi ödemesi - Örnek Tedarikçi Ambalaj;"-85.800,00";"997.350,00";TRY
+05.08.2026;Satış tahsilatı - Örnek Müşteri Alfa Ltd.;"124.000,00";"1.121.350,00";TRY
+06.08.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"61.570,00";"1.182.920,00";TRY
+10.08.2026;Elektrik ve doğalgaz bedeli;"-15.361,00";"1.167.559,00";TRY
+10.08.2026;Tedarikçi ödemesi - Örnek Tedarikçi Hammadde;"-28.100,00";"1.139.459,00";TRY
+10.08.2026;Satış tahsilatı - Örnek Müşteri Beta Lojistik;"150.750,00";"1.290.209,00";TRY
+12.08.2026;Tedarikçi ödemesi - Örnek Tedarikçi Hammadde;"-53.050,00";"1.237.159,00";TRY
+13.08.2026;Satış tahsilatı - Örnek Müşteri Alfa Ltd.;"132.900,00";"1.370.059,00";TRY
+13.08.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"47.200,00";"1.417.259,00";TRY
+14.08.2026;Tedarikçi ödemesi - Örnek Tedarikçi Ofis;"-45.100,00";"1.372.159,00";TRY
+17.08.2026;Kredi taksit ödemesi - işletme kredisi;"-64.500,00";"1.307.659,00";TRY
+17.08.2026;Satış tahsilatı - Örnek Müşteri Gama Market;"136.250,00";"1.443.909,00";TRY
+20.08.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"54.370,00";"1.498.279,00";TRY
+24.08.2026;Tedarikçi ödemesi - Örnek Tedarikçi Ambalaj;"-77.350,00";"1.420.929,00";TRY
+24.08.2026;Satış tahsilatı - Örnek Müşteri Beta Lojistik;"93.850,00";"1.514.779,00";TRY
+25.08.2026;Tedarikçi ödemesi - Örnek Tedarikçi Bakım;"-76.450,00";"1.438.329,00";TRY
+26.08.2026;SGK prim ödemesi;"-121.116,00";"1.317.213,00";TRY
+26.08.2026;Vergi Dairesi - KDV ödemesi;"-94.279,00";"1.222.934,00";TRY
+26.08.2026;Vergi Dairesi - Muhtasar beyanname ödemesi;"-52.196,00";"1.170.738,00";TRY
+27.08.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"58.030,00";"1.228.768,00";TRY
+28.08.2026;Hesap işletim ücreti;"-170,00";"1.228.598,00";TRY
+31.08.2026;Personel maaş ödemesi;"-420.467,00";"808.131,00";TRY
+02.09.2026;Ofis ve depo kirası;"-85.000,00";"723.131,00";TRY
+04.09.2026;Blokaj - provizyon tutarı (bakiyeye yansımadı);"-70.000,00";;TRY
+04.09.2026;Tedarikçi ödemesi - Örnek Tedarikçi Hammadde;"-70.000,00";"653.131,00";TRY
+07.09.2026;Satış tahsilatı - Örnek Müşteri Gama Market;"123.300,00";"776.431,00";TRY
+07.09.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"50.990,00";"827.421,00";TRY
+09.09.2026;Tedarikçi ödemesi - Örnek Tedarikçi Hammadde;"-91.800,00";"735.621,00";TRY
+10.09.2026;Elektrik ve doğalgaz bedeli;"-15.499,00";"720.122,00";TRY
+14.09.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"45.940,00";"766.062,00";TRY
+15.09.2026;Kredi taksit ödemesi - işletme kredisi;"-64.500,00";"701.562,00";TRY
+15.09.2026;Satış tahsilatı - Örnek Müşteri Delta Gıda;"148.450,00";"850.012,00";TRY
+16.09.2026;Tedarikçi ödemesi - Örnek Tedarikçi Ambalaj;"-60.700,00";"789.312,00";TRY
+17.09.2026;Tedarikçi ödemesi - Örnek Tedarikçi Hammadde;"-25.950,00";"763.362,00";TRY
+18.09.2026;Satış tahsilatı - Örnek Müşteri Beta Lojistik;"93.200,00";"856.562,00";TRY
+21.09.2026;Tedarikçi ödemesi - Örnek Tedarikçi Ambalaj;"-89.900,00";"766.662,00";TRY
+21.09.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"50.830,00";"817.492,00";TRY
+22.09.2026;Satış tahsilatı - Örnek Müşteri Gama Market;"121.050,00";"938.542,00";TRY
+23.09.2026;Satış tahsilatı - Örnek Müşteri Beta Lojistik;"90.850,00";"1.029.392,00";TRY
+25.09.2026;Tedarikçi ödemesi - Örnek Tedarikçi Ambalaj;"-92.400,00";"936.992,00";TRY
+28.09.2026;SGK prim ödemesi;"-121.431,00";"815.561,00";TRY
+28.09.2026;Vergi Dairesi - KDV ödemesi;"-94.054,00";"721.507,00";TRY
+28.09.2026;Vergi Dairesi - Muhtasar beyanname ödemesi;"-51.581,00";"669.926,00";TRY
+28.09.2026;Satış tahsilatı - Örnek Müşteri Beta Lojistik;"107.450,00";"777.376,00";TRY
+28.09.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"36.840,00";"814.216,00";TRY
+28.09.2026;Hesap işletim ücreti;"-185,00";"814.031,00";TRY
+30.09.2026;Personel maaş ödemesi;"-420.344,00";"393.687,00";TRY
+02.10.2026;Ofis ve depo kirası;"-85.000,00";"308.687,00";TRY
+06.10.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"44.150,00";"352.837,00";TRY
+12.10.2026;Elektrik ve doğalgaz bedeli;"-16.849,00";"335.988,00";TRY
+12.10.2026;Hesap işletim ücreti iadesi;"0,00";"335.988,00";TRY
+12.10.2026;Tedarikçi ödemesi - Örnek Tedarikçi Nakliyat;"-67.350,00";"268.638,00";TRY
+13.10.2026;Satış tahsilatı - Örnek Müşteri Alfa Ltd.;"170.850,00";"439.488,00";TRY
+13.10.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"54.950,00";"494.438,00";TRY
+15.10.2026;Kredi taksit ödemesi - işletme kredisi;"-64.500,00";"429.938,00";TRY
+15.10.2026;Satış tahsilatı - Örnek Müşteri Gama Market;"139.800,00";"569.738,00";TRY
+16.10.2026;Tedarikçi ödemesi - Örnek Tedarikçi Ofis;"-26.350,00";"543.388,00";TRY
+16.10.2026;Satış tahsilatı - Örnek Müşteri Delta Gıda;"192.100,00";"735.488,00";TRY
+19.10.2026;Tedarikçi ödemesi - Örnek Tedarikçi Ofis;"-75.550,00";"659.938,00";TRY
+19.10.2026;Tedarikçi ödemesi - Örnek Tedarikçi Nakliyat;"-86.800,00";"573.138,00";TRY
+20.10.2026;Satış tahsilatı - Örnek Müşteri Gama Market;"98.650,00";"671.788,00";TRY
+20.10.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"60.880,00";"732.668,00";TRY
+21.10.2026;Satış tahsilatı - Örnek Müşteri Delta Gıda;"153.350,00";"886.018,00";TRY
+23.10.2026;Tedarikçi ödemesi - Örnek Tedarikçi Ofis;"-87.150,00";"798.868,00";TRY
+26.10.2026;SGK prim ödemesi;"-121.602,00";"677.266,00";TRY
+26.10.2026;Vergi Dairesi - KDV ödemesi;"-96.470,00";"580.796,00";TRY
+26.10.2026;Vergi Dairesi - Muhtasar beyanname ödemesi;"-52.881,00";"527.915,00";TRY
+27.10.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"50.390,00";"578.305,00";TRY
+28.10.2026;Satış tahsilatı - Örnek Müşteri Beta Lojistik;"150.600,00";"728.905,00";TRY
+28.10.2026;Hesap işletim ücreti;"-150,00";"728.755,00";TRY
+30.10.2026;Personel maaş ödemesi;"-420.210,00";"308.545,00";TRY
+02.11.2026;Ofis ve depo kirası;"-85.000,00";"223.545,00";TRY
+04.11.2026;Satış tahsilatı - Örnek Müşteri Beta Lojistik;"168.250,00";"391.795,00";TRY
+05.11.2026;Blokaj - provizyon tutarı (bakiyeye yansımadı);"-87.100,00";;TRY
+05.11.2026;Tedarikçi ödemesi - Örnek Tedarikçi Hammadde;"-87.100,00";"304.695,00";TRY
+06.11.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"37.300,00";"341.995,00";TRY
+09.11.2026;Tedarikçi ödemesi - Örnek Tedarikçi Hammadde;"-68.000,00";"273.995,00";TRY
+09.11.2026;Tedarikçi ödemesi - Örnek Tedarikçi Ambalaj;"-37.600,00";"236.395,00";TRY
+09.11.2026;Satış tahsilatı - Örnek Müşteri Delta Gıda;"195.700,00";"432.095,00";TRY
+10.11.2026;Elektrik ve doğalgaz bedeli;"-15.277,00";"416.818,00";TRY
+10.11.2026;Satış tahsilatı - Örnek Müşteri Delta Gıda;"131.650,00";"548.468,00";TRY
+11.11.2026;Tedarikçi ödemesi - Örnek Tedarikçi Nakliyat;"-24.650,00";"523.818,00";TRY
+13.11.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"45.960,00";"569.778,00";TRY
+16.11.2026;Kredi taksit ödemesi - işletme kredisi;"-64.500,00";"505.278,00";TRY
+18.11.2026;Satış tahsilatı - Örnek Müşteri Delta Gıda;"165.200,00";"670.478,00";TRY
+20.11.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"58.930,00";"729.408,00";TRY
+23.11.2026;Tedarikçi ödemesi - Örnek Tedarikçi Bakım;"-64.800,00";"664.608,00";TRY
+23.11.2026;Tedarikçi ödemesi - Örnek Tedarikçi Hammadde;"-20.300,00";"644.308,00";TRY
+23.11.2026;Satış tahsilatı - Örnek Müşteri Beta Lojistik;"191.050,00";"835.358,00";TRY
+23.11.2026;Satış tahsilatı - Örnek Müşteri Delta Gıda;"203.300,00";"1.038.658,00";TRY
+26.11.2026;SGK prim ödemesi;"-118.135,00";"920.523,00";TRY
+26.11.2026;Vergi Dairesi - KDV ödemesi;"-97.087,00";"823.436,00";TRY
+26.11.2026;Vergi Dairesi - Muhtasar beyanname ödemesi;"-51.667,00";"771.769,00";TRY
+27.11.2026;POS hesaba geçen tutar - Örnek Bank A.Ş. POS;"52.400,00";"824.169,00";TRY
+30.11.2026;Personel maaş ödemesi;"-424.351,00";"399.818,00";TRY
+30.11.2026;Hesap işletim ücreti;"-170,00";"399.648,00";TRY
