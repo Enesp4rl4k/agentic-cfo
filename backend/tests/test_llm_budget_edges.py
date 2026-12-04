@@ -152,6 +152,11 @@ async def test_the_skip_note_is_shown_but_never_remembered_as_the_assistants_ans
     monkeypatch.setattr(get_settings(), "openai_api_key", "sk-test-not-real")
     memory._fallback_store.clear()
 
+    async def no_redis():          # the endpoint writes to Redis when a client is cached or reachable (CI): read the memory store
+        return None
+
+    monkeypatch.setattr(memory, "_get_redis", no_redis)
+
     async def refused(*_a, **_k):
         if partial:
             yield partial
