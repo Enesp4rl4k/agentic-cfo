@@ -187,9 +187,8 @@ def identity_label_before(before: str) -> bool:
         detectors,  # detectors imports this module: resolved at call time
     )
 
-    # the labels are matched as "right before a value at this position"; the tax-office form is evidence for a VKN but never
-    # outranks an amount cue (a currency after the number, an amount word before it)
-    if detectors.types_at(before, len(before), office=False):
+    # the labels are matched as "right before a value at this position"
+    if detectors.types_at(before, len(before)):
         return True
     key = _KEY_BEFORE.search(before)
     if key is None:
@@ -202,6 +201,7 @@ def _own_line_before(text: str, pos: int, *, lined_up: bool = False) -> str:
     """The up to 80 characters before `pos`; but when the line above (past blank and separator rows) is a table HEADER ROW, only the
     own line: "VKN;Tutar" / "7291045386;1500" must not read the header's last word as the label of a cell of the row below it.
 
+    Without `lined_up` the row must at least contain the header's delimiter (a bare value under "Firma;VKN" is read as master read it).
     `lined_up=True` (the amount cues): only when the row also LINES UP with the header (same cells), so that a row that slid out of
     its table keeps the cue it had on master (an 11-digit amount at the start of a short row is still an amount)."""
     before = text[max(0, pos - 80):pos]
@@ -212,11 +212,15 @@ def _own_line_before(text: str, pos: int, *, lined_up: bool = False) -> str:
         i = len(lines) - 2
         while i > 0 and not lines[i].strip(" |;,\t-:"):  # blank lines, separator rows, stray delimiters
             i -= 1
-        if i >= 0 and detectors.is_header_row(lines[i]):
+        delimiter = detectors.header_delimiter(lines[i]) if i >= 0 else None
+        if delimiter is not None:
+            end = text.find("\n", pos)
+            row = lines[-1] + text[pos:end if end != -1 else len(text)]
             if lined_up:
-                end = text.find("\n", pos)
-                if not detectors.row_lines_up(lines[i], lines[-1] + text[pos:end if end != -1 else len(text)]):
+                if not detectors.row_lines_up(lines[i], row):
                     return before
+            elif delimiter not in row:  # a lone value under a header-like line reads the label above, as on master
+                return before
             return before.rsplit("\n", 1)[-1]
     return before
 

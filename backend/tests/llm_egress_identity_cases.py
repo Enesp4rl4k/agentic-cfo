@@ -97,11 +97,10 @@ JOINED_LABELS = ("VKN/TCKN", "TCKN/VKN", "VKN / TCKN", "TCKN / VKN", "Vergi No/T
                  "Vergi No / T.C. Kimlik No", "TC Kimlik No/Vergi Kimlik No")
 JOINED_VALUES = (VKN, TCKN)
 PHONE_JOINED = ("Tel/GSM", "Tel / Faks", "Cep/Tel", "Telefon - GSM")
-# bilinçli: tutar değişmezliği için sızıntı kabul edildi: "Vergi Dairesi: Kadıköy / {v}", "V.D.: Büyük Mükellefler - {v}",
-# "VD: Kadıköy / {v}" and "V.D.: Kadıköy : {v}" are NOT here any more (a bare separator after an office name is not a VKN label)
-OFFICE_SHAPES = ("Vergi Dairesi / No: Kadıköy / {v}", "Vergi Dairesi/No: Kadıköy/{v}", "Vergi Dairesi / VKN: Kadıköy / {v}",
-                 "Vergi Dairesi: Kadıköy Vergi No: {v}", "Ödeme kaydı; Vergi Dairesi / No: Kadıköy / {v} ile eşleşti.", "VD: {v}", "V.D.: {v}",
-                 "VD = {v}")
+# Tax-office forms behave as on master (see test_llm_egress_tax_office_lines.py): only "V.D." is a label; "Vergi Dairesi ..." and
+# "VD ..." plus an office name leave the number alone. These are the shapes master masks and the PR still masks.
+OFFICE_SHAPES = ("V.D.: {v}", "V.D. {v}", "Kadıköy V.D. {v}", "V.D. No: {v}", "Vergi Dairesi: Kadıköy Vergi No: {v}",
+                 "Ödeme kaydı; V.D.: {v} ile eşleşti.")
 # header cell -> value, per type; the value stands in the same column of a later row
 COLUMN_HEADERS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "VKN": (("Vergi No", "VKN", "Vergi Kimlik No", "Vergi Numarası", "Alıcı VKN", "VKN/TCKN", "V.K.N."), (VKN,)),

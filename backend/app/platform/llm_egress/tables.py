@@ -133,6 +133,12 @@ def is_header_row(line: str) -> bool:
     return _header_row(line) is not None
 
 
+def header_delimiter(line: str) -> str | None:
+    """The delimiter of the table the header row `line` opens, or None when `line` is no header row."""
+    header = _header_row(line)
+    return None if header is None else header.delimiter
+
+
 def row_lines_up(header_line: str, line: str) -> bool:
     """`line` has as many cells as the header row `header_line` (a record of its table)."""
     header = _header_row(header_line)

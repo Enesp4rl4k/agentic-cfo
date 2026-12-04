@@ -25,7 +25,7 @@ What counts as evidence, per type (checksum where the type has one, AND shape, A
   PLATE  a label (plaka, araç) + a Turkish plate shape (no checksum exists)
   KNOWN  a tax number the books hold for this organisation, as a whole unprotected digit token
   A LABEL may be written with a dot ("Vergi No.:", "V.K.N.", "Tel."), joined to another ("VKN/TCKN:"), be a JSON / dict key
-  in any case (`vergi_numarasi`, `taxNumber`) or be the tax office before the number ("VD: Kadıköy 7291045386"); and a
+  in any case (`vergi_numarasi`, `taxNumber`), and a
   TABLE / CSV HEADER ROW whose cell is entirely an identity label names its column (`_column_spans`): a later row's cell is
   taken when it passes that identity's checksum / shape. "Vergi", "KDV", "Tutar" headers head amounts and are never labels.
 
@@ -44,6 +44,7 @@ from app.platform.llm_egress.tables import (  # noqa: F401  (is_header_row / row
     _cell_value,
     _table_rows,
     amount_column_spans,
+    header_delimiter,
     is_header_row,
     row_lines_up,
 )
@@ -140,7 +141,7 @@ _TCKN_WORDS = (r"tckn|t\.\s?c\.\s?k\.\s?n\.?|tc|t\.\s?c\.?|tc\s*kimlik|t\.\s?c\.
                r"vatanda[sş]l[ıi]k|identity|national_?id")
 # "Vergi" ALONE is not an identity label: it heads a tax-AMOUNT column as often as a tax-number one ("| Vergi | 1800000000 |"),
 # and about one 10-digit integer in ten passes the VKN checksum, so a bare "Vergi" would take that amount out of the model's
-# sight. It is an identity label only together with "No" / "Numarası" / "Kimlik" (or as the word VKN, V.K.N., VD); the same
+# sight. It is an identity label only together with "No" / "Numarası" / "Kimlik" (or as the word VKN, V.K.N.); the same
 # ambiguity was looked for in every other label below (Tel, GSM, Cep, TC, Kimlik, Kart, IBAN each name an identifier and
 # nothing else).
 _VKN_WORDS = (r"vkn|v\.\s?k\.\s?n\.?|vkno|vergi\s*kimlik(?:\s*(?:no|nr|numaras[ıi]|numara))?|"
@@ -157,32 +158,19 @@ _PHONE_LABEL = _label(_PHONE_WORDS)
 _ACCOUNT_LABEL = _label(_ACCOUNT_WORDS, cells=False)
 _PLATE_LABEL = _label(_PLATE_WORDS, cells=False)
 
-# "Vergi Dairesi: Kadıköy / 7291045386", "Vergi Dairesi / No: Kadıköy / 7291045386", "V.D.: Büyük Mükellefler - 7291045386":
-# the tax OFFICE (one to three words) stands between the label and the number. Only the EXPLICIT form counts: the label
-# ("Vergi Dairesi", "V.D.", "VD") with NO suffix on it ("dairesinden", "dairesine" are plain prose), a separator `:` or `/`
-# right after it, the office name, and a separator or a "No" / "VKN" label before the value. Running text ("Vergi dairesinden
-# iade 3744112455 TL geldi", "VD tahakkuku 3744112455") never triggers it: about one 10-digit amount in ten passes the VKN
-# checksum, and review of PR #173 found 200 of 200 such amounts masked. Not here, kept as residual risk: "VD: Kadıköy 7291045386"
-# (no separator or label before the number), "Vergi Dairesi ve No: Kadıköy 7291045386". It is NOT an identity label for the
-# amount cues either (`identity_label_before`): a currency after the number, or an amount word, still protects the number.
-# "VD: 7291045386" (an explicit separator): the number straight after the office label. "VD 3744112455" and "V.D. 3744112455" are
-# not labels: "VD tahakkuku 3744112455" is running text, and review of PR #173 found VKN-valid amounts masked behind them.
-_VD_LABEL = re.compile(r"(?<![\w])(?:v\.\s?d\.?|vd)[ \t]*[:=][ \t]*\Z", re.IGNORECASE)
-_OFFICE_STOP = (r"(?!(?:iade|tahsil|tahakkuk|öden|oden|yatan|yatır|yatir|borç|borc|alacak|tutar|toplam|bakiye|kdv|stopaj|matrah|"
-                r"beyan|vergi|no\b|vkn)\w*)")
-_OFFICE_WORD = _OFFICE_STOP + r"[^\W\d_][\w'’]*"
-# A tax-office NAME followed by a bare separator ("Vergi Dairesi: Kadıköy / V", "VD: Kadıköy : V", "V.D.: Büyük Mükellefler - V") is NOT
-# a VKN label: "Vergi Dairesi: Kadıköy Kasa - A" (a field name, then an amount) cannot be told apart from it by structure, and masking
-# an amount is worse than leaking an identifier. Only a label that itself says "No"/"VKN" counts ("Vergi Dairesi / No: Kadıköy / V"),
-# and its reach stays on ITS OWN LINE: `[ \t]` never `\s`, and `\Z` never `$` (`$` also matches before a trailing newline, which made
-# the number on the NEXT line read as this line's value). bilinçli: tutar değişmezliği için sızıntı kabul edildi.
-_OFFICE_END = r"[ \t]*[/\-–][ \t]*\Z"
-_TAX_OFFICE_LABEL = re.compile(
-    r"(?<![\w])(?:vergi\s*dairesi|vergi\s*d\.|v\.\s?d\.?|vd)(?![\w])"
-    r"[ \t]*[/,][ \t]*(?:vergi[ \t]*)?(?:no|nr|numaras[ıi]|numara|vkn)\b\.?[ \t]*[:/][ \t]*"
-    + _OFFICE_WORD + r"(?:[ \t]+" + _OFFICE_WORD + r"){0,2}" + _OFFICE_END,
-    re.IGNORECASE,
-)
+# The tax-office forms ("V.D." as a label; "Vergi Dairesi", "VD" and the office name before a number) behave EXACTLY as on master: this
+# label is master's `_label` with master's gaps and master's 40-character window, kept apart from the labels above (whose gaps and
+# window were widened). Tax-office handling is not changed here: it needs a list of real office names (see the document).
+_VD_GAP = r"""(?:['"’]?\s*(?:[:=#\-–]|no\b|nr\b|numaras[ıi]\b|numara\b)?\s*['"’]?\s*(?:[:=#\-–]\s*){0,3}['"’]?\s*)"""
+_VD_CELL_GAP = r"(?:[|;]\s*(?:[:=#\-–]\s*){0,3})?"
+_VD_LABEL = re.compile(r"(?<![\w])(?:v\.\s?d\.?)" + _VD_GAP + _VD_CELL_GAP + r"$", re.IGNORECASE)
+_VD_WINDOW = 40
+# "Vergi Dairesi/VKN: A", "Vergi Dairesi / VKN /A": the word VKN there is part of a tax-office label, which behaves as on master (master's
+# gaps, master's window), not with the widened gaps of the identifier labels.
+_TAX_OFFICE_PREFIX = re.compile(r"(?<![\w])(?:vergi\s*dairesi|vergi\s*d\.|v\.\s?d\.?|vd)\s*[/,]\s*$", re.IGNORECASE)
+_MASTER_VKN_LABEL = re.compile(
+    r"(?<![\w])(?:vkn|vergi\s*kimlik(?:\s*(?:no|nr|numaras[ıi]|numara))?|vergi\s*(?:no|nr|numaras[ıi]|numara)|"
+    r"vergi_?(?:kimlik_?)?no|tax_?(?:id|no|number))" + _VD_GAP + _VD_CELL_GAP + r"$", re.IGNORECASE)
 
 _DIGIT_LABELS = (
     (PAN, _CARD_LABEL), (TCKN, _TCKN_LABEL), (VKN, _VKN_LABEL), (PHONE, _PHONE_LABEL), (ACCOUNT_NO, _ACCOUNT_LABEL),
@@ -226,6 +214,8 @@ def _key_types(before: str) -> set[str]:
     words = set(_key_words(m.group("key")))
     if has_strong_amount_word(words):  # a key that names an amount AND an identifier is an amount ("telefon_faturasi")
         return set()
+    if words & {"dairesi", "daire"} or _TAX_OFFICE_PREFIX.search(before[:m.start("key")]):  # a tax-OFFICE field: not ours (see `_VD_LABEL`)
+        return set()
     joined = "".join(_key_words(m.group("key")))
     types: set[str] = set()
     if "iban" in joined:
@@ -243,18 +233,19 @@ def _key_types(before: str) -> set[str]:
     return types
 
 
-def types_at(text: str, start: int, *, office: bool = True) -> set[str]:
-    """The identifier types whose label (prose, table header, key, tax office) stands right before `start`.
-
-    `office=False` leaves the tax-office form out: it is evidence for a VKN, but not an identity label that outranks an
-    amount cue (`figures.identity_label_before`)."""
+def types_at(text: str, start: int) -> set[str]:
+    """The identifier types whose label (prose, table header, key) stands right before `start`."""
     # the header row above is the label of ITS OWN columns: its last cell ("Telefon") is not the label of the first cell below it
     before = _own_line_before(text, start)[-_LABEL_WINDOW:]
     types: set[str] = set()
-    if office and (_TAX_OFFICE_LABEL.search(before) or _VD_LABEL.search(before)):
+    if _VD_LABEL.search(text[max(0, start - _VD_WINDOW):start]):  # master's V.D. label, unchanged
         types.add(VKN)
     for t, rx in _DIGIT_LABELS:
         if (m := rx.search(before)) is not None:
+            if t == VKN and _TAX_OFFICE_PREFIX.search(before[:m.start()]):  # the VKN of "Vergi Dairesi/VKN": master's rule
+                if _MASTER_VKN_LABEL.search(text[max(0, start - _VD_WINDOW):start]):
+                    types.add(t)
+                continue
             types.add(t)
             types |= _chain(before[:m.start()])
     if (m := _IBAN_LABEL.search(before)) is not None:

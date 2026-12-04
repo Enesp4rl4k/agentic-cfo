@@ -251,11 +251,7 @@ maskelenmez ve olduğu gibi gider (bir tutarı bozmak, onu maskelememekten köt�
 * **Yalnızca "Vergi" yazan başlık kimlik etiketi sayılmaz.** `| Vergi | 7291045386 |` gibi bir satırda 10 haneli, ondalıksız ve ayraçsız tam sayı, VKN sağlamasını tutsa bile olduğu gibi gider (rastgele 10 haneli tam sayıların yaklaşık onda biri sağlamayı tutar: 20.000 örnekte 2.019). Sebep: "Vergi" bir vergi **tutarı** sütununun da başlığıdır ve bir tutarı modelin görmemesi, etiketsiz bir VKN'nin gitmesinden kötü sayıldı. **Bedeli:** bir VKN yalnızca "Vergi" başlığının altında yazılmışsa (yanında `No`, `Numarası`, `Kimlik` ya da `VKN` yoksa) **maskelenmez** ve sağlayıcıya olduğu gibi gider. Vergi numarası etiketi olarak yalnızca `VKN`, `Vergi No`, `Vergi Numarası`, `Vergi Kimlik` (`No` / `Numarası` ile ya da onsuz), `vergi_no`, `vergi_kimlik_no`, `tax_id`, `tax_no`, `tax_number` ve `V.D.` sayılır; `Vergi No` etiketli hücre her zamanki gibi maskelenir (sağlamayı tutan 5.000 örnekte sızıntı 0). Defterin bildiği vergi numaraları (şirket, SMMM) etiketsiz de bulunur ve bu kuraldan etkilenmez. Aynı belirsizlik öbür etiketlerde de arandı: `Tel`, `GSM`, `Cep`, `TC`, `Kimlik`, `Kart`, `IBAN` bir tutar sütununu başlatmaz; `Hesap` ve `Araç` zaten hücre etiketi sayılmaz (`test_a_bare_vergi_never_makes_an_integer_an_identifier`).
 * **Etiketin yazılış biçimleri (PR #171 incelemesinin bulduğu kaçaklar kapatıldı).** Şunlar artık maskelenir: noktalı etiket
   (`Vergi No.: ...`, `T.C. No.: ...`, `Tel.: ...`), noktalı kısaltma (`V.K.N.`, `T.C.K.N.`), eğik çizgiyle birleşik etiket
-  (`VKN/TCKN: ...`, `Vergi No / TC Kimlik No: ...`, `Vergi No/ ...`), `Tax ID: ...`, `VD: 7291045386` ve etiketi "No"/"VKN" diyen vergi dairesi yazımı
-  (`Vergi Dairesi / No: Kadıköy / 7291045386`; etiket ek almamış olmalı). **Vergi dairesi adı + yalnız ayırıcı + numara maskelenmez**
-  (`Vergi Dairesi: Kadıköy / 7291045386`, `V.D.: Büyük Mükellefler - 7291045386`, `VD: Kadıköy : 7291045386`): bunlar yapı olarak
-  `Vergi Dairesi: Kadıköy Kasa - 3744112455` (alan adı + tutar) yazımından ayırt edilemez ve bir tutarı maskelemek bir kimliği sızdırmaktan
-  kötü sayıldı; bilinçli, tutar değişmezliği için sızıntı kabul edildi (ana dalda da sızıyordu) ve JSON/anahtar=değer anahtarının her yazılışı (`vergi_numarasi`, `vergiNumarasi`, `taxNumber`,
+  (`VKN/TCKN: ...`, `Vergi No / TC Kimlik No: ...`, `Vergi No/ ...`), `Tax ID: ...`, `V.D.: ...` (ana dalla aynı) ve JSON/anahtar=değer anahtarının her yazılışı (`vergi_numarasi`, `vergiNumarasi`, `taxNumber`,
   `tc_kimlik`, `bankIban`, `contactPhone`...). **Başlık satırlı tablo ya da CSV** (`|`, `;`, sekme, virgül ayraçlı; markdown tablosu dahil):
   başlık hücresinin **tamamı** bir kimlik etiketiyse (VKN, Vergi No, TCKN, TC Kimlik No, IBAN, Telefon, Kart No) o sütunun sonraki
   satırlarındaki hücre, değer o kimliğin sağlamasını ve biçimini tutuyorsa maskelenir. Bir satır ancak hücre sayısı başlıkla aynıysa tablonun
@@ -265,18 +261,14 @@ maskelenmez ve olduğu gibi gider (bir tutarı bozmak, onu maskelememekten köt�
 * **Tutar tarafı (aynı incelemenin engelleyicileri).** "Vergi", "KDV", "Tutar", "Vergi Tutarı" gibi tutar başlıklı sütunlara dokunulmaz;
   üstelik "Tutar", "Borç", "Alacak", "Bakiye", "KDV", "Vergi" başlıklı bir sütunun hücresi hiçbir kimlik kuralıyla (11 haneli TCKN kuralı
   dahil) maskelenmez. Başlık satırının son hücresi ("Tutar", "Telefon") yalnız kendi sütununun etiketidir: alt satırın hiçbir hücresini ne
-  korur ne etiketler. Vergi dairesi kuralı düz yazıda ("vergi dairesinden iade 3744112455 TL", "VD tahakkuku ...") ve para birimi ya da
-  tutar sözcüğü yanındayken tetiklenmez. JSON anahtarı hem kimlik hem tutar sözcüğü taşıyorsa (`telefon_faturasi`, `kart_limiti`) tutar kazanır.
+  korur ne etiketler. Para birimi ya da tutar sözcüğü yanındayken tutar korunur. JSON anahtarı hem kimlik hem tutar sözcüğü taşıyorsa (`telefon_faturasi`, `kart_limiti`) tutar kazanır.
   Ölçüm: VKN sağlamasını tutan 200 rastgele tutar × 20 cümle kalıbı, 5.000 rastgele defter tablosu ve master'ın hiç dokunmadığı 1.255 metin:
   sıfır değişiklik.
 * **Bu yeni kurallarda kalan risk.** (a) Başlığı kimlik etiketi olmayan sütun (yalnızca "Vergi", "Kimlik bilgisi", "Müşteri") ve
   başlıksız tablo satırı (`ACME,7291045386,1500`) olduğu gibi gider. (b) Virgülle ayrılmış CSV'de boşlukla gruplanmış bir değerin
   yanındaki hücre de sayıysa (`0532 123 45 67,1500`) sondaki parça ondalıklı tutar gibi okunur ve o hücre maskelenmez. (c) Başlık
-  satırıyla veri satırı arasında boş satır varsa tablo bitmiş sayılır. (d) Vergi dairesi adı üç sözcükten uzunsa ya da başlık hücresinde
-  etiketin önünde üçten fazla sözcük varsa bulunmaz. (e) Başlık hücresi yalnızca sondaki etiket sözcüğüne bakılarak tanınır; "Vergi No
-  (VKN)" gibi parantezli başlıklar tanınmaz. (f) Vergi dairesi adından sonra ayırıcı ya da "No" etiketi yoksa (`VD: Kadıköy 7291045386`,
-  `Vergi Dairesi ve No: Kadıköy 7291045386`) ve etiketsiz `VD 7291045386` / `V.D. 7291045386` yazımında numara olduğu gibi gider: tutarlarla
-  karıştığı için bilerek. (g) Tablo satırı sayılmayan satırlar (tutar/toplam sözcüklü ya da dört sözcüklü hücre, hücre sayısı başlıktan farklı)
+  satırıyla veri satırı arasında boş satır varsa tablo bitmiş sayılır. (d) Başlık hücresinde etiketin önünde üçten fazla sözcük varsa bulunmaz. (e) Başlık hücresi yalnızca sondaki etiket sözcüğüne bakılarak tanınır; "Vergi No
+  (VKN)" gibi parantezli başlıklar tanınmaz. (f) **Vergi dairesi yazımları bu PR'dan önceki gibidir ve kısmen korumasızdır:** yalnız `V.D.` etiket sayılır (ana dalla aynı); `Vergi Dairesi: Kadıköy 7291045386`, `VD: 7291045386`, `Vergi Dairesi / No: Kadıköy / 7291045386` gibi yazımlarda numara olduğu gibi gider, çünkü yapı olarak `Vergi Dairesi: Kadıköy Kasa - 3744112455` (alan adı + tutar) yazımından ayırt edilemez. Bunun için gerçek vergi dairesi adlarının bir listesi gerekir (sonraki iş). (g) Tablo satırı sayılmayan satırlar (tutar/toplam sözcüklü ya da dört sözcüklü hücre, hücre sayısı başlıktan farklı)
   tablodaki kimliği taşısa bile maskelenmez. (h) Başlık satırının son hücresindeki etiket ("Vergi No;" ardından alt satırda tek başına numara)
   alt satırı etiketlemez: başlıktan sonraki ilk hücre yalnızca sütun kuralıyla (hücre sayısı eşitse) bulunur.
 * **Kimlik etiketli hücrenin ardındaki eksi işaretli tam sayı tutar sayılmaz.** `| Kimlik | -10000000146 |` gibi satırlarda etiket

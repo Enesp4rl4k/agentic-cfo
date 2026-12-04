@@ -437,10 +437,10 @@ def test_200_checksum_amounts_behind_every_running_text_shape_are_never_masked()
 
 
 def test_a_tax_office_with_its_label_form_is_still_found_and_an_amount_cue_still_protects() -> None:
-    for text in (f"Vergi Dairesi / No: Kadıköy / {VKN_}", f"VD: {VKN_}"):
+    for text in (f"V.D.: {VKN_}", f"V.D. {VKN_}", f"Kadıköy V.D. {VKN_}"):  # "V.D." is a label, as on master
         assert VKN_ not in Pseudonymizer().mask(text), text
-    # bilinçli: tutar değişmezliği için sızıntı kabul edildi (bare separator after an office name: not a VKN label)
-    for text in (f"Vergi Dairesi: Kadıköy / {VKN_}", f"V.D.: Büyük Mükellefler - {VKN_}", f"V.D.: Kadıköy : {VKN_}"):
+    # tax-office forms stay as on master: the number is left alone (an identifier leaks, an amount is never touched)
+    for text in (f"Vergi Dairesi: Kadıköy / {VKN_}", f"V.D.: Büyük Mükellefler - {VKN_}", f"VD: {VKN_}"):
         assert Pseudonymizer().mask(text) == text, text
     for text in (f"Vergi Dairesi: Kadıköy / {VKN_} TL", f"Vergi Dairesi: Kadıköy / {VKN_} ₺"):
         assert Pseudonymizer().mask(text) == text, text  # a currency after the number: an amount, not a tax number
