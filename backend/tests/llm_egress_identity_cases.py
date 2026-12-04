@@ -97,9 +97,10 @@ JOINED_LABELS = ("VKN/TCKN", "TCKN/VKN", "VKN / TCKN", "TCKN / VKN", "Vergi No/T
                  "Vergi No / T.C. Kimlik No", "TC Kimlik No/Vergi Kimlik No")
 JOINED_VALUES = (VKN, TCKN)
 PHONE_JOINED = ("Tel/GSM", "Tel / Faks", "Cep/Tel", "Telefon - GSM")
-OFFICE_SHAPES = ("Vergi Dairesi: Kadıköy / {v}", "Vergi Dairesi / No: Kadıköy / {v}", "Vergi Dairesi/No: Kadıköy/{v}",
-                 "V.D.: Büyük Mükellefler - {v}", "VD: Kadıköy / {v}", "V.D.: Kadıköy : {v}", "Vergi Dairesi / VKN: Kadıköy / {v}",
-                 "Vergi Dairesi: Kadıköy Vergi No: {v}", "Ödeme kaydı; Vergi Dairesi: Kadıköy / {v} ile eşleşti.", "VD: {v}", "V.D.: {v}",
+# bilinçli: tutar değişmezliği için sızıntı kabul edildi: "Vergi Dairesi: Kadıköy / {v}", "V.D.: Büyük Mükellefler - {v}",
+# "VD: Kadıköy / {v}" and "V.D.: Kadıköy : {v}" are NOT here any more (a bare separator after an office name is not a VKN label)
+OFFICE_SHAPES = ("Vergi Dairesi / No: Kadıköy / {v}", "Vergi Dairesi/No: Kadıköy/{v}", "Vergi Dairesi / VKN: Kadıköy / {v}",
+                 "Vergi Dairesi: Kadıköy Vergi No: {v}", "Ödeme kaydı; Vergi Dairesi / No: Kadıköy / {v} ile eşleşti.", "VD: {v}", "V.D.: {v}",
                  "VD = {v}")
 # header cell -> value, per type; the value stands in the same column of a later row
 COLUMN_HEADERS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {

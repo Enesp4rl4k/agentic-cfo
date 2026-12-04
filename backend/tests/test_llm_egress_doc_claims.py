@@ -67,7 +67,9 @@ NOT_MASKED_BY_DESIGN = {
     "dotted label": ("Vergi No.: 7291045386", True),
     "dotted abbreviation": ("V.K.N. 7291045386", True),
     "slash-joined labels": ("VKN/TCKN: 7291045386", True),
-    "tax office before the number": ("Vergi Dairesi: Kadıköy / 7291045386", True),
+    "tax office before the number": ("Vergi Dairesi / No: Kadıköy / 7291045386", True),
+    # bilinçli: tutar değişmezliği için sızıntı kabul edildi
+    "tax office name and a bare separator": ("Vergi Dairesi: Kadıköy / 7291045386", False),
     "tax office, no separator before the number": ("VD: Kadıköy 7291045386", False),
     "VD without a separator": ("VD 7291045386", False),
     "snake_case JSON key": ('{"vergi_numarasi": "7291045386"}', True),

@@ -15,6 +15,8 @@ K = "5321234567"
 
 # (text, the digits that must survive). `None`: "Ad;TCKN;Tutar" - the Tutar cell (the last) must survive, the TCKN cell may go.
 AMOUNT_CASES: tuple[tuple[str, str | None], ...] = (
+    # bilinçli: tutar değişmezliği için sızıntı kabul edildi (ana dalda da sızıyor): office name + bare separator + number is no VKN label
+    (f"Vergi Dairesi: Kadıköy / {V}", V), (f"V.D.: Büyük Mükellefler - {V}", V),
     (f"Vergi dairesinden iade {A} TL geldi", A), (f"Vergi dairesi tahsilatı {A}", A), (f"VD tahakkuku {A}", A),
     (f"Vergi Dairesi Müdürlüğüne ödenen {A}", A), (f"vergi dairesine yatan {A}", A), (f"Vergi dairesi {A}", A),
     (f"Vergi dairesinden {A}", A), (f"VD {A}", A), (f"V.D. {A}", A), (f"Vergi Dairesi: Kadıköy / {A} TL", A),
@@ -34,8 +36,8 @@ LEAK_CASES: tuple[tuple[str, str], ...] = (
     (f"Vergi Numarası;Tutar\n{V};1500", V), (f"VKN|Tutar\n{V}|1500", V), (f"VKN, Tutar\n{V}, 1500", V),
     (f"Müşteri VKN;Tutar\n{V};1500", V), (f"Cari VKN\tTutar\n{V}\t1500", V), (f"vergi_no;tutar\n{V};1500", V),
     ("Kart No;Tutar\n4111 1111 1111 1111;100", "4111111111111111"), (f"Vergi No/ {V}", V), (f"Tax ID: {V}", V),
-    (f"VAT No: {V}", V), (f"Ad;TCKN;Tutar\nAli;{B};1500", B), (f"Vergi Dairesi: Kadıköy / {V}", V),
-    (f"Vergi Dairesi / No: Kadıköy / {V}", V), (f"V.D.: Büyük Mükellefler - {V}", V),
+    (f"VAT No: {V}", V), (f"Ad;TCKN;Tutar\nAli;{B};1500", B),
+    (f"Vergi Dairesi / No: Kadıköy / {V}", V),
 )
 # running text around the office label: the amount shapes of finding 1 (the amount is `{a}`)
 PROSE_SHAPES: tuple[str, ...] = (

@@ -167,17 +167,19 @@ _PLATE_LABEL = _label(_PLATE_WORDS, cells=False)
 # amount cues either (`identity_label_before`): a currency after the number, or an amount word, still protects the number.
 # "VD: 7291045386" (an explicit separator): the number straight after the office label. "VD 3744112455" and "V.D. 3744112455" are
 # not labels: "VD tahakkuku 3744112455" is running text, and review of PR #173 found VKN-valid amounts masked behind them.
-_VD_LABEL = re.compile(r"(?<![\w])(?:v\.\s?d\.?|vd)\s*[:=]\s*$", re.IGNORECASE)
+_VD_LABEL = re.compile(r"(?<![\w])(?:v\.\s?d\.?|vd)[ \t]*[:=][ \t]*\Z", re.IGNORECASE)
 _OFFICE_STOP = (r"(?!(?:iade|tahsil|tahakkuk|öden|oden|yatan|yatır|yatir|borç|borc|alacak|tutar|toplam|bakiye|kdv|stopaj|matrah|"
                 r"beyan|vergi|no\b|vkn)\w*)")
 _OFFICE_WORD = _OFFICE_STOP + r"[^\W\d_][\w'’]*"
-# The label's reach stays on ITS OWN LINE (`[ \t]`, never `\s`: the next line's field label is not part of the office name) and
-# ends at a second label on the line: a word glued to its colon ("Kasa:") is a new field, so the closing `:` must stand apart
-# from the name ("Kadıköy : V"); `/`, `-`, `–` may be glued. Residual risk: "Vergi Dairesi: Kadıköy: V" (glued colon) is not found.
-_OFFICE_END = r"(?:[ \t]*[/\-–]|[ \t]+:)[ \t]*$"
+# A tax-office NAME followed by a bare separator ("Vergi Dairesi: Kadıköy / V", "VD: Kadıköy : V", "V.D.: Büyük Mükellefler - V") is NOT
+# a VKN label: "Vergi Dairesi: Kadıköy Kasa - A" (a field name, then an amount) cannot be told apart from it by structure, and masking
+# an amount is worse than leaking an identifier. Only a label that itself says "No"/"VKN" counts ("Vergi Dairesi / No: Kadıköy / V"),
+# and its reach stays on ITS OWN LINE: `[ \t]` never `\s`, and `\Z` never `$` (`$` also matches before a trailing newline, which made
+# the number on the NEXT line read as this line's value). bilinçli: tutar değişmezliği için sızıntı kabul edildi.
+_OFFICE_END = r"[ \t]*[/\-–][ \t]*\Z"
 _TAX_OFFICE_LABEL = re.compile(
     r"(?<![\w])(?:vergi\s*dairesi|vergi\s*d\.|v\.\s?d\.?|vd)(?![\w])"
-    r"[ \t]*(?:[/,][ \t]*(?:vergi[ \t]*)?(?:no|nr|numaras[ıi]|numara|vkn)\b\.?)?[ \t]*[:/][ \t]*"
+    r"[ \t]*[/,][ \t]*(?:vergi[ \t]*)?(?:no|nr|numaras[ıi]|numara|vkn)\b\.?[ \t]*[:/][ \t]*"
     + _OFFICE_WORD + r"(?:[ \t]+" + _OFFICE_WORD + r"){0,2}" + _OFFICE_END,
     re.IGNORECASE,
 )
