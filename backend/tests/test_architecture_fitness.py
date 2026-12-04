@@ -80,7 +80,6 @@ def _direct_senders(name: str, path: Path) -> set[str]:
 _UNIMPORTED: frozenset[str] = frozenset(
     {
         "app.core.crypto",
-        "app.core.distributed_lock",
         "app.services.audit_trail",
         "app.services.benchmark_utils",
         "app.services.consolidation_engine",

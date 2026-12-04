@@ -99,10 +99,11 @@ async def _guest(c) -> dict:
 def test_committed_fixtures_are_exactly_what_the_generator_writes():
     """Aynı tohum, aynı baytlar: elle düzenlenmiş ya da bayat bir fixture burada yakalanır."""
     uretec = _uretec()
-    assert set(uretec.uret()) == set(NAKIT_DOSYALARI)
-    for ad, icerik in uretec.uret().items():
+    ilk, ikinci = uretec.uret(), uretec.uret()
+    assert set(ilk) == set(NAKIT_DOSYALARI)
+    for ad, icerik in ilk.items():
         assert (ORNEK_KLASOR / ad).read_bytes() == icerik.encode("utf-8"), ad
-    assert uretec.uret() == uretec.uret()
+    assert ilk == ikinci
 
 
 def test_the_sample_company_is_fictitious_and_its_ibans_are_invalid():
@@ -393,9 +394,10 @@ async def _radar_bugun(c, org_id: str):
 def test_the_generator_is_deterministic_for_one_end_date_and_moves_with_it():
     uretec = _uretec()
     d = date(2026, 12, 1)
-    assert uretec.uret(d) == uretec.uret(d)
-    assert uretec.uret(d) != uretec.uret(date(2027, 1, 1))
-    assert "01.12.2026" in uretec.uret(d)[uretec.DOSYA_TRY].splitlines()[1]      # "Dönem: 01.09.2026 - 01.12.2026"
+    ayni_1, ayni_2, sonraki = uretec.uret(d), uretec.uret(d), uretec.uret(date(2027, 1, 1))
+    assert ayni_1 == ayni_2
+    assert ayni_1 != sonraki
+    assert "01.12.2026" in ayni_1[uretec.DOSYA_TRY].splitlines()[1]      # "Dönem: 01.09.2026 - 01.12.2026"
 
 
 async def test_figures_for_a_pinned_date_are_fixed(ortam):
@@ -597,3 +599,97 @@ async def test_demo_guest_is_rate_limited_per_ip_with_a_plain_turkish_message(or
     assert r.status_code == 429
     assert "bir dakika sonra" in r.json()["error"]
     rate_limit._counters.clear()
+
+
+# ── yenileme kilidi, takas tutarlılığı, temizlik döngüsü ─────────────────────────────────────────
+
+
+async def test_a_taken_refresh_lock_skips_the_run(ortam):
+    from datetime import timedelta
+
+    from app.core.distributed_lock import distributed_lock
+    from app.services.demo_nakit import YENILEME_KILIDI, golden_yenile_gerekirse
+
+    await _seed_golden(ortam._maker)
+    org_id = await _golden_org_id(ortam)
+    await _prefill_gibi(ortam, org_id)
+    bayat = date(2026, 12, 1) + timedelta(days=20)
+    with clock.pinned(_gun(bayat)):
+        async with distributed_lock(YENILEME_KILIDI, ttl_seconds=60):             # başka bir süreç yeniliyor
+            async with ortam._maker() as db:
+                assert await golden_yenile_gerekirse(db, bayat) == "kilitli"
+        assert (await _radar_bugun(ortam, org_id)).starting_cash_as_of == "2026-12-01"   # dokunulmadı
+
+
+async def test_a_clone_during_a_refresh_sees_one_consistent_generation(ortam, monkeypatch):
+    """TL'nin yenisi tamamlanmış, USD'nin eskisi duruyorken konuk açılırsa ikisi de ESKİ nesilden gelir."""
+    from datetime import timedelta
+
+    import app.services.demo_nakit as nakit
+
+    await _seed_golden(ortam._maker)
+    org_id = await _golden_org_id(ortam)
+    await _prefill_gibi(ortam, org_id)
+    eski_radar = await _radar_bugun(ortam, org_id)
+    gercek, goruldu = nakit._yukle, {}
+
+    async def yukle_ve_konuk_ac(*a, **k):
+        sonuc = await gercek(*a, **k)
+        if not goruldu:                                     # birinci (TL) yeni iş tamam, ikincisi daha yok
+            g = await _guest(ortam)
+            async with ortam._maker() as db:
+                isler = (await db.execute(select(AnalysisJob).where(
+                    AnalysisJob.org_id == g["user"]["org_id"], AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalars().all()
+            goruldu["radar"] = await _radar_konuk(ortam, g)
+            goruldu["isler"] = {j.filename: (j.result_metadata or {}).get(nakit.YENILEME_ISARETI) for j in isler}
+        return sonuc
+
+    monkeypatch.setattr(nakit, "_yukle", yukle_ve_konuk_ac)
+    bugun = date(2026, 12, 1) + timedelta(days=get_settings().radar_balance_stale_after_days + 3)
+    with clock.pinned(_gun(bugun)):
+        async with ortam._maker() as db:
+            assert await nakit.golden_yenile_gerekirse(db, bugun) == "yenilendi"
+    assert set(goruldu["isler"]) == set(NAKIT_DOSYALARI) and not any(goruldu["isler"].values())
+    assert goruldu["radar"]["starting_cash_as_of"] == eski_radar.starting_cash_as_of == "2026-12-01"
+    assert goruldu["radar"]["starting_cash_cents"] == eski_radar.starting_cash_cents
+    assert [(b["currency"], b["balance_cents"]) for b in goruldu["radar"]["other_currency_balances"]] == FIGUR_USD
+    # Takastan sonra golden yeni nesildedir ve işaret kalkmıştır.
+    async with ortam._maker() as db:
+        assert not any((j.result_metadata or {}).get(nakit.YENILEME_ISARETI) for j in (await db.execute(
+            select(AnalysisJob).where(AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalars())
+
+
+async def _radar_konuk(c, g: dict) -> dict:
+    anchor = clock.business_today().isoformat()
+    r = await c.get(f"/api/v1/ledger/cash-radar?anchor_date={anchor}", headers=_auth(g))
+    assert r.status_code == 200, r.text
+    return r.json()["data"]
+
+
+async def test_one_failing_guest_purge_does_not_stop_the_others(ortam, monkeypatch):
+    from datetime import timedelta
+
+    import app.services.demo_template as tpl
+    from app.models.organization import Organization
+    from app.scheduler import _purge_expired_guests
+
+    await _golden_with_statements(ortam)
+    a, b, c = await _guest(ortam), await _guest(ortam), await _guest(ortam)
+    orgs = [x["user"]["org_id"] for x in (a, b, c)]
+    async with ortam._maker() as db:
+        for o in orgs:
+            (await db.get(Organization, o)).created_at = datetime.now(UTC) - timedelta(hours=25)
+        await db.commit()
+    gercek = tpl.purge_demo_workspace
+
+    async def bozuk(db, org_id):
+        if org_id == orgs[1]:
+            raise RuntimeError("deneme hatası")
+        return await gercek(db, org_id)
+
+    monkeypatch.setattr(tpl, "purge_demo_workspace", bozuk)
+    async with ortam._maker() as db:
+        assert await _purge_expired_guests(db, ttl_hours=24) == 2
+    async with ortam._maker() as db:
+        kalan = [o for o in orgs if await db.get(Organization, o) is not None]
+    assert kalan == [orgs[1]]                                # yalnızca bozulan kaldı, diğerleri temizlendi

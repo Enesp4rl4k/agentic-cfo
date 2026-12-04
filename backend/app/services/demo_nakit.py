@@ -28,6 +28,12 @@ NAKIT_DOSYALARI = ("ornek_ticaret_tl_hesap.csv", "ornek_ticaret_usd_hesap.csv")
 ORNEK_KLASOR = Path(__file__).resolve().parents[3] / "demo" / "ornek_sirket"
 
 
+# Yenilemede yeni işin işareti: klon bu işleri atlar, takasta (tek kilit altında) işaret kalkar, eskiler silinir.
+YENILEME_ISARETI = "yenileme_bekliyor"
+TAKAS_KILIDI = "demo-golden-swap"
+YENILEME_KILIDI = "demo-golden-refresh"
+
+
 class NakitYuklemeHatasi(RuntimeError):
     """Örnek ekstre alınamadı ya da analizi tamamlanmadı: golden org eksik kalır, sessizce geçilmez."""
 
@@ -198,7 +204,7 @@ async def ekstreleri_yukle(
                 if not yol.is_file():
                     raise NakitYuklemeHatasi(f"Örnek ekstre bulunamadı: {yol} (demo/ klasörü imaja bağlı mı?)")
                 veri = yol.read_bytes()
-            ozet[ad] = await _yukle(db, org_id, ad, veri, yeniler)
+            ozet[ad] = await _yukle(db, org_id, ad, veri, yeniler, bekliyor=bool(eski))
     except Exception:
         if eski:  # yenileme yarıda kaldı: yarım yenileri geri al, eski golden aynen kalsın
             await db.rollback()
@@ -206,9 +212,16 @@ async def ekstreleri_yukle(
             await _eski_sorulari_ayir(db, eski, org_id=org_id)
         raise
     if eski:
+        from app.core.distributed_lock import distributed_lock
         from app.services.ledger import append_job
 
-        await _isleri_sil(db, org_id, eski)
+        async with distributed_lock(TAKAS_KILIDI, ttl_seconds=120, timeout_seconds=30):   # klon okuması takasın ortasına düşmez
+            for jid in yeniler:
+                yj = await db.get(AnalysisJob, jid)
+                if yj is not None:
+                    yj.result_metadata = {k: v for k, v in (yj.result_metadata or {}).items() if k != YENILEME_ISARETI}
+            await db.flush()
+            await _isleri_sil(db, org_id, eski)           # tek commit: işaret kalkışı + eskilerin silinişi birlikte
         for jid in yeniler:  # eskiyle çakışıp elenen satırlar eskisi silinince deftere girsin (idempotent)
             await append_job(db, jid)
         await db.commit()
@@ -220,7 +233,9 @@ async def ekstreleri_yukle(
     return ozet
 
 
-async def _yukle(db: AsyncSession, org_id: str, ad: str, veri: bytes, yeniler: list[str]) -> str:
+async def _yukle(
+    db: AsyncSession, org_id: str, ad: str, veri: bytes, yeniler: list[str], *, bekliyor: bool = False,
+) -> str:
     """Tek ekstre: gerçek yükleme kapısı, satır içi analiz, demo onayı. Oluşan iş `yeniler`e hemen yazılır."""
     from app.services.ingest.ekle import EKLENDI, Sahip, dosyalari_ekle
     from app.worker import run_cfo_analysis
@@ -244,12 +259,15 @@ async def _yukle(db: AsyncSession, org_id: str, ad: str, veri: bytes, yeniler: l
     job = await db.get(AnalysisJob, job_id)
     if job is None or job.status != JobStatus.COMPLETED:
         raise NakitYuklemeHatasi(f"{ad} analizi tamamlanmadı (durum: {getattr(job, 'status', None)})")
+    if bekliyor:  # yenileme sürüyor: bu iş takas bitene dek konuk klonlarına görünmez (iki ekstre aynı nesilden olsun)
+        job.result_metadata = {**(job.result_metadata or {}), YENILEME_ISARETI: True}
+        await db.commit()
     logger.info("Örnek ekstre yüklendi: %s job=%s", ad, job_id)
     return job_id
 
 
 async def golden_yenile_gerekirse(db: AsyncSession, bugun: date) -> str:
-    """Zamanlayıcının çağırdığı yenileme: "yok" (golden yok, hiçbir şey oluşturulmaz) | "taze" | "yenilendi".
+    """Zamanlayıcının çağırdığı yenileme: "yok" (golden yok, hiçbir şey oluşturulmaz) | "taze" | "yenilendi" | "kilitli".
 
     Ekstreler `bugun - 1 gün` sonlu üretilir. Hata fırlatır (çağıran loglar); düşen yenileme eski golden'ı
     bozmaz, `/demo/guest` onu sunmaya devam eder ve preflight bayatlığı uyarır (`golden_ekstre_durumu`)."""
@@ -260,10 +278,18 @@ async def golden_yenile_gerekirse(db: AsyncSession, bugun: date) -> str:
     if golden is None:
         return "yok"
     gid = str(golden.id)
-    if not await yenileme_gerekli(db, gid, bugun):
-        return "taze"
-    await ekstreleri_yukle(db, gid, bitis=bugun - timedelta(days=1))
-    return "yenilendi"
+    from app.core.distributed_lock import LockAcquisitionError, distributed_lock
+
+    try:
+        # İki zamanlayıcı/worker aynı anda yenilemesin: kilit doluysa bu tur atlanır.
+        async with distributed_lock(YENILEME_KILIDI, ttl_seconds=1800, timeout_seconds=0.3):
+            if not await yenileme_gerekli(db, gid, bugun):
+                return "taze"
+            await ekstreleri_yukle(db, gid, bitis=bugun - timedelta(days=1))
+            return "yenilendi"
+    except LockAcquisitionError:
+        logger.info("Demo golden yenilemesi başka bir süreçte sürüyor; bu tur atlandı")
+        return "kilitli"
 
 
 async def golden_ekstre_yasi(db: AsyncSession, bugun: date) -> int | None:

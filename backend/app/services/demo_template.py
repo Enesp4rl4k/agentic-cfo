@@ -44,7 +44,7 @@ from app.models.open_item_match import OpenItemMatch
 from app.models.organization import Organization
 from app.models.report import Report
 from app.models.transaction import Transaction
-from app.services.demo_nakit import NAKIT_DOSYALARI
+from app.services.demo_nakit import NAKIT_DOSYALARI, YENILEME_ISARETI
 from app.services.held_rows import row_key
 from app.services.ledger import append_job
 
@@ -245,6 +245,8 @@ async def clone_demo_workspace(db: AsyncSession, target_org_id: str) -> CloneOut
             )
         ).scalars().all()
     )
+    # Yenilemenin henüz takas edilmemiş yeni işleri atlanır: iki ekstre de aynı nesilden gelir.
+    statements = [j for j in statements if not (j.result_metadata or {}).get(YENILEME_ISARETI)]
     statements = list({j.filename: j for j in statements}.values())
     stmt_ids = {str(j.id): str(uuid.uuid4()) for j in statements}
     pairs: list[tuple[str, str]] = [

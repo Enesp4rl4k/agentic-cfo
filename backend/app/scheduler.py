@@ -820,10 +820,16 @@ async def _purge_expired_guests(db: Any, *, ttl_hours: int) -> int:
     for org in orgs:
         if not is_guest_org(org) or not GUEST_SLUG_RE.match(org.slug or ""):
             continue  # belt & braces: yalnızca kesin konuklar
-        counts = await purge_demo_workspace(db, str(org.id))
-        counts.update(await purge_konuk_kimligi(db, str(org.id)))  # kimlik satırları yalnızca demo'ya ait: onlar da gider
+        org_id = str(org.id)
+        try:
+            counts = await purge_demo_workspace(db, org_id)
+            counts.update(await purge_konuk_kimligi(db, org_id))  # kimlik satırları yalnızca demo'ya ait: onlar da gider
+        except Exception as exc:  # bir konuğun hatası diğerlerinin temizliğini durdurmaz
+            await db.rollback()
+            logger.error("Demo TTL purge hatasi: org=%s: %s", org_id, exc)
+            continue
         purged += 1
-        logger.info("Demo TTL purge: org=%s slug=%s counts=%s", org.id, org.slug, counts)
+        logger.info("Demo TTL purge: org=%s counts=%s", org_id, counts)
     if purged:
         logger.info("Demo TTL purge: %d konuk workspace temizlendi", purged)
     return purged

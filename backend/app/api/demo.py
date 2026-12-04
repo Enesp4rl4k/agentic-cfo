@@ -217,7 +217,11 @@ async def create_demo_guest(request: Request, db: AsyncSession = Depends(get_db)
     # handed an empty org: if the clone fails or copies nothing, the org and user minted above are removed and the
     # visitor gets the same clear error as a missing golden (the earlier "start empty" fallback hid exactly this).
     try:
-        outcome = await clone_demo_workspace(db, str(org.id))
+        from app.core.distributed_lock import distributed_lock
+        from app.services.demo_nakit import TAKAS_KILIDI
+
+        async with distributed_lock(TAKAS_KILIDI, ttl_seconds=60, timeout_seconds=10):   # golden ekstre takası sürerken okuma
+            outcome = await clone_demo_workspace(db, str(org.id))
     except Exception as exc:
         logger.error("Demo clone failed for org=%s: %s", org.id, exc)
         outcome = None
