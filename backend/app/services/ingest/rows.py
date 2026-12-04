@@ -39,6 +39,7 @@ from app.services.ingest.dosya_sinyalleri import (
     BELIRSIZ_PARA_SUTUNU,
     BELIRSIZ_TARIH_SUTUNU,
     BELIRSIZ_TUTAR_SUTUNU,
+    HUCRE_PARA_SUTUNU,
     isaretli_kurus,
     satirlari_coz,
     tutar_coz,
@@ -263,12 +264,13 @@ def _csv_satiri(
     account_code = tdhp.ana_hesap(_ilk(r_lower, *_HESAP_KODU_KOLONLARI))
     hesap = tdhp.hesap(account_code) if account_code else None
     parsed_dt = _parse_date(_ilk(r_lower, "date", "tarih", "islem tarihi"))
+    sutun_para = _ilk(r_lower, "currency", "para birimi", "doviz", "doviz cinsi", "pb").strip()
     tx: dict[str, Any] = {
-        # What the row's own column says; None when it says nothing, and the
-        # document's header or the organisation's base currency (marked as
-        # assumed) is applied by the caller (app.services.ingest.hold). It used
-        # to be "TRY" whatever the file held.
-        "currency": _para_birimi(_ilk(r_lower, "currency", "para birimi", "doviz", "doviz cinsi", "pb")),
+        # What the row's own column says, else the currency written in its amount cell ("1.234,50 USD", read once by
+        # `satirlari_coz`; a contradiction between the two arrives as BELIRSIZ_PARA_SUTUNU below); None when it says
+        # nothing, and the document's header or the organisation's base currency (marked as assumed) is applied by
+        # the caller (app.services.ingest.hold). It used to be "TRY" whatever the file held.
+        "currency": _para_birimi(sutun_para) if sutun_para else (r_lower.get(HUCRE_PARA_SUTUNU) or None),
         "description": raw_desc,
         "vendor": _ilk(r_lower, "vendor", "tedarikci") or raw_desc,
         "transaction_date": parsed_dt.isoformat() if parsed_dt else None,
@@ -278,7 +280,7 @@ def _csv_satiri(
         # has classified: the row is read by its words and its sign, and says so.
         "confidence": 0.6 if account_code and hesap is None else 0.95,
     }
-    stated = _ilk(r_lower, "currency", "para birimi", "doviz", "doviz cinsi", "pb").strip()
+    stated = sutun_para
     if stated and tx["currency"] is None:
         # The row STATES a currency that cannot be read ("XXX", "a garbled symbol"): it is held with what it said and the
         # organisation's base currency is never put in its place (only a currency nobody stated may follow that rule).
@@ -367,7 +369,7 @@ def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], 
 
 def _try_parse_csv(
     raw_text: str, atlanan: list[str] | None = None, identity: str = "",
-    ledger: ReadLedger | None = None, count_read: bool = True, ek_tarihler: list[Any] | None = None,
+    ledger: ReadLedger | None = None, count_read: bool = True,
 ) -> list[dict[str, Any]] | None:
     """Attempt deterministic CSV parsing if the text is structured CSV.
 
@@ -426,7 +428,7 @@ def _try_parse_csv(
         # EVERY date and amount cell of the file is read here, once, by the file's own evidence (dosya_sinyalleri): the
         # table reader, the generic CSV path and a re-read of a normalised upload all pass through this one call. A
         # carried balance or a total line is neither evidence nor rewritten.
-        satirlari_coz(rows, frozenset(notmoves), ek_tarihler)
+        satirlari_coz(rows, frozenset(notmoves))
         has_balance = bool(set(names) & {"bakiye", "balance"})
         settled = resolve_file(
             headers, [rows[i] for i in uncoded], frozenset(k for k, i in enumerate(uncoded) if i in notmoves),
@@ -503,7 +505,7 @@ def _tablo_ekstresi(
     rows of the others is left out and said, sheets of different accounts or currencies wait, hidden sheets are not
     read and said.
     """
-    from app.services.ingest.recognize import standart_csv, tablolari_sec, tarih_hucreleri
+    from app.services.ingest.recognize import standart_csv, tablolari_sec
     from app.services.ingest.sayfalar import _birlestir, _sayfa_para_birimi
     from app.services.ingest.schemas import BANKA_EKSTRESI
     from app.services.ingest.table import OkunamayanDosya
@@ -528,10 +530,8 @@ def _tablo_ekstresi(
         sub.read += len(tablo.satirlar) + tablo.bos + tablo.baslik_tekrari
         sub.blank += tablo.bos
         sub.header_repeats += tablo.baslik_tekrari
-        digerleri = [h for t in tablolar if t is not tablo for h in tarih_hucreleri(t, BANKA_EKSTRESI)]
         txs = _try_parse_csv(
-            standart_csv(tablo, BANKA_EKSTRESI, digerleri)[0], atlanan, header_identity(tablo.ust_metin), sub,
-            count_read=False, ek_tarihler=digerleri,
+            standart_csv(tablo, BANKA_EKSTRESI)[0], atlanan, header_identity(tablo.ust_metin), sub, count_read=False,
         )
         if txs is None and len(tablolar) > 1:
             ledger.reader_failed = ledger.reader_failed or sub.reader_failed

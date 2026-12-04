@@ -27272,6 +27272,266 @@
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "para"
   },
+  "para_hucrede_eur_sayfa_basligi_usd_xlsx": {
+   "aciklama": "XLSX sayfa başlığı 'Hesap Para Birimi: USD', hücre '50,00 EUR': satır bekler",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "currency_unreadable",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 5000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 2000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "karma",
+    "toplam_cikis_kurus": 2000,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "para_hucrede_eur_sayfa_basligi_usd_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_hucrede_eur_xlsx": {
+   "aciklama": "XLSX, tutar hücreleri metin '1.234,50 EUR' / '10,00 EUR': satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 1000,
+    "toplam_giris_kurus": 123450,
+    "zincir": "yok"
+   },
+   "dosya": "para_hucrede_eur_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_hucrede_simgeler_ve_kodlar": {
+   "aciklama": "tutar hücresinde ₺ $ £ € TL TRY USD, önde ve sonda: her satırın para birimi kendi hücresinden",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 5000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 500,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "GBP",
+      "ref": "R003",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 700,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 300,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R005",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R005",
+      "tarih": "2026-01-07",
+      "tutar_kurus": 1200,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R006",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R006",
+      "tarih": "2026-01-08",
+      "tutar_kurus": 800,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R007",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R007",
+      "tarih": "2026-01-09",
+      "tutar_kurus": 900,
+      "yon": "income"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 1600,
+    "toplam_giris_kurus": 7800,
+    "zincir": "yok"
+   },
+   "dosya": "para_hucrede_simgeler_ve_kodlar.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_hucrede_usd": {
+   "aciklama": "tutar hücresi '1.234,50 USD' / '10,00 USD', başka para kaynağı yok: satırlar USD (TRY varsayılmaz)",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 1000,
+    "toplam_giris_kurus": 123450,
+    "zincir": "yok"
+   },
+   "dosya": "para_hucrede_usd.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_hucrede_usd_sayfa_basligi_try": {
+   "aciklama": "başlık 'Hesap Para Birimi: TRY', bir tutar hücresi 'USD': o satır bekler (çelişki), jetonsuz satır başlığın para birimini alır",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "currency_unreadable",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 10000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 2000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "karma",
+    "toplam_cikis_kurus": 2000,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "para_hucrede_usd_sayfa_basligi_try.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
   "para_hucresi_okunamaz": {
    "aciklama": "bir satırın para birimi 'XXX': o satır bekler",
    "beklenen": {
@@ -34515,8 +34775,8 @@
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "tarih"
   },
-  "tarih_baska_sayfa_kaniti": {
-   "aciklama": "sayfa 1 belirsiz, sayfa 2'de 25/02/2026 var: gün-önce her ikisi için kanıtlanır",
+  "tarih_baska_sayfa_kaniti_degil": {
+   "aciklama": "sayfa 1 belirsiz, sayfa 2'de 25/02/2026 var: başka sayfanın tarihi kanıt DEĞİLDİR; sayfa 1 bekler, sayfa 2 kendi sütunuyla okunur",
    "beklenen": {
     "acilis_kurus": null,
     "bakiye_sutunu": false,
@@ -34527,8 +34787,8 @@
      {
       "aciklama": "R101",
       "bakiye_kurus": null,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
       "para": "TRY",
       "ref": "R101",
       "tarih": "2026-01-03",
@@ -34538,8 +34798,8 @@
      {
       "aciklama": "R102",
       "bakiye_kurus": null,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
       "para": "TRY",
       "ref": "R102",
       "tarih": "2026-01-05",
@@ -34569,12 +34829,12 @@
       "yon": "expense"
      }
     ],
-    "sonuc": "kabul",
-    "toplam_cikis_kurus": 7000,
-    "toplam_giris_kurus": 40000,
+    "sonuc": "karma",
+    "toplam_cikis_kurus": 5000,
+    "toplam_giris_kurus": 30000,
     "zincir": "yok"
    },
-   "dosya": "tarih_baska_sayfa_kaniti.xlsx",
+   "dosya": "tarih_baska_sayfa_kaniti_degil.xlsx",
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "tarih"
   },
@@ -35538,19 +35798,19 @@
    "grup": "tarih"
   },
   "tarih_gg_aa_yy_egik": {
-   "aciklama": "gg/aa/yy (iki haneli yıl)",
+   "aciklama": "gg/aa/yy (iki haneli yıl): okunamaz, ana dalda da böyleydi",
    "beklenen": {
     "acilis_kurus": 500000000,
     "bakiye_sutunu": true,
     "kapanis_kurus": 407984592,
-    "neden": "",
+    "neden": "date_unreadable",
     "para_belirtilen": true,
     "satirlar": [
      {
       "aciklama": "KOMİSYON Çiğdem Kurgu Tekstil San. R001",
       "bakiye_kurus": 492156549,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R001",
       "tarih": "2026-02-02",
@@ -35560,8 +35820,8 @@
      {
       "aciklama": "VİRMAN-GİDEN Deneme Gıda Ltd. Şti. R002",
       "bakiye_kurus": 418850117,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R002",
       "tarih": "2026-02-03",
@@ -35571,8 +35831,8 @@
      {
       "aciklama": "EFT-GİDEN Deneme Gıda Ltd. Şti. R003",
       "bakiye_kurus": 410562698,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R003",
       "tarih": "2026-02-05",
@@ -35582,8 +35842,8 @@
      {
       "aciklama": "POS TAHSİLATI Çiğdem Kurgu Tekstil San. R004",
       "bakiye_kurus": 411773197,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R004",
       "tarih": "2026-02-07",
@@ -35593,8 +35853,8 @@
      {
       "aciklama": "KİRA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R005",
       "bakiye_kurus": 411721978,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R005",
       "tarih": "2026-02-10",
@@ -35604,8 +35864,8 @@
      {
       "aciklama": "FATURA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R006",
       "bakiye_kurus": 408881898,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R006",
       "tarih": "2026-02-11",
@@ -35615,8 +35875,8 @@
      {
       "aciklama": "KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R007",
       "bakiye_kurus": 399524704,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R007",
       "tarih": "2026-02-11",
@@ -35626,8 +35886,8 @@
      {
       "aciklama": "İADE-GELEN Öğrenci Test Yayınları Ltd. R008",
       "bakiye_kurus": 454420044,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R008",
       "tarih": "2026-02-12",
@@ -35637,8 +35897,8 @@
      {
       "aciklama": "ÇEK TAHSİLATI Örnek Kırtasiye Ltd. Şti. R009",
       "bakiye_kurus": 528423363,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R009",
       "tarih": "2026-02-14",
@@ -35648,8 +35908,8 @@
      {
       "aciklama": "VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R010",
       "bakiye_kurus": 527301316,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R010",
       "tarih": "2026-02-15",
@@ -35659,8 +35919,8 @@
      {
       "aciklama": "KOMİSYON Deneme Gıda Ltd. Şti. R011",
       "bakiye_kurus": 478499431,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R011",
       "tarih": "2026-02-16",
@@ -35670,8 +35930,8 @@
      {
       "aciklama": "ÇEK TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R012",
       "bakiye_kurus": 482952160,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R012",
       "tarih": "2026-02-16",
@@ -35681,8 +35941,8 @@
      {
       "aciklama": "VİRMAN-GİDEN Örnek Kırtasiye Ltd. Şti. R013",
       "bakiye_kurus": 482931801,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R013",
       "tarih": "2026-02-17",
@@ -35692,8 +35952,8 @@
      {
       "aciklama": "KOMİSYON Işıl Örnek Danışmanlık (kurgu) R014",
       "bakiye_kurus": 482849947,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R014",
       "tarih": "2026-02-19",
@@ -35703,8 +35963,8 @@
      {
       "aciklama": "KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R015",
       "bakiye_kurus": 475937908,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R015",
       "tarih": "2026-02-20",
@@ -35714,8 +35974,8 @@
      {
       "aciklama": "VİRMAN-GİDEN Çiğdem Kurgu Tekstil San. R016",
       "bakiye_kurus": 418896127,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R016",
       "tarih": "2026-02-22",
@@ -35725,8 +35985,8 @@
      {
       "aciklama": "VİRMAN-GİDEN Deneme Gıda Ltd. Şti. R017",
       "bakiye_kurus": 417767562,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R017",
       "tarih": "2026-02-24",
@@ -35736,8 +35996,8 @@
      {
       "aciklama": "HAVALE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R018",
       "bakiye_kurus": 420940998,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R018",
       "tarih": "2026-02-25",
@@ -35747,8 +36007,8 @@
      {
       "aciklama": "İADE-GELEN Hayali Yazılım Hizmetleri A.Ş. R019",
       "bakiye_kurus": 423591183,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R019",
       "tarih": "2026-02-28",
@@ -35758,8 +36018,8 @@
      {
       "aciklama": "KOMİSYON Çiğdem Kurgu Tekstil San. R020",
       "bakiye_kurus": 386842419,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R020",
       "tarih": "2026-03-01",
@@ -35769,8 +36029,8 @@
      {
       "aciklama": "FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R021",
       "bakiye_kurus": 386793052,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R021",
       "tarih": "2026-03-03",
@@ -35780,8 +36040,8 @@
      {
       "aciklama": "KİRA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R022",
       "bakiye_kurus": 385707967,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R022",
       "tarih": "2026-03-03",
@@ -35791,8 +36051,8 @@
      {
       "aciklama": "FAST-GELEN Kurgusal İnşaat Taah. A.Ş. R023",
       "bakiye_kurus": 393254549,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R023",
       "tarih": "2026-03-04",
@@ -35802,8 +36062,8 @@
      {
       "aciklama": "KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R024",
       "bakiye_kurus": 393213236,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R024",
       "tarih": "2026-03-04",
@@ -35813,8 +36073,8 @@
      {
       "aciklama": "HAVALE-GELEN Öğrenci Test Yayınları Ltd. R025",
       "bakiye_kurus": 398516313,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R025",
       "tarih": "2026-03-04",
@@ -35824,8 +36084,8 @@
      {
       "aciklama": "MAAŞ ÖDEMESİ Öğrenci Test Yayınları Ltd. R026",
       "bakiye_kurus": 398178631,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R026",
       "tarih": "2026-03-05",
@@ -35835,8 +36095,8 @@
      {
       "aciklama": "FAST-GELEN Örnek Kırtasiye Ltd. Şti. R027",
       "bakiye_kurus": 406814985,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R027",
       "tarih": "2026-03-07",
@@ -35846,8 +36106,8 @@
      {
       "aciklama": "POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R028",
       "bakiye_kurus": 407984592,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R028",
       "tarih": "2026-03-10",
@@ -35855,9 +36115,9 @@
       "yon": "income"
      }
     ],
-    "sonuc": "kabul",
-    "toplam_cikis_kurus": 255056536,
-    "toplam_giris_kurus": 163041128,
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
     "zincir": "tutarli"
    },
    "dosya": "tarih_gg_aa_yy_egik.csv",
@@ -37169,6 +37429,132 @@
     "zincir": "tutarli"
    },
    "dosya": "tarih_gg_aa_yyyy_tire.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "tarih"
+  },
+  "tarih_hesap_ve_kart_sayfasi": {
+   "aciklama": "'Hesap' (03/01, 05/01, 09/01: sütun karar vermiyor) + 'Kart' (01/25/2026): Kart'ın ay-önce kanıtı Hesap'ı ÇEVİRMEZ; Hesap bekler",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 10000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 2000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R003",
+      "tarih": "2026-01-09",
+      "tutar_kurus": 500,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R101",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R101",
+      "tarih": "2026-01-25",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "karma",
+    "toplam_cikis_kurus": 1000,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "tarih_hesap_ve_kart_sayfasi.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "tarih"
+  },
+  "tarih_iki_haneli_yil_99": {
+   "aciklama": "'31/12/99', '15/12/99', '31-12-99', '03/02/26': iki haneli yıl okunamaz, satırlar bekler (2099 / 2026 uydurulmaz)",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "date_unreadable",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2099-12-31",
+      "tutar_kurus": 10000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2099-12-15",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
+      "para": "TRY",
+      "ref": "R003",
+      "tarih": "2099-12-31",
+      "tutar_kurus": 500,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
+      "para": "TRY",
+      "ref": "R004",
+      "tarih": "2026-02-03",
+      "tutar_kurus": 600,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "tarih_iki_haneli_yil_99.csv",
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "tarih"
   },
@@ -38804,6 +39190,69 @@
     "zincir": "tutarli"
    },
    "dosya": "tarih_saatli_kisa.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "tarih"
+  },
+  "tarih_sayfalar_her_biri_kendi_siralariyla": {
+   "aciklama": "'Hesap' kendi sütunuyla gün-önce (25/01), 'Kart' kendi sütunuyla ay-önce (01/25): ikisi de okunur, biri ötekini etkilemez",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 10000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-25",
+      "tutar_kurus": 2000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R101",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R101",
+      "tarih": "2026-03-01",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R102",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R102",
+      "tarih": "2026-01-25",
+      "tutar_kurus": 400,
+      "yon": "income"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 3000,
+    "toplam_giris_kurus": 10400,
+    "zincir": "yok"
+   },
+   "dosya": "tarih_sayfalar_her_biri_kendi_siralariyla.xlsx",
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "tarih"
   },
@@ -47096,19 +47545,19 @@
    "grup": "yapi"
   },
   "yil_sonu_gg_aa_yy": {
-   "aciklama": "yıl sonu, gg/aa/yy",
+   "aciklama": "yıl sonu, gg/aa/yy: iki haneli yıl okunamaz, bekler",
    "beklenen": {
     "acilis_kurus": 500000000,
     "bakiye_sutunu": true,
     "kapanis_kurus": 582290513,
-    "neden": "",
+    "neden": "date_unreadable",
     "para_belirtilen": true,
     "satirlar": [
      {
       "aciklama": "POS TAHSİLATI Deneme Gıda Ltd. Şti. R001",
       "bakiye_kurus": 506107415,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R001",
       "tarih": "2025-12-13",
@@ -47118,8 +47567,8 @@
      {
       "aciklama": "ÇEK TAHSİLATI Çiğdem Kurgu Tekstil San. R002",
       "bakiye_kurus": 506196520,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R002",
       "tarih": "2025-12-13",
@@ -47129,8 +47578,8 @@
      {
       "aciklama": "EFT-GİDEN Işıl Örnek Danışmanlık (kurgu) R003",
       "bakiye_kurus": 503611256,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R003",
       "tarih": "2025-12-14",
@@ -47140,8 +47589,8 @@
      {
       "aciklama": "KİRA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R004",
       "bakiye_kurus": 499027837,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R004",
       "tarih": "2025-12-16",
@@ -47151,8 +47600,8 @@
      {
       "aciklama": "HAVALE-GELEN Hayali Yazılım Hizmetleri A.Ş. R005",
       "bakiye_kurus": 499056273,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R005",
       "tarih": "2025-12-16",
@@ -47162,8 +47611,8 @@
      {
       "aciklama": "FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R006",
       "bakiye_kurus": 515481468,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R006",
       "tarih": "2025-12-17",
@@ -47173,8 +47622,8 @@
      {
       "aciklama": "FAST-GELEN Çiğdem Kurgu Tekstil San. R007",
       "bakiye_kurus": 515493319,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R007",
       "tarih": "2025-12-18",
@@ -47184,8 +47633,8 @@
      {
       "aciklama": "KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R008",
       "bakiye_kurus": 515469805,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R008",
       "tarih": "2025-12-19",
@@ -47195,8 +47644,8 @@
      {
       "aciklama": "KDV ÖDEMESİ Öğrenci Test Yayınları Ltd. R009",
       "bakiye_kurus": 506942230,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R009",
       "tarih": "2025-12-19",
@@ -47206,8 +47655,8 @@
      {
       "aciklama": "HAVALE-GELEN Işıl Örnek Danışmanlık (kurgu) R010",
       "bakiye_kurus": 584099161,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R010",
       "tarih": "2025-12-20",
@@ -47217,8 +47666,8 @@
      {
       "aciklama": "İADE-GELEN Öğrenci Test Yayınları Ltd. R011",
       "bakiye_kurus": 587316337,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R011",
       "tarih": "2025-12-22",
@@ -47228,8 +47677,8 @@
      {
       "aciklama": "POS TAHSİLATI Öğrenci Test Yayınları Ltd. R012",
       "bakiye_kurus": 595691155,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R012",
       "tarih": "2025-12-23",
@@ -47239,8 +47688,8 @@
      {
       "aciklama": "MAAŞ ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R013",
       "bakiye_kurus": 591123014,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R013",
       "tarih": "2025-12-24",
@@ -47250,8 +47699,8 @@
      {
       "aciklama": "İADE-GELEN Işıl Örnek Danışmanlık (kurgu) R014",
       "bakiye_kurus": 592269420,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R014",
       "tarih": "2025-12-25",
@@ -47261,8 +47710,8 @@
      {
       "aciklama": "EFT-GİDEN Uydurma Çelik Ürünleri A.Ş. R015",
       "bakiye_kurus": 586413873,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R015",
       "tarih": "2025-12-27",
@@ -47272,8 +47721,8 @@
      {
       "aciklama": "HAVALE-GELEN Kurgusal İnşaat Taah. A.Ş. R016",
       "bakiye_kurus": 595423806,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R016",
       "tarih": "2025-12-28",
@@ -47283,8 +47732,8 @@
      {
       "aciklama": "HAVALE-GELEN Deneme Gıda Ltd. Şti. R017",
       "bakiye_kurus": 637681141,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R017",
       "tarih": "2025-12-28",
@@ -47294,8 +47743,8 @@
      {
       "aciklama": "HAVALE-GELEN Sahte Lojistik San. Tic. A.Ş. R018",
       "bakiye_kurus": 637769172,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R018",
       "tarih": "2025-12-29",
@@ -47305,8 +47754,8 @@
      {
       "aciklama": "VİRMAN-GİDEN Sahte Lojistik San. Tic. A.Ş. R019",
       "bakiye_kurus": 635799227,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R019",
       "tarih": "2025-12-29",
@@ -47316,8 +47765,8 @@
      {
       "aciklama": "İADE-GELEN Çiğdem Kurgu Tekstil San. R020",
       "bakiye_kurus": 637714413,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R020",
       "tarih": "2025-12-30",
@@ -47327,8 +47776,8 @@
      {
       "aciklama": "FAST-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R021",
       "bakiye_kurus": 644575457,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R021",
       "tarih": "2025-12-30",
@@ -47338,8 +47787,8 @@
      {
       "aciklama": "KİRA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R022",
       "bakiye_kurus": 582290513,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_unreadable",
       "para": "TRY",
       "ref": "R022",
       "tarih": "2025-12-30",
@@ -47347,9 +47796,9 @@
       "yon": "expense"
      }
     ],
-    "sonuc": "kabul",
-    "toplam_cikis_kurus": 90398349,
-    "toplam_giris_kurus": 172688862,
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
     "zincir": "tutarli"
    },
    "dosya": "yil_sonu_gg_aa_yy.csv",

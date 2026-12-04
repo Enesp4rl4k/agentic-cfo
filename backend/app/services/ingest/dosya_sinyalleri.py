@@ -1,12 +1,14 @@
 """Bir hücrenin tek başına çözemediği tarih ve tutarlar: DOSYANIN kendi kanıtı, yoksa tahmin değil bekletme.
 
 Tarih. "02/03/2026" Şubat 3 mü, 2 Mart mı? Tek hücre söylemez; aynı dosyadaki başka TARİH hücreleri söyler ("25/02/2026"
-gün-ay sırasını kanıtlar, "02/25/2026" ay-gün sırasını). Kanıt YALNIZ işlem tarihi sütununun kendi hücrelerinden (aynı
-dosyanın başka sayfalarının işlem tarihi sütunları dahil) gelir. Başlık/üst satırlar ("Dönem", "Oluşturma", müşteri no,
+gün-ay sırasını kanıtlar, "02/25/2026" ay-gün sırasını). Kanıt YALNIZ o sayfanın (CSV'de dosyanın) kendi işlem tarihi
+sütununun hücrelerinden gelir; aynı çalışma kitabının BAŞKA sayfası hiçbir yönde kanıt değildir (bir kart ya da yabancı
+kaynak sayfası, banka sayfasının tarihlerini çeviremez). Başlık/üst satırlar ("Dönem", "Oluşturma", müşteri no,
 yazdırma zamanı), dönem başı/sonu bakiye satırları ve özet satırları, nasıl etiketlenmiş olurlarsa olsunlar, ASLA kanıt
 değildir. Sütunun kendisi karar veremiyorsa ya da çelişiyorsa
 eğik çizgili/tireli tarihler tahmin edilmez: `date_ambiguous` ile bekler. Noktalı tarih (gg.aa.yyyy) Türkiye'de tek
-anlamlıdır: gün önce okunur (belgelenmiş tahmin).
+anlamlıdır: gün önce okunur (belgelenmiş tahmin). İki haneli yıllı eğik çizgili/tireli tarih ("31/12/99") okunmaz
+(`date_unreadable`, ana dalla aynı): yüzyıl seçilmez.
 
 Tutar. TL/USD/EUR'da kuruş hanesi en çok ikidir. Tek ayraçlı ve tam üç haneli kuyruklu bir hücre ("1.234", "12,500")
 ya binliktir ya üç ondalıktır: dosyanın ondalık ayracı kendi hücrelerinden bulunur (iki hane kuyruklu hücreler, hem binlik
@@ -38,6 +40,8 @@ CELISKILI = "celiskili"      # dosya hem gün-ay hem ay-gün kanıtlıyor
 BELIRSIZ_TARIH_SUTUNU = "__belirsiz_tarih"
 BELIRSIZ_TUTAR_SUTUNU = "__belirsiz_tutar"
 BELIRSIZ_PARA_SUTUNU = "__belirsiz_para"
+# tutar hücresinin kendi metninde yazan para birimi (ISO kodu): satırın para birimidir (rows._csv_satiri okur)
+HUCRE_PARA_SUTUNU = "__hucre_para"
 
 _TAM_EGIK = re.compile(r"^\s*(\d{1,2})([/-])(\d{1,2})\2(\d{2}|\d{4})(?:[ T](\d{1,2}:\d{2}(?::\d{2})?))?\s*$")
 
@@ -58,7 +62,8 @@ def tarih_hucresi(v: Any, sira: str) -> tuple[str | None, str | None]:
     """(ISO tarih ya da None, belirsiz ham metin ya da None).
 
     Eğik çizgili/tireli bir tarih `sira` ile okunur; sıra kanıtlanamıyorsa (ve hücre iki biçimde de geçerliyse)
-    (None, ham metin) döner: satır bekler. Diğer her şey `table.tarih`'in eski davranışıdır.
+    (None, ham metin) döner: satır bekler. İki haneli yıllı olan hiç okunmaz: (None, None), yani `date_unreadable`.
+    Diğer her şey `table.tarih`'in eski davranışıdır.
     """
     if isinstance(v, (datetime, date)) or bos(v):
         return tarih(v), None
@@ -67,6 +72,8 @@ def tarih_hucresi(v: Any, sira: str) -> tuple[str | None, str | None]:
     if m is None:
         return tarih(v), None
     a, b, yil, saat = int(m.group(1)), int(m.group(3)), m.group(4), m.group(5)
+    if len(yil) == 2:
+        return None, None                     # "31/12/99": yüzyıl bilinmez, 2099 uydurulmaz (ana dalda da okunamıyordu)
     if a > 12 and b > 12:
         return None, None                     # hiçbir sırayla geçerli değil: okunamaz
     if sira == CELISKILI or (sira == BELIRSIZ and a != b):
@@ -79,9 +86,8 @@ def tarih_hucresi(v: Any, sira: str) -> tuple[str | None, str | None]:
         if b > 12:
             return None, None
         gun, ay = a, b
-    yil_i = int(yil) + (2000 if len(yil) == 2 else 0)
     try:
-        d = date(yil_i, ay, gun)
+        d = date(int(yil), ay, gun)
     except ValueError:
         return None, None
     if saat:
@@ -232,19 +238,19 @@ PARA_BIRIMI_SUTUNLARI = ("currency", "para birimi", "doviz", "doviz cinsi", "pb"
 
 
 def satirlari_coz(
-    satirlar: list[dict[str, str]], atla: frozenset[int] = frozenset(), ek_tarihler: list[Any] | None = None,
+    satirlar: list[dict[str, str]], atla: frozenset[int] = frozenset(),
 ) -> None:
     """Bir ekstrenin satırlarındaki bütün tarih ve tutar hücrelerini DOSYANIN kanıtıyla okur (yerinde, TEK yol).
 
     `satirlar`: katlanmış başlıklı satırlar (`rows._try_parse_csv`); `atla`: hareket olmayan satırların (açılış bakiyesi,
-    toplam) indeksleri; bunlar ne kanıt olur ne değişir. `ek_tarihler`: aynı dosyanın öteki sayfalarının işlem tarihi
-    hücreleri.
+    toplam) indeksleri; bunlar ne kanıt olur ne değişir. Gün/ay kanıtı yalnız bu satırların kendi tarih sütunundandır.
 
     - İşlem tarihi sütununun hücreleri: ISO tarih (eğik çizgili/tireli olanlar dosyanın gün/ay sırasıyla); sıra kanıtlanamıyorsa hücre boşaltılır ve ham metni
       `__belirsiz_tarih`'e yazılır (satır `date_ambiguous` ile bekler).
     - Tutar sütunları (`direction.AMOUNT_VALUE_COLUMNS`: giden/gelen/ödeme/tahsilat/borç/alacak/tutar/miktar/bakiye ve
-      eşleri): düz ondalık yazım; belirsiz hücrenin ham metni `__belirsiz_tutar`'a; hücrenin kendi para birimi satırın para
-      birimi sütunuyla çelişiyorsa `__belirsiz_para`'ya.
+      eşleri): düz ondalık yazım; belirsiz hücrenin ham metni `__belirsiz_tutar`'a; hücrenin kendi para birimi ("1.234,50
+      USD", "₺50,00") satırın para birimi olarak `__hucre_para`'ya yazılır (sayfa başlığıyla çelişirse `sayfalar._sayfa_para_birimi`
+      satırı bekletir); satırın para birimi sütunuyla ya da aynı satırın başka bir hücresiyle çelişiyorsa `__belirsiz_para`'ya.
     Önceden yazılmış `__belirsiz_*` değerleri korunur.
     """
     from app.parsers.direction import AMOUNT_VALUE_COLUMNS, norm_header
@@ -254,7 +260,7 @@ def satirlari_coz(
     tarih_k = sorted(k for k in anahtarlar if k in ISLEM_TARIHI_SUTUNLARI)
     tutar_k = sorted(k for k in anahtarlar if norm_header(k) in AMOUNT_VALUE_COLUMNS)
     para_k = sorted(k for k in anahtarlar if k in PARA_BIRIMI_SUTUNLARI)
-    sira = tarih_sirasi([r.get(k) for r in hareketler for k in tarih_k] + list(ek_tarihler or []))
+    sira = tarih_sirasi([r.get(k) for r in hareketler for k in tarih_k])
     ondalik = ondalik_ayraci([r.get(k) for r in hareketler for k in tutar_k])
     for i, r in enumerate(satirlar):
         if i in atla:                      # not a movement: only its amounts are written plainly, with the file's convention
@@ -279,5 +285,10 @@ def satirlari_coz(
                 r[k] = t.metin()
             if t.belirsiz:
                 r[BELIRSIZ_TUTAR_SUTUNU] = r.get(BELIRSIZ_TUTAR_SUTUNU) or str(hucre).strip()
-            if t.para and satir_para and t.para != satir_para:
-                r[BELIRSIZ_PARA_SUTUNU] = r.get(BELIRSIZ_PARA_SUTUNU) or f"{satir_para} / {str(hucre).strip()}"
+            if not t.para:
+                continue
+            onceki = satir_para or r.get(HUCRE_PARA_SUTUNU)
+            if onceki and t.para != onceki:
+                r[BELIRSIZ_PARA_SUTUNU] = r.get(BELIRSIZ_PARA_SUTUNU) or f"{onceki} / {str(hucre).strip()}"
+            else:
+                r[HUCRE_PARA_SUTUNU] = t.para

@@ -18,12 +18,12 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from app.core.turkish import fold
-from app.parsers.direction import is_summary_phrase
 from app.services.ingest import schemas as S
 from app.services.ingest.dosya_sinyalleri import (
     BELIRSIZ_PARA_SUTUNU,
     BELIRSIZ_TARIH_SUTUNU,
     BELIRSIZ_TUTAR_SUTUNU,
+    HUCRE_PARA_SUTUNU,
     satirlari_coz,
     tutar_coz,
 )
@@ -294,13 +294,11 @@ def _deger(alan: S.Alan, v: Any, carpan: int = 1) -> Any:
     return str(v).strip()
 
 
-def standart_csv(tablo: Tablo, tur: str, ek_tarihler: list[Any] | None = None) -> tuple[str, dict[str, str]]:
+def standart_csv(tablo: Tablo, tur: str) -> tuple[str, dict[str, str]]:
     """The table as the domain parser reads it: its column names, plain numbers, ISO dates.
 
     Columns the schema does not know are kept under their own names, so nothing
     the person uploaded is dropped. Returns the CSV and the column mapping used.
-
-    `ek_tarihler`: date cells of the other sheets of the same file: more evidence for the day/month order.
     """
     sema = S.SEMA_BY_TUR[tur]
     esler = _ESLER[tur]
@@ -353,32 +351,18 @@ def standart_csv(tablo: Tablo, tur: str, ek_tarihler: list[Any] | None = None) -
                  for v, g, _ in satirlar]
         from app.services.ingest.rows import hareket_siniflari
 
-        satirlari_coz(dicts, frozenset(hareket_siniflari(dicts)[2]) | tablo.toplam_satirlari, ek_tarihler)
+        satirlari_coz(dicts, frozenset(hareket_siniflari(dicts)[2]) | tablo.toplam_satirlari)
         satirlar = [([d[ad] for ad in adlar], [d.get(c, "") for c in GIZLI_SUTUNLAR], t)
                     for d, (_, _, t) in zip(dicts, satirlar, strict=True)]
     kullanilan_gizli = [n for n in range(len(GIZLI_SUTUNLAR)) if any(s[1][n] for s in satirlar)]
     return _yaz_csv(tablo, tur, cikis, satirlar, kullanilan_gizli), eslesme
 
 
-def tarih_hucreleri(tablo: Tablo, tur: str) -> list[Any]:
-    """The cells of the table's TRANSACTION date column (not the value date when an own date column exists): evidence for
-    the day/month order of the file's other sheets. A summary row (opening balance, total) is not evidence."""
-    esler = _ESLER[tur]
-    kolonlar = [i for i, h in enumerate(tablo.basliklar) if h and esler.get(anahtar(h)) == "tarih"]
-    kolon = next((i for i in kolonlar if "valor" not in anahtar(tablo.basliklar[i])), kolonlar[0] if kolonlar else None)
-    aciklama = next((i for i, h in enumerate(tablo.basliklar) if h and esler.get(anahtar(h)) == "açıklama"), None)
-    if kolon is None:
-        return []
-    return [r[kolon] for k, r in enumerate(tablo.satirlar)
-            if kolon < len(r) and k not in tablo.toplam_satirlari
-            and not (aciklama is not None and aciklama < len(r) and is_summary_phrase(str(r[aciklama] or "")))]
-
-
 def para_sutunu_var(tablo: Tablo) -> bool:
     return any(h and anahtar(h) in _PARA_SUTUNLARI for h in tablo.basliklar)
 
 
-GIZLI_SUTUNLAR = (BELIRSIZ_TARIH_SUTUNU, BELIRSIZ_TUTAR_SUTUNU, BELIRSIZ_PARA_SUTUNU)
+GIZLI_SUTUNLAR = (BELIRSIZ_TARIH_SUTUNU, BELIRSIZ_TUTAR_SUTUNU, BELIRSIZ_PARA_SUTUNU, HUCRE_PARA_SUTUNU)
 _PARA_SUTUNLARI = frozenset({"para birimi", "doviz", "doviz cinsi", "pb", "currency"})
 
 

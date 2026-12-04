@@ -335,7 +335,10 @@ def test_belirsiz_tarih_tahmin_edilmez_kanitli_olan_okunur() -> None:
     assert tarih_hucresi("05/05/2026", "belirsiz") == ("2026-05-05", None)     # iki okuma aynı gün
     assert tarih_hucresi("02/03/2026", "celiskili") == (None, "02/03/2026")
     assert tarih_hucresi("25/02/2026", "ay_once") == (None, None)               # kanıtlanan sıraya uymuyor: okunamadı
-    assert tarih_hucresi("03/02/26", "gun_once") == ("2026-02-03", None)
+    # iki haneli yıl (eğik çizgili/tireli): okunamaz, ana dalda da böyleydi; 2099 / 2026 uydurulmaz
+    assert tarih_hucresi("03/02/26", "gun_once") == (None, None)
+    assert tarih_hucresi("31/12/99", "gun_once") == (None, None)
+    assert tarih_hucresi("31-12-99", "belirsiz") == (None, None)
     assert tarih_hucresi("04.02.2026 10:15:30", "belirsiz")[0] == "2026-02-04T10:15:30"
 
 
@@ -389,6 +392,30 @@ async def test_para_birimi_hicbir_yerde_yoksa_TRY_varsayilmaz(tmp_path: Path, mo
     assert not sonuc["kabul"] and sonuc["bekleyen"]
     assert all("currency_unknown" in r["hold_reasons"] for r in sonuc["bekleyen"])
     assert all(not r.get("currency") for r in sonuc["bekleyen"])
+
+
+@pytest.mark.real_currency
+@pytest.mark.parametrize(("kimlik", "para"), [("para_hucrede_usd", "USD"), ("para_hucrede_eur_xlsx", "EUR"), ("para_hucrede_simgeler_ve_kodlar", None)])
+async def test_hucredeki_para_birimi_taban_para_birimi_olmadan_da_okunur(kimlik: str, para: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tutar hücresinde yazan para birimi satırın para birimidir; taban para birimi yokken de satır bekletilmez, `assumed` olmaz."""
+    sonuc = await oku(kimlik, tmp_path, monkeypatch)
+    beklenen = {e["ref"]: e["para"] for e in FIXTURELER[kimlik]["beklenen"]["satirlar"]}
+    assert not sonuc["bekleyen"] and len(sonuc["kabul"]) == len(beklenen)
+    for r in sonuc["kabul"]:
+        assert r["currency"] == beklenen[satir_ref(r)] and not r.get("currency_assumed")
+        assert para is None or r["currency"] == para
+
+
+def test_gun_ay_kaniti_baska_sayfadan_alinmaz() -> None:
+    """B2: kanıt yalnız aynı sayfanın işlem tarihi sütunundan gelir; sayfalar arası kanıt yolu kodda yok."""
+    import inspect
+
+    from app.services.ingest import recognize
+    from app.services.ingest.dosya_sinyalleri import satirlari_coz
+
+    assert "ek_tarihler" not in inspect.signature(satirlari_coz).parameters
+    assert "ek_tarihler" not in inspect.signature(recognize.standart_csv).parameters
+    assert not hasattr(recognize, "tarih_hucreleri")
 
 
 @pytest.mark.parametrize("kimlik", ["tarih_belirsiz_gg_aa", "sayi_ucondalik_gecersiz", "tarih_gg_aa_yyyy_egik", "banka_garanti_csv"])
