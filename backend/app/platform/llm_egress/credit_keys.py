@@ -5,19 +5,22 @@ layer: in real doubt, leak an identity rather than mask an amount). But `kredi_t
 `kredi-kimlik` name an identity of a credit customer, and a bare `kredi` / `kredi_no` holds a credit card number as often as an amount.
 
 The decision (narrow, PR "kredi anahtari"): when the key has one of those three words AND an EXPLICIT identity segment (tckn, tc, tcno, kimlik, vkn,
-vergi no, tel, telefon, gsm, kart, card, iban), the identity segment wins; but the VALUE must also pass that type's own check (TCKN checksum, VKN
-checksum, phone shape, Luhn + issuer prefix for a card). A bare `kredi` / `kredi_no` key (no identity segment) takes a Luhn-valid card number
+vergi no, tel, telefon, gsm, kart, card, iban), the identity segment wins; but the VALUE must also pass the check of the type that segment NAMES (tckn/tc/kimlik: TCKN checksum; vkn/
+vergi no: VKN checksum; tel/telefon/gsm: phone shape; kart/card: Luhn + issuer prefix) and no other: a Luhn-valid number under `kredi_tckn` stays an
+amount. Segments are matched as WHOLE words only (`vergi` + `noksani`, `telafi`, `tcmb` are not identity segments); a signed or thousands-grouped number (`4 576 821 276 420`) is never an identifier. A bare `kredi` / `kredi_no` key (no identity segment) takes a Luhn-valid card number
 only. Any OTHER amount word in the key (`kredi_tutari`, `kredi_tckn_limiti`, `credit_total_tel`) keeps the key an amount. A digits-only IBAN
 under such a key is NOT taken (no checksum-free 22-digit form may be guessed there); an IBAN with its country letters is masked anywhere.
 """
 from __future__ import annotations
 
 import re
+from itertools import pairwise
 
 from app.platform.llm_egress.figures import AMOUNT_KEY_WORDS, _key_words, has_strong_amount_word
 
 CREDIT_WORDS = frozenset({"credit", "debit", "kredi"})
 _CARD_WORDS = frozenset({"card", "kart", "karti"})
+_VERGI_NO = frozenset({"no", "nr", "numara", "numarasi"})
 _GENERIC = frozenset({"no", "nr", "num", "number", "numara", "numarasi", "id"})
 # `credit_vat_number` keeps its tax-number reading; every other (kdv included) amount word blocks, and so do the words of a credit's own numbers (interest, rate, score, term)
 _BLOCKING = (AMOUNT_KEY_WORDS - {"vat"}) | frozenset({
@@ -33,15 +36,17 @@ def credit_key_types(key: str) -> set[str]:
     rest = [w for w in ordered if w not in CREDIT_WORDS]
     if has_strong_amount_word(rest) or set(rest) & _BLOCKING or set(rest) & {"dairesi", "daire"}:
         return set()
-    words, joined = set(rest), "".join(rest)
+    # WHOLE segments only (never a substring of a longer word: `vergi` + `noksani`, `telafi`, `tcmb` are not identity segments), and the
+    # value is later checked ONLY against the type its own segment names; CARD only for a card segment or a bare key.
+    words = set(rest)
     types: set[str] = set()
-    if words & {"tckn", "tc", "tcno", "kimlik"} or "tckn" in joined:
+    if words & {"tckn", "tc", "tcno", "kimlik"}:
         types.add("TCKN")
-    if words & {"vkn", "vkno"} or "vkn" in joined or "vergino" in joined or ("vergi" in words and words & _GENERIC):
+    if words & {"vkn", "vkno", "vergino"} or any(a == "vergi" and b in _VERGI_NO for a, b in pairwise(rest)):
         types.add("VKN")
     if words & {"tel", "telefon", "gsm"}:
         types.add("TEL")
-    if types or words & _CARD_WORDS or words <= _GENERIC:  # an explicit identity segment, or a bare `kredi` / `kredi_no`
+    if words & _CARD_WORDS or (not types and words <= _GENERIC):  # a card segment, or a bare `kredi` / `kredi_no`
         types.add("CARD")
     return types
 
@@ -57,14 +62,14 @@ def credit_key_before(before: str) -> bool:
 def value_is_identity(before: str, text: str, start: int) -> bool:
     """The value at `start` follows such a key AND passes the shape / checksum of one of the key's types."""
     from app.platform.llm_egress.detectors import _DIGITS_CAND, _classify
-    from app.platform.llm_egress.figures import _KEY_BEFORE
+    from app.platform.llm_egress.figures import _GROUPED, _KEY_BEFORE
 
     m = _KEY_BEFORE.search(before)
     types = credit_key_types(m.group("key")) if m else set()
     if not types:
         return False
-    while start < len(text) and text[start] in "+-−":
-        start += 1
+    if text[start:start + 1] in ("+", "-", "−") or _GROUPED.match(text, start):  # a signed or thousands-grouped number is an amount
+        return False
     cand = _DIGITS_CAND.match(text, start)
     if cand is None:
         return False
