@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 import os
 import time
+from collections.abc import Mapping
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -33,9 +34,16 @@ _unavailable_until: float = 0.0
 _COOLDOWN_SECONDS = 15.0
 
 
+def redis_disabled(environ: Mapping[str, str] | None = None) -> bool:
+    """DISABLE_REDIS=true, read ONE way (case-insensitive, surrounding blanks ignored) by the client and by the
+    production preflight, so a spelling the preflight flags can never be one the client ignores (or the reverse)."""
+    env = os.environ if environ is None else environ
+    return (env.get("DISABLE_REDIS") or "").strip().lower() == "true"
+
+
 def redis_enabled() -> bool:
     """False in dev-without-broker and in tests (see module docstring)."""
-    if os.environ.get("DISABLE_REDIS") == "true":
+    if redis_disabled():
         return False
     return os.environ.get("USE_SQLITE") != "true"
 
