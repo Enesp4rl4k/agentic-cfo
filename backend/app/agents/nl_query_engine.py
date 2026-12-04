@@ -307,6 +307,7 @@ async def generate_nl_insight(
             answer = f"Sonuç: {val}"
         else:
             answer = "Bu soruyu yanıtlamak için yeterli veri bulunamadı."
+        answer += _budget_note(exc)
 
         return {
             "answer":     answer,
@@ -315,6 +316,15 @@ async def generate_nl_insight(
             "value":      val,
             "context":    query_result["context"],
         }
+
+
+def _budget_note(exc: BaseException) -> str:
+    """The AI step skipped for the token budget says so, in one plain Turkish line after the deterministic text
+    (missing is shown as missing). Any other failure adds nothing."""
+    from app.platform.llm_budget import skip_note_tr
+    from app.platform.model_gateway import LLMBudgetExceeded
+
+    return f" — {skip_note_tr(exc.reason)}" if isinstance(exc, LLMBudgetExceeded) else ""
 
 
 # ── Streaming Insight Generator ──────────────────────────────────────────────
@@ -410,5 +420,5 @@ async def generate_nl_insight_stream(
             else f"Sonuç: {val}" if val is not None
             else "Bu soruyu yanıtlamak için yeterli veri bulunamadı."
         )
-        yield fallback
+        yield fallback + _budget_note(exc)
         yield '\x00FOLLOW_UPS:[]'

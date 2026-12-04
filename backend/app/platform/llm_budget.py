@@ -5,7 +5,9 @@ check-and-add, so N parallel calls cannot all pass at the limit) and SETTLES to 
 A response without usage is counted by a conservative estimate (chars / 3) and marked estimated by the caller.
 
 Three counters per call, all in the BUSINESS calendar (Europe/Istanbul, `app.core.clock`): the organisation's day,
-the organisation's month, and the global day. One over its limit denies the call and nothing is added.
+the organisation's month, and the global day. A guest (demo workspace, or no organisation known) is counted on a
+fourth: the GUEST POOL's day, a combined ceiling well under the global one, so throwaway workspaces can never use up
+the capacity real organisations need. One over its limit denies the call and nothing is added.
 
 Store: the Redis the rate limiter uses (one Lua script = atomic across worker processes). Redis switched off by
 configuration (DISABLE_REDIS / USE_SQLITE: dev and tests) uses a process-local store, single-process by nature.
@@ -21,8 +23,6 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy.exc import SQLAlchemyError
-
 from app.core import clock
 from app.core.redis_client import get_redis, mark_unavailable, redis_enabled
 
@@ -33,13 +33,14 @@ UNATTRIBUTED = "-"  # calls with no organisation share one bucket on the guest l
 _DAY_TTL_S, _MONTH_TTL_S = 3 * 86400, 40 * 86400
 
 ORG_DAILY, ORG_MONTHLY, GLOBAL_DAILY, STORE_DOWN = "org_daily", "org_monthly", "global_daily", "store_unavailable"
-_SCOPES = (ORG_DAILY, ORG_MONTHLY, GLOBAL_DAILY)
+GUEST_POOL_DAILY = "guest_pool_daily"
 
 # The plain Turkish reason (and its English twin) shown where the AI step was skipped.
 REASONS = {
     ORG_DAILY: ("bugünkü yapay zekâ kotası doldu", "today's AI quota is used up"),
     ORG_MONTHLY: ("bu ayki yapay zekâ kotası doldu", "this month's AI quota is used up"),
     GLOBAL_DAILY: ("hizmetin bugünkü yapay zekâ kapasitesi doldu", "the service's AI capacity for today is used up"),
+    GUEST_POOL_DAILY: ("demo kullanımının bugünkü yapay zekâ kapasitesi doldu", "the demo's AI capacity for today is used up"),
     STORE_DOWN: ("kota doğrulanamadı", "the quota could not be checked"),
 }
 NOTES = {k: f"Yapay zekâ adımı atlandı ({tr}): şablon metin. / AI step skipped ({en}): template text."
@@ -54,12 +55,24 @@ class BudgetDenied(Exception):
         self.reason = reason
 
 
+def skip_note_tr(reason: str) -> str:
+    """One plain Turkish line for where a reply stops or is replaced: no English half, no line break (it is sent as a
+    single SSE `data:` line and shown as is)."""
+    return f"Yapay zekâ adımı atlandı ({REASONS.get(reason, REASONS[STORE_DOWN])[0]})."
+
+
 def skip_note(kinds: list[str], default: str) -> str:
     """The note for a skipped AI step: a budget stop says so (`budget:<reason>` in the skipped list), else `default`."""
     for kind in kinds:
         if kind.startswith("budget:"):
             return NOTES.get(kind[7:], NOTES[STORE_DOWN])
     return default
+
+
+def reservation_amount(prompt_tokens: int, max_output_tokens: int | None) -> int:
+    """The ONE definition of what a call holds: the prompt plus the output allowance (capped). `reserve` takes it and
+    `check_available` (the pre-check of an endpoint that streams) tests it, so the two can never disagree."""
+    return max(1, prompt_tokens + min(max_output_tokens or OUTPUT_RESERVE_CAP, OUTPUT_RESERVE_CAP))
 
 
 def estimate_tokens(*parts: Any) -> int:
@@ -76,13 +89,13 @@ def estimate_tokens(*parts: Any) -> int:
 # ── stores ───────────────────────────────────────────────────────────────────
 
 _RESERVE_LUA = """
-local amount = tonumber(ARGV[1])
-for i = 1, 3 do
+local n, amount = #KEYS, tonumber(ARGV[1])
+for i = 1, n do
   if tonumber(redis.call('GET', KEYS[i]) or '0') + amount > tonumber(ARGV[1 + i]) then return i end
 end
-for i = 1, 3 do
+for i = 1, n do
   redis.call('INCRBY', KEYS[i], amount)
-  redis.call('EXPIRE', KEYS[i], tonumber(ARGV[4 + i]))
+  redis.call('EXPIRE', KEYS[i], tonumber(ARGV[1 + n + i]))
 end
 return 0
 """
@@ -124,8 +137,8 @@ class RedisStore:
         self.client = client
 
     async def reserve(self, keys: list[str], limits: list[int], amount: int) -> int:
-        ttls = [_DAY_TTL_S, _MONTH_TTL_S, _DAY_TTL_S]
-        return int(await self.client.eval(_RESERVE_LUA, 3, *keys, amount, *limits, *ttls))
+        ttls = [_MONTH_TTL_S if ":m:" in key else _DAY_TTL_S for key in keys]
+        return int(await self.client.eval(_RESERVE_LUA, len(keys), *keys, amount, *limits, *ttls))
 
     async def adjust(self, keys: list[str], delta: int) -> None:
         await self.client.eval(_ADJUST_LUA, len(keys), *keys, delta)
@@ -182,12 +195,13 @@ async def _is_guest(org: str) -> bool:
             return True
         _GUEST[org] = bool(row.is_demo_guest)
         return _GUEST[org]
-    except (SQLAlchemyError, OSError) as exc:  # the database is the one expected failure; anything else is a bug
+    except Exception as exc:  # whatever the lookup raises, the lower (guest) limits apply: never a 500 from here
         logger.warning("LLM budget: guest lookup failed (%s), the guest limits apply", type(exc).__name__)
         return True
 
 
-async def _plan(org_id: str | None) -> tuple[list[str], list[int]]:
+async def _plan(org_id: str | None) -> tuple[list[str], list[int], list[str]]:
+    """The counters one call is held against: keys, their limits, and the scope name of each (for the denial)."""
     from app.config import get_settings
     from app.core.tenancy import get_current_tenant
 
@@ -201,7 +215,12 @@ async def _plan(org_id: str | None) -> tuple[list[str], list[int]]:
         s.llm_budget_guest_monthly_tokens if guest else s.llm_budget_org_monthly_tokens,
         s.llm_budget_global_daily_tokens,
     ]
-    return keys, limits
+    scopes = [ORG_DAILY, ORG_MONTHLY, GLOBAL_DAILY]
+    if guest:  # the guests' own combined ceiling: they can never exhaust the capacity of real organisations
+        keys.append(f"llmb:guests:d:{day}")
+        limits.append(s.llm_budget_guest_pool_daily_tokens)
+        scopes.append(GUEST_POOL_DAILY)
+    return keys, limits, scopes
 
 
 @dataclass
@@ -234,22 +253,24 @@ class Reservation:
 
 
 async def reserve(org_id: str | None, prompt_tokens: int, max_output_tokens: int | None) -> Reservation:
-    """Atomically reserve `prompt_tokens` + the output allowance. Raises `BudgetDenied` (nothing is added then)."""
-    keys, limits = await _plan(org_id)
-    amount = max(1, prompt_tokens + min(max_output_tokens or OUTPUT_RESERVE_CAP, OUTPUT_RESERVE_CAP))
+    """Atomically reserve `reservation_amount(...)`. Raises `BudgetDenied` (nothing is added then)."""
+    keys, limits, scopes = await _plan(org_id)
+    amount = reservation_amount(prompt_tokens, max_output_tokens)
     denied = await _call("reserve", keys, limits, amount)
     if denied:
-        reason = _SCOPES[denied - 1]
+        reason = scopes[denied - 1]
         logger.warning("LLM budget: %s exhausted (limit %d tokens), the AI step is skipped", reason, limits[denied - 1])
         raise BudgetDenied(reason)
     return Reservation(keys, amount)
 
 
-async def check_available(org_id: str | None) -> None:
-    """A non-reserving look (for an endpoint that must answer before it streams): raises `BudgetDenied` when any
-    of the three counters is already at its limit, or the store cannot be read."""
-    keys, limits = await _plan(org_id)
+async def check_available(org_id: str | None, prompt_tokens: int = 0, max_output_tokens: int | None = None) -> None:
+    """A non-reserving look (for an endpoint that must answer before it streams): raises `BudgetDenied` when the
+    reservation this call would make (`reservation_amount`, the same as `reserve`) does not fit, or the store cannot
+    be read. The prompt is only what the endpoint knows; a reservation that still fails later is the stream's to report."""
+    keys, limits, scopes = await _plan(org_id)
+    amount = reservation_amount(prompt_tokens, max_output_tokens)
     used = await _call("used", keys)
-    for i, scope in enumerate(_SCOPES):
-        if used[i] >= limits[i]:
+    for i, scope in enumerate(scopes):
+        if used[i] + amount > limits[i]:
             raise BudgetDenied(scope)

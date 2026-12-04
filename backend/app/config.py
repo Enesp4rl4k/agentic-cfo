@@ -338,6 +338,9 @@ class Settings(BaseSettings):
     llm_budget_guest_daily_tokens: int = Field(60_000, ge=1)
     llm_budget_guest_monthly_tokens: int = Field(300_000, ge=1)
     llm_budget_global_daily_tokens: int = Field(5_000_000, ge=1)
+    # All demo guests (and calls with no organisation) TOGETHER, per day: well under the global ceiling, so guests can
+    # never switch the AI off for real organisations.
+    llm_budget_guest_pool_daily_tokens: int = Field(1_000_000, ge=1)
     # The chat's Think -> Plan -> Act -> Synthesize loop (`use_reasoning=true`, app/services/reasoning_loop.py). Off
     # by default: when off, `use_reasoning` is ignored and the reply says so. At most 6 model calls per question (think,
     # plan, up to 3 act steps, synthesize), all inside REASONING_LOOP_TIMEOUT_SECONDS; past it the labelled template.

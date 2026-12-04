@@ -191,6 +191,25 @@ def test_sqlite_with_a_production_app_env_is_fatal() -> None:
     assert "sqlite_in_production" not in codes(check_settings(s, {}))
 
 
+@pytest.mark.parametrize("app_env", ["production", "prod", "staging"])
+def test_disabled_redis_is_fatal_where_there_are_several_workers(app_env: str) -> None:
+    """DISABLE_REDIS selects the in-process budget and rate-limit store: with two workers every limit doubles."""
+    s = production_settings()
+    fatal = codes(check_settings(s, {**CLEAN_ENV, "APP_ENV": app_env, "DISABLE_REDIS": "true"}), FATAL)
+    assert "redis_disabled_in_production" in fatal
+    with pytest.raises(PreflightError, match="redis_disabled_in_production"):
+        enforce(s, {**CLEAN_ENV, "APP_ENV": app_env, "DISABLE_REDIS": "true"})
+
+
+def test_disabled_redis_is_fine_outside_production_and_when_it_is_not_disabled() -> None:
+    s = production_settings()
+    assert "redis_disabled_in_production" not in codes(check_settings(s, {**CLEAN_ENV, "DISABLE_REDIS": "false"}))
+    assert "redis_disabled_in_production" not in codes(check_settings(s, {**CLEAN_ENV}))
+    for env in ("development", "ci", "test"):
+        dev = {"APP_ENV": env, "DISABLE_REDIS": "true"}
+        assert "redis_disabled_in_production" not in codes(check_settings(Settings(_env_file=None, use_sqlite=True), dev))
+
+
 def test_production_means_postgres_or_a_production_app_env() -> None:
     assert is_production(Settings(_env_file=None, use_sqlite=False), {})
     assert is_production(Settings(_env_file=None, use_sqlite=True), {"APP_ENV": "Staging"})

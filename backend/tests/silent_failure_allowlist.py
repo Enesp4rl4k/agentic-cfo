@@ -132,6 +132,7 @@ ALLOWED: dict[str, tuple[str, str]] = {
     "app/models/rag_chunk.py::<module>#1": ("C", "import-time dialect fallback of a column type"),
     "app/parsers/invoice/__init__.py::TurkishInvoiceParser.parse_file#1": ("B", "logged at WARNING+; result carries an explicit failure or the section is absent"),
     "app/platform/embedding_gateway.py::embed_texts#1": ("B", "embedding provider: None means keyword search, logged"),
+    "app/platform/llm_budget.py::_is_guest#1": ("B", "logged at WARNING; the lower guest limits then apply, so the failure only tightens the budget"),
     "app/platform/model_gateway.py::_resolve_model#1": ("C", "tracing span attribute: best effort"),
     "app/platform/model_gateway.py::complete#1": ("C", "tracing span attribute: best effort"),
     "app/platform/model_gateway.py::complete#3": ("C", "tracing span attribute: best effort"),

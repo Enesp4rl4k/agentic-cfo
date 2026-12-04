@@ -275,14 +275,14 @@ def test_the_gateways_open_an_egress_session_before_they_send() -> None:
     assert "outbound_texts" in _calls(mods["platform/embedding_gateway.py"], "embed_texts")
 
 
-def test_the_private_send_function_has_one_caller_outside_the_gateway() -> None:
+def test_the_private_send_function_has_no_caller_outside_the_gateway() -> None:
     importers = {
         rel for rel, tree in _modules().items()
         if rel != "platform/model_gateway.py" and any(
             n.endswith("._raw_chat") for n in _imported(tree)
         )
     }
-    assert importers == {"services/llm_router.py"}, "_raw_chat is the choke point; only the router may call it"
+    assert importers == set(), "_raw_chat sends without a token budget: call model_gateway.complete / complete_text instead"
 
 
 def test_the_rules_see_a_violation(tmp_path: Path) -> None:
