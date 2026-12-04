@@ -27828,6 +27828,1770 @@
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "para"
   },
+  "para_sutun_adinda_eur_csv": {
+   "aciklama": "sütun adlarında para birimi 'Giden EUR', 'Gelen EUR', 'Bakiye EUR': satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_sutun_adinda_eur_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_sutun_adinda_eur_xlsx": {
+   "aciklama": "sütun adlarında para birimi 'Giden (EUR)', 'Gelen (EUR)', 'Bakiye (EUR)': satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_sutun_adinda_eur_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_sutun_adinda_usd_csv": {
+   "aciklama": "sütun adlarında para birimi 'Giden (USD)', 'Gelen (USD)', 'Bakiye (USD)': satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_sutun_adinda_usd_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_sutun_adinda_usd_xlsx": {
+   "aciklama": "sütun adlarında para birimi 'Giden USD', 'Gelen USD', 'Bakiye USD': satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_sutun_adinda_usd_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tablo_altinda_birim_eur_csv": {
+   "aciklama": "tablonun altında 'Para Birimi: EUR' (EUR): satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tablo_altinda_birim_eur_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tablo_altinda_birim_eur_xlsx": {
+   "aciklama": "tablonun altında 'Para Birimi: EUR' (EUR): satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tablo_altinda_birim_eur_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tablo_altinda_birim_usd_csv": {
+   "aciklama": "tablonun altında 'Para Birimi: USD' (USD): satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tablo_altinda_birim_usd_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tablo_altinda_birim_usd_xlsx": {
+   "aciklama": "tablonun altında 'Para Birimi: USD' (USD): satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tablo_altinda_birim_usd_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tablo_altinda_cumle_eur_csv": {
+   "aciklama": "tablonun altında 'Tüm tutarlar EUR cinsindendir' (EUR): satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tablo_altinda_cumle_eur_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tablo_altinda_cumle_eur_xlsx": {
+   "aciklama": "tablonun altında 'Tüm tutarlar EUR cinsindendir' (EUR): satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tablo_altinda_cumle_eur_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tablo_altinda_cumle_usd_csv": {
+   "aciklama": "tablonun altında 'Tüm tutarlar USD cinsindendir' (USD): satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tablo_altinda_cumle_usd_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tablo_altinda_cumle_usd_xlsx": {
+   "aciklama": "tablonun altında 'Tüm tutarlar USD cinsindendir' (USD): satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tablo_altinda_cumle_usd_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tablo_altinda_toplam_eur_csv": {
+   "aciklama": "tablonun altında 'Toplam Giriş 3.734,50 EUR' (EUR): satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tablo_altinda_toplam_eur_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tablo_altinda_toplam_eur_xlsx": {
+   "aciklama": "tablonun altında 'Toplam Giriş 3.734,50 EUR' (EUR): satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tablo_altinda_toplam_eur_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tablo_altinda_toplam_usd_csv": {
+   "aciklama": "tablonun altında 'Toplam Giriş 3.734,50 USD' (USD): satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tablo_altinda_toplam_usd_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tablo_altinda_toplam_usd_xlsx": {
+   "aciklama": "tablonun altında 'Toplam Giriş 3.734,50 USD' (USD): satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tablo_altinda_toplam_usd_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tanimayan_sutun_birim_eur_csv": {
+   "aciklama": "tanınmayan para sütunu 'Birim' (EUR): satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tanimayan_sutun_birim_eur_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tanimayan_sutun_birim_eur_xlsx": {
+   "aciklama": "tanınmayan para sütunu 'Birim' (EUR): satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tanimayan_sutun_birim_eur_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tanimayan_sutun_ccy_usd_csv": {
+   "aciklama": "tanınmayan para sütunu 'Ccy' (USD): satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tanimayan_sutun_ccy_usd_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tanimayan_sutun_ccy_usd_xlsx": {
+   "aciklama": "tanınmayan para sütunu 'Ccy' (USD): satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tanimayan_sutun_ccy_usd_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tanimayan_sutun_currency_code_eur_csv": {
+   "aciklama": "tanınmayan para sütunu 'Currency Code' (EUR): satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tanimayan_sutun_currency_code_eur_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tanimayan_sutun_doviz_kodu_eur_csv": {
+   "aciklama": "tanınmayan para sütunu 'Döviz Kodu' (EUR): satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tanimayan_sutun_doviz_kodu_eur_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tanimayan_sutun_doviz_kodu_eur_xlsx": {
+   "aciklama": "tanınmayan para sütunu 'Döviz Kodu' (EUR): satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tanimayan_sutun_doviz_kodu_eur_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tanimayan_sutun_doviz_turu_usd_csv": {
+   "aciklama": "tanınmayan para sütunu 'Döviz Türü' (USD): satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tanimayan_sutun_doviz_turu_usd_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tanimayan_sutun_kur_cinsi_eur_csv": {
+   "aciklama": "tanınmayan para sütunu 'Kur Cinsi' (EUR): satırlar EUR",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "EUR",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tanimayan_sutun_kur_cinsi_eur_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tanimayan_sutun_para_cinsi_usd_csv": {
+   "aciklama": "tanınmayan para sütunu 'Para Cinsi' (USD): satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tanimayan_sutun_para_cinsi_usd_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tanimayan_sutun_para_cinsi_usd_xlsx": {
+   "aciklama": "tanınmayan para sütunu 'Para Cinsi' (USD): satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tanimayan_sutun_para_cinsi_usd_xlsx.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
+  "para_tanimayan_sutun_para_usd_csv": {
+   "aciklama": "tanınmayan para sütunu 'Para' (USD): satırlar USD",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R001",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 123450,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R002",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 1000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R003",
+      "tarih": "2026-01-14",
+      "tutar_kurus": 250000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R004",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 45075,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 46075,
+    "toplam_giris_kurus": 373450,
+    "zincir": "yok"
+   },
+   "dosya": "para_tanimayan_sutun_para_usd_csv.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
   "sadece_baslik": {
    "aciklama": "yalnız başlık satırı, veri yok",
    "beklenen": {

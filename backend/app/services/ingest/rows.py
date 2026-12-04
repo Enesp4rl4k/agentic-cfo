@@ -40,6 +40,7 @@ from app.services.ingest.dosya_sinyalleri import (
     BELIRSIZ_TARIH_SUTUNU,
     BELIRSIZ_TUTAR_SUTUNU,
     HUCRE_PARA_SUTUNU,
+    PARA_BIRIMI_SUTUNLARI,
     isaretli_kurus,
     satirlari_coz,
     tutar_coz,
@@ -264,7 +265,7 @@ def _csv_satiri(
     account_code = tdhp.ana_hesap(_ilk(r_lower, *_HESAP_KODU_KOLONLARI))
     hesap = tdhp.hesap(account_code) if account_code else None
     parsed_dt = _parse_date(_ilk(r_lower, "date", "tarih", "islem tarihi"))
-    sutun_para = _ilk(r_lower, "currency", "para birimi", "doviz", "doviz cinsi", "pb").strip()
+    sutun_para = _ilk(r_lower, *PARA_BIRIMI_SUTUNLARI).strip()
     tx: dict[str, Any] = {
         # What the row's own column says, else the currency written in its amount cell ("1.234,50 USD", read once by
         # `satirlari_coz`; a contradiction between the two arrives as BELIRSIZ_PARA_SUTUNU below); None when it says

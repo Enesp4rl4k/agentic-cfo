@@ -4,36 +4,81 @@
 """
 from __future__ import annotations
 
+import re
+from datetime import date, datetime
 from typing import Any
 
+from app.services.ingest.dosya_sinyalleri import metindeki_para, para_jetonsuz
 from app.services.ingest.okuma import ReadLedger
+from app.services.ingest.table import bos
+
+CELISKILI = "çelişkili"
+
+
+_TARIH_GIBI = re.compile(r"\d{1,4}[./-]\d{1,2}[./-]\d{1,4}")
+
+
+def _alt_metin(tablo: Any) -> str:
+    """The lines of the sheet's own table area that are not movements (no date cell): a total line, "Para Birimi: USD",
+    "Tüm tutarlar USD cinsindendir". A movement's description is never read as a statement of the currency."""
+    parcalar: list[str] = []
+    for row in tablo.satirlar:
+        hucreler = [c for c in row if not bos(c)]
+        if any(isinstance(c, (date, datetime)) or (isinstance(c, str) and _TARIH_GIBI.fullmatch(c.strip().split(" ")[0])) for c in hucreler):
+            continue
+        parcalar.extend(str(c) for c in hucreler)
+    return " ".join(parcalar)
+
+
+def _kolon_adi_para(tablo: Any) -> set[str]:
+    """Currencies written in the NAME of an amount or balance column ("Giden (USD)", "Bakiye EUR", "Borç USD")."""
+    from app.parsers.direction import AMOUNT_VALUE_COLUMNS, norm_header
+
+    out: set[str] = set()
+    for h in tablo.basliklar:
+        if h and norm_header(para_jetonsuz(h)) in AMOUNT_VALUE_COLUMNS:
+            out |= metindeki_para(h)
+    return out
+
+
+def sayfa_para_beyani(tablo: Any) -> str | None:
+    """What the sheet ITSELF states outside its rows' cells: its header lines, the lines below its table and its amount
+    column names; None when it states nothing, CELISKILI when those say different currencies."""
+    from app.services.ingest.cells import _detect_currency
+
+    beyan = {c for c in (_detect_currency(tablo.ust_metin), _detect_currency(_alt_metin(tablo)), *_kolon_adi_para(tablo)) if c}
+    return None if not beyan else next(iter(beyan)) if len(beyan) == 1 else CELISKILI
 
 
 def _sayfa_para_birimi(tablo: Any, txs: list[dict[str, Any]]) -> None:
-    """A sheet's currency comes from THAT sheet only: its own rows' currency column, else its own header rows.
+    """A row's currency comes from the SHEET'S OWN content and nothing else, closest source first: the currency in its amount
+    cell, its own currency column (any recognised name, or any column of nothing but currency codes), the name of its
+    amount column ("Giden (USD)"), the sheet's header lines, the lines below its table.
 
-    The workbook's text is never a source (a summary sheet, a hidden sheet or another account's sheet must not speak
-    for this one): a row whose sheet states none is marked `currency_sheet_only`, and `hold.resolve_currency` then
-    takes the organisation's confirmed base currency (marked assumed) or holds it. A row whose own currency differs
-    from its sheet's header is held, not decided.
+    Another sheet (a summary, a hidden one) and the workbook's text are never a source. If the sources a row has
+    disagree, the row is held (`currency_unreadable`). A sheet that states nothing at all is marked `currency_sheet_only`,
+    and `hold.resolve_currency` then takes the organisation's confirmed base currency (marked assumed) or holds it. If some
+    rows write a currency in their amount cell and a row writes none, `hold.resolve_currency` holds that row too.
     """
     from app.services.ingest.cells import _detect_currency
 
-    baslik = _detect_currency(tablo.ust_metin)
-    # Currencies written in this sheet's amount cells: an unlabeled row of a sheet without a header currency cannot be
-    # given the base currency when they differ (`hold.resolve_currency` holds it).
+    ust, alt, adi = _detect_currency(tablo.ust_metin), _detect_currency(_alt_metin(tablo)), _kolon_adi_para(tablo)
+    # Currencies written in this sheet's amount cells: an unlabeled row of a sheet that states none cannot be given the base
+    # currency when they differ (`hold.resolve_currency` holds it).
     jetonlar = sorted({str(tx["currency"]) for tx in txs
                        if tx.get("currency_from_cell") and tx.get("currency") and not tx.get("currency_unreadable")})
     for tx in txs:
         if tx.get("currency_unreadable"):
             continue
         kendi = str(tx.get("currency") or "").strip()
-        if baslik and kendi and kendi != baslik:
-            tx["currency"], tx["currency_unreadable"] = None, f"{kendi} / sayfa başlığı {baslik}"[:20]
-            tx["raw_text"] = f"{tx.get('raw_text', '')}{chr(10)}[para birimi] satır {kendi}, sayfa başlığı {baslik}: çelişiyor"
-        elif baslik and not kendi:
-            tx["currency"] = baslik
-        elif not kendi:
+        kaynaklar = {c for c in (kendi, ust, alt, *adi) if c}
+        if len(kaynaklar) > 1:
+            soz = " / ".join(sorted(kaynaklar))
+            tx["currency"], tx["currency_unreadable"] = None, soz[:20]
+            tx["raw_text"] = f"{tx.get('raw_text', '')}{chr(10)}[para birimi] satır ve sayfa farklı para birimi söylüyor ({soz}): çelişiyor"
+        elif kaynaklar:
+            tx["currency"] = next(iter(kaynaklar))
+        else:
             tx["currency_sheet_only"] = True
             if jetonlar:
                 tx["currency_cell_tokens"] = jetonlar
@@ -58,7 +103,6 @@ def _birlestir(okunan: list[tuple[Any, list[dict[str, Any]], ReadLedger]], ledge
     """
     from collections import Counter
 
-    from app.services.ingest.cells import _detect_currency
     from app.services.ingest.recognize import para_sutunu_var
     from app.services.statement_account import header_identity
 
@@ -82,7 +126,7 @@ def _birlestir(okunan: list[tuple[Any, list[dict[str, Any]], ReadLedger]], ledge
     for _, _, sub in okunan:
         ledger.add(sub)
     kalanlar = [okunan[n] for n in dahil]
-    para = [_detect_currency(t.ust_metin) for t, _, _ in kalanlar]
+    para = [sayfa_para_beyani(t) for t, _, _ in kalanlar]
     sutun = [para_sutunu_var(t) for t, _, _ in kalanlar]
     kimlik = {kimlikler[n] for n in dahil}      # "" (none stated) is an identity of its own: it is not "the same account"
     belirtilen = {c for c in para if c}

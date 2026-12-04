@@ -409,9 +409,34 @@ async def test_hucredeki_para_birimi_taban_para_birimi_olmadan_da_okunur(kimlik:
 @pytest.mark.real_currency
 async def test_kismen_jetonlu_para_birimi_taban_yokken_jetonsuz_satir_bekler(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     sonuc = await oku("para_hucrede_usd_ve_jetonsuz", tmp_path, monkeypatch)
-    assert [(r["currency"], r.get("currency_assumed")) for r in sonuc["kabul"]] == [("USD", None)] or         [(r["currency"], bool(r.get("currency_assumed"))) for r in sonuc["kabul"]] == [("USD", False)]
+    assert [r["currency"] for r in sonuc["kabul"]] == ["USD"]
+    assert not sonuc["kabul"][0].get("currency_assumed")
     assert len(sonuc["bekleyen"]) == 1 and not sonuc["bekleyen"][0].get("currency")
     assert sonuc["bekleyen"][0]["hold_reasons"] == ["currency_unreadable"]
+
+
+_SAYFANIN_KENDI_PARASI = sorted(k for k in FIXTURELER if k.startswith(("para_sutun_adinda_", "para_tanimayan_sutun_", "para_tablo_altinda_")))
+
+
+def test_sayfanin_kendi_para_birimi_fixture_leri_var() -> None:
+    assert len(_SAYFANIN_KENDI_PARASI) >= 28
+
+
+@pytest.mark.real_currency
+@pytest.mark.parametrize("kimlik", _SAYFANIN_KENDI_PARASI)
+async def test_sayfanin_kendi_para_birimi_taban_olmadan_da_okunur(kimlik: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Para birimini aynı sayfa söylüyor (sütun adı, tanınmayan para sütunu, tablonun altı): satırlar o para biriminde kabul edilir,
+    taban para birimi yokken bekletilmez, `assumed` olmaz."""
+    sonuc = await oku(kimlik, tmp_path, monkeypatch)
+    para = FIXTURELER[kimlik]["beklenen"]["satirlar"][0]["para"]
+    assert len(sonuc["kabul"]) == 4 and all(r["currency"] == para and not r.get("currency_assumed") for r in sonuc["kabul"])
+
+
+async def test_sayfanin_kendi_para_birimi_taban_varken_de_tabana_donmez(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for kimlik in _SAYFANIN_KENDI_PARASI:
+        sonuc = await oku(kimlik, tmp_path, monkeypatch)
+        para = FIXTURELER[kimlik]["beklenen"]["satirlar"][0]["para"]
+        assert all(r["currency"] == para and not r.get("currency_assumed") for r in sonuc["kabul"]), kimlik
 
 
 def test_gun_ay_kaniti_baska_sayfadan_alinmaz() -> None:

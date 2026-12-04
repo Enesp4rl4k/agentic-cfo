@@ -225,6 +225,22 @@ def isaretli_kurus(v: Any, ondalik: str | None = None) -> int | None:
     return None if t.kurus is None else (-t.kurus if t.negatif else t.kurus)
 
 
+def metindeki_para(metin: str) -> set[str]:
+    """Bir metinde yazan para birimleri (ISO kodu): "Giden (USD)" -> {"USD"}; hiçbiri ya da birden çok olabilir."""
+    return {_PARA_KODU[j.upper()] for j in _PARA_JETONU.findall(metin)}
+
+
+def para_jetonsuz(metin: str) -> str:
+    """Metin, para birimi jetonları çıkarılmış olarak."""
+    return _PARA_JETONU.sub(" ", metin)
+
+
+def para_degeri_mi(v: Any) -> bool:
+    """Hücre yalnız bir para birimi mi ("USD", "tl", "₺"): para sütununun değeri."""
+    t = str(v or "").strip()
+    return bool(t) and bool(_PARA_JETONU.fullmatch(t))
+
+
 def para_kodu(v: Any) -> str | None:
     """Bir para birimi hücresi ISO kodu olarak ("TL" -> TRY); boşsa ya da bu okuyucunun bilmediği bir şeyse None."""
     kod = str(v or "").strip().upper()
@@ -234,7 +250,8 @@ def para_kodu(v: Any) -> str | None:
 
 # Katlanmış başlıklar (app.core.turkish.fold): işlem tarihi sütunu ve para birimi sütunu.
 ISLEM_TARIHI_SUTUNLARI = ("date", "tarih", "islem tarihi")
-PARA_BIRIMI_SUTUNLARI = ("currency", "para birimi", "doviz", "doviz cinsi", "pb")
+PARA_BIRIMI_SUTUNLARI = ("currency", "para birimi", "doviz", "doviz cinsi", "pb", "para cinsi", "doviz kodu", "doviz turu",
+                         "kur cinsi", "para", "currency code", "ccy")
 
 
 def satirlari_coz(

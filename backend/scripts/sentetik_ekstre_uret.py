@@ -833,6 +833,7 @@ def _ucuncu_inceleme(H: list[str]) -> list[Fixture]:
     f.append(_elle_csv("para_hucrede_usd_ve_jetonsuz_baslik_usd", "para", "başlık 'Hesap Para Birimi: USD', '1.234,50 USD' + jetonsuz '10,00': başlık jetonsuz satırın kaynağı, ikisi de USD",
                        [["Hesap Para Birimi: USD"], HG, ["03.01.2026", "R001 a", "", "1.234,50 USD"], ["04.01.2026", "R002 b", "10,00", ""]],
                        _bek([_s("R001", "2026-01-03", 123_450, "USD"), _s("R002", "2026-01-04", -1_000, "USD")])))
+    f += _sayfanin_kendi_para_birimi(HG)
     # B2: gün/ay sırası YALNIZ aynı sayfanın kendi işlem tarihi sütunundan
     f.append(_elle_xlsx("tarih_hesap_ve_kart_sayfasi", "tarih", "'Hesap' (03/01, 05/01, 09/01: sütun karar vermiyor) + 'Kart' (01/25/2026): Kart'ın ay-önce kanıtı Hesap'ı ÇEVİRMEZ; Hesap bekler",
                         [("Hesap", [["Hesap Para Birimi: TRY"], HG, ["03/01/2026", "R001 a", "", "100,00"], ["05/01/2026", "R002 b", "20,00", ""], ["09/01/2026", "R003 c", "", "5,00"]], False),
@@ -850,6 +851,42 @@ def _ucuncu_inceleme(H: list[str]) -> list[Fixture]:
                         ["03/02/26", "R004 d", "6,00", "", "TRY"]],
                        _bek([_s("R001", "2099-12-31", 10_000, neden="date_unreadable"), _s("R002", "2099-12-15", -1_000, neden="date_unreadable"),
                              _s("R003", "2099-12-31", 500, neden="date_unreadable"), _s("R004", "2026-02-03", -600, neden="date_unreadable")], "dosya_bekler")))
+    return f
+
+
+def _sayfanin_kendi_para_birimi(HG: list[str]) -> list[Fixture]:
+    """Dördüncü inceleme: para birimini AYNI sayfa söylüyor (sütun adı, tanınmayan para sütunu, tablonun altındaki satır):
+    satırlar o para biriminde kabul edilir (taban para birimi konmaz, `assumed` olmaz). Ana dalda böyleydi."""
+    f: list[Fixture] = []
+    veri = [("05.01.2026", "ODEME R001 a", "", "1.234,50"), ("06.01.2026", "ODEME R002 b", "10,00", ""),
+            ("14.01.2026", "ODEME R003 c", "", "2.500,00"), ("20.01.2026", "ODEME R004 d", "450,75", "")]
+    bakiye = ["11.234,50", "11.224,50", "13.724,50", "13.273,75"]
+    ref = [("R001", "2026-01-05", 123_450), ("R002", "2026-01-06", -1_000), ("R003", "2026-01-14", 250_000), ("R004", "2026-01-20", -45_075)]
+
+    def bek(c: str) -> dict[str, Any]:
+        return _bek([_s(r, t, k, c) for r, t, k in ref])
+
+    def yaz(kimlik: str, ac: str, fmt: str, rows: list[list[str]], c: str) -> None:
+        if fmt == "csv":
+            f.append(_elle_csv(kimlik, "para", ac, rows, bek(c)))
+        else:
+            f.append(_elle_xlsx(kimlik, "para", ac, [("Hareketler", rows, False)], bek(c)))
+
+    for fmt, c, bicim in [("csv", "USD", "({})"), ("csv", "EUR", "{}"), ("xlsx", "USD", "{}"), ("xlsx", "EUR", "({})")]:
+        ad = bicim.format(c)
+        # (a) para birimi tutar/bakiye sütununun ADINDA
+        yaz(f"para_sutun_adinda_{c.lower()}_{fmt}", f"sütun adlarında para birimi 'Giden {ad}', 'Gelen {ad}', 'Bakiye {ad}': satırlar {c}", fmt,
+            [["İşlem Tarihi", "Açıklama", f"Giden {ad}", f"Gelen {ad}", f"Bakiye {ad}"], *[[*v, b] for v, b in zip(veri, bakiye, strict=True)]], c)
+    for fmt, c, sutun in [("csv", "USD", "Para Cinsi"), ("csv", "EUR", "Döviz Kodu"), ("csv", "USD", "Döviz Türü"), ("csv", "EUR", "Kur Cinsi"),
+                          ("csv", "USD", "Para"), ("csv", "EUR", "Currency Code"), ("csv", "USD", "Ccy"), ("csv", "EUR", "Birim"),
+                          ("xlsx", "USD", "Para Cinsi"), ("xlsx", "EUR", "Döviz Kodu"), ("xlsx", "USD", "Ccy"), ("xlsx", "EUR", "Birim")]:
+        # (b) şemanın tanımadığı para sütunu (ya da değerlerinin hepsi para kodu olan herhangi bir sütun, 'Birim')
+        yaz(f"para_tanimayan_sutun_{sutun.lower().replace(' ', '_').replace('ö', 'o').replace('ü', 'u')}_{c.lower()}_{fmt}",
+            f"tanınmayan para sütunu '{sutun}' ({c}): satırlar {c}", fmt, [[*HG, sutun], *[[*v, c] for v in veri]], c)
+    for fmt, c in [("csv", "USD"), ("csv", "EUR"), ("xlsx", "USD"), ("xlsx", "EUR")]:
+        # (c) tablonun ALTINDA, aynı sayfada
+        for ek, satir in [("birim", [f"Para Birimi: {c}"]), ("cumle", [f"Tüm tutarlar {c} cinsindendir"]), ("toplam", ["Toplam Giriş", "", "", f"3.734,50 {c}"])]:
+            yaz(f"para_tablo_altinda_{ek}_{c.lower()}_{fmt}", f"tablonun altında '{' '.join(x for x in satir if x)}' ({c}): satırlar {c}", fmt, [HG, *[list(v) for v in veri], [], satir], c)
     return f
 
 
