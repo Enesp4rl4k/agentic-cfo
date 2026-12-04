@@ -32,6 +32,11 @@ vi.mock("next/navigation", () => ({
   useRouter:       () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => ({ get: vi.fn().mockReturnValue(null) }),
   usePathname:     () => "/",
+  // Next's own notFound() throws an error whose digest is NEXT_NOT_FOUND; without this export the mock threw
+  // "no notFound export" instead, so the legacy-dashboard gate could never be seen answering 404.
+  notFound: () => {
+    throw Object.assign(new Error("NEXT_NOT_FOUND"), { digest: "NEXT_NOT_FOUND" });
+  },
 }));
 
 // ── Mock next/font/google ──────────────────────────────────────────────────────
