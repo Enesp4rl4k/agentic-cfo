@@ -59,10 +59,10 @@ export function QuickDemoBanner({ accessToken }: { accessToken?: string }) {
         }
       }
       // A refusal is said, not hidden behind a redirect to an empty page.
-      setError("Demo başlatılamadı.");
+      setError(t.demo.startFailed);
     } catch (err) {
       console.error("Demo seed failed", err);
-      setError("Demo başlatılamadı.");
+      setError(t.demo.startFailed);
     } finally {
       setLoading(false);
     }

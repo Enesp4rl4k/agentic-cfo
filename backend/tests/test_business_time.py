@@ -89,8 +89,72 @@ def _is_now_call(node: ast.AST) -> bool:
     return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in {"now", "utcnow", "today"}
 
 
+def _is_utc_zone(node: ast.AST) -> bool:
+    """`UTC`, `utc`, `timezone.utc`, `datetime.UTC`: naming UTC again is not a conversion to the business zone."""
+    return (isinstance(node, ast.Name) and node.id in {"UTC", "utc"}) or (
+        isinstance(node, ast.Attribute) and node.attr in {"UTC", "utc"}
+    )
+
+
+def _is_zone_conversion(node: ast.AST) -> bool:
+    """`<instant>.astimezone(<zone other than UTC>)`: the instant now reads on another (business) calendar."""
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "astimezone"
+        and bool(node.args)
+        and not _is_utc_zone(node.args[0])
+    )
+
+
 def _has_now_call(node: ast.AST) -> bool:
-    return any(_is_now_call(n) for n in ast.walk(node))
+    """A wall-instant read somewhere under `node`, NOT counting one already converted to another zone by `.astimezone(tz)`
+    (`datetime.now(UTC).astimezone(business_tz()).year` is the correct way to say it)."""
+    if _is_zone_conversion(node):
+        return False
+    return _is_now_call(node) or any(_has_now_call(c) for c in ast.iter_child_nodes(node))
+
+
+def _is_date_class(node: ast.AST) -> bool:
+    """`date` or `<anything>.date` (`datetime.date`, `dt.date`): the date class, however the module was imported."""
+    return (isinstance(node, ast.Name) and node.id == "date") or (isinstance(node, ast.Attribute) and node.attr == "date")
+
+
+def _derivations_in(tree: ast.AST) -> set[str]:
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            # `date.today()`, `datetime.date.today()`, `dt.date.today()`: the machine's calendar, never the business one
+            if node.func.attr == "today" and _is_date_class(node.func.value):
+                found.add("date.today()")
+            if _is_now_call(node.func.value):
+                if node.func.attr == "date":
+                    found.add("date()")
+                elif node.func.attr == "strftime" and node.args and isinstance(node.args[0], ast.Constant):
+                    fmt = str(node.args[0].value)
+                    if "%Y" in fmt and "%H" not in fmt:  # a date or month ("... UTC" stamps state their zone)
+                        found.add(f"strftime({fmt!r})")
+        # `now().year` / `.month` / `.day`: a calendar field of the UTC (or machine-local) instant
+        if isinstance(node, ast.Attribute) and node.attr in {"year", "month", "day"} and _has_now_call(node.value):
+            found.add(f"now().{node.attr}")
+        # `now().isoformat()[:10]` / `str(now())[:7]`: a date or month cut out of an instant's text
+        if (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.slice, ast.Slice)
+            and isinstance(node.slice.upper, ast.Constant)
+            and node.slice.upper.value in (7, 10)
+            and isinstance(node.value, ast.Call)
+        ):
+            call, text_of_instant = node.value, None
+            if isinstance(call.func, ast.Attribute) and call.func.attr == "isoformat":
+                text_of_instant = call.func.value
+                label = f"isoformat()[:{node.slice.upper.value}]"
+            elif isinstance(call.func, ast.Name) and call.func.id == "str" and len(call.args) == 1:
+                text_of_instant = call.args[0]
+                label = f"str(now())[:{node.slice.upper.value}]"
+            if text_of_instant is not None and _has_now_call(text_of_instant):
+                found.add(label)
+    return found
 
 
 def _utc_date_derivations() -> set[tuple[str, str]]:
@@ -99,36 +163,50 @@ def _utc_date_derivations() -> set[tuple[str, str]]:
         rel = path.relative_to(APP).as_posix()
         if rel == "core/clock.py":
             continue
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-                # a bare `date.today()` is the machine's calendar, never the business one
-                if node.func.attr == "today" and isinstance(node.func.value, ast.Name) and node.func.value.id == "date":
-                    found.add((rel, "date.today()"))
-                if _is_now_call(node.func.value):
-                    if node.func.attr == "date":
-                        found.add((rel, "date()"))
-                    elif node.func.attr == "strftime" and node.args and isinstance(node.args[0], ast.Constant):
-                        fmt = str(node.args[0].value)
-                        if "%Y" in fmt and "%H" not in fmt:  # a date or month ("... UTC" stamps state their zone)
-                            found.add((rel, f"strftime({fmt!r})"))
-            # `now().year` / `.month` / `.day`: a calendar field of the UTC (or machine-local) instant
-            if isinstance(node, ast.Attribute) and node.attr in {"year", "month", "day"} and _has_now_call(node.value):
-                found.add((rel, f"now().{node.attr}"))
-            # `now().isoformat()[:10]` / `[:7]`: a date or month cut out of an instant's text
-            if (
-                isinstance(node, ast.Subscript)
-                and isinstance(node.slice, ast.Slice)
-                and isinstance(node.slice.upper, ast.Constant)
-                and node.slice.upper.value in (7, 10)
-                and isinstance(node.value, ast.Call)
-                and isinstance(node.value.func, ast.Attribute)
-                and node.value.func.attr == "isoformat"
-                and _has_now_call(node.value.func.value)
-            ):
-                found.add((rel, f"isoformat()[:{node.slice.upper.value}]"))
+        found |= {(rel, what) for what in _derivations_in(ast.parse(path.read_text(encoding="utf-8")))}
     return found
 
 
 def test_no_business_date_is_derived_from_the_utc_clock():
     unexpected = _utc_date_derivations() - set(_UTC_DATE_ALLOWED)
     assert unexpected == set(), f"derive business dates with clock.business_today()/business_month(): {sorted(unexpected)}"
+
+
+# The guard itself, on sample snippets: it must flag each way of reading the UTC calendar and leave the correct
+# business-zone spelling alone (a guard nobody has seen fail, or that cries wolf on the right code, gets switched off).
+_FLAGGED = {
+    "date.today()": ("from datetime import date\nx = date.today()\n", "date.today()"),
+    "datetime.date.today()": ("import datetime\nx = datetime.date.today()\n", "date.today()"),
+    "dt.date.today() (module alias)": ("import datetime as dt\nx = dt.date.today()\n", "date.today()"),
+    "str(datetime.now(UTC))[:10]": ("from datetime import datetime, UTC\nx = str(datetime.now(UTC))[:10]\n", "str(now())[:10]"),
+    "str(datetime.now(UTC))[:7]": ("from datetime import datetime, UTC\nx = str(datetime.now(UTC))[:7]\n", "str(now())[:7]"),
+    "datetime.now(UTC).isoformat()[:10]": ("x = datetime.now(UTC).isoformat()[:10]\n", "isoformat()[:10]"),
+    "datetime.now(UTC).year": ("x = datetime.now(UTC).year\n", "now().year"),
+    "clock.now().month": ("x = clock.now().month\n", "now().month"),
+    "astimezone(UTC).year is still UTC": ("x = datetime.now(UTC).astimezone(UTC).year\n", "now().year"),
+    "datetime.now(UTC).date()": ("x = datetime.now(UTC).date()\n", "date()"),
+    "datetime.now(UTC).strftime('%Y-%m')": ("x = datetime.now(UTC).strftime('%Y-%m')\n", "strftime('%Y-%m')"),
+}
+_CORRECT = [
+    "x = datetime.now(UTC).astimezone(business_tz()).year\n",
+    "x = datetime.now(UTC).astimezone(business_tz()).month\n",
+    "x = clock.now().astimezone(tz).day\n",
+    "x = str(datetime.now(UTC).astimezone(business_tz()))[:10]\n",
+    "x = datetime.now(UTC).astimezone(business_tz()).isoformat()[:10]\n",
+    "x = clock.business_today()\n",
+    "x = str(clock.business_now())[:10]\n",
+    "x = some_date.year\n",
+    "x = str(value)[:10]\n",
+    "x = datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')\n",
+]
+
+
+@pytest.mark.parametrize("label", sorted(_FLAGGED))
+def test_the_business_date_guard_flags_each_way_of_reading_the_utc_calendar(label):
+    source, expected = _FLAGGED[label]
+    assert expected in _derivations_in(ast.parse(source)), label
+
+
+@pytest.mark.parametrize("source", _CORRECT)
+def test_the_business_date_guard_leaves_the_business_zone_spelling_alone(source):
+    assert _derivations_in(ast.parse(source)) == set(), source

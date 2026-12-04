@@ -6,7 +6,7 @@
  * goes, and that an ambiguous file asks and is re-sent with the choice.
  */
 import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const veriEkle = vi.fn();
@@ -71,8 +71,11 @@ describe("Verilerimi Bağla", () => {
     listJobs.mockReset();
     listJobs.mockResolvedValue([]);
   });
+  afterEach(() => vi.unstubAllEnvs());
 
   it("shows what each file was recognised as and links the page it feeds", async () => {
+    // /chro is a legacy dashboard: it is linked only while NEXT_PUBLIC_LEGACY_DASHBOARDS is on (lib/legacy-dashboards).
+    vi.stubEnv("NEXT_PUBLIC_LEGACY_DASHBOARDS", "true");
     veriEkle.mockResolvedValue({
       job_id: "job-1",
       dosyalar: [
@@ -115,7 +118,20 @@ describe("Verilerimi Bağla", () => {
     expect(setActiveCFOJob).not.toHaveBeenCalled();
   });
 
+  it("does not link a legacy dashboard while the flag is off (the default)", async () => {
+    veriEkle.mockResolvedValue({
+      job_id: "job-1",
+      dosyalar: [{ dosya: "personel.xlsx", durum: "eklendi", sayfa: "/chro", job_id: "job-1", mesaj: "Personel listesi eklendi.",
+                   tanima: tanima({ tur: "headcount", alan: "chro", etiket: "Personel listesi", satir_sayisi: 42 }) }],
+    });
+    render(<BaglanPage />);
+    drop([new File(["x"], "personel.xlsx")]);
+    expect(await screen.findByText("personel.xlsx")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Sayfaya git/ })).not.toBeInTheDocument();
+  });
+
   it("asks when a file fits two kinds, and re-sends it with the choice", async () => {
+    vi.stubEnv("NEXT_PUBLIC_LEGACY_DASHBOARDS", "true"); // the chosen kind lands on /compliance, a legacy dashboard
     const aday = (tur: string, alan: string, etiket: string) => ({ tur, alan, etiket, eslesen: {}, eksik: [] });
     veriEkle.mockResolvedValueOnce({
       job_id: null,

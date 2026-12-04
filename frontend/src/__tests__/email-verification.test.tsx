@@ -98,6 +98,8 @@ describe("signing in with an unverified address", () => {
 
 describe("registering", () => {
   it("does not sign in or create the workspace when the address must be verified first", async () => {
+    // The page asks who may register as soon as it mounts; that is the first request, the sign-up is the second.
+    fetchMock.mockResolvedValueOnce(json(200, { data: { open: true, contact: null }, error: null }));
     fetchMock.mockResolvedValueOnce(json(201, { data: { accepted: true, verification_required: true }, error: null }));
     const user = userEvent.setup();
     render(<RegisterPage />);
