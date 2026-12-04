@@ -212,7 +212,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.platform.model_gateway import LLMDisabled, LLMEgressRefused, LLMUnavailable
+from app.platform.model_gateway import (
+    LLMBudgetExceeded,
+    LLMDisabled,
+    LLMEgressRefused,
+    LLMUnavailable,
+)
 from app.services.pdf import PDFRenderError
 
 
@@ -257,6 +262,12 @@ async def llm_unavailable_handler(request: Request, exc: LLMUnavailable):
     logger.warning("LLM unavailable on %s %s: %s", request.method, request.url.path, exc)
     if isinstance(exc, LLMEgressRefused):  # masked mode failed closed: nothing was sent, and it says why
         return _service_unavailable(f"{exc} Sayısal analizler etkilenmez.", "llm_egress_refused")
+    if isinstance(exc, LLMBudgetExceeded):  # the token budget is used up (or could not be checked): not a missing key
+        return _service_unavailable(
+            f"Yapay zekâ adımı atlandı ({exc.reason_tr}). Sayısal analizler etkilenmez; sohbet ve anlatı özellikleri "
+            "kota yenilenene kadar kapalı.",
+            "llm_budget_exceeded",
+        )
     if isinstance(exc, LLMDisabled):  # a choice of this company or of the operator, not a missing key
         return _service_unavailable(
             "Yapay zekâya veri gönderimi kapalı (LLM_DATA_MODE=off). "

@@ -24,7 +24,12 @@ from app.models.analysis_job import AnalysisJob, JobStatus
 from app.models.report import Report, ReportFormat
 from app.models.transaction import Transaction
 from app.models.user import User
-from app.platform.model_gateway import LLMUnavailable, is_placeholder_key
+from app.platform.model_gateway import (
+    LLMBudgetExceeded,
+    LLMUnavailable,
+    ensure_llm_budget,
+    is_placeholder_key,
+)
 from app.services.runway_display import PROMPT_RULE, runway_for_display
 
 router = APIRouter()
@@ -106,10 +111,18 @@ async def chat(
 
     # No model: what the stored analysis settles is still answered, and says
     # where it came from. Anything else is a reasoned 503 (plan v9 §K0).
-    if is_placeholder_key(get_settings().openai_api_key):
+    # The token budget used up (or unreadable: fail closed) takes this same path.
+    placeholder = is_placeholder_key(get_settings().openai_api_key)
+    budget_stop: LLMBudgetExceeded | None = None
+    if not placeholder:
+        try:
+            await ensure_llm_budget(job.org_id)
+        except LLMBudgetExceeded as exc:
+            budget_stop = exc
+    if placeholder or budget_stop:
         answer = dogrudan_cevap(body.question, report.data)
         if answer is None:
-            raise LLMUnavailable("openai_api_key is a placeholder")
+            raise budget_stop or LLMUnavailable("openai_api_key is a placeholder")
         if body.stream:
             async def _tek_cevap():
                 yield f"data: {answer}\n\n"
@@ -217,6 +230,8 @@ async def chat_ceo(
             ]
 
     if body.stream:
+        await ensure_llm_budget(current_user.org_id and str(current_user.org_id))  # a clean 503 before the stream starts
+
         async def _generate():
             async for chunk in stream_chat_with_ceo(
                 question=body.question,
@@ -706,6 +721,8 @@ async def chat_with_agent(
     ]
 
     if body.stream:
+        await ensure_llm_budget(str(user.org_id) if user.org_id else None)  # a clean 503 before the stream starts, not a broken stream
+
         from app.agents.chat_agent import stream_chat_with_cfo
 
         # Collect streamed chunks to persist after completion

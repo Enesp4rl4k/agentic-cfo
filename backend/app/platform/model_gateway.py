@@ -25,7 +25,6 @@ import logging
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import UTC
 from typing import Any
 
 from pydantic import BaseModel
@@ -33,6 +32,7 @@ from pydantic import BaseModel
 from app.core.llm_key import (
     is_placeholder_key,  # one shared predicate (re-exported: chat.py imports it from here)
 )
+from app.platform import llm_budget as budget
 from app.platform import llm_egress as egress
 from app.platform.llm_egress.audit import error_code as _error_code
 from app.platform.llm_egress.audit import failure_code as _failure_code
@@ -55,9 +55,6 @@ from app.platform.policies import (
     LLM_CALL_BACKOFF_BASE_SECONDS,
     LLM_CALL_MAX_ATTEMPTS,
     LLM_CALL_TIMEOUT_SECONDS,
-    LLM_ORG_BUDGET_CHECK_TTL_SECONDS,
-    LLM_ORG_BUDGET_SOFT_WARN_RATIO,
-    LLM_ORG_MONTHLY_BUDGET_USD_DEFAULT,
 )
 
 logger = logging.getLogger(__name__)
@@ -84,18 +81,15 @@ class LLMEgressRefused(LLMDisabled):
         self.reason = reason
 
 
-class LLMBudgetExceeded(RuntimeError):
-    """The org has spent past its monthly LLM budget. Callers should fall back."""
+class LLMBudgetExceeded(LLMUnavailable):
+    """The token budget (organisation day / month, or the service's day) is used up, or could not be checked
+    (`store_unavailable`: fail closed). An `LLMUnavailable`: every caller takes its no-key deterministic path."""
 
-    def __init__(self, org_id: str, spend_usd: float, budget_usd: float) -> None:
-        super().__init__(
-            f"org {org_id} LLM spend ${spend_usd:.2f} >= budget ${budget_usd:.2f}"
-        )
-        self.org_id = org_id
-        self.spend_usd = spend_usd
-        self.budget_usd = budget_usd
-
-
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"LLM token budget: {reason}")
+        self.reason = reason
+        self.note = budget.NOTES.get(reason, budget.NOTES[budget.STORE_DOWN])
+        self.reason_tr = budget.REASONS.get(reason, budget.REASONS[budget.STORE_DOWN])[0]
 
 
 # ── Result type ──────────────────────────────────────────────────────────────
@@ -112,6 +106,7 @@ class GatewayResult:
     latency_ms: float = 0.0
     from_cache: bool = False
     attempts: int = 1
+    usage_estimated: bool = False      # the provider reported no usage: the budget counted an estimate
 
 
 # ── In-process cost ledger (survives without a DB): app/platform/model_ledger.py ──
@@ -128,70 +123,25 @@ def ledger_snapshot() -> dict[str, Any]:
 def reset_ledger() -> None:
     _LEDGER.reset()
     _CACHE.clear()
-    _ORG_SPEND_CACHE.clear()
+    budget.reset_for_tests()
 
 
-# ── Per-org budget guard ───────────────────────────────────────────────────
+# ── Token budget (app/platform/llm_budget.py): reserved before a call, settled after ──────────────
 
-_ORG_SPEND_CACHE: dict[str, tuple[float, float]] = {}  # org_id -> (spend_usd, expiry)
-
-
-def _org_budget_usd(org_id: str) -> float:
-    """Monthly USD budget for an org. Per-org overrides can be wired here later."""
-    return LLM_ORG_MONTHLY_BUDGET_USD_DEFAULT
-
-
-async def _org_month_spend_usd(org_id: str) -> float:
-    """
-    LLM spend for `org_id` so far this calendar month, from LLMCallLog.
-    Cached briefly; falls back to the in-process ledger when the DB is unusable.
-    """
-    hit = _ORG_SPEND_CACHE.get(org_id)
-    if hit and hit[1] > time.time():
-        return hit[0]
-
-    spend = float((_LEDGER.by_org.get(org_id) or {}).get("cost_usd", 0.0))
+async def _reserve_budget(org_id: str | None, prompt_tokens: int, max_tokens: int | None) -> budget.Reservation:
     try:
-        from datetime import datetime
-
-        from sqlalchemy import func, select
-
-        from app.database import session_factory
-        from app.models.llm_call_log import LLMCallLog
-
-        month_start = datetime.now(UTC).replace(
-            day=1, hour=0, minute=0, second=0, microsecond=0
-        )
-        async with session_factory()() as db:
-            total = await db.scalar(
-                select(func.coalesce(func.sum(LLMCallLog.cost_usd), 0.0)).where(
-                    LLMCallLog.org_id == org_id,
-                    LLMCallLog.created_at >= month_start,
-                )
-            )
-        if total is not None:
-            spend = float(total)
-    except Exception as exc:  # pragma: no cover - budget check must never crash a call
-        logger.debug("org spend lookup fell back to in-process ledger: %s", exc)
-
-    _ORG_SPEND_CACHE[org_id] = (spend, time.time() + LLM_ORG_BUDGET_CHECK_TTL_SECONDS)
-    return spend
+        return await budget.reserve(org_id, prompt_tokens, max_tokens)
+    except budget.BudgetDenied as exc:
+        _note_skip(f"budget:{exc.reason}")  # the template says why the AI step did not run
+        raise LLMBudgetExceeded(exc.reason) from exc
 
 
-async def _enforce_org_budget(org_id: str | None) -> None:
-    if not org_id:
-        return
-    budget = _org_budget_usd(org_id)
-    if budget <= 0:
-        return
-    spend = await _org_month_spend_usd(org_id)
-    if spend >= budget:
-        raise LLMBudgetExceeded(org_id, spend, budget)
-    if spend >= budget * LLM_ORG_BUDGET_SOFT_WARN_RATIO:
-        logger.warning(
-            "LLM budget: org=%s at $%.2f / $%.2f (%.0f%%)",
-            org_id, spend, budget, 100 * spend / budget,
-        )
+async def ensure_llm_budget(org_id: str | None = None) -> None:
+    """Raise LLMBudgetExceeded if the AI step cannot run (an endpoint that streams asks before it starts)."""
+    try:
+        await budget.check_available(org_id)
+    except budget.BudgetDenied as exc:
+        raise LLMBudgetExceeded(exc.reason) from exc
 
 
 # ── Model selection ─────────────────────────────────────────────────────────
@@ -315,6 +265,7 @@ async def _raw_chat(
             # structured-output responses rarely expose usage; estimate from text
             in_tok = int(len((system_prompt + prompt).split()) * 1.3)
             out_tok = int(len(text.split()) * 1.3)
+            tally.flags.add("usage_estimated")
             ok = True
             return text, parsed, in_tok, out_tok
 
@@ -327,6 +278,8 @@ async def _raw_chat(
         else:
             text = sess.restore(response.content or "")
         usage = getattr(response, "usage_metadata", None) or {}
+        if "input_tokens" not in usage or "output_tokens" not in usage:
+            tally.flags.add("usage_estimated")
         in_tok = int(usage.get("input_tokens", len((system_prompt + prompt).split()) * 1.3))
         out_tok = int(usage.get("output_tokens", len(text.split()) * 1.3))
         ok = True
@@ -382,7 +335,8 @@ async def complete(
             _CACHE.move_to_end(key)
             return GatewayResult(**{**cached.__dict__, "from_cache": True})
 
-    await _enforce_org_budget(org_id)  # raises LLMBudgetExceeded
+    est_in = budget.estimate_tokens(system_prompt, prompt, history)
+    resv = await _reserve_budget(org_id, est_in, max_tokens)  # raises LLMBudgetExceeded: nothing is sent
 
     from app.services.telemetry import tracer
 
@@ -418,8 +372,10 @@ async def complete(
             except LLMUnavailable:
                 # No API key configured — not a real call. Don't touch the ledger
                 # or spawn a DB write; the caller falls back to a template.
+                await resv.release()
                 raise
             except asyncio.CancelledError as exc:  # the caller gave up mid-flight (the loop's time limit): the provider may
+                await resv.charge(est_in)
                 # still bill it, so one row: fixed code, counts only, tokens unknown (0); never a prompt or a reply
                 _persist_call_log(org_id=org_id, job_id=job_id, task=task, model=cfg.model_id, ok=False, tally=egress.current_tally(),
                                   res=GatewayResult(text="", model=cfg.model_id, task=task, attempts=attempts),
@@ -438,6 +394,7 @@ async def complete(
                     await asyncio.sleep(LLM_CALL_BACKOFF_BASE_SECONDS * (2 ** (attempt - 1)))
                     continue
                 latency_ms = round((time.time() - start) * 1000, 1)
+                await resv.charge(est_in)  # it may have reached the provider: the prompt side counts
                 _LEDGER.record(
                     GatewayResult(text="", model=cfg.model_id, task=task, latency_ms=latency_ms,
                                   attempts=attempts),
@@ -460,7 +417,11 @@ async def complete(
 
     latency_ms = round((time.time() - start) * 1000, 1)
     cost = cost_usd(cfg, in_tok, out_tok)
+    tally = egress.current_tally()
+    estimated = tally is not None and "usage_estimated" in tally.flags
+    await resv.settle(est_in + budget.estimate_tokens(text) if estimated else in_tok + out_tok)
     result = GatewayResult(
+        usage_estimated=estimated,
         text=text,
         model=cfg.model_id,
         task=task,
@@ -553,8 +514,6 @@ async def stream(
     """
     from app.services.telemetry import tracer
 
-    await _enforce_org_budget(org_id)  # raises LLMBudgetExceeded
-
     system_prompt = system_prompt or _DEFAULT_SYSTEM_PROMPT
     cfg = _resolve_model(task, len(prompt), None)
     llm = _build_client(cfg, temperature, max_tokens)  # raises LLMUnavailable
@@ -565,6 +524,8 @@ async def stream(
     sess.sent(_texts(messages), tally)
     restorer = sess.stream_restorer()
 
+    est_in = budget.estimate_tokens(system_prompt, prompt, history)
+    resv = await _reserve_budget(org_id, est_in, max_tokens)  # raises LLMBudgetExceeded before anything is sent
     start = time.time()
     pieces: list[str] = []
     with tracer.start_as_current_span("llm.stream") as span:
@@ -573,18 +534,23 @@ async def stream(
             span.set_attribute("llm.model", cfg.model_id)
         except Exception:
             pass
-        async for chunk in llm.astream(messages):
-            piece = getattr(chunk, "content", None) or (chunk if isinstance(chunk, str) else "")
-            piece = restorer.feed(piece) if restorer and piece else piece
-            if piece:
-                pieces.append(piece)
-                yield piece
-        tail = restorer.flush() if restorer else ""
-        if tail:
-            pieces.append(tail)
-            yield tail
+        try:
+            async for chunk in llm.astream(messages):
+                piece = getattr(chunk, "content", None) or (chunk if isinstance(chunk, str) else "")
+                piece = restorer.feed(piece) if restorer and piece else piece
+                if piece:
+                    pieces.append(piece)
+                    yield piece
+            tail = restorer.flush() if restorer else ""
+            if tail:
+                pieces.append(tail)
+                yield tail
+        except BaseException:  # failed, or the client went away mid-stream: the provider billed what it produced
+            await resv.charge(est_in + budget.estimate_tokens("".join(pieces)))
+            raise
 
     text = "".join(pieces)
+    await resv.settle(est_in + budget.estimate_tokens(text))  # a stream reports no usage here: an estimate
     in_tok = int(len((system_prompt + prompt).split()) * 1.3)
     out_tok = int(len(text.split()) * 1.3)
     cost = cost_usd(cfg, in_tok, out_tok)

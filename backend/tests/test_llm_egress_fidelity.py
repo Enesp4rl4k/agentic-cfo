@@ -277,7 +277,10 @@ def test_60000_mixed_lines_keep_every_figure_and_restore_byte_for_byte() -> None
     nd.add("CP", "Karvesta Yapı Malzemeleri A.Ş.")
     nd.add("CP", "Güneş Ticaret A.Ş.")
     nd.add("PER", "Selin Aksoy", person=True)
-    labelled = identity_cases()
+    # one-line shapes, and master's 12 two-IBAN cases (a header-row table is several lines and its value must be a cell of its own, so
+    # it cannot be glued into a shuffled line; the whole product, tables included, runs in
+    # `test_every_labelled_identifier_in_the_matrix_is_masked`)
+    labelled = [c for c in identity_cases() if "\n" not in c[0] or re.fullmatch(r"[A-Z]{2}[\d ]+\n[A-Z]{2}[\d ]+", c[0])]
     bad: list[str] = []
     escaped: list[str] = []
     for _ in range(MIXED_LINES):
@@ -333,6 +336,46 @@ def test_10000_random_integers_behind_a_bare_vergi_are_never_masked_and_behind_v
     assert leaked_after_label == 0
 
 
+def test_amount_columns_and_non_identities_behind_an_identity_header_never_change() -> None:
+    """The header-row column rule must not touch an amount: `Vergi`, `KDV`, `Tutar`, `Vergi Tutarı` ... head amounts, and in
+    an identity column only a value with that identity's checksum / shape is taken."""
+    from tests.llm_egress_identity_cases import (
+        AMOUNT_HEADERS,
+        COLUMN_HEADERS,
+        COLUMN_SHAPES,
+        VKN,
+        amount_column_cases,
+    )
+
+    values = (VKN, "1800000000", "1234567890", "18000000000", "5321234567", "1.800.000,00", "41176993.01", "05.03.2024")
+    cases = amount_column_cases(values)
+    assert len(cases) == len(AMOUNT_HEADERS) * len(values) * len(COLUMN_SHAPES) and d.vkn_ok(VKN)
+    changed = [t for t in cases if Pseudonymizer().mask(t) != t]
+    assert changed == [], f"{len(changed)} amounts changed in an amount column: {changed[:5]}"
+    # an identity header with a value that is NOT that identity (no checksum, wrong length, an amount) stays as written
+    for headers, _ in COLUMN_HEADERS.values():
+        for header in headers[:3]:
+            for value in ("1234567891", "123", "1.500,00", "05.03.2024", "41176993.01", "12345678"):
+                for shape in COLUMN_SHAPES:
+                    text = shape.format(h=header, v=value)
+                    assert Pseudonymizer().mask(text) == text, text
+
+
+def test_5000_random_integers_in_amount_columns_are_never_masked_and_in_identity_columns_when_valid() -> None:
+    rng = random.Random(SEED + 5)
+    valid = taken = 0
+    for _ in range(5_000):
+        value = str(rng.randint(10**9, 10**10 - 1))
+        for header in ("Vergi", "KDV", "Tutar", "Vergi Tutarı"):
+            for text in (f"Firma,{header},Net\nACME,{value},9", f"| Firma | {header} |\n|---|---|\n| ACME | {value} |"):
+                assert Pseudonymizer().mask(text) == text, text
+        if d.vkn_ok(value):
+            valid += 1
+            taken += value not in Pseudonymizer().mask(f"Firma;Vergi No;Tutar\nACME;{value};1500")
+    assert valid > 350
+    assert taken == valid
+
+
 def test_nothing_that_master_masked_leaves_on_this_branch() -> None:
     """Regression against master `3b3c83f` (the set is data in tests/llm_egress_master_masked.py)."""
     from tests.llm_egress_master_masked import MASTER_MASKED
@@ -357,3 +400,102 @@ def test_identifiers_with_evidence_are_still_found() -> None:
         found = [s.label for s in d.find_identifiers(text)]
         if label is not None:
             assert found and found[0] == label, f"{text!r}: {found}"
+
+
+# ── review of PR #173: the amounts the first version masked ───────────────────────────────────────────────────────
+
+
+def _last_cells(text: str) -> list[str]:
+    cells = []
+    for ln in text.split("\n")[1:]:
+        if ln.strip() and not set(ln) <= set("|-: "):
+            cells.append(re.split(r"[;,|]", ln.strip().strip("|"))[-1].strip())
+    return cells
+
+
+def _amount_survived(masked: str, digits: str | None) -> bool:
+    if digits is None:  # "Ad;TCKN;Tutar": the TCKN cell may be masked, the Tutar cell (the last of every row) must not
+        return all(c == "10000000146" for c in _last_cells(masked))
+    return digits in masked
+
+
+def test_the_reviews_amount_inputs_are_never_changed_and_its_leak_inputs_are_masked() -> None:
+    from tests.llm_egress_review173_cases import AMOUNT_CASES, LEAK_CASES
+
+    changed = [t for t, digits in AMOUNT_CASES if not _amount_survived(Pseudonymizer().mask(t), digits)]
+    assert changed == [], f"amounts changed: {changed}"
+    leaks = [t for t, core in LEAK_CASES if leaked(Pseudonymizer().mask(t), "".join(c for c in core if c.isalnum()).upper())]
+    assert leaks == [], f"identities left unmasked: {leaks}"
+
+
+def test_200_checksum_amounts_behind_every_running_text_shape_are_never_masked() -> None:
+    """The review's 200 of 200: a VKN-valid amount after "vergi dairesi" / "VD" in running text (and every neighbouring shape)."""
+    from tests.llm_egress_review173_cases import PROSE_SHAPES, vkn_valid_amounts
+
+    amounts = vkn_valid_amounts(random.Random(SEED + 6), 200)
+    changed = [t for a in amounts for s in PROSE_SHAPES if Pseudonymizer().mask(t := s.format(a=a)) != t]
+    assert changed == [], f"{len(changed)} of {len(amounts) * len(PROSE_SHAPES)} sentences changed: {changed[:5]}"
+
+
+def test_a_tax_office_with_its_label_form_is_still_found_and_an_amount_cue_still_protects() -> None:
+    for text in (f"V.D.: {VKN_}", f"V.D. {VKN_}", f"Kadıköy V.D. {VKN_}"):  # "V.D." is a label, as on master
+        assert VKN_ not in Pseudonymizer().mask(text), text
+    # tax-office forms stay as on master: the number is left alone (an identifier leaks, an amount is never touched)
+    for text in (f"Vergi Dairesi: Kadıköy / {VKN_}", f"V.D.: Büyük Mükellefler - {VKN_}", f"VD: {VKN_}"):
+        assert Pseudonymizer().mask(text) == text, text
+    for text in (f"Vergi Dairesi: Kadıköy / {VKN_} TL", f"Vergi Dairesi: Kadıköy / {VKN_} ₺"):
+        assert Pseudonymizer().mask(text) == text, text  # a currency after the number: an amount, not a tax number
+
+
+VKN_ = "7291045386"
+
+
+def test_5000_random_ledgers_never_change_an_amount() -> None:
+    """Random ledger tables (all delimiters, markdown, quoted cells, short / long rows, a repeated header, tables back to back,
+    sentences with a comma after them) full of checksum-passing amounts: every amount placed comes out exactly as it went in."""
+    from tests.llm_egress_review173_cases import ledger_text, tckn_valid_amounts, vkn_valid_amounts
+
+    rng = random.Random(SEED + 7)
+    amounts = [*vkn_valid_amounts(rng, 300), "1500", "1.500,00", "41176993.01", "5321234567"]
+    broken: list[str] = []
+    placed_total = 0
+    for _ in range(5_000):
+        text, placed = ledger_text(rng, amounts)
+        masked = Pseudonymizer().mask(text)
+        placed_total += len(placed)
+        if any(masked.count(a) < text.count(a) for a in set(placed)):
+            broken.append(text)
+    assert placed_total > 15_000
+    assert broken == [], f"{len(broken)} ledgers changed an amount, e.g. {broken[:2]!r}"
+    # 11-digit amounts that pass the TCKN checksum: safe where a table or an amount cue says amount
+    big = tckn_valid_amounts(rng, 200)
+    for a in big:
+        for text in (f"Ad;TCKN;Tutar\nAli;{a};{a}", f"Firma;Tutar\nACME;{a}", f"Firma;Tutar;Not\nACME;{a};x", f"Net kâr: {a}"):
+            masked = Pseudonymizer().mask(text)
+            assert masked.count(a) >= text.count(a) - (1 if "TCKN" in text else 0), text
+
+
+def test_nothing_that_master_left_alone_is_masked_here() -> None:
+    """Regression against master: the data set holds (text, its amounts) where master leaves every amount as written (the digits
+    of a valid VKN / TCKN / phone in tables, sentences and keys); none of those amounts may change on this branch."""
+    from tests.llm_egress_master_unmasked import MASTER_UNMASKED
+
+    assert len(MASTER_UNMASKED) > 1_000
+    touched = []
+    for text, amounts in MASTER_UNMASKED:
+        masked = Pseudonymizer().mask(text)
+        if any(masked.count(a) < text.count(a) for a in amounts):
+            touched.append(text)
+    assert touched == [], f"{len(touched)} texts where master keeps the amounts lose one here: {touched[:5]}"
+
+
+def test_a_quoted_cell_holding_the_delimiter_does_not_shift_the_columns() -> None:
+    from tests.llm_egress_review173_cases import A, V
+
+    ident = f'Firma;Açıklama;VKN\nACME;"Kira; ocak";{V}'
+    assert V not in Pseudonymizer().mask(ident)  # the quoted `;` is no cell boundary: the VKN is still in its column
+    ident_csv = f'Firma,Açıklama,VKN\nACME,"Kira, ocak",{V}'
+    assert V not in Pseudonymizer().mask(ident_csv)
+    for text in (f'Firma;Açıklama;Vergi No;Tutar\nACME;"Kira; ocak";x;{A}', f'Firma,Açıklama,Vergi No,Tutar\nACME,"Kira, ocak",x,{A}',
+                 f'Firma;Açıklama;Tutar\nACME;"Kira; {A}";{A}'):
+        assert Pseudonymizer().mask(text) == text, text

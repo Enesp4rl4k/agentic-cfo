@@ -421,6 +421,15 @@ def _template_or_raise(site: str, exc: BaseException) -> None:
     degraded.soft_fail(site, exc)
 
 
+def _budget_note(exc: BaseException, template: Any) -> Any:
+    """The token budget stopped the AI step: the template says so on its first line (a no-key template stays as it was)."""
+    from app.platform.model_gateway import LLMBudgetExceeded
+
+    if isinstance(exc, LLMBudgetExceeded):
+        template.summary = f"{exc.note}\n{template.summary}"
+    return template
+
+
 async def _structured(
     *,
     task: str,
@@ -549,7 +558,7 @@ async def get_pnl_narrative(
         # The template is the product's no-AI mode, not a stand-in for a bug: a wrong keyword argument used to
         # turn every "AI" narrative into this template with one WARNING nobody read (ReasoningLoop, same shape).
         _template_or_raise("llm.pnl_narrative", exc)
-        return _pnl_narrative_template(pnl)
+        return _budget_note(exc, _pnl_narrative_template(pnl))
 
 
 async def get_cashflow_narrative(
@@ -596,7 +605,7 @@ async def get_cashflow_narrative(
         # The template is the product's no-AI mode, not a stand-in for a bug: a wrong keyword argument used to
         # turn every "AI" narrative into this template with one WARNING nobody read (ReasoningLoop, same shape).
         _template_or_raise("llm.cashflow_narrative", exc)
-        return _cashflow_narrative_template(cashflow)
+        return _budget_note(exc, _cashflow_narrative_template(cashflow))
 
 
 async def get_forecast_narrative(
@@ -637,7 +646,7 @@ async def get_forecast_narrative(
         # The template is the product's no-AI mode, not a stand-in for a bug: a wrong keyword argument used to
         # turn every "AI" narrative into this template with one WARNING nobody read (ReasoningLoop, same shape).
         _template_or_raise("llm.forecast_narrative", exc)
-        return _forecast_narrative_template(forecast)
+        return _budget_note(exc, _forecast_narrative_template(forecast))
 
 
 # ── Helper ────────────────────────────────────────────────────────────────────
