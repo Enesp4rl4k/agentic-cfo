@@ -22,6 +22,7 @@ from typing import Any
 
 from app.core.dates import parse_transaction_date
 from app.core.row_confidence import needs_review, parse_confidence
+from app.services.ingest.ana_surum_para_birimi import ana_surum_para_birimi
 from app.services.ingest.cells import _detect_currency
 
 CONFIDENCE_UNKNOWN = "confidence_unknown"
@@ -69,6 +70,12 @@ def resolve_currency(
         if stated and not sheet_only:
             row["currency"] = stated
         elif base_currency:
+            if (orakel := ana_surum_para_birimi(raw_text)) and orakel != base_currency:
+                # ORACLE GUARD: the main branch read ANOTHER currency from this document's text (`ana_surum_para_birimi`): the
+                # assumption is not accepted, the row waits. The oracle never sets a currency.
+                row["currency"], row["currency_unreadable"] = None, f"belge: {orakel}"[:20]
+                row["raw_text"] = f"{row.get('raw_text', '')}{chr(10)}[para birimi] belgenin metni {orakel} diyor, taban {base_currency}: belirsiz"
+                continue
             row["currency"] = base_currency
             row["currency_assumed"] = True
         else:

@@ -34,9 +34,20 @@ def _baslik_beyanlari(tablo: Any) -> set[str]:
     return {kod for satir in tablo.ust_satirlar if (kod := baslik_beyani(satir))}
 
 
+def _hareket_mi(tablo: Any, k: int) -> bool:
+    """A movement row: it has a date AND an amount in an amount column, and is not a tagged total line. A dated line with no amount
+    ("31.01.2026;Bilgi: tüm tutarlar USD cinsindendir;;") is a note, not a movement: the guard reads it."""
+    from app.parsers.direction import AMOUNT_VALUE_COLUMNS, norm_header
+
+    row = tablo.satirlar[k]
+    if k in tablo.toplam_satirlari or not _tarihli(row):
+        return False
+    return any(not bos(c) for n, c in enumerate(row) if n < len(tablo.basliklar) and norm_header(para_jetonsuz(tablo.basliklar[n])) in AMOUNT_VALUE_COLUMNS)
+
+
 def _sayfa_anmalari(tablo: Any) -> set[str]:
-    """ASSUMPTION GUARD input: every currency code / symbol mentioned outside the movement rows' own cells (`para_beyani`)."""
-    hareketsiz = [row for k, row in enumerate(tablo.satirlar) if not _tarihli(row) or k in tablo.toplam_satirlari]
+    """ASSUMPTION GUARD input: every currency code / symbol / name mentioned outside the movement rows' own cells (`para_beyani`)."""
+    hareketsiz = [row for k, row in enumerate(tablo.satirlar) if not _hareket_mi(tablo, k)]
     return disaridaki_anmalar(tablo.basliklar, tablo.ust_satirlar, hareketsiz)
 
 

@@ -854,7 +854,7 @@ def _ucuncu_inceleme(H: list[str]) -> list[Fixture]:
     return f
 
 
-def _uzun_lira(n: int) -> tuple[list[list[str]], list[tuple[str, str, int]]]:
+def _uzun_lira(n: int, ad: str = "FAST TL") -> tuple[list[list[str]], list[tuple[str, str, int]]]:
     """n lira hareketi (Giden/Gelen, 'FAST TL Rnnn' açıklamalı): CSV/XLSX satırları ve beklenen (ref, tarih, kuruş)."""
     def tr(k: int) -> str:
         return f"{k // 100:,}".replace(",", ".") + f",{k % 100:02d}"
@@ -862,7 +862,7 @@ def _uzun_lira(n: int) -> tuple[list[list[str]], list[tuple[str, str, int]]]:
     for i in range(n):
         gun, ay, k = 1 + i % 28, 1 + i // 28, 10_000 + 1_337 * i
         yon = -1 if i % 3 == 1 else 1
-        rows.append([f"{gun:02d}.{ay:02d}.2026", f"FAST TL R{i + 1:03d} x", tr(k) if yon < 0 else "", tr(k) if yon > 0 else ""])
+        rows.append([f"{gun:02d}.{ay:02d}.2026", f"{ad} R{i + 1:03d} x", tr(k) if yon < 0 else "", tr(k) if yon > 0 else ""])
         ref.append((f"R{i + 1:03d}", f"2026-{ay:02d}-{gun:02d}", yon * k))
     return rows, ref
 
@@ -949,8 +949,8 @@ def _sayfanin_kendi_para_birimi(HG: list[str]) -> list[Fixture]:
     # kendi hücreleri dışında, sayfanın HİÇBİR yerinde (başlık satırı, başlıkla hareketler arası, hareketler arası/sonrası tarihsiz satır, ikinci
     # tablo, sütun adı) varsayılandan FARKLI bir para kodu/simgesi yoksa kabul edilir; varsa BEKLER (currency_unreadable), taban yokken de.
     # Koruma hiçbir zaman para birimi koymaz ve açık kaynağı ezmez. Hareket satırlarının AÇIKLAMA hücresindeki anma sayılmaz (ana dal paritesi).
-    def tut(ad: str, ac: str, fmt: str, rows: list[list[str]], r4: bool = True) -> None:
-        rf = ref if r4 else uzun_ref
+    def tut(ad: str, ac: str, fmt: str, rows: list[list[str]], r4: bool = True, rf: list[tuple[str, str, int]] | None = None) -> None:
+        rf = rf or (ref if r4 else uzun_ref)
         yaz(f"para_yanlis_pozitif_{ad}_{fmt}", f"varsayım koruması ({ac}): açık kaynak yok, sayfada başka para birimi anılıyor: satırlar bekler", fmt, rows,
             _bek([_s(r, t, k, "TRY", neden="currency_unreadable") for r, t, k in rf], "dosya_bekler", para_belirtilen=False))
 
@@ -958,10 +958,10 @@ def _sayfanin_kendi_para_birimi(HG: list[str]) -> list[Fixture]:
         yaz(f"para_kabul_kalir_{ad}_{fmt}", f"varsayım koruması dışında ({ac}): taban TRY (assumed)", fmt, rows,
             _bek([_s(r, t, k, "TRY") for r, t, k in ref], para_belirtilen=False))
 
-    def acik(ad: str, ac: str, fmt: str, rows: list[list[str]], r4: bool = True) -> None:
+    def acik(ad: str, ac: str, fmt: str, rows: list[list[str]], r4: bool = True, para: str = "USD") -> None:
         rf = ref if r4 else uzun_ref
-        yaz(f"para_sikı_beyan_{ad}_{fmt}".replace("ı", "i"), f"sıkı başlık beyanı ({ac}): USD, koruma ezmez", fmt, rows,
-            _bek([_s(r, t, k, "USD") for r, t, k in rf]))
+        yaz(f"para_siki_beyan_{ad}_{fmt}", f"sıkı başlık beyanı ({ac}): {para}, koruma ezmez", fmt, rows,
+            _bek([_s(r, t, k, para) for r, t, k in rf]))
 
     govde = [list(v) for v in tl_veri]
     uzun_veri, uzun_ref = _uzun_lira(70)
@@ -1019,6 +1019,46 @@ def _sayfanin_kendi_para_birimi(HG: list[str]) -> list[Fixture]:
                               ("doviz_cinsi_kodu", ["Döviz Cinsi Kodu: USD"]), ("para_birimi_kodu", ["Para Birimi Kodu: USD"]),
                               ("para_birimi_parantez", ["Para Birimi (USD)"])):
                 acik(f"{ad}_{n}", f"başlıkta '{satir[0]}'", fmt, [satir, HG, *vr], r4)
+    # ORAKEL KORUMASI (kalıcı): ana dalın para birimi tespiti (`ana_surum_para_birimi`) başka bir para birimi okuyorsa varsayım kabul edilmez.
+    # Yazıyla açılmış adlar (EURO, DOLAR, STERLIN, US DOLLAR, TÜRK LİRASI), tarihli not satırı, başka sayfadaki beyan; 4 ve 300 hareketli.
+    uzun3_veri, uzun3_ref = _uzun_lira(300)
+    for fmt in ("csv", "xlsx"):
+        for n, vr, rf3 in ((4, govde, None), (300, uzun3_veri, uzun3_ref)):
+            r4 = n == 4
+            for ad, satir, para in (("euro", ["Para Birimi: EURO"], "EUR"), ("dolar", ["Para Birimi: Dolar"], "USD"), ("sterlin", ["Para Birimi: STERLIN"], "GBP"),
+                                    ("avro_parantez", ["Para Birimi (AVRO)"], "EUR"), ("turk_lirasi", ["Para Birimi: TÜRK LİRASI"], "TRY")):
+                rows_ = [satir, HG, *vr]
+                yaz(f"para_siki_beyan_ad_{ad}_{n}_{fmt}", f"başlıkta '{satir[0]}': yazıyla açılmış ad sıkı beyandır, satırlar {para}", fmt, rows_,
+                    _bek([_s(r, t, k, para) for r, t, k in (rf3 or ref)]))
+            if fmt == "xlsx":
+                yaz(f"para_siki_beyan_ad_ayri_hucre_{n}_{fmt}", "başlıkta 'Para Birimi' | 'EURO' ayrı hücrelerde: EUR", fmt, [["Para Birimi", "EURO"], HG, *vr],
+                    _bek([_s(r, t, k, "EUR") for r, t, k in (rf3 or ref)]))
+            for ad, satir in (("us_dollar_hesap", ["US DOLLAR ACCOUNT"]), ("euro_hesabi", ["EURO HESABI"])):
+                tut(f"ad_baslik_{ad}_{n}", f"{n} hareketli, başlıkta '{satir[0]}'", fmt, [satir, HG, *vr], r4, rf3)
+                tut(f"ad_alt_{ad}_{n}", f"{n} hareketli, altta '{satir[0]}'", fmt, [HG, *vr, [], satir], r4, rf3)
+                tut(f"ad_ara_{ad}_{n}", f"{n} hareketli, 2. hareketten sonra '{satir[0]}'", fmt, [HG, *vr[:2], satir, *vr[2:]], r4, rf3)
+            tut(f"ad_alt_ayri_hucre_{n}", f"{n} hareketli, altta 'Para Birimi' | 'EURO' ayrı hücrelerde", fmt, [HG, *vr, [], ["Para Birimi", "EURO"]], r4, rf3)
+            tut(f"ad_alt_dolar_hucreli_{n}", f"{n} hareketli, altta 'Hesap Para Birimi:' | 'DOLAR' | 'Bakiye:' | '3.274,25'", fmt,
+                [HG, *vr, [], ["Hesap Para Birimi:", "DOLAR", "Bakiye:", "3.274,25"]], r4, rf3)
+            for ad, satir in (("tum_tutarlar", ["31.01.2026", "Bilgi: tüm tutarlar USD cinsindendir", "", ""]), ("kur", ["31.01.2026", "Bilgi: gösterge kur USD 35,12", "", ""])):
+                tut(f"tarihli_not_alt_{ad}_{n}", f"{n} hareketli, altta TARİHLİ not satırı '{satir[1]}'", fmt, [HG, *vr, satir], r4, rf3)
+                tut(f"tarihli_not_ara_{ad}_{n}", f"{n} hareketli, 2. hareketten sonra TARİHLİ not satırı '{satir[1]}'", fmt, [HG, *vr[:2], satir, *vr[2:]], r4, rf3)
+    # başka sayfadaki beyan (ana dal tüm çalışma kitabının metnini okurdu)
+    # başka sayfa fixture'larında açıklamalarda `TL` YOK: ana dal iki kodu birden görüp sessiz kalmasın (oracle okuyabilsin)
+    odeme3_veri, _ = _uzun_lira(300, "ODEME")
+    odeme4 = [list(v) for v in veri]
+    for ad, bilgi in (("para_birimi_usd", [["Para Birimi: USD"]]), ("tum_tutarlar_usd", [["Tüm tutarlar USD cinsindendir"]]), ("euro_hesabi", [["EURO HESABI"]]),
+                      ("us_dollar", [["US DOLLAR ACCOUNT"], ["Hesap özeti"]])):
+        for n, vr, rf3 in ((4, odeme4, None), (300, odeme3_veri, uzun3_ref)):
+            for yer in ("once", "sonra"):
+                if n == 300 and yer == "sonra":
+                    continue      # ana dalın 2000 karakterlik penceresi 300 satırın ardındaki sayfayı da görmezdi
+                sayfalar = [("Hareketler", [HG, *vr], False), ("Bilgi", bilgi, False)]
+                if yer == "once":
+                    sayfalar.reverse()
+                rf = rf3 or ref
+                f.append(_elle_xlsx(f"para_yanlis_pozitif_sayfa_{ad}_{yer}_{n}", "para", f"başka sayfada ({yer}) {bilgi[0][0]}: lira hareketleri bekler", sayfalar,
+                                    _bek([_s(r, t, k, "TRY", neden="currency_unreadable") for r, t, k in rf], "dosya_bekler", para_belirtilen=False)))
     return f
 
 

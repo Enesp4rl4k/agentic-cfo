@@ -2,44 +2,50 @@
 
 Only an explicit statement may SET a row's currency (`sayfalar._sayfa_para_birimi`). A HEADER line (above the table) states it when
 a currency label ("Para Birimi", "Hesap Para Birimi", "Döviz Cinsi", "Currency", also "... Kodu" / "... Code", the code optionally
-in parentheses) is followed directly by ONE code and the rest of that line holds no second currency code and no number; or when the
-whole line is "Tüm tutarlar USD cinsindendir" / "All amounts in USD". No line below the header states anything.
+in parentheses) is followed directly by ONE code or name and the rest of that line holds no second currency code or name and no
+number; or when the whole line is "Tüm tutarlar USD cinsindendir" / "All amounts in USD". No line below the header states anything.
 
 ASSUMPTION GUARD (`disaridaki_anmalar`): a row with no explicit source is given the confirmed base currency (marked assumed) only if
-no currency code or symbol other than that currency appears anywhere in the sheet OUTSIDE the movement rows' own cells: in a header
-line, a line between the header and the movements, a dateless line between or after the movements, a second table, a column name.
-Such a mention sets nothing and never overrides an explicit source; it only makes the row wait (`currency_unreadable`).
+no currency code, symbol or spelled-out name other than that currency appears anywhere in the sheet OUTSIDE the movement rows' own
+cells: in a header line, a line between the header and the movements, a dateless line between or after the movements, a second table,
+a column name. Such a mention sets nothing and never overrides an explicit source; it only makes the row wait (`currency_unreadable`).
+A second, independent guard (the oracle, `ana_surum_para_birimi`) sits in `hold.resolve_currency`.
+
+Names and codes are matched on Turkish-folded text (`app.core.turkish.fold`): "TÜRK LİRASI", "Türk Lirası" and "turk lirasi" are one.
 """
 from __future__ import annotations
 
 import re
 from typing import Any
 
-_KOD = r"([A-Za-z₺$€£]{1,12})"
-_KODLAR = {"TL": "TRY", "TRL": "TRY", "YTL": "TRY", "TRY": "TRY", "₺": "TRY", "USD": "USD", "$": "USD", "EUR": "EUR", "€": "EUR",
-           "GBP": "GBP", "£": "GBP", "CHF": "CHF", "JPY": "JPY", "¥": "JPY", "RUB": "RUB", "CNY": "CNY", "SAR": "SAR", "AED": "AED",
-           "PLN": "PLN", "RON": "RON"}
+from app.core.turkish import fold
+
+# Folded names and codes -> ISO code. Names spelled out ("us dollar", "euro", "avro", "sterlin", "turk lirasi") are currencies too.
+_KODLAR = {"tl": "TRY", "trl": "TRY", "ytl": "TRY", "try": "TRY", "₺": "TRY", "turk lirasi": "TRY",
+           "usd": "USD", "$": "USD", "dolar": "USD", "dollar": "USD", "us dollar": "USD", "us dolar": "USD", "amerikan dolari": "USD",
+           "eur": "EUR", "€": "EUR", "euro": "EUR", "avro": "EUR",
+           "gbp": "GBP", "£": "GBP", "sterlin": "GBP", "chf": "CHF", "jpy": "JPY", "¥": "JPY", "rub": "RUB", "cny": "CNY",
+           "sar": "SAR", "aed": "AED", "pln": "PLN", "ron": "RON"}
+_AD = "|".join(sorted((re.escape(k).replace(r"\ ", r"\s+") for k in _KODLAR if not k.isascii() or len(k) > 1 or k.isalpha()), key=len, reverse=True))
+_TOKEN = rf"({_AD}|[a-z]{{1,12}})"
+_ANMA = re.compile(rf"(?<![a-z0-9])(?:{_AD})(?![a-z0-9])|[₺$€£¥]")
 _CUMLELER = (
-    re.compile(rf"\s*t[üu]m\s+tutarlar\s+{_KOD}\s+cinsindendir\.?\s*", re.IGNORECASE),
-    re.compile(rf"\s*all\s+amounts\s+(?:are\s+)?in\s+{_KOD}\.?\s*", re.IGNORECASE),
+    re.compile(rf"\s*tum\s+tutarlar\s+{_TOKEN}\s+cinsindendir\.?\s*"),
+    re.compile(rf"\s*all\s+amounts\s+(?:are\s+)?in\s+{_TOKEN}\.?\s*"),
 )
 _ETIKET = re.compile(
-    r"(?:hesap\s+para\s+birimi|account\s+currency|para\s+birimi|para\s+cinsi|d[oö]viz\s+cinsi|d[oö]viz\s+kodu|d[oö]viz\s+t[üu]r[üu]|currency)"
-    rf"(?:\s+(?:kodu|code))?\s*[:=\-]?\s*\(?\s*{_KOD}\s*\)?",
-    re.IGNORECASE,
+    r"(?:hesap\s+para\s+birimi|account\s+currency|para\s+birimi|para\s+cinsi|doviz\s+cinsi|doviz\s+kodu|doviz\s+turu|currency)"
+    rf"(?:\s+(?:kodu|code))?\s*[:=\-]?\s*\(?\s*{_TOKEN}(?![a-z0-9])\s*\)?",
 )
-# Whole-word codes (and symbols) that mention a currency. The extra codes are matched in capitals only ("Cad." is a street).
-_ANMA = re.compile(r"(?<![^\W\d_])(?:tl|try|trl|ytl|usd|eur|gbp)(?![^\W\d_])|(?<![A-Za-z])(?:CHF|JPY|RUB|CNY|SAR|AED|PLN|RON)(?![A-Za-z])|[₺$€£¥]",
-                   re.IGNORECASE)
-_BUYUK = {"CHF", "JPY", "RUB", "CNY", "SAR", "AED", "PLN", "RON"}
 
 
 def _kod(ham: str) -> str | None:
-    return _KODLAR.get(ham.strip().upper())
+    return _KODLAR.get(re.sub(r"\s+", " ", ham.strip()))
 
 
 def baslik_beyani(satir: str) -> str | None:
     """The currency a header line STATES (strict), as an ISO code; None when it states none (a mere mention is the guard's business)."""
+    satir = fold(satir)
     for kalip in _CUMLELER:
         if (m := kalip.fullmatch(satir)) and (kod := _kod(m.group(1))):
             return kod
@@ -52,14 +58,8 @@ def baslik_beyani(satir: str) -> str | None:
 
 
 def anmalar(metin: str) -> set[str]:
-    """Every currency a text mentions (ISO codes; whole words and symbols)."""
-    out = set()
-    for j in _ANMA.findall(metin):
-        if j.upper() in _BUYUK and j != j.upper():
-            continue
-        if kod := _kod(j):
-            out.add(kod)
-    return out
+    """Every currency a text mentions (ISO codes, symbols, spelled-out names; whole words)."""
+    return {kod for j in _ANMA.findall(fold(metin)) if (kod := _kod(j))}
 
 
 def disaridaki_anmalar(basliklar: list[str], ust_satirlar: tuple[str, ...], hareketsiz_satirlar: list[list[Any]]) -> set[str]:

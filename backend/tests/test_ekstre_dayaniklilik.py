@@ -436,7 +436,9 @@ async def test_rastlantisal_anma_ya_da_celisen_acik_kaynak_taban_yokken_de_bekle
     beklenen = {e["ref"] for e in FIXTURELER[kimlik]["beklenen"]["satirlar"]}
     hareketler = [r for r in sonuc["bekleyen"] if satir_ref(r) in beklenen and r.get("transaction_date")]
     assert not sonuc["kabul"] and len(hareketler) == len(beklenen)
-    assert all("currency_unreadable" in r["hold_reasons"] and not r.get("currency") for r in hareketler)
+    # (başka sayfadaki beyanı yalnız ana dalın oracle'ı görür ve yalnız varsayım yolunda: taban yokken satır zaten `currency_unknown` ile bekler)
+    neden = ("currency_unreadable", "currency_unknown") if "_sayfa_" in kimlik else ("currency_unreadable",)
+    assert all(any(n in r["hold_reasons"] for n in neden) and not r.get("currency") for r in hareketler)
 
 
 @pytest.mark.parametrize("kimlik", _BEKLEYEN_PARA)
