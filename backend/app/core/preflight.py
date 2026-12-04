@@ -35,6 +35,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from app.core.preflight_budget import budget_findings
+
 if TYPE_CHECKING:
     from app.config import Settings
 
@@ -435,13 +437,10 @@ def check_settings(settings: Settings, environ: Mapping[str, str] | None = None,
         *_timezone_findings(settings, env),
         *_retention_findings(settings, env),
         *_reasoning_findings(settings, env),
+        *budget_findings(settings, env),
     ]
     if settings.use_sqlite and app_env(env) in _PRODUCTION_ENVS:
         findings.append(_fatal("sqlite_in_production", f"APP_ENV={app_env(env)} with USE_SQLITE=true: a development database must not hold company data."))
-    if (env.get("DISABLE_REDIS") or "").strip().lower() == "true" and app_env(env) in _PRODUCTION_ENVS:
-        findings.append(_fatal("redis_disabled_in_production", (
-            f"APP_ENV={app_env(env)} with DISABLE_REDIS=true: the LLM token budget and the rate limiter would count in each "
-            "worker's memory, so two workers double every limit. Unset it and point REDIS_URL at the broker.")))
     return findings
 
 

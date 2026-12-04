@@ -100,13 +100,14 @@ async def golden_durumu(db: AsyncSession) -> GoldenDurumu:
         return GoldenDurumu(False, "no_golden")
     done = (
         await db.execute(
-            select(AnalysisJob.filename).where(
+            select(AnalysisJob.filename, AnalysisJob.result_metadata).where(
                 AnalysisJob.org_id == str(golden.id),
                 AnalysisJob.status == JobStatus.COMPLETED,
                 AnalysisJob.filename.in_((DEMO_FILENAME, *NAKIT_DOSYALARI)),
             )
         )
-    ).scalars().all()
+    ).all()
+    done = [ad for ad, meta in done if not (meta or {}).get(YENILEME_ISARETI)]   # takas edilmemiş yeni nesil sayılmaz
     if DEMO_FILENAME not in done:
         return GoldenDurumu(False, "no_golden_job", len(set(done) & set(NAKIT_DOSYALARI)))
     return GoldenDurumu(True, "ok", len(set(done) & set(NAKIT_DOSYALARI)))

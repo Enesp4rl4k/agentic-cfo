@@ -275,11 +275,16 @@ async def proven_balances(db: AsyncSession, org_id: str, currency: str | None = 
 
         currency = (await effective_base_of(db, org_id)).run_currency
     base = normalise(currency) or DEFAULT_BASE
+    from app.services.demo_nakit import YENILEME_ISARETI
+
     jobs = (await db.execute(
         select(AnalysisJob.id, AnalysisJob.filename, AnalysisJob.result_metadata).where(
             AnalysisJob.org_id == org_id, AnalysisJob.status == JobStatus.COMPLETED,
         )
     )).all()
+    # A demo refresh's new-generation statements stay hidden until the swap (they carry the marker): a dead
+    # refresh must not make the golden org look fresh through jobs nobody has published.
+    jobs = [j for j in jobs if not (j[2] or {}).get(YENILEME_ISARETI)]
     proven, excluded = _records([tuple(j) for j in jobs])
     for r in proven:
         r["currency"] = normalise(r["currency"]) or None

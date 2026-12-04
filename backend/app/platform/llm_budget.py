@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any
 
@@ -148,7 +149,17 @@ class RedisStore:
 
 
 _MEMORY = MemoryStore()
-_GUEST: dict[str, bool] = {}  # org id -> is_demo_guest (set once by the server, never changes)
+# org id -> is_demo_guest (set once by the server, never changes). Bounded, least recently used out: every demo guest is a
+# new org id, so an unbounded dict would grow for the life of the process. An evicted org is simply looked up again.
+_GUEST: OrderedDict[str, bool] = OrderedDict()
+_GUEST_MAX = 10_000
+
+
+def _remember_guest(org: str, guest: bool) -> None:
+    _GUEST[org] = guest
+    _GUEST.move_to_end(org)
+    while len(_GUEST) > _GUEST_MAX:
+        _GUEST.popitem(last=False)
 
 
 def reset_for_tests() -> None:
@@ -184,6 +195,7 @@ async def _is_guest(org: str) -> bool:
     if org == UNATTRIBUTED:
         return True
     if org in _GUEST:
+        _GUEST.move_to_end(org)
         return _GUEST[org]
     try:
         from app.database import session_factory
@@ -193,8 +205,9 @@ async def _is_guest(org: str) -> bool:
             row = await db.get(Organization, org)
         if row is None:
             return True
-        _GUEST[org] = bool(row.is_demo_guest)
-        return _GUEST[org]
+        guest = bool(row.is_demo_guest)
+        _remember_guest(org, guest)
+        return guest
     except Exception as exc:  # whatever the lookup raises, the lower (guest) limits apply: never a 500 from here
         logger.warning("LLM budget: guest lookup failed (%s), the guest limits apply", type(exc).__name__)
         return True

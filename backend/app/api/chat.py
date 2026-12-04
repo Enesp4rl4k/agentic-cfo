@@ -728,6 +728,7 @@ async def chat_with_agent(
 
         # Collect streamed chunks to persist after completion
         collected_answer: list[str] = []
+        budget_notes: list[str] = []
 
         async def _generate():
             async for chunk in with_budget_notice(stream_chat_with_cfo(
@@ -736,20 +737,23 @@ async def chat_with_agent(
                 transactions=[],
                 conversation_history=conversation_history,
                 system_prompt_override=system_prompt_with_evidence,
-            )):
-                collected_answer.append(chunk)
+            ), budget_notes):
+                if not (budget_notes and chunk is budget_notes[-1]):   # the "AI step skipped" note is shown, never stored
+                    collected_answer.append(chunk)
                 yield f"data: {chunk}\n\n"
 
-            # Persist exchange after streaming completes
+            # Persist exchange after streaming completes. A refused call that produced no answer stores no turn: the
+            # skip note is not model output, and later turns must not read it as the assistant's answer.
             full_answer = "".join(collected_answer)
             try:
-                await conv_svc.append_turn(
-                    user_id=user_id,
-                    session_id=session_id,
-                    user_message=body.question,
-                    assistant_message=full_answer,
-                    metadata={"agent_filter": body.agent_filter},
-                )
+                if full_answer or not budget_notes:
+                    await conv_svc.append_turn(
+                        user_id=user_id,
+                        session_id=session_id,
+                        user_message=body.question,
+                        assistant_message=full_answer,
+                        metadata={"agent_filter": body.agent_filter},
+                    )
             except Exception:
                 pass  # Never fail a response due to memory persistence
 

@@ -20,10 +20,16 @@ async def precheck(org_id: str | None, *prompt_parts: Any) -> None:
     await ensure_llm_budget(org_id, llm_budget.estimate_tokens(*prompt_parts), STREAM_MAX_TOKENS)
 
 
-async def with_budget_notice(chunks: AsyncIterator[str]) -> AsyncIterator[str]:
-    """Pass the chunks through; a budget refusal after the headers went out becomes a final one-line Turkish chunk."""
+async def with_budget_notice(chunks: AsyncIterator[str], notices: list[str] | None = None) -> AsyncIterator[str]:
+    """Pass the chunks through; a budget refusal after the headers went out becomes a final one-line Turkish chunk.
+
+    The note is for the reader, not model output: a caller that persists the answer passes `notices` and gets the note
+    appended there, so it can keep the note out of what it stores (later turns must not read it as the assistant's answer)."""
     try:
         async for chunk in chunks:
             yield chunk
     except LLMBudgetExceeded as exc:
-        yield llm_budget.skip_note_tr(exc.reason)
+        note = llm_budget.skip_note_tr(exc.reason)
+        if notices is not None:
+            notices.append(note)
+        yield note

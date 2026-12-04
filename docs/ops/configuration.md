@@ -195,7 +195,7 @@ starts without them, the pilot should not.
 | `LLM_BUDGET_ORG_MONTHLY_TOKENS` | 3000000 | optional | - | the same, per business month, per company |
 | `LLM_BUDGET_GUEST_DAILY_TOKENS` | 60000 | optional | - | the daily cap of a demo guest workspace (`Organization.is_demo_guest`); calls with no company known share one bucket on the guest caps |
 | `LLM_BUDGET_GUEST_MONTHLY_TOKENS` | 300000 | optional | - | the monthly cap of a demo guest workspace |
-| `LLM_BUDGET_GUEST_POOL_DAILY_TOKENS` | 1000000 | optional | - | the combined daily ceiling of ALL demo guest workspaces and of calls with no company known; well under the global ceiling, so guests can never switch the AI off for real companies (past it only guests lose the AI step: 'demo kullanımının bugünkü yapay zekâ kapasitesi doldu') |
+| `LLM_BUDGET_GUEST_POOL_DAILY_TOKENS` | 1000000 | optional | - | the combined daily ceiling of ALL demo guest workspaces and of calls with no company known; must stay BELOW the global ceiling (at or above it the preflight refuses to start: **FATAL `llm_budget_guest_pool_not_below_global`**), so guests can never switch the AI off for real companies (past it only guests lose the AI step: 'demo kullanımının bugünkü yapay zekâ kapasitesi doldu') |
 | `LLM_BUDGET_GLOBAL_DAILY_TOKENS` | 5000000 | optional | - | kill-switch: tokens all companies together may use per business day; past it every AI step is skipped until the next business day |
 | `PLATFORM_OPERATOR_EMAILS` | (empty) | recommended | WARN if empty | who can mint pilot invites and break-glass an IP allow-list |
 | `SUPPORT_CONTACT` | (empty) | recommended | WARN if empty | named in the lock-out message and on the invite-only sign-up page ("ask here for an invitation") |
@@ -275,7 +275,7 @@ starts without them, the pilot should not.
 | `NEXTAUTH_SECRET` | (unset) | frontend session secret; the backend only refuses a template value when a shared `.env` carries it |
 | `USE_SQLITE` | `true` | also read directly by `app/core/redis_client.py` to switch Redis off for development |
 | `REDIS_URL` | `redis://localhost:6379/0` | also read directly by `app/services/agent_bus.py` |
-| `DISABLE_REDIS` | (unset) | `true` runs with no broker (development, tests). Under `APP_ENV` production/staging it is **FATAL `redis_disabled_in_production`**: the LLM token budget and the rate limiter would count per worker process, so two workers double every limit |
+| `DISABLE_REDIS` | (unset) | `true` (any case, blanks ignored: the client and the preflight read it one way) runs with no broker (development, tests). Under `APP_ENV` production/staging it is **FATAL `redis_disabled_in_production`**: the LLM token budget and the rate limiter would count per worker process, so two workers double every limit |
 | `AGENT_BUS_REDIS` | (unset) | agent bus backend switch (`app/services/agent_bus.py`) |
 | `LANGGRAPH_CHECKPOINT` | follows `USE_SQLITE` | `memory`, `sqlite` or `postgres` checkpoint store. In production (not SQLite, or `APP_ENV` production/staging) a `postgres`/`sqlite` store that cannot be built stops the process; there is no fallback to memory. `/api/v1/ready` reports `checkpointer` |
 | `OTEL_ENABLED`, `OTEL_ENDPOINT`, `OTEL_EXPORTER`, `JAEGER_HOST`, `JAEGER_PORT` | off | OpenTelemetry tracing (`app/services/telemetry.py`) |
