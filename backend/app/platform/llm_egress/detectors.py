@@ -171,10 +171,14 @@ _VD_LABEL = re.compile(r"(?<![\w])(?:v\.\s?d\.?|vd)\s*[:=]\s*$", re.IGNORECASE)
 _OFFICE_STOP = (r"(?!(?:iade|tahsil|tahakkuk|öden|oden|yatan|yatır|yatir|borç|borc|alacak|tutar|toplam|bakiye|kdv|stopaj|matrah|"
                 r"beyan|vergi|no\b|vkn)\w*)")
 _OFFICE_WORD = _OFFICE_STOP + r"[^\W\d_][\w'’]*"
+# The label's reach stays on ITS OWN LINE (`[ \t]`, never `\s`: the next line's field label is not part of the office name) and
+# ends at a second label on the line: a word glued to its colon ("Kasa:") is a new field, so the closing `:` must stand apart
+# from the name ("Kadıköy : V"); `/`, `-`, `–` may be glued. Residual risk: "Vergi Dairesi: Kadıköy: V" (glued colon) is not found.
+_OFFICE_END = r"(?:[ \t]*[/\-–]|[ \t]+:)[ \t]*$"
 _TAX_OFFICE_LABEL = re.compile(
     r"(?<![\w])(?:vergi\s*dairesi|vergi\s*d\.|v\.\s?d\.?|vd)(?![\w])"
-    r"\s*(?:[/,]\s*(?:vergi\s*)?(?:no|nr|numaras[ıi]|numara|vkn)\b\.?)?\s*[:/]\s*"
-    + _OFFICE_WORD + r"(?:\s+" + _OFFICE_WORD + r"){0,2}\s*[/:\-–]\s*$",
+    r"[ \t]*(?:[/,][ \t]*(?:vergi[ \t]*)?(?:no|nr|numaras[ıi]|numara|vkn)\b\.?)?[ \t]*[:/][ \t]*"
+    + _OFFICE_WORD + r"(?:[ \t]+" + _OFFICE_WORD + r"){0,2}" + _OFFICE_END,
     re.IGNORECASE,
 )
 
