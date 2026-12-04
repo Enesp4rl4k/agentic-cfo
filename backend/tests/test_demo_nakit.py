@@ -14,13 +14,14 @@ from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+import pytest
 import pytest_asyncio
 from sqlalchemy import func, select
 
 import app.database as database
 from app.config import get_settings
 from app.core import clock
-from app.models.analysis_job import AnalysisJob
+from app.models.analysis_job import AnalysisJob, JobStatus
 from app.models.held_transaction import HeldTransaction
 from app.services.cash_radar import compute_cash_radar
 from app.services.demo_nakit import (
@@ -657,6 +658,72 @@ async def test_a_clone_during_a_refresh_sees_one_consistent_generation(ortam, mo
     async with ortam._maker() as db:
         assert not any((j.result_metadata or {}).get(nakit.YENILEME_ISARETI) for j in (await db.execute(
             select(AnalysisJob).where(AnalysisJob.filename.in_(NAKIT_DOSYALARI)))).scalars())
+
+
+async def test_a_clone_between_the_new_job_completing_and_the_swap_sees_only_the_old_generation(ortam, monkeypatch):
+    """Pencere: yeni TL işi COMPLETED olmuş, takas daha yok. Konuk bu anda açılırsa iki ekstre de ESKİ nesilden gelir
+    (işaret iş oluşturulurken yazılır; tamamlandıktan sonra yazılsaydı konuk yeni TL + eski USD alırdı)."""
+    from datetime import timedelta
+
+    import app.services.demo_nakit as nakit
+
+    await _seed_golden(ortam._maker)
+    org_id = await _golden_org_id(ortam)
+    await _prefill_gibi(ortam, org_id)
+    eski_radar = await _radar_bugun(ortam, org_id)
+    gercek, goruldu = nakit.demo_onayi, {}
+
+    async def onay_sonrasi_konuk_ac(db, job_id):
+        if not goruldu:                         # analiz bitti (TL iş COMPLETED), `_yukle` henüz dönmedi
+            async with ortam._maker() as s:
+                goruldu["durum"] = (await s.get(AnalysisJob, job_id)).status
+            g = await _guest(ortam)
+            goruldu["radar"] = await _radar_konuk(ortam, g)
+        return await gercek(db, job_id)
+
+    monkeypatch.setattr(nakit, "demo_onayi", onay_sonrasi_konuk_ac)
+    bugun = date(2026, 12, 1) + timedelta(days=get_settings().radar_balance_stale_after_days + 3)
+    with clock.pinned(_gun(bugun)):
+        async with ortam._maker() as db:
+            assert await nakit.golden_yenile_gerekirse(db, bugun) == "yenilendi"
+    assert goruldu["durum"] == JobStatus.COMPLETED
+    assert goruldu["radar"]["starting_cash_as_of"] == eski_radar.starting_cash_as_of == "2026-12-01"
+    assert goruldu["radar"]["starting_cash_cents"] == eski_radar.starting_cash_cents
+    assert [(b["currency"], b["balance_cents"]) for b in goruldu["radar"]["other_currency_balances"]] == FIGUR_USD
+
+
+async def test_a_swap_lock_timeout_reattaches_the_old_held_rows_and_keeps_the_old_golden(ortam, monkeypatch):
+    from contextlib import asynccontextmanager
+    from datetime import timedelta
+
+    import app.core.distributed_lock as dl
+    import app.services.demo_nakit as nakit
+    from app.models.held_transaction import HeldTransaction
+
+    await _seed_golden(ortam._maker)
+    org_id = await _golden_org_id(ortam)
+    await _prefill_gibi(ortam, org_id)
+    async with ortam._maker() as db:
+        once = (await db.execute(select(HeldTransaction.id).where(HeldTransaction.org_id == org_id))).scalars().all()
+    gercek = dl.distributed_lock
+
+    @asynccontextmanager
+    async def kilit(ad, **k):
+        if ad == nakit.TAKAS_KILIDI:
+            raise dl.LockAcquisitionError(ad)
+        async with gercek(ad, **k):
+            yield
+
+    monkeypatch.setattr(dl, "distributed_lock", kilit)
+    bugun = date(2026, 12, 1) + timedelta(days=get_settings().radar_balance_stale_after_days + 3)
+    with clock.pinned(_gun(bugun)):
+        async with ortam._maker() as db:
+            with pytest.raises(dl.LockAcquisitionError):
+                await nakit.ekstreleri_yukle(db, org_id, bitis=bugun - timedelta(days=1))
+    async with ortam._maker() as db:
+        sonra = (await db.execute(select(HeldTransaction.id).where(HeldTransaction.org_id == org_id))).scalars().all()
+    assert sorted(sonra) == sorted(once) and once                 # eski satırlar org'a bağlı kaldı
+    assert (await _radar_bugun(ortam, org_id)).starting_cash_as_of == "2026-12-01"
 
 
 async def _radar_konuk(c, g: dict) -> dict:

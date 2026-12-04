@@ -192,6 +192,7 @@ async def ekstreleri_yukle(
         await _eski_sorulari_ayir(db, eski, org_id=None)
     yeniler: list[str] = []
     ozet: dict[str, Any] = {}
+    takas_tamam = False
     try:
         for ad in NAKIT_DOSYALARI:
             if not bayat and await _tamam_mi(db, org_id, ad):
@@ -205,23 +206,27 @@ async def ekstreleri_yukle(
                     raise NakitYuklemeHatasi(f"Örnek ekstre bulunamadı: {yol} (demo/ klasörü imaja bağlı mı?)")
                 veri = yol.read_bytes()
             ozet[ad] = await _yukle(db, org_id, ad, veri, yeniler, bekliyor=bool(eski))
+        if eski:
+            from app.core.distributed_lock import distributed_lock
+
+            # Kilit zaman aşımı da bu bloğun içindedir: kilit alınamazsa eski satırlar org'dan ayrık kalmaz.
+            async with distributed_lock(TAKAS_KILIDI, ttl_seconds=120, timeout_seconds=30):   # klon okuması takasın ortasına düşmez
+                for jid in yeniler:
+                    yj = await db.get(AnalysisJob, jid)
+                    if yj is not None:
+                        yj.result_metadata = {k: v for k, v in (yj.result_metadata or {}).items() if k != YENILEME_ISARETI}
+                await db.flush()
+                await _isleri_sil(db, org_id, eski)       # tek commit: işaret kalkışı + eskilerin silinişi birlikte
+                takas_tamam = True
     except Exception:
-        if eski:  # yenileme yarıda kaldı: yarım yenileri geri al, eski golden aynen kalsın
+        if eski and not takas_tamam:  # yenileme yarıda kaldı: yarım yenileri geri al, eski golden aynen kalsın
             await db.rollback()
             await _isleri_sil(db, org_id, yeniler)
             await _eski_sorulari_ayir(db, eski, org_id=org_id)
         raise
     if eski:
-        from app.core.distributed_lock import distributed_lock
         from app.services.ledger import append_job
 
-        async with distributed_lock(TAKAS_KILIDI, ttl_seconds=120, timeout_seconds=30):   # klon okuması takasın ortasına düşmez
-            for jid in yeniler:
-                yj = await db.get(AnalysisJob, jid)
-                if yj is not None:
-                    yj.result_metadata = {k: v for k, v in (yj.result_metadata or {}).items() if k != YENILEME_ISARETI}
-            await db.flush()
-            await _isleri_sil(db, org_id, eski)           # tek commit: işaret kalkışı + eskilerin silinişi birlikte
         for jid in yeniler:  # eskiyle çakışıp elenen satırlar eskisi silinince deftere girsin (idempotent)
             await append_job(db, jid)
         await db.commit()
@@ -253,15 +258,23 @@ async def _yukle(
         raise NakitYuklemeHatasi(f"{ad} yükleme kapısından geçmedi: {dosya.get('durum')} — {dosya.get('mesaj')}")
     job_id = str(sonuc["job_id"])
     yeniler.append(job_id)
+    if bekliyor:
+        # İşaret iş PENDING iken yazılır: klon yalnızca COMPLETED işleri alır, yani iş tamamlandığı anda zaten gizlidir
+        # (işaret tamamlanmadan SONRA yazılsaydı, arada açılan konuk bir ekstreyi yeni, ötekini eski nesilden alırdı).
+        yeni_is = await db.get(AnalysisJob, job_id)
+        if yeni_is is None:
+            raise NakitYuklemeHatasi(f"{ad} işi yükleme sonrası bulunamadı")
+        yeni_is.result_metadata = {**(yeni_is.result_metadata or {}), YENILEME_ISARETI: True}
+        await db.commit()
     await run_cfo_analysis({}, job_id, None)
+    db.expire_all()   # analiz kendi oturumunda yazdı; `demo_onayi` bayat (işaret yazarken yüklenen) nesneyi okumasın
     await demo_onayi(db, job_id)
     db.expire_all()
     job = await db.get(AnalysisJob, job_id)
     if job is None or job.status != JobStatus.COMPLETED:
         raise NakitYuklemeHatasi(f"{ad} analizi tamamlanmadı (durum: {getattr(job, 'status', None)})")
-    if bekliyor:  # yenileme sürüyor: bu iş takas bitene dek konuk klonlarına görünmez (iki ekstre aynı nesilden olsun)
-        job.result_metadata = {**(job.result_metadata or {}), YENILEME_ISARETI: True}
-        await db.commit()
+    if bekliyor and not (job.result_metadata or {}).get(YENILEME_ISARETI):   # analiz işareti silmiş olamaz: sessizce geçme
+        raise NakitYuklemeHatasi(f"{ad} işinin yenileme işareti analiz sırasında kayboldu")
     logger.info("Örnek ekstre yüklendi: %s job=%s", ad, job_id)
     return job_id
 
