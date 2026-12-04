@@ -148,9 +148,9 @@ _AMOUNT_STEMS = ("ucret", "odeme", "borc", "bakiye", "tutar", "toplam", "fatura"
 def has_strong_amount_word(words: list[str]) -> bool:
     """A key word (in key order) that names an amount, in any suffixed form (`faturasi`, `ucreti`, `limiti`, `bakiyesi`).
 
-    `credit` / `debit` name an amount (`vkn_credit`, `tel_debit`) unless a card follows right after (`credit_card`, `debitCard`)."""
+    `credit` / `debit` / `kredi` name an amount (`vkn_credit`, `tel_debit`, `vkn_kredi`) unless a card follows right after (`credit_card`, `debitCard`)."""
     for i, w in enumerate(words):
-        if w in ("credit", "debit"):
+        if w in ("credit", "debit", "kredi"):
             if words[i + 1:i + 2] not in (["card"], ["kart"], ["karti"]):
                 return True
         elif w in STRONG_AMOUNT_KEY_WORDS or w.startswith(_AMOUNT_STEMS):
@@ -232,7 +232,7 @@ def _own_line_before(text: str, pos: int, *, lined_up: bool = False) -> str:
                     return before
             elif delimiter not in row:  # a lone value under a header-like line reads the label above, as on master
                 return before
-            elif delimiter == "," and not _VALUE_CELL.fullmatch(row.split(",")[0]):
+            if delimiter == "," and not _VALUE_CELL.fullmatch(row.split(",")[0]):
                 return before  # a comma line is no table header when the row below does not start with a value cell ("7291045386 Tutar: ...")
             return before.rsplit("\n", 1)[-1]
     return before

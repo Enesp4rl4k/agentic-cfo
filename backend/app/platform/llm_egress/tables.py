@@ -153,14 +153,17 @@ def _table_rows(text: str):
     a row of letters only (the next table's header, even one with no identity in it) and a new header row, which opens the next
     table. A markdown separator row and a "Toplam, ..." line are skipped. A value is never read from a row that does not line up."""
     table: _Table | None = None
+    seen_row = False
     offset = 0
     for line in text.split("\n"):
         base, offset = offset, offset + len(line) + 1
         if (header := _header_row(line)) is not None:
-            table = header
+            table, seen_row = header, False
             continue
         if table is None:
             continue
+        if not line.strip() and not seen_row:
+            continue  # blank lines between the header and its first row: `_own_line_before` reads the header across them too
         if not line.strip() or table.delimiter not in line:
             table = None
             continue
@@ -176,6 +179,7 @@ def _table_rows(text: str):
             continue
         if any(_TOTAL_WORDS.search(_fold_cell(p)) or _words(p) >= 4 for p in parts if p):
             continue  # a sum line or a sentence, not a record
+        seen_row = True
         yield base, line, cells, table
 
 

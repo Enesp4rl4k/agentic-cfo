@@ -23,7 +23,7 @@ TAX_JOINED = (
 @pytest.mark.parametrize("shape", TAX_JOINED)
 @pytest.mark.parametrize("amount", (A, B + " TL"))  # an 11-digit TCKN-valid amount is left alone on master only with its currency
 def test_a_label_joined_to_a_tax_office_word_takes_masters_path(shape: str, amount: str) -> None:
-    if amount != A and "TCKN" in shape.upper():
+    if amount != A and "TCKN" in shape.upper() and shape != "Vergi Dairesi veya TCKN / {n}":
         pytest.skip("a TCKN label directly before a TCKN-valid number masks it on master too")
     _same(shape.format(n=amount))
     _same("Ödeme kaydı; " + shape.format(n=amount) + " ile eşleşti.")

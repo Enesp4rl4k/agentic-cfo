@@ -78,7 +78,6 @@ NOT_MASKED_BY_DESIGN = {
     "column headed only Vergi": ("Firma,Vergi,Tutar\nACME,7291045386,1500", False),
     "headerless table row": ("ACME,7291045386,1500", False),
     "grouped phone in a comma CSV before a number": ("Ad,Telefon,Tutar\nAli,0532 123 45 67,1500", False),
-    "blank line after the header": ("Firma,Vergi No,Tutar\n\nACME,7291045386,1500", False),
     "parenthesised header": ("Firma,Vergi No (VKN),Tutar\nACME,7291045386,1500", False),
 }
 
