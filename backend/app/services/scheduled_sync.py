@@ -40,6 +40,7 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
+from app.core.clock import business_today
 from app.services.ingest.feed import FeedFailed, pull_coverage
 
 logger = logging.getLogger(__name__)
@@ -984,7 +985,7 @@ def feed_row_for_csv(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _today_str() -> str:
-    return datetime.now(UTC).strftime("%Y%m%d")
+    return business_today().strftime("%Y%m%d")
 
 
 def _canonical_fingerprint(rows: list[Any]) -> str:

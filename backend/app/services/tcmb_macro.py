@@ -35,6 +35,8 @@ from typing import Any
 
 import httpx
 
+from app.core.clock import business_now
+
 logger = logging.getLogger(__name__)
 
 # ── Statik fallback değerleri (2024 Ocak ortalamalar) ────────────────────────
@@ -150,8 +152,8 @@ class TCMBMacroService:
         if not self._api_key:
             return None
 
-        today    = datetime.now().strftime("%d-%m-%Y")
-        week_ago = (datetime.now() - timedelta(days=14)).strftime("%d-%m-%Y")
+        today    = business_now().strftime("%d-%m-%Y")
+        week_ago = (business_now() - timedelta(days=14)).strftime("%d-%m-%Y")
 
         params = {
             "series":    series_code,
@@ -255,7 +257,7 @@ class TCMBMacroService:
             ppi_pct          = float(mapping.get("ppi_pct")          or fallback["ppi_pct"]),
             repo_rate_pct    = float(mapping.get("policy_rate_pct")  or fallback["repo_rate_pct"]),
             data_source      = "tcmb_api",
-            as_of            = datetime.now().strftime("%Y-%m-%d"),
+            as_of            = business_now().strftime("%Y-%m-%d"),
         )
 
     async def get_exchange_rate_trend(self, currency: str = "USD", days: int = 30) -> list[dict]:
@@ -268,15 +270,15 @@ class TCMBMacroService:
             base = float(_STATIC_FALLBACK["usd_try"] if currency == "USD" else _STATIC_FALLBACK["eur_try"])
             return [
                 {
-                    "date": (datetime.now() - timedelta(days=days - i)).strftime("%Y-%m-%d"),
+                    "date": (business_now() - timedelta(days=days - i)).strftime("%Y-%m-%d"),
                     "rate": round(base * (1 + (i - days // 2) * 0.001), 4),
                 }
                 for i in range(0, days, 3)
             ]
 
         series_code = "TP.DK.USD.A" if currency == "USD" else "TP.DK.EUR.A"
-        start = (datetime.now() - timedelta(days=days)).strftime("%d-%m-%Y")
-        end   = datetime.now().strftime("%d-%m-%Y")
+        start = (business_now() - timedelta(days=days)).strftime("%d-%m-%Y")
+        end   = business_now().strftime("%d-%m-%Y")
 
         params = {
             "series":    series_code,

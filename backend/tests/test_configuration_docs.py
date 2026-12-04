@@ -27,6 +27,7 @@ PROCESS_ENV = {
     "LANGSMITH_API_KEY", "LANGSMITH_ENDPOINT",
     "LANGSMITH_PROJECT", "LANGCHAIN_TRACING_V2", "LANGCHAIN_API_KEY", "LANGCHAIN_ENDPOINT",
     "LANGCHAIN_PROJECT", "CSUITE_URL", "CSUITE_API_KEY",
+    "BUSINESS_TIMEZONE",  # app/core/clock.py business_tz() (the customer's calendar; default Europe/Istanbul)
     "APP_CLOCK_START",  # app/core/clock.py reads it through the CLOCK_ENV constant (test-only; refused in production)
 }
 

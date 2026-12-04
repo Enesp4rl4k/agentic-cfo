@@ -7,12 +7,13 @@ released; `outbox.release` recorded neither who nor when; "Yaptım" read as a fa
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import date
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
+from app.core.clock import business_today
 from app.models.decision import Decision
 from app.models.organization import OrgMembership
 from app.models.outbox_message import OutboxMessage
@@ -160,7 +161,7 @@ async def test_confirming_sends_the_refreshed_text_with_its_date(client):
     (row,) = await _rows(client, org_id)
     assert row.status == "pending"
     assert "70.000,00" in row.body and "50.000,00" not in row.body
-    today = datetime.now(UTC).date()
+    today = business_today()
     from app.services.monday_briefing import _tr_date
 
     assert f"{_tr_date(today.isoformat())} tarihli verilere göre" in row.body

@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.access import current_user_org_matches, require_decider
 from app.api.auth import get_current_user
 from app.core.branding import get_brand
+from app.core.clock import business_today
 from app.core.timeutil import as_utc
 from app.database import get_db
 from app.models.compliance_extended import BreachNotification, ComplianceCertification
@@ -395,7 +396,7 @@ async def gdpr_article30_register(
             "controller_email":  brand.privacy_email or None,
             "dpo_email":         brand.dpo_email or None,
             "contact_configured": brand.has_domain,
-            "last_updated":      datetime.now(UTC).date().isoformat(),
+            "last_updated":      business_today().isoformat(),
             "activities":        activities,
             "total_activities":  len(activities),
         },

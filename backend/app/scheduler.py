@@ -20,6 +20,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
+from app.core.clock import business_today
 from app.services.schedule_runner import (
     GLOBAL,
     HOURLY_KRI_SCAN,
@@ -311,7 +312,7 @@ async def _record_radar_forecasts() -> None:
     from app.services.radar_forecast_log import record_daily_forecasts
 
     async with get_session_factory(engine())() as db:
-        written = await record_daily_forecasts(db, today=datetime.now(UTC).date())
+        written = await record_daily_forecasts(db, today=business_today())
         await db.commit()
     logger.info("Scheduler: radar forecast log wrote %d forecasts", written)
 
@@ -475,7 +476,7 @@ async def _generate_morning_brief_for_org(org_id: str) -> None:
 
         facts = await morning_brief.build_facts(
             db, org_id, job_count=len(jobs), critical_count=len(digest["critical"]),
-            high_count=len(digest["high"]), today=datetime.now(UTC).date(),
+            high_count=len(digest["high"]), today=business_today(),
         )
         brief_text = morning_brief.template_brief(facts)
         narrative = "template"
@@ -902,7 +903,7 @@ def get_scheduler() -> AsyncIOScheduler:
         # RAG maintenance: her 2 saatte bir eksik chunk indexlerini tamamla.
         _add(sched, _rag_backfill_maintenance, "rag_backfill_maintenance", CronTrigger(minute=5, hour="*/2"),
              grace=GRACE_DAILY)
-        # P4: hourly — `schedule` trigger rules, evaluated once per UTC day
+        # P4: hourly — `schedule` trigger rules, evaluated once per business (Istanbul) day
         # (the date is the idempotency key, so a missed midnight still runs).
         _add(sched, _trigger_schedule_tick, "trigger_schedule_tick", CronTrigger(minute=10), grace=GRACE_HOURLY,
              ttl=3000)

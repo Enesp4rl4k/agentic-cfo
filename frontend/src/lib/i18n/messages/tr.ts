@@ -447,6 +447,13 @@ export const tr: MessageTree = {
     specMonteCarlo: "Monte Carlo nakit pisti",
     starting: "Analiz başlatılıyor…",
     startSample: "Örnek şirket analizini başlat",
+    startFailed: "Demo başlatılamadı.",
+  },
+  decisionPacket: {
+    unavailable: "Hesaplanamadı",
+    unavailableReason: "Hesaplanamadı: {reason}",
+    noData: "veri yok",
+    assumptionBased: "varsayıma dayanıyor",
   },
   macroStress: {
     title: "TCMB makro göstergeleri & kur/faiz şok simülatörü",

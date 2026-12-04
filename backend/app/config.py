@@ -285,6 +285,10 @@ class Settings(BaseSettings):
     retention_audit_ip_days: int = 365
     # Retention: days after an agent run's last checkpoint that its LangGraph checkpoints are deleted (Postgres; 0 = keep)
     retention_checkpoint_days: int = 3
+    # Retention: days after which a temporal-analysis event (`temporal_analysis_events`: agent, period, metrics,
+    # narrative) is deleted by `recorded_at`. 730 = 24 months, the longest history any reader asks for (trend window
+    # le=24 monthly periods); 0 keeps them. Counted only while RETENTION_DRY_RUN is true
+    retention_temporal_days: int = 730
     # Retention: days after which in-app notifications are deleted
     retention_notification_days: int = 180
     # Retention: days after which alert history rows are deleted

@@ -14,6 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest_asyncio
 from sqlalchemy import select
 
+from app.core.clock import business_today
 from app.models.decision import Decision
 from app.models.open_item import OpenItem
 from app.models.user import User
@@ -31,7 +32,7 @@ async def client():
 
 
 def today() -> date:
-    return datetime.now(UTC).date()
+    return business_today()
 
 
 async def member(client, email: str, org_id: str, role: str, *, active: bool = True) -> dict[str, str]:

@@ -11,6 +11,7 @@ Facts the tests pin (the PR body has the full table):
 
 Clock: the session is pinned to 2026-11-25 10:00 UTC (app/core/clock.py); a test moves it with `clock.pinned`.
 Open defects are `xfail(strict=True)` with the reason: the day one is fixed, the marker has to go.
+The quota month is the business month (Europe/Istanbul, app/core/clock.py `business_month_start_utc`).
 """
 from __future__ import annotations
 
@@ -39,7 +40,7 @@ from app.services.usage_meter import (
 from tests.api_helpers import kullanici
 from tests.db_helpers import gecici_veritabani
 
-NOW = clock.TEST_INSTANT  # 2026-11-25 10:00 UTC, a Wednesday
+NOW = clock.now()  # the session's pinned instant (2026-11-25 10:00 UTC, a Wednesday, unless the boundary matrix moved it)
 
 
 async def seed(maker, org: str, resource: str = "upload", n: int = 1, at: datetime | None = None, qty: int = 1) -> None:
@@ -183,35 +184,37 @@ async def test_a_refused_check_records_nothing(maker):
 
 async def test_an_event_in_the_month_counts_from_its_first_instant(maker):
     org = org_id()
-    await seed(maker, org, at=datetime(2026, 11, 1, 0, 0, 0, tzinfo=UTC))
-    await seed(maker, org, at=datetime(2026, 10, 31, 23, 59, 59, 999999, tzinfo=UTC))
-    assert await used(maker, org) == 1
+    # November starts at 2026-10-31 21:00:00 UTC (Istanbul midnight).
+    await seed(maker, org, at=datetime(2026, 10, 31, 21, 0, 0, tzinfo=UTC))
+    await seed(maker, org, at=datetime(2026, 10, 31, 20, 59, 59, 999999, tzinfo=UTC))
+    with clock.pinned(datetime(2026, 11, 25, 10, 0, tzinfo=UTC), tick=False):
+        assert await used(maker, org) == 1
 
 
-async def test_the_counter_resets_at_the_utc_month_boundary(maker):
+async def test_the_counter_resets_at_the_istanbul_month_boundary(maker):
     org = org_id()
     await seed(maker, org, n=3, at=datetime(2026, 11, 20, 12, 0, tzinfo=UTC))
-    with clock.pinned(datetime(2026, 11, 30, 23, 59, 59, tzinfo=UTC), tick=False):
+    with clock.pinned(datetime(2026, 11, 30, 20, 59, 59, tzinfo=UTC), tick=False):
         assert await used(maker, org) == 3 and await allowed(maker, org) is False
-    with clock.pinned(datetime(2026, 12, 1, 0, 0, 0, tzinfo=UTC), tick=False):
+    with clock.pinned(datetime(2026, 11, 30, 21, 0, 0, tzinfo=UTC), tick=False):
         assert await used(maker, org) == 0 and await allowed(maker, org) is True
 
 
 async def test_the_counter_resets_at_the_new_year(maker):
     org = org_id()
-    await seed(maker, org, n=3, at=datetime(2026, 12, 31, 23, 0, tzinfo=UTC))
-    with clock.pinned(datetime(2026, 12, 31, 23, 59, 59, tzinfo=UTC), tick=False):
+    await seed(maker, org, n=3, at=datetime(2026, 12, 31, 20, 0, tzinfo=UTC))
+    with clock.pinned(datetime(2026, 12, 31, 20, 59, 59, tzinfo=UTC), tick=False):
         assert await used(maker, org) == 3
-    with clock.pinned(datetime(2027, 1, 1, 0, 0, 0, tzinfo=UTC), tick=False):
+    with clock.pinned(datetime(2026, 12, 31, 21, 0, 0, tzinfo=UTC), tick=False):
         assert await used(maker, org) == 0
 
 
 async def test_a_short_month_and_a_leap_day_do_not_shift_the_period(maker):
     org = org_id()
-    await seed(maker, org, n=2, at=datetime(2028, 2, 29, 23, 0, tzinfo=UTC))
-    with clock.pinned(datetime(2028, 2, 29, 23, 59, tzinfo=UTC), tick=False):
+    await seed(maker, org, n=2, at=datetime(2028, 2, 29, 20, 0, tzinfo=UTC))
+    with clock.pinned(datetime(2028, 2, 29, 20, 59, tzinfo=UTC), tick=False):
         assert await used(maker, org) == 2
-    with clock.pinned(datetime(2028, 3, 1, 0, 0, tzinfo=UTC), tick=False):
+    with clock.pinned(datetime(2028, 2, 29, 21, 0, tzinfo=UTC), tick=False):
         assert await used(maker, org) == 0
 
 
@@ -223,21 +226,16 @@ async def test_a_recorded_event_lands_in_the_pinned_month(maker):
         assert await used(maker, org) == 1
 
 
-async def test_the_month_is_utc_so_turkey_midnight_is_three_hours_early(maker):
-    # 2026-11-30 22:30 UTC is 2026-12-01 01:30 in Istanbul: still November for the counter (documented current rule).
+async def test_the_month_is_the_istanbul_month_so_utc_still_november_is_already_december(maker):
+    # 2026-11-30 22:30 UTC is 2026-12-01 01:30 in Istanbul: December for the counter and the summary.
     org = org_id()
     await seed(maker, org, n=3, at=datetime(2026, 11, 30, 20, 0, tzinfo=UTC))
     with clock.pinned(datetime(2026, 11, 30, 22, 30, tzinfo=UTC), tick=False):
-        assert await used(maker, org) == 3
+        assert await used(maker, org) == 0
         async with maker() as s:
-            assert (await get_usage_summary(org, s))["period"] == "2026-11"
+            assert (await get_usage_summary(org, s))["period"] == "2026-12"
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Product decision, not guessed: the quota month is UTC (`datetime.now(UTC).replace(day=1, hour=0...)`). A Turkish "
-    "customer's 1 December starts at 21:00 UTC on 30 November, so for three hours the new month's quota is "
-    "still the old one's exhausted quota. Which timezone a month is (UTC, as the radar uses today, or Europe/Istanbul) "
-    "is open (docs/ops/configuration.md, APP_CLOCK_START); flip this test with the decision."))
 async def test_turkish_first_of_the_month_starts_a_fresh_quota(maker):
     org = org_id()
     await seed(maker, org, n=3, at=datetime(2026, 11, 20, 9, 0, tzinfo=UTC))
@@ -305,7 +303,7 @@ async def test_the_summary_reports_used_limit_and_period(maker):
     await seed(maker, org, n=2)
     async with maker() as s:
         summary = await get_usage_summary(org, s)
-    assert (summary["plan"], summary["period"]) == ("starter", "2026-11")
+    assert (summary["plan"], summary["period"]) == ("starter", clock.business_month())
     assert summary["resources"]["upload"] == {"used": 2, "limit": 5, "unlimited": False, "pct": 40.0}
     assert summary["resources"]["agent_run"]["limit"] == 10
     # `connector_sync` has no `connector_syncs_per_month` limit in any plan: it reads as unlimited.
@@ -481,3 +479,48 @@ async def test_two_uploads_racing_for_the_last_slot_do_not_both_get_it(maker):
 
     await asyncio.gather(request(), request())
     assert await used(maker, org) <= 3
+
+
+async def test_the_last_instant_of_november_in_istanbul_is_still_the_old_quota_month(maker):
+    org = org_id()
+    await seed(maker, org, n=3, at=datetime(2026, 11, 20, 9, 0, tzinfo=UTC))
+    with clock.pinned(datetime(2026, 11, 30, 20, 59, 59, tzinfo=UTC), tick=False):  # 23:59:59 on 30 November
+        assert await allowed(maker, org) is False
+    with clock.pinned(datetime(2026, 11, 30, 21, 0, 0, tzinfo=UTC), tick=False):  # 00:00:00 on 1 December
+        assert await allowed(maker, org) is True
+
+
+async def test_an_upload_at_00_30_istanbul_on_the_1st_counts_in_the_new_month(maker):
+    org = org_id()
+    with clock.pinned(datetime(2026, 11, 30, 21, 30, tzinfo=UTC), tick=False):
+        await seed(maker, org, n=3, at=datetime(2026, 11, 30, 21, 30, tzinfo=UTC))
+        assert await allowed(maker, org) is False
+    with clock.pinned(datetime(2026, 12, 15, 9, 0, tzinfo=UTC), tick=False):
+        assert await allowed(maker, org) is False  # still December
+    with clock.pinned(datetime(2026, 12, 31, 21, 0, tzinfo=UTC), tick=False):  # 1 January, Istanbul
+        assert await allowed(maker, org) is True
+
+
+# ── the month boundary, for rows written by the ORM and by raw SQL ─────────────
+
+async def test_orm_stamped_and_raw_rows_meet_the_istanbul_month_start_the_same_way(maker):
+    """`recorded_at` is stamped by the ORM model (`UsageEvent`, `default=_utcnow`) and by `record_usage_event`'s raw
+    INSERT. At the first instant of the business month (Dec 1 00:00 TRT = Nov 30 21:00 UTC) both kinds must count
+    from the instant itself and not one microsecond before, whichever way the driver stores the timestamp."""
+    from app.models.usage_event import UsageEvent
+
+    org = org_id()
+    with clock.pinned(datetime(2026, 11, 30, 21, 30, tzinfo=UTC), tick=False):  # 00:30 on Dec 1 in Türkiye
+        start = clock.business_month_start_utc()
+        assert start == datetime(2026, 11, 30, 21, 0, tzinfo=UTC)
+        async with maker() as s:
+            for at in (start - timedelta(microseconds=1), start):  # ORM rows
+                s.add(UsageEvent(id=uuid.uuid4().hex, org_id=org, resource="upload", quantity=1, recorded_at=at))
+            s.add(UsageEvent(id=uuid.uuid4().hex, org_id=org, resource="upload", quantity=1))  # the model's default stamp
+            await s.commit()
+        await seed(maker, org, at=start)                          # raw row exactly at the start: counted
+        await seed(maker, org, at=start - timedelta(seconds=1))   # raw row in November: not counted
+        await record_usage_event(org, "upload", db=None)          # no session: a no-op, never an error
+        async with maker() as s:
+            await record_usage_event(org, "upload", db=s)         # the production raw INSERT, stamped "now" (Dec)
+        assert await used(maker, org) == 4  # ORM@start, ORM default, raw@start, record_usage_event

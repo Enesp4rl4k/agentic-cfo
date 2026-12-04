@@ -140,6 +140,7 @@ function CalibrationLine({ cal }: { cal?: Calibration }) {
 }
 
 function SituationRow({ packet }: { packet: DecisionPacket }) {
+  const { t } = useI18n();
   const fmtTL = useCentsFormat();
   const s = packet.situation;
   const cells: { label: string; value: string }[] = [
@@ -148,7 +149,7 @@ function SituationRow({ packet }: { packet: DecisionPacket }) {
       label: "Nakit ömrü (baz)",
       value:
         s.runway_months != null
-          ? `${s.runway_months} ay${s.runway_note ? " (varsayıma dayanıyor)" : ""}`
+          ? `${s.runway_months} ay${s.runway_note ? ` (${t.decisionPacket.assumptionBased})` : ""}`
           : "—",
     },
     {
@@ -173,6 +174,7 @@ function SituationRow({ packet }: { packet: DecisionPacket }) {
 }
 
 function OptionsTable({ options }: { options: PacketOption[] }) {
+  const { t } = useI18n();
   const fmtTL = useCentsFormat();
   if (options.length === 0) return null;
   return (
@@ -210,7 +212,7 @@ function OptionsTable({ options }: { options: PacketOption[] }) {
                   </span>
                   {o.available === false && (
                     <span className="mt-0.5 block text-[11px] font-normal leading-snug text-muted-foreground">
-                      Hesaplanamadı: {o.unavailable_reason ?? "veri yok"}
+                      {t.decisionPacket.unavailableReason.replace("{reason}", o.unavailable_reason ?? t.decisionPacket.noData)}
                     </span>
                   )}
                   {o.assumptions.length > 0 && (
@@ -230,7 +232,7 @@ function OptionsTable({ options }: { options: PacketOption[] }) {
                   {o.baseline
                     ? `${fmtTL(0)} (referans)`
                     : o.base_net_impact == null
-                      ? "Hesaplanamadı"
+                      ? t.decisionPacket.unavailable
                       : fmtTL(o.base_net_impact)}
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums">

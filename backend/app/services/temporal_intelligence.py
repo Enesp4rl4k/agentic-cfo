@@ -222,7 +222,7 @@ class TemporalIntelligenceEngine:
         DDIA: append-only log. Onceki kayit degistirilmez.
         """
         if not period:
-            period = datetime.now(UTC).strftime("%Y-%m")
+            period = clock.business_month()  # the company's month (Europe/Istanbul), not the UTC one
 
         event = AnalysisEvent.create(
             org_id     = org_id,

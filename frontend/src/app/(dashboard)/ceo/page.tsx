@@ -27,6 +27,7 @@ import { normalizeCEOResult, type CEOView } from "@/lib/ceo-result";
 import { SAMPLE_CEO_WIRE, isDemoMode } from "@/lib/demo-samples";
 import { useCompanyContextStore } from "@/store/companyContext";
 import { useI18n } from "@/hooks/useI18n";
+import { businessToday } from "@/lib/businessDate";
 
 // ── PDF export ─────────────────────────────────────────────────────────────────
 // Uses /advanced/board-deck-pdf which reads from CompanyContext directly —
@@ -57,7 +58,7 @@ function PDFExportButtons({
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${type === "deck" ? "board-deck" : "one-pager"}-${new Date().toISOString().split("T")[0]}.pdf`;
+      link.download = `${type === "deck" ? "board-deck" : "one-pager"}-${businessToday()}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();

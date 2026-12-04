@@ -113,7 +113,7 @@ def test_every_store_and_every_purge_says_whether_its_retention_is_in_effect() -
     assert retention.ENFORCED_ALWAYS == enforced == {
         "checkpoints", "checkpoints_unscoped", "checkpoints_orphaned", "erasure_leftovers"}
     assert {k for k, p in PURGES.items() if p.enforcement == Enforcement.DRY_RUN_DEFAULT} == {
-        "uploads", "outbox_bodies", "notifications", "alert_history", "tokens", "invitations", "audit_ip"}
+        "uploads", "outbox_bodies", "notifications", "alert_history", "tokens", "invitations", "audit_ip", "temporal_events"}
     library = {"checkpoints", "checkpoint_blobs", "checkpoint_writes", "agent_memory_episodes"}
     unknown = sorted({t for p in PURGES.values() for t in p.tables} - set(TABLE_META) - library)
     assert not unknown, f"purges name tables that do not exist: {unknown}"
@@ -128,3 +128,25 @@ def test_every_store_and_every_purge_says_whether_its_retention_is_in_effect() -
         assert f"| {store.enforcement.value}: " in row, f"the inventory does not state store {store.key}"
     llm_logs = next(ln for ln in lines if ln.startswith("| `llm_call_logs` |"))
     assert "never its message" in llm_logs
+
+
+def test_a_retention_that_is_a_legal_question_is_marked_so_and_no_period_is_invented() -> None:
+    """`usage_events` and `billing_subscriptions` (review of #167): on organisation erasure they are deleted in both modes;
+    whether commercial / tax record keeping requires them kept anonymised, and for how long, is a lawyer's decision
+    (Q16). The inventory says so, names the question, and no retention purge exists for either."""
+    from pathlib import Path
+
+    from app.services.privacy.registry_stores import PURGES
+
+    flagged = {name for name, t in TABLES.items() if t.legal_open}
+    assert flagged == {"usage_events", "billing_subscriptions"}
+    assert all(TABLES[n].legal_open == "Q16" for n in flagged)
+    assert not [k for k, p in PURGES.items() if flagged & set(p.tables)], "a period was chosen for a legal question"
+    assert not flagged & set(org_erasure.RETAINED), "they are deleted on erasure until the lawyer decides otherwise"
+    doc = inventory_doc.DOC_PATH.read_text(encoding="utf-8")
+    for name in flagged:
+        row = next(ln for ln in doc.splitlines() if ln.startswith(f"| `{name}` |"))
+        assert "saklama süresi hukuki karar bekliyor" in row and "[Q16](avukata-sorular.md)" in row and "| deleted |" in row
+    questions = (Path(inventory_doc.DOC_PATH).parent / "avukata-sorular.md").read_text(encoding="utf-8")
+    q16 = next(ln for ln in questions.splitlines() if ln.startswith("| Q16 |"))
+    assert "usage_events" in q16 and "billing_subscriptions" in q16 and "anonimleştir" in q16 and "Hiçbir süre seçilmedi" in q16

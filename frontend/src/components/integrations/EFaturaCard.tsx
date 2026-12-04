@@ -12,13 +12,12 @@ import {
   fetchEFaturaStatus, syncEFatura,
   type EFaturaStatus, type EFaturaSyncResult,
 } from "@/lib/api/efatura";
+import { businessDaysAgo } from "@/lib/businessDate";
 import { POST_UPLOAD_ROUTE } from "@/lib/routes";
 
-/** ISO date, `days` before today. */
+/** ISO date, `days` before today (the company's Istanbul day, like the API's). */
 function daysAgo(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
+  return businessDaysAgo(days);
 }
 
 /**

@@ -16,7 +16,8 @@ What counts as evidence, per type (checksum where the type has one, AND shape, A
          BARE 11-digit token with both check digits when `figures` has not classified it as data (decided owner
          trade-off: about 1 in 100 unlabelled 11-digit references is masked too, restored byte-exact; no amount
          or date can be, they are protected first)
-  VKN    10 digits + check digit + a label (VKN, Vergi No, Vergi Kimlik No, tax_id ...)
+  VKN    10 digits + check digit + a label (VKN, Vergi No, Vergi Numarası, Vergi Kimlik, tax_id ...); never a bare
+         "Vergi" (it heads tax-amount columns: `| Vergi | 1800000000 |` stays an amount)
   TEL    a phone shape that no amount has (+90 / 0090 / leading 0, then 3-3-2-2 or 3-3-4 groups separated
          by spaces, dashes or brackets, never dots), or a label (Tel, GSM, Cep, Telefon ...) + 10/11 digits
   MAIL   local@domain, Unicode letters allowed on both sides (IDN domains)
@@ -121,7 +122,12 @@ _IBAN_LABEL = _label(r"iban")
 _CARD_LABEL = _label(r"kart|kredi\s*kart[ıi]|card|card_?(?:no|number)|kart_?no|pan|visa|mastercard|troy")
 _TCKN_LABEL = _label(r"tckn|tc|t\.\s?c\.?|tc\s*kimlik|t\.\s?c\.\s*kimlik|kimlik|tc_?kimlik(?:_?no)?|"
                      r"vatanda[sş]l[ıi]k|identity|national_?id")
-_VKN_LABEL = _label(r"vkn|vergi\s*(?:kimlik)?|vergi_?(?:kimlik_?)?no|tax_?(?:id|no|number)|v\.\s?d\.?")
+# "Vergi" ALONE is not an identity label: it heads a tax-AMOUNT column as often as a tax-number one ("| Vergi | 1800000000 |"),
+# and about one 10-digit integer in ten passes the VKN checksum, so a bare "Vergi" would take that amount out of the model's
+# sight. It is an identity label only together with "No" / "Numarası" / "Kimlik" (or as the word VKN); the same ambiguity was
+# looked for in every other label below (Tel, GSM, Cep, TC, Kimlik, Kart, IBAN each name an identifier and nothing else).
+_VKN_LABEL = _label(r"vkn|vergi\s*kimlik(?:\s*(?:no|nr|numaras[ıi]|numara))?|vergi\s*(?:no|nr|numaras[ıi]|numara)|"
+                    r"vergi_?(?:kimlik_?)?no|tax_?(?:id|no|number)|v\.\s?d\.?")
 _PHONE_LABEL = _label(r"tel|tel\.|telefon|gsm|cep|cep\s*tel|mobil|mobile|phone|phone_?number|whatsapp|faks|fax")
 _ACCOUNT_LABEL = _label(r"hesap|hes\.|account|account_?(?:no|number)|hesap_?no", cells=False)
 _PLATE_LABEL = _label(r"plaka|plakal[ıi]|ara[cç]|plate|ruhsat", cells=False)

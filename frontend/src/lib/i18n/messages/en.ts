@@ -441,6 +441,13 @@ export type MessageTree = {
     specMonteCarlo: string;
     starting: string;
     startSample: string;
+    startFailed: string;
+  };
+  decisionPacket: {
+    unavailable: string;
+    unavailableReason: string; // {reason}
+    noData: string;
+    assumptionBased: string;
   };
   macroStress: {
     title: string;
@@ -3920,6 +3927,13 @@ export const en: MessageTree = {
     specMonteCarlo: "Monte Carlo runway",
     starting: "Starting analysis…",
     startSample: "Start sample company analysis",
+    startFailed: "Could not start the demo.",
+  },
+  decisionPacket: {
+    unavailable: "Could not be calculated",
+    unavailableReason: "Could not be calculated: {reason}",
+    noData: "no data",
+    assumptionBased: "based on an assumption",
   },
   macroStress: {
     title: "TCMB macro indicators & FX/rate shock simulator",

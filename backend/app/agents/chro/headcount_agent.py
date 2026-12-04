@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from app.agents.chro.state import CHROState, CHROStepLog
+from app.core.clock import business_today
 from app.core.financial import format_currency_try
 
 
@@ -128,7 +129,7 @@ def _compute_headcount_metrics(employees: list[dict[str, Any]]) -> dict[str, Any
     avg_salary = int(total_annual_payroll / len(active_salaries)) if active_salaries else 0
 
     # Tenure analysis
-    today = datetime.now().date()
+    today = business_today()
     tenures = []
     for e in active:
         if e["start_date"]:

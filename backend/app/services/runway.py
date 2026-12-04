@@ -15,10 +15,11 @@ Growth rates the forecast's scenarios assume are not measurements and never reac
 from __future__ import annotations
 
 import statistics
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Any
 
 from app.config import get_settings
+from app.core.clock import business_today
 from app.core.currency_totals import fmt_money
 from app.services.bank_balance import (
     aged_basis,
@@ -183,7 +184,7 @@ def opening_cash_for(state: dict[str, Any], anchor: date | None = None) -> dict[
     chosen = latest_balance(own, state.get("opening_cash"))
     if chosen is None:
         return None
-    today = anchor or datetime.now(UTC).date()
+    today = anchor or business_today()
     limit = get_settings().radar_balance_stale_after_days
     age, stale = balance_age(str(chosen["date"]), today, limit)
     basis, basis_note = aged_basis(chosen.get("basis"), chosen.get("basis_note"), age, str(chosen["date"])[:10])

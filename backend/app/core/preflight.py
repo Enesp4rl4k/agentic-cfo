@@ -14,7 +14,8 @@ is the wider list an operator needs before a company's data is on the box:
   when APP_ENV says production or staging, a warning otherwise (the demo stack runs that way).
 * WARN (always logged): safe but degraded. No mail sender, no LLM key, no error tracking, no proxy
   setting, no field-encryption key, nobody who can operate the platform, retention still in dry-run in production
-  (`retention_dry_run`: a warning on purpose, see `_retention_findings`).
+  (`retention_dry_run`: a warning on purpose, see `_retention_findings`), the experimental reasoning loop switched on
+  in production (`reasoning_loop_enabled`: up to 6 model calls per request).
 
 "Production" is `USE_SQLITE=false`, or `APP_ENV` set to `production` or `staging`. Outside it a fatal
 finding is logged as a warning, so a laptop is never blocked.
@@ -373,6 +374,20 @@ def _retention_findings(settings: Settings, env: Mapping[str, str]) -> list[Find
     )]
 
 
+def _reasoning_findings(settings: Settings, env: Mapping[str, str]) -> list[Finding]:
+    """REASONING_LOOP_ENABLED=true in production: the chat's Think, Plan, Act, Synthesize loop is experimental and costs up
+    to 6 model calls per request (think, plan, 3 act steps, synthesize), each through the gateway and the budget. A WARNING,
+    never fatal: it is an explicit operator choice, but it should be a known one."""
+    if not is_production(settings, env) or not settings.reasoning_loop_enabled:
+        return []
+    return [_warn(
+        "reasoning_loop_enabled",
+        "REASONING_LOOP_ENABLED=true in production: the chat's reasoning loop (`use_reasoning=true`) is experimental and "
+        "costs up to 6 model calls per request, each billed and counted against the LLM budget. Leave it off unless you "
+        "have decided to pay for it and have watched `llm_call_logs` (docs/ops/configuration.md, REASONING_LOOP_ENABLED).",
+    )]
+
+
 def _clock_findings(settings: Settings, env: Mapping[str, str]) -> list[Finding]:
     """APP_CLOCK_START (app/core/clock.py) moves "today" for the browser journey. Where companies' data is, a
     simulated date would date radars, briefings, retention and erasure deadlines wrongly: refused."""
@@ -390,6 +405,20 @@ def _clock_findings(settings: Settings, env: Mapping[str, str]) -> list[Finding]
     return []
 
 
+def _timezone_findings(settings: Settings, env: Mapping[str, str]) -> list[Finding]:
+    """BUSINESS_TIMEZONE (app/core/clock.py) decides the quota month and every business date. A name the tz database
+    does not know used to surface only at first use, inside a quota check; it is refused at start instead."""
+    from app.core.clock import BUSINESS_TZ_ENV, resolve_business_tz
+
+    try:
+        resolve_business_tz(env)
+    except ValueError:
+        return [_fatal("invalid_business_timezone", (
+            f"{BUSINESS_TZ_ENV}={(env.get(BUSINESS_TZ_ENV) or '').strip()!r} is not an IANA time zone known to this image: "
+            "the quota month and every business date would fail. Use a name like Europe/Istanbul or unset it."))]
+    return []
+
+
 def check_settings(settings: Settings, environ: Mapping[str, str] | None = None, process: str | None = None) -> list[Finding]:
     """Every finding for these settings. Pure: logs nothing, raises nothing."""
     env = os.environ if environ is None else environ
@@ -403,7 +432,9 @@ def check_settings(settings: Settings, environ: Mapping[str, str] | None = None,
         *_llm_egress_findings(settings, env),
         *_parser_memory_findings(settings, process),
         *_clock_findings(settings, env),
+        *_timezone_findings(settings, env),
         *_retention_findings(settings, env),
+        *_reasoning_findings(settings, env),
     ]
     if settings.use_sqlite and app_env(env) in _PRODUCTION_ENVS:
         findings.append(_fatal("sqlite_in_production", f"APP_ENV={app_env(env)} with USE_SQLITE=true: a development database must not hold company data."))

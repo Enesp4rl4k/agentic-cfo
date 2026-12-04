@@ -302,6 +302,37 @@ def test_every_labelled_identifier_in_the_matrix_is_masked() -> None:
     assert escaped == [], f"{len(escaped)} labelled identifiers leave unmasked: {escaped[:10]}"
 
 
+def test_a_bare_vergi_never_makes_an_integer_an_identifier() -> None:
+    """Follow-up of the review of #167: `| Vergi | <10-digit integer passing the VKN checksum> |` took a tax AMOUNT out of the
+    model's sight, because "Vergi" alone was an identity label. It is one only with No / Numarası / Kimlik, or as VKN."""
+    from tests.llm_egress_identity_cases import VKN, bare_vergi_cases
+
+    cases = bare_vergi_cases((VKN, "1800000000", "1234567890"))
+    assert len(cases) == 240 and d.vkn_ok(VKN) and d.vkn_ok("1234567890")  # two that pass the checksum
+    changed = [t for t in cases if Pseudonymizer().mask(t) != t]
+    assert changed == [], f"{len(changed)} tax amounts changed behind a bare Vergi: {changed[:5]}"
+    # ...and the labels that DO name the identifier still mask the same value
+    for label in ("Vergi No", "Vergi Numarası", "Vergi Kimlik", "Vergi Kimlik No", "VKN"):
+        for shape in ("| {l} | {v} |", "{l}: {v}", "{l}; {v};"):
+            text = shape.format(l=label, v=VKN)
+            assert VKN not in Pseudonymizer().mask(text), text
+
+
+def test_10000_random_integers_behind_a_bare_vergi_are_never_masked_and_behind_vergi_no_always() -> None:
+    rng = random.Random(SEED + 4)
+    valid = leaked_after_label = 0
+    for _ in range(10_000):
+        value = str(rng.randint(10**9, 10**10 - 1))
+        for shape in ("| Vergi | {v} |", "Vergi; {v};", "Vergi: {v}", '{{"vergi": {v}}}'):
+            text = shape.format(v=value)
+            assert Pseudonymizer().mask(text) == text, text
+        if d.vkn_ok(value):
+            valid += 1
+            leaked_after_label += value in Pseudonymizer().mask(f"| Vergi No | {value} |")
+    assert valid > 800, "the sample must contain the checksum-passing integers the rule is about (about one in ten)"
+    assert leaked_after_label == 0
+
+
 def test_nothing_that_master_masked_leaves_on_this_branch() -> None:
     """Regression against master `3b3c83f` (the set is data in tests/llm_egress_master_masked.py)."""
     from tests.llm_egress_master_masked import MASTER_MASKED

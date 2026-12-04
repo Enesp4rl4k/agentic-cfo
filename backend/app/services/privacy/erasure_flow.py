@@ -10,7 +10,8 @@
              still being cleared, retried hourly. Never cancellable.
 `executed`   the erasure ran; only hashes remain on the request.
 `cancelled`  stopped during the cooling-off window.
-`blocked`    the window passed but the erasure may not run (a sole owner); `blocked_reason` is a fixed code.
+`blocked`    the window passed but the erasure may not run (a sole owner; an active paid subscription, `active_subscription`,
+             unless a platform operator overrode it: `privacy.subscription_guard`); `blocked_reason` is a fixed code.
 
 The executor (`execute_due`, run by the scheduler) acts on exactly the request rows it loads: the organisation or
 person it erases is the one named on the request, never a value computed elsewhere, so it cannot touch another
@@ -31,7 +32,7 @@ from app.models.decision import DecidedVia, DecisionKind
 from app.models.erasure_record import OrgErasureRecord, OrgErasureRequest
 from app.services.decisions import record_decision
 from app.services.org_erasure import erase_org, hash_id
-from app.services.privacy import erasure_cleanup
+from app.services.privacy import erasure_cleanup, subscription_guard
 
 logger = logging.getLogger(__name__)
 
@@ -62,11 +63,12 @@ def _aware(moment: datetime) -> datetime:
 
 async def schedule(
     db: AsyncSession, req: OrgErasureRequest, *, confirmed_by_hash: str, decided_by: str | None, role: str,
-    now: datetime | None = None,
+    now: datetime | None = None, subscription_override: bool = False,
 ) -> bool:
     """Confirm a request: returns True when it must run NOW (no cooling-off), False when it is scheduled.
 
     Writes the decision record (organisation scope) in the caller's transaction; the caller commits.
+    `subscription_override` (a platform operator only, see `privacy.subscription_guard`) is recorded in that decision.
     """
     now = now or datetime.now(UTC)
     window = cooling_off(req.initiated_by)
@@ -80,7 +82,8 @@ async def schedule(
             target_id=req.id, outcome="executed" if immediate else "scheduled",
             decided_via=DecidedVia.HUMAN if decided_by else DecidedVia.SYSTEM, decided_by=decided_by,
             after={"mode": req.mode, "initiated_by": req.initiated_by, "acting_role": role,
-                   "execute_after": req.execute_after.isoformat() if req.execute_after else None},
+                   "execute_after": req.execute_after.isoformat() if req.execute_after else None,
+                   **({subscription_guard.OVERRIDE_KEY: True} if subscription_override else {})},
         )
     return immediate
 
@@ -231,6 +234,13 @@ async def _execute(db: AsyncSession, req: OrgErasureRequest, rid: str, now: date
             return {"status": BLOCKED, "reason": "no_target"}
         await _finish(db, rid, EXECUTED, record_id=rec.id)
         return {"status": EXECUTED, "already_erased": True, "record_id": rec.id}
+    # A paid subscription is cancelled at Stripe BEFORE the company is erased (privacy.subscription_guard): once its ids are
+    # gone nothing can find the subscription, and the erased company would keep being billed.
+    blocking = await subscription_guard.before_erasure(db, rid, str(req.target_org_id))
+    if blocking is not None:
+        await _finish(db, rid, BLOCKED, blocked_reason=subscription_guard.BLOCKED_REASON)
+        await _alert(rid, subscription_guard.BLOCKED_REASON)
+        return {"status": BLOCKED, "reason": subscription_guard.BLOCKED_REASON}
     result = await erase_org(db, str(req.target_org_id), mode=req.mode, requested_by_hash=req.requested_by_hash,
                              confirmed_by_hash=req.confirmed_by_hash, request_id=rid)
     if result.already_erased:

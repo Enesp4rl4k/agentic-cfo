@@ -125,7 +125,7 @@ async def test_the_platform_purge_expires_tokens_and_truncates_addresses_once(ma
         await _insert(db, T["audit_logs"], "A", user_id=uid, ip_address="2001:db8:1234:5678::1", user_agent=None, created_at=OLD)
         await db.commit()
         dry = await retention.purge_platform(db, retention.platform_policy(), dry_run=True, now=NOW)
-        assert dry == {"tokens": 1, "invitations": 0, "audit_ip": 2}
+        assert dry == {"tokens": 1, "invitations": 0, "audit_ip": 2, "temporal_events": 0}
         assert (await db.execute(select(func.count()).select_from(T["password_reset_tokens"]))).scalar_one() == 2
         done = await retention.purge_platform(db, retention.platform_policy(), dry_run=False, now=NOW)
         await db.commit()
@@ -133,7 +133,7 @@ async def test_the_platform_purge_expires_tokens_and_truncates_addresses_once(ma
         ips = sorted((r["ip_address"], r["user_agent"]) for r in await _rows(db, T["audit_logs"]))
         assert ips == [("2001:db8:1234::", None), ("203.0.113.0", None), ("203.0.113.78", "UA")]
         assert await retention.purge_platform(db, retention.platform_policy(), dry_run=False, now=NOW) == {
-            "tokens": 0, "invitations": 0, "audit_ip": 0}
+            "tokens": 0, "invitations": 0, "audit_ip": 0, "temporal_events": 0}
 
 
 async def test_a_run_records_counts_only_and_skips_erased_and_guest_workspaces(maker, tmp_path: Path, monkeypatch) -> None:
@@ -278,3 +278,33 @@ async def test_unknown_document_is_refused(maker) -> None:
     async with maker() as db:
         with pytest.raises(ValueError, match="unknown document"):
             await notices.accept(db, "u1", {"cookie_policy": "1"})
+
+
+async def test_temporal_events_are_counted_in_a_dry_run_and_deleted_by_age_otherwise(maker, tmp_path: Path) -> None:
+    """RETENTION_TEMPORAL_DAYS (default 730, 24 months): the platform purge counts, then deletes, the events recorded
+    before the cutoff (`recorded_at` is a Unix timestamp) in every organisation, and keeps the younger ones."""
+    assert get_settings().retention_temporal_days == 730 and retention.platform_policy()["temporal_days"] == 730
+    cutoff_days = 730
+    async with maker() as db:
+        a, b = await _company(db, "A", tmp_path), await _company(db, "B", tmp_path)
+        for org in (a["org"], b["org"]):
+            for kind, age in (("old", cutoff_days + 1), ("edge", cutoff_days - 1), ("fresh", 3)):
+                await _insert(db, T["temporal_analysis_events"], "A", org_id=org, agent="cfo", period="2024-01", metrics="{}",
+                              narrative=f"narrative {kind}", recorded_at=(NOW - timedelta(days=age)).timestamp())
+        await db.commit()
+        events = T["temporal_analysis_events"]
+
+        async def left() -> list[tuple[str, str]]:
+            return sorted((r["org_id"], r["narrative"]) for r in await _rows(db, events))
+
+        before = await left()
+        assert len(before) == 6
+        dry = await retention.purge_platform(db, retention.platform_policy(), dry_run=True, now=NOW)
+        assert dry["temporal_events"] == 2 and await left() == before, "a dry run counts and deletes nothing"
+        done = await retention.purge_platform(db, retention.platform_policy(), dry_run=False, now=NOW)
+        await db.commit()
+        assert done["temporal_events"] == 2
+        assert await left() == sorted((o, n) for o in (a["org"], b["org"]) for n in ("narrative edge", "narrative fresh"))
+        assert (await retention.purge_platform(db, retention.platform_policy(), dry_run=False, now=NOW))["temporal_events"] == 0
+        off = await retention.purge_platform(db, {**retention.platform_policy(), "temporal_days": 0}, dry_run=False, now=NOW)
+        assert off["temporal_events"] == 0 and len(await left()) == 4, "0 keeps everything"

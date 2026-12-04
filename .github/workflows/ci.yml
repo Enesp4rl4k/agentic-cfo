@@ -630,6 +630,15 @@ jobs:
         working-directory: frontend
         run: npm run typecheck
 
+      # The unit tests (src/__tests__) ran in no job before this step. `vitest run` is the non-watch mode and
+      # exits non-zero on a failing test or when it finds no test file; the JSON report lets the second command
+      # also refuse a run in which files were found but no test executed.
+      - name: Unit tests (Vitest)
+        working-directory: frontend
+        run: |
+          npm run test:ci -- --reporter=default --reporter=json --outputFile.json=vitest-report.json
+          node -e "const r=require('./vitest-report.json'); console.log('vitest: '+r.numPassedTests+' passed, '+r.numFailedTests+' failed, '+r.numPendingTests+' skipped, '+r.numTotalTests+' total'); if(!(r.numTotalTests>0)||r.numFailedTests>0||!r.success){process.exit(1)}"
+
       - name: Next.js build
         working-directory: frontend
         env:
