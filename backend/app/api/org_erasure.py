@@ -5,6 +5,10 @@
   POST /compliance/org-erasure/{request_id}/cancel   owner of the org, or a platform operator
   POST /compliance/operator/org-erasure              platform operator, on a verified request, with the typed phrase
 
+An organisation with an active paid subscription is NOT erased until the subscription is cancelled in Stripe (409 at the
+request, the confirmation and the operator's scheduling, and `blocked: active_subscription` in the executor); only a
+platform operator can override it, per request, and the override is recorded (`app.services.privacy.subscription_guard`).
+
 Request records the intent and returns the phrase the owner must type back; nothing is touched. Confirm re-checks
 the role, the organisation and the phrase and SCHEDULES the erasure: the destructive step runs after the cooling-off
 window (ERASURE_COOLING_OFF_DAYS, default 7) in the scheduler (`app.services.privacy.erasure_flow.execute_due`), and
@@ -38,7 +42,7 @@ from app.models.in_app_notification import InAppNotification
 from app.models.organization import Organization, OrgMembership
 from app.models.user import User
 from app.services.org_erasure import hash_id
-from app.services.privacy import erasure_flow
+from app.services.privacy import erasure_flow, subscription_guard
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -64,6 +68,9 @@ class OperatorErasureBody(BaseModel):
     verification_ref: str = Field(min_length=3, max_length=100)
     # The same phrase the owner types (`ERASE <slug>`): a deliberate, second act, not a stray call. Required.
     confirmation_phrase: str = Field(min_length=1, max_length=200)
+    # Erase although the organisation still has an active paid subscription: only after cancelling it in Stripe by hand or
+    # deciding the record is stale (docs/ops/runbooks/offboard-and-erasure.md). Recorded in the `erasure` decision.
+    override_active_subscription: bool = False
 
 
 def _require_mode_allowed(mode: str) -> None:
@@ -78,6 +85,19 @@ def _require_mode_allowed(mode: str) -> None:
 
 def _phrase(slug: str) -> str:
     return f"ERASE {slug}"
+
+
+async def _refuse_while_subscribed(db: AsyncSession, org_id: str, *, operator: bool = False) -> None:
+    """409 with the step to take while the organisation has an active paid subscription (`privacy.subscription_guard`)."""
+    found = await subscription_guard.active_paid_subscription(db, org_id)
+    if found is None:
+        return
+    logger.info("org erasure refused: active paid subscription (%s)", found.source)
+    raise HTTPException(
+        status_code=409,
+        detail=(subscription_guard.OPERATOR_STEP + " İstisna gerekiyorsa isteğe `override_active_subscription: true` ekleyin."
+                if operator else subscription_guard.OWNER_MESSAGE),
+    )
 
 
 async def _require(db: AsyncSession, user: User, allowed: frozenset[str]) -> str:
@@ -120,6 +140,7 @@ async def request_org_erasure(
     org = await db.get(Organization, org_id)
     if org is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
+    await _refuse_while_subscribed(db, org_id)
     now = datetime.now(UTC)
     req = OrgErasureRequest(
         target_org_id=org_id, org_hash=hash_id("org", org_id), mode=body.mode, status="pending",
@@ -138,7 +159,8 @@ async def request_org_erasure(
             "confirmation_phrase": _phrase(org.slug),
             "irreversible": True,
             "cooling_off_days": window.days,
-            "note": "The organisation owner must confirm with the phrase. Nothing is erased yet.",
+            "note": "The organisation owner must confirm with the phrase. Nothing is erased yet. An active paid "
+                    "subscription must be cancelled first: the erasure does not start while one is active.",
         },
         "error": None,
     }
@@ -169,6 +191,7 @@ async def confirm_org_erasure(
     org = await db.get(Organization, str(req.target_org_id))
     if org is None or body.confirmation_phrase.strip() != _phrase(org.slug):
         raise HTTPException(status_code=422, detail="Onay ifadesi eşleşmiyor.")
+    await _refuse_while_subscribed(db, str(req.target_org_id))
 
     run_now = await erasure_flow.schedule(
         db, req, confirmed_by_hash=hash_id("user", str(current_user.id)), decided_by=str(current_user.id),
@@ -179,6 +202,8 @@ async def confirm_org_erasure(
     outcome = await erasure_flow.run_request(db, req)
     if outcome.get("claimed") is False:  # cancelled or taken by the executor between confirm and run
         raise HTTPException(status_code=409, detail=f"Talep durumu: {outcome['status']}.")
+    if outcome.get("reason") == subscription_guard.BLOCKED_REASON:  # a subscription began between the check and the run
+        raise HTTPException(status_code=409, detail=subscription_guard.OWNER_MESSAGE)
     await db.refresh(req)
     record = await db.get(OrgErasureRecord, req.record_id) if req.record_id else None
     logger.info("org erasure executed: request=%s mode=%s", req.id, req.mode)
@@ -241,6 +266,8 @@ async def operator_schedule_org_erasure(
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     if body.confirmation_phrase.strip() != _phrase(org.slug):
         raise HTTPException(status_code=422, detail="Onay ifadesi eşleşmiyor.")
+    if not body.override_active_subscription:
+        await _refuse_while_subscribed(db, body.org_id, operator=True)
     now = datetime.now(UTC)
     who = hash_id("user", str(operator.id))
     req = OrgErasureRequest(
@@ -251,7 +278,8 @@ async def operator_schedule_org_erasure(
     db.add(req)
     await db.flush()
     await erasure_flow.schedule(
-        db, req, confirmed_by_hash=who, decided_by=str(operator.id), role="platform_operator", now=now)
+        db, req, confirmed_by_hash=who, decided_by=str(operator.id), role="platform_operator", now=now,
+        subscription_override=body.override_active_subscription)
     db.add(InAppNotification(
         org_id=body.org_id, level="warning", domain="privacy", source="org_erasure", action="escalate",
         message="Şirket verisinin silinmesi platform operatörü tarafından planlandı; "

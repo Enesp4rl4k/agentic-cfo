@@ -101,6 +101,11 @@ PURGES: dict[str, Purge] = {
     "audit_ip": Purge("audit-log IP address truncated (/24, /48) and browser string removed; the row stays",
                       ("audit_logs",), "RETENTION_AUDIT_IP_DAYS (default 365)",
                       E.DRY_RUN_DEFAULT, "the security audit log shows them; " + _REVIEW),
+    "temporal_events": Purge("temporal-analysis events (agent, period, financial metrics, narrative) older than the period, "
+                             "by their recording time", ("temporal_analysis_events",),
+                             "RETENTION_TEMPORAL_DAYS (default 730 = 24 months; 0 keeps)", E.DRY_RUN_DEFAULT,
+                             "the history, trend and health-timeline endpoints read it back, and the oldest period "
+                             "any reader asks for is 24 months; " + _REVIEW),
     "checkpoints": Purge("LangGraph checkpoint threads whose newest step is older than the period",
                          CHECKPOINT_TABLES,
                          "RETENTION_CHECKPOINT_DAYS after the last step (default 3; 0 keeps them), wall clock",

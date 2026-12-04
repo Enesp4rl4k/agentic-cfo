@@ -142,6 +142,9 @@ class Table:
     columns: dict[str, Category]
     flows: tuple[Flow, ...] = ()
     note: str = ""
+    # A retention / erasure behaviour that is a LEGAL question, not an engineering one: the lawyer question's id
+    # (`docs/kvkk/avukata-sorular.md`). The inventory then says "saklama suresi hukuki karar bekliyor" and no period is chosen.
+    legal_open: str = ""
 
 
 @dataclass(frozen=True)

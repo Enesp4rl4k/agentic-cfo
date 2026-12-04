@@ -90,6 +90,20 @@ def test_retention_in_dry_run_is_a_production_warning_never_fatal() -> None:
     assert "retention_dry_run" not in codes(check_settings(sqlite, {"APP_ENV": "development"}))  # a laptop: quiet
 
 
+def test_the_experimental_reasoning_loop_in_production_is_a_warning_never_fatal() -> None:
+    """Up to 6 model calls per request: switched on in production it is said at every start, and does not stop one."""
+    assert Settings.model_fields["reasoning_loop_enabled"].default is False
+    on = production_settings(reasoning_loop_enabled=True)
+    findings = check_settings(on, CLEAN_ENV)
+    assert "reasoning_loop_enabled" in codes(findings, WARN) and "reasoning_loop_enabled" not in codes(findings, FATAL)
+    assert enforce(on, CLEAN_ENV)  # starts
+    message = next(f.message for f in findings if f.code == "reasoning_loop_enabled")
+    assert "6 model calls" in message and "experimental" in message
+    assert "reasoning_loop_enabled" not in codes(check_settings(production_settings(), CLEAN_ENV))  # off: quiet
+    laptop = production_settings(use_sqlite=True, reasoning_loop_enabled=True)
+    assert "reasoning_loop_enabled" not in codes(check_settings(laptop, {"APP_ENV": "development"}))
+
+
 @pytest.mark.parametrize(
     ("override", "code"),
     [

@@ -305,3 +305,69 @@ async def test_leftovers_of_an_erased_organisation_are_swept_with_dry_run_on_and
             await db.execute(text("DELETE FROM agent_memory_episodes WHERE org_id IN (:a, :b)"), {"a": erased, "b": other})
             await ephemeral._checkpoints_delete(db, other)
             await db.commit()
+
+
+async def test_temporal_analysis_events_follow_the_registry_dry_run_counts_and_off_deletes(maker) -> None:
+    """`temporal_events` is a dry-run-by-default purge (a reader depends on the history): with RETENTION_DRY_RUN on it
+    COUNTS the events older than RETENTION_TEMPORAL_DAYS (730) and keeps every row; with it off it deletes exactly those, for
+    every company, and nothing younger. A run bound to one organisation never reaches the platform-wide purge."""
+    from app.services.privacy.registry import Enforcement
+    from app.services.privacy.registry_stores import PURGES
+
+    assert PURGES["temporal_events"].enforcement == Enforcement.DRY_RUN_DEFAULT
+    assert "temporal_events" not in retention.ENFORCED_ALWAYS
+    days = get_settings().retention_temporal_days
+    assert days == 730 and retention.platform_policy()["temporal_days"] == 730
+    now = datetime.now(UTC)
+    ts = {"old": (now - timedelta(days=days + 70)).timestamp(), "edge": (now - timedelta(days=days - 5)).timestamp(),
+          "fresh": (now - timedelta(days=30)).timestamp()}
+    async with maker() as db:
+        a, b = await company(db, now), await company(db, now)
+        ids: dict[str, list[str]] = {a: [], b: []}
+        for org, kinds in ((a, ("old", "edge", "fresh")), (b, ("old", "fresh"))):
+            for kind in kinds:
+                ids[org].append(await put(db, "temporal_analysis_events", org_id=org, recorded_at=ts[kind],
+                                          agent="cfo", period="2024-01", metrics="{}", narrative=f"temporal {kind}"))
+        await db.commit()
+    events = T["temporal_analysis_events"]
+
+    async def left(org: str) -> list[str]:
+        async with maker() as db:
+            rows = (await db.execute(select(events.c.narrative).where(events.c.org_id == org))).scalars().all()
+        return sorted(rows)
+
+    try:
+        async with maker() as db:
+            dry = await retention.run_retention(db, dry_run=True, now=now)
+        assert dry["counts"]["temporal_events"] >= 2 and dry["actions"]["temporal_events"] == "counted"
+        assert await left(a) == ["temporal edge", "temporal fresh", "temporal old"] and await left(b) == [
+            "temporal fresh", "temporal old"], "a dry run deleted temporal events"
+
+        async with maker() as db:  # bound to one organisation: the platform-wide purge does not run
+            bound = await retention.run_retention(db, dry_run=False, org_id=a, now=now)
+        assert "temporal_events" not in bound["counts"]
+        assert len(await left(a)) == 3 and len(await left(b)) == 2
+
+        async with maker() as db:
+            off = await retention.run_retention(db, dry_run=False, now=now)
+        assert off["counts"]["temporal_events"] >= 2 and off["actions"]["temporal_events"] == "deleted"
+        assert await left(a) == ["temporal edge", "temporal fresh"], "the old event stayed or a younger one went"
+        assert await left(b) == ["temporal fresh"]
+        async with maker() as db:
+            again = await retention.run_retention(db, dry_run=False, now=now)
+        assert again["counts"]["temporal_events"] == 0, "not idempotent"
+
+        # 0 keeps everything, whatever the age
+        async with maker() as db:
+            await put(db, "temporal_analysis_events", org_id=a, recorded_at=ts["old"], agent="cfo", period="2020-01",
+                      metrics="{}", narrative="temporal ancient")
+            await db.commit()
+        policy = {**retention.platform_policy(), "temporal_days": 0}
+        async with maker() as db:
+            out = await retention.purge_platform(db, policy, dry_run=False, now=now)
+            await db.commit()
+        assert out["temporal_events"] == 0 and "temporal ancient" in await left(a)
+    finally:
+        async with maker() as db:
+            await db.execute(events.delete().where(events.c.org_id.in_([a, b])))
+            await db.commit()

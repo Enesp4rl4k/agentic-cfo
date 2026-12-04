@@ -629,3 +629,11 @@ async def test_every_table_of_the_migrated_schema_with_an_organisation_reference
         f"tables of the migrated schema that point at an organisation and are missing from the erasure inventory: "
         f"{explain(missing)}"
     )
+    # The class, not only the organisation-column case: a table linked through `job_id` or `company_id` has no model and
+    # no inventory entry either. Every table of the migrated database needs a model or a reason (OUTSIDE_THE_ORM).
+    from tests.erasure_inventory import without_a_model
+
+    assert without_a_model(schema) == [], (
+        "tables of the migrated database with neither an ORM model nor an OUTSIDE_THE_ORM entry (the erasure plan, the "
+        f"write guard and the registry cannot see them): {without_a_model(schema)}"
+    )

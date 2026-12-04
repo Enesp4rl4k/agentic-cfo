@@ -16,7 +16,10 @@ CARD = "4111111111111111"
 # type -> (values as written, prose labels, JSON / dict keys)
 TYPES: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = {
     "TCKN": ((TCKN,), ("TCKN", "T.C. Kimlik No", "TC", "Kimlik No", "Kimlik"), ("tckn", "tc_kimlik_no", "kimlik_no")),
-    "VKN": ((VKN,), ("VKN", "Vergi No", "Vergi Kimlik No"), ("vkn", "vergi_no", "tax_id")),
+    # "Vergi" alone is NOT here: it heads tax-amount columns (BARE_VERGI below). It is an identity label only with
+    # No / Numarası / Kimlik, or as VKN.
+    "VKN": ((VKN,), ("VKN", "Vergi No", "Vergi Kimlik No", "Vergi Numarası", "Vergi Kimlik", "Vergi Kimlik Numarası"),
+            ("vkn", "vergi_no", "tax_id", "vergi_kimlik_no", "tax_no", "tax_number")),
     "TEL": (("0532 123 45 67", "05321234567"), ("Tel", "GSM", "Telefon", "Cep"), ("phone", "telefon", "gsm")),
     "IBAN": ((IBAN, "TR33 0006 1005 1978 6457 8413 26"), ("IBAN",), ("iban",)),
     "CARD": ((CARD, "4111 1111 1111 1111"), ("Kart No", "Kart"), ("card_no", "kart_no")),
@@ -34,6 +37,19 @@ IBAN_PAIRS = ((IBAN, IBAN_B), (IBAN_B, IBAN), (IBAN, IBAN_DE), (IBAN_DE, IBAN), 
               ("TR33 0006 1005 1978 6457 8413 26", IBAN_B))
 PAIR_SHAPES = ("{a}{b}", "IBAN: {a}{b}", "IBAN {a} {b}", "{a}{b}{a}", "{a}\n{b}", "{a_low}{b_low}",
                "Alıcı {a}{b} tutar 1.500,00 TL")
+
+
+# The label that must NOT make an integer an identifier: "Vergi" alone heads a tax-AMOUNT column. A 10-digit unformatted integer
+# there is an amount even when it passes the VKN checksum (about one in ten does). {label} {sign}{value}
+BARE_VERGI_LABELS = ("Vergi", "vergi", "VERGI", "Vergi ")
+BARE_VERGI_SHAPES = ("{label} | {sign}{value} |", "| {label} | {sign}{value} |", "| {label} |{sign}{value}|", "{label}; {sign}{value};",
+                     "{label}	{sign}{value}	", "{label}: {sign}{value}", "{label}={sign}{value}", "{label} {sign}{value}",
+                     '{{"{label}": {sign}{value}}}', "Ödeme kaydı; {label}: {sign}{value} ile eşleşti.")
+
+
+def bare_vergi_cases(values: tuple[str, ...]) -> list[str]:
+    return [shape.format(label=label, sign=sign, value=value)
+            for value in values for label in BARE_VERGI_LABELS for sign in SIGNS for shape in BARE_VERGI_SHAPES]
 
 
 def _core(value: str) -> str:

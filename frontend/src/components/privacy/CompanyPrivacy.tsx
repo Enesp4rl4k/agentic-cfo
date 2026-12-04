@@ -6,6 +6,12 @@ import { useI18n } from "@/hooks/useI18n";
 import { ErasureStates } from "./ErasureStates";
 import { downloadBlob, type ErasureRequestRow, type ExportState } from "./types";
 
+/** The server's own sentence when it refuses the erasure with a 409 (an active paid subscription must be cancelled first). */
+function refusalDetail(err: unknown): string | null {
+  const r = (err as { response?: { status?: number; data?: { error?: unknown } } } | null)?.response;
+  return r?.status === 409 && typeof r.data?.error === "string" ? r.data.error : null;
+}
+
 type Props = { isOwner: boolean; initialExport: ExportState | null; coolingOffDays: number; supportContact: string | null };
 
 /** Owner-only: the company export (a job) and the erasure request with its cooling-off and its cancel. */
@@ -58,8 +64,8 @@ export function CompanyPrivacy({ isOwner, initialExport, coolingOffDays, support
       const d = res.data?.data as { request_id: string; confirmation_phrase: string };
       setPhrase({ id: d.request_id, text: d.confirmation_phrase });
       setTyped("");
-    } catch {
-      setMessage(c.eraseFailed);
+    } catch (err) {
+      setMessage(refusalDetail(err) ?? c.eraseFailed);
     }
   }
 
@@ -71,8 +77,8 @@ export function CompanyPrivacy({ isOwner, initialExport, coolingOffDays, support
       setMessage(c.eraseScheduled.replace("{date}", day(d.execute_after ?? null)));
       setPhrase(null);
       await loadRequests();
-    } catch {
-      setMessage(c.eraseFailed);
+    } catch (err) {
+      setMessage(refusalDetail(err) ?? c.eraseFailed);
     }
   }
 
