@@ -485,7 +485,13 @@ async def purge_konuk_kimligi(db: AsyncSession, org_id: str) -> dict[str, int]:
     if org is None or not is_guest_org(org):
         return {"users": 0, "orgs": 0}
     await db.execute(text("DELETE FROM usage_events WHERE org_id = :o"), {"o": org_id})
-    users = await db.execute(delete(User).where(User.org_id == org_id, User.email.like("%@demo.local")))
+    from app.core.email_address import normalize_email
+
+    demo_users = [
+        u.id for u in (await db.execute(select(User).where(User.org_id == org_id))).scalars()
+        if normalize_email(u.email).endswith("@demo.local")
+    ]
+    users = await db.execute(delete(User).where(User.id.in_(demo_users))) if demo_users else None
     orgs = await db.execute(delete(Organization).where(Organization.id == org_id))
     await db.commit()
-    return {"users": int(users.rowcount or 0), "orgs": int(orgs.rowcount or 0)}
+    return {"users": int(users.rowcount or 0) if users is not None else 0, "orgs": int(orgs.rowcount or 0)}

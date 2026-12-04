@@ -107,7 +107,7 @@ async def yenileme_gerekli(db: AsyncSession, org_id: str, bugun: date) -> bool:
     for ad in NAKIT_DOSYALARI:
         if not await _tamam_mi(db, org_id, ad):
             return True
-    acilis = (await proven_balances(db, org_id, "TRY")).get("opening")
+    acilis = (await proven_balances(db, org_id)).get("opening")
     if not acilis:
         return True
     return (bugun - date.fromisoformat(str(acilis["date"])[:10])).days > yenileme_esigi_gun()
@@ -293,7 +293,7 @@ async def golden_yenile_gerekirse(db: AsyncSession, bugun: date) -> str:
 
 
 async def golden_ekstre_yasi(db: AsyncSession, bugun: date) -> int | None:
-    """Golden'ın kanıtlı TRY bakiyesinin gün olarak yaşı; golden ya da kanıt yoksa None (preflight uyarısı için)."""
+    """Golden'ın kanıtlı bakiyesinin (org'un etkin para biriminde) gün olarak yaşı; golden ya da kanıt yoksa None (preflight uyarısı için)."""
     from app.models.organization import Organization
     from app.services.bank_accounts import proven_balances
     from app.services.demo_template import GOLDEN_SLUG
@@ -301,7 +301,7 @@ async def golden_ekstre_yasi(db: AsyncSession, bugun: date) -> int | None:
     golden = (await db.execute(select(Organization).where(Organization.slug == GOLDEN_SLUG))).scalar_one_or_none()
     if golden is None:
         return None
-    acilis = (await proven_balances(db, str(golden.id), "TRY")).get("opening")
+    acilis = (await proven_balances(db, str(golden.id))).get("opening")
     if not acilis:
         return None
     return max(0, (bugun - date.fromisoformat(str(acilis["date"])[:10])).days)
