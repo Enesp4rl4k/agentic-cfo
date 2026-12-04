@@ -273,13 +273,16 @@ async def get_usage(
         "allowed_agents": ["cfo", "risk", "audit"]
       }
     """
-    from app.services.usage_meter import get_usage_summary
+    from app.services.usage_meter import MeteringUnavailable, get_usage_summary
 
     org_id = str(user.org_id) if user.org_id else None
     if not org_id:
         raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
 
-    summary = await get_usage_summary(org_id, db)
+    try:
+        summary = await get_usage_summary(org_id, db)
+    except MeteringUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Kullanım bilgisi şu an okunamıyor; lütfen tekrar deneyin.") from exc
     return {"data": summary, "error": None}
 
 
@@ -301,6 +304,7 @@ async def check_resource_limit(
     """
     from app.services.usage_meter import (
         PLAN_LIMITS,
+        MeteringUnavailable,
         get_monthly_usage,
         get_org_plan,
     )
@@ -316,11 +320,14 @@ async def check_resource_limit(
     if not org_id:
         raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
 
-    plan_name = await get_org_plan(org_id, db)
+    try:
+        plan_name = await get_org_plan(org_id, db)
+        current   = await get_monthly_usage(org_id, resource, db)
+    except MeteringUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Kullanım bilgisi şu an okunamıyor; lütfen tekrar deneyin.") from exc
     limits    = PLAN_LIMITS.get(plan_name, PLAN_LIMITS["free"])
     limit_key = f"{resource}s_per_month"
     max_val   = limits.get(limit_key, -1)
-    current   = await get_monthly_usage(org_id, resource, db)
 
     allowed = max_val == -1 or current < max_val
 

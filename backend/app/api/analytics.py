@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import load_owned_job, owned_job
 from app.api.auth import get_current_user
+from app.core import degraded
 from app.database import get_db
 from app.models.user import User
 from app.services.forecast_backtest import build_backtest
@@ -73,8 +74,9 @@ async def _load_transactions_for_job(
             for tx in txs
         ]
     except Exception as exc:
-        logger.warning("Failed to load transactions for job=%s: %s", job_id, exc)
-        return []
+        # Used to return [] here, which the endpoint reported as "no transaction data for this job".
+        degraded.soft_fail("analytics.load_transactions", exc)
+        raise HTTPException(status_code=503, detail="İşlem verisi şu an okunamadı; lütfen tekrar deneyin.") from exc
 
 
 async def _load_cashflow_series(
@@ -112,8 +114,9 @@ async def _load_cashflow_series(
 
         return series, dates
     except Exception as exc:
-        logger.warning("Failed to load cashflow series for job=%s: %s", job_id, exc)
-        return [], []
+        # Used to return ([], []): an unreadable report looked like a job with no cash flow.
+        degraded.soft_fail("analytics.load_cashflow_series", exc)
+        raise HTTPException(status_code=503, detail="Nakit akışı verisi şu an okunamadı; lütfen tekrar deneyin.") from exc
 
 
 # ── POST /analytics/advanced-anomaly ─────────────────────────────────────────

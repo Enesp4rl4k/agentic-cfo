@@ -14,6 +14,7 @@ from typing import Any
 
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
+from app.core import degraded
 from app.core.currency_totals import (
     DEFAULT_BASE,
     currency_note,
@@ -251,7 +252,8 @@ async def run_pnl(state: CFOState, config: AgentRunConfig) -> SkillResult:
             from app.services.evidence_builder import get_evidence_builder
             pnl = get_evidence_builder().attach_pnl_evidence(pnl, transactions)
         except Exception as ev_exc:
-            logger.debug("Evidence builder (non-fatal): %s", ev_exc)
+            degraded.soft_fail("pnl.evidence", ev_exc, propagate_programming=False)
+            pnl["evidence_unavailable"] = True
 
         return SkillResult(
             ok=True,

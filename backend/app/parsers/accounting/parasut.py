@@ -155,7 +155,7 @@ class ParasutParser(BankParser):
         """
         try:
             rows = list(csv.reader(io.StringIO(text), delimiter=","))
-        except Exception:
+        except csv.Error:  # a malformed file; any other error is a bug and must not read as "no rows"
             return []
 
         if not rows:
@@ -229,7 +229,7 @@ class ParasutParser(BankParser):
         """Parse Paraşüt invoice list export."""
         try:
             rows = list(csv.reader(io.StringIO(text), delimiter=","))
-        except Exception:
+        except csv.Error:  # a malformed file; any other error is a bug and must not read as "no rows"
             return []
 
         if not rows:
@@ -283,7 +283,7 @@ class ParasutParser(BankParser):
         """Parse Paraşüt bank movement export."""
         try:
             rows = list(csv.reader(io.StringIO(text), delimiter=","))
-        except Exception:
+        except csv.Error:  # a malformed file; any other error is a bug and must not read as "no rows"
             return []
 
         if not rows:

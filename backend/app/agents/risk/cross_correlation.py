@@ -111,7 +111,7 @@ class CrossKRIAnalyzer:
                             "strength":  "güçlü" if abs(r) > 0.7 else "orta",
                             "direction": "birlikte hareket" if r > 0 else "ters yönde hareket",
                         })
-                except Exception:
+                except (ValueError, FloatingPointError):  # series the correlation cannot be computed for
                     matrix[names[i]][names[j]] = 0.0
 
         pairs.sort(key=lambda x: -abs(x["pearson_r"]))
@@ -156,7 +156,7 @@ class CrossKRIAnalyzer:
                         r = float(np.corrcoef(x_lag, y_fut)[0, 1])
                         if not np.isnan(r) and abs(r) > abs(best_r):
                             best_lag, best_r = lag, r
-                    except Exception:
+                    except (ValueError, FloatingPointError):
                         continue
 
                 if abs(best_r) >= 0.5:

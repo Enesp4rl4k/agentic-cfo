@@ -30,6 +30,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core import degraded
+
 logger = logging.getLogger(__name__)
 
 _SKIP_PATHS    = {"/health", "/docs", "/redoc", "/openapi.json", "/favicon.ico"}
@@ -164,4 +166,6 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
                     db.add(log)
                     await db.commit()
         except Exception as exc:
-            logger.debug("Audit log write skipped or timed out: %s", exc)
+            # A request that changed data and left no audit row: counted and logged at ERROR (it was DEBUG). The
+            # request itself is never failed by it.
+            degraded.report("audit.write", exc)

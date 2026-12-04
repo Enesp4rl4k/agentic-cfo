@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api import ws_auth
 from app.api.access import current_user_org_matches, require_writer
 from app.api.auth import get_current_user
+from app.core import degraded
 from app.database import get_db
 from app.models.alert_rule import AlertHistory, AlertRule
 from app.models.user import User
@@ -191,8 +192,9 @@ async def alert_history(
         }
 
     except Exception as exc:
-        logger.warning("Alert history failed for org=%s: %s", org_id, exc)
-        return {"data": {"org_id": org_id, "alerts": [], "count": 0}, "error": None}
+        # An empty history with `error: null` was "no alerts fired". Unreadable is said.
+        degraded.soft_fail("alerts.history", exc)
+        raise HTTPException(status_code=503, detail="Uyarı geçmişi şu an okunamadı; lütfen tekrar deneyin.") from exc
 
 
 # ── Acknowledge endpoint ──────────────────────────────────────────────────────
@@ -330,9 +332,9 @@ async def list_alert_rules(
         )
         rules = [row.to_dict() for row in result.scalars().all()]
         return {"data": {"org_id": org_id, "rules": rules, "count": len(rules)}, "error": None}
-    except Exception:
-        logger.exception("Alert rule list failed for org=%s", org_id)
-        return {"data": {"org_id": org_id, "rules": [], "count": 0}, "error": None}
+    except Exception as exc:
+        degraded.soft_fail("alerts.rules", exc)
+        raise HTTPException(status_code=503, detail="Uyarı kuralları şu an okunamadı; lütfen tekrar deneyin.") from exc
 
 
 @router.post("/alerts/rules",

@@ -28,6 +28,7 @@ from app.api.access import NOT_FOUND, can_access, ensure_tenant, load_owned_job,
 from app.api.access import require_smmm as _require_smmm
 from app.api.auth import get_current_user
 from app.api.deps_regional import require_tr_pack
+from app.core import degraded
 from app.database import get_db
 from app.models.analysis_job import AnalysisJob
 from app.models.smmm_onay import OnayDurumu, SMMMOnayKaydi
@@ -518,8 +519,9 @@ async def get_onay_package(
         if sync_run_id:
             cq = cq.where(CanonicalTransaction.sync_run_id == str(sync_run_id))
         canonical_count = int((await db.execute(cq)).scalar_one() or 0)
-    except Exception:
-        canonical_count = 0
+    except Exception as exc:
+        degraded.soft_fail("smmm_onay.canonical_count", exc)
+        raise HTTPException(status_code=503, detail="Onay paketi şu an hazırlanamadı; lütfen tekrar deneyin.") from exc
 
     awaiting_review = bool(job.awaiting_review) or str(job.status) == "awaiting_review"
     failed = str(job.status) == "failed"

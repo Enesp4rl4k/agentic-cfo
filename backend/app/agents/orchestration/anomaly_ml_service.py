@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from app.core import degraded
 from app.core.currency_totals import fmt_amount
 
 logger = logging.getLogger(__name__)
@@ -135,7 +136,7 @@ def _build_feature_matrix(transactions: list[dict]) -> tuple[list[list[float]], 
                 dt = datetime.fromisoformat(str(raw_date).replace("Z", "+00:00"))
                 dow = dt.weekday() / 6.0
                 month_pos = (dt.day - 1) / 30.0
-        except Exception:
+        except ValueError:  # an unparseable date keeps the neutral defaults above
             pass
 
         vendor = str(t.get("vendor", "") or "unknown")
@@ -232,8 +233,9 @@ def _run_isolation_forest(
     except ImportError:
         logger.debug("scikit-learn not installed — skipping Isolation Forest")
         return []
-    except Exception as exc:
-        logger.warning("Isolation Forest failed: %s", exc)
+    except (ValueError, ArithmeticError, MemoryError) as exc:
+        # Input the model cannot fit. A bug (TypeError, AttributeError ...) is not "no anomalies": it propagates.
+        degraded.report("anomaly_ml.isolation_forest", exc)
         return []
 
 
@@ -272,8 +274,8 @@ def _run_dbscan(
     except ImportError:
         logger.debug("scikit-learn not installed — skipping DBSCAN")
         return []
-    except Exception as exc:
-        logger.warning("DBSCAN failed: %s", exc)
+    except (ValueError, ArithmeticError, MemoryError) as exc:
+        degraded.report("anomaly_ml.dbscan", exc)
         return []
 
 
@@ -379,7 +381,8 @@ class AnomalyMLService:
                 for tid in (ra.get("transaction_ids") or []):
                     rule_ids.add(str(tid))
         except Exception as exc:
-            logger.warning("Rule-based detectors failed: %s", exc)
+            # The rule votes are missing from the ensemble: counted and logged at ERROR; a bug propagates.
+            degraded.soft_fail("anomaly_ml.rule_detectors", exc)
 
         # ── Step 4: Ensemble or individual results ────────────────────────────
         if use_ensemble:

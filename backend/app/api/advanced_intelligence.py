@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import load_owned_job, require_writer
 from app.api.auth import get_current_user
+from app.core import degraded
 from app.core.http_headers import content_disposition
 from app.database import get_db
 from app.models.user import User
@@ -186,9 +187,10 @@ async def get_alert_history(
         return {"data": {"alerts": alerts, "count": len(alerts)}, "error": None}
 
     except Exception as exc:
-        # Tablo henuz yoksa bos dondur
-        logger.debug("Alert history hatasi (table may not exist): %s", exc)
-        return {"data": {"alerts": [], "count": 0}, "error": None}
+        # "The table does not exist yet" at DEBUG, with an empty list: a missing or broken table is a deployment
+        # fault, and an empty history read as "no alert was ever raised".
+        degraded.soft_fail("alerts.proactive_history", exc)
+        raise HTTPException(status_code=503, detail="Uyarı geçmişi şu an okunamadı; lütfen tekrar deneyin.") from exc
 
 
 # ── Board Deck PDF ─────────────────────────────────────────────────────────────

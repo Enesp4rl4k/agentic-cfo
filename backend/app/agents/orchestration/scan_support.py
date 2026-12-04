@@ -7,6 +7,8 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from app.core import degraded
+
 logger = logging.getLogger(__name__)
 
 
@@ -69,5 +71,7 @@ async def active_orgs(db: Any) -> list[str]:
             orgs.update(str(o) for o in rows.scalars())
         return sorted(orgs)[:100]
     except Exception as exc:
-        logger.warning("Proactive scan: active-org query failed: %s", exc)
-        return []
+        # Used to return [] ("no organisation is active"): the scan then reported nothing and looked healthy. The
+        # failure now reaches `run_scheduled_scan`, which records it (`failed_orgs`) and the scheduler shows it.
+        degraded.soft_fail("scan.active_orgs", exc)
+        raise
