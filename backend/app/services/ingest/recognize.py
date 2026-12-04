@@ -357,9 +357,9 @@ def standart_csv(tablo: Tablo, tur: str) -> tuple[str, dict[str, str]]:
     w = csv.writer(out, lineterminator="\n")
     w.writerow([ad for _, ad, _, _ in cikis] + [ad for ad, _ in kullanilan_gizli])
     for vals, ham_tarih, ham_tutar, tasan in satirlar:
-        ham = (None, ham_tarih, ham_tutar)
+        gizli_ham: tuple[str, str, str] = ("", ham_tarih, ham_tutar)
         # Cells beyond the header travel on: the statement reader sees a row wider than its header and holds it.
-        w.writerow(vals + [ham[n] for _, n in kullanilan_gizli] + [str(c).strip() for c in tasan if not bos(c)])
+        w.writerow(vals + [gizli_ham[n] for _, n in kullanilan_gizli] + [str(c).strip() for c in tasan if not bos(c)])
     return out.getvalue(), eslesme
 
 

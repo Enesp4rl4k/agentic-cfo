@@ -77,9 +77,8 @@ def tarih_hucresi(v: Any, sira: str) -> tuple[str | None, str | None]:
     except ValueError:
         return None, None
     if saat:
-        parcalar = [int(x) for x in saat.split(":")]
-        parcalar += [0] * (3 - len(parcalar))
-        zaman = datetime(d.year, d.month, d.day, *parcalar)
+        hh, mm, *ss = (int(x) for x in saat.split(":"))
+        zaman = datetime(d.year, d.month, d.day, hh, mm, ss[0] if ss else 0)
         return (zaman.isoformat() if (zaman.hour or zaman.minute or zaman.second) else d.isoformat()), None
     return d.isoformat(), None
 
