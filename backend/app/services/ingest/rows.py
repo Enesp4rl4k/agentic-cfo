@@ -37,6 +37,7 @@ from app.services.ingest.cells import (
     _parse_date,
 )
 from app.services.ingest.currencies import is_currency_code
+from app.services.ingest.dosya_sinyalleri import BELIRSIZ_TARIH_SUTUNU, BELIRSIZ_TUTAR_SUTUNU
 from app.services.ingest.okuma import ReadLedger
 
 logger = logging.getLogger(__name__)
@@ -289,6 +290,12 @@ def _csv_satiri(
     tx["amount_cents"] = yon.amount_cents
     if yon.amount_cents == 0:
         tx["zero_amount"] = True           # a meaningless row is held, never booked at 0
+    if r_lower.get(BELIRSIZ_TARIH_SUTUNU):
+        tx["date_ambiguous"] = True        # day-first or month-first: the file does not say (dosya_sinyalleri)
+        tx["raw_text"] += f"\n[tarih] belirsiz: {r_lower[BELIRSIZ_TARIH_SUTUNU]}"
+    if r_lower.get(BELIRSIZ_TUTAR_SUTUNU):
+        tx["amount_uncertain"] = True      # more than two kuruş digits: not rounded, held with the cell as written
+        tx["raw_text"] += f"\n[tutar] belirsiz: {r_lower[BELIRSIZ_TUTAR_SUTUNU]}"
     if yon.mismatch:
         tx["balance_mismatch"] = True      # its balance step does not reconcile: held on its own
     if yon.outside:
@@ -348,9 +355,9 @@ def _try_parse_csv(
     try:
         # Excel sheets are read as tab-separated and Turkish exports often use
         # ";" — the header line says which one this file uses.
-        header = raw_text.lstrip("﻿").split("\n", 1)[0]
+        header = (raw_text.lstrip("﻿").splitlines() or [""])[0]   # CR, LF and CRLF all end a line
         delimiter = max((",", ";", "\t"), key=header.count)
-        reader = csv.DictReader(io.StringIO(raw_text), delimiter=delimiter)
+        reader = csv.DictReader(io.StringIO(raw_text, newline=""), delimiter=delimiter)
         if not reader.fieldnames:
             return None
         # Headers are folded (app.core.turkish): "İşlem Tarihi", "AÇIKLAMA" and
@@ -463,8 +470,12 @@ def _tutarli(row: dict[str, str]) -> bool:
 def _tablo_ekstresi(
     file_path: str, atlanan: list[str] | None = None, ledger: ReadLedger | None = None,
 ) -> list[dict[str, Any]] | None:
-    """The statement table inside a spreadsheet, found under any title rows, as transactions."""
-    from app.services.ingest.recognize import standart_csv, tabloyu_sec
+    """The statement table(s) inside a spreadsheet, found under any title rows, as transactions.
+
+    Every sheet that holds a complete statement table is read (a workbook with a sheet per month is one statement
+    per sheet, each judged on its own columns and balances); the other sheets (a summary page) are not tables.
+    """
+    from app.services.ingest.recognize import standart_csv, tablolari_sec
     from app.services.ingest.schemas import BANKA_EKSTRESI
     from app.services.ingest.table import OkunamayanDosya
 
@@ -472,17 +483,27 @@ def _tablo_ekstresi(
     try:
         with open(file_path, "rb") as f:
             veri = f.read()
-        tablo = tabloyu_sec(veri, file_path, BANKA_EKSTRESI)
+        tablolar = tablolari_sec(veri, file_path, BANKA_EKSTRESI)
     except (OSError, OkunamayanDosya):
         return None
-    if tablo is None or not tablo.satirlar:
+    if not tablolar or not any(t.satirlar for t in tablolar):
         return None
     from app.services.statement_account import header_identity
 
-    # The table reader drops only blank rows and repeated headers, and says how many.
-    ledger.read += len(tablo.satirlar) + tablo.bos + tablo.baslik_tekrari
-    ledger.blank += tablo.bos
-    ledger.header_repeats += tablo.baslik_tekrari
-    return _try_parse_csv(
-        standart_csv(tablo, BANKA_EKSTRESI)[0], atlanan, header_identity(tablo.ust_metin), ledger, count_read=False,
-    )
+    out: list[dict[str, Any]] | None = None
+    for tablo in tablolar:
+        sub = ReadLedger()
+        # The table reader drops only blank rows and repeated headers, and says how many.
+        sub.read += len(tablo.satirlar) + tablo.bos + tablo.baslik_tekrari
+        sub.blank += tablo.bos
+        sub.header_repeats += tablo.baslik_tekrari
+        txs = _try_parse_csv(
+            standart_csv(tablo, BANKA_EKSTRESI)[0], atlanan, header_identity(tablo.ust_metin), sub, count_read=False,
+        )
+        if txs is None and len(tablolar) > 1:
+            ledger.reader_failed = ledger.reader_failed or sub.reader_failed
+            continue
+        ledger.add(sub)
+        if txs is not None:
+            out = [*(out or []), *txs]
+    return out

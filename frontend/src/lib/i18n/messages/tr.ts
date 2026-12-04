@@ -3064,6 +3064,7 @@ export const tr: MessageTree = {
       direction_unknown: "yön belirsiz",
       amount_unreadable: "tutar okunamadı",
       date_unreadable: "tarih okunamadı",
+      date_ambiguous: "tarih belirsiz (gün/ay sırası)",
       document_held_together: "aynı belgenin başka bir satırı bekliyor",
       direction_file_unknown: "yön belirsiz",
       summary_suspect: "özet satırı olabilir",

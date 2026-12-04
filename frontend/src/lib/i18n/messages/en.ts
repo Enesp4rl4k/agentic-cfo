@@ -6540,6 +6540,7 @@ export const en: MessageTree = {
       direction_unknown: "direction unclear",
       amount_unreadable: "amount unreadable",
       date_unreadable: "date unreadable",
+      date_ambiguous: "date ambiguous (day/month order)",
       document_held_together: "another row of the same document is waiting",
       direction_file_unknown: "direction unclear",
       summary_suspect: "may be a summary line",

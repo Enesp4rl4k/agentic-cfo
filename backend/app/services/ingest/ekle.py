@@ -33,6 +33,7 @@ from app.services.ingest.recognize import (
     Tanima,
     edefter_ret_nedeni,
     standart_csv,
+    tablolari_sec,
     tabloyu_sec,
     tani,
 )
@@ -101,7 +102,10 @@ async def _finansal_ekle(
     if tanima.tur == S.BANKA_EKSTRESI and uzanti in ("csv", "xlsx", "txt"):
         # The statement as its parser reads it: the header row found under the
         # bank's title rows, one signed amount, ISO dates, no totals row.
-        tablo = await asyncio.to_thread(tabloyu_sec, veri, dosya_adi, S.BANKA_EKSTRESI)
+        tablolar = await asyncio.to_thread(tablolari_sec, veri, dosya_adi, S.BANKA_EKSTRESI)
+        # A workbook with several statement sheets (a sheet per month) is kept as it came: the analysis reads every
+        # sheet; rewriting it as one CSV would keep only one.
+        tablo = tablolar[0] if len(tablolar) == 1 else None
         if tablo is not None:
             from app.services.statement_account import header_identity
 

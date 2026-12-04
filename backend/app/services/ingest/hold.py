@@ -33,6 +33,7 @@ DIRECTION_UNKNOWN = "direction_unknown"
 DIRECTION_FILE = "direction_file_unknown"
 AMOUNT_UNREADABLE = "amount_unreadable"
 DATE_UNREADABLE = "date_unreadable"
+DATE_AMBIGUOUS = "date_ambiguous"   # 02/03/2026 and nothing in the file says day-first or month-first: asked, never guessed
 AMOUNT_ZERO = "amount_zero"
 LINE_UNREADABLE = "line_unreadable"
 AMOUNT_UNCERTAIN = "amount_uncertain"
@@ -93,7 +94,9 @@ def row_reasons(row: dict[str, Any]) -> list[str]:
         reasons.append(AMOUNT_UNREADABLE)
     # A date nobody could read is not "today": the row waits (and so stays out of
     # every total) until a person gives it a date.
-    if parse_transaction_date(row.get("transaction_date"))[1]:
+    if row.get("date_ambiguous"):
+        reasons.append(DATE_AMBIGUOUS)
+    elif parse_transaction_date(row.get("transaction_date"))[1]:
         reasons.append(DATE_UNREADABLE)
     return reasons
 

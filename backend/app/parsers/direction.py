@@ -140,7 +140,7 @@ _AMOUNT = frozenset({"tutar", "amount", "islem tutari", "hareket tutari", "mikta
 _BALANCE = frozenset({"bakiye", "balance", "kalan bakiye", "hesap bakiyesi", "running balance"})
 _DIRECTION = frozenset({
     "b a", "a b", "borc alacak", "alacak borc", "d c", "c d", "dc", "islem tipi", "islem turu", "hareket tipi",
-    "hareket turu", "tur", "tip", "type", "borc alacak durumu", "yon",
+    "hareket turu", "tur", "tip", "type", "borc alacak durumu", "yon", "islem yonu", "hareket yonu",
 })
 _DATE = frozenset({"tarih", "date", "islem tarihi", "transaction date", "valor"})
 _DESCRIPTION = frozenset({"aciklama", "description", "detay", "islem aciklamasi", "aciklama detayi"})

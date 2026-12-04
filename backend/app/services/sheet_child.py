@@ -50,6 +50,22 @@ def metin_coz(veri: bytes) -> str:
     text goes through this one, so they cannot disagree. The detection is bounded: three fixed candidates,
     each one pass over a file the upload cap has already bounded.
     """
+    # UTF-16 (Excel's "Unicode Text" export, some bank tools) is recognised by its byte-order mark, or by the NUL
+    # bytes every ASCII character carries in it. Decoded as cp1254 it is NUL-riddled garbage no reader can use.
+    if veri[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        try:
+            return veri.decode("utf-16")
+        except UnicodeDecodeError:
+            pass
+    elif len(veri) >= 8 and veri[:200].count(b"\x00") * 3 >= len(veri[:200]):
+        for enc in ("utf-16-le", "utf-16-be"):
+            try:
+                text = veri.decode(enc)
+            except UnicodeDecodeError:
+                continue
+            head = text[:200]
+            if "\x00" not in text and sum(c.isprintable() or c in "\r\n\t" for c in head) >= len(head) * 0.95:
+                return text
     for enc in ("utf-8-sig", "cp1254"):
         try:
             return veri.decode(enc)
@@ -273,7 +289,7 @@ def read_csv(data: bytes, limits: dict[str, int]) -> list[dict[str, Any]]:
     rows: list[list[str]] = []
     cells = 0
     try:
-        for r in csv.reader(io.StringIO(metin), delimiter=ayirici(metin)):
+        for r in csv.reader(io.StringIO(metin, newline=""), delimiter=ayirici(metin)):
             if len(r) > limits["max_columns"]:
                 raise SheetLimit("sheet_too_many_columns", sheet="", limit=limits["max_columns"])
             if len(rows) >= limits["max_rows"]:

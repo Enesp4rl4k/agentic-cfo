@@ -38,6 +38,7 @@ from app.services.ingest.hold import (
     BALANCE_MISMATCH,
     CURRENCY_UNKNOWN,
     CURRENCY_UNREADABLE,
+    DATE_AMBIGUOUS,
     DATE_UNREADABLE,
     DIRECTION_FILE,
     DIRECTION_UNKNOWN,
@@ -63,6 +64,7 @@ REASON_TEXT: dict[str, str] = {
     "malformed_row": "sütunlar kaymış olabilir",
     "amount_unreadable": "tutar okunamadı",
     "date_unreadable": "tarih okunamadı",
+    "date_ambiguous": "tarih belirsiz (gün/ay sırası)",
     "document_held_together": "aynı belgenin başka bir satırı bekliyor",
 }
 CURRENCY_REASON = "currency_unknown"
@@ -222,7 +224,7 @@ class UnknownRows(LookupError):
 _FIXES = {
     "type": (DIRECTION_UNKNOWN, DIRECTION_FILE, BALANCE_MISMATCH, OUTSIDE_CHAIN),
     "currency": (CURRENCY_UNKNOWN, CURRENCY_UNREADABLE),
-    "transaction_date": (DATE_UNREADABLE,),
+    "transaction_date": (DATE_UNREADABLE, DATE_AMBIGUOUS),
     "amount_cents": (AMOUNT_UNREADABLE, AMOUNT_ZERO, AMOUNT_UNCERTAIN),
 }
 _EARLIEST = date(2000, 1, 1)

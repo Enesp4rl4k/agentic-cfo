@@ -18,6 +18,14 @@ from typing import Any
 
 from app.core.turkish import fold
 from app.services.ingest import schemas as S
+from app.services.ingest.dosya_sinyalleri import (
+    BELIRSIZ_TARIH_SUTUNU,
+    BELIRSIZ_TUTAR_SUTUNU,
+    ondalik_ayraci,
+    tarih_hucresi,
+    tarih_sirasi,
+    tutar_hassasiyeti_gecersiz,
+)
 from app.services.ingest.table import (
     OkunamayanDosya,
     Tablo,
@@ -233,6 +241,29 @@ def tabloyu_sec(veri: bytes, dosya_adi: str, tur: str) -> Tablo | None:
     return best
 
 
+def tablolari_sec(veri: bytes, dosya_adi: str, tur: str) -> list[Tablo]:
+    """EVERY sheet's table that is complete for the chosen type (a workbook of monthly sheets is one statement per
+    sheet); when none is complete, the one closest table (`tabloyu_sec`) so a partial table is still shown and held.
+
+    `tabloyu_sec` alone returned the best sheet and the other sheets' rows were never read, never counted, never
+    mentioned: a workbook with a sheet per month booked one month.
+    """
+    uzanti = dosya_adi.rsplit(".", 1)[-1].lower() if "." in dosya_adi else ""
+    sema = S.SEMA_BY_TUR.get(tur)
+    if sema is None:
+        return []
+    bilinen = set(_ESLER[tur])
+    tam: list[Tablo] = []
+    for ad, rows in satirlari_oku(veri, uzanti):
+        t = tabloyu_bul(rows, bilinen, sayfa=ad)
+        if t is not None and t.satirlar and not _eslestir(sema, t.basliklar).eksik:
+            tam.append(t)
+    if tam:
+        return tam
+    en_iyi = tabloyu_sec(veri, dosya_adi, tur)
+    return [en_iyi] if en_iyi is not None else []
+
+
 # ── Normalisation ───────────────────────────────────────────────────────────
 
 def _deger(alan: S.Alan, v: Any, carpan: int = 1) -> Any:
@@ -269,8 +300,14 @@ def standart_csv(tablo: Tablo, tur: str) -> tuple[str, dict[str, str]]:
     cikis: list[tuple[int, str, S.Alan | None, int]] = []
     kullanilan: set[str] = set()
     eslesme: dict[str, str] = {}
+    # A value date ("Valör") is an alias of the date column, but it is not the movement's date: when the file also
+    # has an own transaction-date column, that one is the date, wherever the columns stand.
+    tarih_basliklari = [i for i, h in enumerate(tablo.basliklar) if h and esler.get(anahtar(h)) == "tarih"]
+    tercih = next((i for i in tarih_basliklari if "valor" not in anahtar(tablo.basliklar[i])), None)
     for i, h in enumerate(tablo.basliklar):
         ad = esler.get(anahtar(h)) if h else None
+        if ad == "tarih" and tercih is not None and i != tercih:
+            ad = None
         if ad and ad not in kullanilan:
             kullanilan.add(ad)
             eslesme[ad] = h
@@ -281,14 +318,52 @@ def standart_csv(tablo: Tablo, tur: str) -> tuple[str, dict[str, str]]:
         elif h:
             cikis.append((i, h, None, 1))
 
-    out = io.StringIO()
-    w = csv.writer(out, lineterminator="\n")
-    w.writerow([ad for _, ad, _, _ in cikis])
+    # A statement's cells are judged against the FILE (app.services.ingest.dosya_sinyalleri): a date such as
+    # 02/03/2026 is read in the order another date of the file proves, else the row is held; a "1.234,567" is held,
+    # not rounded. The held cell's own text travels in a hidden column that exists only in a file that needs it.
+    sira = _tarih_sirasi_dosyada(tablo, cikis) if tur == S.BANKA_EKSTRESI else None
+    onceki = {h: i for i, h in enumerate(tablo.basliklar) if h in (BELIRSIZ_TARIH_SUTUNU, BELIRSIZ_TUTAR_SUTUNU)}
+    sayi_i = [i for i, _, al, _ in cikis if al is not None and al.tur == S.SAYI]
+    ondalik = ondalik_ayraci([r[i] for r in tablo.satirlar for i in sayi_i if i < len(r)]) if sira is not None else None
+    satirlar: list[tuple[list[str], str, str, list[Any]]] = []
     for k, row in enumerate(tablo.satirlar):
         if tur != S.BANKA_EKSTRESI and k in tablo.toplam_satirlari:
             continue    # a total line of a staff list or a bill: not a record (statements keep it: rows.py judges it)
-        vals = [(_deger(a, row[i], k) if a else ("" if bos(row[i]) else str(row[i]).strip()))
-                for i, _, a, k in cikis]
+        vals = [(_deger(a, row[i], carpan) if a else ("" if bos(row[i]) else str(row[i]).strip()))
+                for i, _, a, carpan in cikis]
+        ham_tarih = ham_tutar = ""
+        if sira is not None:
+            # A file this reader wrote before (ekle._finansal_ekle normalises, then the analysis reads it again) already
+            # carries the held cells' text in its hidden columns: they are kept, not shadowed by a second column.
+            ham_tarih, ham_tutar = (str(row[j]).strip() if j is not None and j < len(row) and not bos(row[j]) else ""
+                                    for j in (onceki.get(BELIRSIZ_TARIH_SUTUNU), onceki.get(BELIRSIZ_TUTAR_SUTUNU)))
+            for n, (i, _, a, _carpan) in enumerate(cikis):
+                if a is None or bos(row[i]):
+                    continue
+                if a.tur == S.TARIH and a.ad == "tarih":
+                    iso, ham = tarih_hucresi(row[i], sira)
+                    if ham is not None:
+                        vals[n], ham_tarih = "", ham
+                    elif iso is not None:
+                        vals[n] = iso
+                    else:
+                        vals[n] = str(row[i]).strip()      # unreadable stays as written: the row waits with it
+                elif a.tur == S.SAYI and tutar_hassasiyeti_gecersiz(row[i], ondalik):
+                    ham_tutar = ham_tutar or str(row[i]).strip()
+        satirlar.append((vals, ham_tarih, ham_tutar, row[len(tablo.basliklar):]))
+    gizli = [(BELIRSIZ_TARIH_SUTUNU, 1), (BELIRSIZ_TUTAR_SUTUNU, 2)]
+    kullanilan_gizli = [(ad, n) for ad, n in gizli if ad not in onceki and any(s[n] for s in satirlar)]
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\n")
+    w.writerow([ad for _, ad, _, _ in cikis] + [ad for ad, _ in kullanilan_gizli])
+    for vals, ham_tarih, ham_tutar, tasan in satirlar:
+        ham = (None, ham_tarih, ham_tutar)
         # Cells beyond the header travel on: the statement reader sees a row wider than its header and holds it.
-        w.writerow(vals + [str(c).strip() for c in row[len(tablo.basliklar):] if not bos(c)])
+        w.writerow(vals + [ham[n] for _, n in kullanilan_gizli] + [str(c).strip() for c in tasan if not bos(c)])
     return out.getvalue(), eslesme
+
+
+def _tarih_sirasi_dosyada(tablo: Tablo, cikis: list[tuple[int, str, S.Alan | None, int]]) -> str:
+    """The order of the file's slash/dash dates, from the statement's date column and the rows above the header."""
+    i = next((i for i, _, a, _ in cikis if a is not None and a.tur == S.TARIH and a.ad == "tarih"), None)
+    return tarih_sirasi([r[i] for r in tablo.satirlar if i is not None and i < len(r)], tablo.ust_metin)

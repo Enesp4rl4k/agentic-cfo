@@ -1,0 +1,45 @@
+ÖRNEK TEST TİCARET A.Ş. (KURGU) - HESAP HAREKETLERİ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açıklama;Tutar;Bakiye
+02.02.2026;ÇEK TAHSİLATI Deneme Gıda Ltd. Şti. R001;54.690,81;5.054.690,81
+05.02.2026;KDV ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R002;-62.146,26;4.992.544,55
+06.02.2026;KOMİSYON Örnek Kırtasiye Ltd. Şti. R003;-39.768,88;4.952.775,67
+06.02.2026;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R004;-7,97;4.952.767,70
+07.02.2026;POS TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R005;57.712,78;5.010.480,48
+09.02.2026;POS TAHSİLATI Öğrenci Test Yayınları Ltd. R006;294,91;5.010.775,39
+10.02.2026;FATURA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R007;-62.421,83;4.948.353,56
+11.02.2026;FAST-GELEN Öğrenci Test Yayınları Ltd. R008;25.579,84;4.973.933,40
+Sayfa 2
+
+Tarih;Açıklama;Tutar;Bakiye
+12.02.2026;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R009;-21.587,25;4.952.346,15
+15.02.2026;KİRA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R010;-4.095,92;4.948.250,23
+18.02.2026;FAST-GELEN Kurgusal İnşaat Taah. A.Ş. R011;538.509,76;5.486.759,99
+21.02.2026;KDV ÖDEMESİ Öğrenci Test Yayınları Ltd. R012;-736,69;5.486.023,30
+24.02.2026;İADE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R013;473,61;5.486.496,91
+24.02.2026;FATURA ÖDEMESİ Öğrenci Test Yayınları Ltd. R014;-65.023,15;5.421.473,76
+25.02.2026;POS TAHSİLATI Çiğdem Kurgu Tekstil San. R015;75.815,96;5.497.289,72
+25.02.2026;KİRA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R016;-85.566,56;5.411.723,16
+Sayfa 3
+
+Tarih;Açıklama;Tutar;Bakiye
+27.02.2026;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R017;-227.222,09;5.184.501,07
+27.02.2026;İADE-GELEN Uydurma Çelik Ürünleri A.Ş. R018;18.808,70;5.203.309,77
+28.02.2026;KOMİSYON Öğrenci Test Yayınları Ltd. R019;-146.506,67;5.056.803,10
+02.03.2026;İADE-GELEN Uydurma Çelik Ürünleri A.Ş. R020;285.135,10;5.341.938,20
+05.03.2026;FAST-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R021;59.649,95;5.401.588,15
+08.03.2026;KDV ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R022;-887,61;5.400.700,54
+09.03.2026;HAVALE-GELEN Çiğdem Kurgu Tekstil San. R023;888.816,62;6.289.517,16
+09.03.2026;HAVALE-GELEN Öğrenci Test Yayınları Ltd. R024;826.469,69;7.115.986,85
+Sayfa 4
+
+Tarih;Açıklama;Tutar;Bakiye
+09.03.2026;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R025;-874.478,58;6.241.508,27
+11.03.2026;MAAŞ ÖDEMESİ Öğrenci Test Yayınları Ltd. R026;-537.463,66;5.704.044,61
+12.03.2026;KOMİSYON Uydurma Çelik Ürünleri A.Ş. R027;-54.881,10;5.649.163,51
+15.03.2026;HAVALE-GELEN Hayali Yazılım Hizmetleri A.Ş. R028;65.940,33;5.715.103,84
+15.03.2026;KİRA ÖDEMESİ Çiğdem Kurgu Tekstil San. R029;-8.421,72;5.706.682,12
+15.03.2026;MAAŞ ÖDEMESİ Çiğdem Kurgu Tekstil San. R030;-558.525,86;5.148.156,26

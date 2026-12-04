@@ -126,7 +126,7 @@ def sayi(v: Any) -> float | None:
         return float(v)
     if bos(v):
         return None
-    t = str(v).strip()
+    t = str(v).strip().replace("−", "-").replace("–", "-")    # U+2212 and the en dash are minus signs
     negatif = t.startswith("-") or t.endswith("-") or (t.startswith("(") and t.endswith(")"))
     s = re.sub(r"[^\d,.]", "", t)
     if not s or not re.search(r"\d", s):
@@ -136,9 +136,11 @@ def sayi(v: Any) -> float | None:
     elif "," in s:
         parts = s.split(",")
         # "1,500" is fifteen hundred; "12,5" is twelve and a half.
-        s = s.replace(",", "") if len(parts) > 2 or (len(parts) == 2 and len(parts[1]) == 3) else s.replace(",", ".")
+        # A leading zero cannot head a thousands group: "0,500" is a half, not five hundred.
+        s = (s.replace(",", "") if len(parts) > 2 or (len(parts) == 2 and len(parts[1]) == 3 and not parts[0].startswith("0"))
+             else s.replace(",", "."))
     elif s.count(".") > 1 or (s.count(".") == 1 and len(s.split(".")[1]) == 3 and len(s.split(".")[0]) <= 3
-                              and not isinstance(v, float)):
+                              and not s.startswith("0") and not isinstance(v, float)):
         # "45.000" in a Turkish export is forty-five thousand.
         s = s.replace(".", "")
     try:
