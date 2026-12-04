@@ -42,6 +42,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import require_decider, require_writer
 from app.api.auth import get_current_user
+from app.core.clock import business_today
 from app.database import get_db
 from app.models.user import User
 
@@ -259,8 +260,8 @@ async def sync_transactions(
     from app.services.ingest.ekle import EKLENDI, Sahip, islemleri_ekle
     from app.services.ingest.feed import rows_for_pipeline
 
-    start_date = (datetime.now(UTC) - timedelta(days=body.days_back)).strftime("%Y-%m-%d")
-    end_date   = datetime.now(UTC).strftime("%Y-%m-%d")
+    start_date = (business_today() - timedelta(days=body.days_back)).isoformat()
+    end_date   = business_today().isoformat()
 
     client_id, client_secret, sandbox = _get_bank_settings(body.bank_id)
 

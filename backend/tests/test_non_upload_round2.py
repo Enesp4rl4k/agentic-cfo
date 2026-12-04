@@ -200,15 +200,13 @@ def _march(days: list[int], *, fail_next: bool = False, nxt: bool = False):
 
 def _window(monkeypatch, start: str, end: str) -> None:
     """The sync asks for [start, end]: pin the clock the endpoint reads."""
-    import app.api.open_banking as ob
+    from datetime import datetime
 
-    class _Now:
-        @staticmethod
-        def now(tz=None):
-            from datetime import datetime
-            return datetime.fromisoformat(end + "T12:00:00+00:00")
+    from app.core import clock
 
-    monkeypatch.setattr(ob, "datetime", _Now)
+    # Noon UTC is 15:00 in Istanbul: the same calendar day, so the business date the endpoint reads is `end`.
+    # (conftest's `_pinned_clock` restores the session pin after every test.)
+    clock.pin(datetime.fromisoformat(end + "T12:00:00+00:00"), tick=False)
 
 
 async def test_a_pull_that_stopped_on_27_march_does_not_leave_march_complete(client, monkeypatch, tmp_path) -> None:

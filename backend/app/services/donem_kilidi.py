@@ -14,12 +14,12 @@ month are not covered yet (next slice).
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import business_month
 from app.models.donem_kilidi import DonemKilidi
 from app.models.organization import Organization
 
@@ -65,7 +65,7 @@ async def kilitle(db: AsyncSession, org_id: str, donem: str, user_id: str | None
     """
     if not gecerli_donem(donem):
         raise DonemHatasi("Dönem YYYY-AA biçiminde olmalı (ör. 2026-01).")
-    if donem > datetime.now(UTC).strftime("%Y-%m"):
+    if donem > business_month():
         raise DonemHatasi("Gelecekteki bir dönem kapatılamaz.")
     # The same per-organisation lock the ledger correction takes: a close and a correction
     # are serial, and two closes of one month cannot both pass the check below.

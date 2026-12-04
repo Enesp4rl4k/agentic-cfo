@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import current_user_org_matches
 from app.api.auth import get_current_user
+from app.core.clock import business_today
 from app.database import get_db
 from app.models.user import User
 from app.services.smmm_clients import status_for_clients
@@ -182,7 +183,6 @@ async def smmm_takvim(
     Tarih kuralları resmi metinle henüz doğrulanmadı (`kurallar_dogrulandi`); tutar
     yalnızca o müşterinin kendi bankadan yaptığı ödemelerden gelir, yoksa boştur.
     """
-    from datetime import UTC, datetime
 
     from app.models.smmm_portal import SMMMMuhasebeci
     from app.services.smmm_takvim import musteri_takvimi
@@ -192,7 +192,7 @@ async def smmm_takvim(
     ).scalar_one_or_none()
     if not m:
         raise HTTPException(status_code=404, detail="SMMM kaydı bulunamadı")
-    return {"data": await musteri_takvimi(db, m.id, datetime.now(UTC).date(), gun), "error": None}
+    return {"data": await musteri_takvimi(db, m.id, business_today(), gun), "error": None}
 
 
 @router.post("/smmm/clients")

@@ -1,7 +1,7 @@
 """The company ledger: what it holds, and the rows waiting for a person."""
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,6 +14,7 @@ from app.api.auth import get_current_user
 from app.api.contract import Envelope
 from app.api.ledger_schema import LedgerSummaryOut
 from app.api.radar_schema import CashRadarOut
+from app.core.clock import business_today
 from app.database import get_db
 from app.models.canonical_transaction import CanonicalTransaction
 from app.models.open_item import OpenItem
@@ -302,7 +303,7 @@ async def get_cash_radar(
     from app.services.radar_forecast_log import knows_something, record_forecast
 
     if knows_something(result):
-        await record_forecast(db, org_id, result, today=datetime.now(UTC).date())
+        await record_forecast(db, org_id, result, today=business_today())
         await db.commit()
     return {"data": result.to_dict(), "error": None}
 

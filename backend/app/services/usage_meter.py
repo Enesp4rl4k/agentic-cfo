@@ -30,6 +30,8 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
+from app.core.clock import business_month, business_month_start_utc
+
 logger = logging.getLogger(__name__)
 
 
@@ -196,11 +198,12 @@ async def get_monthly_usage(
     """Return how many times resource was used this calendar month."""
     if db is None:
         return 0
+    # The quota month is the business (Europe/Istanbul) month: its first instant, as an aware-UTC value. Resolved
+    # OUTSIDE the try: a mistyped BUSINESS_TIMEZONE is a configuration error and must never read as "0 used"
+    # (a company at its limit would upload without bound). Preflight refuses it at start as well.
+    month_start = business_month_start_utc()
     try:
         from sqlalchemy import text
-
-        now = datetime.now(UTC)
-        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
         async with _guard(db):
             result = await db.execute(
@@ -325,7 +328,7 @@ async def get_usage_summary(org_id: str, db: Any) -> dict[str, Any]:
         "org_id":       org_id,
         "plan":         plan_name,
         "plan_display": limits["display_name"],
-        "period":       datetime.now(UTC).strftime("%Y-%m"),
+        "period":       business_month(),
         "resources":    usage_data,
         "allowed_agents": limits["allowed_agents"],
     }

@@ -67,6 +67,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
+from app.core.clock import business_today
+
 logger = logging.getLogger(__name__)
 
 # ── Expected / mapped field names ────────────────────────────────────────────
@@ -544,7 +546,7 @@ class CSVValidator:
                     for row in data_rows
                 ]
                 parsed_dates: list[date] = []
-                today = datetime.now().date()
+                today = business_today()
 
                 for row_idx, val in enumerate(raw_dates):
                     parsed = _parse_date(val)

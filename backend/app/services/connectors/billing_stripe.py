@@ -24,6 +24,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import business_today
 from app.services.connectors.csv_utils import transactions_to_csv
 from app.services.ingest.currencies import cents_text, is_currency_code, minor_to_cents
 from app.services.ingest.feed import Feed, FeedFailed
@@ -169,5 +170,5 @@ async def pull_stripe_revenue_csv(
     ]
     if not rows:
         return b"", "", feed.partial
-    today = datetime.now(UTC).strftime("%Y%m%d")
+    today = business_today().strftime("%Y%m%d")
     return transactions_to_csv(rows), f"stripe_revenue_{today}.csv", feed.partial

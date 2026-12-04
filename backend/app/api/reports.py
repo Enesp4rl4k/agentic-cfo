@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import load_owned_job, owned_job
 from app.api.auth import get_current_user
+from app.core.clock import business_today
 from app.core.http_headers import content_disposition
 from app.database import get_db
 from app.models.analysis_job import AnalysisJob
@@ -229,8 +230,7 @@ async def download_unified_pdf(
         raise HTTPException(status_code=500, detail=f"PDF üretimi başarısız: {exc}")
 
     company = (ctx.company_name or "sirket").lower().replace(" ", "-")[:25]
-    from datetime import datetime
-    date_str = datetime.now().strftime("%Y%m%d")
+    date_str = business_today().strftime("%Y%m%d")
     filename = f"{company}-yonetim-raporu-{date_str}.pdf"
 
     return Response(

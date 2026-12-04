@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import html
 import logging
-from datetime import UTC, datetime
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -23,6 +22,7 @@ from app.api.access import load_owned_job
 from app.api.auth import get_current_user
 from app.core import degraded
 from app.core.branding import get_brand
+from app.core.clock import business_today
 from app.core.http_headers import content_disposition
 from app.database import get_db
 from app.models.user import User
@@ -160,7 +160,7 @@ async def generate_cfo_summary_pdf(
     engine    = PDFEngine()
     pdf_bytes = await _render(engine.render("cfo_summary", context))
 
-    date_str = datetime.now(UTC).strftime("%Y%m%d")
+    date_str = business_today().strftime("%Y%m%d")
     filename = f"cfo_summary_{date_str}.pdf"
 
     logger.info(
@@ -207,7 +207,7 @@ async def generate_executive_brief_pdf(
     engine    = PDFEngine()
     pdf_bytes = await _render(engine.render("executive_brief", context))
 
-    date_str = datetime.now(UTC).strftime("%Y%m%d")
+    date_str = business_today().strftime("%Y%m%d")
     filename = f"executive_brief_{date_str}.pdf"
 
     logger.info(

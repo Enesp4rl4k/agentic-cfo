@@ -14,12 +14,13 @@ second opinion.
 """
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.core.clock import business_today
 from app.core.currency_totals import DEFAULT_BASE, normalise
 from app.services.bank_accounts import proven_balances
 from app.services.bank_balance import aged_basis, balance_age
@@ -87,7 +88,7 @@ async def company_runway(
     `balances` is `proven_balances` when the caller already loaded it (the radar), so both read one
     account set.
     """
-    today = anchor or datetime.now(UTC).date()
+    today = anchor or business_today()
     found = balances or await proven_balances(db, org_id)
     currency = found["currency"] or DEFAULT_BASE
     view = await ledger_view(db, org_id)

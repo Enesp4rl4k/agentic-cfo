@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import require_writer
 from app.api.deps_regional import require_tr_pack
+from app.core.clock import business_today
 from app.database import get_db
 
 router = APIRouter(dependencies=[Depends(require_tr_pack)])
@@ -115,9 +116,9 @@ async def list_invoices(
 
     # Default: last 30 days
     if not end_date:
-        end_date = datetime.now(UTC).strftime("%Y-%m-%d")
+        end_date = business_today().isoformat()
     if not start_date:
-        start_date = (datetime.now(UTC) - timedelta(days=30)).strftime("%Y-%m-%d")
+        start_date = (business_today() - timedelta(days=30)).isoformat()
 
     try:
         await client.authenticate()

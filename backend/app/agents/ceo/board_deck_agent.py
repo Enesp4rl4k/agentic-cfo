@@ -36,6 +36,7 @@ from functools import partial
 from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
+from app.core.clock import business_month
 from app.core.currency_totals import fmt_compact
 from app.services.runway_display import RunwayView, view_from_fin
 
@@ -561,7 +562,7 @@ async def run_board_deck_agent(
     tech        = state.get("tech_summary") or {}
     cross_risks = state.get("cross_risks") or []
     priorities  = state.get("strategic_priorities") or []
-    period      = state.get("period") or datetime.now(UTC).strftime("%Y-%m")
+    period      = state.get("period") or business_month()
     company     = state.get("company_name") or "Şirket"
 
     try:

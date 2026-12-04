@@ -9,7 +9,7 @@ events from where they actually happen:
     tx.arrived      — parsed transactions landed for that job
     anomaly.detected — a detection pass persisted anomalies for a job (the
                       analysis itself, the daily rescan, or a manual rescan)
-    schedule        — once per UTC day, for every org with a schedule rule
+    schedule        — once per business (Europe/Istanbul) day, for every org with a schedule rule
                       (an hourly scheduler tick; the day keys idempotency)
 
 Every ``EventKind`` has an emitter here — ``test_trigger_sources`` pins that
@@ -44,6 +44,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import business_tz
 from app.models.trigger import TriggerDefinitionRow
 from app.services.triggers.engine import TriggerRunOutcome, handle_event
 
@@ -169,14 +170,14 @@ async def emit_schedule_tick(
     *,
     now: datetime | None = None,
 ) -> list[TriggerRunOutcome]:
-    """``schedule`` — evaluate every org's schedule rules once per UTC day.
+    """``schedule`` — evaluate every org's schedule rules once per business (Europe/Istanbul) day.
 
-    The scheduler calls this hourly; ``event_ref`` is the UTC date, so the
+    The scheduler calls this hourly; ``event_ref`` is the business date, so the
     first tick of a day fires and the rest are duplicates — a server that was
     down at midnight still evaluates that day on its next tick. One org's
     failure is logged and skipped, never another org's evaluation.
     """
-    day = (now or datetime.now(UTC)).astimezone(UTC).date().isoformat()
+    day = (now or datetime.now(UTC)).astimezone(business_tz()).date().isoformat()
     rows = (
         await db.execute(
             select(TriggerDefinitionRow.org_id, TriggerDefinitionRow.events).where(

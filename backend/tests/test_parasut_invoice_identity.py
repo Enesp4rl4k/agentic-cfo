@@ -12,13 +12,14 @@ written from its public shape and not checked against a real account.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 
 import httpx
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
+from app.core.clock import business_today
 from app.core.dates import parse_transaction_date
 from app.core.invoice_identity import document_key, open_item_key
 from app.models.analysis_job import AnalysisJob, JobStatus
@@ -35,7 +36,7 @@ class ParasutWithContacts(Parasut):
     """Invoices that name their contact, as JSON:API does with `include=contact`."""
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
-        today = datetime.now(UTC).date().isoformat()  # the pinned test day (UTC)
+        today = business_today().isoformat()  # the pinned test day (UTC)
         due = (date.today() + timedelta(days=20)).isoformat()
         if request.url.path == "/v4/123456/sales_invoices":
             return httpx.Response(200, json={
