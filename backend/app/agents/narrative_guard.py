@@ -64,7 +64,9 @@ def labels_skipped_ai_step(fn: Callable[P, Awaitable[str]]) -> Callable[P, Await
         finally:
             skipped_steps.reset(token)
         if skipped and isinstance(text, str):
-            note = AI_STEP_SKIPPED["refused" if "refused" in skipped else "off"]
+            from app.platform.llm_budget import skip_note
+
+            note = skip_note(skipped, AI_STEP_SKIPPED["refused" if "refused" in skipped else "off"])
             return text if text.startswith(note) else f"{note}\n{text}"
         return text
 

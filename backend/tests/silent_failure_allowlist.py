@@ -412,7 +412,6 @@ DEFERRED_A: dict[str, tuple[str, str]] = {
     "app/parsers/invoice/__init__.py::TurkishInvoiceParser.can_parse_file#1": ("ingestion P1", "settings read / PDF text probe: any error -> '(False, \"\")' (not an invoice)"),
     "app/parsers/invoice/__init__.py::TurkishInvoiceParser.parse#1": ("ingestion P1", "settings read / PDF text probe: any error -> '(False, \"\")' (not an invoice)"),
     "app/platform/authority_matrix.py::load_active_rules#1": ("compliance P2", "authority rules fall back to defaults silently"),
-    "app/platform/model_gateway.py::_org_month_spend_usd#1": ("limits P1", "org monthly LLM spend lookup falls back to the in-process ledger at DEBUG (a quota path)"),
     "app/post_completion.py::_job_side_effects._emit_trigger_events#1": ("post-completion P2", "post-run side effects (company view, triggers, memory/trend) swallowed"),
     "app/post_completion.py::_save_to_memory_and_trend#1": ("post-completion P2", "post-run side effects (company view, triggers, memory/trend) swallowed"),
     "app/post_completion.py::apply_company_view#1": ("post-completion P2", "post-run side effects (company view, triggers, memory/trend) swallowed"),

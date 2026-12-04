@@ -55,10 +55,6 @@ def cfg(monkeypatch):
     monkeypatch.setattr(langchain_openai, "ChatOpenAI", _Recorder)
     monkeypatch.setattr(mg, "_persist_call_log", lambda **_: None)
 
-    async def _spend(_org):
-        return 0.0
-
-    monkeypatch.setattr(mg, "_org_month_spend_usd", _spend)
     mg.reset_ledger()
     yield s
     mg.reset_ledger()

@@ -8,7 +8,6 @@ import pytest
 from app.platform import model_gateway as mg
 from app.platform.model_gateway import (
     GatewayResult,
-    LLMBudgetExceeded,
     LLMUnavailable,
     complete,
     is_placeholder_key,
@@ -22,10 +21,6 @@ def _clean_gateway(monkeypatch):
     reset_ledger()
     # Don't touch the DB from unit tests — the ledger row write is best-effort.
     monkeypatch.setattr(mg, "_persist_call_log", lambda **_: None)
-    # Budget check: don't hit the DB; drive it from the in-process ledger only.
-    async def _spend(org_id):
-        return float((mg._LEDGER.by_org.get(org_id) or {}).get("cost_usd", 0.0))
-    monkeypatch.setattr(mg, "_org_month_spend_usd", _spend)
     yield
     reset_ledger()
 
@@ -177,42 +172,4 @@ async def test_schema_path_returns_parsed(monkeypatch):
     assert res.text == "özet"
 
 
-# ── per-org budget guard ──────────────────────────────────────────────────
-
-async def test_budget_soft_warn_still_proceeds(monkeypatch, caplog):
-    async def _raw(*_a, **_k):
-        return "ok", None, 1000, 1000
-
-    monkeypatch.setattr(mg, "_raw_chat", _raw)
-    monkeypatch.setattr(mg, "_org_budget_usd", lambda _o: 1.0)
-    # Prime the ledger so the org is at ~90% of a $1.00 budget.
-    mg._LEDGER.by_org["org-warn"] = {"calls": 1, "cost_usd": 0.90}
-
-    with caplog.at_level("WARNING"):
-        res = await complete(task="deep_analysis", prompt="x", org_id="org-warn")
-    assert res.text == "ok"
-    assert any("LLM budget" in r.message for r in caplog.records)
-
-
-async def test_budget_hard_cap_raises(monkeypatch):
-    async def _raw(*_a, **_k):
-        return "should not be called", None, 1, 1
-
-    monkeypatch.setattr(mg, "_raw_chat", _raw)
-    monkeypatch.setattr(mg, "_org_budget_usd", lambda _o: 1.0)
-    mg._LEDGER.by_org["org-broke"] = {"calls": 5, "cost_usd": 1.50}
-
-    with pytest.raises(LLMBudgetExceeded) as ei:
-        await complete(task="deep_analysis", prompt="x", org_id="org-broke")
-    assert ei.value.org_id == "org-broke"
-    assert ei.value.budget_usd == 1.0
-
-
-async def test_budget_not_enforced_without_org(monkeypatch):
-    async def _raw(*_a, **_k):
-        return "ok", None, 1, 1
-
-    monkeypatch.setattr(mg, "_raw_chat", _raw)
-    monkeypatch.setattr(mg, "_org_budget_usd", lambda _o: 0.0001)
-    res = await complete(task="deep_analysis", prompt="x")  # no org_id
-    assert res.text == "ok"
+# The per-org token budget (reserve / settle / day-month rollover / fail closed) is pinned in tests/test_llm_budget.py.
