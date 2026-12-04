@@ -63,6 +63,22 @@ NOT_MASKED_BY_DESIGN = {
     "labelled compact mobile": ("Tel: 05321234567", True),
     "unlabelled TCKN": ("Kişi 10000000146 numaralı", True),
     "labelled grouped TCKN": ("Kimlik: 100 000 001 46", True),
+    # PR #171 review: the label spellings and header-row columns that leaked, and what stays residual
+    "dotted label": ("Vergi No.: 7291045386", True),
+    "dotted abbreviation": ("V.K.N. 7291045386", True),
+    "slash-joined labels": ("VKN/TCKN: 7291045386", True),
+    "tax office before the number": ("Vergi Dairesi: Kadıköy / 7291045386", False),
+    "V.D. label": ("V.D.: 7291045386", True),
+    "tax office, no separator before the number": ("VD: Kadıköy 7291045386", False),
+    "VD without a separator": ("VD 7291045386", False),
+    "snake_case JSON key": ('{"vergi_numarasi": "7291045386"}', True),
+    "identity header column": ("Firma,Vergi No,Tutar\nACME,7291045386,1500", True),
+    "markdown identity column": ("| Firma | VKN | Tutar |\n|---|---|---|\n| ACME | 7291045386 | 1.500,00 |", True),
+    "phone header column": ("Ad,Telefon,Tutar\nAli,05321234567,1500", True),
+    "column headed only Vergi": ("Firma,Vergi,Tutar\nACME,7291045386,1500", False),
+    "headerless table row": ("ACME,7291045386,1500", False),
+    "grouped phone in a comma CSV before a number": ("Ad,Telefon,Tutar\nAli,0532 123 45 67,1500", False),
+    "parenthesised header": ("Firma,Vergi No (VKN),Tutar\nACME,7291045386,1500", False),
 }
 
 
@@ -70,7 +86,8 @@ def test_the_documented_unmasked_shapes_are_listed_in_the_document() -> None:
     doc = _doc()
     for phrase in ("etiketsiz vergi kimlik numarası (VKN)", "etiketsiz 16 haneli kart numarası", "araç plakası",
                    "`+90` öneki ya da gruplar arası boşluk/tire olmadan yazılmışsa", "(`0532.123.45.67`)",
-                   "önünde kimlik etiketi"):
+                   "önünde kimlik etiketi",
+                   "Etiketin yazılış biçimleri", "Bu yeni kurallarda kalan risk", "`0532 123 45 67,1500`", "`ACME,7291045386,1500`"):
         assert phrase in doc, phrase
 
 
@@ -174,3 +191,9 @@ def test_a_bare_vergi_is_documented_as_no_identity_label_and_behaves_so() -> Non
         assert Pseudonymizer().mask(text) == text, text
     for text in ("| Vergi No | 7291045386 |", "Vergi Numarası: 7291045386", "Vergi Kimlik; 7291045386;", "VKN: 7291045386"):
         assert "7291045386" not in Pseudonymizer().mask(text), text
+
+
+def test_the_documented_master_regression_count_is_the_data_sets_size() -> None:
+    from tests.llm_egress_master_unmasked import MASTER_UNMASKED
+
+    assert f"master'ın hiç dokunmadığı {len(MASTER_UNMASKED):,}".replace(",", ".") + " metin" in _doc()

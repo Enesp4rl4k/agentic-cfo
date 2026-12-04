@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -62,12 +62,16 @@ class TrendRequest(BaseModel):
     metrics: list[str] | None = None
 
 
+# The most analyses one history / timeline request may ask for (beyond it: 422); each row carries a narrative.
+MAX_HISTORY_LIMIT = 100
+
+
 # ── Temporal Endpoints ────────────────────────────────────────────────────────
 
 @router.get("/temporal/history/{agent}")
 async def get_analysis_history(
     agent:        str,
-    limit:        int = 12,
+    limit:        int = Query(12, ge=1, le=MAX_HISTORY_LIMIT),
     min_confidence: float = 0.5,
     current_user: User = Depends(get_current_user),
     db:           AsyncSession = Depends(get_db),
@@ -206,7 +210,7 @@ async def detect_trends(
 
 @router.get("/temporal/health-timeline")
 async def health_timeline(
-    limit:        int = 12,
+    limit:        int = Query(12, ge=1, le=MAX_HISTORY_LIMIT),
     current_user: User = Depends(get_current_user),
     db:           AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
