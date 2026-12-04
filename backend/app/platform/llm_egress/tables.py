@@ -200,3 +200,16 @@ def amount_column_spans(text: str) -> list[tuple[int, int, bool]]:
             if a < b and any(c.isdigit() for c in line[a:b]):
                 out.append((base + a, base + b, True))
     return out
+
+
+def non_identity_cell_spans(text: str) -> list[tuple[int, int, bool]]:
+    """The cells of a recognised table whose column header is NOT an identity label: only their own header could label them, so no
+    unlabelled number rule (the bare 11-digit TCKN rule) may take a value there ("Satış;Tutar" / "13797895964;1500")."""
+    if "\n" not in text or not any(c.isdigit() for c in text):
+        return []
+    out: list[tuple[int, int, bool]] = []
+    for base, line, cells, table in _table_rows(text):
+        for index, (a, b) in enumerate(cells):
+            if index not in table.identity and any(c.isdigit() for c in line[a:b]):
+                out.append((base + a, base + b, True))
+    return out

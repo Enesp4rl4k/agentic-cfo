@@ -277,9 +277,10 @@ def test_60000_mixed_lines_keep_every_figure_and_restore_byte_for_byte() -> None
     nd.add("CP", "Karvesta Yapı Malzemeleri A.Ş.")
     nd.add("CP", "Güneş Ticaret A.Ş.")
     nd.add("PER", "Selin Aksoy", person=True)
-    # one-line shapes only: a header-row table is several lines and its value must be a cell of its own (the whole product,
-    # tables included, runs in `test_every_labelled_identifier_in_the_matrix_is_masked`)
-    labelled = [c for c in identity_cases() if "\n" not in c[0]]
+    # one-line shapes, and master's 12 two-IBAN cases (a header-row table is several lines and its value must be a cell of its own, so
+    # it cannot be glued into a shuffled line; the whole product, tables included, runs in
+    # `test_every_labelled_identifier_in_the_matrix_is_masked`)
+    labelled = [c for c in identity_cases() if "\n" not in c[0] or re.fullmatch(r"[A-Z]{2}[\d ]+\n[A-Z]{2}[\d ]+", c[0])]
     bad: list[str] = []
     escaped: list[str] = []
     for _ in range(MIXED_LINES):

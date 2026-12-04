@@ -46,6 +46,7 @@ from app.platform.llm_egress.tables import (  # noqa: F401  (is_header_row / row
     amount_column_spans,
     header_delimiter,
     is_header_row,
+    non_identity_cell_spans,
     row_lines_up,
 )
 
@@ -165,12 +166,33 @@ _VD_GAP = r"""(?:['"’]?\s*(?:[:=#\-–]|no\b|nr\b|numaras[ıi]\b|numara\b)?\s*
 _VD_CELL_GAP = r"(?:[|;]\s*(?:[:=#\-–]\s*){0,3})?"
 _VD_LABEL = re.compile(r"(?<![\w])(?:v\.\s?d\.?)" + _VD_GAP + _VD_CELL_GAP + r"$", re.IGNORECASE)
 _VD_WINDOW = 40
-# "Vergi Dairesi/VKN: A", "Vergi Dairesi / VKN /A": the word VKN there is part of a tax-office label, which behaves as on master (master's
-# gaps, master's window), not with the widened gaps of the identifier labels.
-_TAX_OFFICE_PREFIX = re.compile(r"(?<![\w])(?:vergi\s*dairesi|vergi\s*d\.|v\.\s?d\.?|vd)\s*[/,]\s*$", re.IGNORECASE)
-_MASTER_VKN_LABEL = re.compile(
-    r"(?<![\w])(?:vkn|vergi\s*kimlik(?:\s*(?:no|nr|numaras[ıi]|numara))?|vergi\s*(?:no|nr|numaras[ıi]|numara)|"
-    r"vergi_?(?:kimlik_?)?no|tax_?(?:id|no|number))" + _VD_GAP + _VD_CELL_GAP + r"$", re.IGNORECASE)
+# A label that has a tax-office word in it ("Vergi Dairesi/VKN/TCKN:", "Vergi Dairesi ve VKN /", "VD-VKN:", "V.D. No /"), joined by ANY
+# separator or by "ve", takes master's code path whole: master's labels, master's gaps, master's 40-character window (`_master_types`).
+_TAX_WORD = r"(?:vergi\s*dairesi|vergi\s*d\.|v\.\s?d\.?|vd)(?![\w])"
+_TAX_BEFORE = re.compile(
+    r"(?<![\w])" + _TAX_WORD + r"(?:\s*(?:[/,\-–&+:;|=]|\b(?:ve|veya|ya\s+da|or|and|no|nr|numaras[ıi]|numara)\b\.?))+\s*$",
+    re.IGNORECASE)
+
+
+def _master_label(words: str, cells: bool = True) -> re.Pattern[str]:
+    return re.compile(r"(?<![\w])(?:" + words + r")" + _VD_GAP + (_VD_CELL_GAP if cells else "") + r"$", re.IGNORECASE)
+
+
+_MASTER_LABELS = (
+    (IBAN, _master_label(r"iban")),
+    (PAN, _master_label(r"kart|kredi\s*kart[ıi]|card|card_?(?:no|number)|kart_?no|pan|visa|mastercard|troy")),
+    (TCKN, _master_label(r"tckn|tc|t\.\s?c\.?|tc\s*kimlik|t\.\s?c\.\s*kimlik|kimlik|tc_?kimlik(?:_?no)?|vatanda[sş]l[ıi]k|identity|national_?id")),
+    (VKN, _master_label(r"vkn|vergi\s*kimlik(?:\s*(?:no|nr|numaras[ıi]|numara))?|vergi\s*(?:no|nr|numaras[ıi]|numara)|"
+                        r"vergi_?(?:kimlik_?)?no|tax_?(?:id|no|number)|v\.\s?d\.?")),
+    (PHONE, _master_label(r"tel|tel\.|telefon|gsm|cep|cep\s*tel|mobil|mobile|phone|phone_?number|whatsapp|faks|fax")),
+    (ACCOUNT_NO, _master_label(r"hesap|hes\.|account|account_?(?:no|number)|hesap_?no", cells=False)),
+)
+
+
+def _master_types(text: str, start: int) -> set[str]:
+    window = text[max(0, start - _VD_WINDOW):start]
+    return {t for t, rx in _MASTER_LABELS if rx.search(window)}
+
 
 _DIGIT_LABELS = (
     (PAN, _CARD_LABEL), (TCKN, _TCKN_LABEL), (VKN, _VKN_LABEL), (PHONE, _PHONE_LABEL), (ACCOUNT_NO, _ACCOUNT_LABEL),
@@ -184,20 +206,20 @@ _JOINER = re.compile(r"(?:\s*[/\,&+]\s*|\s*[\-–]\s*|\s+(?:ve|veya|ya\s+da|or|a
 _LABEL_WINDOW = 80
 
 
-def _chain(head: str) -> set[str]:
-    """Types of the labels joined to a label that starts right after `head` ("VKN/" + "TCKN: ...")."""
+def _chain(head: str) -> tuple[set[str], str]:
+    """Types of the labels joined to a label that starts right after `head` ("VKN/" + "TCKN: ..."), and what stands before them all."""
     types: set[str] = set()
     for _ in range(3):
         joiner = _JOINER.search(head)
         if joiner is None:
-            return types
-        head = head[:joiner.start()]
-        hits = [(t, m.start()) for t, rx in _BARE_LABELS if (m := rx.search(head))]
+            return types, head
+        stripped = head[:joiner.start()]
+        hits = [(t, m.start()) for t, rx in _BARE_LABELS if (m := rx.search(stripped))]
         if not hits:
-            return types
+            return types, head
         types |= {t for t, _ in hits}
-        head = head[:min(start for _, start in hits)]
-    return types
+        head = stripped[:min(start for _, start in hits)]
+    return types, head
 
 
 # A JSON / dict / key=value KEY right before the value names the type like a label does, whatever its case or
@@ -211,7 +233,7 @@ _NUMBER_WORDS = frozenset({"no", "nr", "num", "number", "numara", "numarasi", "i
 _KEY_VOCABULARY = frozenset({
     "vkn", "vkno", "vergi", "tax", "vat", "tc", "tckn", "tcno", "tckimlik", "kimlik", "vatandaslik", "identity", "identification",
     "national", "nationalid", "no", "nr", "num", "number", "numara", "numarasi", "numero", "id", "iban", "card", "kart", "pan",
-    "credit", "debit", "phone", "tel", "telefon", "telefonu", "gsm", "cep", "mobile", "mobil", "whatsapp", "fax", "faks", "msisdn",
+    "credit", "debit", "kredi", "karti", "phone", "tel", "telefon", "telefonu", "gsm", "cep", "mobile", "mobil", "whatsapp", "fax", "faks", "msisdn",
     "customer", "buyer", "seller", "musteri", "alici", "satici", "bank", "banka", "contact", "counterparty", "owner", "company",
     "firma", "sirket", "cari", "user", "kullanici", "billing", "supplier", "tedarikci",
 })
@@ -223,12 +245,13 @@ def _key_types(before: str) -> set[str]:
     m = _KEY_BEFORE.search(before)
     if m is None:
         return set()
-    words = set(_key_words(m.group("key")))
+    ordered = _key_words(m.group("key"))
+    words = set(ordered)
     if not words <= _KEY_VOCABULARY:  # another word in the key (Kasa, Kadıköy, ...): not an identifier label
         return set()
-    if has_strong_amount_word(words):  # a key that names an amount AND an identifier is an amount ("telefon_faturasi")
+    if has_strong_amount_word(ordered):  # a key that names an amount AND an identifier is an amount ("telefon_faturasi")
         return set()
-    if words & {"dairesi", "daire"} or _TAX_OFFICE_PREFIX.search(before[:m.start("key")]):  # a tax-OFFICE field: not ours (see `_VD_LABEL`)
+    if words & {"dairesi", "daire"} or _TAX_BEFORE.search(before[:m.start("key")]):  # a tax-OFFICE field: master's path (`types_at`)
         return set()
     joined = "".join(_key_words(m.group("key")))
     types: set[str] = set()
@@ -242,7 +265,7 @@ def _key_types(before: str) -> set[str]:
         types.add(TCKN)
     if words & {"phone", "tel", "gsm", "telefon", "cep", "mobile", "mobil", "whatsapp", "fax", "faks", "msisdn"}:
         types.add(PHONE)
-    if words & {"card", "kart", "pan"} or any(c in joined for c in ("cardnumber", "cardno", "kartno", "creditcard")):
+    if words & {"card", "kart", "karti", "pan"} or any(c in joined for c in ("cardnumber", "cardno", "kartno", "creditcard")):
         types.add(PAN)
     return types
 
@@ -252,19 +275,17 @@ def types_at(text: str, start: int) -> set[str]:
     # the header row above is the label of ITS OWN columns: its last cell ("Telefon") is not the label of the first cell below it
     before = _own_line_before(text, start)[-_LABEL_WINDOW:]
     types: set[str] = set()
+    tax = False
+    for t, rx in _DIGIT_LABELS + ((IBAN, _IBAN_LABEL),):
+        if (m := rx.search(before)) is not None:
+            types.add(t)
+            joined, rest = _chain(before[:m.start()])
+            types |= joined
+            tax = tax or _TAX_BEFORE.search(rest) is not None
+    if tax:  # a tax-office word in the label: master's path, whole
+        return _master_types(text, start)
     if _VD_LABEL.search(text[max(0, start - _VD_WINDOW):start]):  # master's V.D. label, unchanged
         types.add(VKN)
-    for t, rx in _DIGIT_LABELS:
-        if (m := rx.search(before)) is not None:
-            if t == VKN and _TAX_OFFICE_PREFIX.search(before[:m.start()]):  # the VKN of "Vergi Dairesi/VKN": master's rule
-                if _MASTER_VKN_LABEL.search(text[max(0, start - _VD_WINDOW):start]):
-                    types.add(t)
-                continue
-            types.add(t)
-            types |= _chain(before[:m.start()])
-    if (m := _IBAN_LABEL.search(before)) is not None:
-        types.add(IBAN)
-        types |= _chain(before[:m.start()])
     return types | _key_types(before)
 
 
@@ -480,7 +501,7 @@ def find_identifiers(text: str, known: dict[str, str] | None = None) -> list[Spa
     found = (
         _iban_spans(text, protected) + _card_spans(text, protected) + _email_spans(text)
         + _phone_spans(text, protected) + _digit_spans(text, protected) + _plate_spans(text, protected)
-        + _bare_tckn_spans(text, protected)
+        + _bare_tckn_spans(text, protected + non_identity_cell_spans(text))
         + _column_spans(text, protected)
         + known_identifier_spans(text, known or {}, protected)
     )
