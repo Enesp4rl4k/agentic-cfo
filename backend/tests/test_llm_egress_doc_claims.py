@@ -79,6 +79,13 @@ NOT_MASKED_BY_DESIGN = {
     "headerless table row": ("ACME,7291045386,1500", False),
     "grouped phone in a comma CSV before a number": ("Ad,Telefon,Tutar\nAli,0532 123 45 67,1500", False),
     "parenthesised header": ("Firma,Vergi No (VKN),Tutar\nACME,7291045386,1500", False),
+    # PR "kredi anahtari": a credit word plus an explicit identity segment, value passing that type's check
+    "credit key + TCKN segment": ('{"kredi_tckn": "10000000146"}', True),
+    "credit key + phone segment": ('{"kredi_tel": "0532 123 45 67"}', True),
+    "bare credit key + Luhn card": ('{"kredi": "4111 1111 1111 1111"}', True),
+    "bare credit key + TCKN-valid number": ('{"kredi_no": "10000000146"}', False),
+    "credit key + TCKN segment, failing checksum": ('{"kredi_tckn": "15000000000"}', False),
+    "credit amount key": ('{"kredi_tutari": "10000000146"}', False),
 }
 
 
@@ -86,7 +93,7 @@ def test_the_documented_unmasked_shapes_are_listed_in_the_document() -> None:
     doc = _doc()
     for phrase in ("etiketsiz vergi kimlik numarası (VKN)", "etiketsiz 16 haneli kart numarası", "araç plakası",
                    "`+90` öneki ya da gruplar arası boşluk/tire olmadan yazılmışsa", "(`0532.123.45.67`)",
-                   "önünde kimlik etiketi",
+                   "önünde kimlik etiketi", "açık bir kimlik parçası",
                    "Etiketin yazılış biçimleri", "Bu yeni kurallarda kalan risk", "`0532 123 45 67,1500`", "`ACME,7291045386,1500`"):
         assert phrase in doc, phrase
 

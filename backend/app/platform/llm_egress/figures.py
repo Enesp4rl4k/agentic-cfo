@@ -100,12 +100,12 @@ def protected_spans(text: str) -> list[tuple[int, int, bool]]:
         spans += [(m.start(), m.end(), True) for m in rx.finditer(text)]
     for m in _GROUPED.finditer(text):
         before, after = _own_line_before(text, m.start(), lined_up=True), text[m.end():m.end() + 12]
-        strong = bool(re.search(r"[.,]\d{1,4}$", m.group(0)) and m.group("sep") not in m.group(0)[-5:]) or _cued(before, after)
+        strong = bool(re.search(r"[.,]\d{1,4}$", m.group(0)) and m.group("sep") not in m.group(0)[-5:]) or _cued(before, after, text, m.start())
         spans.append((m.start(), m.end(), strong))
     spans += [(m.start(), m.end(), True) for m in _COMPACT_DATE.finditer(text) if _real_compact_date(m.group(0))]
     for m in _INTEGER.finditer(text):
         before, after = _own_line_before(text, m.start(), lined_up=True), text[m.end():m.end() + 12]
-        if _cued(before, after) or (m.group(0)[0] in "-−" and _negative_amount_column(before)):
+        if _cued(before, after, text, m.start()) or (m.group(0)[0] in "-−" and _negative_amount_column(before)):
             spans.append((m.start(), m.end(), True))
     for m in _DOCUMENT_VALUE.finditer(text):
         if re.search(r"\d", m.group("value")):
@@ -238,12 +238,19 @@ def _own_line_before(text: str, pos: int, *, lined_up: bool = False) -> str:
     return before
 
 
-def _cued(before: str, after: str) -> bool:
-    if _SYMBOL_BEFORE.search(before) or _AMOUNT_WORD.search(before) or amount_key_before(before):
+def _cued(before: str, after: str, text: str = "", start: int = 0) -> bool:
+    if _SYMBOL_BEFORE.search(before) or _AMOUNT_WORD.search(before):
         return True
+    if amount_key_before(before):  # ...unless the key also names an identity and the value passes its check (`credit_keys`)
+        from app.platform.llm_egress.credit_keys import value_is_identity
+
+        if not value_is_identity(before, text, start):
+            return True
     # A currency AFTER the number is a cue unless an identity label stands right before it: in "TCKN 10000000146
     # USD−109.650" the currency belongs to the next figure, and the label wins (the same rule as the minus sign).
-    return bool(_SYMBOL_AFTER.search(after)) and not identity_label_before(before)
+    from app.platform.llm_egress.credit_keys import credit_key_before
+
+    return bool(_SYMBOL_AFTER.search(after)) and (credit_key_before(before) or not identity_label_before(before))
 
 
 def overlaps(spans: list[tuple[int, int, bool]], start: int, end: int, *, labelled: bool = False) -> bool:

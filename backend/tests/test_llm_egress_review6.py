@@ -7,6 +7,7 @@ import pytest
 from app.platform.llm_egress.pseudonymizer import Pseudonymizer
 
 A, B, V, T = "3744112455", "13797895964", "7291045386", "5321234567"
+N, M = "1500000000", "1500000"  # fail the VKN checksum / the phone shape
 
 
 def _same(text: str) -> None:
@@ -14,10 +15,12 @@ def _same(text: str) -> None:
 
 
 @pytest.mark.parametrize("text", (
-    f'{{"vkn_kredi": {A}}}', f'{{"krediVkn": {A}}}', f'{{"tel_kredi": {A}}}', f'{{"kredi_tutari": {A}}}', f'{{"vkn_kredi_limiti": {A}}}',
-    f"vkn_kredi: {A}", f"tel_kredi={T}",
+    f'{{"vkn_kredi": {N}}}', f'{{"krediVkn": {N}}}', f'{{"tel_kredi": {N}}}', f'{{"kredi_tutari": {A}}}', f'{{"vkn_kredi_limiti": {A}}}',
+    f"vkn_kredi: {N}", f"tel_kredi={M}",
 ))
 def test_a_key_with_kredi_is_an_amount_like_credit(text: str) -> None:
+    # PR "kredi anahtari": with an explicit identity segment the key is an amount only while the value fails that type's check (N, M do;
+    # A passes the VKN checksum, so `{"krediVkn": A}` is now masked: test_llm_egress_credit_keys.py).
     _same(text)
 
 
