@@ -205,6 +205,18 @@ def _chain(head: str) -> set[str]:
 _NUMBER_WORDS = frozenset({"no", "nr", "num", "number", "numara", "numarasi", "id", "kimlik", "identification", "numero"})
 
 
+# A key is an identifier label only if EVERY word of it is an identifier word, a generic suffix ("no", "numarası", "kimlik") or a role
+# qualifier ("customer_vkn", "bankIban", "contactPhone"). "VKN-Kasa", "VKNKasa", "Tel-Kasa" carry a field word: the number may be an
+# amount, so such a key is read as on master (not an identifier label).
+_KEY_VOCABULARY = frozenset({
+    "vkn", "vkno", "vergi", "tax", "vat", "tc", "tckn", "tcno", "tckimlik", "kimlik", "vatandaslik", "identity", "identification",
+    "national", "nationalid", "no", "nr", "num", "number", "numara", "numarasi", "numero", "id", "iban", "card", "kart", "pan",
+    "credit", "debit", "phone", "tel", "telefon", "telefonu", "gsm", "cep", "mobile", "mobil", "whatsapp", "fax", "faks", "msisdn",
+    "customer", "buyer", "seller", "musteri", "alici", "satici", "bank", "banka", "contact", "counterparty", "owner", "company",
+    "firma", "sirket", "cari", "user", "kullanici", "billing", "supplier", "tedarikci",
+})
+
+
 def _key_types(before: str) -> set[str]:
     from app.platform.llm_egress.figures import _KEY_BEFORE, _key_words, has_strong_amount_word
 
@@ -212,6 +224,8 @@ def _key_types(before: str) -> set[str]:
     if m is None:
         return set()
     words = set(_key_words(m.group("key")))
+    if not words <= _KEY_VOCABULARY:  # another word in the key (Kasa, Kadıköy, ...): not an identifier label
+        return set()
     if has_strong_amount_word(words):  # a key that names an amount AND an identifier is an amount ("telefon_faturasi")
         return set()
     if words & {"dairesi", "daire"} or _TAX_OFFICE_PREFIX.search(before[:m.start("key")]):  # a tax-OFFICE field: not ours (see `_VD_LABEL`)
