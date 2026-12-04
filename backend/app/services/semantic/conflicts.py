@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import degraded
 from app.services.runway import level_for_months
 from app.services.semantic.types import MetricPoint
 
@@ -130,7 +131,8 @@ async def persist_metric_conflicts(
             await db.flush()
         return added
     except Exception as exc:
-        logger.warning("persist_metric_conflicts failed org=%s: %s", org_id, exc)
+        # The conflicts still reach the snapshot in memory (rebuild merges them); only their storage is lost.
+        degraded.soft_fail("semantic.persist_conflicts", exc)
         return 0
 
 
@@ -223,5 +225,6 @@ async def load_open_conflicts(
             for row in rows
         ]
     except Exception as exc:
-        logger.debug("load_open_conflicts failed org=%s: %s", org_id, exc)
-        return []
+        # [] was "no open conflict", at DEBUG. The failure now reaches the snapshot rebuild.
+        degraded.soft_fail("semantic.load_conflicts", exc)
+        raise

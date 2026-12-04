@@ -15,6 +15,7 @@ from typing import Any
 from app.agents.narrative_guard import narrative_guard
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
+from app.core import degraded
 from app.core.currency_totals import (
     DEFAULT_BASE,
     currency_note,
@@ -331,7 +332,9 @@ async def run_cashflow(state: CFOState, config: AgentRunConfig) -> SkillResult:
             from app.services.evidence_builder import get_evidence_builder
             cashflow = get_evidence_builder().attach_cashflow_evidence(cashflow, transactions)
         except Exception as ev_exc:
-            logger.debug("Evidence builder (non-fatal): %s", ev_exc)
+            # The figures stand without their evidence chain, and say so (it was a DEBUG line nobody read).
+            degraded.soft_fail("cashflow.evidence", ev_exc, propagate_programming=False)
+            cashflow["evidence_unavailable"] = True
 
         return SkillResult(
             ok=True,

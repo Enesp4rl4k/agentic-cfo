@@ -34,6 +34,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from app.core import degraded
+
 logger = logging.getLogger(__name__)
 
 # ── Constants ─────────────────────────────────────────────────────────────────
@@ -278,8 +280,10 @@ def _stl_forecast(
     except ImportError:
         logger.debug("statsmodels not installed — falling back to linear forecast")
         return _linear_forecast(series, dates, periods)
-    except Exception as exc:
-        logger.warning("STL forecast failed: %s — falling back to linear", exc)
+    except (ValueError, ArithmeticError) as exc:
+        # The model cannot be fitted to this series (the result then says method="linear"). A bug in the code
+        # above is not a reason to quietly forecast linearly forever: it propagates.
+        degraded.report("forecast.stl", exc)
         return _linear_forecast(series, dates, periods)
 
 
@@ -314,7 +318,7 @@ def _arima_forecast(
                         if fit.aic < best_aic:
                             best_aic = fit.aic
                             best_fit = fit
-                    except Exception:
+                    except (ValueError, ArithmeticError):  # this order does not fit; try the next
                         continue
 
         if best_fit is None:
@@ -355,8 +359,8 @@ def _arima_forecast(
     except ImportError:
         logger.debug("statsmodels not installed — falling back to STL")
         return _stl_forecast(series, dates, periods)
-    except Exception as exc:
-        logger.warning("ARIMA failed: %s — falling back to STL", exc)
+    except (ValueError, ArithmeticError) as exc:
+        degraded.report("forecast.arima", exc)
         return _stl_forecast(series, dates, periods)
 
 

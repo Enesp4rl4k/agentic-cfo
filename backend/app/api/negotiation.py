@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import current_user_org_matches, require_writer
 from app.api.auth import get_current_user
+from app.core import degraded
 from app.database import get_db
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.user import User
@@ -169,8 +170,9 @@ async def list_conflicts(
         }
 
     except Exception as exc:
-        logger.error("Failed to list conflicts for org=%s: %s", org_id, exc)
-        return {"data": {"org_id": org_id, "count": 0, "conflicts": []}, "error": None}
+        # count 0 / conflicts [] with `error: null` was "the agents agree". Unreadable is said.
+        degraded.soft_fail("negotiation.list_conflicts", exc)
+        raise HTTPException(status_code=503, detail="Çelişki kayıtları şu an okunamadı; lütfen tekrar deneyin.") from exc
 
 
 @router.post("/negotiation/resolve/{conflict_id}",

@@ -77,7 +77,7 @@ class MikroParser(BankParser):
         delimiter = ";" if text.count(";") > text.count(",") else ","
         try:
             rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))
-        except Exception:
+        except csv.Error:  # a malformed file; any other error is a bug and must not read as "no rows"
             return []
 
         if not rows:

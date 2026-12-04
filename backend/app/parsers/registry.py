@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 
+from app.core import degraded
 from app.parsers.base import BankParser
 
 logger = logging.getLogger(__name__)
@@ -87,6 +88,10 @@ class ParserRegistry:
                 if parser_cls.can_parse(text):
                     logger.info("Detected bank: %s", parser_cls.bank_display_name)
                     return parser_cls
-            except Exception:
+            except Exception as exc:
+                # A bank parser whose can_parse() is broken used to be skipped as "not this bank" forever: the
+                # statement then read as an unknown format. One bad parser still does not stop the others, but it
+                # is counted and logged at ERROR.
+                degraded.soft_fail("parsers.detect", exc, propagate_programming=False)
                 continue
         return None
