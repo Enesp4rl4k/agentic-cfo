@@ -107,7 +107,7 @@ class LogoTigerParser(BankParser):
         try:
             reader = csv.reader(io.StringIO(text), delimiter=delimiter)
             rows = list(reader)
-        except Exception:
+        except csv.Error:  # a malformed file; any other error is a bug and must not read as "no rows"
             return []
 
         if not rows:

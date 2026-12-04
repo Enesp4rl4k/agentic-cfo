@@ -45,7 +45,12 @@ from app.services.upload_service import (
     validate_magic_bytes,
     validate_xml_payload,
 )
-from app.services.usage_meter import UsageLimitExceeded, check_upload_limit, record_usage_event
+from app.services.usage_meter import (
+    MeteringUnavailable,
+    UsageLimitExceeded,
+    check_upload_limit,
+    record_usage_event,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +127,8 @@ async def _finansal_ekle(
     if sahip.org_id:
         try:
             await check_upload_limit(sahip.org_id, db)
+        except MeteringUnavailable:  # fail closed: a limit that cannot be counted is not "0 used"
+            return {"durum": REDDEDILDI, "mesaj": "Kullanım sayacı şu an okunamıyor; dosya alınmadı, lütfen tekrar deneyin."}
         except UsageLimitExceeded as exc:
             return {"durum": REDDEDILDI, "mesaj": f"Paket limitiniz doldu: {exc}"}
 

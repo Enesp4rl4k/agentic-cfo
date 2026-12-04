@@ -35,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.access import is_platform_operator
 from app.api.auth import _bearer, get_current_user
 from app.config import get_settings
-from app.core import heartbeat
+from app.core import degraded, heartbeat
 from app.core.preflight import app_env, code_heads, is_production, schema_state
 from app.core.redis_client import redis_enabled
 from app.database import get_db
@@ -267,6 +267,7 @@ async def ready(
             except Exception:
                 data["backup"] = {"error": "unreadable"}
             data["llm_egress"] = await _llm_egress_state(db)
+            data["degraded_since_start"] = degraded.counts()  # swallowed failures per site (app/core/degraded.py)
             try:
                 data["retention"] = await _retention_state(db)
             except Exception:

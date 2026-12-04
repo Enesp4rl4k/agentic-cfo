@@ -7,9 +7,14 @@ re-exports what its callers import from it.
 from __future__ import annotations
 
 import logging
+import xml.etree.ElementTree as ET
 from typing import Any
 
 logger = logging.getLogger("app.agents.data_ingestion")
+
+# What a document someone uploaded can do to the readers below: not well-formed XML, a value that is not a number
+# or a date, an unsafe DTD (UnsafeXMLError is a ValueError). NOT a programming error (silent-failure guard).
+_MALFORMED_DOCUMENT = (ET.ParseError, ValueError, ArithmeticError)
 
 
 def _try_parse_ubl_xml(
@@ -130,11 +135,11 @@ def _try_parse_ubl_xml(
             "payment_note": inv.payment_note or None,
             "counterparty": counterparty if inv.direction in ("sale", "purchase") else None,
         }]
-    except Exception as exc:
-        # Was logged at debug. A NameError in this function turned every
-        # uploaded e-Fatura into "no transactions" with nothing in the log at
-        # the default level — the test for it is the only reason it was seen.
-        logger.warning("UBL-TR ayrıştırılamadı, fatura atlandı: %s", exc, exc_info=True)
+    except _MALFORMED_DOCUMENT as exc:
+        # A document that is not well-formed or states an amount that is not a number: skipped, the next reader
+        # is tried. Anything else (a NameError, a wrong keyword) is a bug in this function: it used to turn every
+        # uploaded e-Fatura into "no transactions" and now propagates (the upload fails loudly, not silently).
+        logger.warning("UBL-TR ayrıştırılamadı, fatura atlandı: %s", type(exc).__name__)
         return None
 
 
@@ -195,6 +200,6 @@ def _try_parse_makbuz(
             "raw_text": f"UUID: {m.uuid} | No: {m.number} | Tür: {label}{note}",
             "confidence": 0.4 if m.needs_review else 0.95,
         }]
-    except Exception as exc:
-        logger.warning("e-Müstahsil/e-SMM ayrıştırılamadı: %s", exc)
+    except _MALFORMED_DOCUMENT as exc:
+        logger.warning("e-Müstahsil/e-SMM ayrıştırılamadı: %s", type(exc).__name__)
         return None

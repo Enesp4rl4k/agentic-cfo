@@ -23,6 +23,7 @@ from typing import Any
 
 from app.agents.narrative_guard import labels_skipped_ai_step
 from app.agents.state import AgentRunConfig, CFOState, SkillResult, is_correction_row
+from app.core import degraded
 from app.core.turkish import fold
 
 logger = logging.getLogger(__name__)
@@ -491,7 +492,9 @@ async def run_anomaly_detection(
             eb = get_evidence_builder()
             all_anomalies = [eb.attach_anomaly_evidence(a, transactions) for a in all_anomalies]
         except Exception as ev_exc:
-            logger.debug("Evidence builder (non-fatal): %s", ev_exc)
+            degraded.soft_fail("anomaly.evidence", ev_exc, propagate_programming=False)
+            for a in all_anomalies:
+                a["evidence_unavailable"] = True
 
         narrative = await _generate_anomaly_narrative(all_anomalies, settings)
 

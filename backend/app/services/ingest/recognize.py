@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import io
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -154,7 +155,7 @@ def edefter_bilgisi(veri: bytes) -> tuple[str, str] | None:
 
     try:
         kok = parse_xml(veri)
-    except (UnsafeXMLError, Exception):
+    except (UnsafeXMLError, ET.ParseError, ValueError):  # not XML / unsafe XML: not an e-Defter; a bug propagates
         return None
     if not kok.tag.startswith("{" + EDEFTER_NS + "}"):
         return None

@@ -63,6 +63,15 @@ class OrgErasedError(RuntimeError):
         super().__init__("organisation erased: nothing persisted")
 
 
+class TombstoneUnreadableError(RuntimeError):
+    """The erasure state of an organisation could not be read: a write for it is refused (fail closed), never allowed
+    on the guess "not erased". Distinct from `OrgErasedError` (the company IS erased): this one says the answer is
+    unknown. The message is fixed (no id, no data)."""
+
+    def __init__(self) -> None:
+        super().__init__("erasure state unreadable: write refused")
+
+
 def org_hash(org_id: str) -> str:
     from app.services.org_erasure import hash_id
 
@@ -114,8 +123,8 @@ async def refuse_if_erased(db: AsyncSession, org_id: str | None) -> None:
 
 async def org_erased_now(org_id: str | None) -> bool:
     """`is_erased` in a session of its own, for a best-effort writer that holds none (a CEO result in Redis with its
-    own time-to-live). A database that cannot answer is logged and read as "not erased": these
-    writes are covered after the erasure anyway (the Redis result by its 24-hour time-to-live)."""
+    own time-to-live). A database that cannot answer raises `TombstoneUnreadableError` (fail closed): "unknown" is
+    never read as "not erased"."""
     if not org_id:
         return False
     from app.database import engine, get_session_factory
@@ -124,8 +133,10 @@ async def org_erased_now(org_id: str | None) -> bool:
         async with get_session_factory(engine())() as db:
             return await is_erased(db, str(org_id))
     except Exception as exc:
-        logger.warning("erasure tombstone unreadable (%s): write allowed, the final sweep covers it", type(exc).__name__)
-        return False
+        from app.core import degraded
+
+        degraded.report("tombstone.unreadable", exc)  # counted, ERROR, exception type only
+        raise TombstoneUnreadableError() from exc
 
 
 _UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -151,7 +162,11 @@ async def redis_write_allowed(*names: str | None) -> bool:
             return False
         if now - _LIVE_SEEN.get(org, -NEGATIVE_TTL - 1) < NEGATIVE_TTL:
             continue
-        if await org_erased_now(org):
+        try:
+            erased = await org_erased_now(org)
+        except TombstoneUnreadableError:
+            return False  # unknown is not "not erased": the write is refused (and asked again next time)
+        if erased:
             _ERASED_SEEN.add(org)
             logger.warning("redis write refused: the organisation is being erased or was erased")
             return False

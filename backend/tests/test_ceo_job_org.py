@@ -42,6 +42,10 @@ def ceo_job(monkeypatch):
     async def pool() -> _Pool:
         return _Pool()
 
+    async def not_erased(db: Any, org_id: Any) -> bool:  # these tests are not about the tombstone; no schema here
+        return False
+
+    monkeypatch.setattr("app.services.privacy.tombstone.is_erased", not_erased)
     monkeypatch.setattr(ceo, "run_ceo_pipeline", pipeline)
     monkeypatch.setattr(auto_chain, "on_agent_complete", on_agent_complete)
     monkeypatch.setattr(background, "spawn", spawn)
@@ -81,3 +85,16 @@ async def test_no_company_known_no_auto_chain(ceo_job) -> None:
     seen = await ceo_job(None, None)
     assert seen["out"]["ok"]
     assert seen["chain"] == [], "nothing keyed by company may run without one (and never under the job id)"
+
+
+async def test_no_ceo_result_is_stored_while_the_erasure_state_is_unreadable(ceo_job, monkeypatch) -> None:
+    from sqlalchemy.exc import OperationalError
+
+    from app.services.privacy import tombstone
+
+    async def unreadable(db: Any, org_id: Any) -> bool:
+        raise OperationalError("SELECT", {}, Exception("connection lost"))
+
+    monkeypatch.setattr(tombstone, "is_erased", unreadable)
+    seen = await ceo_job("org-owner-1", "org-owner-1")
+    assert seen["out"]["ok"] is False and seen["out"]["erasure_state_unreadable"] is True  # fail closed: "unknown" is not "not erased"

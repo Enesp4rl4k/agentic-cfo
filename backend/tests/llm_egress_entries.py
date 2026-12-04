@@ -219,6 +219,10 @@ async def _ceo_job(env: SiteEnv, driver: Driver, monkeypatch) -> None:
     async def pool() -> _Pool:
         return _Pool()
 
+    async def not_erased(db: Any, org_id: Any) -> bool:  # not about the tombstone; no schema in this harness
+        return False
+
+    monkeypatch.setattr("app.services.privacy.tombstone.is_erased", not_erased)
     monkeypatch.setattr(ceo, "run_ceo_pipeline", pipeline)
     monkeypatch.setattr(worker, "get_ceo_job_owner", owner)
     monkeypatch.setattr(worker, "get_arq_pool", pool)
