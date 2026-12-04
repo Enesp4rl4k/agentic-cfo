@@ -33,7 +33,7 @@ BIG = 10_000_000
 def limits(monkeypatch):
     """Generous limits unless a test lowers one; no database (every org is a non-guest company unless marked)."""
     s = get_settings()
-    for name in ("org_daily", "org_monthly", "guest_daily", "guest_monthly", "global_daily"):
+    for name in ("org_daily", "org_monthly", "guest_daily", "guest_monthly", "global_daily", "guest_pool_daily"):
         monkeypatch.setattr(s, f"llm_budget_{name}_tokens", BIG)
     monkeypatch.setattr(mg, "_persist_call_log", lambda **_: None)
     mg.reset_ledger()
@@ -48,8 +48,8 @@ def company(org: str, guest: bool = False) -> str:
 
 
 async def used(org: str) -> list[int]:
-    keys, _ = await budget._plan(org)
-    return await budget._MEMORY.used(keys)  # [org day, org month, global day]
+    keys, *_ = await budget._plan(org)
+    return await budget._MEMORY.used(keys)  # [org day, org month, global day] (+ guest pool day for a guest)
 
 
 def fake_model(monkeypatch, *, tokens=(10, 10), text="ok", delay=0.0, estimated=False, calls=None):

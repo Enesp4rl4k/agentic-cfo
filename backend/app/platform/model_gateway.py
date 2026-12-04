@@ -136,10 +136,12 @@ async def _reserve_budget(org_id: str | None, prompt_tokens: int, max_tokens: in
         raise LLMBudgetExceeded(exc.reason) from exc
 
 
-async def ensure_llm_budget(org_id: str | None = None) -> None:
-    """Raise LLMBudgetExceeded if the AI step cannot run (an endpoint that streams asks before it starts)."""
+async def ensure_llm_budget(org_id: str | None = None, prompt_tokens: int = 0, max_tokens: int | None = None) -> None:
+    """Raise LLMBudgetExceeded if the AI step cannot run (an endpoint that streams asks before it starts). It tests
+    the same amount `reserve` takes (`budget.reservation_amount`): pass what the endpoint knows of the prompt and the
+    `max_tokens` the stream will use."""
     try:
-        await budget.check_available(org_id)
+        await budget.check_available(org_id, prompt_tokens, max_tokens)
     except budget.BudgetDenied as exc:
         raise LLMBudgetExceeded(exc.reason) from exc
 
@@ -342,6 +344,7 @@ async def complete(
 
     start = time.time()
     attempts = 0
+    retried_in = 0  # prompt tokens of the attempts that failed and were retried: a timeout may still be billed
 
     with tracer.start_as_current_span("llm.complete") as span:
         try:
@@ -391,10 +394,11 @@ async def complete(
                         cfg.model_id, task,
                     )
                 if attempt < max_attempts and not rejected:
+                    retried_in += est_in
                     await asyncio.sleep(LLM_CALL_BACKOFF_BASE_SECONDS * (2 ** (attempt - 1)))
                     continue
                 latency_ms = round((time.time() - start) * 1000, 1)
-                await resv.charge(est_in)  # it may have reached the provider: the prompt side counts
+                await resv.charge(est_in + retried_in)  # it may have reached the provider: the prompt side counts, per attempt
                 _LEDGER.record(
                     GatewayResult(text="", model=cfg.model_id, task=task, latency_ms=latency_ms,
                                   attempts=attempts),
@@ -419,7 +423,7 @@ async def complete(
     cost = cost_usd(cfg, in_tok, out_tok)
     tally = egress.current_tally()
     estimated = tally is not None and "usage_estimated" in tally.flags
-    await resv.settle(est_in + budget.estimate_tokens(text) if estimated else in_tok + out_tok)
+    await resv.settle(retried_in + (est_in + budget.estimate_tokens(text) if estimated else in_tok + out_tok))
     result = GatewayResult(
         usage_estimated=estimated,
         text=text,

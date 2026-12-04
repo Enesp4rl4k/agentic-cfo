@@ -21,8 +21,8 @@ AST (not listed by hand, so a helper added tomorrow is covered the day it is wri
   `alias._anything` (including `__dict__`), a star import, its dotted name as a string (importlib, sys.modules);
 * a gateway may not export one: a public provider-facing name must be a documented entry point (those open the
   egress session first), and `__all__` may not list a private one;
-* the ONE documented exception: `services/llm_router.py` imports `_raw_chat` inside `LLMTaskRouter._call_llm`
-  (the router is a thin compatibility layer; `_raw_chat` opens the egress session itself).
+* no exception: `_raw_chat` sends with no token budget, so even the router (`LLMTaskRouter._call_llm`) goes through
+  `model_gateway.complete`.
 
 Scanned: every module of `app/` and `scripts/` (AST: a comment or a docstring never counts). The mutations at the
 bottom write a modified copy of a real module to a temporary file, parse it in place of the original, and
@@ -55,7 +55,7 @@ PROVIDER_METHODS = frozenset({
     "embed_query", "aembed_query", "with_structured_output", "generate", "agenerate", "predict", "apredict",
 })
 # (module, symbol, enclosing function): the single sanctioned use of a private helper outside its gateway.
-SANCTIONED_PRIVATE_USE = frozenset({("services/llm_router.py", "_raw_chat", "_call_llm")})
+SANCTIONED_PRIVATE_USE: frozenset[tuple[str, str, str]] = frozenset()  # none: `_raw_chat` sends with no token budget
 _REFLECTION = frozenset({"getattr", "setattr", "delattr", "hasattr", "vars", "attrgetter", "methodcaller"})
 
 
@@ -258,12 +258,12 @@ def test_provider_facing_helpers_are_used_only_inside_their_gateway() -> None:
     assert issues == [], "a provider-facing helper is reachable outside its gateway:\n  " + "\n  ".join(issues)
 
 
-def test_the_router_exception_is_the_single_documented_one() -> None:
+def test_there_is_no_exception_to_the_gateway_rule() -> None:
     importers = [
         rel for rel, tree in _all_scanned_modules().items() for node in ast.walk(tree)
         if isinstance(node, ast.ImportFrom) and any(a.name == "_raw_chat" for a in node.names)
     ]
-    assert importers == ["services/llm_router.py"], importers
+    assert importers == [] and not SANCTIONED_PRIVATE_USE, importers
 
 
 # ── mutations: each must be caught ───────────────────────────────────────────

@@ -17,6 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.chat_money import amount, currency_lines, figure_currency
 from app.api.access import load_owned_job, owned_job
 from app.api.auth import get_current_user
+from app.api.chat_budget import precheck as budget_precheck
+from app.api.chat_budget import with_budget_notice
 from app.config import get_settings
 from app.core.currency_totals import fmt_amount
 from app.database import get_db
@@ -27,7 +29,6 @@ from app.models.user import User
 from app.platform.model_gateway import (
     LLMBudgetExceeded,
     LLMUnavailable,
-    ensure_llm_budget,
     is_placeholder_key,
 )
 from app.services.runway_display import PROMPT_RULE, runway_for_display
@@ -116,7 +117,7 @@ async def chat(
     budget_stop: LLMBudgetExceeded | None = None
     if not placeholder:
         try:
-            await ensure_llm_budget(job.org_id)
+            await budget_precheck(job.org_id, body.question, body.conversation_history)
         except LLMBudgetExceeded as exc:
             budget_stop = exc
     if placeholder or budget_stop:
@@ -133,12 +134,12 @@ async def chat(
 
     if body.stream:
         async def _generate():
-            async for chunk in stream_chat_with_cfo(
+            async for chunk in with_budget_notice(stream_chat_with_cfo(
                 question=body.question,
                 dashboard=report.data,
                 transactions=tx_dicts,
                 conversation_history=body.conversation_history,
-            ):
+            )):
                 yield f"data: {chunk}\n\n"
             yield "data: [DONE]\n\n"
 
@@ -230,17 +231,17 @@ async def chat_ceo(
             ]
 
     if body.stream:
-        await ensure_llm_budget(current_user.org_id and str(current_user.org_id))  # a clean 503 before the stream starts
+        await budget_precheck(current_user.org_id and str(current_user.org_id), body.question, body.conversation_history)  # a clean 503 before the stream starts
 
         async def _generate():
-            async for chunk in stream_chat_with_ceo(
+            async for chunk in with_budget_notice(stream_chat_with_ceo(
                 question=body.question,
                 ceo_result=body.ceo_result,
                 cto_result=body.cto_result,
                 dashboard=dashboard,
                 transactions=tx_dicts,
                 conversation_history=body.conversation_history,
-            ):
+            )):
                 yield f"data: {chunk}\n\n"
             yield "data: [DONE]\n\n"
 
@@ -721,7 +722,7 @@ async def chat_with_agent(
     ]
 
     if body.stream:
-        await ensure_llm_budget(str(user.org_id) if user.org_id else None)  # a clean 503 before the stream starts, not a broken stream
+        await budget_precheck(str(user.org_id) if user.org_id else None, body.question, conversation_history, system_prompt_with_evidence)  # a clean 503 before the stream starts, not a broken stream
 
         from app.agents.chat_agent import stream_chat_with_cfo
 
@@ -729,13 +730,13 @@ async def chat_with_agent(
         collected_answer: list[str] = []
 
         async def _generate():
-            async for chunk in stream_chat_with_cfo(
+            async for chunk in with_budget_notice(stream_chat_with_cfo(
                 question=body.question,
                 dashboard=enriched_dashboard,
                 transactions=[],
                 conversation_history=conversation_history,
                 system_prompt_override=system_prompt_with_evidence,
-            ):
+            )):
                 collected_answer.append(chunk)
                 yield f"data: {chunk}\n\n"
 

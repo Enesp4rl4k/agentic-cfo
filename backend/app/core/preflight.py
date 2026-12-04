@@ -438,6 +438,10 @@ def check_settings(settings: Settings, environ: Mapping[str, str] | None = None,
     ]
     if settings.use_sqlite and app_env(env) in _PRODUCTION_ENVS:
         findings.append(_fatal("sqlite_in_production", f"APP_ENV={app_env(env)} with USE_SQLITE=true: a development database must not hold company data."))
+    if (env.get("DISABLE_REDIS") or "").strip().lower() == "true" and app_env(env) in _PRODUCTION_ENVS:
+        findings.append(_fatal("redis_disabled_in_production", (
+            f"APP_ENV={app_env(env)} with DISABLE_REDIS=true: the LLM token budget and the rate limiter would count in each "
+            "worker's memory, so two workers double every limit. Unset it and point REDIS_URL at the broker.")))
     return findings
 
 

@@ -44,6 +44,16 @@ async def _stream_llm_tokens(
         raise
 
 
+def _error_text(exc: Exception) -> str:
+    """The error line a chat client shows. A token budget stop is plain Turkish and says why the AI step did not run."""
+    from app.platform.llm_budget import skip_note_tr
+    from app.platform.model_gateway import LLMBudgetExceeded
+
+    if isinstance(exc, LLMBudgetExceeded):
+        return skip_note_tr(exc.reason)
+    return f"LLM yanıt hatası: {str(exc)[:200]}"
+
+
 async def _owns_job(job_id: str, user: Any) -> bool:
     from app.database import session_factory
     from app.models.analysis_job import AnalysisJob
@@ -237,13 +247,7 @@ async def websocket_chat(
 
                 except Exception as exc:
                     logger.error("Streaming error: %s", exc)
-                    await _send(
-                        websocket,
-                        {
-                            "type": "error",
-                            "message": f"LLM yanıt hatası: {str(exc)[:200]}",
-                        },
-                    )
+                    await _send(websocket, {"type": "error", "message": _error_text(exc)})
 
             else:
                 await _send(

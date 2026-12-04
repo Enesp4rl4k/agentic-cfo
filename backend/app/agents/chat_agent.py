@@ -310,6 +310,8 @@ def _build_executive_context(
 
 # ── System prompts ────────────────────────────────────────────────────────────
 
+STREAM_MAX_TOKENS = 1024  # the output allowance of a streamed chat reply: the endpoints' budget pre-check uses the same
+
 CFO_SYSTEM_PROMPT = """You are an expert AI CFO assistant. You have access to the company's
 financial data provided below. Answer questions accurately and concisely.
 
@@ -441,7 +443,7 @@ async def stream_chat_with_cfo(
         system_prompt=system_content,
         prompt=question,
         history=conversation_history,
-        max_tokens=1024,
+        max_tokens=STREAM_MAX_TOKENS,
     ):
         yield piece
 
@@ -470,6 +472,6 @@ async def stream_chat_with_ceo(
         system_prompt=CEO_SYSTEM_PROMPT.format(context=context, currency_rule=CURRENCY_RULE),
         prompt=question,
         history=conversation_history,
-        max_tokens=1024,
+        max_tokens=STREAM_MAX_TOKENS,
     ):
         yield piece
