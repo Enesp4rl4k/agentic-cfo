@@ -7139,7 +7139,7 @@ export const en: MessageTree = {
     errorInvalid: "Your note was not accepted. Shorten the text and try again.",
     errorSummary: "Page error report. Page: {path}. Error type: {name}. Reference: {digest}.",
     errorReport: "Report the problem",
-    errorReportHint: "Tell us what you were doing and we can fix it faster. No personal data is sent.",
+    errorReportHint: "Your feedback is saved together with your account. An error report automatically adds only the error name, reference code and page address.",
   },
   billingSuccess: {
     title: "Subscription activated",

@@ -3627,7 +3627,7 @@ export const tr: MessageTree = {
     errorInvalid: "Notunuz kabul edilmedi. Metni kısaltıp tekrar deneyin.",
     errorSummary: "Sayfa hatası bildirimi. Sayfa: {path}. Hata türü: {name}. Referans: {digest}.",
     errorReport: "Sorunu bildir",
-    errorReportHint: "Ne yapmaya çalıştığınızı eklerseniz sorunu daha hızlı çözeriz. Kişisel veriniz gönderilmez.",
+    errorReportHint: "Geri bildiriminiz hesabınızla birlikte kaydedilir. Hata bildiriminde otomatik olarak yalnızca hatanın adı, referans kodu ve sayfa adresi eklenir.",
   },
   billingSuccess: {
     title: "Abonelik etkinleştirildi",
