@@ -415,11 +415,34 @@ async def test_kismen_jetonlu_para_birimi_taban_yokken_jetonsuz_satir_bekler(tmp
     assert sonuc["bekleyen"][0]["hold_reasons"] == ["currency_unreadable"]
 
 
-_SAYFANIN_KENDI_PARASI = sorted(k for k in FIXTURELER if k.startswith(("para_sutun_adinda_", "para_tanimayan_sutun_", "para_tablo_altinda_")))
+_SAYFANIN_KENDI_PARASI = sorted(k for k in FIXTURELER if k.startswith(("para_sutun_adinda_", "para_adli_sutun_", "para_tablo_altinda_", "para_iki_adli_sutun_uyumlu", "para_devam_satiri_etiketli")))
+_YANLIS_POZITIF = sorted(k for k in FIXTURELER if k.startswith("para_yanlis_pozitif_"))
+_BEKLEYEN_PARA = sorted(k for k in FIXTURELER if k.startswith(("para_toplam_satiri_", "para_adsiz_kod_sutunu_", "para_iki_adli_sutun_celisiyor_")))
 
 
 def test_sayfanin_kendi_para_birimi_fixture_leri_var() -> None:
-    assert len(_SAYFANIN_KENDI_PARASI) >= 28
+    assert len(_SAYFANIN_KENDI_PARASI) >= 40 and len(_YANLIS_POZITIF) >= 14 and len(_BEKLEYEN_PARA) >= 10
+
+
+@pytest.mark.real_currency
+@pytest.mark.parametrize("kimlik", _YANLIS_POZITIF)
+async def test_yanlis_pozitif_rastlantisal_doviz_taban_yokken_bekler(kimlik: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """KALICI yanlış pozitif grubu: lira ekstresinde rastlantısal bir döviz anması (kur notu, serbest metin, devam satırı, ikinci tablo,
+    `Palet Tipi`, e-posta) para birimi KOYMAZ. Taban yokken ana daldaki gibi satırlar `currency_unknown` ile bekler; hiçbiri kabul edilmez
+    ve hiçbirine USD/EUR yazılmaz (taban TRY'li hali harness'ta: `currency_assumed` ile TRY)."""
+    sonuc = await oku(kimlik, tmp_path, monkeypatch)
+    hareketler = [r for r in sonuc["bekleyen"] if satir_ref(r) in {"R001", "R002", "R003", "R004"} and r.get("transaction_date")]
+    assert not sonuc["kabul"] and len(hareketler) == 4
+    assert all("currency_unknown" in r["hold_reasons"] and not r.get("currency") for r in hareketler)
+
+
+@pytest.mark.real_currency
+@pytest.mark.parametrize("kimlik", _BEKLEYEN_PARA)
+async def test_rastlantisal_anma_ya_da_celisen_acik_kaynak_taban_yokken_de_bekler(kimlik: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sonuc = await oku(kimlik, tmp_path, monkeypatch)
+    hareketler = [r for r in sonuc["bekleyen"] if satir_ref(r) in {"R001", "R002", "R003", "R004"}]
+    assert not sonuc["kabul"] and len(hareketler) == 4
+    assert all("currency_unreadable" in r["hold_reasons"] and not r.get("currency") for r in hareketler)
 
 
 @pytest.mark.real_currency

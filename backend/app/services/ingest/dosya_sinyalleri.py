@@ -293,7 +293,10 @@ def satirlari_coz(
                     r[BELIRSIZ_TARIH_SUTUNU] = r.get(BELIRSIZ_TARIH_SUTUNU) or ham
                 elif iso is not None:
                     r[k] = iso
-        satir_para = next((p for k in para_k if (p := para_kodu(r.get(k)))), None)
+        sutun_paralari = [p for k in para_k if (p := para_kodu(r.get(k)))]
+        satir_para = sutun_paralari[0] if sutun_paralari else None
+        if len(set(sutun_paralari)) > 1:      # two NAMED currency columns that disagree: every one is read, the row waits
+            r[BELIRSIZ_PARA_SUTUNU] = r.get(BELIRSIZ_PARA_SUTUNU) or " / ".join(sorted(set(sutun_paralari)))
         for k in tutar_k:
             if bos(hucre := r.get(k)):
                 continue

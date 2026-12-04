@@ -25,7 +25,6 @@ from app.services.ingest.dosya_sinyalleri import (
     BELIRSIZ_TUTAR_SUTUNU,
     HUCRE_PARA_SUTUNU,
     PARA_BIRIMI_SUTUNLARI,
-    para_degeri_mi,
     satirlari_coz,
     tutar_coz,
 )
@@ -347,9 +346,6 @@ def standart_csv(tablo: Tablo, tur: str) -> tuple[str, dict[str, str]]:
             elif a is not None and not bos(row[i]) and isinstance(row[i], str) and a.tur in (S.TARIH, S.SAYI):
                 vals[n] = str(row[i]).strip()      # text stays as the file wrote it: satirlari_coz reads it
         satirlar.append((vals, gizli, row[len(tablo.basliklar):]))
-    if (pi := para_sutunu_indeksi(tablo)) is not None and tablo.basliklar[pi] and anahtar(tablo.basliklar[pi]) not in _PARA_SUTUNLARI:
-        # a column of nothing but currency codes is the currency column whatever it is called
-        cikis = [(i, "Para Birimi" if i == pi else ad, a, c) for i, ad, a, c in cikis]
     adlar = [fold(ad) for _, ad, _, _ in cikis]
     if len(set(adlar)) == len(adlar):
         dicts = [{**dict(zip(adlar, v, strict=True)), **{GIZLI_SUTUNLAR[n]: g[n] for n in range(len(g)) if g[n]}}
@@ -363,24 +359,10 @@ def standart_csv(tablo: Tablo, tur: str) -> tuple[str, dict[str, str]]:
     return _yaz_csv(tablo, tur, cikis, satirlar, kullanilan_gizli), eslesme
 
 
-def para_sutunu_indeksi(tablo: Tablo) -> int | None:
-    """The table's currency column: one of the known names, else any column no schema reads whose non-empty values are ALL
-    currency codes or symbols ("USD", "TL", "€"); None when there is none."""
-    adlar = [anahtar(h) if h else "" for h in tablo.basliklar]
-    if (i := next((n for n, a in enumerate(adlar) if a in _PARA_SUTUNLARI), None)) is not None:
-        return i
-    bilinen = set(_ESLER[S.BANKA_EKSTRESI])
-    for n, a in enumerate(adlar):
-        if not a or a in bilinen:
-            continue
-        degerler = [r[n] for k, r in enumerate(tablo.satirlar) if n < len(r) and not bos(r[n]) and k not in tablo.toplam_satirlari]
-        if degerler and all(para_degeri_mi(v) for v in degerler):
-            return n
-    return None
-
-
 def para_sutunu_var(tablo: Tablo) -> bool:
-    return para_sutunu_indeksi(tablo) is not None
+    """Whether the table has a currency column under one of the known names (a column of currency codes under another name is
+    not one: see `sayfalar._adsiz_kod_sutunu`)."""
+    return any(h and anahtar(h) in _PARA_SUTUNLARI for h in tablo.basliklar)
 
 
 GIZLI_SUTUNLAR = (BELIRSIZ_TARIH_SUTUNU, BELIRSIZ_TUTAR_SUTUNU, BELIRSIZ_PARA_SUTUNU, HUCRE_PARA_SUTUNU)

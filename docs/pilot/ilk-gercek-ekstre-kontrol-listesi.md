@@ -104,10 +104,13 @@ fixture'a taşınmaz: yalnız hücrenin BİÇİMİ taşınır.
    gerçek dosyada bu sık çıkarsa dosya başına tek soru ("gün/ay sırası?") eklenmeli.
 5. **Binlik/ondalık:** tutar sütunu kuruşlu mu ("1.234,56"), kuruşsuz mu ("1.234") yoksa metin mi? Kuruşsuz ise T4 devrede.
 6. **Bakiye sütunu her satırda mı?** Yalnız gün sonunda yazan bankalar var (sentetik fixture var; gerçek yok).
-7. **Para birimi:** hesap TL mi? Satırın para birimi sırayla: tutar hücresinde yazan, satırın para sütunu (adı ne olursa
-   olsun, değerleri para kodu olan sütun dahil), tutar/bakiye sütununun adı ("Giden (USD)"), sayfanın başlık satırları ve
-   tablonun altındaki satırlar; kaynaklar tutmazsa satır bekler. Sayfa hiçbir yerde söylemiyorsa onaylı taban para birimi
-   konur ve işaretlenir. Döviz hesabı dosyasında "TL" simgesi başlıkta geçiyorsa yanlış belge para birimi (T15).
+7. **Para birimi:** hesap TL mi? Satırın para birimini yalnız AÇIK bir ifade koyar, sırayla: tutar hücresinde sayıya bitişik
+   yazan, adlı bir para sütunu (`Para Birimi`, `Para Cinsi`, `Döviz Kodu`, `Currency`, ...), tutar/bakiye sütununun adındaki kod
+   ("Giden (USD)"), başlıktaki ya da SON hareketten sonraki etiketli satır ("Para Birimi: USD", "Tüm tutarlar USD
+   cinsindendir"). Kaynaklar tutmazsa satır bekler. Serbest metin, kur notu, açıklama, ikinci tablo, hareketlerin arasındaki
+   satır ve adı para sütunu olmayan sütun para birimi KOYMAZ (toplam satırındaki ve adsız kod sütunundaki yabancı kod yalnız
+   bekletir). Sayfa açıkça söylemiyorsa onaylı taban para birimi konur ve işaretlenir. Döviz hesabı dosyasında "TL" simgesi
+   başlıkta geçiyorsa yanlış belge para birimi (T15).
 8. **Üst/alt satırlar:** gerçek dosyada firma/IBAN/dönem satırları ve toplam/devir satırlarının biçimi (T19/T20).
 9. **Sayfa yapısı:** XLSX'te her ay ayrı sayfa mı, açıklamada satır sonu var mı, birleştirilmiş hücre var mı?
 10. **PDF ekstreler:** PDF ayrıştırıcıları (Ziraat, İş, Garanti, Akbank, Yapı Kredi, QNB, Enpara) gerçek PDF metniyle hiç

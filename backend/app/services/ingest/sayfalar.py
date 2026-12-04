@@ -8,7 +8,7 @@ import re
 from datetime import date, datetime
 from typing import Any
 
-from app.services.ingest.dosya_sinyalleri import metindeki_para, para_jetonsuz
+from app.services.ingest.dosya_sinyalleri import metindeki_para, para_degeri_mi, para_jetonsuz
 from app.services.ingest.okuma import ReadLedger
 from app.services.ingest.table import bos
 
@@ -18,16 +18,23 @@ CELISKILI = "çelişkili"
 _TARIH_GIBI = re.compile(r"\d{1,4}[./-]\d{1,2}[./-]\d{1,4}")
 
 
-def _alt_metin(tablo: Any) -> str:
-    """The lines of the sheet's own table area that are not movements (no date cell): a total line, "Para Birimi: USD",
-    "Tüm tutarlar USD cinsindendir". A movement's description is never read as a statement of the currency."""
-    parcalar: list[str] = []
-    for row in tablo.satirlar:
-        hucreler = [c for c in row if not bos(c)]
-        if any(isinstance(c, (date, datetime)) or (isinstance(c, str) and _TARIH_GIBI.fullmatch(c.strip().split(" ")[0])) for c in hucreler):
-            continue
-        parcalar.extend(str(c) for c in hucreler)
-    return " ".join(parcalar)
+def _tarihli(row: list[Any]) -> bool:
+    return any(isinstance(c, (date, datetime)) or (isinstance(c, str) and _TARIH_GIBI.fullmatch(c.strip().split(" ")[0]))
+               for c in row if not bos(c))
+
+
+def _son_hareket(tablo: Any) -> int:
+    """Index of the last row of the table that carries a date (a movement); -1 when none does."""
+    return max((k for k, row in enumerate(tablo.satirlar) if _tarihli(row)), default=-1)
+
+
+def _beyanlar(tablo: Any) -> set[str]:
+    """The currencies the sheet EXPLICITLY states (`cells.etiketli_para`): in its header lines, or in a line AFTER the last
+    movement row. A dateless line between movements (a continuation line) is never read."""
+    from app.services.ingest.cells import etiketli_para
+
+    metinler = [tablo.ust_metin] + [" ".join(str(c) for c in row if not bos(c)) for row in tablo.satirlar[_son_hareket(tablo) + 1:]]
+    return {kod for m in metinler if (kod := etiketli_para(m))}
 
 
 def _kolon_adi_para(tablo: Any) -> set[str]:
@@ -41,37 +48,62 @@ def _kolon_adi_para(tablo: Any) -> set[str]:
     return out
 
 
-def sayfa_para_beyani(tablo: Any) -> str | None:
-    """What the sheet ITSELF states outside its rows' cells: its header lines, the lines below its table and its amount
-    column names; None when it states nothing, CELISKILI when those say different currencies."""
-    from app.services.ingest.cells import _detect_currency
+def _adsiz_kod_sutunu(tablo: Any) -> set[str]:
+    """The one code of a column whose name is NOT a currency-column name but whose value is a currency code on EVERY movement
+    row (and on at least two rows): only a mention. Empty when there is none, when the sheet's cells name another currency too
+    (a "TL" in the descriptions) or when the column holds more than one code."""
+    from app.services.ingest.recognize import _ESLER, _PARA_SUTUNLARI, anahtar
+    from app.services.ingest.schemas import BANKA_EKSTRESI
 
-    beyan = {c for c in (_detect_currency(tablo.ust_metin), _detect_currency(_alt_metin(tablo)), *_kolon_adi_para(tablo)) if c}
+    hareketler = [k for k, row in enumerate(tablo.satirlar) if _tarihli(row) and k not in tablo.toplam_satirlari]
+    bilinen = set(_ESLER[BANKA_EKSTRESI]) | _PARA_SUTUNLARI
+    for n, h in enumerate(tablo.basliklar):
+        if not h or anahtar(h) in bilinen or len(hareketler) < 2:
+            continue
+        degerler = [tablo.satirlar[k][n] if n < len(tablo.satirlar[k]) else None for k in hareketler]
+        if not all(para_degeri_mi(v) for v in degerler):
+            continue
+        kodlar = {k for v in degerler for k in metindeki_para(str(v))}
+        baska = {k for i in hareketler for n2, c in enumerate(tablo.satirlar[i]) if n2 != n and isinstance(c, str) for k in metindeki_para(c)}
+        return kodlar if len(kodlar) == 1 and not (baska - kodlar) else set()
+    return set()
+
+
+def _toplam_satiri_paralari(tablo: Any) -> set[str]:
+    """Currencies written on a TOTAL line ("Toplam Giriş;3.734,50 USD") after the last movement row: a mention, not a statement."""
+    son = _son_hareket(tablo)
+    return {k for i in tablo.toplam_satirlari if i > son for c in tablo.satirlar[i] if isinstance(c, str) for k in metindeki_para(c)}
+
+
+def sayfa_para_beyani(tablo: Any) -> str | None:
+    """What the sheet EXPLICITLY states outside its rows' cells: header / last-lines statements and amount column names; None when
+    it states nothing, CELISKILI when those say different currencies."""
+    beyan = _beyanlar(tablo) | _kolon_adi_para(tablo)
     return None if not beyan else next(iter(beyan)) if len(beyan) == 1 else CELISKILI
 
 
 def _sayfa_para_birimi(tablo: Any, txs: list[dict[str, Any]]) -> None:
-    """A row's currency comes from the SHEET'S OWN content and nothing else, closest source first: the currency in its amount
-    cell, its own currency column (any recognised name, or any column of nothing but currency codes), the name of its
-    amount column ("Giden (USD)"), the sheet's header lines, the lines below its table.
+    """Only an EXPLICIT statement of THIS sheet sets a row's currency, nearest first: the currency token in its amount cell, its
+    own cell of a NAMED currency column (every named column is read), the code in the name of its amount column ("Giden (USD)"),
+    a labelled statement in the sheet's header or after its last movement row (`sayfa_para_beyani`).
 
-    Another sheet (a summary, a hidden one) and the workbook's text are never a source. If the sources a row has
-    disagree, the row is held (`currency_unreadable`). A sheet that states nothing at all is marked `currency_sheet_only`,
-    and `hold.resolve_currency` then takes the organisation's confirmed base currency (marked assumed) or holds it. If some
-    rows write a currency in their amount cell and a row writes none, `hold.resolve_currency` holds that row too.
+    Anything else is a mere mention and never sets a currency: free text, a rate note, a description, a total line, a column of
+    codes under another name, a line between movements. Another sheet (a summary, a hidden one) and the workbook's text are not
+    sources either. If a row's explicit sources disagree, the row is held (`currency_unreadable`). A row with no explicit source
+    is marked `currency_sheet_only`, and `hold.resolve_currency` gives it the organisation's confirmed base currency (marked
+    assumed) or holds it; it also holds it when the sheet's amount cells or a mention that must not be guessed around (a total
+    line, an unnamed column of one foreign code on every row) name a currency other than that base.
     """
-    from app.services.ingest.cells import _detect_currency
-
-    ust, alt, adi = _detect_currency(tablo.ust_metin), _detect_currency(_alt_metin(tablo)), _kolon_adi_para(tablo)
-    # Currencies written in this sheet's amount cells: an unlabeled row of a sheet that states none cannot be given the base
-    # currency when they differ (`hold.resolve_currency` holds it).
-    jetonlar = sorted({str(tx["currency"]) for tx in txs
-                       if tx.get("currency_from_cell") and tx.get("currency") and not tx.get("currency_unreadable")})
+    beyan, adi = _beyanlar(tablo), _kolon_adi_para(tablo)
+    # Currencies written in this sheet's amount cells or mentioned where a guess either way would be wrong.
+    jetonlar = {str(tx["currency"]) for tx in txs
+                if tx.get("currency_from_cell") and tx.get("currency") and not tx.get("currency_unreadable")}
+    jetonlar |= _adsiz_kod_sutunu(tablo) | _toplam_satiri_paralari(tablo)
     for tx in txs:
         if tx.get("currency_unreadable"):
             continue
         kendi = str(tx.get("currency") or "").strip()
-        kaynaklar = {c for c in (kendi, ust, alt, *adi) if c}
+        kaynaklar = {c for c in (kendi, *beyan, *adi) if c}
         if len(kaynaklar) > 1:
             soz = " / ".join(sorted(kaynaklar))
             tx["currency"], tx["currency_unreadable"] = None, soz[:20]
@@ -81,7 +113,7 @@ def _sayfa_para_birimi(tablo: Any, txs: list[dict[str, Any]]) -> None:
         else:
             tx["currency_sheet_only"] = True
             if jetonlar:
-                tx["currency_cell_tokens"] = jetonlar
+                tx["currency_cell_tokens"] = sorted(jetonlar)
 
 
 def _satir_anahtari(tx: dict[str, Any]) -> tuple[str, Any, Any, str]:

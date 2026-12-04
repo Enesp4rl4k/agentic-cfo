@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 # A currency the document STATES. Symbols and codes only count as whole tokens: "ENTRY" and
 # "COUNTRY" contain TRY and say nothing about lira.
 _PARA_BIRIMI_ALANI = re.compile(
-    r"(?:hesap\s+para\s+birimi|para\s+birimi|d[oö]viz\s+cinsi|d[oö]viz\s+kodu|currency|account\s+currency)"
+    r"(?:hesap\s+para\s+birimi|para\s+birimi|para\s+cinsi|d[oö]viz\s+cinsi|d[oö]viz\s+kodu|currency|account\s+currency)"
     r"\s*[:=\-]?\s*([A-Za-z₺$€£]{1,12})",
     re.IGNORECASE,
 )
@@ -27,6 +27,24 @@ _ISARETLER = (
     ("GBP", re.compile(r"(?<![A-Z0-9])GBP(?![A-Z0-9])|£")),
     ("USD", re.compile(r"(?<![A-Z0-9])USD(?![A-Z0-9])|\$|(?<![A-Z0-9])DOLLAR(?![A-Z0-9])")),
 )
+
+
+_ACIK_CUMLELER = (
+    re.compile(r"t[üu]m\s+tutarlar\s+([A-Za-z₺$€£]{1,12})\s+cinsindendir", re.IGNORECASE),
+    re.compile(r"all\s+amounts\s+(?:are\s+)?in\s+([A-Za-z₺$€£]{1,12})", re.IGNORECASE),
+)
+
+
+def etiketli_para(metin: str) -> str | None:
+    """The currency a text EXPLICITLY states, as an ISO-4217 code, or None: a label ("Para Birimi", "Hesap Para Birimi", "Döviz
+    Cinsi", "Para Cinsi", "Currency", ...) followed by a code, or the sentence "Tüm tutarlar USD cinsindendir" / "All amounts in
+    USD". A code or symbol anywhere else (a rate note, a disclaimer, a description, a total line) is only a mention, never a
+    statement: unlike `_detect_currency` there is no fallback to "the one code in the text"."""
+    for kalip in (_PARA_BIRIMI_ALANI, *_ACIK_CUMLELER):
+        for m in kalip.finditer(metin):
+            if (kod := _ALAN_DEGERLERI.get(m.group(1).strip().upper())) is not None:
+                return kod
+    return None
 
 
 def _detect_currency(raw_text: str) -> str | None:
