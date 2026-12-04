@@ -131,7 +131,7 @@ def isaretle(metin: str, negatif: bool, stil: str) -> str:
     if not negatif:
         return {"arti_eksi": "+" + metin, "tl": metin + " TL"}.get(stil, metin)
     return {"eksi": "-" + metin, "sonda": metin + "-", "parantez": f"({metin})", "arti_eksi": "-" + metin,
-            "tl": "-" + metin + " TL", "unicode_eksi": "−" + metin}[stil]
+            "tl": "-" + metin + " TL", "unicode_eksi": "−" + metin, "em_cizgi": "—" + metin}[stil]
 
 
 def tarih_yaz(d: date, stil: str, saat: str = "10:15:30") -> str:
@@ -160,6 +160,7 @@ BASLIK_ADLARI = {
     "buyuk": {"tarih": "İŞLEM TARİHİ", "valor": "VALÖR", "saat": "SAAT", "aciklama": "AÇIKLAMA", "tutar": "TUTAR", "bakiye": "BAKİYE", "para": "PARA BİRİMİ", "sube": "ŞUBE", "fisno": "FİŞ NO"},
     "kucuk": {"tarih": "işlem tarihi", "valor": "valör", "saat": "saat", "aciklama": "açıklama", "tutar": "tutar", "bakiye": "bakiye", "para": "para birimi", "sube": "şube", "fisno": "fiş no"},
     "ascii": {"tarih": "ISLEM TARIHI", "valor": "VALOR", "saat": "SAAT", "aciklama": "ACIKLAMA", "tutar": "TUTAR", "bakiye": "BAKIYE", "para": "PARA BIRIMI", "sube": "SUBE", "fisno": "FIS NO"},
+    "valor_tarihi": {"tarih": "İşlem Tarihi", "valor": "Valör Tarihi", "saat": "Saat", "aciklama": "Açıklama", "tutar": "Tutar", "bakiye": "Bakiye", "para": "Para Birimi", "sube": "Şube", "fisno": "Fiş No"},
     "ingilizce": {"tarih": "Date", "valor": "Value Date", "saat": "Time", "aciklama": "Description", "tutar": "Amount", "bakiye": "Balance", "para": "Currency", "sube": "Branch", "fisno": "Receipt No"},
 }
 
@@ -547,6 +548,51 @@ def _xlsx_aylik_sayfalar(kimlik: str, grup: str, aciklama: str, hs: list[Hareket
     return Fixture(kimlik, grup, aciklama, "xlsx", _sabit_zip(buf.getvalue()), manifest(hs, b, ACILIS))
 
 
+def _s(ref: str, tarih: str, kurus: int, para: str = "TRY", neden: str = "", aciklama: str = "") -> dict[str, Any]:
+    """Elle yazılmış bir fixture'ın beklenen satırı: `neden` doluysa satır bekler."""
+    return {"ref": ref, "tarih": tarih, "tutar_kurus": abs(kurus), "yon": "income" if kurus > 0 else "expense",
+            "bakiye_kurus": None, "para": para, "aciklama": aciklama or ref, "beklenen": "bekle" if neden else "kabul",
+            "neden": neden}
+
+
+def _bek(satirlar: list[dict[str, Any]], sonuc: str = "", **ek: Any) -> dict[str, Any]:
+    kabul = [s for s in satirlar if s["beklenen"] == "kabul"]
+    bekleyen = [s for s in satirlar if s["beklenen"] == "bekle"]
+    sonuc = sonuc or ("kabul" if not bekleyen else "dosya_bekler" if not kabul else "karma")
+    return {
+        "sonuc": sonuc, "neden": bekleyen[0]["neden"] if bekleyen and not kabul else "", "satirlar": satirlar,
+        "bakiye_sutunu": False, "acilis_kurus": None, "kapanis_kurus": None,
+        "toplam_giris_kurus": sum(s["tutar_kurus"] for s in kabul if s["yon"] == "income"),
+        "toplam_cikis_kurus": sum(s["tutar_kurus"] for s in kabul if s["yon"] == "expense"),
+        "para_belirtilen": True, "zincir": "yok", **ek,
+    }
+
+
+def _elle_csv(kimlik: str, grup: str, aciklama: str, rows: list[list[str]], beklenen: dict[str, Any], *,
+              ayirici: str = ";", kodlama: str = "utf-8") -> Fixture:
+    return Fixture(kimlik, grup, aciklama, "csv", csv_baytlari(rows, Bicim(ayirici=ayirici, kodlama=kodlama)), beklenen)
+
+
+def _elle_xlsx(kimlik: str, grup: str, aciklama: str, sayfalar: list[tuple[str, list[list[Any]], bool]],
+               beklenen: dict[str, Any]) -> Fixture:
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    wb.properties.created = SABIT_ZAMAN
+    wb.properties.modified = SABIT_ZAMAN
+    wb.properties.creator = "sentetik"
+    for n, (ad, rows, gizli) in enumerate(sayfalar):
+        ws = wb.active if n == 0 else wb.create_sheet()
+        ws.title = ad
+        for r in rows:
+            ws.append(r)
+        if gizli:
+            ws.sheet_state = "hidden"
+    buf = io.BytesIO()
+    wb.save(buf)
+    return Fixture(kimlik, grup, aciklama, "xlsx", _sabit_zip(buf.getvalue()), beklenen)
+
+
 def _ham(kimlik: str, grup: str, aciklama: str, uzanti: str, veri: bytes, neden: str = "") -> Fixture:
     return Fixture(kimlik, grup, aciklama, uzanti, veri, {
         "sonuc": "red", "neden": neden, "satirlar": [], "bakiye_sutunu": False, "acilis_kurus": None,
@@ -558,6 +604,114 @@ def _ham(kimlik: str, grup: str, aciklama: str, uzanti: str, veri: bytes, neden:
 
 def _h(kimlik: str, n: int = 26, ilk: date = date(2026, 2, 1), **kw: Any) -> list[Hareket]:
     return hareketler(kimlik, n, ilk, **kw)
+
+
+def _incelemeden() -> list[Fixture]:
+    """Bağımsız incelemenin (PR #172) bulduğu girdiler: dosya içerikleri elle, beklenti koddan bağımsız."""
+    H = ["İşlem Tarihi", "Açıklama", "Giden", "Gelen"]
+    ref_no = iter(range(101, 400))
+
+    def r(ref: str, tarih: str, giden: str = "", gelen: str = "") -> list[str]:
+        return [tarih, f"{ref} a", giden, gelen]
+
+    f: list[Fixture] = []
+    tl = [r("R101", "05.01.2026", "", "1.000,00"), r("R102", "10.01.2026", "200,00"), r("R103", "15.01.2026", "", "300,00"), r("R104", "20.01.2026", "50,00")]
+    usd = [r("R105", "05.02.2026", "", "500,00"), r("R106", "10.02.2026", "100,00"), r("R107", "15.02.2026", "", "70,00"), r("R108", "20.02.2026", "30,00")]
+    bt = [_s("R101", "2026-01-05", 100_000, "TRY"), _s("R102", "2026-01-10", -20_000, "TRY"), _s("R103", "2026-01-15", 30_000, "TRY"), _s("R104", "2026-01-20", -5_000, "TRY")]
+    bu = [_s("R105", "2026-02-05", 50_000, "USD"), _s("R106", "2026-02-10", -10_000, "USD"), _s("R107", "2026-02-15", 7_000, "USD"), _s("R108", "2026-02-20", -3_000, "USD")]
+    f.append(_elle_xlsx("sayfalar_tl_ve_usd_hesabi", "sayfa", "TL hesabı sayfası + USD hesabı sayfası (her biri kendi başlığında para birimini söylüyor): hiçbiri birleştirilmez",
+                        [("TL Hesap", [["Hesap Para Birimi: TRY"], H, *tl], False), ("USD Hesap", [["Hesap Para Birimi: USD"], H, *usd], False)],
+                        _bek([{**s, "beklenen": "bekle", "neden": "sheet_conflict"} for s in [*bt, *bu]], "dosya_bekler",
+                             not_icerir=["TL Hesap", "USD Hesap"])))
+    f.append(_elle_xlsx("sayfalar_iki_farkli_iban", "sayfa", "iki hesap sayfası, farklı IBAN, aynı para birimi: birleştirilmez",
+                        [("Hesap A", [["Hesap Para Birimi: TRY"], ["IBAN", ORNEK_IBAN], H, *tl], False),
+                         ("Hesap B", [["Hesap Para Birimi: TRY"], ["IBAN", "TR33 0006 1005 1978 6457 8413 27"], H, *usd], False)],
+                        _bek([{**s, "beklenen": "bekle", "neden": "sheet_conflict", "para": "TRY"} for s in [*bt, *[{**x, "para": "TRY"} for x in bu]]], "dosya_bekler",
+                             not_icerir=["Hesap A", "Hesap B"])))
+    f.append(_elle_xlsx("sayfalar_ayni_hesap_iki_ay_baslikli", "sayfa", "iki ay sayfası, aynı başlık (TRY, aynı IBAN): ikisi de okunur",
+                        [("Ocak", [["Hesap Para Birimi: TRY"], ["IBAN", ORNEK_IBAN], H, *tl], False),
+                         ("Şubat", [["Hesap Para Birimi: TRY"], ["IBAN", ORNEK_IBAN], H, *usd], False)],
+                        _bek([*bt, *[{**x, "para": "TRY"} for x in bu]])))
+    toplu = [*tl, *usd]
+    bs = [*bt, *[{**x, "para": "TRY"} for x in bu]]
+    f.append(_elle_xlsx("sayfalar_toplu_ve_aylik_tekrar", "sayfa", "'Tüm Hareketler' + 'Ocak' + 'Şubat' (bakiyesiz): aylık sayfalar tekrar, çift sayılmaz",
+                        [("Tüm Hareketler", [["Hesap Para Birimi: TRY"], H, *toplu], False), ("Ocak", [["Hesap Para Birimi: TRY"], H, *tl], False),
+                         ("Şubat", [["Hesap Para Birimi: TRY"], H, *usd], False)],
+                        _bek(bs, atlanan_sayfa_satiri=8, not_icerir=["Ocak", "Şubat"])))
+    f.append(_elle_xlsx("sayfalar_kismen_ortusen", "sayfa", "iki sayfa kısmen çakışıyor (R104-R106 ikisinde): emin olunamaz, dosya bekler",
+                        [("Sayfa 1", [["Hesap Para Birimi: TRY"], H, *tl, *usd[:2]], False), ("Sayfa 2", [["Hesap Para Birimi: TRY"], H, tl[3], *usd], False)],
+                        _bek([{**s, "beklenen": "bekle", "neden": "sheet_conflict"} for s in [*bt, *[{**x, "para": "TRY"} for x in bu[:2]], bt[3], *[{**x, "para": "TRY"} for x in bu]]], "dosya_bekler",
+                             not_icerir=["çakışan"])))
+    f.append(_elle_xlsx("sayfalar_gizli_sayfa_okunmaz", "sayfa", "görünür sayfa + gizli sayfa: gizli sayfa okunmaz ve söylenir",
+                        [("Hareketler", [["Hesap Para Birimi: TRY"], H, *tl], False),
+                         ("Eski", [["Hesap Para Birimi: TRY"], H, r("R201", "05.03.2026", "", "9.999,00")], True)],
+                        _bek(bt, not_icerir=["Gizli sayfalar", "Eski"])))
+    # 3) başlık üstündeki serbest metin gün/ay kanıtı DEĞİLDİR
+    def ust(*satirlar: str) -> list[list[str]]:
+        return [[x] for x in satirlar]
+
+    govde = [["03/01/2026", "R001 a", "", "100,00", "TRY"], ["05/01/2026", "R002 b", "20,00", "", "TRY"]]
+    H5 = ["İşlem Tarihi", "Açıklama", "Giden", "Gelen", "Para Birimi"]
+    belirsiz = _bek([_s("R001", "2026-01-03", 10_000, aciklama="R001 a", neden="date_ambiguous"),
+                     _s("R002", "2026-01-05", -2_000, aciklama="R002 b", neden="date_ambiguous")], "dosya_bekler")
+    for ad, satir in [("musteri_no", "Müşteri No: 4-13-2026"), ("rapor_saati", "Rapor saati 10-15-30"), ("yazdirma", "Printed: 1/15/2026 3:45 PM")]:
+        f.append(_elle_csv(f"tarih_baslik_ustu_{ad}", "tarih", f"başlık üstü serbest metin ({satir}) gün/ay kanıtı sayılmaz: gün/ay belirsiz, satırlar bekler",
+                           [*ust("Hesap Ekstresi", satir), H5, *govde], belirsiz))
+    kabul2 = _bek([_s("R001", "2026-01-03", 10_000, aciklama="R001 a"), _s("R002", "2026-01-05", -2_000, aciklama="R002 b")])
+    f.append(_elle_csv("tarih_donem_noktali_baslik", "tarih", "etiketli dönem satırı 'Dönem: 01.01.2026 - 31.01.2026' gün-önce kanıtlar",
+                       [*ust("Hesap Ekstresi"), ["Dönem", "01.01.2026 - 31.01.2026"], H5, *govde], kabul2))
+    f.append(_elle_csv("tarih_donem_etiketsiz_serbest_metin", "tarih", "etiketsiz serbest metin '31.01.2026' dönem sayılmaz",
+                       [*ust("Hesap Ekstresi", "Hazırlandı: 31.01.2026"), H5, *govde], belirsiz))
+    f.append(_elle_csv("tarih_donem_ay_once_celisiyor", "tarih", "dönem satırı ay-önce (01/31/2026), satırlar gün-önce kanıtlıyor (25/02/2026): çelişki, tahmin yok",
+                       [*ust("Hesap Ekstresi"), ["Dönem", "01/31/2026 - 02/28/2026"], H5, *govde, ["25/02/2026", "R003 c", "", "5,00", "TRY"]],
+                       _bek([_s("R001", "2026-01-03", 10_000, neden="date_ambiguous", aciklama="R001 a"), _s("R002", "2026-01-05", -2_000, neden="date_ambiguous", aciklama="R002 b"),
+                             _s("R003", "2026-02-25", 500, neden="date_ambiguous", aciklama="R003 c")], "dosya_bekler")))
+    f.append(_elle_xlsx("tarih_baska_sayfa_kaniti", "tarih", "sayfa 1 belirsiz, sayfa 2'de 25/02/2026 var: gün-önce her ikisi için kanıtlanır",
+                        [("Ocak", [["Hesap Para Birimi: TRY"], H, ["03/01/2026", "R101 a", "", "100,00"], ["05/01/2026", "R102 a", "20,00", ""]], False),
+                         ("Şubat", [["Hesap Para Birimi: TRY"], H, ["25/02/2026", "R103 a", "", "300,00"], ["26/02/2026", "R104 a", "50,00", ""]], False)],
+                        _bek([_s("R101", "2026-01-03", 10_000), _s("R102", "2026-01-05", -2_000), _s("R103", "2026-02-25", 30_000), _s("R104", "2026-02-26", -5_000)])))
+    # 4) üç ondalıklı tutarlar
+    H6 = ["İşlem Tarihi", "Açıklama", "Giden", "Gelen", "Para Birimi"]
+    f.append(_elle_csv("sayi_uc_ondalik_virgul_kanitli", "sayi", "virgül ondalık kanıtlı dosya, 3 ondalıklı yazım: 12,500 = 12,50 (×1000 DEĞİL)",
+                       [H6, ["03.01.2026", "R001 a", "", "12,500", "TRY"], ["04.01.2026", "R002 b", "", "1.234,560", "TRY"],
+                        ["05.01.2026", "R003 c", "7,250", "", "TRY"], ["06.01.2026", "R004 d", "850,000", "", "TRY"], ["07.01.2026", "R005 e", "", "45,120", "TRY"],
+                        ["08.01.2026", "R006 f", "", "12,567", "TRY"]],
+                       _bek([_s("R001", "2026-01-03", 1_250), _s("R002", "2026-01-04", 123_456), _s("R003", "2026-01-05", -725), _s("R004", "2026-01-06", -85_000),
+                             _s("R005", "2026-01-07", 4_512), _s("R006", "2026-01-08", 1_257, neden="amount_uncertain")])))
+    f.append(_elle_csv("sayi_uc_ondalik_virgul_1_500", "sayi", "virgül ondalık dosyada '1,500' = 1,50",
+                       [H6, ["03.01.2026", "R001 a", "", "1,500", "TRY"], ["04.01.2026", "R002 b", "10,25", "", "TRY"]],
+                       _bek([_s("R001", "2026-01-03", 150), _s("R002", "2026-01-04", -1_025)])))
+    f.append(_elle_csv("sayi_uc_ondalik_nokta_kanitli", "sayi", "nokta ondalık kanıtlı dosya: '2.500' = 2,50; '1,234.56' ve '12.50' kanıt",
+                       [H6, ["03.01.2026", "R001 a", "", "2.500", "TRY"], ["04.01.2026", "R002 b", "1,234.56", "", "TRY"], ["05.01.2026", "R003 c", "", "12.50", "TRY"]],
+                       _bek([_s("R001", "2026-01-03", 250), _s("R002", "2026-01-04", -123_456), _s("R003", "2026-01-05", 1_250)])))
+    f.append(_elle_csv("sayi_uc_ondalik_celiskili_dosya", "sayi", "dosya iki biçimi de içeriyor (1.234,56 ve 1,234.56): '2,500' belirsiz, bekler",
+                       [H6, ["03.01.2026", "R001 a", "", "1.234,56", "TRY"], ["04.01.2026", "R002 b", "1,234.56", "", "TRY"], ["05.01.2026", "R003 c", "", "2,500", "TRY"]],
+                       _bek([_s("R001", "2026-01-03", 123_456), _s("R002", "2026-01-04", -123_456),
+                             _s("R003", "2026-01-05", 250_000, neden="amount_uncertain")])))
+    f.append(_elle_csv("sayi_sifirla_baslayan_uc_hane", "sayi", "'0,500' / '0,250' (sıfırla başlayan) binlik değildir: 0,50 ve 0,25",
+                       [H6, ["03.01.2026", "R001 a", "", "0,500", "TRY"], ["04.01.2026", "R002 b", "0,250", "", "TRY"], ["05.01.2026", "R003 c", "", "10,00", "TRY"]],
+                       _bek([_s("R001", "2026-01-03", 50), _s("R002", "2026-01-04", -25), _s("R003", "2026-01-05", 1_000)])))
+    # küçükler
+    f.append(_elle_csv("sayi_gelen_sutununda_eksi", "sayi", "Gelen sütununda eksi / parantezli değer: işaret düşmez, satır bekler",
+                       [H6, ["03.01.2026", "R001 a", "", "-1.500,00", "TRY"], ["04.01.2026", "R002 b", "", "(1.500,00)", "TRY"], ["05.01.2026", "R003 c", "", "10,00", "TRY"],
+                        ["06.01.2026", "R004 d", "5,00", "", "TRY"]],
+                       _bek([_s("R001", "2026-01-03", 150_000, neden="direction_unknown"), _s("R002", "2026-01-04", 150_000, neden="direction_unknown"),
+                             _s("R003", "2026-01-05", 1_000), _s("R004", "2026-01-06", -500)])))
+    f.append(_elle_csv("sayi_hucrede_para_kodu_celisiyor", "sayi", "tutar hücresi 'USD 100,00', para birimi sütunu TRY: çelişki, satır bekler",
+                       [H6, ["03.01.2026", "R001 a", "USD 100,00", "", "TRY"], ["04.01.2026", "R002 b", "", "TRY 50,00", "TRY"], ["05.01.2026", "R003 c", "", "10,00", "TRY"]],
+                       _bek([_s("R001", "2026-01-03", -10_000, neden="currency_unreadable"), _s("R002", "2026-01-04", 5_000), _s("R003", "2026-01-05", 1_000)])))
+    f.append(_elle_csv("sayi_bilimsel_ve_bozuk_ayrac", "sayi", "'1,5E+06', '1.234.5', '12..50' ve 17 haneli tutar sessizce okunmaz",
+                       [H6, ["03.01.2026", "R001 a", "", "1,5E+06", "TRY"], ["04.01.2026", "R002 b", "1.234.5", "", "TRY"], ["05.01.2026", "R003 c", "", "12..50", "TRY"],
+                        ["06.01.2026", "R004 d", "12345678901234567", "", "TRY"], ["07.01.2026", "R005 e", "", "10,25", "TRY"]],
+                       _bek([_s("R001", "2026-01-03", 150_000_000, neden="amount_uncertain"), _s("R002", "2026-01-04", -123_450, neden="amount_uncertain"),
+                             _s("R003", "2026-01-05", 1_250, neden="amount_uncertain"), _s("R004", "2026-01-06", -1_234_567_890_123_456_700, neden="amount_uncertain"),
+                             _s("R005", "2026-01-07", 1_025)])))
+    f.append(_elle_csv("yapi_vade_tarihi_okunamaz", "yapi", "Fatura No + Vade sütunları: 'Vade' 31.02.2026 okunamaz, satır sessizce düşmez",
+                       [["İşlem Tarihi", "Açıklama", "Giden", "Gelen", "Para Birimi", "Fatura No", "Vade"],
+                        ["03.01.2026", "R001 a", "", "100,00", "TRY", "FTR-1", "31.02.2026"], ["04.01.2026", "R002 b", "20,00", "", "TRY", "FTR-2", "15.02.2026"]],
+                       _bek([_s("R001", "2026-01-03", 10_000, neden="due_date_unreadable"), _s("R002", "2026-01-04", -2_000)])))
+    del ref_no
+    return f
 
 
 def fixtureler() -> list[Fixture]:
@@ -733,6 +887,12 @@ def fixtureler() -> list[Fixture]:
     f.append(_csv("yil_sonu_ters", "yil", "yıl sonu, en yeni önce", yil, Bicim(tarih="yyyy-aa-gg", ters_sira=True)))
     f.append(_csv("hacim_800_satir", "hacim", "800 satır (sayım ve süre)", hareketler("h1", 800, date(2025, 1, 2), gun_atla=(0, 1)), Bicim(**ust)))
 
+    f += _incelemeden()
+    f.append(_csv("yapi_valor_once_turkce_baslik", "yapi", "Valör (ilk sütun) + Tarih, Türkçe başlık", _h("y_val2"),
+                  Bicim(valor=True, valor_once=True, baslik="turkce")))
+    f.append(_csv("yapi_valor_tarihi_islem_tarihinden_once", "yapi", "'Valör Tarihi' sütunu 'İşlem Tarihi'nden önce", _h("y_val3"),
+                  Bicim(valor=True, valor_once=True, baslik="valor_tarihi")))
+    f.append(_csv("sayi_em_cizgisi_eksi", "sayi", "negatif tutar em çizgisiyle (—1.234,56)", _h("s17"), Bicim(isaret="em_cizgi")))
     # ── 10. Boş / yanlış tür ────────────────────────────────────────────────────────────────────────
     f.append(_ham("bos_dosya", "tur", "0 baytlık .csv", "csv", b""))
     f.append(_ham("bos_sadece_bosluk", "tur", "yalnız boşluk/satır sonu", "csv", b"\r\n \r\n\r\n"))

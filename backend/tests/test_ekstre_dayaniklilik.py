@@ -140,6 +140,8 @@ def degerlendir(kimlik: str, sonuc: dict[str, Any]) -> list[str]:
                 sorun.append(f"GEVSEK: {ref} bekletilmeliydi ({e['neden']}), kabul edildi: {_durum_satiri(r)}")
             elif not _nedenler(r):
                 sorun.append(f"SESSIZ: {ref} bekletildi ama nedeni yok")
+            elif r.get("currency") and r["currency"] != e["para"] and bek["para_belirtilen"]:
+                sorun.append(f"SESSIZ: {ref} bekletilen satırın para birimi {r['currency']}, beklenen {e['para']}")
             elif not _neden_tutuyor(e["neden"], r):
                 sorun.append(f"ETIKET: {ref} bekletme nedeni {sorted(_nedenler(r))}, beklenen {e['neden']}")
     fazla_kabul = [r for ref, lst in cikti.items() for d, r in lst[kullanilan.get(ref, 0):] if d == "kabul"]
@@ -155,6 +157,14 @@ def degerlendir(kimlik: str, sonuc: dict[str, Any]) -> list[str]:
             sorun.append(f"SESSIZ: okuyucu {sayim['emitted']} satır çıkardı, kabul+bekleyen {len(kabul) + len(bekleyen)}")
     if len(bek["satirlar"]) > len(kabul) + len(bekleyen):
         sorun.append(f"SESSIZ: {len(bek['satirlar'])} veri satırından {len(kabul) + len(bekleyen)} tanesi kaldı")
+
+    # sayfa bildirimleri: atlanan tekrar sayfaların satırları sayılır ve söylenir
+    bildirimler = " ".join(str(n) for n in (sayim or {}).get("notes", []))
+    if "atlanan_sayfa_satiri" in bek and (sayim or {}).get("sheet_skipped") != bek["atlanan_sayfa_satiri"]:
+        sorun.append(f"SESSIZ: atlanan sayfa satırı {(sayim or {}).get('sheet_skipped')}, beklenen {bek['atlanan_sayfa_satiri']}")
+    for parca in bek.get("not_icerir", []):
+        if parca not in bildirimler:
+            sorun.append(f"SESSIZ: kullanıcıya söylenmedi: {parca!r} (bildirimler: {bildirimler!r})")
 
     # toplamlar
     giris = sum(r["amount_cents"] for r in kabul if r.get("type") == "income")
@@ -310,6 +320,8 @@ async def test_nakit_pisti_kabul_edilen_kumeden_uretecin_hesabiyla_ayni(tmp_path
     (["02/25/2026", "03/02/2026"], "", "ay_once"),
     (["02/03/2026", "04/05/2026"], "", "belirsiz"),
     (["02/03/2026"], "Dönem 01/02/2026 - 28/02/2026", "gun_once"),
+    (["02/03/2026"], "Dönem: 01.01.2026 - 31.01.2026", "gun_once"),
+    (["25/02/2026", "10-15-30"], "", "celiskili"),                 # "10-15-30" hücresi tarih biçiminde: ay-önce kanıtı (tarih sütununda)
     (["25/02/2026", "02/25/2026"], "", "celiskili"),
     (["03.02.2026", "2026-02-03"], "", "belirsiz"),      # noktalı ve ISO tarih sırayı etkilemez
 ])
@@ -331,7 +343,10 @@ def test_belirsiz_tarih_tahmin_edilmez_kanitli_olan_okunur() -> None:
 @pytest.mark.parametrize(("hucre", "ondalik", "gecersiz"), [
     ("1.234,567", None, True), ("12,3456", None, True), ("0,500", None, False), ("0.500", None, False), ("0,505", None, True),
     ("1.234,56", None, False), ("1.234", None, False), ("1,234", None, False), ("12.50", None, False),
-    ("5,437", ",", True),        # dosya virgülün ondalık olduğunu kanıtlıyor: üç haneli kuruş
+    ("12,500", ",", False),      # virgül ondalık kanıtlı: 12,50 (sıfırla biten 3 hane, ×1000 değil)
+    ("12,567", ",", True),
+    ("1,5E+06", None, True), ("1.234.5", None, True), ("12..50", None, True), ("12345678901234567", None, True),
+    ("5,437", ",", True),        # virgül ondalık kanıtlı ve 3 anlamlı hane: kuruş değil, bekler
     ("5,437", ".", False),       # dosya noktanın ondalık olduğunu kanıtlıyor: virgül binlik
     ("1.234", ".", True), ("1.234", ",", False), ("1.234", "celiskili", True),
     (12.345, None, True), (1234.5, None, False), ("-1.234,56 TL", None, False), ("(1.234,56)", None, False),
@@ -414,3 +429,20 @@ def test_sayi_basi_sifirli_ucluyu_binlik_sanmaz_ve_unicode_eksiyi_okur(hucre: st
     from app.services.ingest.table import sayi
 
     assert sayi(hucre) == deger
+
+
+def test_baslik_ustu_serbest_metin_gun_ay_kaniti_degil_etiketli_donem_kanit() -> None:
+    from app.services.ingest.table import tabloyu_bul
+
+    bilinen = {"islem tarihi", "aciklama", "giden", "gelen"}
+    govde = [["03/01/2026", "R001 a", "", "100,00"]]
+    hdr = ["İşlem Tarihi", "Açıklama", "Giden", "Gelen"]
+    for ust in (["Müşteri No: 4-13-2026"], ["Rapor saati 10-15-30"], ["Printed: 1/15/2026 3:45 PM"], ["Hazırlandı: 31.01.2026"]):
+        t = tabloyu_bul([ust, hdr, *govde], bilinen)
+        assert t is not None and t.donem_metni == "" and "4-13-2026" not in t.donem_metni
+    t = tabloyu_bul([["Dönem", "01.01.2026 - 31.01.2026"], hdr, *govde], bilinen)
+    assert t is not None and "31.01.2026" in t.donem_metni
+    assert tarih_sirasi(["03/01/2026"], t.donem_metni) == "gun_once"
+    for etiket in ("Tarih Aralığı", "Hesap Özeti Dönemi"):
+        t = tabloyu_bul([[etiket, "01/01/2026 - 31/01/2026"], hdr, *govde], bilinen)
+        assert t is not None and "31/01/2026" in t.donem_metni

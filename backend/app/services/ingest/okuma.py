@@ -19,6 +19,8 @@ The buckets, and the only code that fills them:
   emitted          rows._try_parse_csv / bank parsers        a transaction row: booked or held by the hold step
   continuation     parsers.lines.account_for_lines           a wrapped description line attached to its row
   non_row_lines    parsers.lines.account_for_lines           page header / footer / address / rule
+  sheet_skipped    rows._tablo_ekstresi                      the rows of a sheet whose rows another sheet (or the others together)
+                                                             repeats exactly: counted, said (`notes`), never booked twice
   out_of_scope     services.ingest.feed                      a pulled item (not an upload) whose READABLE date is outside the
                                                              window the sync asked for; an unreadable date is never this
   (text statements: `read` is parsers.lines.read_lines, the physical non-empty lines, independent of every row
@@ -33,7 +35,7 @@ MAX_LISTED = 25
 
 SUMMED = (
     "read", "blank", "header_repeats", "emitted", "summary_skipped", "account_skipped", "continuation", "non_row_lines",
-    "out_of_scope",
+    "out_of_scope", "sheet_skipped",
 )
 
 
@@ -48,7 +50,10 @@ class ReadLedger:
     continuation: int = 0       # a wrapped description attached to the row above it
     non_row_lines: int = 0      # a page header, footer, address or rule of a text statement
     out_of_scope: int = 0       # a pulled item with a readable date outside the requested window (services.ingest.feed)
+    sheet_skipped: int = 0      # a sheet that repeats the rows of other sheets (rows._tablo_ekstresi)
     summary_lines: list[dict[str, str]] = field(default_factory=list)
+    # What a person must be told about the file as a whole (skipped duplicate / hidden sheets, several accounts).
+    notes: list[str] = field(default_factory=list)
     # The structured reader failed on this file and another reader took over (never silently).
     reader_failed: bool = False
     # Text statements: was the running balance chain checked? "verified" | "unverified" | None (not a text statement).
@@ -68,6 +73,7 @@ class ReadLedger:
         for name in SUMMED:
             setattr(self, name, getattr(self, name) + getattr(other, name))
         self.summary_lines = [*self.summary_lines, *other.summary_lines][:MAX_LISTED]
+        self.notes = [*self.notes, *other.notes][:MAX_LISTED]
         self.reader_failed = self.reader_failed or other.reader_failed
         self.balance_check = other.balance_check or self.balance_check
         self.outside_chain += other.outside_chain
@@ -91,7 +97,7 @@ class ReadLedger:
 
     def as_dict(self) -> dict[str, Any]:
         return {k: getattr(self, k) for k in SUMMED} | {
-            "summary_lines": list(self.summary_lines), "reader_failed": self.reader_failed,
+            "summary_lines": list(self.summary_lines), "notes": list(self.notes), "reader_failed": self.reader_failed,
             "balance_check": self.balance_check, "outside_chain": self.outside_chain,
         }
 
@@ -102,6 +108,7 @@ def merge_counts(a: dict[str, Any] | None, b: dict[str, Any] | None) -> dict[str
         return a or b
     out: dict[str, Any] = {k: int(a.get(k, 0)) + int(b.get(k, 0)) for k in SUMMED}
     out["summary_lines"] = [*a.get("summary_lines", []), *b.get("summary_lines", [])][:MAX_LISTED]
+    out["notes"] = [*a.get("notes", []), *b.get("notes", [])][:MAX_LISTED]
     out["reader_failed"] = bool(a.get("reader_failed") or b.get("reader_failed"))
     checks = {c for c in (a.get("balance_check"), b.get("balance_check")) if c}
     out["balance_check"] = None if not checks else "unverified" if "unverified" in checks else "verified"

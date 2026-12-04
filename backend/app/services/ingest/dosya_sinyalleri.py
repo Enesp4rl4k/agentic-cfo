@@ -1,22 +1,27 @@
 """Bir hücrenin tek başına çözemediği tarih ve tutarlar: DOSYANIN kendi kanıtı, yoksa tahmin değil bekletme.
 
-Tarih. "02/03/2026" Şubat 3 mü, 2 Mart mı? Tek hücre söylemez; aynı sütundaki ya da başlıktaki başka bir tarih
-söyler ("25/02/2026" gün-ay sırasını kanıtlar, "02/25/2026" ay-gün sırasını). Dosyada böyle bir kanıt yoksa, ya da
-dosya hem biri hem ötekini kanıtlıyorsa (karışık), eğik çizgili/tireli tarihler tahmin edilmez: `date_ambiguous`
-ile bekler. Noktalı tarih (gg.aa.yyyy) Türkiye'de tek anlamlıdır: gün önce okunur (tahmin olarak belgelenmiştir).
+Tarih. "02/03/2026" Şubat 3 mü, 2 Mart mı? Tek hücre söylemez; aynı dosyadaki başka TARİH hücreleri söyler ("25/02/2026"
+gün-ay sırasını kanıtlar, "02/25/2026" ay-gün sırasını). Kanıt YALNIZ tarih sütunlarındaki hücrelerden (aynı dosyanın
+başka sayfalarındakiler dahil) ve açıkça dönem diye etiketlenmiş başlık satırından ("Dönem", "Tarih Aralığı", "Hesap Özeti
+Dönemi") gelir; müşteri no, saat, yazdırma zamanı gibi serbest başlık metni kanıt DEĞİLDİR. Kanıt yoksa ya da çelişiyorsa
+eğik çizgili/tireli tarihler tahmin edilmez: `date_ambiguous` ile bekler. Noktalı tarih (gg.aa.yyyy) Türkiye'de tek
+anlamlıdır: gün önce okunur (belgelenmiş tahmin).
 
-Tutar. TL/USD/EUR'da kuruş hanesi en çok ikidir. "1.234,567" ya da "12,3456" üç haneli bir kuruş taşır: bu bir tutar
-değil bozuk bir hücredir ve sessizce yuvarlanmaz, `amount_uncertain` ile bekler. "1.234" tek ayraçlı ve üç haneli
-kuyruklu ise binliktir (TL'de üç ondalık olamaz), "0,500" ise baştaki sıfır yüzünden binlik OLAMAZ: ondalıktır ve
-üç haneli olduğu için aynı kuralla bekler.
+Tutar. TL/USD/EUR'da kuruş hanesi en çok ikidir. Tek ayraçlı ve tam üç haneli kuyruklu bir hücre ("1.234", "12,500")
+ya binliktir ya üç ondalıktır: dosyanın ondalık ayracı kendi hücrelerinden bulunur (iki hane kuyruklu hücreler, hem binlik
+hem ondalık taşıyan hücreler). Ayraç ondalıksa hücre ondalıktır ("12,500" = 12,50; "12,567" üç gerçek hane: bekler);
+ayraç binlikse binliktir; dosya kendiyle çelişiyorsa bekler; hiç kanıt yoksa binlik sayılır (belgelenmiş tahmin). Bilimsel
+gösterim ("1,5E+06"), bozuk ayraç ("1.234.5", "12..50") ve 15 haneden uzun tutar hiçbir zaman sessizce okunmaz:
+`amount_uncertain` ile bekler. Hiçbir durumda sessiz ×1000 / ÷1000 olmaz.
 
 Saf fonksiyonlar, G/Ç yok: `recognize.standart_csv` ve testler çağırır.
 """
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 from app.services.ingest.table import bos, tarih
@@ -26,21 +31,25 @@ AY_ONCE = "ay_once"
 BELIRSIZ = "belirsiz"        # kanıt yok
 CELISKILI = "celiskili"      # dosya hem gün-ay hem ay-gün kanıtlıyor
 
-# hücre adları: bekleyen satırın ham metni burada taşınır (rows._csv_satiri okur)
+# bekleyen satırın ham metni burada taşınır (rows._csv_satiri okur)
 BELIRSIZ_TARIH_SUTUNU = "__belirsiz_tarih"
 BELIRSIZ_TUTAR_SUTUNU = "__belirsiz_tutar"
+BELIRSIZ_PARA_SUTUNU = "__belirsiz_para"
 
-_EGIK = re.compile(r"(?<!\d)(\d{1,2})([/-])(\d{1,2})\2(\d{2}|\d{4})(?!\d)")
 _TAM_EGIK = re.compile(r"^\s*(\d{1,2})([/-])(\d{1,2})\2(\d{2}|\d{4})(?:[ T](\d{1,2}:\d{2}(?::\d{2})?))?\s*$")
+_DONEM_TARIHI = re.compile(r"(?<!\d)(\d{1,2})([./-])(\d{1,2})\2(\d{4})(?!\d)")
 
 
-def tarih_sirasi(hucreler: list[Any], ek_metin: str = "") -> str:
-    """Eğik çizgili/tireli tarihlerin sırası: aynı sütunun hücreleri ve başlık metni kanıttır."""
+def tarih_sirasi(hucreler: list[Any], donem_metni: str = "") -> str:
+    """Gün/ay sırası kanıtı: tarih hücreleri (tam hücre bir tarih) ve dönem diye etiketli başlık satırı."""
     ilk_buyuk = ikinci_buyuk = False
-    for metin in [*(str(h) for h in hucreler if not bos(h) and isinstance(h, str)), ek_metin]:
-        for m in _EGIK.finditer(metin):
+    for h in hucreler:
+        if isinstance(h, str) and (m := _TAM_EGIK.match(h)):
             ilk_buyuk |= int(m.group(1)) > 12
             ikinci_buyuk |= int(m.group(3)) > 12
+    for m in _DONEM_TARIHI.finditer(donem_metni):
+        ilk_buyuk |= int(m.group(1)) > 12
+        ikinci_buyuk |= int(m.group(3)) > 12
     if ilk_buyuk and ikinci_buyuk:
         return CELISKILI
     return GUN_ONCE if ilk_buyuk else AY_ONCE if ikinci_buyuk else BELIRSIZ
@@ -83,8 +92,105 @@ def tarih_hucresi(v: Any, sira: str) -> tuple[str | None, str | None]:
     return d.isoformat(), None
 
 
-def _rakam_ayrac(v: Any) -> str:
-    return re.sub(r"[^\d,.]", "", re.sub(r"(?i)(?:tl|try|trl|usd|eur|gbp)|[₺$€£]", "", str(v).replace(" ", " ")))
+# ── tutar ─────────────────────────────────────────────────────────────────────
+
+_PARA_JETONU = re.compile(r"(?<![^\W\d_])(?:tl|try|trl|usd|eur|gbp)(?![^\W\d_])|[₺$€£]", re.IGNORECASE)
+_PARA_KODU = {"TL": "TRY", "TRL": "TRY", "TRY": "TRY", "₺": "TRY", "USD": "USD", "$": "USD", "EUR": "EUR", "€": "EUR",
+              "GBP": "GBP", "£": "GBP"}
+_EKSI = str.maketrans({"−": "-", "–": "-", "—": "-", "\xa0": " "})
+MAKS_HANE = 15
+
+
+@dataclass(frozen=True)
+class Tutar:
+    kurus: int | None       # büyüklük (işaretsiz); None: okunamadı
+    negatif: bool
+    belirsiz: bool          # sessizce okunmamalı: satır bekler
+    para: str | None        # hücrenin kendi metnindeki para birimi (varsa)
+
+    def metin(self) -> str:
+        """Hücrenin standart yazımı: kesin ondalık, işaretli ("-1234.5", "28500")."""
+        k = self.kurus or 0
+        sayi = f"{k // 100}.{k % 100:02d}".rstrip("0").rstrip(".")    # the table reader's own plain form: "28500", "10000.5"
+        return f"{'-' if self.negatif else ''}{sayi}"
+
+
+def _binlik_gruplari(s: str, ayrac: str) -> bool:
+    parcalar = s.split(ayrac)
+    return 1 <= len(parcalar[0]) <= 3 and not (len(parcalar[0]) > 1 and parcalar[0].startswith("0")) and all(
+        len(p) == 3 and p.isdigit() for p in parcalar[1:]) and parcalar[0].isdigit()
+
+
+def tutar_coz(v: Any, ondalik: str | None = None) -> Tutar:
+    """Bir tutar hücresi, dosyanın ondalık ayracıyla (`ondalik_ayraci`) okunur; okunamayan ya da belirsiz olan işaretlenir."""
+    if isinstance(v, bool) or v is None:
+        return Tutar(None, False, False, None)
+    if isinstance(v, (int, float)):
+        try:
+            d = Decimal(str(round(float(v), 6)))
+        except (InvalidOperation, ValueError):
+            return Tutar(None, False, True, None)
+        kus = d.copy_abs() * 100
+        belirsiz = kus != kus.to_integral_value() or len(str(abs(int(d)))) > MAKS_HANE
+        return Tutar(int(kus.to_integral_value(ROUND_HALF_UP)), d < 0, belirsiz, None)
+    metin = str(v).translate(_EKSI).strip()
+    kodlar = {_PARA_KODU[j.upper()] for j in _PARA_JETONU.findall(metin)}
+    para = next(iter(kodlar)) if len(kodlar) == 1 else None
+    govde = _PARA_JETONU.sub("", metin).strip()
+    negatif = govde.startswith("-") or govde.endswith("-") or (govde.startswith("(") and govde.endswith(")"))
+    rest = re.sub(r"[+\-()\s]", "", govde)
+    if not re.search(r"\d", rest) and not re.search(r"\d", metin):
+        return Tutar(None, False, False, para)               # "-", "—", boş: sayı değil, boş hücre
+    if len(kodlar) > 1 or not re.fullmatch(r"[\d.,]+", rest):
+        return Tutar(None, negatif, True, para)              # "1,5E+06", "12abc", iki para birimi
+    nokta, virgul = rest.count("."), rest.count(",")
+    belirsiz = False
+    if nokta and virgul:
+        ondalik_ay = "," if rest.rfind(",") > rest.rfind(".") else "."
+        t = "." if ondalik_ay == "," else ","
+        ip, _, fp = rest.rpartition(ondalik_ay)
+        if rest.count(ondalik_ay) != 1 or not _binlik_gruplari(ip, t) or not fp.isdigit():
+            return Tutar(None, negatif, True, para)
+        tam, kesir = ip.replace(t, ""), fp
+    elif nokta or virgul:
+        s = "." if nokta else ","
+        if rest.count(s) > 1:
+            if not _binlik_gruplari(rest, s) or ondalik == s:
+                return Tutar(None, negatif, True, para)      # "1.234.5", "12..50"
+            tam, kesir = rest.replace(s, ""), ""
+        else:
+            ip, fp = rest.split(s)
+            if (ip == "" and fp == "") or not (ip + fp).isdigit():
+                return Tutar(None, negatif, True, para)
+            binlik_sekli = len(fp) == 3 and 1 <= len(ip) <= 3 and not ip.startswith("0")
+            if binlik_sekli and ondalik == CELISKILI:
+                tam, kesir, belirsiz = ip + fp, "", True    # dosya kendiyle çelişiyor: hangisi olduğu bilinemez
+            elif binlik_sekli and ondalik != s:
+                tam, kesir = ip + fp, ""                    # binlik (başka ayraç ondalık, ya da kanıt yok)
+            else:
+                tam, kesir = ip or "0", fp
+    else:
+        tam, kesir = rest, ""
+    anlamli = kesir.rstrip("0")
+    if len(anlamli) > 2 or len(tam.lstrip("0") or "0") > MAKS_HANE:
+        belirsiz = True
+    kurus = int(((Decimal(tam or "0") + Decimal("0." + (kesir or "0"))) * 100).quantize(Decimal(1), ROUND_HALF_UP))
+    return Tutar(kurus, negatif, belirsiz, para)
+
+
+def _tek_ayrac_kaniti(rest: str) -> str | None:
+    """Bir hücrenin ondalık ayracı kanıtı: iki ayraçlıda sonuncusu; tek ayraçlıda 1-2 hane kuyruklu olan."""
+    nokta, virgul = rest.count("."), rest.count(",")
+    if nokta and virgul:
+        d = "," if rest.rfind(",") > rest.rfind(".") else "."
+        ip, _, fp = rest.rpartition(d)
+        t = "." if d == "," else ","
+        return d if rest.count(d) == 1 and _binlik_gruplari(ip, t) and fp.isdigit() else None
+    if nokta + virgul == 1:
+        s = "." if nokta else ","
+        _, fp = rest.split(s)
+        return s if 1 <= len(fp) <= 2 and fp.isdigit() else None
+    return None
 
 
 def ondalik_ayraci(hucreler: list[Any]) -> str | None:
@@ -97,42 +203,12 @@ def ondalik_ayraci(hucreler: list[Any]) -> str | None:
     for v in hucreler:
         if bos(v) or isinstance(v, (bool, int, float)):
             continue
-        m = _rakam_ayrac(v)
-        if "," in m and "." in m:
-            bulunan.add(m[max(m.rfind(","), m.rfind(".")) ])
-        elif m.count(",") + m.count(".") == 1 and 1 <= len(m.split("," if "," in m else ".")[1]) <= 2:
-            bulunan.add("," if "," in m else ".")
+        govde = _PARA_JETONU.sub("", str(v).translate(_EKSI))
+        if k := _tek_ayrac_kaniti(re.sub(r"[+\-()\s]", "", govde)):
+            bulunan.add(k)
     return CELISKILI if len(bulunan) > 1 else next(iter(bulunan), None)
 
 
 def tutar_hassasiyeti_gecersiz(v: Any, ondalik: str | None = None) -> bool:
-    """Hücre ikiden fazla kuruş hanesi taşıyor mu ("1.234,567", "12,3456", "0,500", 12.345).
-
-    `ondalik`: dosyanın ondalık ayracı (`ondalik_ayraci`). Tek ayraçlı, üç haneli kuyruklu "1.234" / "5,437" normalde
-    binliktir; ama dosya o ayracın ondalık olduğunu kanıtlıyorsa (ya da kendiyle çelişiyorsa) üç haneli bir kuruştur.
-    """
-    if v is None or isinstance(v, bool):
-        return False
-    if isinstance(v, (int, float)):
-        try:
-            d = Decimal(str(round(float(v), 6))).normalize()
-        except (InvalidOperation, ValueError):
-            return False
-        exp = d.as_tuple().exponent
-        return isinstance(exp, int) and -exp > 2
-    metin = _rakam_ayrac(v)
-    if not re.search(r"\d", metin):
-        return False
-    virgul, nokta = metin.count(","), metin.count(".")
-    if virgul and nokta:
-        ondalik_kuyruk = metin[max(metin.rfind(","), metin.rfind(".")) + 1:]
-    elif virgul + nokta == 1:
-        ayrac = "," if virgul else "."
-        bas, kuyruk = metin.split(ayrac)
-        binlik_olabilir = len(kuyruk) == 3 and bool(bas) and not bas.startswith("0") and len(bas) <= 3
-        if binlik_olabilir and ondalik not in (ayrac, CELISKILI):
-            return False
-        ondalik_kuyruk = kuyruk
-    else:
-        return False        # birden çok aynı ayraç: binlik
-    return len(ondalik_kuyruk.rstrip("0")) > 2
+    """Hücre sessizce okunmamalı mı (üç+ kuruş hanesi, belirsiz ayraç, bilimsel gösterim, bozuk ayraç)."""
+    return tutar_coz(v, ondalik).belirsiz

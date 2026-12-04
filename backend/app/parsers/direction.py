@@ -366,6 +366,11 @@ def resolve_file(
             if d and c:
                 notes_per_row[i] = "borç ve alacak sütunlarının ikisi de dolu"
                 continue
+            if (d or c) and (d or c)[1]:  # type: ignore[index]
+                # A minus (or brackets) in a debit/credit column is a reversal or a mistake: it is not read as the
+                # positive amount of that column's direction.
+                notes_per_row[i] = "borç/alacak sütununda eksi değer"
+                continue
             if d or c:
                 mag, read = (d or c)[0], EXPENSE if d else INCOME  # type: ignore[index]
                 # A "Tutar" column beside the debit/credit columns is a second source: it must agree.

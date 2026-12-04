@@ -23,12 +23,15 @@ def ingest_summary(
     skipped = int(counts.get("summary_skipped", 0))
     transfers = int(counts.get("account_skipped", 0))
     lost = int(counts.get("unaccounted", 0))
+    sheets = int(counts.get("sheet_skipped", 0))
     parts = []
     if read:
         # Every row the reader was handed is in exactly one of these: nothing disappears unseen.
         head = f"{read} satır okundu: {len(accepted)} kaydedildi, {held_now} kararınızı bekliyor, {skipped} özet satırı atlandı"
         if transfers:
             head += f", {transfers} geçiş/kapanış kaydı atlandı"
+        if sheets:
+            head += f", {sheets} satır başka sayfaların tekrarı olduğu için atlandı"
         parts.append(head)
     else:
         parts.append(f"{len(accepted)} kayıt işlendi")
@@ -49,6 +52,7 @@ def ingest_summary(
     elif check == "unverified":
         # A text (PDF) statement whose running balance could not be chained is never presented as reconciled.
         parts.append("bakiye ile doğrulanamadı")
+    parts.extend(str(n) for n in counts.get("notes", []))     # skipped duplicate / hidden sheets, several accounts
     if lost:
         parts.append(f"{lost} satır hesaba katılamadı; dosya gözden geçirilmeli")
     if counts.get("reader_failed"):
@@ -71,6 +75,8 @@ def ingest_summary(
         "summary_lines_skipped": skipped,
         "skipped_lines": list(counts.get("summary_lines", [])),
         "account_lines_skipped": transfers,
+        "sheet_rows_skipped": sheets,
+        "notes": list(counts.get("notes", [])),
         "unaccounted": lost,
         "reader_fallback": bool(counts.get("reader_failed")),
         "balance_check": check,

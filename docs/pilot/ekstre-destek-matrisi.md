@@ -2,7 +2,7 @@
 
 Durum: 2026-12. Kapsam: banka ekstresi / muhasebe dışa aktarımı okuma hattı (`backend/app/parsers/**`,
 `backend/app/services/ingest/**`, yükleme yolları). Bu belge KODDAN çıkarıldı ve sentetik derlemle sınandı
-(`backend/tests/fixtures/ekstre_sentetik/`, 139 dosya, `backend/tests/test_ekstre_dayaniklilik.py`).
+(`backend/tests/fixtures/ekstre_sentetik/`, 164 dosya, `backend/tests/test_ekstre_dayaniklilik.py`).
 
 > **Dürüst uyarı.** Hiçbir gerçek banka dosyası görülmedi. Aşağıdaki "destekleniyor" ifadesi, "kodun beklediği
 > biçimde bir dosyayı doğru okur" demektir; "bu bankanın gerçek dosyasını okur" DEMEK DEĞİLDİR. Banka adı taşıyan
@@ -38,7 +38,7 @@ Satır değişmezi (`okuma.py`): `okunan = çıkarılan + özet_atlanan + hesap_
 | Girdi | Durum | Not |
 |---|---|---|
 | CSV (`.csv`) | Destekleniyor | Başlık satırından okunur (aşağıda). Banka-özel kod YOK: bütün bankalar aynı genel tablo okuyucudan geçer |
-| XLSX (`.xlsx`) | Destekleniyor | Her sayfadaki TAM ekstre tablosu okunur (aylık sayfalar). Formül hücreleri `data_only`: Excel'in kaydettiği değer okunur; hiç hesaplanmamış formül boş hücre sayılır (bkz. §6) |
+| XLSX (`.xlsx`) | Destekleniyor | Her GÖRÜNÜR sayfadaki TAM ekstre tablosu ayrı ekstre olarak okunur; sayfalar sessizce birleştirilmez (bkz. "Çok sayfalı XLSX"). Gizli sayfalar okunmaz ve söylenir. Formül hücreleri `data_only`: Excel'in kaydettiği değer okunur; hiç hesaplanmamış formül boş hücre sayılır (bkz. §6) |
 | XLS (`.xls`) | Reddedilir, nedeni söylenir | "xlsx olarak kaydedip tekrar yükleyin" |
 | TXT | Yalnız tablo gibi okunabilirse (ayraçlı) | `.txt` içinde MT940 okunamaz, tanınmaz diye söylenir |
 | PDF | Banka-PDF-metin ayrıştırıcıları (Ziraat, İş, Garanti, Akbank, Yapı Kredi, QNB, Enpara) | Sentetik derlem PDF içermez; bu yol harness ile SINANMADI (`test_bank_parsers.py` birim testleri var) |
@@ -62,7 +62,7 @@ Satır değişmezi (`okuma.py`): `okunan = çıkarılan + özet_atlanan + hesap_
 | Tutar | Tek işaretli `Tutar`; ya da Borç/Alacak (Çıkan/Giren, Giden/Gelen, Çıkış/Giriş, Ödeme/Tahsilat, Debit/Credit, Withdrawal/Deposit); ya da mutlak tutar + yön sütunu (`B/A`, `Borç/Alacak`, `D/C`, `İşlem Tipi/Yönü`) | Bkz. §4 |
 | Bakiye | Sütun adı `Bakiye`/`Balance`/`Kalan Bakiye`; satır bakiyeleri yönü DOĞRULAR | Bakiye yoksa yön kanıtı zayıflar (bkz. yön tablosu) |
 | Para birimi | Satır sütunu (`Para Birimi`, `Döviz`, `PB`), yoksa belge başlığı ("Hesap Para Birimi: USD", tek bir para simgesi), yoksa kuruluşun ONAYLI taban para birimi (satır `currency_assumed` işaretlenir), yoksa satır bekler | **Hiçbir zaman sessiz TRY varsayılmaz** |
-| Çok sayfalı XLSX | Tam ekstre tablosu olan HER sayfa ayrı ayrı okunur (kendi sütunları ve bakiyesiyle) | Eskiden yalnız "en iyi" sayfa okunur, diğer aylar ne sayılır ne söylenirdi (**düzeltildi**) |
+| Çok sayfalı XLSX | Tam ekstre tablosu olan her görünür sayfa AYRI okunur (kendi sütunları, bakiyesi, başlığı). Sayfanın para birimi, hesabı (IBAN/hesap no) ve dönemi KENDİ başlık bölgesinden okunur. (1) Satırları (tarih + tutar + açıklama çoklu kümesi) diğer sayfaların birleşiminde aynen bulunan sayfa tekrardır: okunmaz, `sheet_skipped` olarak sayılır ve söylenir ("Tüm Hareketler" + "Ocak" + "Şubat"). (2) Kalan sayfalar arasında para birimi ya da hesap farklıysa, ya da sayfalar kısmen çakışıyorsa HİÇBİRİ birleştirilmez: her satır `sheet_conflict` ile bekler ve not hangi sayfaların bulunduğunu söyler; satırlar kendi sayfasının para birimini taşır. (3) Gizli sayfa okunmaz, söylenir | Önce yalnız "en iyi" sayfa, sonra (ara sürüm) sayfalar sessizce birleşiyordu: USD sayfası TRY yazılıyor, aynı hareket iki kez sayılıyordu (**düzeltildi**) |
 
 ### Satır işleme (okunamayan satıra ne olur)
 
@@ -77,8 +77,11 @@ Satır değişmezi (`okuma.py`): `okunan = çıkarılan + özet_atlanan + hesap_
 | Tutar okunamadı / sıfır | Bekler (`amount_unreadable` / `amount_zero`) |
 | Borç ve alacak ikisi de dolu | Bekler |
 | Tarih okunamadı / olmayan tarih (31.02) | Bekler (`date_unreadable`); "bugün" yazılmaz |
-| Gün/ay sırası kanıtlanamıyor (02/03/2026) | **Bekler (`date_ambiguous`), bu PR ile** |
-| ≥3 haneli kuruş ("1.234,567") | **Bekler (`amount_uncertain`), bu PR ile**; eskiden sessizce yuvarlanırdı |
+| Gün/ay sırası kanıtlanamıyor (02/03/2026) | **Bekler (`date_ambiguous`), bu PR ile**. Kanıt YALNIZ tarih sütunlarından (aynı dosyanın diğer sayfaları dahil) ve etiketli dönem satırından ("Dönem", "Tarih Aralığı", "Hesap Özeti Dönemi") gelir; müşteri no, saat, yazdırma zamanı kanıt değildir; çelişen kanıt = bekler |
+| ≥3 anlamlı haneli kuruş ("1.234,567"), bilimsel gösterim ("1,5E+06"), bozuk ayraç ("1.234.5", "12..50"), 15 haneden uzun tutar | **Bekler (`amount_uncertain`), bu PR ile**; eskiden sessizce yuvarlanır/yanlış okunurdu |
+| Borç/Alacak (Giden/Gelen) sütununda eksi ya da parantezli değer | **Bekler (yön belirsiz), bu PR ile**; eskiden işaret atılır, sütunun yönünde pozitif sayılırdı |
+| Tutar hücresindeki para birimi ("USD 100,00"), satırın Para Birimi sütunuyla çelişiyor | **Bekler (`currency_unreadable`)** |
+| Okunamayan Vade tarihi (Fatura No + Vade sütunları) | **Bekler (`due_date_unreadable`)**; eskiden sessizce düşerdi |
 | Para birimi hücresi okunamıyor ("XXX") | Bekler (`currency_unreadable`), taban para birimi konmaz |
 | Bakiye adımı tutmuyor | O satır bekler (`balance_mismatch`) |
 | Bakiyesi olmayan satır, diğerleri bakiyeli | Bekler (`balance_outside_chain`) |
@@ -128,20 +131,20 @@ Durum: **Düzeltildi** (bu PR), **Belgeli** (bilerek tahmin, nedeni yazılı), *
 | # | Tahmin | Yer | Risk | Durum |
 |---|---|---|---|---|
 | T1 | `gg.aa.yyyy` (noktalı) gün-önce okunur | `table.tarih`, `parse_turkish_date` | Ay-önce yazan bir dışa aktarım noktalı tarihle 1-12 günlerinde sessiz yanlış ay | Belgeli (Türkiye'de noktalı tarih gün-önce) |
-| T2 | `gg/aa/yyyy` ve `aa/gg/yyyy` | `cells._parse_date`, `table.tarih` | Aynı dosyada iki sıra karışık okunur (02/25 ay-önce, 03/02 gün-önce) | **Düzeltildi**: sıra dosyanın kendi kanıtından (başka bir tarih >12, başlıktaki dönem) bulunur; kanıt yoksa ya da dosya çelişkiliyse `date_ambiguous` ile BEKLER |
+| T2 | `gg/aa/yyyy` ve `aa/gg/yyyy` | `cells._parse_date`, `dosya_sinyalleri.tarih_sirasi` | Aynı dosyada iki sıra karışık okunur; başlık üstündeki herhangi bir sayı ("Müşteri No: 4-13-2026") ay-önce kanıtı sayılırdı | **Düzeltildi**: sıra yalnız tarih hücrelerinden (diğer sayfalar dahil) ve etiketli dönem satırından bulunur; kanıt yoksa ya da çelişiyorsa `date_ambiguous` ile BEKLER |
 | T3 | İki haneli yıl 2000+ | `table`, `dosya_sinyalleri` | 69-99 bölgesi tarihler | Belgeli |
-| T4 | `1.234` / `1,234` (tek ayraç, 3 hane) binliktir | `table.sayi`, `direction.parse_money` | TL/USD/EUR'da 3 ondalık yoktur; ama 3 ondalıklı bir kıymet/kur dosyada yanlış 1000 kat | Belgeli; dosya o ayracın ondalık olduğunu kanıtlıyorsa **bekler** (düzeltildi) |
+| T4 | `1.234` / `1,234` (tek ayraç, tam 3 hane): ya binlik ya 3 ondalık | `dosya_sinyalleri.tutar_coz` | ×1000 / ÷1000 | **Düzeltildi**: dosyanın ondalık ayracı kendi hücrelerinden bulunur (1-2 hane kuyruklu hücreler, hem binlik hem ondalık taşıyanlar). Ayraç ondalıksa hücre ondalıktır (`12,500` = 12,50; `12,567` bekler), ayraç binlikse binliktir, dosya kendiyle çelişiyorsa bekler. TEK kalan tahmin: hiç kanıt yoksa (kuruşsuz tam lira dosyası) binlik sayılır (TL'de 3 ondalık yok) |
 | T5 | Giren/Çıkan/Giriş/Çıkış hesap sahibi açısından | `direction._IN_VALUES` | Banka açısından yazan dosyada, bakiyesiz ise ters yön | Açık: gerçek dosya gerekir |
 | T6 | `0,500` / `0.500` binlik değildir | `table.sayi` | Eskiden 500, şimdi 0,5 (ve 3 hane kuralıyla ayrıca kontrol) | **Düzeltildi** |
-| T7 | Ondalık hassasiyet >2 hane | `table.sayi`, `parse_money` | Sessiz yuvarlama (1.234,567 -> 1.234,57) | **Düzeltildi** (`amount_uncertain`) |
+| T7 | Ondalık hassasiyet >2 anlamlı hane; bilimsel gösterim; bozuk ayraç; 15+ hane | `dosya_sinyalleri.tutar_coz` | Sessiz yuvarlama / yanlış okuma | **Düzeltildi** (`amount_uncertain`); sıfırla biten fazladan hane anlamlı sayılmaz (`12,500` kuruş değil 12,50) |
 | T8 | U+2212 / en dash eksi işareti | `table.sayi` | İşaret düşer, çıkış gelir okunur (bakiye zinciri yakalar, yoksa tek-işaret sorusu) | **Düzeltildi** |
 | T9 | Valör, İşlem Tarihi'nden ÖNCE ise tarih sayılırdı | `standart_csv` | Sessiz 1-2 gün kayma, ay sınırında yanlış ay | **Düzeltildi** |
-| T10 | Çok sayfalı XLSX'te yalnız bir sayfa | `tabloyu_sec` | Diğer ayların hareketleri sessizce yok | **Düzeltildi** (`tablolari_sec`) |
+| T10 | Çok sayfalı XLSX | `recognize.tablolari_sec`, `rows._birlestir` | Yalnız bir sayfa okunur ya da sayfalar sessizce birleşir (USD satırları TRY, aynı hareket iki kez) | **Düzeltildi**: sayfa ayrı okunur, tekrar sayfa atlanır ve söylenir, farklı hesap/para birimi ya da kısmi çakışma `sheet_conflict` ile bekler, gizli sayfa okunmaz |
 | T11 | UTF-16 dosya cp1254 sanılırdı | `sheet_child.metin_coz` | Hiç satır çıkmaz, yanıltıcı ileti | **Düzeltildi** |
 | T12 | CR-only satır sonu | `csv.reader`/`DictReader` | Dosya "okunamadı" | **Düzeltildi** |
 | T13 | Saatli tarih (ISO `T`) satırı bekletir | `cells._parse_date` | Aşırı sıkı (sessiz değil) | **Düzeltildi** |
 | T14 | `İşlem Yönü` / `Hareket Yönü` yön sütunu sayılmazdı | `direction._DIRECTION` | Mutlak tutarlı dosya yön olmadan okunur | **Düzeltildi** |
-| T15 | Para birimi: satır -> belge başlığı (tek simge) -> onaylı taban para birimi (işaretli) -> bekler | `cells._detect_currency`, `hold.resolve_currency` | Başlıkta tek bir "TL" geçmesi tüm dosyayı TRY yapar; taban para birimi onaylı ama dosya USD olabilir | Belgeli; `currency_assumed` işareti taşınır |
+| T15 | Para birimi: satır sütunu -> belge başlığı ("Hesap Para Birimi: …", ya da tek simge) -> onaylı taban para birimi (işaretli) -> bekler; çok sayfalı dosyada HER sayfanın kendi başlığı satırlarına yazılır | `cells._detect_currency`, `hold.resolve_currency` | Başlıkta tek bir "TL" geçmesi tüm dosyayı TRY yapar; taban para birimi onaylı ama dosya USD olabilir | Belgeli; `currency_assumed` işareti taşınır |
 | T16 | Karşı taraf = açıklamanın tamamı (`vendor` ya da `description`) | `rows._csv_satiri` | Karşı taraf ayıklanmıyor: eşleştirme/uyarılar açıklama metnine dayanır | Belgeli (tahmin değil, ayrıştırma yok) |
 | T17 | Kategori anahtar sözcükle tahmin edilir | `categories._guess_category` | Rapor kırılımı yanlış olabilir (tutar/yön etkilenmez) | Belgeli |
 | T18 | Yön: bakiye zinciri ters/ileri sıra | `balance_chain`, `date_orders` | Tarih sırası ve zincir birlikte karar verir; tek adımlı zincir "zayıf" sayılır | Belgeli |
@@ -149,6 +152,8 @@ Durum: **Düzeltildi** (bu PR), **Belgeli** (bilerek tahmin, nedeni yazılı), *
 | T20 | Özet satırı = açıklamanın TAMAMI özet ifadesi | `direction.is_summary_phrase` | "Toplam Borç: ..." gibi bir ifade özet sayılmaz; tarihsizse bekler, tarihliyse bekler, kabul edilmez | Belgeli |
 | T21 | XLSX saat dilimi yok, tarih "duvar saati" UTC etiketli | `cells._parse_date` | Gün kayması yok (yalnız gün alınır) | Belgeli |
 | T22 | PDF-metin: ilk eşleşen banka işareti kazanır | `registry.detect` | Kısa işaretler (`QNB`, `YKB`) yanlış banka | Belgeli (tablo okuyucu önce) |
+| T24 | `31/12/99` gibi iki haneli yıl 2000+ okunur (2099) | `dosya_sinyalleri.tarih_hucresi` | Gelecek tarih; tek sınır `held_rows` düzeltme aralığı | Açık (bilinen, bu turda değişmedi) |
+| T25 | Hesap sayfası farkı yalnız başlıktaki IBAN/hesap no ve para biriminden anlaşılır | `rows._birlestir` | Başlıksız farklı hesap sayfaları aynı hesap sanılır (tekrar/çakışma denetimi yine çalışır) | Belgeli |
 | T23 | Gün/ay sırası kanıtlanamayan dosyada her satır tek tek bekler, dosya başına tek soru yok | `hold.py` | 1-12 gün/ay aralığındaki meşru gg/aa dosyasının TÜM satırları tek tek onay bekler | Açık (ürün kararı: "gün/ay sırası?" tek soru) |
 
 ## 7. Bilinen boşluklar
@@ -163,7 +168,7 @@ Durum: **Düzeltildi** (bu PR), **Belgeli** (bilerek tahmin, nedeni yazılı), *
 
 ## 8. Sentetik derlem özeti
 
-Gruplar: banka (17), kodlama (7), ayraç (7), sayı biçimi (16), ayrı Borç/Alacak sütun adları (10), yön işaretçisi (10),
-tarih (16), yapı (25), para birimi (5), bakiye (8), tekrar/yıl sonu/hacim (6), yanlış tür/boş (12). Üreteç: `backend/scripts/sentetik_ekstre_uret.py` (sabit tohum, `--check`
+Gruplar: banka (17), kodlama (7), ayraç (7), sayı biçimi (25), ayrı Borç/Alacak sütun adları (10), yön işaretçisi (10),
+tarih (23), yapı (28), para birimi (5), bakiye (8), çok sayfalı çalışma kitabı (6), tekrar/yıl sonu/hacim (6), yanlış tür/boş (12). Üreteç: `backend/scripts/sentetik_ekstre_uret.py` (sabit tohum, `--check`
 ile diskle karşılaştırılır; testte de kontrol edilir). Beklenen sonuç üreteçten gelir (satır başına tarih, tutar,
 yön, bakiye, kabul/bekle ve neden).

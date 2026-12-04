@@ -60,6 +60,16 @@ Dosyayı yükle, sonra şunları bankanın kendi sayılarıyla karşılaştır:
 - [ ] **Tekrar yükleme:** aynı dosyayı bir kez daha yükle: toplamlar DEĞİŞMEMELİ ("olası kopya" ve "zaten var" sayılır).
 - [ ] **Çakışan dönemler:** ocak-şubat ve şubat-mart iki dosyası: şubat iki kez sayılmıyor.
 
+### Gün/ay sırası kanıtlanamayan dosyada kullanıcı ne görür (T2/T23, mevcut davranış)
+
+Eğik çizgili ya da tireli tarihler (`02/03/2026`) için dosyada gün/ay sırasını gösteren bir kanıt yoksa (tarih sütununda
+12'yi aşan bir gün ya da ay yok, sayfalar ve etiketli "Dönem/Tarih Aralığı" satırı da bir şey söylemiyor) HİÇBİR satır
+kabul edilmez: her satır `bekleyen-kayitlar` ekranında "tarih belirsiz (gün/ay sırası)" nedeniyle bekler, satırın ham
+tarih metni satırın ham metninde (`[tarih] belirsiz: 02/03/2026`) görünür ve kullanıcı tarihi satır satır girer. Dosya
+düzeyinde tek soru ("gün/ay sırası varsayıldı: doğrula / çevir") YOK; bu ayrı bir iş olarak bekliyor. Başlık üstündeki
+müşteri no, saat ya da yazdırma zamanı bu kararı etkilemez. Gerçek dosyada bunu görürseniz: dosyada 12'den büyük bir gün
+olan bir tarih var mı, "Dönem" satırı var mı? Varsa neden çözülmediği bir hatadır; yoksa beklenen davranıştır.
+
 ## 3. Uyuşmazlık nasıl raporlanır
 
 Her uyuşmazlık için bir satır, şu alanlarla (kişisel veri YOK, tutar ve tarih serbest):

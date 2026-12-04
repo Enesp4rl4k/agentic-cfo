@@ -268,7 +268,8 @@ def read_xlsx(data: bytes, limits: dict[str, int], *, check_directory: bool = Tr
                     width = max(width, len(row))
                     rows.append(row)
                 # The rows had been padded to the sheet's width by openpyxl; keep them that way (see `sheet_isolation`).
-                sheets.append({"title": ws.title, "rows": [[encode_cell(c) for c in r] for r in rows], "width": width})
+                sheets.append({"title": ws.title, "rows": [[encode_cell(c) for c in r] for r in rows], "width": width,
+                       "hidden": ws.sheet_state != "visible"})
         except Exception as exc:
             if _caused_by_defused(exc):
                 raise SheetLimit("sheet_unsafe_xml") from exc

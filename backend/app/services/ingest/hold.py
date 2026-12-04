@@ -33,6 +33,8 @@ DIRECTION_UNKNOWN = "direction_unknown"
 DIRECTION_FILE = "direction_file_unknown"
 AMOUNT_UNREADABLE = "amount_unreadable"
 DATE_UNREADABLE = "date_unreadable"
+SHEET_CONFLICT = "sheet_conflict"   # one workbook, several accounts / currencies / overlapping sheets: nothing is merged silently
+DUE_DATE_UNREADABLE = "due_date_unreadable"   # a due date (vade) the file wrote and nobody could read
 DATE_AMBIGUOUS = "date_ambiguous"   # 02/03/2026 and nothing in the file says day-first or month-first: asked, never guessed
 AMOUNT_ZERO = "amount_zero"
 LINE_UNREADABLE = "line_unreadable"
@@ -94,6 +96,10 @@ def row_reasons(row: dict[str, Any]) -> list[str]:
         reasons.append(AMOUNT_UNREADABLE)
     # A date nobody could read is not "today": the row waits (and so stays out of
     # every total) until a person gives it a date.
+    if row.get("sheet_conflict"):
+        reasons.append(SHEET_CONFLICT)
+    if row.get("due_date_unreadable"):
+        reasons.append(DUE_DATE_UNREADABLE)
     if row.get("date_ambiguous"):
         reasons.append(DATE_AMBIGUOUS)
     elif parse_transaction_date(row.get("transaction_date"))[1]:

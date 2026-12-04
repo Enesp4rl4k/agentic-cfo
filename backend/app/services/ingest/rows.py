@@ -37,7 +37,11 @@ from app.services.ingest.cells import (
     _parse_date,
 )
 from app.services.ingest.currencies import is_currency_code
-from app.services.ingest.dosya_sinyalleri import BELIRSIZ_TARIH_SUTUNU, BELIRSIZ_TUTAR_SUTUNU
+from app.services.ingest.dosya_sinyalleri import (
+    BELIRSIZ_PARA_SUTUNU,
+    BELIRSIZ_TARIH_SUTUNU,
+    BELIRSIZ_TUTAR_SUTUNU,
+)
 from app.services.ingest.okuma import ReadLedger
 
 logger = logging.getLogger(__name__)
@@ -219,9 +223,14 @@ def _fatura_alanlari(tx: dict[str, Any], r_lower: dict[str, str]) -> None:
     if cari:
         tx["counterparty"] = cari
         tx["vendor"] = cari
-    vade = _parse_date(_ilk(r_lower, *_VADE_KOLONLARI))
+    ham_vade = _ilk(r_lower, *_VADE_KOLONLARI)
+    vade = _parse_date(ham_vade)
     if vade:
         tx["due_date"] = vade.date().isoformat()
+    elif ham_vade.strip():
+        # A due date the file wrote and nobody could read does not vanish: the row waits with the cell as written.
+        tx["due_date_unreadable"] = ham_vade.strip()[:40]
+        tx["raw_text"] += f"{chr(10)}[vade] okunamadı: {ham_vade}"
 
 
 _PARA_BIRIMI_TAKMA_ADLARI = {"TL": "TRY", "TRL": "TRY", "₺": "TRY", "$": "USD", "€": "EUR", "£": "GBP"}
@@ -296,6 +305,10 @@ def _csv_satiri(
     if r_lower.get(BELIRSIZ_TUTAR_SUTUNU):
         tx["amount_uncertain"] = True      # more than two kuruş digits: not rounded, held with the cell as written
         tx["raw_text"] += f"\n[tutar] belirsiz: {r_lower[BELIRSIZ_TUTAR_SUTUNU]}"
+    if r_lower.get(BELIRSIZ_PARA_SUTUNU):
+        # The amount cell names a currency that contradicts the row's own currency column: held, no currency is put in.
+        tx["currency"], tx["currency_unreadable"] = None, str(r_lower[BELIRSIZ_PARA_SUTUNU])[:20]
+        tx["raw_text"] += f"{chr(10)}[para birimi] çelişiyor: {r_lower[BELIRSIZ_PARA_SUTUNU]}"
     if yon.mismatch:
         tx["balance_mismatch"] = True      # its balance step does not reconcile: held on its own
     if yon.outside:
@@ -472,10 +485,12 @@ def _tablo_ekstresi(
 ) -> list[dict[str, Any]] | None:
     """The statement table(s) inside a spreadsheet, found under any title rows, as transactions.
 
-    Every sheet that holds a complete statement table is read (a workbook with a sheet per month is one statement
-    per sheet, each judged on its own columns and balances); the other sheets (a summary page) are not tables.
+    Every visible sheet that holds a complete statement table is read, each judged on its own columns, balances and
+    header (currency, account, period). Sheets are NEVER merged silently (`_birlestir`): a sheet that repeats the
+    rows of the others is left out and said, sheets of different accounts or currencies wait, hidden sheets are not
+    read and said.
     """
-    from app.services.ingest.recognize import standart_csv, tablolari_sec
+    from app.services.ingest.recognize import standart_csv, tablolari_sec, tarih_hucreleri
     from app.services.ingest.schemas import BANKA_EKSTRESI
     from app.services.ingest.table import OkunamayanDosya
 
@@ -490,20 +505,96 @@ def _tablo_ekstresi(
         return None
     from app.services.statement_account import header_identity
 
-    out: list[dict[str, Any]] | None = None
+    if tablolar[0].gizli_sayfalar:
+        ledger.notes.append("Gizli sayfalar okunmadı: " + ", ".join(f"'{ad}'" for ad in tablolar[0].gizli_sayfalar) + ".")
+    okunan: list[tuple[Any, list[dict[str, Any]], ReadLedger]] = []
     for tablo in tablolar:
         sub = ReadLedger()
         # The table reader drops only blank rows and repeated headers, and says how many.
         sub.read += len(tablo.satirlar) + tablo.bos + tablo.baslik_tekrari
         sub.blank += tablo.bos
         sub.header_repeats += tablo.baslik_tekrari
+        digerleri = [h for t in tablolar if t is not tablo for h in tarih_hucreleri(t, BANKA_EKSTRESI)]
         txs = _try_parse_csv(
-            standart_csv(tablo, BANKA_EKSTRESI)[0], atlanan, header_identity(tablo.ust_metin), sub, count_read=False,
+            standart_csv(tablo, BANKA_EKSTRESI, digerleri)[0], atlanan, header_identity(tablo.ust_metin), sub,
+            count_read=False,
         )
         if txs is None and len(tablolar) > 1:
             ledger.reader_failed = ledger.reader_failed or sub.reader_failed
             continue
+        okunan.append((tablo, txs or [], sub))
+        if txs is None:
+            ledger.add(sub)
+            return None
+    if len(okunan) == 1:
+        ledger.add(okunan[0][2])
+        return okunan[0][1]
+    return _birlestir(okunan, ledger)
+
+
+def _satir_anahtari(tx: dict[str, Any]) -> tuple[str, Any, str]:
+    return (str(tx.get("transaction_date") or "")[:10], tx.get("amount_cents"), str(tx.get("description") or "").strip().casefold())
+
+
+def _birlestir(okunan: list[tuple[Any, list[dict[str, Any]], ReadLedger]], ledger: ReadLedger) -> list[dict[str, Any]]:
+    """The rows of several sheets of one workbook, with nothing counted twice and nothing of another account mixed in.
+
+    1. A sheet whose rows (date + amount + description, as a multiset) are all among the rows of the other sheets
+       together is a repeat ("Tüm Hareketler" + "Ocak" + "Şubat"): left out, counted (`sheet_skipped`), said.
+    2. Sheets that still share a row, or that name different accounts or currencies (each sheet's OWN header), are not
+       merged: every row waits (`sheet_conflict`) and the note says which sheets the file holds.
+    A sheet's own stated currency goes onto its rows, so a USD sheet is never read as lira.
+    """
+    from collections import Counter
+
+    from app.services.ingest.cells import _detect_currency
+    from app.services.ingest.recognize import para_sutunu_var
+    from app.services.statement_account import header_identity
+
+    adlar = [str(t.sayfa or f"Sayfa {n + 1}") for n, (t, _, _) in enumerate(okunan)]
+    sayilar = [Counter(_satir_anahtari(tx) for tx in txs) for _, txs, _ in okunan]
+    dahil = list(range(len(okunan)))
+    for n in sorted(range(len(okunan)), key=lambda k: (len(okunan[k][1]), -k)):
+        digerleri: Counter[Any] = Counter()
+        for m in dahil:
+            if m != n:
+                digerleri.update(sayilar[m])
+        if okunan[n][1] and not (sayilar[n] - digerleri):
+            dahil.remove(n)
+            _tablo, txs, sub = okunan[n]
+            sub.emitted -= len(txs)
+            sub.sheet_skipped += len(txs)
+            kalan = ", ".join(f"'{adlar[m]}'" for m in dahil)
+            ledger.notes.append(f"'{adlar[n]}' sayfası, {kalan} sayfa(lar)ının satırlarını aynen tekrar ettiği için okunmadı "
+                                f"({len(txs)} satır); aynı hareket iki kez sayılmaz.")
+    for _, _, sub in okunan:
         ledger.add(sub)
-        if txs is not None:
-            out = [*(out or []), *txs]
+    kalanlar = [okunan[n] for n in dahil]
+    para = [_detect_currency(t.ust_metin) for t, _, _ in kalanlar]
+    sutun = [para_sutunu_var(t) for t, _, _ in kalanlar]
+    kimlik = {header_identity(t.ust_metin) or "" for t, _, _ in kalanlar} - {""}
+    belirtilen = {c for c in para if c}
+    cakisma: list[str] = []
+    if len(belirtilen) > 1 or (belirtilen and any(c is None and not s for c, s in zip(para, sutun, strict=True))):
+        cakisma.append("para birimi")
+    if len(kimlik) > 1:
+        cakisma.append("hesap")
+    ortak = any(
+        sayilar[a].keys() & sayilar[b].keys() for k, a in enumerate(dahil) for b in dahil[k + 1:]
+    )
+    if ortak:
+        cakisma.append("kısmen çakışan satırlar")
+    out: list[dict[str, Any]] = []
+    for (t, txs, _), cur in zip(kalanlar, para, strict=True):
+        for tx in txs:
+            tx["raw_text"] = f"{tx.get('raw_text', '')}{chr(10)}[sayfa] {t.sayfa}"
+            if cur and not tx.get("currency") and not tx.get("currency_unreadable"):
+                tx["currency"] = cur            # this sheet's own header says it; never another sheet's
+            if cakisma:
+                tx["sheet_conflict"] = True
+        out.extend(txs)
+    if cakisma:
+        ayrinti = ", ".join(f"'{t.sayfa}'" + (f" ({c})" if c else "") for (t, _, _), c in zip(kalanlar, para, strict=True))
+        ledger.notes.append(f"Dosya birden çok sayfa içeriyor ve sayfalar arasında {' / '.join(cakisma)} farkı var: "
+                            f"{ayrinti}. Hiçbiri birleştirilmedi; satırlar kararınızı bekliyor.")
     return out

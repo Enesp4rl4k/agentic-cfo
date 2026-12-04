@@ -66,6 +66,8 @@ REASON_TEXT: dict[str, str] = {
     "amount_unreadable": "tutar okunamadı",
     "date_unreadable": "tarih okunamadı",
     "date_ambiguous": "tarih belirsiz (gün/ay sırası)",
+    "sheet_conflict": "dosya birden çok hesap/para birimi ya da çakışan sayfa içeriyor",
+    "due_date_unreadable": "vade tarihi okunamadı",
     "document_held_together": "aynı belgenin başka bir satırı bekliyor",
 }
 CURRENCY_REASON = "currency_unknown"
@@ -262,6 +264,7 @@ def apply_corrections(payload: dict[str, Any], corrections: dict[str, Any] | Non
                 raise CorrectionError("amount_cents must be a positive integer (the direction is the type)")
         if key == "transaction_date":
             value = _valid_date(value)
+            out.pop("date_ambiguous", None)    # a person gave the date: the day/month question is answered
         out[key] = value
         fixed.add(key)
     if "amount_cents" in fixed:

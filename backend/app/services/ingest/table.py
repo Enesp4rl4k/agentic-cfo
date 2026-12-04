@@ -39,6 +39,14 @@ class Tablo:
     bos: int = 0
     baslik_tekrari: int = 0
     toplam_satirlari: frozenset[int] = frozenset()
+    # The rows above the header that are LABELLED as a period ("Dönem", "Tarih Aralığı", "Hesap Özeti Dönemi"):
+    # the only header text that may say whether dates are day-first (a customer number or a print time may not).
+    donem_metni: str = ""
+    # Hidden sheets of the workbook this table came from: not read, and said (the same list on every table).
+    gizli_sayfalar: tuple[str, ...] = ()
+
+
+_DONEM_ETIKETI = re.compile(r"(?:^|[^a-z])(?:donem|tarih araligi|hesap ozeti donemi|period|date range)(?:[^a-z]|$)")
 
 
 def anahtar(baslik: str) -> str:
@@ -67,6 +75,16 @@ def satirlari_oku(veri: bytes, uzanti: str) -> list[tuple[str | None, list[list[
 
         return read_sheets(veri, uzanti)
     raise OkunamayanDosya(f".{uzanti} bir tablo dosyası değil.")
+
+
+def satirlari_oku_gizli(veri: bytes, uzanti: str) -> list[tuple[str | None, list[list[Any]], bool]]:
+    """`satirlari_oku` with each sheet's hidden flag (a CSV has no hidden sheet)."""
+    uzanti = uzanti.lower().lstrip(".")
+    if uzanti != "xlsx":
+        return [(t, r, False) for t, r in satirlari_oku(veri, uzanti)]
+    from app.services.sheet_isolation import read_sheets_full
+
+    return read_sheets_full(veri, uzanti)
 
 
 def bos(v: Any) -> bool:
@@ -112,8 +130,12 @@ def tabloyu_bul(rows: list[list[Any]], bilinen: set[str], sayfa: str | None = No
             tagged.add(len(data))
         data.append(row)
     above = " ".join(str(c) for row in rows[:best_i] for c in row if not bos(c))
+    donem = " ".join(
+        " ".join(str(c) for c in row if not bos(c)) for row in rows[:best_i]
+        if _DONEM_ETIKETI.search(fold(" ".join(str(c) for c in row if not bos(c))))
+    )
     return Tablo(basliklar=header, satirlar=data, sayfa=sayfa, baslik_satiri=best_i, ust_metin=above,
-                 bos=empty, baslik_tekrari=repeats, toplam_satirlari=frozenset(tagged))
+                 bos=empty, baslik_tekrari=repeats, toplam_satirlari=frozenset(tagged), donem_metni=donem)
 
 
 # ── Values ──────────────────────────────────────────────────────────────────
