@@ -854,6 +854,19 @@ def _ucuncu_inceleme(H: list[str]) -> list[Fixture]:
     return f
 
 
+def _uzun_lira(n: int) -> tuple[list[list[str]], list[tuple[str, str, int]]]:
+    """n lira hareketi (Giden/Gelen, 'FAST TL Rnnn' açıklamalı): CSV/XLSX satırları ve beklenen (ref, tarih, kuruş)."""
+    def tr(k: int) -> str:
+        return f"{k // 100:,}".replace(",", ".") + f",{k % 100:02d}"
+    rows, ref = [], []
+    for i in range(n):
+        gun, ay, k = 1 + i % 28, 1 + i // 28, 10_000 + 1_337 * i
+        yon = -1 if i % 3 == 1 else 1
+        rows.append([f"{gun:02d}.{ay:02d}.2026", f"FAST TL R{i + 1:03d} x", tr(k) if yon < 0 else "", tr(k) if yon > 0 else ""])
+        ref.append((f"R{i + 1:03d}", f"2026-{ay:02d}-{gun:02d}", yon * k))
+    return rows, ref
+
+
 def _sayfanin_kendi_para_birimi(HG: list[str]) -> list[Fixture]:
     """Dördüncü/beşinci inceleme: yalnız AÇIK bir para birimi ifadesi satırın para birimini KOYAR: hücredeki jeton, ADLI para sütunu,
     tutar/bakiye sütun adındaki kod, başlıktaki ya da SON hareketten sonraki etiketli satır. Rastlantısal anma (serbest metin, kur
@@ -889,12 +902,33 @@ def _sayfanin_kendi_para_birimi(HG: list[str]) -> list[Fixture]:
                           ("xlsx", "TL", "Para Birimi"), ("xlsx", "GBP", "Currency Code")]:
         yaz(f"para_adli_sutun_{sutun.lower().replace(' ', '_').replace('ö', 'o').replace('ü', 'u')}_{kod(c)}_{fmt}",
             f"adlı para sütunu '{sutun}' ({c}): satırlar {iso[c]}", fmt, [[*HG, sutun], *[[*v, c] for v in veri]], bek(c))
-    # (4) başlıktaki ya da SON hareketten sonraki ETİKETLİ satır (açık)
+    # (4) BAŞLIKTAKİ sıkı etiketli beyan (açık): etiket + tek kod, satırın geri kalanında ikinci kod ve rakam yok
     for fmt, c in [("csv", "USD"), ("csv", "EUR"), ("xlsx", "USD"), ("xlsx", "EUR"), ("csv", "GBP"), ("xlsx", "TL")]:
         for ek, satir in [("birim", [f"Para Birimi: {c}"]), ("cumle", [f"Tüm tutarlar {c} cinsindendir"]), ("en", [f"All amounts in {c}"]),
                           ("currency", ["Currency", c])]:
-            yaz(f"para_tablo_altinda_{ek}_{kod(c)}_{fmt}", f"son hareketten sonra '{' '.join(satir)}' ({c}): satırlar {iso[c]}", fmt,
-                [HG, *[list(v) for v in veri], [], satir], bek(c))
+            yaz(f"para_ust_beyan_{ek}_{kod(c)}_{fmt}", f"başlıkta '{' '.join(satir)}' ({c}): sıkı beyan, satırlar {iso[c]}", fmt,
+                [satir, HG, *[list(v) for v in veri]], bek(c))
+    # TABLONUN ALTINDAKİ satır para birimi KOYMAZ; yalnız bütün satırı `<etiket>: <KOD>` ise ve kod satırların alacağı para biriminden
+    # farklıysa satırlar BEKLER (currency_unreadable). Taban TRY iken 'TL' etiketi tabanla aynı: satırlar TRY (assumed).
+    for fmt, c in [("csv", "USD"), ("csv", "EUR"), ("xlsx", "USD"), ("xlsx", "EUR"), ("csv", "GBP"), ("xlsx", "GBP")]:
+        for ek, satir in [("birim", [f"Para Birimi: {c}"]), ("currency", ["Currency", c]), ("doviz", [f"Döviz Cinsi: {c}"])]:
+            yaz(f"para_alt_etiket_{ek}_{kod(c)}_{fmt}", f"son hareketten sonra yalnız '{' '.join(satir)}': para birimi koymaz, satırlar bekler", fmt,
+                [HG, *[list(tv) for tv in tl_veri], [], satir], bek(c, "currency_unreadable"))
+    for fmt in ("csv", "xlsx"):
+        yaz(f"para_alt_etiket_tl_{fmt}", "son hareketten sonra yalnız 'Para Birimi: TL', taban TRY: tabanla aynı, satırlar TRY (assumed); taban yokken bekler", fmt,
+            [HG, *[list(tv) for tv in tl_veri], [], ["Para Birimi: TL"]], _bek([_s(r, t, k, "TRY") for r, t, k in ref], para_belirtilen=False))
+    # BAŞLIKTA gevşek etiketli satır (rakam ya da ikinci kod var): para birimi koymaz, ana daldan gevşek değil; kod tabandan farklıysa bekler
+    for fmt in ("csv", "xlsx"):
+        for ek, satir in [("hesap_no_bakiye", "Hesap No: 123 Para Birimi: USD Bakiye: 1.000,00"), ("kur_kutusu", "Döviz Kodu: EUR Alış 38,40 Satış 38,90"),
+                          ("cift_kod", "Currency: USD/TRY 35,12")]:
+            yaz(f"para_baslik_gevsek_{ek}_{fmt}", f"başlıkta gevşek '{satir}': sıkı beyan değil, USD/EUR koymaz, satırlar bekler", fmt,
+                [[satir], HG, *[list(tv) for tv in tl_veri]], bek("USD", "currency_unreadable"))
+    # ADLI para sütunu KISMEN dolu: boş hücre, sütunda başka satırlar kod taşırken satırı BEKLETİR (taban TRY'ye düşmez)
+    for fmt, sutun in [("csv", "Para Birimi"), ("xlsx", "Currency"), ("csv", "Döviz Kodu")]:
+        yaz(f"para_adli_sutun_kismen_bos_{sutun.lower().replace(' ', '_').replace('ö', 'o')}_{fmt}", f"'{sutun}' sütununda 3 satır USD, 1 satır boş: boş satır bekler, ötekiler USD", fmt,
+            [[*HG, sutun], [*veri[0], "USD"], [*veri[1], "USD"], [*veri[2], ""], [*veri[3], "USD"]],
+            _bek([_s("R001", "2026-01-05", 123_450, "USD"), _s("R002", "2026-01-06", -1_000, "USD"),
+                  _s("R003", "2026-01-14", 250_000, "USD", neden="currency_unreadable"), _s("R004", "2026-01-20", -45_075, "USD")], "karma"))
     # rastlantısal anma YALNIZ bekletir: toplam satırı, adsız kod sütunu (başka kanıt yok)
     for fmt, c in [("csv", "USD"), ("csv", "EUR"), ("xlsx", "USD"), ("xlsx", "EUR")]:
         yaz(f"para_toplam_satiri_{kod(c)}_{fmt}", f"tablonun altında yalnız 'Toplam Giriş 3.734,50 {c}': rastlantısal anma, para birimi koymaz, satırlar bekler", fmt,
@@ -931,6 +965,26 @@ def _sayfanin_kendi_para_birimi(HG: list[str]) -> list[Fixture]:
     yp("eposta_dolar", "altbilgide e-posta adresi 'destek$ornek@banka.example'", "csv", [HG, *govde, [], ["Bilgi: destek$ornek@banka.example"]])
     yp("ikinci_tablo_doviz_ozeti", "altta küçük 'Döviz Özeti' tablosu (USD 35,12 / EUR 38,40)", "csv",
        [HG, *govde, [], ["Döviz Özeti"], ["USD", "35,12"], ["EUR", "38,40"]])
+    for fmt in ("csv", "xlsx"):
+        yp("alt_cumle_tr", "'Tüm tutarlar USD cinsindendir' son hareketten sonra: etiket değil, okunmaz", fmt, [HG, *govde, [], ["Tüm tutarlar USD cinsindendir"]])
+        yp("alt_cumle_en", "'All amounts in USD' son hareketten sonra: okunmaz", fmt, [HG, *govde, [], ["All amounts in USD"]])
+    # ALTTAKİ satır, 4 ve 70 hareketli dosyada: sıkı `<etiket>: <KOD>` değil, okunmaz (ana daldaki gibi taban TRY assumed; taban yoksa bekler)
+    alt_satirlar = [
+        ("kur_kutusu_tek", [["Döviz Cinsi: USD   Gösterge Kur: 35,12"]]),
+        ("cift_kod", [["Currency: USD/TRY 35,12"]]),
+        ("usd_eur_cumlesi", [["Döviz cinsi USD/EUR olan işlemler gösterge kur ile TL'ye çevrilmiştir."]]),
+        ("kur_farki", [["Para birimi USD olan işlemler için kur farkı uygulanır."]]),
+        ("alis_satis", [["Döviz Kodu: EUR Alış 38,40 Satış 38,90"]]),
+        ("hesap_no_bakiye", [["Hesap No: 123 Para Birimi: USD Bakiye: 1.000,00"]]),
+        ("kur_kutusu_hucreli", [["Döviz Cinsi:", "USD", "Gösterge Kur:", "35,12"]]),
+        ("gosterge_cumlesi", [["All amounts in USD are indicative; account is held in TL."]]),
+    ]
+    uzun_veri, uzun_ref = _uzun_lira(70)
+    for ad, alt in alt_satirlar:
+        for fmt in ("csv", "xlsx"):
+            yp(f"alt_{ad}_4", f"4 hareketli, altta {alt[0]}", fmt, [HG, *govde, [], *alt])
+            yaz(f"para_yanlis_pozitif_alt_{ad}_70_{fmt}", f"70 hareketli, altta {alt[0]}: okunmaz, taban TRY (assumed)", fmt, [HG, *uzun_veri, [], *alt],
+                _bek([_s(r, t, k, "TRY") for r, t, k in uzun_ref], para_belirtilen=False))
     yp("etiket_hareketlerin_arasinda", "'Para Birimi: USD' satırı hareketlerin ARASINDA (son hareketten sonra değil): okunmaz", "csv",
        [HG, govde[0], govde[1], ["Para Birimi: USD"], govde[2], govde[3]])
     return f

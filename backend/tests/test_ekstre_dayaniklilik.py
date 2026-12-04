@@ -415,13 +415,15 @@ async def test_kismen_jetonlu_para_birimi_taban_yokken_jetonsuz_satir_bekler(tmp
     assert sonuc["bekleyen"][0]["hold_reasons"] == ["currency_unreadable"]
 
 
-_SAYFANIN_KENDI_PARASI = sorted(k for k in FIXTURELER if k.startswith(("para_sutun_adinda_", "para_adli_sutun_", "para_tablo_altinda_", "para_iki_adli_sutun_uyumlu", "para_devam_satiri_etiketli")))
+_SAYFANIN_KENDI_PARASI = sorted(k for k in FIXTURELER if k.startswith(("para_sutun_adinda_", "para_adli_sutun_", "para_ust_beyan_", "para_iki_adli_sutun_uyumlu", "para_devam_satiri_etiketli"))
+                                and "kismen_bos" not in k)
 _YANLIS_POZITIF = sorted(k for k in FIXTURELER if k.startswith("para_yanlis_pozitif_"))
-_BEKLEYEN_PARA = sorted(k for k in FIXTURELER if k.startswith(("para_toplam_satiri_", "para_adsiz_kod_sutunu_", "para_iki_adli_sutun_celisiyor_")))
+_BEKLEYEN_PARA = sorted(k for k in FIXTURELER if k.startswith(("para_toplam_satiri_", "para_adsiz_kod_sutunu_", "para_iki_adli_sutun_celisiyor_", "para_alt_etiket_", "para_baslik_gevsek_"))
+                        and "para_alt_etiket_tl_" not in k)
 
 
 def test_sayfanin_kendi_para_birimi_fixture_leri_var() -> None:
-    assert len(_SAYFANIN_KENDI_PARASI) >= 40 and len(_YANLIS_POZITIF) >= 14 and len(_BEKLEYEN_PARA) >= 10
+    assert len(_SAYFANIN_KENDI_PARASI) >= 40 and len(_YANLIS_POZITIF) >= 50 and len(_BEKLEYEN_PARA) >= 30
 
 
 @pytest.mark.real_currency
@@ -431,8 +433,9 @@ async def test_yanlis_pozitif_rastlantisal_doviz_taban_yokken_bekler(kimlik: str
     `Palet Tipi`, e-posta) para birimi KOYMAZ. Taban yokken ana daldaki gibi satırlar `currency_unknown` ile bekler; hiçbiri kabul edilmez
     ve hiçbirine USD/EUR yazılmaz (taban TRY'li hali harness'ta: `currency_assumed` ile TRY)."""
     sonuc = await oku(kimlik, tmp_path, monkeypatch)
-    hareketler = [r for r in sonuc["bekleyen"] if satir_ref(r) in {"R001", "R002", "R003", "R004"} and r.get("transaction_date")]
-    assert not sonuc["kabul"] and len(hareketler) == 4
+    beklenen = {e["ref"] for e in FIXTURELER[kimlik]["beklenen"]["satirlar"]}
+    hareketler = [r for r in sonuc["bekleyen"] if satir_ref(r) in beklenen and r.get("transaction_date")]
+    assert not sonuc["kabul"] and len(hareketler) == len(beklenen)
     assert all("currency_unknown" in r["hold_reasons"] and not r.get("currency") for r in hareketler)
 
 
@@ -590,3 +593,31 @@ def test_tablo_okuyucusu_baslik_ustu_metni_gun_ay_kaniti_olarak_sunmaz() -> None
     from app.services.ingest.table import Tablo
 
     assert "donem_metni" not in Tablo.__dataclass_fields__
+
+
+@pytest.mark.parametrize("kimlik", [k for k in _YANLIS_POZITIF if "_alt_" in k])
+async def test_tablo_altindaki_gevsek_satir_taban_varken_de_para_birimi_koymaz(kimlik: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Son hareketten sonraki, sıkı `<etiket>: <KOD>` olmayan satır (kur kutusu, USD/TRY, cümle, hücrelere bölünmüş kutu) 4 ya da 70 hareketli
+    dosyada hiçbir satıra döviz yazmaz: hepsi taban TRY (assumed). Ana dalın sonucu ya da bekletme; kabul edilmiş yabancı para birimi yok."""
+    sonuc = await oku(kimlik, tmp_path, monkeypatch)
+    n = len(FIXTURELER[kimlik]["beklenen"]["satirlar"])
+    assert not [r for r in sonuc["bekleyen"] if r.get("transaction_date")] and len(sonuc["kabul"]) == n   # (the footer line itself waits, dateless)
+    assert all(r["currency"] == "TRY" and r.get("currency_assumed") for r in sonuc["kabul"])
+
+
+@pytest.mark.real_currency
+@pytest.mark.parametrize("kimlik", ["para_alt_etiket_tl_csv", "para_alt_etiket_tl_xlsx"])
+async def test_alttaki_tl_etiketi_taban_yokken_bekler(kimlik: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sonuc = await oku(kimlik, tmp_path, monkeypatch)
+    hareketler = [r for r in sonuc["bekleyen"] if satir_ref(r) in {"R001", "R002", "R003", "R004"}]
+    assert not sonuc["kabul"] and len(hareketler) == 4
+    assert all("currency_unreadable" in r["hold_reasons"] for r in hareketler)
+
+
+@pytest.mark.real_currency
+@pytest.mark.parametrize("kimlik", [k for k in FIXTURELER if k.startswith("para_adli_sutun_kismen_bos_")])
+async def test_adli_para_sutununda_bos_hucre_taban_yokken_de_bekler(kimlik: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sonuc = await oku(kimlik, tmp_path, monkeypatch)
+    assert sorted(satir_ref(r) for r in sonuc["kabul"]) == ["R001", "R002", "R004"] and all(r["currency"] == "USD" for r in sonuc["kabul"])
+    assert [satir_ref(r) for r in sonuc["bekleyen"]] == ["R003"] and "currency_unreadable" in sonuc["bekleyen"][0]["hold_reasons"]
+    assert not sonuc["bekleyen"][0].get("currency")

@@ -32,6 +32,7 @@ class Tablo:
     sayfa: str | None = None
     baslik_satiri: int = 0          # 0-based row of the header in the original
     ust_metin: str = ""             # what the rows above the header say (bank, account): the statement's identity
+    ust_satirlar: tuple[str, ...] = ()   # the same, one entry per original row above the header (its cells joined by a space)
     # The reader drops ONLY structurally empty rows and repeated header rows, and counts both. It does not
     # decide what is a transaction: a row that looks like a total is TAGGED here (`toplam_satirlari`, indexes
     # into `satirlar`) and kept. Statements are judged by app.services.ingest.rows (one rule, counted); the
@@ -124,7 +125,8 @@ def tabloyu_bul(rows: list[list[Any]], bilinen: set[str], sayfa: str | None = No
             tagged.add(len(data))
         data.append(row)
     above = " ".join(str(c) for row in rows[:best_i] for c in row if not bos(c))
-    return Tablo(basliklar=header, satirlar=data, sayfa=sayfa, baslik_satiri=best_i, ust_metin=above,
+    ust_satirlar = tuple(t for row in rows[:best_i] if (t := " ".join(str(c) for c in row if not bos(c))))
+    return Tablo(basliklar=header, satirlar=data, sayfa=sayfa, baslik_satiri=best_i, ust_metin=above, ust_satirlar=ust_satirlar,
                  bos=empty, baslik_tekrari=repeats, toplam_satirlari=frozenset(tagged))
 
 

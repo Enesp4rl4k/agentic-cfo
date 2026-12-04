@@ -277,6 +277,8 @@ def satirlari_coz(
     tarih_k = sorted(k for k in anahtarlar if k in ISLEM_TARIHI_SUTUNLARI)
     tutar_k = sorted(k for k in anahtarlar if norm_header(k) in AMOUNT_VALUE_COLUMNS)
     para_k = sorted(k for k in anahtarlar if k in PARA_BIRIMI_SUTUNLARI)
+    # A named currency column that is only PARTLY filled: a blank cell there holds its row (it is not "the base currency").
+    dolu_para_k = [k for k in para_k if any(para_kodu(r.get(k)) for r in hareketler)]
     sira = tarih_sirasi([r.get(k) for r in hareketler for k in tarih_k])
     ondalik = ondalik_ayraci([r.get(k) for r in hareketler for k in tutar_k])
     for i, r in enumerate(satirlar):
@@ -295,6 +297,8 @@ def satirlari_coz(
                     r[k] = iso
         sutun_paralari = [p for k in para_k if (p := para_kodu(r.get(k)))]
         satir_para = sutun_paralari[0] if sutun_paralari else None
+        if not sutun_paralari and any(bos(r.get(k)) for k in dolu_para_k):
+            r[BELIRSIZ_PARA_SUTUNU] = r.get(BELIRSIZ_PARA_SUTUNU) or "boş hücre"
         if len(set(sutun_paralari)) > 1:      # two NAMED currency columns that disagree: every one is read, the row waits
             r[BELIRSIZ_PARA_SUTUNU] = r.get(BELIRSIZ_PARA_SUTUNU) or " / ".join(sorted(set(sutun_paralari)))
         for k in tutar_k:
