@@ -22,9 +22,7 @@ from app.parsers.direction import (
     header_signature,
     is_summary_phrase,
     norm_header,
-    parse_money,
     resolve_file,
-    signed_money,
 )
 from app.services.ingest.categories import (
     INCOME_CATEGORIES,
@@ -41,6 +39,9 @@ from app.services.ingest.dosya_sinyalleri import (
     BELIRSIZ_PARA_SUTUNU,
     BELIRSIZ_TARIH_SUTUNU,
     BELIRSIZ_TUTAR_SUTUNU,
+    isaretli_kurus,
+    satirlari_coz,
+    tutar_coz,
 )
 from app.services.ingest.okuma import ReadLedger
 
@@ -321,7 +322,7 @@ def _csv_satiri(
     else:
         tx["category"] = _yukleyenin_kategorisi(raw_cat, raw_desc, yon.type)
     _fatura_alanlari(tx, r_lower)
-    bakiye = signed_money(_ilk(r_lower, "bakiye", "balance"))
+    bakiye = isaretli_kurus(_ilk(r_lower, "bakiye", "balance"))   # already read by `satirlari_coz` (one amount routine)
     if bakiye is not None:
         tx["balance_cents"] = bakiye
     return tx
@@ -340,9 +341,33 @@ def _dosya_isareti(settled: FileDirection, yon: RowDirection | None, raw_text: s
     }
 
 
+def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], set[int]]:
+    """(rows without an account code, those whose description is a summary phrase, those that are NOT movements).
+
+    A carried balance or a total line is not a movement: not booked, not held, but its balance anchors the check of the
+    rows around it, and its date or amount is never evidence for how the file writes dates and numbers.
+    A line is a summary line only if it is structurally one: its WHOLE description is a summary phrase and it has no
+    date or carries no amount. "Toplam fatura ödemesi" is a payment. A phrase line that has a date AND an amount is a
+    transaction; if it does not fit the balance chain it is held ("özet satırı olabilir"), never skipped.
+    """
+    uncoded = [i for i, r in enumerate(rows) if not _kodlu_mu(r)]
+    date_keys = ("date", "tarih", "islem tarihi")
+    phrased = {i for i in uncoded if is_summary_phrase(_ozet_metni(rows[i]))}
+    notmoves = {
+        i for i in phrased
+        # no amount: a summary line. An amount but NO date cell at all: a totals row. An amount and a date
+        # cell that cannot be read ("31.02.2026") is money with a broken date: a transaction, held.
+        if not _tutarli(rows[i]) or not any(ch.isdigit() for ch in _ilk(rows[i], *date_keys))
+    }
+    # The FIRST row, when it states a balance and no amount, is the statement's opening balance, not a money row.
+    if uncoded and uncoded[0] == 0 and not _tutarli(rows[0]) and isaretli_kurus(_ilk(rows[0], "bakiye", "balance")) is not None:
+        notmoves.add(0)
+    return uncoded, phrased, notmoves
+
+
 def _try_parse_csv(
     raw_text: str, atlanan: list[str] | None = None, identity: str = "",
-    ledger: ReadLedger | None = None, count_read: bool = True,
+    ledger: ReadLedger | None = None, count_read: bool = True, ek_tarihler: list[Any] | None = None,
 ) -> list[dict[str, Any]] | None:
     """Attempt deterministic CSV parsing if the text is structured CSV.
 
@@ -395,25 +420,13 @@ def _try_parse_csv(
             rows.append({fold(k.strip()): (v.strip() if v else "") for k, v in row.items() if k})
         if count_read:
             ledger.read += yielded
-        uncoded = [i for i, r in enumerate(rows) if not _kodlu_mu(r)]
-        # A carried balance or a total line is not a movement: not booked, not held, but its balance anchors
-        # the check of the rows around it.
+        uncoded, phrased, notmoves = hareket_siniflari(rows)
         date_keys = ("date", "tarih", "islem tarihi")
-        # A line is a summary line only if it is structurally one: its WHOLE description is a summary phrase
-        # and it has no date or carries no amount. "Toplam fatura ödemesi" is a payment. A phrase line that
-        # has a date AND an amount is a transaction; if it does not fit the balance chain it is held
-        # ("özet satırı olabilir"), never skipped. Every skipped line is counted and listed.
-        phrased = {i for i in uncoded if is_summary_phrase(_ozet_metni(rows[i]))}
-        notmoves = {
-            i for i in phrased
-            # no amount: a summary line. An amount but NO date cell at all: a totals row. An amount and a date
-            # cell that cannot be read ("31.02.2026") is money with a broken date: a transaction, held.
-            if not _tutarli(rows[i]) or not any(ch.isdigit() for ch in _ilk(rows[i], *date_keys))
-        }
-        # The FIRST row, when it states a balance and no amount, is the statement's opening balance, not a money row.
-        if uncoded and uncoded[0] == 0 and not _tutarli(rows[0]) and signed_money(_ilk(rows[0], "bakiye", "balance")) is not None:
-            notmoves.add(0)
         suspects = phrased - notmoves
+        # EVERY date and amount cell of the file is read here, once, by the file's own evidence (dosya_sinyalleri): the
+        # table reader, the generic CSV path and a re-read of a normalised upload all pass through this one call. A
+        # carried balance or a total line is neither evidence nor rewritten.
+        satirlari_coz(rows, frozenset(notmoves), ek_tarihler)
         has_balance = bool(set(names) & {"bakiye", "balance"})
         settled = resolve_file(
             headers, [rows[i] for i in uncoded], frozenset(k for k, i in enumerate(uncoded) if i in notmoves),
@@ -475,7 +488,7 @@ def _kolon(r_lower: dict[str, str], aliases: frozenset[str]) -> str:
 def _tutarli(row: dict[str, str]) -> bool:
     """Whether the row carries a debit, credit or amount that is not zero."""
     for key, cell in row.items():
-        if norm_header(key) in AMOUNT_COLUMNS and (m := parse_money(cell)) is not None and m[0]:
+        if norm_header(key) in AMOUNT_COLUMNS and tutar_coz(cell).kurus:
             return True
     return False
 
@@ -491,6 +504,7 @@ def _tablo_ekstresi(
     read and said.
     """
     from app.services.ingest.recognize import standart_csv, tablolari_sec, tarih_hucreleri
+    from app.services.ingest.sayfalar import _birlestir, _sayfa_para_birimi
     from app.services.ingest.schemas import BANKA_EKSTRESI
     from app.services.ingest.table import OkunamayanDosya
 
@@ -517,11 +531,12 @@ def _tablo_ekstresi(
         digerleri = [h for t in tablolar if t is not tablo for h in tarih_hucreleri(t, BANKA_EKSTRESI)]
         txs = _try_parse_csv(
             standart_csv(tablo, BANKA_EKSTRESI, digerleri)[0], atlanan, header_identity(tablo.ust_metin), sub,
-            count_read=False,
+            count_read=False, ek_tarihler=digerleri,
         )
         if txs is None and len(tablolar) > 1:
             ledger.reader_failed = ledger.reader_failed or sub.reader_failed
             continue
+        _sayfa_para_birimi(tablo, txs or [])
         okunan.append((tablo, txs or [], sub))
         if txs is None:
             ledger.add(sub)
@@ -530,71 +545,3 @@ def _tablo_ekstresi(
         ledger.add(okunan[0][2])
         return okunan[0][1]
     return _birlestir(okunan, ledger)
-
-
-def _satir_anahtari(tx: dict[str, Any]) -> tuple[str, Any, str]:
-    return (str(tx.get("transaction_date") or "")[:10], tx.get("amount_cents"), str(tx.get("description") or "").strip().casefold())
-
-
-def _birlestir(okunan: list[tuple[Any, list[dict[str, Any]], ReadLedger]], ledger: ReadLedger) -> list[dict[str, Any]]:
-    """The rows of several sheets of one workbook, with nothing counted twice and nothing of another account mixed in.
-
-    1. A sheet whose rows (date + amount + description, as a multiset) are all among the rows of the other sheets
-       together is a repeat ("Tüm Hareketler" + "Ocak" + "Şubat"): left out, counted (`sheet_skipped`), said.
-    2. Sheets that still share a row, or that name different accounts or currencies (each sheet's OWN header), are not
-       merged: every row waits (`sheet_conflict`) and the note says which sheets the file holds.
-    A sheet's own stated currency goes onto its rows, so a USD sheet is never read as lira.
-    """
-    from collections import Counter
-
-    from app.services.ingest.cells import _detect_currency
-    from app.services.ingest.recognize import para_sutunu_var
-    from app.services.statement_account import header_identity
-
-    adlar = [str(t.sayfa or f"Sayfa {n + 1}") for n, (t, _, _) in enumerate(okunan)]
-    sayilar = [Counter(_satir_anahtari(tx) for tx in txs) for _, txs, _ in okunan]
-    dahil = list(range(len(okunan)))
-    for n in sorted(range(len(okunan)), key=lambda k: (len(okunan[k][1]), -k)):
-        digerleri: Counter[Any] = Counter()
-        for m in dahil:
-            if m != n:
-                digerleri.update(sayilar[m])
-        if okunan[n][1] and not (sayilar[n] - digerleri):
-            dahil.remove(n)
-            _tablo, txs, sub = okunan[n]
-            sub.emitted -= len(txs)
-            sub.sheet_skipped += len(txs)
-            kalan = ", ".join(f"'{adlar[m]}'" for m in dahil)
-            ledger.notes.append(f"'{adlar[n]}' sayfası, {kalan} sayfa(lar)ının satırlarını aynen tekrar ettiği için okunmadı "
-                                f"({len(txs)} satır); aynı hareket iki kez sayılmaz.")
-    for _, _, sub in okunan:
-        ledger.add(sub)
-    kalanlar = [okunan[n] for n in dahil]
-    para = [_detect_currency(t.ust_metin) for t, _, _ in kalanlar]
-    sutun = [para_sutunu_var(t) for t, _, _ in kalanlar]
-    kimlik = {header_identity(t.ust_metin) or "" for t, _, _ in kalanlar} - {""}
-    belirtilen = {c for c in para if c}
-    cakisma: list[str] = []
-    if len(belirtilen) > 1 or (belirtilen and any(c is None and not s for c, s in zip(para, sutun, strict=True))):
-        cakisma.append("para birimi")
-    if len(kimlik) > 1:
-        cakisma.append("hesap")
-    ortak = any(
-        sayilar[a].keys() & sayilar[b].keys() for k, a in enumerate(dahil) for b in dahil[k + 1:]
-    )
-    if ortak:
-        cakisma.append("kısmen çakışan satırlar")
-    out: list[dict[str, Any]] = []
-    for (t, txs, _), cur in zip(kalanlar, para, strict=True):
-        for tx in txs:
-            tx["raw_text"] = f"{tx.get('raw_text', '')}{chr(10)}[sayfa] {t.sayfa}"
-            if cur and not tx.get("currency") and not tx.get("currency_unreadable"):
-                tx["currency"] = cur            # this sheet's own header says it; never another sheet's
-            if cakisma:
-                tx["sheet_conflict"] = True
-        out.extend(txs)
-    if cakisma:
-        ayrinti = ", ".join(f"'{t.sayfa}'" + (f" ({c})" if c else "") for (t, _, _), c in zip(kalanlar, para, strict=True))
-        ledger.notes.append(f"Dosya birden çok sayfa içeriyor ve sayfalar arasında {' / '.join(cakisma)} farkı var: "
-                            f"{ayrinti}. Hiçbiri birleştirilmedi; satırlar kararınızı bekliyor.")
-    return out

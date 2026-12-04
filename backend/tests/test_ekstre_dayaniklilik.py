@@ -315,18 +315,17 @@ async def test_nakit_pisti_kabul_edilen_kumeden_uretecin_hesabiyla_ayni(tmp_path
 
 # ── dosya sinyalleri: birim ───────────────────────────────────────────────────
 
-@pytest.mark.parametrize(("hucreler", "ek", "beklenen"), [
-    (["25/02/2026", "02/02/2026"], "", "gun_once"),
-    (["02/25/2026", "03/02/2026"], "", "ay_once"),
-    (["02/03/2026", "04/05/2026"], "", "belirsiz"),
-    (["02/03/2026"], "Dönem 01/02/2026 - 28/02/2026", "gun_once"),
-    (["02/03/2026"], "Dönem: 01.01.2026 - 31.01.2026", "gun_once"),
-    (["25/02/2026", "10-15-30"], "", "celiskili"),                 # "10-15-30" hücresi tarih biçiminde: ay-önce kanıtı (tarih sütununda)
-    (["25/02/2026", "02/25/2026"], "", "celiskili"),
-    (["03.02.2026", "2026-02-03"], "", "belirsiz"),      # noktalı ve ISO tarih sırayı etkilemez
+@pytest.mark.parametrize(("hucreler", "beklenen"), [
+    (["25/02/2026", "02/02/2026"], "gun_once"),
+    (["02/25/2026", "03/02/2026"], "ay_once"),
+    (["02/03/2026", "04/05/2026"], "belirsiz"),
+    (["25/02/2026", "10-15-30"], "celiskili"),                 # "10-15-30" hücresi tarih biçiminde: ay-önce kanıtı (tarih sütununda)
+    (["25/02/2026", "02/25/2026"], "celiskili"),
+    (["03.02.2026", "2026-02-03"], "belirsiz"),      # noktalı ve ISO tarih sırayı etkilemez
 ])
-def test_tarih_sirasi_dosyanin_kanitindan(hucreler: list[str], ek: str, beklenen: str) -> None:
-    assert tarih_sirasi(hucreler, ek) == beklenen
+def test_tarih_sirasi_dosyanin_kanitindan(hucreler: list[str], beklenen: str) -> None:
+    assert tarih_sirasi(hucreler) == beklenen
+
 
 
 def test_belirsiz_tarih_tahmin_edilmez_kanitli_olan_okunur() -> None:
@@ -431,18 +430,80 @@ def test_sayi_basi_sifirli_ucluyu_binlik_sanmaz_ve_unicode_eksiyi_okur(hucre: st
     assert sayi(hucre) == deger
 
 
-def test_baslik_ustu_serbest_metin_gun_ay_kaniti_degil_etiketli_donem_kanit() -> None:
-    from app.services.ingest.table import tabloyu_bul
 
-    bilinen = {"islem tarihi", "aciklama", "giden", "gelen"}
-    govde = [["03/01/2026", "R001 a", "", "100,00"]]
-    hdr = ["İşlem Tarihi", "Açıklama", "Giden", "Gelen"]
-    for ust in (["Müşteri No: 4-13-2026"], ["Rapor saati 10-15-30"], ["Printed: 1/15/2026 3:45 PM"], ["Hazırlandı: 31.01.2026"]):
-        t = tabloyu_bul([ust, hdr, *govde], bilinen)
-        assert t is not None and t.donem_metni == "" and "4-13-2026" not in t.donem_metni
-    t = tabloyu_bul([["Dönem", "01.01.2026 - 31.01.2026"], hdr, *govde], bilinen)
-    assert t is not None and "31.01.2026" in t.donem_metni
-    assert tarih_sirasi(["03/01/2026"], t.donem_metni) == "gun_once"
-    for etiket in ("Tarih Aralığı", "Hesap Özeti Dönemi"):
-        t = tabloyu_bul([[etiket, "01/01/2026 - 31/01/2026"], hdr, *govde], bilinen)
-        assert t is not None and "31/01/2026" in t.donem_metni
+
+# ── ikinci inceleme: "tek okuyucu" kuralları (E1–E4) ──────────────────────────
+
+_INGEST = Path(__file__).resolve().parents[1] / "app" / "services" / "ingest"
+# feed.py: bağlayıcı/ERP/e-fatura besleme yolu; banka ekstresi değil, kendi `money_text` denetimleriyle (ayrı sözleşme).
+_ESKI_KURAL_IZNI = {"feed.py"}
+_ESKI_KURAL = {"parse_money", "signed_money"}
+
+
+def test_mimari_ekstre_yolunda_hucre_basina_eski_tutar_kurali_cagrilmaz() -> None:
+    """Bir ekstrenin tutar hücreleri TEK rutinden (dosya_sinyalleri.satirlari_coz) geçer: ingest altındaki hiçbir modül
+    (feed.py hariç) eski hücre-başına kuralı (`parse_money`, `signed_money`) içe aktaramaz ya da çağıramaz."""
+    import ast
+
+    ihlal: list[str] = []
+    for yol in sorted(_INGEST.glob("*.py")):
+        if yol.name in _ESKI_KURAL_IZNI:
+            continue
+        for dugum in ast.walk(ast.parse(yol.read_text(encoding="utf-8"))):
+            ad = (dugum.id if isinstance(dugum, ast.Name) else dugum.attr if isinstance(dugum, ast.Attribute)
+                  else [a.name for a in dugum.names] if isinstance(dugum, ast.ImportFrom) else None)
+            adlar = ad if isinstance(ad, list) else [ad]
+            if _ESKI_KURAL & {a for a in adlar if a}:
+                ihlal.append(f"{yol.name}:{getattr(dugum, 'lineno', '?')}")
+    assert not ihlal, f"ekstre yolunda eski tutar kuralı: {ihlal}"
+
+
+def test_mimari_ekstre_okuyucusu_tek_rutini_cagirir() -> None:
+    """`_try_parse_csv` (tablo okuyucusu, genel CSV ve yükleme sonrası yeniden okuma hepsi onu çağırır) satırları
+    `satirlari_coz` ile okur; ondan önce hiçbir yol hücreyi kendi başına yorumlamaz."""
+    kaynak = (_INGEST / "rows.py").read_text(encoding="utf-8")
+    assert "satirlari_coz(rows," in kaynak
+    assert kaynak.count("def _try_parse_csv") == 1
+
+
+def _tutar_basliklari() -> list[str]:
+    from app.parsers.direction import AMOUNT_VALUE_COLUMNS
+
+    return sorted(AMOUNT_VALUE_COLUMNS)
+
+
+@pytest.mark.parametrize("baslik", _tutar_basliklari())
+def test_her_tutar_sutunu_dosyanin_ondalik_ayracini_uygular(baslik: str) -> None:
+    """`direction`ın bildiği HER tutar başlığı (giden tutar, ödeme tutarı, borç, miktar, bakiye, ...) aynı kuralı alır:
+    virgül ondalık kanıtlı dosyada '12,500' = 12,50; bilimsel gösterim bekler; ×1000 yok."""
+    from app.services.ingest.dosya_sinyalleri import BELIRSIZ_TUTAR_SUTUNU, satirlari_coz
+
+    satirlar = [{baslik: "1.234,56"}, {baslik: "12,500"}, {baslik: "850,000"}, {baslik: "1,5E+06"}]
+    satirlari_coz(satirlar)
+    assert [s[baslik] for s in satirlar[:3]] == ["1234.56", "12.5", "850"]
+    assert BELIRSIZ_TUTAR_SUTUNU not in satirlar[1] and BELIRSIZ_TUTAR_SUTUNU not in satirlar[2]
+    assert satirlar[3][BELIRSIZ_TUTAR_SUTUNU] == "1,5E+06"
+
+
+def test_tarih_kaniti_hareket_olmayan_satirdan_gelmez() -> None:
+    """Açılış/toplam satırı (atla) ne kanıt olur ne değişir; kanıt yalnız işlem tarihi sütunundan gelir."""
+    from app.services.ingest.dosya_sinyalleri import BELIRSIZ_TARIH_SUTUNU, satirlari_coz
+
+    satirlar = [{"islem tarihi": "25/01/2026", "aciklama": "Devreden Bakiye"}, {"islem tarihi": "03/01/2026", "aciklama": "R001"}]
+    satirlari_coz(satirlar, frozenset({0}))
+    assert satirlar[0]["islem tarihi"] == "25/01/2026"
+    assert satirlar[1]["islem tarihi"] == "" and satirlar[1][BELIRSIZ_TARIH_SUTUNU] == "03/01/2026"
+    # başka bir sütundaki (açıklama, referans, vb.) tarih benzeri metin kanıt değildir
+    satirlar = [{"islem tarihi": "03/01/2026", "aciklama": "Oluşturma 25/01/2026", "referans": "25/01/2026"}]
+    satirlari_coz(satirlar)
+    assert satirlar[0][BELIRSIZ_TARIH_SUTUNU] == "03/01/2026"
+    # sütunun kendi kanıtı karar verir
+    satirlar = [{"islem tarihi": "25/01/2026"}, {"islem tarihi": "03/01/2026"}]
+    satirlari_coz(satirlar)
+    assert [s["islem tarihi"] for s in satirlar] == ["2026-01-25", "2026-01-03"]
+
+
+def test_tablo_okuyucusu_baslik_ustu_metni_gun_ay_kaniti_olarak_sunmaz() -> None:
+    from app.services.ingest.table import Tablo
+
+    assert "donem_metni" not in Tablo.__dataclass_fields__

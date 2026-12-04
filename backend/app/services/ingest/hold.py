@@ -52,9 +52,12 @@ def resolve_currency(
     """Give each row without a currency the document's, else the confirmed base's (assumed). In place."""
     stated = _detect_currency(raw_text)
     for row in rows:
+        # A statement sheet's currency is that sheet's own (rows.py `_sayfa_para_birimi`): the document text is not a
+        # source for it, so a sheet that states none goes to the base currency (assumed) or waits.
+        sheet_only = row.pop("currency_sheet_only", False)
         if str(row.get("currency") or "").strip() or row.get("currency_unreadable"):
             continue
-        if stated:
+        if stated and not sheet_only:
             row["currency"] = stated
         elif base_currency:
             row["currency"] = base_currency

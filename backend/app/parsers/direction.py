@@ -148,6 +148,9 @@ _DESCRIPTION = frozenset({"aciklama", "description", "detay", "islem aciklamasi"
 DEBIT_ALIASES = _DEBIT
 CREDIT_ALIASES = _CREDIT
 AMOUNT_COLUMNS = _DEBIT | _CREDIT | _AMOUNT   # any of them makes a table a statement
+# Every column whose cells are money: read by ONE routine (app.services.ingest.dosya_sinyalleri.satirlari_coz), the
+# running balance included.
+AMOUNT_VALUE_COLUMNS = AMOUNT_COLUMNS | _BALANCE
 
 
 def is_statement_header(headers: list[str]) -> bool:

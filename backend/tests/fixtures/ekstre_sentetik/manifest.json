@@ -26231,6 +26231,47 @@
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "tur"
   },
+  "para_baslik_usd_satir_sutunu_try": {
+   "aciklama": "sayfa başlığı 'Hesap Para Birimi: USD', satırların Para Birimi sütunu TRY: kaynaklar çelişiyor, satırlar bekler",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "currency_unreadable",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "currency_unreadable",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 10000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "currency_unreadable",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 2000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "para_baslik_usd_satir_sutunu_try.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "para"
+  },
   "para_baslikta_tl": {
    "aciklama": "'Hesap Para Birimi: TL' başlıkta",
    "beklenen": {
@@ -27547,6 +27588,156 @@
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "sayfa"
   },
+  "sayfalar_ayni_hesap_ters_yonlu_ayni_tutar": {
+   "aciklama": "kimliksiz iki sayfa: aynı tarih/tutar/açıklama ama TERS yön (+5.000 / -5.000) tekrar değildir",
+   "beklenen": {
+    "acilis_kurus": null,
+    "atlanan_sayfa_satiri": 0,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "VIRMAN R401",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R401",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 500000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "VIRMAN R401",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R401",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 500000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 500000,
+    "toplam_giris_kurus": 500000,
+    "zincir": "yok"
+   },
+   "dosya": "sayfalar_ayni_hesap_ters_yonlu_ayni_tutar.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "sayfa"
+  },
+  "sayfalar_biri_iban_biri_kimliksiz": {
+   "aciklama": "biri IBAN'lı biri IBAN'sız iki sayfa aynı satırları taşıyor: aynı hesap olduğu bilinmez, tekrar sayılmaz, bekler",
+   "beklenen": {
+    "acilis_kurus": null,
+    "atlanan_sayfa_satiri": 0,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "sheet_conflict",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R101",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R101",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 100000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R102",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R102",
+      "tarih": "2026-01-10",
+      "tutar_kurus": 20000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R103",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R103",
+      "tarih": "2026-01-15",
+      "tutar_kurus": 30000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R104",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R104",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 5000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R101",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R101",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 100000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R102",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R102",
+      "tarih": "2026-01-10",
+      "tutar_kurus": 20000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R103",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R103",
+      "tarih": "2026-01-15",
+      "tutar_kurus": 30000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R104",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R104",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 5000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "sayfalar_biri_iban_biri_kimliksiz.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "sayfa"
+  },
   "sayfalar_gizli_sayfa_okunmaz": {
    "aciklama": "görünür sayfa + gizli sayfa: gizli sayfa okunmaz ve söylenir",
    "beklenen": {
@@ -27611,6 +27802,73 @@
     "zincir": "yok"
    },
    "dosya": "sayfalar_gizli_sayfa_okunmaz.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "sayfa"
+  },
+  "sayfalar_gizli_sayfa_para_birimi_gecmez": {
+   "aciklama": "gizli sayfa 'Para Birimi: TL' diyor, görünür sayfa USD: gizli sayfa para birimi veremez",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "not_icerir": [
+     "Gizli sayfalar",
+     "Eski"
+    ],
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R105",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R105",
+      "tarih": "2026-02-05",
+      "tutar_kurus": 50000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R106",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R106",
+      "tarih": "2026-02-10",
+      "tutar_kurus": 10000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R107",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R107",
+      "tarih": "2026-02-15",
+      "tutar_kurus": 7000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R108",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R108",
+      "tarih": "2026-02-20",
+      "tutar_kurus": 3000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 13000,
+    "toplam_giris_kurus": 57000,
+    "zincir": "yok"
+   },
+   "dosya": "sayfalar_gizli_sayfa_para_birimi_gecmez.xlsx",
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "sayfa"
   },
@@ -27868,6 +28126,132 @@
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "sayfa"
   },
+  "sayfalar_ozet_tl_sonra_para_birimsiz_sayfa": {
+   "aciklama": "'Özet' sayfası TL diyor, ekstre sayfası para birimi söylemiyor: özet konuşmaz, taban para birimi 'varsayılan' diye işaretlenir",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": false,
+    "satirlar": [
+     {
+      "aciklama": "R101",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R101",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 100000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R102",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R102",
+      "tarih": "2026-01-10",
+      "tutar_kurus": 20000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R103",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R103",
+      "tarih": "2026-01-15",
+      "tutar_kurus": 30000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R104",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R104",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 5000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 25000,
+    "toplam_giris_kurus": 130000,
+    "zincir": "yok"
+   },
+   "dosya": "sayfalar_ozet_tl_sonra_para_birimsiz_sayfa.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "sayfa"
+  },
+  "sayfalar_ozet_tl_sonra_usd_hesap": {
+   "aciklama": "tablo olmayan 'Özet' sayfası 'Para Birimi: TL' diyor, ekstre sayfası USD: satırlar USD (özet konuşmaz)",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R105",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R105",
+      "tarih": "2026-02-05",
+      "tutar_kurus": 50000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R106",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R106",
+      "tarih": "2026-02-10",
+      "tutar_kurus": 10000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R107",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R107",
+      "tarih": "2026-02-15",
+      "tutar_kurus": 7000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R108",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "USD",
+      "ref": "R108",
+      "tarih": "2026-02-20",
+      "tutar_kurus": 3000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 13000,
+    "toplam_giris_kurus": 57000,
+    "zincir": "yok"
+   },
+   "dosya": "sayfalar_ozet_tl_sonra_usd_hesap.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "sayfa"
+  },
   "sayfalar_tl_ve_usd_hesabi": {
    "aciklama": "TL hesabı sayfası + USD hesabı sayfası (her biri kendi başlığında para birimini söylüyor): hiçbiri birleştirilmez",
    "beklenen": {
@@ -28088,6 +28472,86 @@
     "zincir": "yok"
    },
    "dosya": "sayfalar_toplu_ve_aylik_tekrar.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "sayfa"
+  },
+  "sayfalar_virman_iki_hesap": {
+   "aciklama": "iki hesap (farklı IBAN): hesaplar arası virman ve aynı ücret satırı tekrar sayılmaz, hiçbir satır düşmez",
+   "beklenen": {
+    "acilis_kurus": null,
+    "atlanan_sayfa_satiri": 0,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "sheet_conflict",
+    "not_icerir": [
+     "Vadesiz 1",
+     "Vadesiz 2",
+     "hesap"
+    ],
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "EFT GELEN R101",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R101",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 1000000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "VIRMAN R401",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R401",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 500000,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "HESAP ISLETIM UCRETI R301",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R301",
+      "tarih": "2026-01-31",
+      "tutar_kurus": 2500,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "VIRMAN R401",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R401",
+      "tarih": "2026-01-20",
+      "tutar_kurus": 500000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "HESAP ISLETIM UCRETI R301",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "sheet_conflict",
+      "para": "TRY",
+      "ref": "R301",
+      "tarih": "2026-01-31",
+      "tutar_kurus": 2500,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "sayfalar_virman_iki_hesap.xlsx",
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "sayfa"
   },
@@ -30929,6 +31393,121 @@
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "sayi"
   },
+  "sayi_giden_gelen_tutar_bakiyeli": {
+   "aciklama": "'Giden Tutar'/'Gelen Tutar' + Bakiye: 12,500 = 12,50 (bakiye zinciri ×1000'i kabul etmez)",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 123456,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 1250,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R003",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 85000,
+      "yon": "income"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 1250,
+    "toplam_giris_kurus": 208456,
+    "zincir": "yok"
+   },
+   "dosya": "sayi_giden_gelen_tutar_bakiyeli.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "sayi"
+  },
+  "sayi_giden_gelen_tutar_basligi": {
+   "aciklama": "'Giden Tutar'/'Gelen Tutar' sütunları da dosyanın ondalık ayracıyla okunur: 12,500 = 12,50; 850,000 = 850,00; 1,5E+06 bekler",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 123456,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 1250,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R003",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 85000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "amount_uncertain",
+      "para": "TRY",
+      "ref": "R004",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 150000000,
+      "yon": "income"
+     }
+    ],
+    "sonuc": "karma",
+    "toplam_cikis_kurus": 1250,
+    "toplam_giris_kurus": 208456,
+    "zincir": "yok"
+   },
+   "dosya": "sayi_giden_gelen_tutar_basligi.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "sayi"
+  },
   "sayi_hucrede_para_kodu_celisiyor": {
    "aciklama": "tutar hücresi 'USD 100,00', para birimi sütunu TRY: çelişki, satır bekler",
    "beklenen": {
@@ -31239,6 +31818,69 @@
     "zincir": "tutarli"
    },
    "dosya": "sayi_kucuk_kurus.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "sayi"
+  },
+  "sayi_odeme_tahsilat_tutari_basligi": {
+   "aciklama": "'Ödeme Tutarı'/'Tahsilat Tutarı' sütunları aynı tek okuyucudan geçer",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 123456,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 1250,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "R003",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R003",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 85000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R004",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "amount_uncertain",
+      "para": "TRY",
+      "ref": "R004",
+      "tarih": "2026-01-06",
+      "tutar_kurus": 150000000,
+      "yon": "income"
+     }
+    ],
+    "sonuc": "karma",
+    "toplam_cikis_kurus": 1250,
+    "toplam_giris_kurus": 208456,
+    "zincir": "yok"
+   },
+   "dosya": "sayi_odeme_tahsilat_tutari_basligi.csv",
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "sayi"
   },
@@ -33832,6 +34474,47 @@
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "tarih"
   },
+  "tarih_acilis_bakiyesi_satiri_kanit_degil": {
+   "aciklama": "tablodaki açılış/devreden bakiye satırının tarihi (25/01/2026) gün/ay kanıtı değil; hareketler bekler",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "date_ambiguous",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 10000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 2000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "tarih_acilis_bakiyesi_satiri_kanit_degil.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "tarih"
+  },
   "tarih_baska_sayfa_kaniti": {
    "aciklama": "sayfa 1 belirsiz, sayfa 2'de 25/02/2026 var: gün-önce her ikisi için kanıtlanır",
    "beklenen": {
@@ -33892,6 +34575,170 @@
     "zincir": "yok"
    },
    "dosya": "tarih_baska_sayfa_kaniti.xlsx",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "tarih"
+  },
+  "tarih_baslik_satiri_donem_araligi_ayni_satirda": {
+   "aciklama": "başlık satırı ['Dönem', '01.01.2026 - 31.01.2026', 'Yazdırma', '31/01/2026 14:30']: hiçbir üst satır, etiketi ne olursa olsun, gün/ay kanıtı değil; satırlar bekler",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "date_ambiguous",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 10000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 2000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "tarih_baslik_satiri_donem_araligi_ayni_satirda.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "tarih"
+  },
+  "tarih_baslik_satiri_donem_basi_bakiye_satiri": {
+   "aciklama": "başlık satırı ['Dönem Başı Bakiye', '10.000,00', 'Rapor', '1/15/2026']: hiçbir üst satır, etiketi ne olursa olsun, gün/ay kanıtı değil; satırlar bekler",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "date_ambiguous",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 10000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 2000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "tarih_baslik_satiri_donem_basi_bakiye_satiri.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "tarih"
+  },
+  "tarih_baslik_satiri_musteri_no_ayni_satirda": {
+   "aciklama": "başlık satırı ['Dönem: Ocak 2026', 'Müşteri No: 4-13-2026']: hiçbir üst satır, etiketi ne olursa olsun, gün/ay kanıtı değil; satırlar bekler",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "date_ambiguous",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 10000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 2000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "tarih_baslik_satiri_musteri_no_ayni_satirda.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "tarih"
+  },
+  "tarih_baslik_satiri_olusturma_ayni_satirda": {
+   "aciklama": "başlık satırı ['Dönem: Ocak 2026', 'Oluşturma: 1/15/2026']: hiçbir üst satır, etiketi ne olursa olsun, gün/ay kanıtı değil; satırlar bekler",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "date_ambiguous",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "R001",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 10000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "R002",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-05",
+      "tutar_kurus": 2000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "tarih_baslik_satiri_olusturma_ayni_satirda.csv",
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "tarih"
   },
@@ -34019,19 +34866,19 @@
    "grup": "tarih"
   },
   "tarih_belirsiz_baslikta_cozulur": {
-   "aciklama": "aynı belirsiz satırlar, ama başlıktaki dönem 28/02/2026 diyor",
+   "aciklama": "aynı belirsiz satırlar; başlıktaki dönem 28/02/2026 diyor ama başlık kanıt değil: bekler",
    "beklenen": {
     "acilis_kurus": 500000000,
     "bakiye_sutunu": true,
     "kapanis_kurus": 561398943,
-    "neden": "",
+    "neden": "date_ambiguous",
     "para_belirtilen": true,
     "satirlar": [
      {
       "aciklama": "KOMİSYON Örnek Kırtasiye Ltd. Şti. R001",
       "bakiye_kurus": 496320290,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
       "para": "TRY",
       "ref": "R001",
       "tarih": "2026-02-04",
@@ -34041,8 +34888,8 @@
      {
       "aciklama": "KİRA ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R002",
       "bakiye_kurus": 493169745,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
       "para": "TRY",
       "ref": "R002",
       "tarih": "2026-02-05",
@@ -34052,8 +34899,8 @@
      {
       "aciklama": "FAST-GELEN Deneme Gıda Ltd. Şti. R003",
       "bakiye_kurus": 493216357,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
       "para": "TRY",
       "ref": "R003",
       "tarih": "2026-02-06",
@@ -34063,8 +34910,8 @@
      {
       "aciklama": "FATURA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R004",
       "bakiye_kurus": 487345838,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
       "para": "TRY",
       "ref": "R004",
       "tarih": "2026-02-07",
@@ -34074,8 +34921,8 @@
      {
       "aciklama": "İADE-GELEN Işıl Örnek Danışmanlık (kurgu) R005",
       "bakiye_kurus": 488492748,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
       "para": "TRY",
       "ref": "R005",
       "tarih": "2026-02-08",
@@ -34085,8 +34932,8 @@
      {
       "aciklama": "HAVALE-GELEN Sahte Lojistik San. Tic. A.Ş. R006",
       "bakiye_kurus": 563748165,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
       "para": "TRY",
       "ref": "R006",
       "tarih": "2026-02-09",
@@ -34096,8 +34943,8 @@
      {
       "aciklama": "HAVALE-GELEN Sahte Lojistik San. Tic. A.Ş. R007",
       "bakiye_kurus": 563807846,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
       "para": "TRY",
       "ref": "R007",
       "tarih": "2026-02-10",
@@ -34107,8 +34954,8 @@
      {
       "aciklama": "FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R008",
       "bakiye_kurus": 561398943,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
       "para": "TRY",
       "ref": "R008",
       "tarih": "2026-02-11",
@@ -34116,9 +34963,9 @@
       "yon": "expense"
      }
     ],
-    "sonuc": "kabul",
-    "toplam_cikis_kurus": 15109677,
-    "toplam_giris_kurus": 76508620,
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
     "zincir": "tutarli"
    },
    "dosya": "tarih_belirsiz_baslikta_cozulur.csv",
@@ -34233,19 +35080,19 @@
    "grup": "tarih"
   },
   "tarih_donem_ay_once_celisiyor": {
-   "aciklama": "dönem satırı ay-önce (01/31/2026), satırlar gün-önce kanıtlıyor (25/02/2026): çelişki, tahmin yok",
+   "aciklama": "dönem satırı ay-önce (01/31/2026) diyor ama başlık kanıt değil; tarih sütunu (25/02/2026) gün-önce kanıtlıyor",
    "beklenen": {
     "acilis_kurus": null,
     "bakiye_sutunu": false,
     "kapanis_kurus": null,
-    "neden": "date_ambiguous",
+    "neden": "",
     "para_belirtilen": true,
     "satirlar": [
      {
       "aciklama": "R001 a",
       "bakiye_kurus": null,
-      "beklenen": "bekle",
-      "neden": "date_ambiguous",
+      "beklenen": "kabul",
+      "neden": "",
       "para": "TRY",
       "ref": "R001",
       "tarih": "2026-01-03",
@@ -34255,8 +35102,8 @@
      {
       "aciklama": "R002 b",
       "bakiye_kurus": null,
-      "beklenen": "bekle",
-      "neden": "date_ambiguous",
+      "beklenen": "kabul",
+      "neden": "",
       "para": "TRY",
       "ref": "R002",
       "tarih": "2026-01-05",
@@ -34266,8 +35113,8 @@
      {
       "aciklama": "R003 c",
       "bakiye_kurus": null,
-      "beklenen": "bekle",
-      "neden": "date_ambiguous",
+      "beklenen": "kabul",
+      "neden": "",
       "para": "TRY",
       "ref": "R003",
       "tarih": "2026-02-25",
@@ -34275,9 +35122,9 @@
       "yon": "income"
      }
     ],
-    "sonuc": "dosya_bekler",
-    "toplam_cikis_kurus": 0,
-    "toplam_giris_kurus": 0,
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 2000,
+    "toplam_giris_kurus": 10500,
     "zincir": "yok"
    },
    "dosya": "tarih_donem_ay_once_celisiyor.csv",
@@ -34326,19 +35173,19 @@
    "grup": "tarih"
   },
   "tarih_donem_noktali_baslik": {
-   "aciklama": "etiketli dönem satırı 'Dönem: 01.01.2026 - 31.01.2026' gün-önce kanıtlar",
+   "aciklama": "başlıktaki 'Dönem: 01.01.2026 - 31.01.2026' satırı, etiketli olsa da, kanıt DEĞİLDİR: satırlar bekler",
    "beklenen": {
     "acilis_kurus": null,
     "bakiye_sutunu": false,
     "kapanis_kurus": null,
-    "neden": "",
+    "neden": "date_ambiguous",
     "para_belirtilen": true,
     "satirlar": [
      {
       "aciklama": "R001 a",
       "bakiye_kurus": null,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
       "para": "TRY",
       "ref": "R001",
       "tarih": "2026-01-03",
@@ -34348,8 +35195,8 @@
      {
       "aciklama": "R002 b",
       "bakiye_kurus": null,
-      "beklenen": "kabul",
-      "neden": "",
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
       "para": "TRY",
       "ref": "R002",
       "tarih": "2026-01-05",
@@ -34357,9 +35204,9 @@
       "yon": "expense"
      }
     ],
-    "sonuc": "kabul",
-    "toplam_cikis_kurus": 2000,
-    "toplam_giris_kurus": 10000,
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
     "zincir": "yok"
    },
    "dosya": "tarih_donem_noktali_baslik.csv",
@@ -43693,6 +44540,99 @@
     "zincir": "tutarli"
    },
    "dosya": "yapi_ekstra_sutunlar.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "yapi"
+  },
+  "yapi_genel_csv_gun_ay_kanitsiz": {
+   "aciklama": "şemanın tanımadığı başlık, hiçbir tarih 12'yi aşmıyor: gün/ay tahmin edilmez, satırlar bekler",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "date_ambiguous",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-03",
+      "tutar_kurus": 10000,
+      "yon": "income"
+     },
+     {
+      "aciklama": "",
+      "bakiye_kurus": null,
+      "beklenen": "bekle",
+      "neden": "date_ambiguous",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-01-04",
+      "tutar_kurus": 2000,
+      "yon": "expense"
+     }
+    ],
+    "sonuc": "dosya_bekler",
+    "toplam_cikis_kurus": 0,
+    "toplam_giris_kurus": 0,
+    "zincir": "yok"
+   },
+   "dosya": "yapi_genel_csv_gun_ay_kanitsiz.csv",
+   "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
+   "grup": "yapi"
+  },
+  "yapi_genel_csv_gun_ay_ve_tutar_kaniti": {
+   "aciklama": "şemanın tanımadığı başlık (genel CSV yolu): 01/13/2026 ay-önce kanıtlar: 03/01 = 1 Mart; 12,500 = 12,50",
+   "beklenen": {
+    "acilis_kurus": null,
+    "bakiye_sutunu": false,
+    "kapanis_kurus": null,
+    "neden": "",
+    "para_belirtilen": true,
+    "satirlar": [
+     {
+      "aciklama": "",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R001",
+      "tarih": "2026-01-13",
+      "tutar_kurus": 123456,
+      "yon": "income"
+     },
+     {
+      "aciklama": "",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R002",
+      "tarih": "2026-03-01",
+      "tutar_kurus": 1250,
+      "yon": "expense"
+     },
+     {
+      "aciklama": "",
+      "bakiye_kurus": null,
+      "beklenen": "kabul",
+      "neden": "",
+      "para": "TRY",
+      "ref": "R003",
+      "tarih": "2026-04-01",
+      "tutar_kurus": 85000,
+      "yon": "income"
+     }
+    ],
+    "sonuc": "kabul",
+    "toplam_cikis_kurus": 1250,
+    "toplam_giris_kurus": 208456,
+    "zincir": "yok"
+   },
+   "dosya": "yapi_genel_csv_gun_ay_ve_tutar_kaniti.csv",
    "etiket": "sentetik, gerçek banka dosyasından doğrulanmadı",
    "grup": "yapi"
   },

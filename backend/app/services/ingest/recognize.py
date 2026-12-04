@@ -18,14 +18,13 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from app.core.turkish import fold
+from app.parsers.direction import is_summary_phrase
 from app.services.ingest import schemas as S
 from app.services.ingest.dosya_sinyalleri import (
     BELIRSIZ_PARA_SUTUNU,
     BELIRSIZ_TARIH_SUTUNU,
     BELIRSIZ_TUTAR_SUTUNU,
-    ondalik_ayraci,
-    tarih_hucresi,
-    tarih_sirasi,
+    satirlari_coz,
     tutar_coz,
 )
 from app.services.ingest.table import (
@@ -327,58 +326,52 @@ def standart_csv(tablo: Tablo, tur: str, ek_tarihler: list[Any] | None = None) -
         elif h:
             cikis.append((i, h, None, 1))
 
-    # A statement's cells are judged against the FILE (app.services.ingest.dosya_sinyalleri): a date such as
-    # 02/03/2026 is read in the order another date of the file proves, else the row is held; an amount is read with
-    # the file's own decimal separator and held when it cannot be read one way. The held cell's own text travels in
-    # a hidden column that exists only in a file that needs it.
+    # A statement's date and amount cells are read by the ONE routine (dosya_sinyalleri.satirlari_coz) that
+    # `rows._try_parse_csv` also runs on every statement it reads; running it here makes the normalised file carry the
+    # same decisions (held cells blank, their text in a hidden column), and a second pass over it changes nothing.
     if tur != S.BANKA_EKSTRESI:
         return _yaz_csv(tablo, tur, cikis, [(_duz_satir(tablo, row, cikis), [], row[len(tablo.basliklar):])
                                               for k, row in enumerate(tablo.satirlar)
                                               if k not in tablo.toplam_satirlari], []), eslesme
-    sira = tarih_sirasi(
-        [r[i] for r in tablo.satirlar for i in tarih_basliklari if i < len(r)] + list(ek_tarihler or []), tablo.donem_metni,
-    )
-    onceki = {h: i for i, h in enumerate(tablo.basliklar) if h in GIZLI_SUTUNLAR}
-    sayi_i = [i for i, _, al, _ in cikis if al is not None and al.tur == S.SAYI]
-    ondalik = ondalik_ayraci([r[i] for r in tablo.satirlar for i in sayi_i if i < len(r)])
-    para_i = next((i for i, h in enumerate(tablo.basliklar) if h and anahtar(h) in _PARA_SUTUNLARI), None)
     satirlar: list[tuple[list[str], list[str], list[Any]]] = []
     for row in tablo.satirlar:
         vals = _duz_satir(tablo, row, cikis)
-        # A file this reader wrote before (ekle._finansal_ekle normalises, then the analysis reads it again) already
-        # carries the held cells' text in its hidden columns: they are kept, not shadowed by a second column.
-        gizli = [str(row[onceki[ad]]).strip() if ad in onceki and onceki[ad] < len(row) and not bos(row[onceki[ad]]) else ""
-                 for ad in GIZLI_SUTUNLAR]
-        satir_para = _para_kodu(row[para_i]) if para_i is not None and para_i < len(row) else None
+        gizli = [""] * len(GIZLI_SUTUNLAR)
         for n, (i, _, a, _carpan) in enumerate(cikis):
-            if a is None or bos(row[i]):
-                continue
-            if a.tur == S.TARIH and a.ad == "tarih":
-                iso, ham = tarih_hucresi(row[i], sira)
-                if ham is not None:
-                    vals[n], gizli[0] = "", ham
-                elif iso is not None:
-                    vals[n] = iso
-                else:
-                    vals[n] = str(row[i]).strip()      # unreadable stays as written: the row waits with it
-            elif a.tur == S.SAYI:
-                t = tutar_coz(row[i], ondalik)
-                if isinstance(row[i], str) and t.kurus is not None:
-                    vals[n] = t.metin()                 # exact decimal, read with the file's own separator
+            if a is not None and not bos(row[i]) and not isinstance(row[i], str) and a.tur == S.SAYI:
+                t = tutar_coz(row[i])          # a number cell (Excel): exact, and a third kuruş digit is marked
+                if t.kurus is not None:
+                    vals[n] = t.metin()
                 if t.belirsiz:
-                    gizli[1] = gizli[1] or str(row[i]).strip()
-                if t.para and satir_para and t.para != satir_para:
-                    gizli[2] = gizli[2] or f"{str(row[para_i]).strip()} / {str(row[i]).strip()}"   # type: ignore[index]
+                    gizli[1] = str(row[i]).strip()
+            elif a is not None and not bos(row[i]) and isinstance(row[i], str) and a.tur in (S.TARIH, S.SAYI):
+                vals[n] = str(row[i]).strip()      # text stays as the file wrote it: satirlari_coz reads it
         satirlar.append((vals, gizli, row[len(tablo.basliklar):]))
-    kullanilan_gizli = [n for n, ad in enumerate(GIZLI_SUTUNLAR) if ad not in onceki and any(s[1][n] for s in satirlar)]
+    adlar = [fold(ad) for _, ad, _, _ in cikis]
+    if len(set(adlar)) == len(adlar):
+        dicts = [{**dict(zip(adlar, v, strict=True)), **{GIZLI_SUTUNLAR[n]: g[n] for n in range(len(g)) if g[n]}}
+                 for v, g, _ in satirlar]
+        from app.services.ingest.rows import hareket_siniflari
+
+        satirlari_coz(dicts, frozenset(hareket_siniflari(dicts)[2]) | tablo.toplam_satirlari, ek_tarihler)
+        satirlar = [([d[ad] for ad in adlar], [d.get(c, "") for c in GIZLI_SUTUNLAR], t)
+                    for d, (_, _, t) in zip(dicts, satirlar, strict=True)]
+    kullanilan_gizli = [n for n in range(len(GIZLI_SUTUNLAR)) if any(s[1][n] for s in satirlar)]
     return _yaz_csv(tablo, tur, cikis, satirlar, kullanilan_gizli), eslesme
 
 
 def tarih_hucreleri(tablo: Tablo, tur: str) -> list[Any]:
-    """The cells of every date-named column of a table (the value date too): evidence for the day/month order."""
+    """The cells of the table's TRANSACTION date column (not the value date when an own date column exists): evidence for
+    the day/month order of the file's other sheets. A summary row (opening balance, total) is not evidence."""
     esler = _ESLER[tur]
     kolonlar = [i for i, h in enumerate(tablo.basliklar) if h and esler.get(anahtar(h)) == "tarih"]
-    return [r[i] for r in tablo.satirlar for i in kolonlar if i < len(r)]
+    kolon = next((i for i in kolonlar if "valor" not in anahtar(tablo.basliklar[i])), kolonlar[0] if kolonlar else None)
+    aciklama = next((i for i, h in enumerate(tablo.basliklar) if h and esler.get(anahtar(h)) == "açıklama"), None)
+    if kolon is None:
+        return []
+    return [r[kolon] for k, r in enumerate(tablo.satirlar)
+            if kolon < len(r) and k not in tablo.toplam_satirlari
+            and not (aciklama is not None and aciklama < len(r) and is_summary_phrase(str(r[aciklama] or "")))]
 
 
 def para_sutunu_var(tablo: Tablo) -> bool:
@@ -387,13 +380,6 @@ def para_sutunu_var(tablo: Tablo) -> bool:
 
 GIZLI_SUTUNLAR = (BELIRSIZ_TARIH_SUTUNU, BELIRSIZ_TUTAR_SUTUNU, BELIRSIZ_PARA_SUTUNU)
 _PARA_SUTUNLARI = frozenset({"para birimi", "doviz", "doviz cinsi", "pb", "currency"})
-
-
-def _para_kodu(v: Any) -> str | None:
-    """A currency cell as an ISO code ("TL" -> TRY), None when empty or not a currency this reader knows."""
-    code = str(v or "").strip().upper()
-    code = {"TL": "TRY", "TRL": "TRY", "₺": "TRY", "$": "USD", "€": "EUR", "£": "GBP"}.get(code, code)
-    return code if len(code) == 3 and code.isalpha() else None
 
 
 def _duz_satir(tablo: Tablo, row: list[Any], cikis: list[tuple[int, str, S.Alan | None, int]]) -> list[str]:
