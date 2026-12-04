@@ -276,7 +276,7 @@ def types_at(text: str, start: int) -> set[str]:
     before = _own_line_before(text, start)[-_LABEL_WINDOW:]
     types: set[str] = set()
     tax = False
-    for t, rx in _DIGIT_LABELS + ((IBAN, _IBAN_LABEL),):
+    for t, rx in (*_DIGIT_LABELS, (IBAN, _IBAN_LABEL)):
         if (m := rx.search(before)) is not None:
             types.add(t)
             joined, rest = _chain(before[:m.start()])
