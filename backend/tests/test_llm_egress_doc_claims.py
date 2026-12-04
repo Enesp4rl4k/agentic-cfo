@@ -159,3 +159,18 @@ def test_bracketless_codes_of_another_nonce_stay_as_documented() -> None:
     for code in ("CO_A12_3", "ACCT_TRY_100", "PLATE_34A_1234"):
         assert p.restore(code) == code and p.restore_strict(code) == code
 
+
+
+def test_a_bare_vergi_is_documented_as_no_identity_label_and_behaves_so() -> None:
+    """Follow-up of the review of #167: "Vergi" alone heads tax-amount columns, so the integer behind it is an amount."""
+    doc = _doc()
+    assert "Yalnızca \"Vergi\" yazan başlık kimlik etiketi sayılmaz" in doc and "**Bedeli:**" in doc
+    from app.platform.llm_egress.detectors import vkn_ok
+
+    rng = random.Random(20261204)
+    passing = sum(vkn_ok(str(rng.randint(10**9, 10**10 - 1))) for _ in range(20_000))
+    assert f"20.000 örnekte {passing:,}".replace(",", ".") in doc, f"the documented share of checksum-passing integers is {passing}"
+    for text in ("| Vergi | 7291045386 |", "Vergi: 7291045386", "Vergi; 7291045386;", '{"vergi": 7291045386}'):
+        assert Pseudonymizer().mask(text) == text, text
+    for text in ("| Vergi No | 7291045386 |", "Vergi Numarası: 7291045386", "Vergi Kimlik; 7291045386;", "VKN: 7291045386"):
+        assert "7291045386" not in Pseudonymizer().mask(text), text

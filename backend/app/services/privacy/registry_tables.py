@@ -143,13 +143,21 @@ TABLES: dict[str, Table] = {
     "temporal_analysis_events": Table("append-only log of every analysis run: agent, period, metrics, narrative", S.COUNTERPARTY,
                                       R.OPERATIONAL, {"metrics": _TXT, "narrative": _TXT},
                                       note="had no model until 2026-12: the erasure, the final sweep and the write guard did not see it; "
-                                           "the narrative is the agent's summary and may name a counterparty"),
+                                           "the narrative is the agent's summary and may name a counterparty; deleted after "
+                                           "RETENTION_TEMPORAL_DAYS (default 730) by the retention job's `temporal_events` purge"),
     "usage_events": Table("billable actions of a company (upload, agent run, connector sync): organisation id, resource name, "
                           "count, time", S.COMPANY, R.OPERATIONAL, {},
-                          note="no content; pruned after 90 days by the nightly usage prune (usage_meter), outside the retention job"),
+                          note="no content; pruned after 90 days by the nightly usage prune (usage_meter), outside the retention job: "
+                               "that age limit keeps the quota table small, it is not a record-keeping decision. On organisation "
+                               "erasure the rows are deleted in both modes",
+                          legal_open="Q16"),
     "billing_subscriptions": Table("a company's plan and Stripe ids", S.COMPANY, R.ACCOUNT,
                                    {"stripe_customer_id": _PSE, "stripe_subscription_id": _PSE},
-                                   note="the usage meter reads the plan from here; no writer in the code today"),
+                                   note="the usage meter reads the plan from here; no writer in the code today; no retention period "
+                                        "(kept while the organisation exists). On organisation erasure the row is deleted in both modes, "
+                                        "and the erasure refuses to start while a paid subscription is active "
+                                        "(privacy.subscription_guard)",
+                                   legal_open="Q16"),
     "org_erasure_records": Table("hash-chained proof that an erasure ran", S.COMPANY, R.PROOF, {}, note="hashes and counts only"),
 }
 

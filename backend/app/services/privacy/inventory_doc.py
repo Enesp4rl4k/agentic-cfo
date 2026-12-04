@@ -36,9 +36,16 @@ def _flows(flows: tuple[Flow, ...]) -> str:
     return ", ".join(f.value for f in flows) or "-"
 
 
+LEGAL_OPEN = "saklama süresi hukuki karar bekliyor"
+
+
 def _retention_job(table: str) -> str:
-    """Which retention purges touch this table and whether each is in effect; `-` when none does."""
+    """Which retention purges touch this table and whether each is in effect; `-` when none does. A table whose
+    retention is a legal question (`Table.legal_open`) says so first and names the lawyer question."""
     keys = [f"`{k}` ({p.enforcement.value})" for k, p in PURGES.items() if table in p.tables]
+    legal = TABLES[table].legal_open if table in TABLES else ""
+    if legal:
+        keys.insert(0, f"**{LEGAL_OPEN}** ([{legal}](avukata-sorular.md))")
     if table in org_erasure.derive_scope():  # the final sweep re-runs the erasure's own plan over these
         keys.append(f"`erasure_leftovers` ({PURGES['erasure_leftovers'].enforcement.value})")
     return ", ".join(keys) or "- (no retention job: kept until erasure)"

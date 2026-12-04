@@ -38,6 +38,23 @@ the cooling-off; it then becomes a tombstone under a stable pseudonym and the co
    `POST /privacy/exports`): a ZIP of documented JSON built as a job and downloadable for `DATA_EXPORT_TTL_HOURS` (24).
    A person's own data: `GET /privacy/my-data`.
 3. The owner (or admin) requests; the owner confirms with the phrase. You do not do it for them.
+   **Cancel a paid subscription first (operator step).** An erasure does not start while the company has an active paid
+   subscription (`organizations.subscription_status` in `active` / `trialing` / `past_due` with a Stripe subscription id or a
+   plan other than free, or the same in `billing_subscriptions`): the request, the confirmation and the operator route answer
+   409 with this step, and the executor, which checks again right before the destructive step, ends the request as
+   `blocked: active_subscription` with an operator alert. The reason: the erasure deletes the subscription records and the
+   Stripe ids, nothing in the product cancels the subscription at Stripe, and an erased company would keep being charged.
+   So: (a) in the Stripe dashboard (Customers > the company > Subscriptions) cancel the subscription **immediately**, not at
+   the period end (a subscription set to end at the period end still counts as active here until Stripe reports it deleted);
+   (b) the owner can also do it in the product (Faturalama > Aboneliği iptal et, immediately); (c) check that the company's
+   subscription status is `cancelled` in the product (the Stripe webhook sets it; `GET /billing/subscription`); (d) start the
+   erasure again. A `blocked` request is final: file a new one. **Override** (platform operator only, when the cancellation is
+   done in Stripe but the webhook never arrived, or the record is a leftover with no live Stripe subscription):
+   `"override_active_subscription": true` on `POST /compliance/operator/org-erasure`; it is written into the `erasure`
+   decision record (`after.subscription_override`, with the operator as `decided_by`) and the owner route has no such switch.
+   Payments are not live yet; this check is the safe minimum. **Follow-up, not built:** cancelling the subscription
+   automatically (`privacy.subscription_guard.before_erasure` is the place, `StripeService.cancel_subscription(...,
+   at_period_end=False)` the call); it needs a live Stripe account to test and the Stripe API is never called by the erasure.
 4. **Backups still contain the data** until the retention window passes (14 days remote, 2 local archives).
    Say so to the company (wording: `docs/kvkk/yedek-ve-silme.md`). Do not edit old archives.
 5. Verify: the confirm call answers with the proof record; the company's users cannot sign in; the files

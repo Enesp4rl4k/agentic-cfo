@@ -12,6 +12,7 @@ decisions are kept (Turkish commercial and tax law has long statutory periods: l
   platform-wide (settings only)
     tokens             password-reset / e-mail-verification tokens, spent or expired invitations    30 days after expiry
     audit_ip           audit-log IP address truncated (/24, /48), browser string removed; row stays 365 days
+    temporal_events    temporal-analysis events (agent, period, metrics, narrative) by `recorded_at`  730 days
     checkpoints        LangGraph agent-run checkpoints (PostgreSQL), 3 days after the run's last step (nothing reads
                        them back); threads not namespaced by an organisation, and threads of an organisation that is
                        erased or gone, at once, whatever their age; org erasure deletes the org's at once
@@ -55,6 +56,7 @@ from app.models.outbox_message import SENT, OutboxMessage
 from app.models.password_reset import PasswordResetToken
 from app.models.privacy_records import RetentionRun
 from app.models.rag_chunk import RagChunk
+from app.models.temporal_event import TemporalAnalysisEvent
 from app.models.transaction import Transaction
 from app.services.org_erasure import ERASED, hash_id
 from app.services.outbox import SCRUBBED
@@ -70,7 +72,7 @@ ERASURE_SWEEP_DAYS = 30
 
 FLOOR_DAYS = 30
 ORG_KEYS = ("upload_days", "outbox_body_days", "notification_days", "alert_history_days")
-PLATFORM_KEYS = ("token_days", "audit_ip_days", "checkpoint_days")
+PLATFORM_KEYS = ("token_days", "audit_ip_days", "checkpoint_days", "temporal_days")
 AUDIT_PAGE = 1000
 
 
@@ -81,7 +83,7 @@ def platform_policy() -> dict[str, int]:
     return {"upload_days": s.retention_upload_days, "outbox_body_days": s.retention_outbox_body_days,
             "notification_days": s.retention_notification_days, "alert_history_days": s.retention_alert_history_days,
             "token_days": s.retention_token_days, "audit_ip_days": s.retention_audit_ip_days,
-            "checkpoint_days": s.retention_checkpoint_days}
+            "checkpoint_days": s.retention_checkpoint_days, "temporal_days": s.retention_temporal_days}
 
 
 def effective_policy(org: Organization | None) -> dict[str, int]:
@@ -214,7 +216,7 @@ def _remove_raw_file(root: Path, recorded: str) -> None:
 async def purge_platform(db: AsyncSession, policy: dict[str, int], *, dry_run: bool, now: datetime) -> dict[str, int]:
     """Platform-wide: tokens and invitations past their time, audit-log IP addresses past theirs (these follow
     `dry_run`), and the checkpoints (ENFORCED: deleted whatever `dry_run` says, see `ENFORCED_ALWAYS`)."""
-    out = {"tokens": 0, "invitations": 0, "audit_ip": 0}
+    out = {"tokens": 0, "invitations": 0, "audit_ip": 0, "temporal_events": 0}
     days = policy["token_days"]
     if days > 0:
         cutoff = now - timedelta(days=days)
@@ -230,6 +232,9 @@ async def purge_platform(db: AsyncSession, policy: dict[str, int], *, dry_run: b
     days = policy["audit_ip_days"]
     if days > 0:
         out["audit_ip"] = await _audit_ip(db, now - timedelta(days=days), dry_run)
+    days = policy.get("temporal_days", 0)
+    if days > 0:
+        out["temporal_events"] = await _purge_temporal(db, (now - timedelta(days=days)).timestamp(), dry_run)
     days = policy.get("checkpoint_days", 0)
     if db.bind is not None and db.bind.dialect.name == "postgresql":
         from app.services.checkpoint_data import (
@@ -251,6 +256,15 @@ async def purge_platform(db: AsyncSession, policy: dict[str, int], *, dry_run: b
         out["checkpoints_unscoped"] = await purge_unscoped_checkpoints(db, dry_run=_dry("checkpoints_unscoped", dry_run))
         out["checkpoints_orphaned"] = await purge_orphaned_checkpoints(db)
     return out
+
+
+async def _purge_temporal(db: AsyncSession, cutoff: float, dry_run: bool) -> int:
+    """Temporal-analysis events recorded before the cutoff (`recorded_at` is a Unix timestamp, a float)."""
+    where = (TemporalAnalysisEvent.recorded_at < cutoff,)
+    due = await _count(db, select(TemporalAnalysisEvent.event_id).where(*where))
+    if not dry_run and due:
+        await db.execute(delete(TemporalAnalysisEvent).where(*where))
+    return due
 
 
 def _dry(key: str, dry_run: bool) -> bool:
