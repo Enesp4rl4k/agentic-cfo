@@ -24,6 +24,10 @@ What counts as evidence, per type (checksum where the type has one, AND shape, A
   ACCT   "Hesap No" + digits (no checksum exists)
   PLATE  a label (plaka, araç) + a Turkish plate shape (no checksum exists)
   KNOWN  a tax number the books hold for this organisation, as a whole unprotected digit token
+  A LABEL may be written with a dot ("Vergi No.:", "V.K.N.", "Tel."), joined to another ("VKN/TCKN:"), be a JSON / dict key
+  in any case (`vergi_numarasi`, `taxNumber`) or be the tax office before the number ("VD: Kadıköy 7291045386"); and a
+  TABLE / CSV HEADER ROW whose cell is entirely an identity label names its column (`_column_spans`): a later row's cell is
+  taken when it passes that identity's checksum / shape. "Vergi", "KDV", "Tutar" headers head amounts and are never labels.
 
 NOT masked by pattern, by design (fidelity outranks coverage; see docs/kvkk/yapay-zeka-veri-akisi.md):
 a compact mobile number with no label and no +90 ("05321234567"), an unlabelled VKN, an unlabelled 16-digit
@@ -166,7 +170,7 @@ _BARE_LABELS = (
     (IBAN, _bare_label(_IBAN_WORDS)), (PAN, _bare_label(_CARD_WORDS)), (TCKN, _bare_label(_TCKN_WORDS)),
     (VKN, _bare_label(_VKN_WORDS)), (PHONE, _bare_label(_PHONE_WORDS)),
 )
-_JOINER = re.compile(r"(?:\s*[/\,&+]\s*|\s+[\-–]\s+|\s+(?:ve|veya|ya\s+da|or|and)\s+)$", re.IGNORECASE)
+_JOINER = re.compile(r"(?:\s*[/\,&+]\s*|\s*[\-–]\s*|\s+(?:ve|veya|ya\s+da|or|and)\s+)$", re.IGNORECASE)
 _LABEL_WINDOW = 80
 
 

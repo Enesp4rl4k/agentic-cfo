@@ -46,7 +46,7 @@ the cooling-off; it then becomes a tombstone under a stable pseudonym and the co
    Stripe ids, nothing in the product cancels the subscription at Stripe, and an erased company would keep being charged.
    So: (a) in the Stripe dashboard (Customers > the company > Subscriptions) cancel the subscription **immediately**, not at
    the period end (a subscription set to end at the period end still counts as active here until Stripe reports it deleted);
-   (b) the owner can also do it in the product (Faturalama > Aboneliği iptal et, immediately); (c) check that the company's
+   (b) the owner can also do it in the product (Faturalama > Aboneliği yönet opens the Stripe customer portal, cancel there immediately); (c) check that the company's
    subscription status is `cancelled` in the product (the Stripe webhook sets it; `GET /billing/subscription`); (d) start the
    erasure again. A `blocked` request is final: file a new one. **Override** (platform operator only, when the cancellation is
    done in Stripe but the webhook never arrived, or the record is a leftover with no live Stripe subscription):

@@ -277,7 +277,9 @@ def test_60000_mixed_lines_keep_every_figure_and_restore_byte_for_byte() -> None
     nd.add("CP", "Karvesta Yapı Malzemeleri A.Ş.")
     nd.add("CP", "Güneş Ticaret A.Ş.")
     nd.add("PER", "Selin Aksoy", person=True)
-    labelled = identity_cases()
+    # one-line shapes only: a header-row table is several lines and its value must be a cell of its own (the whole product,
+    # tables included, runs in `test_every_labelled_identifier_in_the_matrix_is_masked`)
+    labelled = [c for c in identity_cases() if "\n" not in c[0]]
     bad: list[str] = []
     escaped: list[str] = []
     for _ in range(MIXED_LINES):
@@ -331,6 +333,46 @@ def test_10000_random_integers_behind_a_bare_vergi_are_never_masked_and_behind_v
             leaked_after_label += value in Pseudonymizer().mask(f"| Vergi No | {value} |")
     assert valid > 800, "the sample must contain the checksum-passing integers the rule is about (about one in ten)"
     assert leaked_after_label == 0
+
+
+def test_amount_columns_and_non_identities_behind_an_identity_header_never_change() -> None:
+    """The header-row column rule must not touch an amount: `Vergi`, `KDV`, `Tutar`, `Vergi Tutarı` ... head amounts, and in
+    an identity column only a value with that identity's checksum / shape is taken."""
+    from tests.llm_egress_identity_cases import (
+        AMOUNT_HEADERS,
+        COLUMN_HEADERS,
+        COLUMN_SHAPES,
+        VKN,
+        amount_column_cases,
+    )
+
+    values = (VKN, "1800000000", "1234567890", "18000000000", "5321234567", "1.800.000,00", "41176993.01", "05.03.2024")
+    cases = amount_column_cases(values)
+    assert len(cases) == len(AMOUNT_HEADERS) * len(values) * len(COLUMN_SHAPES) and d.vkn_ok(VKN)
+    changed = [t for t in cases if Pseudonymizer().mask(t) != t]
+    assert changed == [], f"{len(changed)} amounts changed in an amount column: {changed[:5]}"
+    # an identity header with a value that is NOT that identity (no checksum, wrong length, an amount) stays as written
+    for headers, _ in COLUMN_HEADERS.values():
+        for header in headers[:3]:
+            for value in ("1234567891", "123", "1.500,00", "05.03.2024", "41176993.01", "12345678"):
+                for shape in COLUMN_SHAPES:
+                    text = shape.format(h=header, v=value)
+                    assert Pseudonymizer().mask(text) == text, text
+
+
+def test_5000_random_integers_in_amount_columns_are_never_masked_and_in_identity_columns_when_valid() -> None:
+    rng = random.Random(SEED + 5)
+    valid = taken = 0
+    for _ in range(5_000):
+        value = str(rng.randint(10**9, 10**10 - 1))
+        for header in ("Vergi", "KDV", "Tutar", "Vergi Tutarı"):
+            for text in (f"Firma,{header},Net\nACME,{value},9", f"| Firma | {header} |\n|---|---|\n| ACME | {value} |"):
+                assert Pseudonymizer().mask(text) == text, text
+        if d.vkn_ok(value):
+            valid += 1
+            taken += value not in Pseudonymizer().mask(f"Firma;Vergi No;Tutar\nACME;{value};1500")
+    assert valid > 350
+    assert taken == valid
 
 
 def test_nothing_that_master_masked_leaves_on_this_branch() -> None:

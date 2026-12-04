@@ -85,3 +85,19 @@ async def test_the_record_endpoints_write_the_event(client) -> None:
     async with client._maker() as db:
         rows = (await db.execute(select(TemporalAnalysisEvent).where(TemporalAnalysisEvent.org_id == org))).scalars().all()
     assert [x.narrative for x in rows] == [NARRATIVE]
+
+
+@pytest.mark.parametrize("path", ["/api/v1/temporal/history/cfo", "/api/v1/temporal/health-timeline"])
+async def test_the_history_endpoints_cap_limit_and_refuse_beyond_it(client, path: str) -> None:
+    """`limit` was unbounded: one request could ask for every narrative the company ever stored."""
+    from app.api.intelligence import MAX_HISTORY_LIMIT
+
+    headers, _, _ = await kullanici(client, f"temporal-limit-{abs(hash(path))}@example.com")
+    assert MAX_HISTORY_LIMIT == 100
+    for ok in (1, 12, MAX_HISTORY_LIMIT):
+        r = await client.get(path, params={"limit": ok}, headers=headers)
+        assert r.status_code == 200, (ok, r.text)
+    for bad in (MAX_HISTORY_LIMIT + 1, 100_000, 0, -1):
+        r = await client.get(path, params={"limit": bad}, headers=headers)
+        assert r.status_code == 422, (bad, r.status_code)
+    assert (await client.get(path, headers=headers)).status_code == 200  # the default stays
