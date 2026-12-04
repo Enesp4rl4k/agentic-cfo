@@ -99,12 +99,12 @@ def protected_spans(text: str) -> list[tuple[int, int, bool]]:
     for rx in (_DECIMAL, _ACCOUNT_CODE, _TIME):
         spans += [(m.start(), m.end(), True) for m in rx.finditer(text)]
     for m in _GROUPED.finditer(text):
-        before, after = text[max(0, m.start() - 80):m.start()], text[m.end():m.end() + 12]
+        before, after = _own_line_before(text, m.start(), lined_up=True), text[m.end():m.end() + 12]
         strong = bool(re.search(r"[.,]\d{1,4}$", m.group(0)) and m.group("sep") not in m.group(0)[-5:]) or _cued(before, after)
         spans.append((m.start(), m.end(), strong))
     spans += [(m.start(), m.end(), True) for m in _COMPACT_DATE.finditer(text) if _real_compact_date(m.group(0))]
     for m in _INTEGER.finditer(text):
-        before, after = text[max(0, m.start() - 80):m.start()], text[m.end():m.end() + 12]
+        before, after = _own_line_before(text, m.start(), lined_up=True), text[m.end():m.end() + 12]
         if _cued(before, after) or (m.group(0)[0] in "-−" and _negative_amount_column(before)):
             spans.append((m.start(), m.end(), True))
     for m in _DOCUMENT_VALUE.finditer(text):
@@ -134,6 +134,22 @@ IDENTITY_KEY_WORDS = frozenset({
     "card", "kart", "iban", "tckn", "tc", "kimlik", "vkn", "phone", "tel", "gsm", "telefon", "cep", "mobile",
     "plate", "plaka", "mail", "email", "eposta", "id", "no", "nr", "number", "numara", "numarasi", "identity",
 })
+# Amount words that win over an identity word in the SAME key: `telefon_faturasi`, `kart_limiti`, `iban_bakiye`, `vergi_tutari`
+# are amounts. Not here: vat / kdv / credit / debit / count, which also sit in identity keys (`vat_number`, `credit_card_number`).
+STRONG_AMOUNT_KEY_WORDS = (AMOUNT_KEY_WORDS - {"vat", "kdv", "credit", "debit", "count"}) | frozenset({
+    "fatura", "faturasi", "faturalar", "invoice", "bill", "limit", "limiti", "harcama", "taksit", "aidat", "abonelik", "masraf",
+    "tutar", "tutari",
+})
+_AMOUNT_STEMS = ("ucret", "odeme", "borc", "bakiye", "tutar", "toplam", "fatura", "limit", "harcama", "masraf", "taksit", "aidat",
+                 "abone", "invoice", "amount", "price", "fiyat", "balance", "total", "payment", "tahsilat", "alacak", "gelir", "gider",
+                 "ciro", "maas", "bedel", "salary", "revenue", "profit", "expense")
+
+
+def has_strong_amount_word(words: object) -> bool:
+    """A key word that names an amount, in any suffixed form (`faturasi`, `ucreti`, `limiti`, `bakiyesi`)."""
+    return any(w in STRONG_AMOUNT_KEY_WORDS or w.startswith(_AMOUNT_STEMS) for w in words)  # type: ignore[attr-defined]
+
+
 _KEY_FOLD = str.maketrans("ıİIğĞşŞöÖüÜçÇâÂîÎûÛ", "iiiggssoouuccaaiiuu")
 
 
@@ -148,6 +164,8 @@ def amount_key_before(before: str) -> bool:
     if m is None:
         return False
     words = _key_words(m.group("key"))
+    if has_strong_amount_word(words):
+        return True
     return bool(words) and not (set(words) & IDENTITY_KEY_WORDS) and bool(set(words) & AMOUNT_KEY_WORDS)
 
 
@@ -169,10 +187,38 @@ def identity_label_before(before: str) -> bool:
         detectors,  # detectors imports this module: resolved at call time
     )
 
-    if detectors.types_at(before, len(before)):  # the labels are matched as "right before a value at this position"
+    # the labels are matched as "right before a value at this position"; the tax-office form is evidence for a VKN but never
+    # outranks an amount cue (a currency after the number, an amount word before it)
+    if detectors.types_at(before, len(before), office=False):
         return True
     key = _KEY_BEFORE.search(before)
-    return bool(key and set(_key_words(key.group("key"))) & IDENTITY_KEY_WORDS)
+    if key is None:
+        return False
+    words = set(_key_words(key.group("key")))
+    return bool(words & IDENTITY_KEY_WORDS) and not has_strong_amount_word(words)
+
+
+def _own_line_before(text: str, pos: int, *, lined_up: bool = False) -> str:
+    """The up to 80 characters before `pos`; but when the line above (past blank and separator rows) is a table HEADER ROW, only the
+    own line: "VKN;Tutar" / "7291045386;1500" must not read the header's last word as the label of a cell of the row below it.
+
+    `lined_up=True` (the amount cues): only when the row also LINES UP with the header (same cells), so that a row that slid out of
+    its table keeps the cue it had on master (an 11-digit amount at the start of a short row is still an amount)."""
+    before = text[max(0, pos - 80):pos]
+    if "\n" in before:
+        from app.platform.llm_egress import detectors
+
+        lines = text[max(0, pos - 600):pos].split("\n")[1 if pos > 600 else 0:]  # a window: whole lines only
+        i = len(lines) - 2
+        while i > 0 and not lines[i].strip(" |;,\t-:"):  # blank lines, separator rows, stray delimiters
+            i -= 1
+        if i >= 0 and detectors.is_header_row(lines[i]):
+            if lined_up:
+                end = text.find("\n", pos)
+                if not detectors.row_lines_up(lines[i], lines[-1] + text[pos:end if end != -1 else len(text)]):
+                    return before
+            return before.rsplit("\n", 1)[-1]
+    return before
 
 
 def _cued(before: str, after: str) -> bool:

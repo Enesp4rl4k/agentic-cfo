@@ -67,7 +67,9 @@ NOT_MASKED_BY_DESIGN = {
     "dotted label": ("Vergi No.: 7291045386", True),
     "dotted abbreviation": ("V.K.N. 7291045386", True),
     "slash-joined labels": ("VKN/TCKN: 7291045386", True),
-    "tax office before the number": ("VD: Kadıköy 7291045386", True),
+    "tax office before the number": ("Vergi Dairesi: Kadıköy / 7291045386", True),
+    "tax office, no separator before the number": ("VD: Kadıköy 7291045386", False),
+    "VD without a separator": ("VD 7291045386", False),
     "snake_case JSON key": ('{"vergi_numarasi": "7291045386"}', True),
     "identity header column": ("Firma,Vergi No,Tutar\nACME,7291045386,1500", True),
     "markdown identity column": ("| Firma | VKN | Tutar |\n|---|---|---|\n| ACME | 7291045386 | 1.500,00 |", True),
@@ -189,3 +191,9 @@ def test_a_bare_vergi_is_documented_as_no_identity_label_and_behaves_so() -> Non
         assert Pseudonymizer().mask(text) == text, text
     for text in ("| Vergi No | 7291045386 |", "Vergi Numarası: 7291045386", "Vergi Kimlik; 7291045386;", "VKN: 7291045386"):
         assert "7291045386" not in Pseudonymizer().mask(text), text
+
+
+def test_the_documented_master_regression_count_is_the_data_sets_size() -> None:
+    from tests.llm_egress_master_unmasked import MASTER_UNMASKED
+
+    assert f"master'ın hiç dokunmadığı {len(MASTER_UNMASKED):,}".replace(",", ".") + " metin" in _doc()

@@ -84,7 +84,7 @@ def identity_cases() -> list[tuple[str, str]]:
 TEL = "05321234567"
 IBAN_DIGITS = "0006100519786457841326"  # the 22-digit BBAN the label IBAN makes an identifier
 DOTTED_LABELS: dict[str, tuple[str, ...]] = {
-    "VKN": ("Vergi No.", "V.K.N.", "V.K.N", "V. K. N.", "VD", "V.D.", "Vergi Numarası.", "Vergi Kimlik No."),
+    "VKN": ("Vergi No.", "V.K.N.", "V.K.N", "V. K. N.", "Vergi Numarası.", "Vergi Kimlik No."),
     "TCKN": ("T.C. No.", "T.C.K.N.", "TC No.", "T.C. Kimlik No.", "Kimlik No.", "TC Kimlik No."),
     "TEL": ("Tel.", "Tel. No.", "Telefon No.", "Cep Tel.", "GSM No."),
     "IBAN": ("IBAN No.", "IBAN."),
@@ -97,10 +97,10 @@ JOINED_LABELS = ("VKN/TCKN", "TCKN/VKN", "VKN / TCKN", "TCKN / VKN", "Vergi No/T
                  "Vergi No / T.C. Kimlik No", "TC Kimlik No/Vergi Kimlik No")
 JOINED_VALUES = (VKN, TCKN)
 PHONE_JOINED = ("Tel/GSM", "Tel / Faks", "Cep/Tel", "Telefon - GSM")
-OFFICE_SHAPES = ("VD: Kadıköy {v}", "V.D.: Kadıköy {v}", "V.D. Kadıköy {v}", "Vergi Dairesi: Kadıköy / {v}",
-                 "Vergi Dairesi / No: Kadıköy / {v}", "Vergi Dairesi/No: Kadıköy/{v}", "V.D. Büyük Mükellefler {v}",
-                 "Vergi Dairesi / VKN: Kadıköy / {v}", "VD Kadıköy - {v}", "Vergi Dairesi: Kadıköy Vergi No: {v}",
-                 "Ödeme kaydı; VD: Kadıköy {v} ile eşleşti.")
+OFFICE_SHAPES = ("Vergi Dairesi: Kadıköy / {v}", "Vergi Dairesi / No: Kadıköy / {v}", "Vergi Dairesi/No: Kadıköy/{v}",
+                 "V.D.: Büyük Mükellefler - {v}", "VD: Kadıköy / {v}", "V.D.: Kadıköy : {v}", "Vergi Dairesi / VKN: Kadıköy / {v}",
+                 "Vergi Dairesi: Kadıköy Vergi No: {v}", "Ödeme kaydı; Vergi Dairesi: Kadıköy / {v} ile eşleşti.", "VD: {v}", "V.D.: {v}",
+                 "VD = {v}")
 # header cell -> value, per type; the value stands in the same column of a later row
 COLUMN_HEADERS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "VKN": (("Vergi No", "VKN", "Vergi Kimlik No", "Vergi Numarası", "Alıcı VKN", "VKN/TCKN", "V.K.N."), (VKN,)),
