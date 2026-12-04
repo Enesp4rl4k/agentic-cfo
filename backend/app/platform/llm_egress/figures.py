@@ -169,9 +169,7 @@ def identity_label_before(before: str) -> bool:
         detectors,  # detectors imports this module: resolved at call time
     )
 
-    at = len(before)  # the labels are matched as "right before a value at this position"
-    if any(detectors._labelled(rx, before, at) for _, rx in detectors._DIGIT_LABELS) or \
-            detectors._labelled(detectors._IBAN_LABEL, before, at):
+    if detectors.types_at(before, len(before)):  # the labels are matched as "right before a value at this position"
         return True
     key = _KEY_BEFORE.search(before)
     return bool(key and set(_key_words(key.group("key"))) & IDENTITY_KEY_WORDS)

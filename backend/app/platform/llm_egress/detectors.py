@@ -103,9 +103,9 @@ def vkn_ok(d: str) -> bool:
 
 # ── labels: the word right before a value (prose, a table header, or a JSON / dict key) ─────────────────
 
-# Between a label and its value: quotes, "no" / "numarası", and up to three separators of `: = # - –` ("Kimlik No:-",
-# "Vergi No: –"), so a dash before the value never hides it.
-_GAP = r"""(?:['"’]?\s*(?:[:=#\-–]|no\b|nr\b|numaras[ıi]\b|numara\b)?\s*['"’]?\s*(?:[:=#\-–]\s*){0,3}['"’]?\s*)"""
+# Between a label and its value: quotes, "no" / "numarası" (a dot after them is allowed: "Vergi No.:", "T.C. No. "), and up
+# to three separators of `: = # - –` ("Kimlik No:-", "Vergi No: –"), so a dash before the value never hides it.
+_GAP = r"""(?:['"’]?\s*(?:[:=#\-–]|(?:no|nr|numaras[ıi]|numara)\b\.?)?\s*['"’]?\s*(?:[:=#\-–]\s*){0,3}['"’]?\s*)"""
 
 
 # ...and, for the identity labels, ONE table / CSV cell boundary (`|` or `;`, then an optional sign): "Kimlik | -10000000146 |",
@@ -115,31 +115,122 @@ _CELL_GAP = r"(?:[|;]\s*(?:[:=#\-–]\s*){0,3})?"
 
 
 def _label(words: str, cells: bool = True) -> re.Pattern[str]:
-    return re.compile(r"(?<![\w])(?:" + words + r")" + _GAP + (_CELL_GAP if cells else "") + r"$", re.IGNORECASE)
+    return re.compile(r"(?<![\w])(?:" + words + r")\.?" + _GAP + (_CELL_GAP if cells else "") + r"$", re.IGNORECASE)
 
 
-_IBAN_LABEL = _label(r"iban")
-_CARD_LABEL = _label(r"kart|kredi\s*kart[ıi]|card|card_?(?:no|number)|kart_?no|pan|visa|mastercard|troy")
-_TCKN_LABEL = _label(r"tckn|tc|t\.\s?c\.?|tc\s*kimlik|t\.\s?c\.\s*kimlik|kimlik|tc_?kimlik(?:_?no)?|"
-                     r"vatanda[sş]l[ıi]k|identity|national_?id")
+def _bare_label(words: str) -> re.Pattern[str]:
+    """The label with nothing after it but its own "No": the FIRST label of a slash-joined pair ("VKN/TCKN:")."""
+    return re.compile(r"(?<![\w])(?:" + words + r")(?:\s*(?:no|nr|numaras[ıi]|numara)\b\.?)?\s*$", re.IGNORECASE)
+
+
+_IBAN_WORDS = r"iban"
+_CARD_WORDS = r"kart|kredi\s*kart[ıi]|card|card_?(?:no|number)|kart_?no|pan|visa|mastercard|troy"
+_TCKN_WORDS = (r"tckn|t\.\s?c\.\s?k\.\s?n\.?|tc|t\.\s?c\.?|tc\s*kimlik|t\.\s?c\.\s*kimlik|kimlik|tc_?kimlik(?:_?no)?|"
+               r"vatanda[sş]l[ıi]k|identity|national_?id")
 # "Vergi" ALONE is not an identity label: it heads a tax-AMOUNT column as often as a tax-number one ("| Vergi | 1800000000 |"),
 # and about one 10-digit integer in ten passes the VKN checksum, so a bare "Vergi" would take that amount out of the model's
-# sight. It is an identity label only together with "No" / "Numarası" / "Kimlik" (or as the word VKN); the same ambiguity was
-# looked for in every other label below (Tel, GSM, Cep, TC, Kimlik, Kart, IBAN each name an identifier and nothing else).
-_VKN_LABEL = _label(r"vkn|vergi\s*kimlik(?:\s*(?:no|nr|numaras[ıi]|numara))?|vergi\s*(?:no|nr|numaras[ıi]|numara)|"
-                    r"vergi_?(?:kimlik_?)?no|tax_?(?:id|no|number)|v\.\s?d\.?")
-_PHONE_LABEL = _label(r"tel|tel\.|telefon|gsm|cep|cep\s*tel|mobil|mobile|phone|phone_?number|whatsapp|faks|fax")
-_ACCOUNT_LABEL = _label(r"hesap|hes\.|account|account_?(?:no|number)|hesap_?no", cells=False)
-_PLATE_LABEL = _label(r"plaka|plakal[ıi]|ara[cç]|plate|ruhsat", cells=False)
+# sight. It is an identity label only together with "No" / "Numarası" / "Kimlik" (or as the word VKN, V.K.N., VD); the same
+# ambiguity was looked for in every other label below (Tel, GSM, Cep, TC, Kimlik, Kart, IBAN each name an identifier and
+# nothing else).
+_VKN_WORDS = (r"vkn|v\.\s?k\.\s?n\.?|vkno|vergi\s*kimlik(?:\s*(?:no|nr|numaras[ıi]|numara))?|"
+              r"vergi\s*(?:no|nr|numaras[ıi]|numara)|vergi_?(?:kimlik_?)?no|tax_?(?:id|no|number)|v\.\s?d\.?|vd")
+_PHONE_WORDS = r"tel|tel\.|telefon|gsm|cep|cep\s*tel|mobil|mobile|phone|phone_?number|whatsapp|faks|fax"
+_ACCOUNT_WORDS = r"hesap|hes\.|account|account_?(?:no|number)|hesap_?no"
+_PLATE_WORDS = r"plaka|plakal[ıi]|ara[cç]|plate|ruhsat"
 
+_IBAN_LABEL = _label(_IBAN_WORDS)
+_CARD_LABEL = _label(_CARD_WORDS)
+_TCKN_LABEL = _label(_TCKN_WORDS)
+_VKN_LABEL = _label(_VKN_WORDS)
+_PHONE_LABEL = _label(_PHONE_WORDS)
+_ACCOUNT_LABEL = _label(_ACCOUNT_WORDS, cells=False)
+_PLATE_LABEL = _label(_PLATE_WORDS, cells=False)
+
+# "Vergi Dairesi / No: Kadıköy / 7291045386", "VD: Kadıköy 7291045386", "V.D. Büyük Mükellefler 7291045386": the tax
+# OFFICE (one to three words) stands between the label and the number. The office name is not the number's label, the
+# office label is: the number that follows the name is the tax number (and it still needs its checksum).
+_OFFICE_WORD = r"[^\W\d_][\w'’.]*"
+_TAX_OFFICE_LABEL = re.compile(
+    r"(?<![\w])(?:vergi\s*dairesi|vergi\s*d\.|v\.\s?d\.?|vd)"
+    r"(?:\s*[/,\-–]\s*(?:vergi\s*)?(?:no|nr|numaras[ıi]|numara|vkn)\b\.?)?"
+    r"\s*[:=\-–]?\s*" + _OFFICE_WORD + r"(?:\s+" + _OFFICE_WORD + r"){0,2}\s*(?:[/,\-–:]\s*)?$",
+    re.IGNORECASE,
+)
 
 _DIGIT_LABELS = (
     (PAN, _CARD_LABEL), (TCKN, _TCKN_LABEL), (VKN, _VKN_LABEL), (PHONE, _PHONE_LABEL), (ACCOUNT_NO, _ACCOUNT_LABEL),
+    (VKN, _TAX_OFFICE_LABEL),
 )
+# the labels that may stand first in a slash-joined pair, with their types ("VKN/TCKN:", "Vergi No / TC Kimlik No:")
+_BARE_LABELS = (
+    (IBAN, _bare_label(_IBAN_WORDS)), (PAN, _bare_label(_CARD_WORDS)), (TCKN, _bare_label(_TCKN_WORDS)),
+    (VKN, _bare_label(_VKN_WORDS)), (PHONE, _bare_label(_PHONE_WORDS)),
+)
+_JOINER = re.compile(r"(?:\s*[/\,&+]\s*|\s+[\-–]\s+|\s+(?:ve|veya|ya\s+da|or|and)\s+)$", re.IGNORECASE)
+_LABEL_WINDOW = 80
+
+
+def _chain(head: str) -> set[str]:
+    """Types of the labels joined to a label that starts right after `head` ("VKN/" + "TCKN: ...")."""
+    types: set[str] = set()
+    for _ in range(3):
+        joiner = _JOINER.search(head)
+        if joiner is None:
+            return types
+        head = head[:joiner.start()]
+        hits = [(t, m.start()) for t, rx in _BARE_LABELS if (m := rx.search(head))]
+        if not hits:
+            return types
+        types |= {t for t, _ in hits}
+        head = head[:min(start for _, start in hits)]
+    return types
+
+
+# A JSON / dict / key=value KEY right before the value names the type like a label does, whatever its case or
+# separator: vergi_numarasi, vergiNumarasi, VergiNo, taxNumber, buyer_tax_id, tc_kimlik, bank_iban, contactPhone.
+_NUMBER_WORDS = frozenset({"no", "nr", "num", "number", "numara", "numarasi", "id", "kimlik", "identification", "numero"})
+
+
+def _key_types(before: str) -> set[str]:
+    from app.platform.llm_egress.figures import _KEY_BEFORE, _key_words
+
+    m = _KEY_BEFORE.search(before)
+    if m is None:
+        return set()
+    words = set(_key_words(m.group("key")))
+    joined = "".join(_key_words(m.group("key")))
+    types: set[str] = set()
+    if "iban" in joined:
+        types.add(IBAN)
+    if "vkn" in joined or "vkno" in words or (words & {"vergi", "tax", "vat"} and words & _NUMBER_WORDS) or any(
+            c in joined for c in ("vergino", "verginumarasi", "vergikimlik", "taxid", "taxno", "taxnumber", "vatnumber")):
+        types.add(VKN)
+    if words & {"tckn", "tc", "tcno", "tckimlik", "kimlik", "vatandaslik", "identity", "nationalid"} or "tckn" in joined \
+            or ("national" in words and "id" in words):
+        types.add(TCKN)
+    if words & {"phone", "tel", "gsm", "telefon", "cep", "mobile", "mobil", "whatsapp", "fax", "faks", "msisdn"}:
+        types.add(PHONE)
+    if words & {"card", "kart", "pan"} or any(c in joined for c in ("cardnumber", "cardno", "kartno", "creditcard")):
+        types.add(PAN)
+    return types
+
+
+def types_at(text: str, start: int) -> set[str]:
+    """The identifier types whose label (prose, table header, key, tax office) stands right before `start`."""
+    before = text[max(0, start - _LABEL_WINDOW):start]
+    types: set[str] = set()
+    for t, rx in _DIGIT_LABELS:
+        if (m := rx.search(before)) is not None:
+            types.add(t)
+            types |= _chain(before[:m.start()])
+    if (m := _IBAN_LABEL.search(before)) is not None:
+        types.add(IBAN)
+        types |= _chain(before[:m.start()])
+    return types | _key_types(before)
 
 
 def _labelled(rx: re.Pattern[str], text: str, start: int) -> bool:
-    return bool(rx.search(text[max(0, start - 40):start]))
+    return bool(rx.search(text[max(0, start - _LABEL_WINDOW):start]))
 
 
 # ── candidate shapes ─────────────────────────────────────────────────────────
@@ -186,7 +277,7 @@ def _iban_spans(text: str, protected: list) -> list[Span]:
             glued = True
     for m in _DIGITS_CAND.finditer(text):  # digits only: the label IBAN is the evidence
         digits = _compact(m.group(0))
-        if not _labelled(_IBAN_LABEL, text, m.start()) or overlaps(protected, m.start(), m.end(), labelled=True):
+        if IBAN not in types_at(text, m.start()) or overlaps(protected, m.start(), m.end(), labelled=True):
             continue
         if len(digits) == 24 and iban_ok("TR" + digits):
             out.append(Span(m.start(), m.end(), IBAN, "TR" + digits))
@@ -203,7 +294,7 @@ def _digit_spans(text: str, protected: list) -> list[Span]:
     out: list[Span] = []
     for m in _DIGITS_CAND.finditer(text):
         at = m.start()
-        types = [t for t, rx in _DIGIT_LABELS if _labelled(rx, text, at)]
+        types = sorted(types_at(text, at))
         if not types:
             continue
         groups = [(g.start() + at, g.end() + at) for g in re.finditer(r"\d+", m.group(0))]
@@ -306,6 +397,137 @@ def _bare_tckn_spans(text: str, protected: list) -> list[Span]:
     ]
 
 
+# ── header-row columns: a table / CSV whose header cell is an identity label ─────────────────────────────
+
+# A header cell counts only when the WHOLE cell is an identity label (a few leading words allowed: "Alıcı IBAN", "Müşteri
+# VKN"), in the folded spelling. "Vergi", "KDV", "Tutar", "Vergi Tutarı" are not here: they head amounts, and an amount column
+# is never touched. A value in such a column is taken only when it passes that identity's checksum / shape.
+_FOLD = str.maketrans("ıİIğĞşŞöÖüÜçÇâÂîÎûÛ", "iiiggssoouuccaaiiuu")
+_NO = r"(?:\s*(?:no|nr|numarasi|numara))?"
+_COLUMN_WORDS = (
+    (TCKN, r"(?:t\.?c\.?(?:\s?k\.?n\.?)?|kimlik|vatandaslik|t\.?c\.?\s*kimlik|national\s*id|identity)" + _NO),
+    (VKN, r"(?:vkn|v\.k\.n\.?|vkno|vergi\s*kimlik|vergi|tax|vat)" + _NO + r"(?:\s*(?:id|number))?"),
+    (IBAN, r"(?:iban|hesap\s*iban)" + _NO),
+    (PHONE, r"(?:tel|telefon|gsm|cep|cep\s*tel|cep\s*telefonu|mobil|mobile|phone|whatsapp|faks|fax)" + _NO + r"(?:\s*number)?"),
+    (PAN, r"(?:kart|kredi\s*karti|card|pan)" + _NO + r"(?:\s*number)?"),
+)
+_COLUMN_LABELS = tuple(
+    (t, re.compile(r"(?:[a-z]+\s+){0,3}" + w + r"\.?")) for t, w in _COLUMN_WORDS
+)
+# "vergi" / "tax" / "vat" alone head amount columns: they are in the pattern above only to be followed by a number word.
+_BARE_AMBIGUOUS = re.compile(r"(?:[a-z]+\s+){0,3}(?:vergi|tax|vat)\.?")
+
+
+def _header_types(cell: str) -> set[str]:
+    """The identity types a header cell names: "VKN" -> {VKN}, "VKN/TCKN" -> both, "Vergi" / "Tutar" -> none."""
+    folded = re.sub(r"[_*`\s]+", " ", cell.translate(_FOLD).lower().replace('"', " ")).strip(" :")
+    types: set[str] = set()
+    for part in re.split(r"\s*[/&+]\s*|\s+(?:ve|veya|or)\s+", folded):
+        part = part.strip()
+        if not part or _BARE_AMBIGUOUS.fullmatch(part):
+            return set()
+        hit = {t for t, rx in _COLUMN_LABELS if rx.fullmatch(part)}
+        if not hit:
+            return set()
+        types |= hit
+    return types
+
+
+def _split_cells(line: str, delimiter: str) -> list[tuple[int, int]]:
+    """(start, end) of each cell of `line`; a double-quoted cell may hold the delimiter. Outer pipes are no cells."""
+    cells: list[tuple[int, int]] = []
+    start, quoted = 0, False
+    for i, ch in enumerate(line):
+        if ch == '"':
+            quoted = not quoted
+        elif ch == delimiter and not quoted:
+            cells.append((start, i))
+            start = i + 1
+    cells.append((start, len(line)))
+    if delimiter == "|":
+        if line.strip().startswith("|") and cells and not line[cells[0][0]:cells[0][1]].strip():
+            cells = cells[1:]
+        if line.strip().endswith("|") and cells and not line[cells[-1][0]:cells[-1][1]].strip():
+            cells = cells[:-1]
+    return cells
+
+
+def _cell_value(line: str, cell: tuple[int, int]) -> tuple[int, int]:
+    """The cell without its padding, its quotes and one leading sign."""
+    a, b = cell
+    while a < b and (line[a].isspace() or line[a] in "\"'*`"):
+        a += 1
+    while b > a and (line[b - 1].isspace() or line[b - 1] in "\"'*`"):
+        b -= 1
+    if a < b and line[a] in "+-−":
+        a += 1
+    return a, b
+
+
+_COLUMN_DELIMITERS = ("|", "\t", ";", ",")
+_VALUE_SHAPE = re.compile(r"\d(?:[\d \-]*\d)?")
+
+
+def _iban_digits_ok(digits: str) -> bool:
+    return (len(digits) == 24 and iban_ok("TR" + digits)) or (len(digits) == 22 and digits[5] == "0")
+
+
+def _column_spans(text: str, protected: list) -> list[Span]:
+    """Identifiers in the column of an identity header ("Firma,Vergi No,Tutar" / "ACME,7291045386,1500").
+
+    The header row names the column once; every later row of the same table (up to a blank line, a line without the
+    delimiter, or the next header) holds the value in the same cell. Only a cell that is nothing but a value of that
+    type with its checksum / shape counts, and never one that touches protected data."""
+    if not any(c.isdigit() for c in text):
+        return []
+    out: list[Span] = []
+    columns: dict[int, set[str]] = {}
+    delimiter = ""
+    offset = 0
+    for line in text.split("\n"):
+        base, offset = offset, offset + len(line) + 1
+        header = _find_header(line)
+        if header is not None:
+            delimiter, columns = header
+            continue
+        if not columns:
+            continue
+        if not line.strip() or delimiter not in line:  # the table ended
+            columns, delimiter = {}, ""
+            continue
+        cells = _split_cells(line, delimiter)
+        if all(not line[a:b].strip(" -:") for a, b in cells):  # a markdown separator row
+            continue
+        for index, types in columns.items():
+            if index >= len(cells):
+                continue
+            a, b = _cell_value(line, cells[index])
+            raw = line[a:b]
+            if not _VALUE_SHAPE.fullmatch(raw):
+                continue
+            start, end = base + a, base + b
+            if overlaps(protected, start, end, labelled=True):
+                continue
+            span = _classify(raw, sorted(types - {IBAN}), start, end)
+            if span is None and IBAN in types and _iban_digits_ok(_compact(raw)):
+                digits = _compact(raw)
+                span = Span(start, end, IBAN, "TR" + digits if len(digits) == 24 else digits)
+            if span is not None:
+                out.append(span)
+    return out
+
+
+def _find_header(line: str) -> tuple[str, dict[int, set[str]]] | None:
+    for delimiter in _COLUMN_DELIMITERS:
+        if delimiter not in line or len(line) > 400:
+            continue
+        cells = _split_cells(line, delimiter)
+        columns = {i: t for i, (a, b) in enumerate(cells) if b - a <= 60 and (t := _header_types(line[a:b]))}
+        if columns and len(cells) >= 2:
+            return delimiter, columns
+    return None
+
+
 def find_identifiers(text: str, known: dict[str, str] | None = None) -> list[Span]:
     """Every identifier in `text` with positive evidence, overlaps resolved by PRIORITY."""
     if not text:
@@ -315,6 +537,7 @@ def find_identifiers(text: str, known: dict[str, str] | None = None) -> list[Spa
         _iban_spans(text, protected) + _card_spans(text, protected) + _email_spans(text)
         + _phone_spans(text, protected) + _digit_spans(text, protected) + _plate_spans(text, protected)
         + _bare_tckn_spans(text, protected)
+        + _column_spans(text, protected)
         + known_identifier_spans(text, known or {}, protected)
     )
     found.sort(key=lambda s: (PRIORITY.index(s.label), s.start))
