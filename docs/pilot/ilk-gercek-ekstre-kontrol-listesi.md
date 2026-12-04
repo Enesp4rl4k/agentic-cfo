@@ -106,10 +106,10 @@ fixture'a taşınmaz: yalnız hücrenin BİÇİMİ taşınır.
 6. **Bakiye sütunu her satırda mı?** Yalnız gün sonunda yazan bankalar var (sentetik fixture var; gerçek yok).
 7. **Para birimi:** hesap TL mi? Satırın para birimini yalnız AÇIK bir ifade koyar, sırayla: tutar hücresinde sayıya bitişik
    yazan, adlı bir para sütunu (`Para Birimi`, `Para Cinsi`, `Döviz Kodu`, `Currency`, ...), tutar/bakiye sütununun adındaki kod
-   ("Giden (USD)"), başlıktaki SIKI etiketli satır ("Para Birimi: USD": etiket + tek kod, satırda başka kod ya da rakam yok). Tablonun altındaki
-   satır para birimi koymaz; yalnız tamamı "Para Birimi: USD" gibi ise ve kod farklıysa satırlar bekler. Kaynaklar tutmazsa satır bekler. Serbest metin, kur notu, açıklama, ikinci tablo, hareketlerin arasındaki
-   satır ve adı para sütunu olmayan sütun para birimi KOYMAZ (toplam satırındaki ve adsız kod sütunundaki yabancı kod yalnız
-   bekletir). Sayfa açıkça söylemiyorsa onaylı taban para birimi konur ve işaretlenir. Döviz hesabı dosyasında "TL" simgesi
+   ("Giden (USD)"), başlıktaki SIKI etiketli satır ("Para Birimi: USD": etiket + tek kod, satırda başka kod ya da rakam yok). Tablonun altındaki ya
+   da hareketlerin arasındaki satır para birimi koymaz. Kaynaklar tutmazsa satır bekler. Serbest metin, kur notu, açıklama,
+   ikinci tablo ve adı para sütunu olmayan sütun para birimi KOYMAZ; ama sayfada (hareket hücreleri dışında) varsayılandan farklı
+   bir para kodu/simgesi anılıyorsa taban para birimi VARSAYILMAZ, satır bekler (kur kutusu olan lira ekstresi dahil). Sayfa açıkça söylemiyorsa onaylı taban para birimi konur ve işaretlenir. Döviz hesabı dosyasında "TL" simgesi
    başlıkta geçiyorsa yanlış belge para birimi (T15).
 8. **Üst/alt satırlar:** gerçek dosyada firma/IBAN/dönem satırları ve toplam/devir satırlarının biçimi (T19/T20).
 9. **Sayfa yapısı:** XLSX'te her ay ayrı sayfa mı, açıklamada satır sonu var mı, birleştirilmiş hücre var mı?

@@ -10,7 +10,7 @@ from typing import Any
 
 from app.services.ingest.dosya_sinyalleri import metindeki_para, para_degeri_mi, para_jetonsuz
 from app.services.ingest.okuma import ReadLedger
-from app.services.ingest.para_beyani import alt_satir_anmasi, baslik_beyani
+from app.services.ingest.para_beyani import baslik_beyani, disaridaki_anmalar
 from app.services.ingest.table import bos
 
 CELISKILI = "çelişkili"
@@ -29,16 +29,15 @@ def _son_hareket(tablo: Any) -> int:
     return max((k for k, row in enumerate(tablo.satirlar) if _tarihli(row)), default=-1)
 
 
-def _baslik_beyanlari(tablo: Any) -> tuple[set[str], set[str]]:
-    """(statements, mentions) of the header lines (`para_beyani.baslik_beyani`): a line states a currency only when strict."""
-    cift = [baslik_beyani(satir) for satir in tablo.ust_satirlar]
-    return {k for k, _ in cift if k}, {m for _, m in cift if m}
+def _baslik_beyanlari(tablo: Any) -> set[str]:
+    """The currencies the header lines STATE (`para_beyani.baslik_beyani`, strict); a looser mention is only the guard's business."""
+    return {kod for satir in tablo.ust_satirlar if (kod := baslik_beyani(satir))}
 
 
-def _alt_anmalar(tablo: Any) -> set[str]:
-    """Codes of lines BELOW the last movement row that are nothing but `<currency label>: <code>` (a mention, never a statement)."""
-    return {kod for row in tablo.satirlar[_son_hareket(tablo) + 1:]
-            if (kod := alt_satir_anmasi(" ".join(str(c) for c in row if not bos(c))))}
+def _sayfa_anmalari(tablo: Any) -> set[str]:
+    """ASSUMPTION GUARD input: every currency code / symbol mentioned outside the movement rows' own cells (`para_beyani`)."""
+    hareketsiz = [row for k, row in enumerate(tablo.satirlar) if not _tarihli(row) or k in tablo.toplam_satirlari]
+    return disaridaki_anmalar(tablo.basliklar, tablo.ust_satirlar, hareketsiz)
 
 
 def _kolon_adi_para(tablo: Any) -> set[str]:
@@ -73,16 +72,10 @@ def _adsiz_kod_sutunu(tablo: Any) -> set[str]:
     return set()
 
 
-def _toplam_satiri_paralari(tablo: Any) -> set[str]:
-    """Currencies written on a TOTAL line ("Toplam Giriş;3.734,50 USD") after the last movement row: a mention, not a statement."""
-    son = _son_hareket(tablo)
-    return {k for i in tablo.toplam_satirlari if i > son for c in tablo.satirlar[i] if isinstance(c, str) for k in metindeki_para(c)}
-
-
 def sayfa_para_beyani(tablo: Any) -> str | None:
     """What the sheet EXPLICITLY states outside its rows' cells: strict header statements and amount column names; None when it
     states nothing, CELISKILI when those say different currencies. Nothing below the table states anything."""
-    beyan = _baslik_beyanlari(tablo)[0] | _kolon_adi_para(tablo)
+    beyan = _baslik_beyanlari(tablo) | _kolon_adi_para(tablo)
     return None if not beyan else next(iter(beyan)) if len(beyan) == 1 else CELISKILI
 
 
@@ -92,21 +85,19 @@ def _sayfa_para_birimi(tablo: Any, txs: list[dict[str, Any]]) -> None:
     a STRICT labelled statement in the sheet's header (`para_beyani.baslik_beyani`: label + one code, no second code and no number on
     the line).
 
-    Anything else is a mere mention and never sets a currency: free text, a rate note, a description, a total line, a column of
-    codes under another name, a line between movements, and EVERY line below the last movement row. A mention may only hold: a loose
-    header line with a currency label, or a below-table line that is nothing but `<label>: <code>`, makes the rows wait when its
-    code is not the currency they would otherwise get (`anma`). Another sheet (a summary, a hidden one) and the workbook's text are not
-    sources either. If a row's explicit sources disagree, the row is held (`currency_unreadable`). A row with no explicit source
-    is marked `currency_sheet_only`, and `hold.resolve_currency` gives it the organisation's confirmed base currency (marked
-    assumed) or holds it; it also holds it when the sheet's amount cells or a mention that must not be guessed around (a total
-    line, an unnamed column of one foreign code on every row) name a currency other than that base.
+    Anything else is a mere mention and never sets a currency (free text, a rate note, a description, a line below the table, ...).
+    A row with no explicit source is marked `currency_sheet_only` and `hold.resolve_currency` gives it the organisation's confirmed
+    base currency (marked assumed) or holds it. ASSUMPTION GUARD: it is held instead (`currency_unreadable`) when any currency code or
+    symbol other than that base appears anywhere in the sheet outside the movement rows' own cells (`_sayfa_anmalari`), or when the
+    sheet's amount cells / an unnamed column of one foreign code on every row name another currency. The guard never sets a currency
+    and never overrides an explicit source; explicit sources that disagree hold the row. Another sheet (a summary, a hidden one)
+    and the workbook's text are not sources.
     """
-    (beyan, anma), adi = _baslik_beyanlari(tablo), _kolon_adi_para(tablo)
-    anma = anma | _alt_anmalar(tablo)     # mentions: they set nothing, they only hold
+    beyan, adi, anma = _baslik_beyanlari(tablo), _kolon_adi_para(tablo), _sayfa_anmalari(tablo)
     # Currencies written in this sheet's amount cells or mentioned where a guess either way would be wrong.
     jetonlar = {str(tx["currency"]) for tx in txs
                 if tx.get("currency_from_cell") and tx.get("currency") and not tx.get("currency_unreadable")}
-    jetonlar |= _adsiz_kod_sutunu(tablo) | _toplam_satiri_paralari(tablo)
+    jetonlar |= _adsiz_kod_sutunu(tablo)
     for tx in txs:
         if tx.get("currency_unreadable"):
             continue
@@ -116,12 +107,8 @@ def _sayfa_para_birimi(tablo: Any, txs: list[dict[str, Any]]) -> None:
             soz = " / ".join(sorted(kaynaklar))
             tx["currency"], tx["currency_unreadable"] = None, soz[:20]
             tx["raw_text"] = f"{tx.get('raw_text', '')}{chr(10)}[para birimi] satır ve sayfa farklı para birimi söylüyor ({soz}): çelişiyor"
-        elif kaynaklar and not (anma - kaynaklar):
-            tx["currency"] = next(iter(kaynaklar))
         elif kaynaklar:
-            soz = " / ".join(sorted(kaynaklar | anma))
-            tx["currency"], tx["currency_unreadable"] = None, soz[:20]
-            tx["raw_text"] = f"{tx.get('raw_text', '')}{chr(10)}[para birimi] satırın para birimi ile sayfada anılan para birimi farklı ({soz}): belirsiz"
+            tx["currency"] = next(iter(kaynaklar))
         else:
             tx["currency_sheet_only"] = True
             if jetonlar | anma:

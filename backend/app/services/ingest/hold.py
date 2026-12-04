@@ -64,7 +64,7 @@ def resolve_currency(
             # told whether it shares it or the base currency (master guessed the cell's, the base would guess the
             # other), so it waits. Only when every written currency IS the base currency is the base currency safe.
             row["currency"], row["currency_unreadable"] = None, f"satırlar: {'/'.join(tokens)}"[:20]
-            row["raw_text"] = f"{row.get('raw_text', '')}{chr(10)}[para birimi] bu satır yazmıyor, sayfanın başka hücreleri {'/'.join(tokens)} yazıyor: belirsiz"
+            row["raw_text"] = f"{row.get('raw_text', '')}{chr(10)}[para birimi] bu satır yazmıyor, sayfada {'/'.join(tokens)} anılıyor: belirsiz"
             continue
         if stated and not sheet_only:
             row["currency"] = stated

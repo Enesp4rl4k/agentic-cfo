@@ -254,6 +254,15 @@ PARA_BIRIMI_SUTUNLARI = ("currency", "para birimi", "doviz", "doviz cinsi", "pb"
                          "kur cinsi", "para", "currency code", "ccy")
 
 
+def _yaz(r: dict[str, str], k: str, yeni: str) -> None:
+    """Rewrite a cell; what the file wrote stays under `direction.RAW_PREFIX` (the direction question shows the person the file's own text)."""
+    from app.parsers.direction import RAW_PREFIX
+
+    if r.get(k) != yeni:
+        r.setdefault(RAW_PREFIX + k, r.get(k, ""))
+    r[k] = yeni
+
+
 def satirlari_coz(
     satirlar: list[dict[str, str]], atla: frozenset[int] = frozenset(),
 ) -> None:
@@ -285,16 +294,16 @@ def satirlari_coz(
         if i in atla:                      # not a movement: only its amounts are written plainly, with the file's convention
             for k in tutar_k:
                 if not bos(hucre := r.get(k)) and (t := tutar_coz(hucre, ondalik)).kurus is not None:
-                    r[k] = t.metin()
+                    _yaz(r, k, t.metin())
             continue
         for k in tarih_k:
             if hucre := r.get(k):
                 iso, ham = tarih_hucresi(hucre, sira)
                 if ham is not None:
-                    r[k] = ""
+                    _yaz(r, k, "")
                     r[BELIRSIZ_TARIH_SUTUNU] = r.get(BELIRSIZ_TARIH_SUTUNU) or ham
                 elif iso is not None:
-                    r[k] = iso
+                    _yaz(r, k, iso)
         sutun_paralari = [p for k in para_k if (p := para_kodu(r.get(k)))]
         satir_para = sutun_paralari[0] if sutun_paralari else None
         if not sutun_paralari and any(bos(r.get(k)) for k in dolu_para_k):
@@ -306,7 +315,7 @@ def satirlari_coz(
                 continue
             t = tutar_coz(hucre, ondalik)
             if t.kurus is not None:
-                r[k] = t.metin()
+                _yaz(r, k, t.metin())
             if t.belirsiz:
                 r[BELIRSIZ_TUTAR_SUTUNU] = r.get(BELIRSIZ_TUTAR_SUTUNU) or str(hucre).strip()
             if not t.para:

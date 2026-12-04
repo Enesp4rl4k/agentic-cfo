@@ -151,6 +151,7 @@ AMOUNT_COLUMNS = _DEBIT | _CREDIT | _AMOUNT   # any of them makes a table a stat
 # Every column whose cells are money: read by ONE routine (app.services.ingest.dosya_sinyalleri.satirlari_coz), the
 # running balance included.
 AMOUNT_VALUE_COLUMNS = AMOUNT_COLUMNS | _BALANCE
+RAW_PREFIX = "__ham__"   # a date/amount cell that was rewritten keeps what the file wrote under this prefix: the question shows THAT
 
 
 def is_statement_header(headers: list[str]) -> bool:
@@ -297,7 +298,7 @@ def _question(
     columns = [{"name": shown_as.get(h, h), "role": labels.get(h)} for h in headers if h and h.strip()]
     shown = [r for r in ("date", "description", "amount", "debit", "credit", "direction", "balance") if r in roles]
     picked = rows[:3] if extra is None else [rows[i] for i in extra.pop("sample_rows", range(min(3, len(rows))))]
-    samples = [{r: str(row.get(roles[r], "")).strip() for r in shown} for row in picked]
+    samples = [{r: str(row.get(RAW_PREFIX + roles[r], row.get(roles[r], ""))).strip() for r in shown} for row in picked]
     return {"reason": reason, "columns": columns, "samples": samples, "note": note, "mapping": mapping or [], **(extra or {})}
 
 
