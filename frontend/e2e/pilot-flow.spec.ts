@@ -258,6 +258,18 @@ test.describe("Pilot flow", () => {
     await expect(screen(page).getByText("Başlangıç nakdi")).toBeVisible({ timeout: 60_000 });
     await expect(screen(page).getByText(`₺${OPENING_BALANCE_TL.split(",")[0]}`).first()).toBeVisible();
     await expect(screen(page).getByText(asOfLong).first()).toBeVisible();
+
+    // The feedback button is on the page and a note reaches the API with this page's path.
+    const feedbackPost = page.waitForResponse((r) => r.url().endsWith("/pilot/feedback") && r.request().method() === "POST");
+    await page.getByTestId("feedback-open").click();
+    await page.getByRole("dialog").getByRole("textbox").first().fill("Radar anlasilir.");
+    await page.getByRole("dialog").getByRole("button", { name: "Gönder" }).click();
+    const sent = await feedbackPost;
+    expect(sent.status()).toBe(201);
+    expect(sent.request().postDataJSON()).toMatchObject({ page_context: "/nakit-radari", comment: "Radar anlasilir." });
+    await expect(page.getByRole("dialog").getByText("Teşekkürler, notunuz bize ulaştı.")).toBeVisible();
+    await page.keyboard.press("Escape");
+
     const radar = await (await request.get(`${API}/ledger/cash-radar`, { headers: bearer(para.token) })).json();
     expect(radar.data.starting_cash_cents).toBe(11_650_000);
     expect(radar.data.starting_cash_as_of).toBe(iso(bank.asOf));

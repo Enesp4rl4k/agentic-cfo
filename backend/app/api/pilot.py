@@ -202,7 +202,7 @@ async def submit_feedback(
     # user, so every piece of feedback was anonymous and anyone could post it.
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Submit post-analysis feedback. Auth optional — anonymous feedback allowed."""
+    """Submit feedback. Auth required: it is stored with the caller's user and organisation."""
     fb = UserFeedback(
         user_id=current_user.id if current_user else None,
         job_id=body.job_id,

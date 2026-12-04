@@ -15,6 +15,7 @@ import { OrgSwitcher } from "@/components/ui/org-switcher";
 import { ThemeIconToggle } from "@/components/ui/theme-toggle";
 import { CommandPaletteTrigger } from "@/components/ui/command-palette";
 import { DocumentLang } from "@/components/ui/document-lang";
+import { FeedbackWidget } from "@/components/ui/feedback-widget";
 import { NoticeGate } from "@/components/privacy/NoticeGate";
 
 // PERF: Lazy load heavy overlay components
@@ -436,6 +437,7 @@ function DashboardShell({
             <div className="hidden sm:block">
               <SystemStatusWidget variant="inline" />
             </div>
+            <FeedbackWidget jobId={jobId} />
             <ThemeIconToggle />
             <NotificationBell />
             <OrgSwitcher />

@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/hooks/useI18n";
+import { openFeedback, summarizeError } from "@/lib/feedback-bus";
 
 interface ErrorPageProps {
   error: Error & { digest?: string };
@@ -83,6 +85,7 @@ const ERROR_CATEGORY_CONFIG: Record<ErrorCategory, ErrorCategoryConfig> = {
 
 export default function DashboardError({ error, reset }: ErrorPageProps) {
   const pathname = usePathname();
+  const { t } = useI18n();
 
   // Find the most specific matching agent path
   const agentKey = Object.keys(AGENT_META)
@@ -97,10 +100,8 @@ export default function DashboardError({ error, reset }: ErrorPageProps) {
   const CategoryIcon = categoryConfig.icon;
 
   useEffect(() => {
-    // In production: report to Sentry or other error tracking
-    // if (process.env.NODE_ENV === "production") {
-    //   Sentry.captureException(error, { extra: { pathname, agentKey } });
-    // }
+    // No third-party error tracking: a person reports the problem with the feedback button below,
+    // which sends only an error type, digest and page path (see summarizeError).
     if (process.env.NODE_ENV === "development") {
       console.error("[DashboardError boundary]", {
         pathname,
@@ -199,6 +200,20 @@ export default function DashboardError({ error, reset }: ErrorPageProps) {
             Tekrar Dene
           </button>
 
+          <button
+            type="button"
+            onClick={() => openFeedback({ comment: summarizeError(t.feedback.errorSummary, error, pathname) })}
+            data-testid="error-report"
+            className={cn(
+              "inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2",
+              "text-sm font-medium text-foreground",
+              "transition-colors hover:border-primary/30",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            )}
+          >
+            {t.feedback.errorReport}
+          </button>
+
           {/* Upload CTA for pages that need data */}
           {(agentMeta?.uploadRequired || errorCategory === "notfound") && (
             <Link
@@ -228,6 +243,8 @@ export default function DashboardError({ error, reset }: ErrorPageProps) {
             Ana Panel
           </Link>
         </div>
+
+        <p className="mt-3 text-xs text-muted-foreground">{t.feedback.errorReportHint}</p>
 
         {/* Network error helper */}
         {errorCategory === "network" && (
