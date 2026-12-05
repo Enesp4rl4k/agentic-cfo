@@ -742,18 +742,15 @@ async def chat_with_agent(
                     collected_answer.append(chunk)
                 yield f"data: {chunk}\n\n"
 
-            # Persist exchange after streaming completes. A refused call that produced no answer stores no turn: the
-            # skip note is not model output, and later turns must not read it as the assistant's answer.
+            # Persist after streaming: the question always (once); the answer only if the model wrote any, marked
+            # incomplete when the budget cut it. The skip note is shown, never stored as the assistant's answer.
             full_answer = "".join(collected_answer)
             try:
-                if full_answer or not budget_notes:
-                    await conv_svc.append_turn(
-                        user_id=user_id,
-                        session_id=session_id,
-                        user_message=body.question,
-                        assistant_message=full_answer,
-                        metadata={"agent_filter": body.agent_filter},
-                    )
+                await conv_svc.append_turn(
+                    user_id=user_id, session_id=session_id, user_message=body.question,
+                    assistant_message=full_answer or None, incomplete=bool(budget_notes),
+                    metadata={"agent_filter": body.agent_filter},
+                )
             except Exception:
                 pass  # Never fail a response due to memory persistence
 
