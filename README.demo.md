@@ -86,7 +86,7 @@ Key ekledikten sonra `docker-compose -f docker-compose.demo.yml restart backend 
 |--------|-----|
 | Frontend Dashboard | http://localhost:3000 |
 | Backend API | http://localhost:8000 |
-| API Docs (Swagger) | http://localhost:8000/docs |
+| API Docs (Swagger) | not served in the demo stack (DEMO_MODE hides /docs); use a local dev server |
 | Health Check | http://localhost:8000/health |
 
 ---

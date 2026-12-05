@@ -77,10 +77,81 @@ def test_docs_urls_follow_environment(production: bool, demo: bool, hidden: bool
     assert app.openapi()["openapi"]  # in-process schema (contract script) still works
 
 
-def test_the_real_app_serves_docs_in_the_test_environment() -> None:
-    from app.main import app
+def _real_app(monkeypatch: pytest.MonkeyPatch, **overrides):
+    """Import a fresh app.main under the given settings (the startup guards are stubbed: they need production secrets)."""
+    import importlib
+    import sys
 
-    assert app.docs_url == "/docs" and app.openapi_url == "/openapi.json"
+    import app.config as config
+    import app.core.preflight as preflight
+
+    original = sys.modules.get("app.main")
+    patched = config.get_settings().model_copy(update=overrides)
+    monkeypatch.setattr(config, "get_settings", lambda: patched)
+    monkeypatch.setattr(type(patched), "validate_production_security", lambda self: None)
+    monkeypatch.setattr(preflight, "enforce_or_exit", lambda *a, **k: None)
+    sys.modules.pop("app.main", None)
+    try:
+        return importlib.import_module("app.main").app
+    finally:
+        if original is not None:
+            sys.modules["app.main"] = original
+        else:
+            sys.modules.pop("app.main", None)
+
+
+@pytest.mark.parametrize("overrides", [{"use_sqlite": False, "demo_mode": False}, {"use_sqlite": True, "demo_mode": True}])
+def test_the_real_app_hides_docs_in_production_and_demo(monkeypatch: pytest.MonkeyPatch, overrides: dict) -> None:
+    c = TestClient(_real_app(monkeypatch, **overrides))
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert c.get(path).status_code == 404, path
+    assert c.get("/health").status_code == 200
+
+
+def test_the_real_app_serves_docs_in_the_test_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    c = TestClient(_real_app(monkeypatch, use_sqlite=True, demo_mode=False))
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert c.get(path).status_code == 200, path
+
+
+def test_request_id_is_cleared_after_a_request_and_after_a_failed_one() -> None:
+    # Drive the middleware in this very task: TestClient runs the app in another thread and would hide a leak.
+    async def good(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    async def bad(scope, receive, send):
+        raise RuntimeError("boom")
+
+    async def call(inner) -> None:
+        scope = {"type": "http", "method": "GET", "path": "/", "headers": []}
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(_):
+            return None
+
+        try:
+            await RequestIDMiddleware(inner)(scope, receive, send)
+        except RuntimeError:
+            pass
+
+    async def run() -> list[str | None]:
+        seen = [current_request_id()]
+        await call(good)
+        seen.append(current_request_id())
+        await call(bad)
+        seen.append(current_request_id())
+        return seen
+
+    assert asyncio.run(run()) == [None, None, None]
+
+
+def test_request_id_of_tolerates_a_non_dict_state() -> None:
+    from app.middleware.request_id import request_id_of
+
+    assert request_id_of({"state": object()}) is None and request_id_of({}) is None
 
 
 def test_generated_id_is_returned(client) -> None:

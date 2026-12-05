@@ -31,7 +31,8 @@ def current_request_id() -> str | None:
 
 def request_id_of(scope: Scope) -> str | None:
     """The ID the middleware stored on the scope (it outlives the middleware's own contextvar reset)."""
-    return (scope.get("state") or {}).get("request_id")
+    state = scope.get("state")
+    return state.get("request_id") if isinstance(state, dict) else None
 
 
 def bind_request_id(scope: Scope) -> str | None:
