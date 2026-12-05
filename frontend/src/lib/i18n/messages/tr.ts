@@ -1100,6 +1100,15 @@ export const tr: MessageTree = {
   pnl: {
     title: "Gelir Tablosu (P&L)",
     subtitle: "Faaliyet gideri detayıyla kâr/zarar dökümü",
+    coverage: {
+      scopeFile: "Bu tablo, yüklenen dosyanın tamamının tek seferlik hesabıdır; dönem seçilemez.",
+      scopeLedger: "Bu tablo, şirket defterinin aşağıdaki dönem için okunmuş halidir; bu sayfada dönem seçilemez.",
+      covers: "Tarihli kayıtlara göre kapsadığı dönem: {period}",
+      monthsWithData: "{span} ayın {n} tanesinde tarihli kayıt var",
+      noMovement: "{k} ayda hareket yok (ekstre bu ayları kapsıyor).",
+      gaps: "Aralıktaki {missing} ayda rakamlara giren kayıt yok; bu aylar sıfır değil, eksiktir.",
+      unknown: "Bu tablonun hangi dönemi kapsadığı kayıtlarından okunamadı; dönem bilinmiyor.",
+    },
     kpi: {
       revenue: "Gelir (Revenue)",
       totalIncome: "Toplam gelir",
