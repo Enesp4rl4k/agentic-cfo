@@ -1,8 +1,12 @@
 "use client";
 
+import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen } from "lucide-react";
+import { BookOpen, CalendarClock } from "lucide-react";
 import { CanButton } from "@/components/ui/can-button";
+import { Button } from "@/components/ui/button";
+import { LedgerPeriodPicker } from "@/components/command-center/LedgerPeriodPicker";
 import { Card } from "@/components/ui/card";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
@@ -10,6 +14,16 @@ import { BaseCurrencyNotice, OtherCurrencyLines, shownCode } from "@/components/
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { formatCurrency } from "@/lib/utils";
 import { failureMessage } from "@/lib/forbidden";
+import {
+  choiceFromQuery,
+  choiceToQuery,
+  currentMonth,
+  PERIOD_QUERY_KEYS,
+  rangeLabel,
+  resolveChoice,
+  summaryParams,
+  type PeriodChoice,
+} from "@/lib/ledgerPeriod";
 import {
   getLedgerSummary,
   getPossibleDuplicates,
@@ -24,7 +38,7 @@ const SETTLEMENTS_KEY = ["ledger-settlements"];
 
 /** The company's one record of its money, and the rows waiting for a person. */
 export function LedgerCard() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const copy = t.ledger;
   const fmt = useCurrencyFormat();
   const { org } = useOrgSettings();
@@ -34,7 +48,32 @@ export function LedgerCard() {
       ? formatCurrency(value, currency, org?.locale || "tr-TR", t.otherCurrency.unknown)
       : fmt(value);
   const queryClient = useQueryClient();
-  const { data: summary } = useQuery({ queryKey: SUMMARY_KEY, queryFn: getLedgerSummary });
+  // The period lives in the URL (?donem=…, ?bas=…&bit=…) so a reload or a shared link keeps it.
+  const searchParams = useSearchParams();
+  const [choice, setChoice] = useState<PeriodChoice>(() => choiceFromQuery((k) => searchParams?.get(k)));
+  const resolved = resolveChoice(choice);
+  const params = summaryParams(resolved);
+  const isDefault = choice.kind === "preset" && choice.id === "last12";
+  const pick = (next: PeriodChoice) => {
+    setChoice(next);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    PERIOD_QUERY_KEYS.forEach((k) => url.searchParams.delete(k));
+    Object.entries(choiceToQuery(next)).forEach(([k, v]) => url.searchParams.set(k, v));
+    window.history.replaceState(window.history.state, "", url);
+  };
+  const {
+    data: loaded,
+    isLoading: summaryLoading,
+    isError: summaryError,
+    refetch: refetchSummary,
+  } = useQuery({
+    queryKey: [...SUMMARY_KEY, params?.start ?? "default", params?.end ?? "default"],
+    queryFn: () => getLedgerSummary(params),
+    enabled: resolved.state !== "invalid",
+  });
+  // An invalid period has no figures: not the default's, which share the cache but answer another question.
+  const summary = resolved.state === "invalid" ? undefined : loaded;
   const { data: duplicates } = useQuery({ queryKey: DUPLICATES_KEY, queryFn: getPossibleDuplicates });
   const { data: settlements } = useQuery({ queryKey: SETTLEMENTS_KEY, queryFn: getProposedSettlements });
 
@@ -56,7 +95,32 @@ export function LedgerCard() {
 
   const failure = settle.error ?? decide.error;
 
-  if (!summary?.rows && !duplicates?.length) return null;
+  // With nothing in the books (default period, no data, nothing waiting) the card stays out of the way;
+  // once a period was chosen it stays, or the picker would vanish under the person who used it.
+  if (isDefault && !summaryError && !summary?.rows && !duplicates?.length) return null;
+
+  const period = summary?.period;
+  const shown = rangeLabel(period?.start, period?.end, locale);
+  const tag = copy.periodOfFigure.replace("{period}", shown);
+  const periodNote = (
+    <dd className="text-[11px] text-muted-foreground">{tag}</dd>
+  );
+  const future = period && period.future_rows > 0 ? period : null;
+  const now = currentMonth();
+  // future_rows counts every row after the current month, wherever the period ends: all of them are in
+  // when the period reaches the latest, none when it stops at the current month, else some are.
+  const futureText = future
+    ? (future.future_latest && (period?.end ?? "") >= future.future_latest
+        ? copy.futureIn
+        : (period?.end ?? "") <= now
+          ? copy.futureOut
+          : copy.futurePartial
+      )
+        .replace("{n}", String(future.future_rows))
+        .replace("{latest}", rangeLabel(future.future_latest, future.future_latest, locale))
+    : null;
+  const canShowFuture =
+    !!future?.future_latest && !!period?.start && (period.end ?? "") < future.future_latest;
 
   return (
     <Card className="space-y-3 p-4">
@@ -72,31 +136,79 @@ export function LedgerCard() {
           {failureMessage(failure, copy.actionError, t.roleGate.forbidden)}
         </p>
       )}
-      {summary && (
+      <LedgerPeriodPicker choice={choice} onChange={pick} />
+      <div aria-live="polite">
+        {resolved.state === "invalid" && (
+          <div role="status" className="rounded-md border border-border p-3 text-xs">
+            <p className="font-medium">{copy.periodInvalidTitle}</p>
+            <p className="mt-0.5 text-muted-foreground">{copy.periodInvalidBody}</p>
+          </div>
+        )}
+        {resolved.state !== "invalid" && summaryLoading && (
+          <p className="text-xs text-muted-foreground">{copy.periodLoading}</p>
+        )}
+        {summaryError && (
+          <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-red-400">
+            {copy.periodError}
+            <Button type="button" size="sm" variant="outline" onClick={() => refetchSummary()}>
+              {copy.periodRetry}
+            </Button>
+          </p>
+        )}
+        {summary && summary.rows === 0 && (
+          <div role="status" className="rounded-md border border-border p-3 text-xs">
+            {copy.periodEmpty.replace("{period}", shown || copy.periodShown)}
+          </div>
+        )}
+      </div>
+      {futureText && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 p-3 text-xs">
+          <p className="flex items-start gap-2">
+            <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            {futureText}
+          </p>
+          {canShowFuture && period && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                pick({ kind: "custom", start: period.start ?? "", end: period.future_latest ?? "" })
+              }
+            >
+              {copy.futureShow}
+            </Button>
+          )}
+        </div>
+      )}
+      {summary && summary.rows > 0 && (
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <div>
             <dt className="text-xs text-muted-foreground">{copy.period}</dt>
-            <dd className="font-medium tabular-nums">{summary.period.start} – {summary.period.end}</dd>
+            <dd className="font-medium tabular-nums">{shown}</dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">{copy.rows}</dt>
             <dd className="font-medium tabular-nums">{summary.rows}</dd>
+            {periodNote}
           </div>
           {summary.currency && (
             <>
               <div>
                 <dt className="text-xs text-muted-foreground">{copy.revenue}</dt>
                 <dd className="font-medium tabular-nums">{fmtIn(summary.revenue_cents / 100, summary.currency)}</dd>
+                {periodNote}
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">{copy.expense}</dt>
                 <dd className="font-medium tabular-nums">{fmtIn(summary.expense_cents / 100, summary.currency)}</dd>
+                {periodNote}
               </div>
             </>
           )}
         </dl>
       )}
-      {summary && !summary.currency && summary.currency_totals.length > 0 && (
+      {summary && summary.rows > 0 && !summary.currency && summary.currency_totals.length > 0 && (
         /* No single headline: every currency on its own, side by side. */
         <dl className="grid gap-2 text-sm sm:grid-cols-2" data-testid="per-currency-totals">
           {summary.currency_totals.map((c) => (
@@ -106,6 +218,7 @@ export function LedgerCard() {
                 {copy.revenue}: {fmtIn((c.revenue_cents ?? 0) / 100, c.currency)} · {copy.expense}:{" "}
                 {fmtIn((c.expense_cents ?? 0) / 100, c.currency)}
               </dd>
+              {periodNote}
             </div>
           ))}
         </dl>
@@ -113,15 +226,19 @@ export function LedgerCard() {
       {summary && (
         <BaseCurrencyNotice state={summary.base_state} base={summary.currency} confirmPath={summary.confirm_path} />
       )}
-      {summary && summary.currency && (
-        <OtherCurrencyLines items={summary.other_currencies} base={summary.currency} ratios />
+      {summary && summary.rows > 0 && summary.currency && (
+        <div>
+          <OtherCurrencyLines items={summary.other_currencies} base={summary.currency} ratios />
+          {summary.other_currencies.length > 0 && <p className="text-[11px] text-muted-foreground">{tag}</p>}
+        </div>
       )}
       {summary && summary.open_items.receivable_cents + summary.open_items.payable_cents > 0 && (
         <p className="text-xs">
           {copy.openItems
             .replace("{receivable}", fmt(summary.open_items.receivable_cents / 100))
             .replace("{payable}", fmt(summary.open_items.payable_cents / 100))
-            .replace("{noDue}", String(summary.open_items.no_due_date))}
+            .replace("{noDue}", String(summary.open_items.no_due_date))}{" "}
+          <span className="text-muted-foreground">{copy.openItemsNote}</span>
         </p>
       )}
       {summary?.last_upload && (

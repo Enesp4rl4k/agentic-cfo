@@ -45,6 +45,28 @@ export type MessageTree = {
     keep: string;
     exclude: string;
     actionError: string;
+    periodGroup: string;
+    periodShown: string;
+    presetThisMonth: string;
+    presetLastMonth: string;
+    presetThisQuarter: string;
+    presetThisYear: string;
+    presetLast12: string;
+    presetCustom: string;
+    customStart: string;
+    customEnd: string;
+    periodLoading: string;
+    periodError: string;
+    periodRetry: string;
+    periodInvalidTitle: string;
+    periodInvalidBody: string;
+    periodEmpty: string;
+    periodOfFigure: string;
+    openItemsNote: string;
+    futureOut: string;
+    futureIn: string;
+    futurePartial: string;
+    futureShow: string;
   };
   cashRadar: {
     title: string;
@@ -3563,6 +3585,28 @@ export const en: MessageTree = {
     keep: "Separate payment",
     exclude: "Same payment",
     actionError: "The action could not be completed.",
+    periodGroup: "Period selection",
+    periodShown: "Period shown",
+    presetThisMonth: "This month",
+    presetLastMonth: "Last month",
+    presetThisQuarter: "This quarter",
+    presetThisYear: "This year",
+    presetLast12: "Last 12 months",
+    presetCustom: "Custom range",
+    customStart: "Start month",
+    customEnd: "End month",
+    periodLoading: "Loading period totals…",
+    periodError: "The period totals could not be loaded.",
+    periodRetry: "Try again",
+    periodInvalidTitle: "The period is not valid",
+    periodInvalidBody: "Choose a start and an end month; the start cannot be after the end. No totals are shown until a valid period is chosen.",
+    periodEmpty: "No records in {period}. No totals are shown for this period; that does not mean zero.",
+    periodOfFigure: "{period}",
+    openItemsNote: "Open items are the current position, independent of the selected period.",
+    futureOut: "{n} future-dated records are not included in these totals (latest {latest}). They are dated after the current month; they may be a typo or a post-dated invoice.",
+    futureIn: "{n} future-dated records are included in these totals (latest {latest}). They are dated after the current month; they may be a typo or a post-dated invoice.",
+    futurePartial: "{n} future-dated records exist (latest {latest}); the selected period may cover only some of them.",
+    futureShow: "Show with them included",
   },
   cashRadar: {
     title: "Cash radar",

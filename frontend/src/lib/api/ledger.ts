@@ -55,8 +55,11 @@ interface Envelope<T> {
   error: string | null;
 }
 
-export async function getLedgerSummary(): Promise<LedgerSummary> {
-  const res = await apiClient.get<Envelope<LedgerSummary>>("/ledger/summary");
+/** `period`: whole months "YYYY-MM", both included; none asks for the last 12 months of data. */
+export async function getLedgerSummary(period?: { start: string; end: string }): Promise<LedgerSummary> {
+  const res = period
+    ? await apiClient.get<Envelope<LedgerSummary>>("/ledger/summary", { params: { start: period.start, end: period.end } })
+    : await apiClient.get<Envelope<LedgerSummary>>("/ledger/summary");
   return res.data.data;
 }
 
