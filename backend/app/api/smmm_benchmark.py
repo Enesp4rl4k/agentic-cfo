@@ -464,7 +464,7 @@ async def benchmark_from_org(
     except HTTPException:
         raise
     except Exception:
-        logger.exception("Şirket verisiyle sektör karşılaştırması başarısız org=%s", req.org_id)
+        logger.exception("Şirket verisiyle sektör karşılaştırması başarısız org=%s", current_user.org_id)
         raise HTTPException(
             status_code=500,
             detail="Sektör karşılaştırması hazırlanamadı. Lütfen biraz sonra yeniden deneyin.",
