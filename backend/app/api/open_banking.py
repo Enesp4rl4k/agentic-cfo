@@ -50,6 +50,20 @@ from app.models.user import User
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
+# The OAuth error codes of RFC 6749 section 4.1.2.1. The callback parameter comes from the browser, so only a
+# match against this fixed list is logged, never the value itself.
+_OAUTH_ERRORS = frozenset({
+    "access_denied", "invalid_request", "unauthorized_client", "unsupported_response_type",
+    "invalid_scope", "server_error", "temporarily_unavailable",
+})
+
+
+def _oauth_error_kind(error: str) -> str:
+    for known in sorted(_OAUTH_ERRORS):
+        if known == error:
+            return known  # the constant, not the request's string
+    return "other"
+
 _SUPPORTED_BANKS = {
     "akbank":  {"name": "Akbank",       "color": "#e30613"},
     "garanti": {"name": "Garanti BBVA", "color": "#009966"},
@@ -180,7 +194,7 @@ async def oauth_callback(
     Exchanges the code for tokens and saves the bank connection.
     """
     if error:
-        logger.warning("Banka yetkilendirmeyi reddetti: %r", error[:100])
+        logger.warning("Banka yetkilendirmeyi reddetti: tür=%s", _oauth_error_kind(error))
         raise HTTPException(
             status_code=400,
             detail="Banka yetkilendirmeyi tamamlamadı. Bağlantıyı yeniden başlatın.",
@@ -289,7 +303,7 @@ async def sync_transactions(
     period = f"{start_date} – {end_date}"
     if result.failed:
         # An outage, a refusal or a malformed response is a failed sync, never "no transactions".
-        logger.warning("Banka işlem senkronizasyonu başarısız: %s", result.failed)
+        logger.warning("Banka işlem senkronizasyonu başarısız (bankanın yanıtı okunamadı ya da reddedildi)")
         # `failed` names the bank's answer ("banka 401 yanıtı verdi"): a refused token is not fixed by retrying.
         if re.search(r"\b(401|403)\b", str(result.failed)):
             raise HTTPException(

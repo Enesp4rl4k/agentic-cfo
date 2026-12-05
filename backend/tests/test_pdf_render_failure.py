@@ -75,7 +75,8 @@ async def test_the_route_turns_it_into_a_503_that_says_why():
     with pytest.raises(HTTPException) as exc:
         await _render(patlayan())
     assert exc.value.status_code == 503
-    assert "font yok" in exc.value.detail
+    assert "PDF şu anda oluşturulamıyor" in exc.value.detail
+    assert "font yok" not in exc.value.detail
 
 
 async def test_a_good_render_passes_through():
