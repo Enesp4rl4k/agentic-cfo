@@ -99,9 +99,9 @@ if [[ -n "$ORIGIN" ]]; then
   [[ -z "$allowed" ]] && pass "CORS refuses a foreign origin" || fail "CORS allows a foreign origin ('$allowed')"
 fi
 
-# 7. API docs are public unless the proxy hides them.
+# 7. API docs: a production-mode API answers 404 (warning only: smoke-test.sh may also be pointed at a dev API).
 code="$(get "$API/docs")"
-[[ "$code" == 200 ]] && warn "$API/docs is public (route list, no data); hide it at the proxy if you prefer"
+[[ "$code" == 200 ]] && warn "$API/docs is public: a production-mode API hides it (USE_SQLITE=false), so this looks like a dev-mode API"
 
 # 8. Frontend
 if [[ -n "$APP" ]]; then

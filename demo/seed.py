@@ -167,7 +167,7 @@ def print_summary(dashboard: dict, job_id: str) -> None:
             console.print(f"  {icon} {a.get('message', '')[:100]}")
 
     console.print(f"\n[bold]→ Open dashboard:[/bold] [link=http://localhost:3000/?job={job_id}]http://localhost:3000/?job={job_id}[/link]")
-    console.print(f"[bold]→ API docs:[/bold] [link=http://localhost:8000/docs]http://localhost:8000/docs[/link]")
+    console.print("[bold]→ API docs:[/bold] not served by the demo stack (DEMO_MODE hides /docs)")
 
 
 def main() -> None:
