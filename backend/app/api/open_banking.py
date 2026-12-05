@@ -78,7 +78,7 @@ def _get_bank_settings(bank_id: str) -> tuple[str, str, bool]:
     else:
         raise HTTPException(
             status_code=400,
-            detail=f"Desteklenmeyen banka: '{bank_id}'. Desteklenen: {list(_SUPPORTED_BANKS)}",
+            detail=f"Desteklenmeyen banka: '{bank_id}'. Desteklenen: {', '.join(sorted(_SUPPORTED_BANKS))}",
         )
 
     sandbox = getattr(settings, "open_banking_sandbox", True)
@@ -179,9 +179,10 @@ async def oauth_callback(
     Exchanges the code for tokens and saves the bank connection.
     """
     if error:
+        logger.warning("Banka yetkilendirmeyi reddetti: %s", error[:100])
         raise HTTPException(
             status_code=400,
-            detail=f"Banka yetkilendirme hatası: {error}",
+            detail="Banka yetkilendirmeyi tamamlamadı. Bağlantıyı yeniden başlatın.",
         )
 
     # Validate state
@@ -203,10 +204,11 @@ async def oauth_callback(
             code=code,
             redirect_uri=_get_redirect_uri(),
         )
-    except Exception as exc:
+    except Exception:
+        logger.exception("Banka yetkilendirme kodu değişimi başarısız")
         raise HTTPException(
             status_code=502,
-            detail=f"Token alışverişi başarısız: {exc}",
+            detail="Banka bağlantısı için yetkilendirme tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
         )
 
     connection_id = str(uuid.uuid4())
@@ -276,16 +278,18 @@ async def sync_transactions(
             end_date=end_date,
         )
     except Exception as exc:
+        logger.exception("Banka işlem senkronizasyonu başarısız")
         raise HTTPException(
             status_code=502,
-            detail=f"İşlem senkronizasyonu başarısız: {type(exc).__name__}",
+            detail="İşlem senkronizasyonu tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
         ) from exc
 
     outcome = result.outcome()
     period = f"{start_date} – {end_date}"
     if result.failed:
         # An outage, a refusal or a malformed response is a failed sync, never "no transactions".
-        raise HTTPException(status_code=502, detail=f"İşlem senkronizasyonu başarısız: {result.failed}")
+        logger.warning("Banka işlem senkronizasyonu başarısız: %s", result.failed)
+        raise HTTPException(status_code=502, detail="İşlem senkronizasyonu tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
     summary = {
         "bank_id": body.bank_id, "transaction_count": len(result.rows), "period": period,

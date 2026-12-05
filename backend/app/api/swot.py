@@ -137,9 +137,12 @@ async def swot_from_data(
             company_name=req.company_name,
             use_llm=req.use_llm,
         )
-    except Exception as exc:
-        logger.exception("SWOT analiz hatasi: %s", exc)
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("SWOT analizi başarısız")
+        raise HTTPException(
+            status_code=500,
+            detail="SWOT analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
     return _format_response(result)
 
@@ -174,9 +177,12 @@ async def swot_from_job(
             company_name=req.company_name,
             use_llm=req.use_llm,
         )
-    except Exception as exc:
-        logger.exception("SWOT job analiz hatasi: %s", exc)
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("SWOT analizi (analiz kaydından) başarısız")
+        raise HTTPException(
+            status_code=500,
+            detail="SWOT analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
     return _format_response(result, job_id=req.job_id)
 
@@ -213,9 +219,12 @@ async def swot_from_org(
             coo_data=ctx.get("coo_data"),
             use_llm=req.use_llm,
         )
-    except Exception as exc:
-        logger.exception("SWOT org analiz hatasi: %s", exc)
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("SWOT analizi (şirket verisinden) başarısız")
+        raise HTTPException(
+            status_code=500,
+            detail="SWOT analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
     return _format_response(result, org_id=req.org_id)
 

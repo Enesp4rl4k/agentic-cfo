@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 def _org_id(user: User) -> str:
     if not user.org_id:
-        raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
     return str(user.org_id)
 
 
@@ -163,7 +163,7 @@ async def resume_agent_run(
 
     job = await db.get(AnalysisJob, row.job_id) if row.job_id else None
     if job is None or not job.file_path:
-        raise HTTPException(status_code=400, detail="Kaynak job/dosya bulunamadı.")
+        raise HTTPException(status_code=400, detail="Kaynak analiz ya da dosya bulunamadı.")
 
     from app.platform.authority_matrix import load_active_rules
     from app.services.accounting.journal_store import persist_tr_vertical_result

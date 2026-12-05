@@ -96,9 +96,12 @@ async def get_analysis_history(
             "count":   len(history),
             "events":  [e.to_dict() for e in history],
         }
-    except Exception as exc:
-        logger.exception("Temporal history hatasi: %s", exc)
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("Temporal geçmiş okunamadı")
+        raise HTTPException(
+            status_code=500,
+            detail="Geçmiş analiz kayıtları okunamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 @router.post("/temporal/record",
@@ -130,8 +133,12 @@ async def record_analysis(
             data_source = req.data_source,
         )
         return {"data": {"event_id": event.event_id, "recorded_at": event.recorded_at}, "error": None}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("Temporal analiz kaydı eklenemedi")
+        raise HTTPException(
+            status_code=500,
+            detail="Analiz kaydı eklenemedi. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 @router.post("/temporal/delta")
@@ -159,8 +166,12 @@ async def compute_delta(
         if delta is None:
             return {"data": None, "error": "Karsilastirilacak gecmis veri bulunamadi"}
         return {"data": delta.to_dict(), "error": None}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("Temporal karşılaştırma hesaplanamadı")
+        raise HTTPException(
+            status_code=500,
+            detail="Karşılaştırma hazırlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 @router.post("/temporal/trends")
@@ -204,8 +215,12 @@ async def detect_trends(
             },
             "error": None,
         }
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("Temporal eğilim tespiti başarısız")
+        raise HTTPException(
+            status_code=500,
+            detail="Eğilim analizi hazırlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 @router.get("/temporal/health-timeline")
@@ -225,8 +240,12 @@ async def health_timeline(
     try:
         timeline = await engine.get_health_timeline(org_id=org_id, limit=limit)
         return {"data": {"org_id": org_id, "timeline": timeline}, "error": None}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("Sağlık zaman çizelgesi okunamadı")
+        raise HTTPException(
+            status_code=500,
+            detail="Sağlık geçmişi okunamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 # ── Negotiation Request Schemas ───────────────────────────────────────────────
@@ -274,9 +293,12 @@ async def negotiation_cash_crisis(
     try:
         result = await session.run_cash_crisis_protocol(runway_months=req.runway_months)
         return {"data": result, "error": None}
-    except Exception as exc:
-        logger.exception("Cash crisis protokol hatasi: %s", exc)
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("Nakit krizi protokolü başarısız")
+        raise HTTPException(
+            status_code=500,
+            detail="Nakit krizi protokolü çalıştırılamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 @router.post("/negotiation/budget-revision")
@@ -298,8 +320,12 @@ async def negotiation_budget_revision(
     try:
         result = await session.run_budget_revision_protocol(cut_pct=req.cut_target_pct)
         return {"data": result, "error": None}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("Bütçe revizyon protokolü başarısız")
+        raise HTTPException(
+            status_code=500,
+            detail="Bütçe revizyon protokolü çalıştırılamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 @router.post("/negotiation/ask")
@@ -332,8 +358,12 @@ async def negotiation_ask(
             return {"data": {"response": response.payload, "from_agent": response.from_agent}, "error": None}
         else:
             return {"data": None, "error": f"Agent '{req.to_agent}' yanit vermedi (timeout {req.timeout}s)"}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("Ajan müzakere mesajı başarısız")
+        raise HTTPException(
+            status_code=500,
+            detail="Ajanla görüşme tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 @router.get("/negotiation/agents")

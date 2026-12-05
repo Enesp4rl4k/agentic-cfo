@@ -248,9 +248,12 @@ async def simulate_cascade(
     except CascadeInputsMissing as exc:
         # No stand-in figure: the request is refused with the inputs the company's data lacks.
         raise HTTPException(status_code=422, detail={"message": str(exc), "missing": exc.missing}) from exc
-    except Exception as exc:
-        logger.exception("Cascade simülasyon hatası: %s", exc)
-        raise HTTPException(status_code=500, detail=f"Simülasyon hatası: {exc}")
+    except Exception:
+        logger.exception("Cascade simülasyonu başarısız")
+        raise HTTPException(
+            status_code=500,
+            detail="Simülasyon tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
     # The balance's basis (known / assumed, date, months, assumption) travels with the answer.
     return {**result.to_dict(), "baseline_basis": basis_info}

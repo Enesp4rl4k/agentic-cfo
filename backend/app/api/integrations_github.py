@@ -115,7 +115,7 @@ async def _delete_github_config(org_id: str, db: AsyncSession) -> None:
 
 def _require_org(user: User) -> str:
     if not user.org_id:
-        raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
     return str(user.org_id)
 
 
@@ -152,10 +152,11 @@ async def connect_github(
 
     try:
         github_user = await connector.validate_token()
-    except Exception as exc:
+    except Exception:
+        logger.exception("GitHub anahtarı doğrulanamadı")
         raise HTTPException(
             status_code=400,
-            detail=f"GitHub token geçersiz veya yetki yetersiz: {exc}",
+            detail="GitHub anahtarı geçersiz ya da yetkisi yetersiz.",
         )
 
     # Persist config to DB (replaces in-memory store)
@@ -250,10 +251,11 @@ async def sync_github(
             repo=config["repo"],
             days=body.days,
         )
-    except Exception as exc:
+    except Exception:
+        logger.exception("GitHub verisi alınamadı")
         raise HTTPException(
             status_code=502,
-            detail=f"GitHub veri çekme başarısız: {exc}",
+            detail="GitHub verisi alınamadı. Lütfen biraz sonra yeniden deneyin.",
         )
 
     if github_data.error:

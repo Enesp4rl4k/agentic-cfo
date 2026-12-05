@@ -123,7 +123,7 @@ async def download_executive_report(
     if not report or not report.data:
         raise HTTPException(
             status_code=404,
-            detail=f"Job '{job_id}' için analiz verisi bulunamadı. Önce analiz çalıştırın.",
+            detail="Bu analiz için veri bulunamadı. Önce analizi çalıştırın.",
         )
 
     try:
@@ -223,11 +223,18 @@ async def download_unified_pdf(
             company_name=ctx.company_name,
             reporting_period=ctx.reporting_period,
         )
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
-    except Exception as exc:
+    except RuntimeError:
+        logger.exception("Birleşik PDF üretilemedi (çalışma ortamı)")
+        raise HTTPException(
+            status_code=500,
+            detail="PDF oluşturulamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
+    except Exception:
         logger.exception("Unified PDF generation failed for org=%s", org_id)
-        raise HTTPException(status_code=500, detail=f"PDF üretimi başarısız: {exc}")
+        raise HTTPException(
+            status_code=500,
+            detail="PDF üretimi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
     company = (ctx.company_name or "sirket").lower().replace(" ", "-")[:25]
     date_str = business_today().strftime("%Y%m%d")

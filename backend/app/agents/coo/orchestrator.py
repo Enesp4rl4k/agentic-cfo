@@ -343,7 +343,7 @@ async def run_coo_pipeline(
     """
     if not any([process_csv, resource_csv, sla_csv]):
         raise ValueError(
-            "At least one of process_csv, resource_csv, or sla_csv is required."
+            "En az bir veri dosyası gerekli: süreç, kaynak ya da SLA CSV'si."
         )
 
     base: COOState = {

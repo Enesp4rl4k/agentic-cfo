@@ -108,13 +108,15 @@ class EFaturaClient:
             logger.info("GİB e-Fatura: giriş başarılı (VKN=%s, sandbox=%s)", self.vkn, self.sandbox)
             return self._token
         except httpx.HTTPStatusError as exc:
-            raise GIBError(f"GİB giriş hatası: {exc.response.status_code} — {exc.response.text}") from exc
+            logger.warning("GİB giriş reddedildi: HTTP %s", exc.response.status_code)
+            raise GIBError("GİB'e giriş yapılamadı; kullanıcı bilgilerinizi kontrol edin.") from exc
         except Exception as exc:
-            raise GIBError(f"GİB bağlantı hatası: {exc}") from exc
+            logger.warning("GİB bağlantısı kurulamadı: %s", type(exc).__name__)
+            raise GIBError("GİB'e bağlanılamadı. Lütfen biraz sonra yeniden deneyin.") from exc
 
     def _headers(self) -> dict[str, str]:
         if not self._token:
-            raise GIBError("Önce authenticate() çağrılmalı.")
+            raise GIBError("GİB oturumu açılmamış; önce giriş yapılmalı.")
         return {
             "Authorization": f"Bearer {self._token}",
             "Content-Type":  "application/json",
@@ -191,7 +193,7 @@ class EFaturaClient:
         elif isinstance(raw, dict) and isinstance(raw.get("documents", raw.get("data")), list):
             items = raw.get("documents", raw.get("data"))
         else:
-            raise GIBError("Fatura listesi beklenmeyen biçimde (documents/data listesi yok).")
+            raise GIBError("GİB fatura listesini beklenmeyen biçimde gönderdi.")
         invoices: list[dict[str, Any]] = []
         unreadable = 0
 

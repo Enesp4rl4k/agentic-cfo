@@ -38,7 +38,7 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-_JOB_NOT_FOUND = "Job bulunamadı."
+_JOB_NOT_FOUND = "Analiz bulunamadı."
 
 
 def _jsonable(value: Any) -> Any:
@@ -116,7 +116,7 @@ class AgentJobRequest(BaseModel):
 
 def _require_org(user: User) -> str:
     if not user.org_id:
-        raise HTTPException(400, "Organizasyona üye değilsiniz.")
+        raise HTTPException(400, "Hesabınız bir şirkete bağlı değil.")
     return user.org_id
 
 
@@ -451,7 +451,7 @@ async def _held_job_of_org(db: AsyncSession, job_id: str, user: User) -> AgentJo
     "/agent-jobs/{job_id}/approve",
     responses={
         403: {"description": "Only the organisation's owner decides."},
-        404: {"description": "Job not found."},
+        404: {"description": "Analiz bulunamadı."},
         409: {"description": "Not waiting for review, or already decided."},
     },
 )
@@ -471,7 +471,7 @@ async def approve_agent_job(
     "/agent-jobs/{job_id}/reject",
     responses={
         403: {"description": "Only the organisation's owner decides."},
-        404: {"description": "Job not found."},
+        404: {"description": "Analiz bulunamadı."},
         409: {"description": "Not waiting for review, or already decided."},
     },
 )
@@ -490,7 +490,7 @@ async def reject_agent_job(
     return {"data": {"job_id": job_id, "approved": False}, "error": None}
 
 
-@router.get("/agent-jobs/{job_id}", responses={404: {"description": "Job not found."}})
+@router.get("/agent-jobs/{job_id}", responses={404: {"description": "Analiz bulunamadı."}})
 async def get_agent_job(
     job_id: str,
     current_user: User = Depends(get_current_user),
@@ -541,7 +541,7 @@ async def list_agent_jobs(
     dependencies=[Depends(require_writer)],
     status_code=204,
     responses={
-        404: {"description": "Job not found."},
+        404: {"description": "Analiz bulunamadı."},
         409: {"description": "A running job cannot be deleted."},
     },
 )
@@ -558,7 +558,7 @@ async def delete_agent_job(
         raise HTTPException(404, _JOB_NOT_FOUND)
 
     if job.status == AgentJobStatus.RUNNING:
-        raise HTTPException(409, "Çalışan job silinemez. Tamamlanmasını bekleyin.")
+        raise HTTPException(409, "Çalışan bir analiz silinemez. Tamamlanmasını bekleyin.")
 
     await db.delete(job)
     await db.commit()

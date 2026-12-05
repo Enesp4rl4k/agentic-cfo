@@ -63,9 +63,9 @@ async def _load_connection(
         )
     ).scalar_one_or_none()
     if row is None:
-        raise ConnectorError(f"{connector_name}: no connection for this org")
+        raise ConnectorError(f"{connector_name}: bu şirket için bağlantı yok")
     if row.status == "disconnected":
-        raise ConnectorError(f"{connector_name}: connection is disconnected")
+        raise ConnectorError(f"{connector_name}: bağlantı kesilmiş")
     return row
 
 

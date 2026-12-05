@@ -95,7 +95,7 @@ async def risk_cascade_from_job(
     job = await load_owned_job(db, req.job_id, current_user)
     data = await _cfo_report(job.id, db)
     if not data:
-        raise HTTPException(status_code=404, detail=f"Job {req.job_id} için CFO raporu yok")
+        raise HTTPException(status_code=404, detail="Bu analiz için mali analiz raporu yok.")
     risk_result = (await _org_context(str(job.org_id), db))[1] if job.org_id else None
     return await run_risk_cascade_analysis(
         pnl=data.get("pnl"), cashflow=data.get("cashflow"), forecast=data.get("forecast"),

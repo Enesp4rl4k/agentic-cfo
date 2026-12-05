@@ -56,7 +56,7 @@ async def scope(db: AsyncSession, keys: list[str]) -> dict[str, Any]:
     """The breach scope for the named registry tables and stores."""
     unknown = [k for k in keys if k not in TABLES and k not in {s.key for s in STORES}]
     if unknown:
-        raise ValueError(f"not in the registry: {unknown}")
+        raise ValueError("Kayıt defterinde olmayan anahtar: " + ", ".join(unknown))
     out: dict[str, Any] = {}
     for key in keys:
         info = _describe_table(key) if key in TABLES else _describe_store(key)

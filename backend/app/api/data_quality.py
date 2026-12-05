@@ -97,9 +97,12 @@ async def validate_csv(
 
     try:
         result = CSVValidator.validate(file_bytes, filename=file.filename)
-    except Exception as e:
-        logger.error("CSV validation error: %s", e)
-        raise HTTPException(status_code=422, detail=f"Dosya doğrulanamadı: {e}")
+    except Exception:
+        logger.exception("CSV doğrulaması başarısız")
+        raise HTTPException(
+            status_code=422,
+            detail="Dosya doğrulanamadı. Dosyanın geçerli bir CSV olduğunu kontrol edin.",
+        )
 
     return {
         "data": result.to_dict(),
@@ -289,7 +292,7 @@ async def accept_column_mapping(
     Called after the user reviews and adjusts the auto-detected mapping in the UI (DQ-2).
     """
     if not user.org_id:
-        raise HTTPException(status_code=400, detail="Bu işlem için bir organizasyon gerekli.")
+        raise HTTPException(status_code=400, detail="Bu işlem için bir şirket gerekli.")
     if body.client_id:
         try:
             body.client_id = await assert_owns_client(
@@ -315,8 +318,12 @@ async def accept_column_mapping(
             csv_bytes = base64.b64decode(body.csv_content)
         except Exception:
             csv_bytes = body.csv_content.encode(body.encoding, errors="replace")
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"CSV içeriği okunamadı: {e}")
+    except Exception:
+        logger.exception("CSV içeriği okunamadı")
+        raise HTTPException(
+            status_code=400,
+            detail="CSV içeriği okunamadı. Karakter kodlamasını kontrol edin.",
+        )
 
     ext = get_extension(body.filename)
     if ext != "csv":
@@ -354,10 +361,13 @@ async def accept_column_mapping(
     except FileValidationError as exc:
         await db.rollback()
         raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
+    except Exception:
         await db.rollback()
-        logger.error("accept_column_mapping failed: %s", exc)
-        raise HTTPException(status_code=500, detail=str(exc))
+        logger.exception("Sütun eşlemesi kabulü başarısız")
+        raise HTTPException(
+            status_code=500,
+            detail="Sütun eşlemesi kaydedilemedi. Lütfen biraz sonra yeniden deneyin.",
+        )
 
     return {
         "data": {

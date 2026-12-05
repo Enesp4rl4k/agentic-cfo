@@ -111,7 +111,11 @@ async def _render(coro: Any) -> bytes:
     try:
         return cast(bytes, await coro)
     except PDFRenderError as exc:
-        raise HTTPException(status_code=503, detail=f"Rapor PDF'i oluşturulamadı. {exc}") from exc
+        logger.exception("Rapor PDF'i oluşturulamadı")
+        raise HTTPException(
+            status_code=503,
+            detail="Rapor PDF'i oluşturulamadı. Lütfen biraz sonra yeniden deneyin.",
+        ) from exc
 
 
 # ── POST /reports/pdf/cfo-summary ────────────────────────────────────────────
@@ -146,7 +150,7 @@ async def generate_cfo_summary_pdf(
     if not dashboard:
         raise HTTPException(
             status_code=404,
-            detail=f"job_id={body.job_id} için rapor verisi bulunamadı.",
+            detail="Bu analiz için rapor verisi bulunamadı.",
         )
 
     company_name = await _get_company_name(user, db)
@@ -194,7 +198,7 @@ async def generate_executive_brief_pdf(
     if not dashboard:
         raise HTTPException(
             status_code=404,
-            detail=f"job_id={body.job_id} için rapor verisi bulunamadı.",
+            detail="Bu analiz için rapor verisi bulunamadı.",
         )
 
     company_name = await _get_company_name(user, db)

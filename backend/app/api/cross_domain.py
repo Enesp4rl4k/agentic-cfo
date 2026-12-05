@@ -80,7 +80,7 @@ async def cross_domain_from_job(
     job = await load_owned_job(db, req.job_id, current_user)
     data = await _cfo_report(job.id, db)
     if not data:
-        raise HTTPException(status_code=404, detail=f"Job {req.job_id} için CFO raporu yok")
+        raise HTTPException(status_code=404, detail="Bu analiz için mali analiz raporu yok.")
     domains: dict[str, Any] = {}
     if job.org_id:
         domains = (await load_org_inputs(str(job.org_id), db))["domain_results"]

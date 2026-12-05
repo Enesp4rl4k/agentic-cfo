@@ -207,7 +207,7 @@ async def test_runner_records_fetch_failure(db, stub_connector):
 async def test_runner_errors_without_connection(db, stub_connector):
     result = await run_connector_sync(connector_name="stub", org_id="org-nope", db=db)
     assert result.ok is False
-    assert "no connection" in (result.error or "")
+    assert "bağlantı yok" in (result.error or "")
 
 
 # ── GitHub signals are real CTO data ────────────────────────────────────────

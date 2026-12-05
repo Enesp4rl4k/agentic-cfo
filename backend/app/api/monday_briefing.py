@@ -40,7 +40,7 @@ router = APIRouter()
 
 def _org(user: User) -> str:
     if not user.org_id:
-        raise HTTPException(400, "Kullanıcının organizasyonu yok.")
+        raise HTTPException(400, "Hesabınız bir şirkete bağlı değil.")
     return str(user.org_id)
 
 
@@ -153,7 +153,7 @@ class BriefingReleaseRequest(BaseModel):
 @router.get(
     "/briefing/monday/deliveries",
     summary="Pazartesi bülteni e-posta durumu",
-    responses={400: {"description": "Kullanıcının organizasyonu yok."}},
+    responses={400: {"description": "Hesabınız bir şirkete bağlı değil."}},
 )
 async def get_briefing_deliveries(
     briefing_id: str,
@@ -169,7 +169,7 @@ async def get_briefing_deliveries(
     "/briefing/monday/release",
     summary="Müşavir bülten e-postasını serbest bırakır",
     responses={
-        400: {"description": "Kullanıcının organizasyonu yok."},
+        400: {"description": "Hesabınız bir şirkete bağlı değil."},
         403: {"description": "Bu şirketin mali müşaviri değilsiniz."},
         409: {"description": "Bülten için artık veri yok; e-posta gönderilmedi."},
     },

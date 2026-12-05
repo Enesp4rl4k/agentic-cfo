@@ -66,11 +66,11 @@ async def chat(
     """
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
     if job.status != JobStatus.COMPLETED:
         raise HTTPException(
             status_code=409,
-            detail=f"Job must be completed to use chat. Status: {job.status}",
+            detail="Sohbet için analizin tamamlanmış olması gerekir.",
         )
 
     # Load dashboard JSON
@@ -84,7 +84,7 @@ async def chat(
     if not report or not report.data:
         raise HTTPException(
             status_code=404,
-            detail="Dashboard data not found. Ensure analysis is complete.",
+            detail="Gösterge paneli verisi bulunamadı. Analizin tamamlandığından emin olun.",
         )
 
     # Load recent transactions
@@ -189,8 +189,7 @@ async def chat_ceo(
         raise HTTPException(
             status_code=400,
             detail=(
-                "Provide at least one of: ceo_result, cto_result, or job_id. "
-                "Run /ceo/analyze or /cto/analyze first, then pass the result here."
+                "Sohbet için bir analiz seçin ya da önce CEO veya CTO analizini çalıştırıp sonucunu gönderin."
             ),
         )
 
@@ -311,7 +310,7 @@ async def natural_language_query(
     if not report or not report.data:
         raise HTTPException(
             status_code=404,
-            detail=f"Job '{body.job_id}' için analiz verisi bulunamadı.",
+            detail="Bu analiz için veri bulunamadı.",
         )
 
     dashboard = report.data

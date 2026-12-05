@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 def _require_org(user: User) -> str:
     if not user.org_id:
-        raise HTTPException(status_code=400, detail="Brifing bir organizasyon için üretilir.")
+        raise HTTPException(status_code=400, detail="Brifing bir şirket için üretilir.")
     return str(user.org_id)
 
 
@@ -95,11 +95,11 @@ async def trigger_morning_brief(current_user: User = Depends(get_current_user)) 
         # This organisation's brief only. Unauthenticated, this used to run the
         # LLM over every organisation's jobs for whoever called it.
         await _generate_morning_brief(org_id)
-    except Exception as exc:
+    except Exception:
         logger.exception("On-demand morning brief generation failed")
         raise HTTPException(
             status_code=500,
-            detail=f"Brief oluşturma hatası: {exc}",
+            detail="Sabah özeti oluşturulamadı. Lütfen biraz sonra yeniden deneyin.",
         )
 
     # Return the freshly generated brief

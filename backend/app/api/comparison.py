@@ -65,7 +65,7 @@ async def multi_period_comparison(
     if len(jobs) < 2:
         raise HTTPException(
             status_code=404,
-            detail=f"Yalnızca {len(jobs)} job bulundu, {len(body.job_ids)} istendi."
+            detail=f"İstenen {len(body.job_ids)} analizden yalnızca {len(jobs)} tanesi bulundu."
         )
 
     # Extract period data from each job
@@ -81,16 +81,19 @@ async def multi_period_comparison(
     if len(period_data_list) < 2:
         raise HTTPException(
             status_code=422,
-            detail="Analiz sonuçları çıkarılamadı. Job'ların tamamlanmış olduğundan emin olun."
+            detail="Analiz sonuçları çıkarılamadı. Analizlerin tamamlanmış olduğundan emin olun."
         )
 
     # Run comparison
     try:
         engine = MultiPeriodComparisonEngine()
         report = engine.compare(period_data_list)
-    except Exception as e:
-        logger.error("Comparison engine error: %s", e)
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        logger.exception("Dönem karşılaştırması başarısız")
+        raise HTTPException(
+            status_code=500,
+            detail="Dönem karşılaştırması tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
     return {"data": report.to_dict(), "error": None}
 

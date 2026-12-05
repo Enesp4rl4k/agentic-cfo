@@ -81,7 +81,7 @@ async def run_ceo_analysis(
         # A file reaches the CEO pipeline only through a job its caller owns.
         raise HTTPException(
             status_code=422,
-            detail="cfo_file_path kabul edilmiyor — yüklenen dosya için POST /ceo/analyze-from-job/{job_id} kullanın.",
+            detail="Dosya yolu ile analiz başlatılamaz; yüklediğiniz dosyanın analizini yüklenen dosya üzerinden başlatın.",
         )
 
 
@@ -222,7 +222,7 @@ async def run_ceo_analysis_async(
         # A file reaches the CEO pipeline only through a job its caller owns.
         raise HTTPException(
             status_code=422,
-            detail="cfo_file_path kabul edilmiyor — yüklenen dosya için POST /ceo/analyze-from-job/{job_id} kullanın.",
+            detail="Dosya yolu ile analiz başlatılamaz; yüklediğiniz dosyanın analizini yüklenen dosya üzerinden başlatın.",
         )
 
 
@@ -356,8 +356,12 @@ async def export_board_deck_pdf(
     """
     try:
         from app.services.pdf_export import board_deck_to_pdf
-    except ImportError as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except ImportError:
+        logger.exception("PDF modülü yüklenemedi")
+        raise HTTPException(
+            status_code=500,
+            detail="PDF dışa aktarma şu anda kullanılamıyor. Lütfen destek ekibiyle iletişime geçin.",
+        )
 
     try:
         pdf_bytes = await asyncio.to_thread(
@@ -365,8 +369,12 @@ async def export_board_deck_pdf(
             board_deck=body.board_deck,
             okr_status=body.okr_status,
         )
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except RuntimeError:
+        logger.exception("Yönetim kurulu sunumu PDF üretimi başarısız")
+        raise HTTPException(
+            status_code=500,
+            detail="Yönetim kurulu sunumu PDF'i oluşturulamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
     company = (body.company_name or "board-deck").lower().replace(" ", "-")
     period  = (body.period or "current").replace(" ", "-")
@@ -536,7 +544,7 @@ async def synthesize_ceo_from_context(
     - Frontend "Refresh CEO Analysis" button
     """
     if not current_user.org_id:
-        raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
     org_id = current_user.org_id
 
     from app.agents.ceo.orchestrator import (
