@@ -24,6 +24,7 @@ import { apiClient } from "@/lib/api/client";
 import { formatPercent, cn } from "@/lib/utils";
 import { ProvenanceBadge } from "@/components/ui/provenance-badge";
 import { BaseCurrencyNotice, DominantCaption, LeftOutNote, OtherCurrencyLines } from "@/components/ui/other-currency-lines";
+import { PnLCoverage } from "@/components/pnl/PnLCoverage";
 import { HeldRowsLink } from "@/components/held-rows/HeldRowsLink";
 import { SailMark } from "@/components/brand-landing/SailMark";
 import type { PnLData, ProvenanceBlock } from "@/types";
@@ -627,6 +628,7 @@ export default function PnLPage() {
         <p className="mt-0.5 text-sm text-muted-foreground">
           {t.pnl.subtitle}
         </p>
+        <PnLCoverage covered={dashboard!.covered_period} />
       </div>
 
       {job?.status === "awaiting_review" && <HeldNotice />}

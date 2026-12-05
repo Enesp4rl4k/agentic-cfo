@@ -163,8 +163,23 @@ export interface AnomalyItem {
   acknowledged?: boolean;
 }
 
+/** The months a stored result's rows fall in (backend `services/report_period.py`); it cannot be re-cut by a period. */
+export interface CoveredPeriod {
+  start: string | null;
+  end: string | null;
+  /** Months inside the range that hold a row; below `span_months` means months with no record at all. */
+  months_with_data: number;
+  span_months: number;
+  source: "file" | "ledger" | null;
+  /** The last month is the current one: the figures are to date. */
+  incomplete: boolean;
+  selectable: false;
+}
+
 export interface DashboardData {
   generated_at: string;
+  /** Which months the stored figures cover; absent on a payload that did not come from GET /dashboard. */
+  covered_period?: CoveredPeriod;
   kpis: KPI[];
   pnl: PnLData;
   cashflow: CashFlowData;
