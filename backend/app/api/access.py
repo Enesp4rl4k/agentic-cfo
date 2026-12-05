@@ -375,6 +375,7 @@ _PERSONAL_ROUTES = [
     ("PUT", "/api/v1/smmm/clients/{client_id}"),
     ("POST", "/api/v1/smmm/register"),
     ("POST", "/api/v1/stream/{job_id}/ticket"),
+    ("POST", "/api/v1/ws/ticket"),
 ]
 
 _TEST_ROUTES = [

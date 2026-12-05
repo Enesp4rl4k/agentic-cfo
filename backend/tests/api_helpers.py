@@ -142,3 +142,14 @@ async def emailed_token(client: AsyncClient, kind: str, email: str) -> str:
     found = re.search(r"token=([0-9a-f]{64})", rows[0].body)
     assert found, "the e-mail carries no token"
     return found.group(1)
+
+
+def no_company_erased(monkeypatch: Any) -> None:
+    """Every company is live for the tombstone check a Redis writer makes (`redis_write_allowed`). That check reads
+    the application's own database engine, which a test with a database of its own does not point it at."""
+    from app.services.privacy import tombstone
+
+    async def _live(_org_id: str | None) -> bool:
+        return False
+
+    monkeypatch.setattr(tombstone, "org_erased_now", _live)

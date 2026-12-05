@@ -15,7 +15,7 @@ from app.models.decision import Decision
 from app.models.organization import OrgInvite, OrgMembership
 from app.models.user import User
 from app.services.secret_tokens import hash_token
-from tests.api_helpers import PAROLA, bellek_istemcisi, emailed_token, kullanici
+from tests.api_helpers import PAROLA, bellek_istemcisi, emailed_token, kullanici, no_company_erased
 
 P = "/api/v1"
 
@@ -354,6 +354,7 @@ class _Socket:
         self._messages = list(messages)
         self.sent: list[str] = []
         self.closed: int | None = None
+        self.reason: str | None = None
 
     async def accept(self):
         return None
@@ -372,13 +373,18 @@ class _Socket:
     async def send_text(self, text):
         self.sent.append(text)
 
-    async def close(self, code=1000):
+    async def close(self, code=1000, reason=None):
         self.closed = code
+        self.reason = reason
         self.client_state = self.WebSocketState.DISCONNECTED
 
 
-async def _chat(client, monkeypatch, headers_token: str, steps):
+async def _chat(client, monkeypatch, uid: str, steps, lifetime: int = 1800):
+    """Open the socket the way a browser does: a one-time ticket for the user's current company, redeemed once at connect."""
     from app.api import ws_auth, ws_stream
+    from app.services import ws_ticket
+
+    no_company_erased(monkeypatch)
 
     monkeypatch.setattr(ws_auth, "session_factory", lambda: client._maker)
     asked: list[str | None] = []
@@ -389,13 +395,12 @@ async def _chat(client, monkeypatch, headers_token: str, steps):
 
     monkeypatch.setattr(ws_stream, "_build_chat_prompt", fake_prompt)
     monkeypatch.setattr("app.services.llm_structured._is_placeholder_key", lambda _k: False)
+    async with client._maker() as db:
+        user = await db.get(User, uid)
+        ticket = await ws_ticket.issue(uid, user.org_id, int(user.token_version or 0), "ws:chat", int(ws_auth.now_epoch()) + lifetime)
     ws = _Socket(steps)
-    await ws_stream.websocket_chat(ws, token=headers_token)  # type: ignore[arg-type]
+    await ws_stream.websocket_chat(ws, ticket=ticket)  # type: ignore[arg-type]
     return ws, asked
-
-
-def _token(headers):
-    return headers["Authorization"].split()[1]
 
 
 async def test_chat_socket_refuses_the_next_message_after_removal(client, monkeypatch):
@@ -408,25 +413,27 @@ async def test_chat_socket_refuses_the_next_message_after_removal(client, monkey
         assert (await client.delete(f"{P}/org/members/{uid}", headers=boss_headers)).status_code == 200
 
     q = json.dumps({"type": "chat", "question": "ciro?"})
-    ws, asked = await _chat(client, monkeypatch, _token(headers), [q, remove, q])
+    ws, asked = await _chat(client, monkeypatch, uid, [q, remove, q])
     assert asked == [b], "the first message, before removal, is answered for B"
     assert ws.closed == 1008 and asked.count(b) == 1
+    _assert_generic_refusal(ws)
 
 
 async def test_chat_socket_never_answers_about_the_old_company_after_a_switch(client, monkeypatch):
-    headers, a, b, _uid = await viewer_in_a_owner_in_b(client)
+    headers, a, b, uid = await viewer_in_a_owner_in_b(client)
     await client.post(f"{P}/org/switch", headers=headers, json={"org_id": b})
 
     async def switch():
         assert (await client.post(f"{P}/org/switch", headers=headers, json={"org_id": a})).status_code == 200
 
     q = json.dumps({"type": "chat", "question": "ciro?"})
-    ws, asked = await _chat(client, monkeypatch, _token(headers), [switch, q])
+    ws, asked = await _chat(client, monkeypatch, uid, [switch, q])
     assert asked == [] and ws.closed == 1008
+    _assert_generic_refusal(ws)
 
 
 async def test_chat_socket_refuses_a_deactivated_user(client, monkeypatch):
-    headers, _a, _b, uid = await viewer_in_a_owner_in_b(client)
+    _headers, _a, _b, uid = await viewer_in_a_owner_in_b(client)
 
     async def deactivate():
         async with client._maker() as db:
@@ -434,8 +441,71 @@ async def test_chat_socket_refuses_a_deactivated_user(client, monkeypatch):
             await db.commit()
 
     q = json.dumps({"type": "chat", "question": "ciro?"})
-    ws, asked = await _chat(client, monkeypatch, _token(headers), [deactivate, q])
+    ws, asked = await _chat(client, monkeypatch, uid, [deactivate, q])
     assert asked == [] and ws.closed == 1008
+    _assert_generic_refusal(ws)
+
+
+def _assert_generic_refusal(ws) -> None:
+    """Removal, a switch of company and deactivation never carry the expiry signal a page may reconnect on."""
+    frames = [json.loads(t) for t in ws.sent if '"error"' in t]
+    assert frames and all("code" not in f for f in frames), frames
+    assert "geçerli değil" in frames[-1]["message"]
+    assert ws.reason is None
+
+
+def _clock_forward(monkeypatch, seconds: int):
+    """A step for `_chat`: the wall clock a token's expiry is checked against reads `seconds` later from now on."""
+    from app.api import ws_auth
+
+    real = ws_auth.now_epoch
+
+    async def step():
+        monkeypatch.setattr(ws_auth, "now_epoch", lambda: real() + seconds)
+
+    return step
+
+
+async def test_chat_socket_ends_when_the_access_token_it_was_asked_for_expires(client, monkeypatch):
+    _h, _a, _b, uid = await viewer_in_a_owner_in_b(client)
+    q = json.dumps({"type": "chat", "question": "ciro?"})
+    ws, asked = await _chat(client, monkeypatch, uid, [q, _clock_forward(monkeypatch, 61), q], lifetime=60)
+    assert len(asked) == 1, "only the message before expiry is answered"
+    assert ws.closed == 1008
+    frame = [json.loads(t) for t in ws.sent if '"error"' in t][-1]  # the last one: the refusal
+    assert frame["code"] == "session_expired" and "geçerli değil" in frame["message"]  # the human text stays
+    assert ws.reason == "session_expired"
+
+
+async def test_an_expired_session_that_was_also_switched_away_carries_no_expiry_signal(client, monkeypatch):
+    """A page reconnects only on a pure expiry: if the company was switched too, the generic refusal applies."""
+    headers, a, b, uid = await viewer_in_a_owner_in_b(client)
+    await client.post(f"{P}/org/switch", headers=headers, json={"org_id": b})
+    forward = _clock_forward(monkeypatch, 61)
+
+    async def switch_and_expire():
+        assert (await client.post(f"{P}/org/switch", headers=headers, json={"org_id": a})).status_code == 200
+        await forward()
+
+    q = json.dumps({"type": "chat", "question": "ciro?"})
+    ws, asked = await _chat(client, monkeypatch, uid, [switch_and_expire, q], lifetime=60)
+    assert asked == [] and ws.closed == 1008
+    _assert_generic_refusal(ws)
+
+
+async def test_chat_socket_that_only_pings_does_not_outlive_the_session(client, monkeypatch):
+    _h, _a, _b, uid = await viewer_in_a_owner_in_b(client)
+    ping = json.dumps({"type": "ping"})
+    ws, asked = await _chat(client, monkeypatch, uid, [ping, _clock_forward(monkeypatch, 61), ping], lifetime=60)
+    assert asked == [] and ws.closed == 1008 and ws.sent.count(json.dumps({"type": "pong"})) == 1
+    assert json.loads(ws.sent[-1])["code"] == "session_expired" and ws.reason == "session_expired"
+
+
+async def test_chat_socket_still_answers_just_before_expiry(client, monkeypatch):
+    _h, _a, _b, uid = await viewer_in_a_owner_in_b(client)
+    q = json.dumps({"type": "chat", "question": "ciro?"})
+    ws, asked = await _chat(client, monkeypatch, uid, [_clock_forward(monkeypatch, 50), q], lifetime=60)
+    assert len(asked) == 1 and ws.closed is None
 
 
 async def test_a_second_worker_sees_removal_and_deactivation_at_once(client):
