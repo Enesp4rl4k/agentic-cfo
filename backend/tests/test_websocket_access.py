@@ -26,7 +26,8 @@ from app.main import app
 from app.models.analysis_job import AnalysisJob
 from app.models.organization import Organization
 from app.models.user import User
-from app.services.auth import create_access_token, create_refresh_token
+from app.services.auth import create_access_token
+from app.services.ws_ticket import WsGrant
 from tests.db_helpers import gecici_veritabani
 
 ORG_A = str(uuid.uuid4())
@@ -87,29 +88,27 @@ async def _user(maker, *, org_id: str | None, active: bool = True) -> User:
 
 
 @pytest.mark.asyncio
-async def test_only_an_active_users_access_token_identifies_a_caller() -> None:
+async def test_only_an_active_current_users_grant_identifies_a_caller() -> None:
     async with gecici_veritabani() as maker:
         user = await _user(maker, org_id=ORG_A)
         inactive = await _user(maker, org_id=ORG_A, active=False)
         async with maker() as db:
-            access = create_access_token(user.id, user.email, "analyst")
-            assert (await ws_auth.user_for_token(db, access)).id == user.id
-
-            refresh = create_refresh_token(user.id)
-            assert await ws_auth.user_for_token(db, refresh) is None
-            assert await ws_auth.user_for_token(db, None) is None
-            assert await ws_auth.user_for_token(db, "not-a-jwt") is None
-            off = create_access_token(inactive.id, inactive.email, "analyst")
-            assert await ws_auth.user_for_token(db, off) is None
-            ghost = create_access_token(str(uuid.uuid4()), "g@example.com", "analyst")
-            assert await ws_auth.user_for_token(db, ghost) is None
+            grant = WsGrant(user.id, ORG_A, 0)
+            assert (await ws_auth.user_for_grant(db, grant)).id == user.id
+            assert await ws_auth.user_for_grant(db, None) is None
+            assert await ws_auth.user_for_grant(db, WsGrant(inactive.id, ORG_A, 0)) is None
+            assert await ws_auth.user_for_grant(db, WsGrant(str(uuid.uuid4()), ORG_A, 0)) is None
+            # a password reset (token version) or a switch of company ends the grant
+            assert await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_A, 1)) is None
+            assert await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_B, 0)) is None
+            assert await ws_auth.user_for_grant(db, WsGrant(user.id, None, 0)) is None
 
 
 # ── the routes ───────────────────────────────────────────────────────────────
 
 def _as(monkeypatch, user: Any) -> None:
-    async def _caller(token: str | None, ip: str | None = None) -> Any:
-        return user if token else None
+    async def _caller(ticket: Any, ip: str | None = None, *, purpose: str = "ws:alerts") -> Any:
+        return user if ticket else None
     monkeypatch.setattr(ws_auth, "websocket_caller", _caller)
 
 
@@ -127,13 +126,21 @@ def test_alerts_without_a_token_are_refused(monkeypatch) -> None:
 
 def test_alerts_for_another_organisation_are_refused(monkeypatch) -> None:
     _as(monkeypatch, SimpleNamespace(id="u1", org_id=ORG_A))
-    assert _refused(f"/api/v1/ws/alerts/{ORG_B}?token=t") == ws_auth.REFUSED
+    assert _refused(f"/api/v1/ws/alerts/{ORG_B}?ticket=t") == ws_auth.REFUSED
 
 
 def test_alerts_for_ones_own_organisation_connect(monkeypatch) -> None:
     _as(monkeypatch, SimpleNamespace(id="u1", org_id=ORG_A))
-    with TestClient(app).websocket_connect(f"/api/v1/ws/alerts/{ORG_A}?token=t") as ws:
+    with TestClient(app).websocket_connect(f"/api/v1/ws/alerts/{ORG_A}?ticket=t") as ws:
         assert ws.receive_json()["type"] == "connected"
+
+
+def test_the_session_token_in_the_url_is_refused() -> None:
+    """The old `?token=` is not a way in any more (no compatibility path): it would be logged by the proxy."""
+    jwt = create_access_token(str(uuid.uuid4()), "a@example.com", "analyst")
+    assert _refused(f"/api/v1/ws/alerts/{ORG_A}?token={jwt}") == ws_auth.REFUSED
+    assert _refused(f"/api/v1/ws/chat?token={jwt}") == ws_auth.REFUSED
+    assert _refused(f"/api/v1/ws/chat?ticket={jwt}") == ws_auth.REFUSED  # not a ticket either
 
 
 def test_chat_without_a_token_is_refused(monkeypatch) -> None:

@@ -3,7 +3,7 @@ WebSocket Alerts API — Sprint M1
 
 WebSocket endpoint for real-time org-scoped alert delivery.
 
-ws://api/v1/ws/alerts/{org_id}?token={jwt}
+ws://api/v1/ws/alerts/{org_id}?ticket={one-time ticket from POST /ws/ticket}
 
 Message types (server → client):
   connected:            Initial welcome + channel info
@@ -65,19 +65,21 @@ class AcknowledgeRequest(BaseModel):
 async def ws_alerts(
     org_id:  str,
     ws:      WebSocket,
-    token:   str | None = Query(None),   # JWT via query param
+    ticket:  str | None = Query(None),   # one-time ticket (POST /ws/ticket), never the session JWT
 ) -> None:
     """
     Org-scoped WebSocket alert channel.
 
-    Authentication: pass JWT as ?token=<jwt> query parameter.
+    Authentication: a one-time ticket from `POST /ws/ticket` (channel "alerts") as ?ticket=.
+    The session JWT is not accepted here: it would end up in access logs.
     Once connected, the client receives real-time alerts for the org.
 
     Client does not need to send any messages — read-only channel.
     If client sends an "ack" message, it will be broadcast to all org members.
 
     Example client (JavaScript):
-        const ws = new WebSocket(`${WS_BASE}/ws/alerts/${orgId}?token=${jwt}`);
+        const { ticket } = (await api.post('/ws/ticket', { channel: 'alerts' })).data.data;
+        const ws = new WebSocket(`${WS_BASE}/ws/alerts/${orgId}?ticket=${ticket}`);
         ws.onmessage = (e) => {
           const msg = JSON.parse(e.data);
           if (msg.type === 'new_alert') dispatch(addAlert(msg.alert));
@@ -85,13 +87,13 @@ async def ws_alerts(
     """
     import asyncio
 
-    # A token is required and must belong to a member of this organisation.
+    # A ticket is required and must belong to a member of this organisation.
     # Without one, anyone could subscribe to any organisation's live alerts by
     # putting its id in the path.
     from app.core.client_ip import client_ip
     from app.services.ws_alert_manager import get_ws_alert_manager
 
-    user = await ws_auth.websocket_caller(token, client_ip(ws))
+    user = await ws_auth.websocket_caller(ticket, client_ip(ws), purpose="ws:alerts")
     if user is None or not current_user_org_matches(user, org_id):
         await ws.close(code=ws_auth.REFUSED)
         return

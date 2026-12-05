@@ -9,16 +9,21 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel
 from starlette.websockets import WebSocketState
 
 from app.api import ws_auth
 from app.api.access import can_access
+from app.api.auth import get_current_user
 from app.core.client_ip import client_ip
 from app.core.tenancy import set_current_tenant
+from app.models.user import User
 from app.platform.llm_egress import DataMode, effective_mode
+from app.services import ws_ticket
+from app.services.ws_ticket import WsGrant
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -115,19 +120,44 @@ async def _build_chat_prompt(
     return base_system, question, None
 
 
+class WsTicketRequest(BaseModel):
+    channel: Literal["alerts", "chat"]
+
+
+@router.post("/ws/ticket")
+async def create_ws_ticket(
+    body: WsTicketRequest,
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """A one-time ticket to open a WebSocket, so the session token never goes in a URL.
+
+    Asked for over the normal Authorization header, right before connecting (and
+    again on every reconnect). It is good for a few seconds, once, for this user,
+    this company and this channel only. Any member may ask, a viewer included: the
+    sockets are read feeds and the socket re-checks membership as it always did.
+    """
+    org_id = str(current_user.org_id) if current_user.org_id else None
+    ticket = await ws_ticket.issue(
+        str(current_user.id), org_id, int(current_user.token_version or 0), f"ws:{body.channel}"
+    )
+    return {"data": {"ticket": ticket, "expires_in": ws_ticket.TTL_SECONDS}, "error": None}
+
+
 @router.websocket("/ws/chat")
 async def websocket_chat(
     websocket: WebSocket,
-    token: str | None = Query(None),
+    ticket: str | None = Query(None),
 ) -> None:
     # The socket used to take no token and to ground its answer in whatever
     # job and organisation the client named: another company's figures, on
     # our model bill. Signed-in callers only, and only their own data.
-    user = await ws_auth.websocket_caller(token, client_ip(websocket))
+    user = await ws_auth.websocket_caller(ticket, client_ip(websocket), purpose="ws:chat")
     if user is None:
         await websocket.close(code=ws_auth.REFUSED)
         return
     own_org_id = str(user.org_id) if user.org_id else None
+    # The ticket is spent; what stays is who it stood for, to ask again before every message.
+    grant = WsGrant(str(user.id), own_org_id, int(user.token_version or 0))
     await websocket.accept()
     logger.info("WebSocket chat connection opened")
 
@@ -155,10 +185,10 @@ async def websocket_chat(
                 await _send(websocket, {"type": "pong"})
                 continue
 
-            # The token was checked once, at connect. Everything after it is asked again, per message:
+            # The ticket was spent once, at connect. Everything after it is asked again, per message:
             # a removed, deactivated or switched-away person is refused and the socket closed, so the
             # answer is never grounded in a company they no longer act in.
-            user = await ws_auth.websocket_caller(token, client_ip(websocket))
+            user = await ws_auth.websocket_caller(grant, client_ip(websocket))
             if user is None or (user.org_id and str(user.org_id) != own_org_id) or (
                 own_org_id is not None and not await ws_auth.still_acting_in(str(user.id), own_org_id)
             ) or (own_org_id is None and user.org_id):

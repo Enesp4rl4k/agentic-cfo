@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import type { ChatEvidenceMeta } from "@/components/ui/chat-evidence-chips";
 import { explainRefusal, POLICY_CLOSE, type LiveRefusal } from "@/lib/liveRefusal";
+import { fetchWsTicket, withTicket } from "@/lib/wsTicket";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -61,10 +62,11 @@ function buildWsUrl(path: string): string {
  * never buffer the full response before rendering.
  */
 export function useWSChat(options: UseWSChatOptions = {}) {
-  // The socket refuses a connection without an access token (a browser
-  // cannot set an Authorization header on a WebSocket, so it rides in the URL).
+  // The socket refuses a connection without a one-time ticket. A browser cannot set an Authorization header on a
+  // WebSocket and the session token must not ride in the URL (it would reach access logs), so every connect
+  // first fetches a fresh ticket over an authenticated call. Here: only whether there is a session.
   const { data: session } = useSession();
-  const token = (session as { accessToken?: string } | null)?.accessToken;
+  const signedIn = Boolean((session as { accessToken?: string } | null)?.accessToken);
 
   const wsRef     = useRef<WebSocket | null>(null);
   const pingRef   = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -111,15 +113,18 @@ export function useWSChat(options: UseWSChatOptions = {}) {
 
   // ── Connect ───────────────────────────────────────────────────────────────
 
-  const connect = useCallback((): Promise<WebSocket> => {
-    return new Promise((resolve, reject) => {
-      cleanup();
-      const base = options.url ?? buildWsUrl("/api/v1/ws/chat");
-      if (!base) { reject(new Error("No WS URL")); return; }
-      if (!token) { reject(new Error("Oturum bulunamadı")); return; }
-      const url = `${base}${base.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}`;
+  const connect = useCallback(async (): Promise<WebSocket> => {
+    cleanup();
+    const base = options.url ?? buildWsUrl("/api/v1/ws/chat");
+    if (!base) throw new Error("No WS URL");
+    if (!signedIn) throw new Error("Oturum bulunamadı");
+    setStatus("connecting");
+    // Fresh and single-use: never reused for a later reconnect. A 403 keeps its status for send().
+    const ticket = await fetchWsTicket("chat");
+    if (!mountedRef.current) throw new Error("Bağlantı iptal edildi");
+    const url = withTicket(base, ticket);
 
-      setStatus("connecting");
+    return new Promise((resolve, reject) => {
       const ws = new WebSocket(url);
       wsRef.current = ws;
 
@@ -159,7 +164,7 @@ export function useWSChat(options: UseWSChatOptions = {}) {
         if (pingRef.current) clearInterval(pingRef.current);
       };
     });
-  }, [cleanup, explain, options.url, token]);
+  }, [cleanup, explain, options.url, signedIn]);
 
   // ── Send ──────────────────────────────────────────────────────────────────
 
@@ -179,7 +184,8 @@ export function useWSChat(options: UseWSChatOptions = {}) {
         const msg = err instanceof Error ? err.message : "Bağlantı hatası";
         setError(msg);
         setStatus("error");
-        // A refusal before the handshake finishes has no close code: ask the server why.
+        // A refusal before the handshake finishes has no close code (and a refused ticket call is a 403): ask the
+        // server why. Nothing here retries by itself: the next attempt is the person's next message.
         explain();
         options.onError?.(msg);
         return;

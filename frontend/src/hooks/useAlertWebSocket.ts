@@ -3,12 +3,13 @@
 /**
  * useAlertWebSocket — Real-time org-scoped WebSocket alert hook (Sprint M1)
  *
- * Connects to ws://api/v1/ws/alerts/{orgId}?token={jwt}
+ * Connects to ws://api/v1/ws/alerts/{orgId}?ticket={one-time ticket}
+ * (the ticket comes from POST /ws/ticket; the session token never goes in a URL)
  * Receives: new_alert | alert_acknowledged | heartbeat | connected
  * Sends:    ack { type: "ack", alert_id } | ping
  *
  * Features:
- *  - Exponential backoff reconnect: 1s → 2s → 4s → 8s → 16s → max 30s
+ *  - Exponential backoff reconnect: 1s → 2s → 4s → 8s → 16s → max 30s, with a fresh ticket on every attempt
  *  - Heartbeat ping every 20s (server sends, client just monitors)
  *  - Alert ring buffer: max 50, oldest dropped on overflow
  *  - unreadCount: increments on new_alert, resets on acknowledgeAlert
@@ -21,6 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { explainRefusal, POLICY_CLOSE, type LiveRefusal } from "@/lib/liveRefusal";
+import { fetchWsTicket, TICKET_RETRY_FLOOR_MS, withTicket } from "@/lib/wsTicket";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -74,7 +76,8 @@ function getWsBase(): string {
 
 export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWebSocketReturn {
   const { data: session } = useSession();
-  const token = (session as { accessToken?: string } | null)?.accessToken;
+  // Only whether there is a session: the token itself is never put in the socket URL (a ticket is).
+  const signedIn = Boolean((session as { accessToken?: string } | null)?.accessToken);
 
   const [status, setStatus]       = useState<WSAlertStatus>("idle");
   const [alerts, setAlerts]       = useState<AlertMessage[]>([]);
@@ -85,6 +88,8 @@ export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWeb
   const retryCount    = useRef(0);
   const retryTimer    = useRef<NodeJS.Timeout | null>(null);
   const mountedRef    = useRef(true);
+  const attemptRef    = useRef(0);   // a newer connect() supersedes one still waiting for its ticket
+  const connectRef    = useRef<() => void>(() => {});
 
   const cleanup = useCallback(() => {
     if (retryTimer.current) {
@@ -104,20 +109,49 @@ export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWeb
     }
   }, []);
 
-  const connect = useCallback(() => {
+  const scheduleRetry = useCallback((floorMs = 0) => {
+    const delay = Math.max(
+      Math.min(INITIAL_DELAY * Math.pow(2, retryCount.current), MAX_BACKOFF),
+      floorMs,
+    );
+    retryCount.current += 1;
+    if (retryTimer.current) clearTimeout(retryTimer.current);
+    retryTimer.current = setTimeout(() => {
+      if (mountedRef.current) connectRef.current();
+    }, delay);
+  }, []);
+
+  const connect = useCallback(async () => {
     if (!orgId || !mountedRef.current) return;
 
     const base = getWsBase();
     if (!base) return;
 
-    const url = token
-      ? `${base}/ws/alerts/${orgId}?token=${encodeURIComponent(token)}`
-      : `${base}/ws/alerts/${orgId}`;
-
     cleanup();
+    const attempt = ++attemptRef.current;
     setStatus("connecting");
 
-    const ws = new WebSocket(url);
+    // A fresh one-time ticket for every connect, reconnects included.
+    let ticket: string;
+    try {
+      ticket = await fetchWsTicket("alerts");
+    } catch (e) {
+      if (!mountedRef.current || attempt !== attemptRef.current) return;
+      setStatus("error");
+      if ((e as { status?: number } | null)?.status === 403) {
+        // Not allowed (IP allow-list, removed membership): say why, do not retry.
+        setRefusal({ sentence: null });
+        void explainRefusal().then((sentence) => {
+          if (mountedRef.current && sentence) setRefusal({ sentence });
+        });
+        return;
+      }
+      scheduleRetry(TICKET_RETRY_FLOOR_MS);   // auth/network failure: back off, never hammer
+      return;
+    }
+    if (!mountedRef.current || attempt !== attemptRef.current) return;
+
+    const ws = new WebSocket(withTicket(`${base}/ws/alerts/${orgId}`, ticket));
     wsRef.current = ws;
 
     ws.onopen = () => {
@@ -183,45 +217,31 @@ export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWeb
         setRefusal({ sentence });
       });
 
-      // Exponential backoff
-      const delay = Math.min(
-        INITIAL_DELAY * Math.pow(2, retryCount.current),
-        MAX_BACKOFF,
-      );
-      retryCount.current += 1;
-
-      retryTimer.current = setTimeout(() => {
-        if (mountedRef.current) connect();
-      }, delay);
+      scheduleRetry();
     };
 
     ws.onerror = () => {
       if (!mountedRef.current) return;
       setStatus("error");
     };
-  }, [orgId, token, cleanup]);
+  }, [orgId, cleanup, scheduleRetry]);
+
+  connectRef.current = () => { void connect(); };
 
   // Connect on mount / orgId change
   useEffect(() => {
     mountedRef.current = true;
 
-    if (orgId) {
-      connect();
+    if (orgId && signedIn) {
+      void connect();
     }
 
     return () => {
       mountedRef.current = false;
+      attemptRef.current += 1;
       cleanup();
     };
-  }, [orgId, connect, cleanup]);
-
-  // Reconnect when token changes (e.g. refresh)
-  useEffect(() => {
-    if (orgId && token && status === "closed" && !refusal) {
-      retryCount.current = 0;
-      connect();
-    }
-  }, [token, orgId, status, refusal, connect]);
+  }, [orgId, signedIn, connect, cleanup]);
 
   const acknowledgeAlert = useCallback((alertId: string) => {
     // Optimistic update

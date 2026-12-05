@@ -7,7 +7,7 @@ Mevcut SSE: job-scoped (pipeline progress için çalışıyor)
 Bu servis: org-scoped (alert push) — farklı amaç, paralel çalışır.
 
 Connection lifecycle:
-  ws://api/v1/ws/alerts/{org_id}?token={jwt}
+  ws://api/v1/ws/alerts/{org_id}?ticket={one-time ticket from POST /ws/ticket}
   → connect → join org channel → receive alerts in real-time
   → disconnect → leave org channel
 

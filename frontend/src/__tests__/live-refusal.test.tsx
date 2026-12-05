@@ -6,8 +6,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 
-const { get } = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock("@/lib/api/client", () => ({ apiClient: { get: (...a: unknown[]) => get(...a) } }));
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+vi.mock("@/lib/api/client", () => ({
+  apiClient: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) },
+}));
 vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
 
 import { LiveRefusalNotice } from "@/components/ui/live-refusal-notice";
@@ -42,6 +44,8 @@ const refused403 = () => Object.assign(new Error(SENTENCE), { status: 403 });
 beforeEach(() => {
   FakeSocket.all = [];
   get.mockReset();
+  post.mockReset();
+  post.mockResolvedValue({ data: { data: { ticket: "tkt", expires_in: 30 } } }); // POST /ws/ticket
   vi.stubGlobal("WebSocket", FakeSocket);
 });
 afterEach(() => vi.unstubAllGlobals());
