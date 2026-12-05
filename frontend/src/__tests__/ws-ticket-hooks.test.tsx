@@ -26,7 +26,8 @@ class FakeSocket {
   constructor(public url: string) {
     FakeSocket.all.push(this);
   }
-  send() {}
+  sent: string[] = [];
+  send(d: string) { this.sent.push(d); }
   close() { this.readyState = 3; }
   open() { this.readyState = 1; this.onopen?.(); }
   closeWith(code: number, wasClean = true) { this.readyState = 3; this.onclose?.({ code, wasClean }); }
@@ -159,5 +160,83 @@ describe("the chat socket", () => {
     });
     expect(FakeSocket.all).toHaveLength(0);
     expect(result.current.error).toBe("boom");
+  });
+});
+
+describe("a socket the server ends because the session behind it expired (1008, and a plain request is not refused)", () => {
+  it("alerts: reconnects on a fresh ticket, and stops after three in a row that were never accepted", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { result } = renderHook(() => useAlertWebSocket("org1"));
+      await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+      act(() => FakeSocket.all[0].open());
+      act(() => FakeSocket.all[0].onmessage?.({ data: JSON.stringify({ type: "connected" }) }));
+      act(() => FakeSocket.all[0].closeWith(1008));
+      await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+      await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
+      expect(FakeSocket.all[1].url).toContain("ticket=t2");
+      expect(result.current.refusal).toBeNull();
+
+      // refused again and again before ever being accepted: three tries, then the notice stays
+      for (let i = 1; i < 6; i++) {
+        const sock = FakeSocket.all[FakeSocket.all.length - 1];
+        act(() => sock.closeWith(1008));
+        await act(async () => { await vi.advanceTimersByTimeAsync(40_000); });
+      }
+      expect(FakeSocket.all.length).toBeLessThanOrEqual(5);
+      expect(result.current.refusal).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("chat after the session expired", () => {
+  const SESSION_ENDED = "Oturum bu şirket için artık geçerli değil.";
+
+  it("sends the unanswered question again on a fresh ticket, without a second copy of it in the history", async () => {
+    const { result } = renderHook(() => useWSChat());
+    let first: Promise<void>;
+    act(() => { first = result.current.send({ question: "Nakit?" }); });
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    await act(async () => { FakeSocket.all[0].open(); await first; });
+    expect(JSON.parse(FakeSocket.all[0].sent[0]).question).toBe("Nakit?");
+
+    // the server: error frame, then 1008
+    act(() => FakeSocket.all[0].onmessage?.({ data: JSON.stringify({ type: "error", message: SESSION_ENDED }) }));
+    act(() => FakeSocket.all[0].closeWith(1008));
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
+    await act(async () => { FakeSocket.all[1].open(); });
+    expect(FakeSocket.all[1].url).toMatch(/ticket=t2$/);
+    await waitFor(() => expect(FakeSocket.all[1].sent).toHaveLength(1));
+    expect(JSON.parse(FakeSocket.all[1].sent[0]).question).toBe("Nakit?");
+    expect(result.current.messages.filter((m) => m.role === "user")).toHaveLength(1);
+    expect(result.current.messages.some((m) => m.content.startsWith("[Hata:"))).toBe(false);
+    expect(result.current.refusal).toBeNull();
+  });
+
+  it("does not resend when the 1008 was a real refusal (403 with its sentence)", async () => {
+    get.mockRejectedValue(Object.assign(new Error("IP kısıtı"), { status: 403 }));
+    const { result } = renderHook(() => useWSChat());
+    let first: Promise<void>;
+    act(() => { first = result.current.send({ question: "Nakit?" }); });
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    await act(async () => { FakeSocket.all[0].open(); await first; });
+    act(() => FakeSocket.all[0].closeWith(1008));
+    await waitFor(() => expect(result.current.refusal?.sentence).toBe("IP kısıtı"));
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it("two quick sends open one socket and ask for one ticket", async () => {
+    const { result } = renderHook(() => useWSChat());
+    let a: Promise<void>, b: Promise<void>;
+    act(() => {
+      a = result.current.send({ question: "bir" });
+      b = result.current.send({ question: "iki" });
+    });
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    await act(async () => { FakeSocket.all[0].open(); await Promise.all([a, b]); });
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(post).toHaveBeenCalledTimes(1);
   });
 });

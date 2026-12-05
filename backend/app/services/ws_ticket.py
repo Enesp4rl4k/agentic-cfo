@@ -12,7 +12,9 @@ A ticket is
   * valid for `TTL_SECONDS` and for one use: consuming deletes it atomically
     (Redis GETDEL, so two workers cannot both win; without Redis, a pop on the
     in-process dict, which no `await` interrupts);
-  * bound to the user, the organisation, the token version and a purpose
+  * bound to the user, the organisation, the token version, the expiry of the
+    access token it was asked for with (a socket never outlives the session
+    that opened it) and a purpose
     (`ws:alerts` or `ws:chat`) fixed when it was issued. A ticket presented for
     another purpose is consumed and refused: it is burned, not retried.
 
@@ -49,6 +51,7 @@ class WsGrant:
     user_id: str
     org_id: str | None
     token_version: int
+    expires_at: int  # unix seconds: the issuing access token's own `exp`
 
 
 def _digest(ticket: str) -> str:
@@ -62,13 +65,13 @@ def _prune(now: float) -> None:
         _local.pop(next(iter(_local)), None)
 
 
-async def issue(user_id: str, org_id: str | None, token_version: int, purpose: str) -> str:
+async def issue(user_id: str, org_id: str | None, token_version: int, purpose: str, expires_at: int) -> str:
     if purpose not in PURPOSES:
         raise ValueError("unknown WebSocket ticket purpose")
     ticket = secrets.token_urlsafe(32)
     key = _digest(ticket)
     payload = json.dumps(
-        {"u": str(user_id), "o": str(org_id) if org_id else None, "v": int(token_version or 0), "p": purpose}
+        {"u": str(user_id), "o": str(org_id) if org_id else None, "v": int(token_version or 0), "p": purpose, "x": int(expires_at)}
     )
     redis = await get_redis()
     if redis is not None:
@@ -110,7 +113,7 @@ async def consume(ticket: str | None, purpose: str) -> WsGrant | None:
         data = json.loads(raw)
         if data["p"] != purpose:
             return None
-        return WsGrant(user_id=str(data["u"]), org_id=data["o"], token_version=int(data["v"]))
+        return WsGrant(user_id=str(data["u"]), org_id=data["o"], token_version=int(data["v"]), expires_at=int(data["x"]))
     except (ValueError, KeyError, TypeError):
         return None
 

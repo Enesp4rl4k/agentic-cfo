@@ -33,6 +33,9 @@ interface UseWSChatOptions {
   onError?: (msg: string) => void;
 }
 
+// The server's error frame before it closes the socket because the session behind it ended (backend ws_stream).
+const SESSION_ENDED = "Oturum bu şirket için artık geçerli değil.";
+
 // ── URL helper ────────────────────────────────────────────────────────────────
 
 function buildWsUrl(path: string): string {
@@ -78,9 +81,32 @@ export function useWSChat(options: UseWSChatOptions = {}) {
   // The server closed the socket as "not allowed" (IP allow-list, removed membership): shown, never retried silently.
   const [refusal,  setRefusal]  = useState<LiveRefusal | null>(null);
 
+  // The question the socket has not answered yet, and whether it was already sent again once.
+  const pendingRef    = useRef<SendOptions | null>(null);
+  const retriedRef    = useRef(false);
+  const connectingRef = useRef<Promise<WebSocket> | null>(null);   // two quick sends share one connect
+  const resendRef     = useRef<(o: SendOptions) => void>(() => {});
+
   const explain = useCallback(() => {
     void explainRefusal().then((sentence) => {
       if (mountedRef.current && sentence) setRefusal({ sentence });
+    });
+  }, []);
+
+  // The server closes with 1008 for "not allowed" AND when the access token the socket was opened with has expired
+  // (the close frame does not say which). A plain request tells them apart: a real refusal answers 403 with its
+  // sentence. Otherwise it was the session ending: ask for a fresh ticket and send the unanswered question once more.
+  const policyClosed = useCallback(() => {
+    void explainRefusal().then((sentence) => {
+      if (!mountedRef.current) return;
+      const pending = pendingRef.current;
+      if (!sentence && pending && !retriedRef.current) {
+        retriedRef.current = true;
+        setRefusal(null);
+        resendRef.current(pending);
+        return;
+      }
+      if (sentence) setRefusal({ sentence });
     });
   }, []);
 
@@ -102,6 +128,14 @@ export function useWSChat(options: UseWSChatOptions = {}) {
       wsRef.current = null;
     }
   }, []);
+
+  // The session went away (signed out, refresh failed): the open socket must not outlive it.
+  useEffect(() => {
+    if (!signedIn) {
+      cleanup();
+      setStatus((s) => (s === "idle" ? s : "closed"));
+    }
+  }, [signedIn, cleanup]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -158,28 +192,26 @@ export function useWSChat(options: UseWSChatOptions = {}) {
           if (!e.wasClean) setError("Bağlantı kesildi");
           if (e.code === POLICY_CLOSE) {
             setRefusal({ sentence: null });
-            explain();
+            policyClosed();
           }
         }
         if (pingRef.current) clearInterval(pingRef.current);
       };
     });
-  }, [cleanup, explain, options.url, signedIn]);
+  }, [cleanup, options.url, signedIn, policyClosed]);
 
   // ── Send ──────────────────────────────────────────────────────────────────
 
-  const send = useCallback(async ({ question, jobId, orgId }: SendOptions) => {
-    if (!question.trim()) return;
-
-    // Add user message to history
-    setMessages((prev) => [...prev, { role: "user", content: question }]);
+  const transmit = useCallback(async ({ question, jobId, orgId }: SendOptions) => {
+    pendingRef.current = { question, jobId, orgId };
     setError(null);
 
-    // Get or create WS connection
+    // Get or create WS connection (a second send while the first is still connecting shares that connect)
     let ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       try {
-        ws = await connect();
+        connectingRef.current ??= connect().finally(() => { connectingRef.current = null; });
+        ws = await connectingRef.current;
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Bağlantı hatası";
         setError(msg);
@@ -187,6 +219,7 @@ export function useWSChat(options: UseWSChatOptions = {}) {
         // A refusal before the handshake finishes has no close code (and a refused ticket call is a 403): ask the
         // server why. Nothing here retries by itself: the next attempt is the person's next message.
         explain();
+        pendingRef.current = null;
         options.onError?.(msg);
         return;
       }
@@ -225,6 +258,7 @@ export function useWSChat(options: UseWSChatOptions = {}) {
 
         switch (data.type) {
           case "token":
+            pendingRef.current = null;   // the answer has started: nothing to send again
             // Append token to last assistant message
             setMessages((prev) => {
               const updated = [...prev];
@@ -241,6 +275,7 @@ export function useWSChat(options: UseWSChatOptions = {}) {
             break;
 
           case "done":
+            pendingRef.current = null;
             // Finalise the streaming message
             setMessages((prev) => {
               const updated = [...prev];
@@ -270,6 +305,8 @@ export function useWSChat(options: UseWSChatOptions = {}) {
             break;
 
           case "error":
+            // "Session no longer valid" is followed by a 1008 close, and the question is sent again on a fresh ticket.
+            if (data.message !== SESSION_ENDED) pendingRef.current = null;
             setMessages((prev) => {
               const updated = [...prev];
               const last = updated[updated.length - 1];
@@ -299,6 +336,22 @@ export function useWSChat(options: UseWSChatOptions = {}) {
       }
     };
   }, [connect, explain, options]);
+
+  resendRef.current = (pending) => {
+    // Drop the failed attempt's empty or error bubble, then send the same question on a fresh ticket.
+    setMessages((prev) => {
+      const last = prev[prev.length - 1];
+      return last?.role === "assistant" && (last.content === "" || last.content.startsWith("[Hata:")) ? prev.slice(0, -1) : prev;
+    });
+    void transmit(pending);
+  };
+
+  const send = useCallback(async (opts: SendOptions) => {
+    if (!opts.question.trim()) return;
+    setMessages((prev) => [...prev, { role: "user", content: opts.question }]);
+    retriedRef.current = false;
+    await transmit(opts);
+  }, [transmit]);
 
   // ── Clear ─────────────────────────────────────────────────────────────────
 

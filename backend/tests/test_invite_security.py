@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest_asyncio
@@ -377,7 +378,7 @@ class _Socket:
         self.client_state = self.WebSocketState.DISCONNECTED
 
 
-async def _chat(client, monkeypatch, uid: str, steps):
+async def _chat(client, monkeypatch, uid: str, steps, lifetime: int = 1800):
     """Open the socket the way a browser does: a one-time ticket for the user's current company, redeemed once at connect."""
     from app.api import ws_auth, ws_stream
     from app.services import ws_ticket
@@ -393,7 +394,7 @@ async def _chat(client, monkeypatch, uid: str, steps):
     monkeypatch.setattr("app.services.llm_structured._is_placeholder_key", lambda _k: False)
     async with client._maker() as db:
         user = await db.get(User, uid)
-        ticket = await ws_ticket.issue(uid, user.org_id, int(user.token_version or 0), "ws:chat")
+        ticket = await ws_ticket.issue(uid, user.org_id, int(user.token_version or 0), "ws:chat", int(time.time()) + lifetime)
     ws = _Socket(steps)
     await ws_stream.websocket_chat(ws, ticket=ticket)  # type: ignore[arg-type]
     return ws, asked
@@ -437,6 +438,38 @@ async def test_chat_socket_refuses_a_deactivated_user(client, monkeypatch):
     q = json.dumps({"type": "chat", "question": "ciro?"})
     ws, asked = await _chat(client, monkeypatch, uid, [deactivate, q])
     assert asked == [] and ws.closed == 1008
+
+
+def _clock_forward(monkeypatch, seconds: int):
+    """A step for `_chat`: the clock reads `seconds` later from now on."""
+    real = time.time
+
+    async def step():
+        monkeypatch.setattr(time, "time", lambda: real() + seconds)
+
+    return step
+
+
+async def test_chat_socket_ends_when_the_access_token_it_was_asked_for_expires(client, monkeypatch):
+    _h, _a, _b, uid = await viewer_in_a_owner_in_b(client)
+    q = json.dumps({"type": "chat", "question": "ciro?"})
+    ws, asked = await _chat(client, monkeypatch, uid, [q, _clock_forward(monkeypatch, 61), q], lifetime=60)
+    assert len(asked) == 1, "only the message before expiry is answered"
+    assert ws.closed == 1008
+
+
+async def test_chat_socket_that_only_pings_does_not_outlive_the_session(client, monkeypatch):
+    _h, _a, _b, uid = await viewer_in_a_owner_in_b(client)
+    ping = json.dumps({"type": "ping"})
+    ws, asked = await _chat(client, monkeypatch, uid, [ping, _clock_forward(monkeypatch, 61), ping], lifetime=60)
+    assert asked == [] and ws.closed == 1008 and ws.sent.count(json.dumps({"type": "pong"})) == 1
+
+
+async def test_chat_socket_still_answers_just_before_expiry(client, monkeypatch):
+    _h, _a, _b, uid = await viewer_in_a_owner_in_b(client)
+    q = json.dumps({"type": "chat", "question": "ciro?"})
+    ws, asked = await _chat(client, monkeypatch, uid, [_clock_forward(monkeypatch, 50), q], lifetime=60)
+    assert len(asked) == 1 and ws.closed is None
 
 
 async def test_a_second_worker_sees_removal_and_deactivation_at_once(client):

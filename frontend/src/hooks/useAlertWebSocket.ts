@@ -63,6 +63,7 @@ interface UseAlertWebSocketReturn {
 const MAX_ALERTS    = 50;
 const MAX_BACKOFF   = 30_000;   // 30s max reconnect delay
 const INITIAL_DELAY = 1_000;    // 1s initial backoff
+const MAX_POLICY_RETRIES = 3;   // consecutive reconnects after a 1008 that was not a refusal (expired session)
 
 function getWsBase(): string {
   if (typeof window === "undefined") return "";
@@ -88,6 +89,7 @@ export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWeb
   const retryCount    = useRef(0);
   const retryTimer    = useRef<NodeJS.Timeout | null>(null);
   const mountedRef    = useRef(true);
+  const policyRetries = useRef(0);
   const attemptRef    = useRef(0);   // a newer connect() supersedes one still waiting for its ticket
   const connectRef    = useRef<() => void>(() => {});
 
@@ -166,6 +168,8 @@ export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWeb
       try {
         const msg: WSMessage = JSON.parse(event.data as string);
 
+        if (msg.type === "connected") policyRetries.current = 0;   // the feed was accepted: a later 1008 starts afresh
+
         if (msg.type === "new_alert" && msg.alert) {
           setAlerts((prev) => {
             const next = [msg.alert!, ...prev];
@@ -199,8 +203,18 @@ export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWeb
       // would hammer the server; say why instead. The close frame has no reason, so the server is asked.
       if (event.code === POLICY_CLOSE) {
         setRefusal({ sentence: null });
+        // 1008 is also how the server ends a feed whose access token has expired. A plain request tells the two apart
+        // (a real refusal answers 403 with its sentence): if it is not refused, ask for a fresh ticket and reconnect,
+        // at most MAX_POLICY_RETRIES times in a row (reset once a feed is accepted) so a lasting refusal never loops.
         void explainRefusal().then((sentence) => {
-          if (mountedRef.current && sentence) setRefusal({ sentence });
+          if (!mountedRef.current) return;
+          if (sentence) {
+            setRefusal({ sentence });
+          } else if (policyRetries.current < MAX_POLICY_RETRIES) {
+            policyRetries.current += 1;
+            setRefusal(null);
+            scheduleRetry(TICKET_RETRY_FLOOR_MS / 5);
+          }
         });
         return;
       }
@@ -225,6 +239,7 @@ export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWeb
       setStatus("error");
     };
   }, [orgId, cleanup, scheduleRetry]);
+
 
   connectRef.current = () => { void connect(); };
 

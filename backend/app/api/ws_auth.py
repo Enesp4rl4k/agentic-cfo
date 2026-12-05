@@ -16,6 +16,8 @@ was issued under (a password reset ends the ticket's authority too).
 """
 from __future__ import annotations
 
+import time
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import session_factory
@@ -27,13 +29,18 @@ from app.services.ws_ticket import WsGrant
 REFUSED = 1008
 
 
+def expired(expires_at: int | float | None) -> bool:
+    """Whether the session a socket was opened under has ended. A missing expiry counts as ended."""
+    return not expires_at or float(expires_at) <= time.time()
+
+
 async def user_for_grant(db: AsyncSession, grant: WsGrant | None) -> User | None:
     """The active user a ticket grant names, or None.
 
     The organisation is compared with the user's *current* one: a user who
     switched company after asking for the ticket does not get the old company's feed.
     """
-    if grant is None:
+    if grant is None or expired(grant.expires_at):
         return None
     user = await db.get(User, grant.user_id)
     if (
@@ -98,4 +105,6 @@ async def websocket_caller(
                 return None
         if user is not None:
             db.expunge(user)
+            # The expiry travels with the user to the handler, which asks again (`expired`) as it goes.
+            user.ws_expires_at = grant.expires_at  # type: ignore[attr-defined]
         return user

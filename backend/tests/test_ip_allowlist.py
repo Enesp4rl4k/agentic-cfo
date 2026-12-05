@@ -6,6 +6,7 @@ production does it: a trusted proxy count of 1 and an X-Forwarded-For header.
 from __future__ import annotations
 
 import logging
+import time
 
 import pytest
 import pytest_asyncio
@@ -172,7 +173,7 @@ async def test_websockets_are_held_to_the_list(client, monkeypatch):
 
     async def connect(ip=None):
         # a ticket is single use: each connect attempt asks for its own
-        ticket = await ws_ticket.issue(user_id, org_id, 0, "ws:alerts")
+        ticket = await ws_ticket.issue(user_id, org_id, 0, "ws:alerts", int(time.time()) + 1800)
         return await ws_auth.websocket_caller(ticket, ip, purpose="ws:alerts")
 
     assert await connect("203.0.113.9") is not None

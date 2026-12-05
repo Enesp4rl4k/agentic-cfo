@@ -13,6 +13,7 @@ and both of the app's sockets were open:
 from __future__ import annotations
 
 import inspect
+import time
 import uuid
 from types import SimpleNamespace
 from typing import Any
@@ -32,6 +33,7 @@ from tests.db_helpers import gecici_veritabani
 
 ORG_A = str(uuid.uuid4())
 ORG_B = str(uuid.uuid4())
+LATER = int(time.time()) + 1800
 
 
 def _flat(routes):
@@ -93,15 +95,19 @@ async def test_only_an_active_current_users_grant_identifies_a_caller() -> None:
         user = await _user(maker, org_id=ORG_A)
         inactive = await _user(maker, org_id=ORG_A, active=False)
         async with maker() as db:
-            grant = WsGrant(user.id, ORG_A, 0)
+            grant = WsGrant(user.id, ORG_A, 0, LATER)
             assert (await ws_auth.user_for_grant(db, grant)).id == user.id
             assert await ws_auth.user_for_grant(db, None) is None
-            assert await ws_auth.user_for_grant(db, WsGrant(inactive.id, ORG_A, 0)) is None
-            assert await ws_auth.user_for_grant(db, WsGrant(str(uuid.uuid4()), ORG_A, 0)) is None
+            # the session that opened the socket has ended / is about to
+            assert await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_A, 0, int(time.time()) - 1)) is None
+            assert await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_A, 0, 0)) is None
+            assert (await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_A, 0, int(time.time()) + 5))).id == user.id
+            assert await ws_auth.user_for_grant(db, WsGrant(inactive.id, ORG_A, 0, LATER)) is None
+            assert await ws_auth.user_for_grant(db, WsGrant(str(uuid.uuid4()), ORG_A, 0, LATER)) is None
             # a password reset (token version) or a switch of company ends the grant
-            assert await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_A, 1)) is None
-            assert await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_B, 0)) is None
-            assert await ws_auth.user_for_grant(db, WsGrant(user.id, None, 0)) is None
+            assert await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_A, 1, LATER)) is None
+            assert await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_B, 0, LATER)) is None
+            assert await ws_auth.user_for_grant(db, WsGrant(user.id, None, 0, LATER)) is None
 
 
 # ── the routes ───────────────────────────────────────────────────────────────
@@ -135,12 +141,52 @@ def test_alerts_for_ones_own_organisation_connect(monkeypatch) -> None:
         assert ws.receive_json()["type"] == "connected"
 
 
-def test_the_session_token_in_the_url_is_refused() -> None:
-    """The old `?token=` is not a way in any more (no compatibility path): it would be logged by the proxy."""
-    jwt = create_access_token(str(uuid.uuid4()), "a@example.com", "analyst")
-    assert _refused(f"/api/v1/ws/alerts/{ORG_A}?token={jwt}") == ws_auth.REFUSED
-    assert _refused(f"/api/v1/ws/chat?token={jwt}") == ws_auth.REFUSED
-    assert _refused(f"/api/v1/ws/chat?ticket={jwt}") == ws_auth.REFUSED  # not a ticket either
+async def _socket_outcome(path: str, query: str) -> tuple[bool, int | None]:
+    """Drive the real ASGI app with a WebSocket scope in this event loop: (accepted?, close code)."""
+    import asyncio
+
+    scope = {
+        "type": "websocket", "asgi": {"version": "3.0"}, "http_version": "1.1", "scheme": "ws",
+        "path": path, "raw_path": path.encode(), "query_string": query.encode(), "headers": [],
+        "client": ("127.0.0.1", 50000), "server": ("testserver", 80), "subprotocols": [],
+    }
+    inbox: list[dict[str, Any]] = [{"type": "websocket.connect"}]
+    out: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        if inbox:
+            return inbox.pop(0)
+        await asyncio.sleep(0.05)
+        return {"type": "websocket.disconnect", "code": 1000}
+
+    async def send(message: dict[str, Any]) -> None:
+        out.append(message)
+
+    await app(scope, receive, send)
+    closes = [m.get("code") for m in out if m["type"] == "websocket.close"]
+    return any(m["type"] == "websocket.accept" for m in out), (closes[0] if closes else None)
+
+
+@pytest.mark.asyncio
+async def test_the_session_token_in_the_url_is_refused(monkeypatch) -> None:
+    """The old `?token=` is not a way in any more (no compatibility path): it would be logged by the proxy.
+
+    The caller is real: an active, verified user in the database with a valid access token for their own company.
+    Anything less is refused whatever the code does, which proves nothing.
+    """
+    async with gecici_veritabani() as maker:
+        monkeypatch.setattr(ws_auth, "session_factory", lambda: maker)
+        user = await _user(maker, org_id=ORG_A)
+        jwt = create_access_token(user.id, user.email, "analyst")
+        for path in (f"/api/v1/ws/alerts/{ORG_A}", "/api/v1/ws/chat"):
+            for query in (f"token={jwt}", f"ticket={jwt}", f"token={jwt}&ticket=nope"):
+                assert await _socket_outcome(path, query) == (False, ws_auth.REFUSED), (path, query)
+        # control: the same user, with a real one-time ticket, does get in (so the driver can tell the difference)
+        from app.services import ws_ticket
+
+        ticket = await ws_ticket.issue(user.id, ORG_A, 0, "ws:alerts", LATER)
+        accepted, _code = await _socket_outcome(f"/api/v1/ws/alerts/{ORG_A}", f"ticket={ticket}")
+        assert accepted
 
 
 def test_chat_without_a_token_is_refused(monkeypatch) -> None:
