@@ -10,7 +10,7 @@ from typing import Any
 
 from app.services.ingest.dosya_sinyalleri import metindeki_para, para_degeri_mi, para_jetonsuz
 from app.services.ingest.okuma import ReadLedger
-from app.services.ingest.para_beyani import baslik_beyani, disaridaki_anmalar
+from app.services.ingest.para_beyani import anmalar, baslik_beyani, disaridaki_anmalar
 from app.services.ingest.table import bos
 
 CELISKILI = "çelişkili"
@@ -105,6 +105,9 @@ def _sayfa_para_birimi(tablo: Any, txs: list[dict[str, Any]]) -> None:
     and the workbook's text are not sources.
     """
     beyan, adi, anma = _baslik_beyanlari(tablo), _kolon_adi_para(tablo), _sayfa_anmalari(tablo)
+    # Loose mentions in the sheet's TITLE lines ("USD HESABI", "Hesap No: 12345 USD"): never a source, but evidence a
+    # sheet-level source can contradict.
+    baslik_anma = anmalar(" ".join(tablo.ust_satirlar))
     # Currencies written in this sheet's amount cells or mentioned where a guess either way would be wrong.
     jetonlar = {str(tx["currency"]) for tx in txs
                 if tx.get("currency_from_cell") and tx.get("currency") and not tx.get("currency_unreadable")}
@@ -118,6 +121,14 @@ def _sayfa_para_birimi(tablo: Any, txs: list[dict[str, Any]]) -> None:
             soz = " / ".join(sorted(kaynaklar))
             tx["currency"], tx["currency_unreadable"] = None, soz[:20]
             tx["raw_text"] = f"{tx.get('raw_text', '')}{chr(10)}[para birimi] satır ve sayfa farklı para birimi söylüyor ({soz}): çelişiyor"
+        elif not kendi and kaynaklar and (celisen := baslik_anma - kaynaklar):
+            # CONTRADICTING DOCUMENT-LEVEL EVIDENCE: the header names one currency (an amount column's name, a strict
+            # statement) and a title line mentions ANOTHER. Booking either would be a guess: the row waits. A currency a
+            # row writes in its own cells (`kendi`) is certain for that row and is not touched; a title that only repeats the
+            # header's currency is no contradiction.
+            soz = " / ".join(sorted(kaynaklar | celisen))
+            tx["currency"], tx["currency_unreadable"] = None, soz[:20]
+            tx["raw_text"] = f"{tx.get('raw_text', '')}{chr(10)}[para birimi] sayfa başlığı ve sütun adı farklı para birimi söylüyor ({soz}): çelişiyor"
         elif kaynaklar:
             tx["currency"] = next(iter(kaynaklar))
         else:

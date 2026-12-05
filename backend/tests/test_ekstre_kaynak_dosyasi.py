@@ -122,3 +122,69 @@ async def test_sutun_adindaki_para_birimi_yukleme_yolunda_da_okunur(ad: str, met
         _, k2, b2 = await yukleme(yol, taban, tmp_path, monkeypatch)
         assert imza(k2, b2) == imza(k1, b1), f"{ad} taban={taban}"
         assert all(r["currency"] != "TRY" for r in k2), f"{ad} taban={taban}: TRY kabul edildi"
+
+
+# ── çelişen belge düzeyi kanıt: BEKLER, asla kabul edilmez ─────────────────────────────────────────────────────
+
+def _ekstre(baslik: str, ust: str = "", tutar: str = "Tutar", hucre: str = "", ek: str = "") -> str:
+    """Dört hareketli, noktalı virgüllü ekstre; `ust` tablonun üstündeki başlık satırı, `hucre` ilk satırın tutar eki."""
+    satirlar = ["05.01.2026;ODEME R001 a;1.234,50" + hucre + ";11.234,50", "06.01.2026;ODEME R002 b;-10,00;11.224,50",
+                "14.01.2026;ODEME R003 c;2.500,00;13.724,50", "20.01.2026;ODEME R004 d;-450,75;13.273,75"]
+    ust_blok = [ust, ""] if ust else []
+    if ek:   # beşinci, para sütunu olmayan sütun (bir kur, bir karşılık)
+        satirlar = [f"{x};35,10" for x in satirlar]
+    return chr(10).join([*ust_blok, f"İşlem Tarihi;Açıklama;{tutar};{baslik}" + (f";{ek}" if ek else ""), *satirlar, ""])
+
+
+# ad -> (dosya metni, beklenen: kabul edilen para birimi ya da None = hepsi bekler)
+CELISKI = {
+    "usd_baslik_eur_sutun": (_ekstre("Bakiye", "USD HESABI HAREKETLERI", "Tutar (EUR)"), None),
+    "euro_baslik_usd_sutun": (_ekstre("Bakiye", "EURO HESABI HAREKETLERI", "Tutar (USD)"), None),
+    "hesap_no_usd_eur_sutun": (_ekstre("Bakiye", "Hesap No: 12345 USD", "Tutar (EUR)"), None),
+    "usd_baslik_usd_sutun_kontrol": (_ekstre("Bakiye", "USD HESABI HAREKETLERI", "Tutar (USD)"), "USD"),
+    "yalniz_tutar_usd": (_ekstre("Bakiye", "", "Tutar (USD)"), "USD"),
+    "yalniz_bakiye_eur": (_ekstre("Bakiye (EUR)", "", "Tutar"), "EUR"),
+    "tutar_dolar_simgesi": (_ekstre("Bakiye", "", "Tutar ($)"), "USD"),
+    "kur_usd_tl_baslik": (_ekstre("Bakiye", "Para Birimi: TL", "Tutar", ek="Kur (USD)"), "TRY"),
+    "karsilik_usd_yaninda_tutar_tl": (_ekstre("Bakiye", "", "Tutar (TL)", ek="Karşılık (USD)"), "TRY"),
+}
+
+
+@pytest.mark.parametrize("ad", sorted(CELISKI))
+async def test_celisen_belge_duzeyi_kanit_bekler_uyumlu_olan_kabul_edilir(ad: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Başlık bir para birimi, sütun adı başka birini söylüyorsa satırlar BEKLER (yükleme ve doğrudan yol, taban TRY ve YOK); tek başına
+    sütun adı, uyumlu başlık, simge ve başka sütunun adı eskisi gibi çalışır."""
+    from tests.ekstre_yol import dogrudan
+
+    metin, beklenen = CELISKI[ad]
+    yol = tmp_path / f"{ad}.csv"
+    yol.write_text(metin, encoding="utf-8")
+    for taban in ("TRY", None):
+        _, k1, b1 = await dogrudan(yol, taban, tmp_path, monkeypatch)
+        _, k2, b2 = await yukleme(yol, taban, tmp_path, monkeypatch)
+        assert imza(k2, b2) == imza(k1, b1), f"{ad} taban={taban}: yollar farklı"
+        if beklenen is None:
+            assert not k1 and len(b1) == 4, f"{ad} taban={taban}: kabul edildi {[r['currency'] for r in k1]} {[r.get('hold_reasons') for r in b1]}"
+            assert all(not r.get("currency") for r in b1)
+        elif taban or ad.startswith(("yalniz", "tutar_dolar", "usd_baslik_usd")) or ad in ("kur_usd_tl_baslik", "karsilik_usd_yaninda_tutar_tl"):
+            assert len(k1) == 4 and {r["currency"] for r in k1} == {beklenen}, f"{ad} taban={taban}: {[r['currency'] for r in k1]} {[r.get('hold_reasons') for r in b1]}"
+
+
+async def test_satirin_kendi_hucresindeki_para_birimi_yalniz_o_satiri_bekletir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`Tutar (USD)` sütununda bir satırın hücresi EUR yazıyorsa yalnız o satır bekler, diğerleri USD kabul edilir."""
+    from tests.ekstre_yol import dogrudan
+
+    yol = tmp_path / "hucre_eur.csv"
+    yol.write_text(_ekstre("Bakiye", "", "Tutar (USD)", " EUR"), encoding="utf-8")
+    for taban in ("TRY", None):
+        _, k1, b1 = await dogrudan(yol, taban, tmp_path, monkeypatch)
+        _, k2, b2 = await yukleme(yol, taban, tmp_path, monkeypatch)
+        assert imza(k2, b2) == imza(k1, b1)
+        assert len(b1) == 1 and {r["currency"] for r in k1} <= {"USD"}
+
+
+def test_belge_metni_yalniz_ic_sutun_adlarini_ayiklar_kullanici_metnine_dokunmaz() -> None:
+    from app.services.ingest.rows import belge_metni
+
+    metin = chr(10).join(["tarih;tutar;__belirsiz_tarih;__hucre_para", "__belirsiz_tarih notu R001;5;;"])
+    assert belge_metni(metin) == chr(10).join(["tarih;tutar;;", "__belirsiz_tarih notu R001;5;;"])

@@ -42,7 +42,14 @@ def dosyalar() -> list[str]:
         a = _aile(d)
         if a not in en_kucuk or (KLASOR / d).stat().st_size < (KLASOR / en_kucuk[a]).stat().st_size:
             en_kucuk[a] = d
-    return sorted({*en_kucuk.values(), *(e for e in _EK if e in hepsi)})
+    # her adlı banka düzeninden bir CSV ve her kodlamadan (UTF-16 LE/BE, ISO-8859-9) bir dosya
+    bankalar: dict[str, str] = {}
+    for d in (x for x in hepsi if x.startswith("banka_") and x.endswith(".csv")):
+        b = "_".join(d.split("_")[:2])
+        if b not in bankalar or (KLASOR / d).stat().st_size < (KLASOR / bankalar[b]).stat().st_size:
+            bankalar[b] = d
+    kodlamalar = [d for d in hepsi if d.startswith(("kodlama_utf16le", "kodlama_utf16be", "kodlama_iso88599"))][:3]
+    return sorted({*en_kucuk.values(), *(e for e in _EK if e in hepsi), *bankalar.values(), *kodlamalar})
 
 
 def ornekler() -> list[str]:

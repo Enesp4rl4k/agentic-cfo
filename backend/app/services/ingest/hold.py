@@ -74,10 +74,11 @@ def resolve_currency(
         elif orakel := _orakel_celiskisi(row, raw_text, base_currency):
             # ORACLE GUARD: the main branch read ANOTHER currency from this document's text, or from this row's own text
             # (`ana_surum_para_birimi`), or the stored original could not be read: the assumption is not accepted, the
-            # row waits. It is asked whether or not a company currency is known (so confirming the company currency
-            # later releases the same rows, `held_rows.fill_currency` asks the same question): without one the row is
-            # `currency_unreadable`, which confirming does NOT release (a `currency_unknown` row would be released in that
-            # currency). The oracle never sets a currency.
+            # row waits. It is asked whether or not a company currency is known. Without one, a DOCUMENT-level verdict (or an
+            # unreadable original) makes the row `currency_unreadable`, which confirming the company currency does NOT release
+            # (a `currency_unknown` row would be released in that currency); only the row's OWN text is left to
+            # `held_rows.fill_currency`, which asks the same question against the currency being confirmed. The oracle never
+            # sets a currency.
             row["currency"], row["currency_unreadable"] = None, f"belge: {orakel}"[:20]
             row["raw_text"] = f"{row.get('raw_text', '')}{chr(10)}[para birimi] belge/satır metni: {orakel}, taban {base_currency or 'yok'}: belirsiz"
         elif base_currency:

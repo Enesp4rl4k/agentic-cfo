@@ -53,7 +53,8 @@ logger = logging.getLogger(__name__)
 
 # The marker keys a statement row carries between the readers and its parse: none of them is stored.
 IC_ISARETLER = (RAW_PREFIX, BELIRSIZ_TARIH_SUTUNU, BELIRSIZ_TUTAR_SUTUNU, BELIRSIZ_PARA_SUTUNU, HUCRE_PARA_SUTUNU)
-_IC_ISARET_ADI = re.compile("|".join(re.escape(k) + r"\w*" for k in IC_ISARETLER))
+# Only a WHOLE field (a column name of the normalised table) is an internal name: user text that merely contains one stays.
+_IC_ISARET_ADI = re.compile("(?m)(?:^|(?<=[;,\t|]))(?:" + "|".join(re.escape(k) + r"\w*" for k in IC_ISARETLER) + ")(?=$|[;,\t|])")
 
 
 def belge_metni(metin: str) -> str:
