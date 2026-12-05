@@ -152,12 +152,18 @@ async def connect_github(
 
     try:
         github_user = await connector.validate_token()
-    except Exception:
-        logger.exception("GitHub anahtarı doğrulanamadı")
+    except Exception as exc:
+        logger.exception("GitHub anahtarı doğrulanamadı org=%s", org_id)
+        # httpx reports the status of GitHub's answer; only 401/403 say the token itself is the problem.
+        status = getattr(getattr(exc, "response", None), "status_code", None)
         raise HTTPException(
             status_code=400,
-            detail="GitHub anahtarı geçersiz ya da yetkisi yetersiz.",
-        )
+            detail=(
+                "GitHub anahtarı geçersiz ya da yetkisi yetersiz."
+                if status in (401, 403)
+                else "GitHub'a bağlanılamadı."
+            ),
+        ) from exc
 
     # Persist config to DB (replaces in-memory store)
     config = {
@@ -252,7 +258,7 @@ async def sync_github(
             days=body.days,
         )
     except Exception:
-        logger.exception("GitHub verisi alınamadı")
+        logger.exception("GitHub verisi alınamadı org=%s", org_id)
         raise HTTPException(
             status_code=502,
             detail="GitHub verisi alınamadı. Lütfen biraz sonra yeniden deneyin.",

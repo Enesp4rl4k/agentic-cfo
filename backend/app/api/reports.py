@@ -224,10 +224,10 @@ async def download_unified_pdf(
             reporting_period=ctx.reporting_period,
         )
     except RuntimeError:
-        logger.exception("Birleşik PDF üretilemedi (çalışma ortamı)")
+        logger.exception("Birleşik PDF üretilemedi (çalışma ortamı) org=%s", org_id)
         raise HTTPException(
             status_code=500,
-            detail="PDF oluşturulamadı. Lütfen biraz sonra yeniden deneyin.",
+            detail="PDF şu anda oluşturulamıyor. Sorun bizde; destek ekibine bildirin.",
         )
     except Exception:
         logger.exception("Unified PDF generation failed for org=%s", org_id)

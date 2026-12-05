@@ -138,7 +138,7 @@ async def swot_from_data(
             use_llm=req.use_llm,
         )
     except Exception:
-        logger.exception("SWOT analizi başarısız")
+        logger.exception("SWOT analizi başarısız org=%s", current_user.org_id)
         raise HTTPException(
             status_code=500,
             detail="SWOT analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
@@ -178,7 +178,7 @@ async def swot_from_job(
             use_llm=req.use_llm,
         )
     except Exception:
-        logger.exception("SWOT analizi (analiz kaydından) başarısız")
+        logger.exception("SWOT analizi (analiz kaydından) başarısız org=%s", current_user.org_id)
         raise HTTPException(
             status_code=500,
             detail="SWOT analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
@@ -220,7 +220,7 @@ async def swot_from_org(
             use_llm=req.use_llm,
         )
     except Exception:
-        logger.exception("SWOT analizi (şirket verisinden) başarısız")
+        logger.exception("SWOT analizi (şirket verisinden) başarısız org=%s", current_user.org_id)
         raise HTTPException(
             status_code=500,
             detail="SWOT analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",

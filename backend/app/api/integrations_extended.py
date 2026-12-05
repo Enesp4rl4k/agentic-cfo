@@ -250,7 +250,7 @@ async def export_to_sheets(
             "error": None,
         }
     except Exception:
-        logger.exception("Google Sheets dışa aktarma başarısız")
+        logger.exception("Google Sheets dışa aktarma başarısız org=%s", current_user.org_id)
         raise HTTPException(502, "Google Sheets'e aktarılamadı. Lütfen biraz sonra yeniden deneyin.")
 
 
@@ -281,7 +281,7 @@ async def import_from_sheets(
             "error": None,
         }
     except Exception:
-        logger.exception("Google Sheets içe aktarma başarısız")
+        logger.exception("Google Sheets içe aktarma başarısız org=%s", current_user.org_id)
         raise HTTPException(502, "Google Sheets'ten veri alınamadı. Lütfen biraz sonra yeniden deneyin.")
 
 

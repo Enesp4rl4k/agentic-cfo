@@ -89,7 +89,7 @@ async def multi_period_comparison(
         engine = MultiPeriodComparisonEngine()
         report = engine.compare(period_data_list)
     except Exception:
-        logger.exception("Dönem karşılaştırması başarısız")
+        logger.exception("Dönem karşılaştırması başarısız org=%s", user.org_id)
         raise HTTPException(
             status_code=500,
             detail="Dönem karşılaştırması tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",

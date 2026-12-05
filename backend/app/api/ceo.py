@@ -81,7 +81,7 @@ async def run_ceo_analysis(
         # A file reaches the CEO pipeline only through a job its caller owns.
         raise HTTPException(
             status_code=422,
-            detail="Dosya yolu ile analiz başlatılamaz; yüklediğiniz dosyanın analizini yüklenen dosya üzerinden başlatın.",
+            detail="Bu yolla analiz başlatılamıyor. Dosyanızı yükleyin ve analizi yükleme ekranından başlatın.",
         )
 
 
@@ -222,7 +222,7 @@ async def run_ceo_analysis_async(
         # A file reaches the CEO pipeline only through a job its caller owns.
         raise HTTPException(
             status_code=422,
-            detail="Dosya yolu ile analiz başlatılamaz; yüklediğiniz dosyanın analizini yüklenen dosya üzerinden başlatın.",
+            detail="Bu yolla analiz başlatılamıyor. Dosyanızı yükleyin ve analizi yükleme ekranından başlatın.",
         )
 
 
@@ -357,7 +357,7 @@ async def export_board_deck_pdf(
     try:
         from app.services.pdf_export import board_deck_to_pdf
     except ImportError:
-        logger.exception("PDF modülü yüklenemedi")
+        logger.exception("PDF modülü yüklenemedi org=%s", current_user.org_id)
         raise HTTPException(
             status_code=500,
             detail="PDF dışa aktarma şu anda kullanılamıyor. Lütfen destek ekibiyle iletişime geçin.",
@@ -370,10 +370,10 @@ async def export_board_deck_pdf(
             okr_status=body.okr_status,
         )
     except RuntimeError:
-        logger.exception("Yönetim kurulu sunumu PDF üretimi başarısız")
+        logger.exception("Yönetim kurulu sunumu PDF üretimi başarısız org=%s", current_user.org_id)
         raise HTTPException(
             status_code=500,
-            detail="Yönetim kurulu sunumu PDF'i oluşturulamadı. Lütfen biraz sonra yeniden deneyin.",
+            detail="PDF şu anda oluşturulamıyor. Sorun bizde; destek ekibine bildirin.",
         )
 
     company = (body.company_name or "board-deck").lower().replace(" ", "-")

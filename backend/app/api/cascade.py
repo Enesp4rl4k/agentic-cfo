@@ -249,7 +249,7 @@ async def simulate_cascade(
         # No stand-in figure: the request is refused with the inputs the company's data lacks.
         raise HTTPException(status_code=422, detail={"message": str(exc), "missing": exc.missing}) from exc
     except Exception:
-        logger.exception("Cascade simülasyonu başarısız")
+        logger.exception("Cascade simülasyonu başarısız org=%s", current_user.org_id)
         raise HTTPException(
             status_code=500,
             detail="Simülasyon tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",

@@ -114,7 +114,7 @@ async def _render(coro: Any) -> bytes:
         logger.exception("Rapor PDF'i oluşturulamadı")
         raise HTTPException(
             status_code=503,
-            detail="Rapor PDF'i oluşturulamadı. Lütfen biraz sonra yeniden deneyin.",
+            detail="PDF şu anda oluşturulamıyor. Sorun bizde; destek ekibine bildirin.",
         ) from exc
 
 

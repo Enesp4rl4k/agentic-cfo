@@ -108,8 +108,13 @@ class EFaturaClient:
             logger.info("GİB e-Fatura: giriş başarılı (VKN=%s, sandbox=%s)", self.vkn, self.sandbox)
             return self._token
         except httpx.HTTPStatusError as exc:
-            logger.warning("GİB giriş reddedildi: HTTP %s", exc.response.status_code)
-            raise GIBError("GİB'e giriş yapılamadı; kullanıcı bilgilerinizi kontrol edin.") from exc
+            status = exc.response.status_code
+            logger.warning("GİB giriş reddedildi: HTTP %s", status)
+            if status in (401, 403):
+                raise GIBError("GİB'e giriş yapılamadı; kullanıcı bilgilerinizi kontrol edin.") from exc
+            if status == 429 or status >= 500:
+                raise GIBError("GİB şu anda yanıt vermiyor, biraz sonra yeniden deneyin.") from exc
+            raise GIBError("GİB'e giriş yapılamadı.") from exc
         except Exception as exc:
             logger.warning("GİB bağlantısı kurulamadı: %s", type(exc).__name__)
             raise GIBError("GİB'e bağlanılamadı. Lütfen biraz sonra yeniden deneyin.") from exc

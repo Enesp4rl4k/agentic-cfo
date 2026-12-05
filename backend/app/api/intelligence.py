@@ -97,7 +97,7 @@ async def get_analysis_history(
             "events":  [e.to_dict() for e in history],
         }
     except Exception:
-        logger.exception("Temporal geçmiş okunamadı")
+        logger.exception("Temporal geçmiş okunamadı org=%s", org_id)
         raise HTTPException(
             status_code=500,
             detail="Geçmiş analiz kayıtları okunamadı. Lütfen biraz sonra yeniden deneyin.",
@@ -134,7 +134,7 @@ async def record_analysis(
         )
         return {"data": {"event_id": event.event_id, "recorded_at": event.recorded_at}, "error": None}
     except Exception:
-        logger.exception("Temporal analiz kaydı eklenemedi")
+        logger.exception("Temporal analiz kaydı eklenemedi org=%s", org_id)
         raise HTTPException(
             status_code=500,
             detail="Analiz kaydı eklenemedi. Lütfen biraz sonra yeniden deneyin.",
@@ -167,7 +167,7 @@ async def compute_delta(
             return {"data": None, "error": "Karsilastirilacak gecmis veri bulunamadi"}
         return {"data": delta.to_dict(), "error": None}
     except Exception:
-        logger.exception("Temporal karşılaştırma hesaplanamadı")
+        logger.exception("Temporal karşılaştırma hesaplanamadı org=%s", org_id)
         raise HTTPException(
             status_code=500,
             detail="Karşılaştırma hazırlanamadı. Lütfen biraz sonra yeniden deneyin.",
@@ -216,7 +216,7 @@ async def detect_trends(
             "error": None,
         }
     except Exception:
-        logger.exception("Temporal eğilim tespiti başarısız")
+        logger.exception("Temporal eğilim tespiti başarısız org=%s", org_id)
         raise HTTPException(
             status_code=500,
             detail="Eğilim analizi hazırlanamadı. Lütfen biraz sonra yeniden deneyin.",
@@ -241,7 +241,7 @@ async def health_timeline(
         timeline = await engine.get_health_timeline(org_id=org_id, limit=limit)
         return {"data": {"org_id": org_id, "timeline": timeline}, "error": None}
     except Exception:
-        logger.exception("Sağlık zaman çizelgesi okunamadı")
+        logger.exception("Sağlık zaman çizelgesi okunamadı org=%s", org_id)
         raise HTTPException(
             status_code=500,
             detail="Sağlık geçmişi okunamadı. Lütfen biraz sonra yeniden deneyin.",
@@ -294,7 +294,7 @@ async def negotiation_cash_crisis(
         result = await session.run_cash_crisis_protocol(runway_months=req.runway_months)
         return {"data": result, "error": None}
     except Exception:
-        logger.exception("Nakit krizi protokolü başarısız")
+        logger.exception("Nakit krizi protokolü başarısız org=%s", org_id)
         raise HTTPException(
             status_code=500,
             detail="Nakit krizi protokolü çalıştırılamadı. Lütfen biraz sonra yeniden deneyin.",
@@ -321,7 +321,7 @@ async def negotiation_budget_revision(
         result = await session.run_budget_revision_protocol(cut_pct=req.cut_target_pct)
         return {"data": result, "error": None}
     except Exception:
-        logger.exception("Bütçe revizyon protokolü başarısız")
+        logger.exception("Bütçe revizyon protokolü başarısız org=%s", org_id)
         raise HTTPException(
             status_code=500,
             detail="Bütçe revizyon protokolü çalıştırılamadı. Lütfen biraz sonra yeniden deneyin.",
@@ -359,7 +359,7 @@ async def negotiation_ask(
         else:
             return {"data": None, "error": f"Agent '{req.to_agent}' yanit vermedi (timeout {req.timeout}s)"}
     except Exception:
-        logger.exception("Ajan müzakere mesajı başarısız")
+        logger.exception("Ajan müzakere mesajı başarısız org=%s", org_id)
         raise HTTPException(
             status_code=500,
             detail="Ajanla görüşme tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",

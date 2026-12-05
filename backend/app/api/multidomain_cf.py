@@ -214,7 +214,7 @@ async def multidomain_headcount(
     except CounterfactualInputsMissing as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception:
-        logger.exception("Kadro senaryosu hesaplanamadı")
+        logger.exception("Kadro senaryosu hesaplanamadı org=%s", current_user.org_id)
         raise HTTPException(
             status_code=500,
             detail="Kadro senaryosu hesaplanamadı. Lütfen biraz sonra yeniden deneyin.",
@@ -254,7 +254,7 @@ async def multidomain_marketing(
     except CounterfactualInputsMissing as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception:
-        logger.exception("Pazarlama senaryosu hesaplanamadı")
+        logger.exception("Pazarlama senaryosu hesaplanamadı org=%s", current_user.org_id)
         raise HTTPException(
             status_code=500,
             detail="Pazarlama senaryosu hesaplanamadı. Lütfen biraz sonra yeniden deneyin.",
@@ -295,7 +295,7 @@ async def multidomain_tech(
     except CounterfactualInputsMissing as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception:
-        logger.exception("Teknoloji senaryosu hesaplanamadı")
+        logger.exception("Teknoloji senaryosu hesaplanamadı org=%s", current_user.org_id)
         raise HTTPException(
             status_code=500,
             detail="Teknoloji senaryosu hesaplanamadı. Lütfen biraz sonra yeniden deneyin.",

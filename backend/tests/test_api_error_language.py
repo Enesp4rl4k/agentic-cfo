@@ -15,6 +15,9 @@ Two more rules sit beside the language check:
   exception (`str(exc)`, `f"...{exc}"`) is refused: the cause goes to the log (`logger.exception`) and the
   person reads one fixed Turkish sentence. A narrow, expected domain exception (`except PeriodError as exc`) may
   still pass its own message on, because its text is written for the person.
+- A 404/403 raised inside a `try` is not a failure. When the `try` body raises an `HTTPException` (directly, or
+  through a helper that does: `_HTTP_RAISERS`), an `except Exception` after it must be preceded by
+  `except HTTPException: raise`, or the refusal turns into a 500 "try again".
 - The product's words: a company is a "şirket" and a run is an "analiz", never "organizasyon" or "Job" (an
   English word and an internal term). `_FORBIDDEN_WORDS` is matched case-insensitively at the start of a word,
   so Turkish suffixes ("organizasyona", "Job'lar") are caught too.
@@ -261,6 +264,45 @@ def passthrough_in_source(source: str) -> list[tuple[int, str]]:
     return out
 
 
+# Helpers whose job is to raise an HTTPException (a 404 for something that is not the caller's).
+_HTTP_RAISERS = frozenset({"load_owned_job", "_load_dashboard_for_job", "_get_pnl"})
+
+# (file, line of the `except Exception`) that may swallow an HTTPException, with the reason. Stale entries fail.
+_ALLOWED_SWALLOW: dict[tuple[str, int], str] = {}
+
+
+def swallowed_http_in_source(source: str) -> list[int]:
+    """Lines of `except Exception` clauses whose `try` body raises an HTTPException that no earlier clause lets through."""
+    out: list[int] = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Try):
+            continue
+        raises = False
+        for stmt in node.body:
+            for n in ast.walk(stmt):
+                if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call):
+                    raises = raises or getattr(n.exc.func, "id", None) == "HTTPException"
+                elif isinstance(n, ast.Call):
+                    raises = raises or ast.unparse(n.func).split(".")[-1] in _HTTP_RAISERS
+        if not raises:
+            continue
+        for i, handler in enumerate(node.handlers):
+            if not _is_broad(handler):
+                continue
+            earlier = [ast.unparse(h.type) if h.type else "" for h in node.handlers[:i]]
+            if not any("HTTPException" in e for e in earlier):
+                out.append(handler.lineno)
+    return out
+
+
+def swallowed_http(api_dir: Path = _API) -> list[tuple[str, int]]:
+    return [
+        (path.name, line)
+        for path in sorted(api_dir.glob("*.py"))
+        for line in swallowed_http_in_source(path.read_text(encoding="utf-8"))
+    ]
+
+
 def exception_passthroughs(api_dir: Path = _API) -> list[tuple[str, int, str]]:
     out: list[tuple[str, int, str]] = []
     for path in sorted(api_dir.glob("*.py")):
@@ -285,6 +327,29 @@ def test_no_exception_text_in_api_errors() -> None:
         "`logger.exception(...)` and answer with a fixed Turkish sentence:\n  "
         + "\n  ".join(f"app/api/{f}:{line}: detail={s}" for f, line, s in bad)
     )
+
+
+def test_a_refusal_inside_try_is_not_swallowed_by_except_exception() -> None:
+    bad = [(f, line) for f, line in swallowed_http() if (f, line) not in _ALLOWED_SWALLOW]
+    assert not bad, (
+        "A `try` raises an HTTPException (404/403) and its `except Exception` would answer 500 instead; "
+        "put `except HTTPException: raise` before it:\n  "
+        + "\n  ".join(f"app/api/{f}:{line}" for f, line in bad)
+    )
+    assert not sorted(set(_ALLOWED_SWALLOW) - set(swallowed_http())), "stale _ALLOWED_SWALLOW entry"
+
+
+def test_swallow_detector_goes_red_on_the_unguarded_shape() -> None:
+    unguarded = (
+        "try:\n    await load_owned_job(db, i, u)\nexcept Exception:\n    raise HTTPException(500, 'x')\n"
+        "try:\n    raise HTTPException(404, 'y')\nexcept Exception:\n    pass\n"
+    )
+    assert swallowed_http_in_source(unguarded) == [3, 7]
+    guarded = (
+        "try:\n    await load_owned_job(db, i, u)\nexcept HTTPException:\n    raise\n"
+        "except Exception:\n    raise HTTPException(500, 'x')\n"
+    )
+    assert swallowed_http_in_source(guarded) == []
 
 
 def test_no_organizasyon_or_job_in_api_errors() -> None:

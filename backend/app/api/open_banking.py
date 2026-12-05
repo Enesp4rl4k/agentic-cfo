@@ -32,6 +32,7 @@ SETUP:
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -179,7 +180,7 @@ async def oauth_callback(
     Exchanges the code for tokens and saves the bank connection.
     """
     if error:
-        logger.warning("Banka yetkilendirmeyi reddetti: %s", error[:100])
+        logger.warning("Banka yetkilendirmeyi reddetti: %r", error[:100])
         raise HTTPException(
             status_code=400,
             detail="Banka yetkilendirmeyi tamamlamadı. Bağlantıyı yeniden başlatın.",
@@ -278,7 +279,7 @@ async def sync_transactions(
             end_date=end_date,
         )
     except Exception as exc:
-        logger.exception("Banka işlem senkronizasyonu başarısız")
+        logger.exception("Banka işlem senkronizasyonu başarısız org=%s", current_user.org_id)
         raise HTTPException(
             status_code=502,
             detail="İşlem senkronizasyonu tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
@@ -289,6 +290,12 @@ async def sync_transactions(
     if result.failed:
         # An outage, a refusal or a malformed response is a failed sync, never "no transactions".
         logger.warning("Banka işlem senkronizasyonu başarısız: %s", result.failed)
+        # `failed` names the bank's answer ("banka 401 yanıtı verdi"): a refused token is not fixed by retrying.
+        if re.search(r"\b(401|403)\b", str(result.failed)):
+            raise HTTPException(
+                status_code=502,
+                detail="Banka bağlantınızın yetkisi sona ermiş; bankayı yeniden bağlayın.",
+            )
         raise HTTPException(status_code=502, detail="İşlem senkronizasyonu tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
     summary = {

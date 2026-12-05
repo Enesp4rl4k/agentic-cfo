@@ -98,7 +98,7 @@ async def validate_csv(
     try:
         result = CSVValidator.validate(file_bytes, filename=file.filename)
     except Exception:
-        logger.exception("CSV doğrulaması başarısız")
+        logger.exception("CSV doğrulaması başarısız org=%s", user.org_id)
         raise HTTPException(
             status_code=422,
             detail="Dosya doğrulanamadı. Dosyanın geçerli bir CSV olduğunu kontrol edin.",
@@ -319,7 +319,7 @@ async def accept_column_mapping(
         except Exception:
             csv_bytes = body.csv_content.encode(body.encoding, errors="replace")
     except Exception:
-        logger.exception("CSV içeriği okunamadı")
+        logger.exception("CSV içeriği okunamadı org=%s", user.org_id)
         raise HTTPException(
             status_code=400,
             detail="CSV içeriği okunamadı. Karakter kodlamasını kontrol edin.",
@@ -363,7 +363,7 @@ async def accept_column_mapping(
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception:
         await db.rollback()
-        logger.exception("Sütun eşlemesi kabulü başarısız")
+        logger.exception("Sütun eşlemesi kabulü başarısız org=%s", user.org_id)
         raise HTTPException(
             status_code=500,
             detail="Sütun eşlemesi kaydedilemedi. Lütfen biraz sonra yeniden deneyin.",
