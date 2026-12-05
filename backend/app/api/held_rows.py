@@ -49,7 +49,7 @@ router = APIRouter()
 
 
 def _not_found() -> HTTPException:
-    return HTTPException(status_code=404, detail="Not found.")
+    return HTTPException(status_code=404, detail="Kayıt bulunamadı.")
 
 
 class HeldAction(BaseModel):
@@ -274,7 +274,7 @@ async def confirm_base_currency(
     """
     code = body.currency.strip().upper()
     if not is_currency_code(code):
-        raise HTTPException(status_code=422, detail="currency must be a known ISO-4217 code")
+        raise HTTPException(status_code=422, detail="Para birimi geçerli üç harfli bir kod olmalıdır.")
     org = await db.get(Organization, _org(user))
     if org is None:
         raise _not_found()

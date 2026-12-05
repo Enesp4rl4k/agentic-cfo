@@ -34,12 +34,12 @@ async def download_report(
     """Download a generated Excel or PDF report file."""
     report = await db.get(Report, report_id)
     if not report:
-        raise HTTPException(status_code=404, detail="Report not found.")
+        raise HTTPException(status_code=404, detail="Rapor bulunamadı.")
     # A report is its job's: took no user at all before, so any report id
     # downloaded any organisation's workbook.
     await load_owned_job(db, report.job_id, current_user)
     if not report.file_path or not os.path.exists(report.file_path):
-        raise HTTPException(status_code=404, detail="Report file not available on disk.")
+        raise HTTPException(status_code=404, detail="Rapor dosyası artık mevcut değil. Raporu yeniden oluşturun.")
 
     media_types: dict[str, str] = {
         ReportFormat.EXCEL.value: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

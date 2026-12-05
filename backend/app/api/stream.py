@@ -65,7 +65,7 @@ async def stream_job_events(
     # owns the job.
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
 
     # If job already finished, stream existing logs then done — no blocking wait
     from app.models.analysis_job import JobStatus
@@ -125,7 +125,7 @@ async def stream_job_events(
     if sse_manager.connection_count >= get_settings().sse_max_connections:
         raise HTTPException(
             status_code=429,
-            detail="Too many live event streams on this worker. Retry shortly.",
+            detail="Şu anda çok fazla canlı bağlantı açık. Biraz sonra yeniden deneyin.",
         )
 
     return StreamingResponse(

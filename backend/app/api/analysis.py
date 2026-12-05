@@ -65,12 +65,12 @@ async def start_analysis(
 
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
     _check_job_access(job, current_user)
     if job.status not in (JobStatus.PENDING, JobStatus.FAILED):
         raise HTTPException(
             status_code=409,
-            detail=f"Job is already in status '{job.status}'. Cannot re-run.",
+            detail="Bu analiz şu anda yeniden çalıştırılamaz; yalnızca bekleyen ya da başarısız olmuş analizler çalıştırılabilir.",
         )
 
     idem_key = request.headers.get("Idempotency-Key")
@@ -117,7 +117,7 @@ async def rerun_analysis(
 
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
     _check_job_access(job, current_user)
 
     sealed = (
@@ -136,7 +136,7 @@ async def rerun_analysis(
     if not await reopen_for_rerun(db, job_id):
         raise HTTPException(
             status_code=409,
-            detail=f"Job is in status '{job.status}'. Only completed or failed jobs can be rerun.",
+            detail="Bu analiz şu anda yeniden çalıştırılamaz; yalnızca tamamlanmış ya da başarısız olmuş analizler yeniden çalıştırılabilir.",
         )
     await db.commit()
     await enqueue_analysis(job_id, None)
@@ -172,13 +172,13 @@ async def apply_as_company_view(
 
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
     _check_job_access(job, current_user)
     if job.status != JobStatus.COMPLETED or not job.org_id:
-        raise HTTPException(status_code=409, detail="Only a completed analysis can become the company view.")
+        raise HTTPException(status_code=409, detail="Yalnızca tamamlanmış bir analiz şirketin güncel görünümü olabilir.")
     result = await saved_result(job_id, db)
     if not result.get("dashboard_json"):
-        raise HTTPException(status_code=409, detail="This analysis has no dashboard.")
+        raise HTTPException(status_code=409, detail="Bu analizde gösterilecek bir panel yok.")
 
     # Read before the commit inside apply_company_view expires the row.
     org_id = str(job.org_id)
@@ -239,7 +239,7 @@ async def get_analysis_status(
     """Poll job status and get logs."""
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
     _check_job_access(job, current_user)
     return {
         "data": {
@@ -283,10 +283,10 @@ async def approve_review(
     """
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
     _check_job_access(job, current_user)
     if not job.awaiting_review:
-        raise HTTPException(status_code=409, detail="Job is not awaiting review.")
+        raise HTTPException(status_code=409, detail="Analiz şu anda onay beklemiyor.")
     now = datetime.now(UTC)
     meta = dict(job.result_metadata or {})
     # `devam` is the durable record that the held continuation is owed; it is
@@ -312,7 +312,7 @@ async def approve_review(
     result = await db.execute(stmt)
     if result.rowcount != 1:
         await db.rollback()
-        raise HTTPException(status_code=409, detail="Job is not awaiting review.")
+        raise HTTPException(status_code=409, detail="Analiz şu anda onay beklemiyor.")
     # The decision commits with the status it records, or neither does.
     await _record_review_decision(db, job, current_user, "approved", None)
     await db.commit()
@@ -346,10 +346,10 @@ async def reject_review(
     """
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
     _check_job_access(job, current_user)
     if not job.awaiting_review:
-        raise HTTPException(status_code=409, detail="Job is not awaiting review.")
+        raise HTTPException(status_code=409, detail="Analiz şu anda onay beklemiyor.")
     now = datetime.now(UTC)
     reason = (body.reason.strip() if body and body.reason else "") or None
     meta = dict(job.result_metadata or {})
@@ -368,7 +368,7 @@ async def reject_review(
     )
     if result.rowcount != 1:
         await db.rollback()
-        raise HTTPException(status_code=409, detail="Job is not awaiting review.")
+        raise HTTPException(status_code=409, detail="Analiz şu anda onay beklemiyor.")
     await _record_review_decision(db, job, current_user, "rejected", reason)
     await db.commit()
     return {"data": {"job_id": job_id, "approved": False, "status": JobStatus.FAILED.value}, "error": None}
@@ -416,7 +416,7 @@ async def get_decision_packet(
     """
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
     _check_job_access(job, current_user)
 
     from app.services.decision_packet import RUNNING_STATUSES, build_decision_packet
@@ -478,7 +478,7 @@ async def list_transactions(
 
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
     _check_job_access(job, current_user)
 
     # Total count

@@ -253,7 +253,7 @@ async def update_preferences(
         pref.channels = json.dumps([c for c in body.channels if c in valid])
     if body.min_severity is not None:
         if body.min_severity not in ("info", "warning", "critical"):
-            raise HTTPException(400, detail="min_severity must be info | warning | critical")
+            raise HTTPException(400, detail="Önem düzeyi şunlardan biri olmalıdır: bilgi (info), uyarı (warning), kritik (critical).")
         pref.min_severity = body.min_severity
     if body.slack_webhook_url is not None:
         pref.slack_webhook_url = body.slack_webhook_url or None
@@ -265,7 +265,7 @@ async def update_preferences(
         # Basic phone number sanity check — must start with + and contain only digits
         num = body.whatsapp_number.strip()
         if num and (not num.startswith("+") or not num[1:].replace(" ", "").replace("-", "").isdigit()):
-            raise HTTPException(400, detail="whatsapp_number must include country code, e.g. +905551234567")
+            raise HTTPException(400, detail="WhatsApp numarası ülke kodunu içermelidir (örneğin +905551234567).")
         pref.whatsapp_number = num or None  # type: ignore[attr-defined]
     if body.daily_digest_enabled is not None:
         pref.daily_digest_enabled = body.daily_digest_enabled

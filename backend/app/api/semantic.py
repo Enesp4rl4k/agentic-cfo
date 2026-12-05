@@ -39,7 +39,7 @@ def _org_id(user: User) -> str:
     if not user.org_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User is not a member of an organization",
+            detail="Hesabınız bir şirkete bağlı değil.",
         )
     return str(user.org_id)
 
@@ -75,7 +75,7 @@ async def get_my_metric(
 ) -> dict[str, Any]:
     org_id = _org_id(current_user)
     if not is_known_metric(metric_id):
-        raise HTTPException(status_code=404, detail=f"Unknown metric_id: {metric_id}")
+        raise HTTPException(status_code=404, detail=f"Bilinmeyen metrik: {metric_id}")
     from app.services.company_context import get_company_context
 
     ctx = await get_company_context(org_id, db)
@@ -108,7 +108,7 @@ async def rebuild_my_semantic(
     except Exception as exc:
         logger.exception("Semantic rebuild failed for org=%s", org_id)
         raise HTTPException(
-            status_code=500, detail=f"Semantic rebuild failed: {exc}"
+            status_code=500, detail="Şirket verisi özeti yenilenemedi. Lütfen biraz sonra yeniden deneyin."
         ) from exc
     if snap is None:
         raise HTTPException(
@@ -162,7 +162,7 @@ async def approve_my_brief(
     was_waiting = bool(before and before.brief and before.brief.awaiting_review)
     snap = await approve_semantic_brief(org_id, period.key, db)
     if snap is None or snap.brief is None:
-        raise HTTPException(status_code=404, detail="No decision brief to approve")
+        raise HTTPException(status_code=404, detail="Onaylanacak bir karar özeti yok.")
     if was_waiting:
         # The held brief released by a person: the same decision as releasing a held analysis.
         await record_decision(
