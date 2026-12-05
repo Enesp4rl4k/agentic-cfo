@@ -30,7 +30,7 @@ router = APIRouter()
 
 def _check_job_access(job: AnalysisJob, user: User) -> None:
     if user.org_id and job.org_id and job.org_id != user.org_id:
-        raise HTTPException(status_code=403, detail="Access denied.")
+        raise HTTPException(status_code=403, detail="Bu kayda erişim yetkiniz yok.")
 
 
 # ── Response helpers ──────────────────────────────────────────────────────────
@@ -64,7 +64,7 @@ async def list_anomalies(
     """List all anomalies for a completed analysis job."""
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
     _check_job_access(job, current_user)
 
     stmt = select(Anomaly).where(Anomaly.job_id == job_id)
@@ -109,12 +109,12 @@ async def scan_anomalies(
     """
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
     _check_job_access(job, current_user)
     if job.status != JobStatus.COMPLETED:
         raise HTTPException(
             status_code=409,
-            detail=f"Job must be completed to scan anomalies. Current status: {job.status}",
+            detail=f"Anormallik taraması için analizin tamamlanmış olması gerekir. Şu anki durum: {job.status}",
         )
 
     # Load transactions
@@ -123,7 +123,7 @@ async def scan_anomalies(
     )
     txs = result.scalars().all()
     if not txs:
-        raise HTTPException(status_code=404, detail="No transactions found for this job.")
+        raise HTTPException(status_code=404, detail="Bu analiz için işlem bulunamadı.")
 
     # Convert to dicts for the agent
     tx_dicts = [
@@ -241,7 +241,7 @@ async def acknowledge_anomaly(
     """Mark an anomaly as acknowledged (dismissed by the CFO)."""
     anomaly = await db.get(Anomaly, anomaly_id)
     if not anomaly:
-        raise HTTPException(status_code=404, detail="Anomaly not found.")
+        raise HTTPException(status_code=404, detail="Anormallik kaydı bulunamadı.")
     # Dismissing an alert is a write; it took no user, so anyone could
     # silence any organisation's anomalies.
     await load_owned_job(db, anomaly.job_id, current_user)

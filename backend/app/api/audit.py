@@ -6,6 +6,7 @@ POST /audit/analyze  — Run Internal Audit pipeline
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Any
 
@@ -19,6 +20,8 @@ from app.api.access import require_writer
 from app.api.auth import get_current_user
 from app.database import get_db
 from app.models.user import User
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -73,6 +76,7 @@ async def run_audit_analysis(
             "error":         result.get("error"),
             "inceleme":      inceleme,
         }
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Audit analysis failed: {exc}")
+    except Exception:
+        logger.exception("Audit pipeline failed")
+        raise HTTPException(status_code=500, detail="Denetim analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 

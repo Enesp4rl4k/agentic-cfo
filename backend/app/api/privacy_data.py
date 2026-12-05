@@ -189,7 +189,7 @@ async def set_retention(body: RetentionBody, current_user: User = Depends(get_cu
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     unknown = [k for k, v in body.policy.items() if v is None and k not in retention.ORG_KEYS]
     if unknown:
-        raise HTTPException(status_code=422, detail=f"not a company setting: {unknown}")
+        raise HTTPException(status_code=422, detail=f"Bunlar şirket ayarı değil: {unknown}")
     before = dict(org.retention_policy or {})
     after = {**{k: v for k, v in before.items() if k not in body.policy}, **choice}
     org.retention_policy = after or None

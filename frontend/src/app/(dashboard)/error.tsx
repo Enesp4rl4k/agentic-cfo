@@ -52,13 +52,15 @@ type ErrorCategory = "network" | "auth" | "notfound" | "agent" | "unknown";
 
 function classifyError(error: Error): ErrorCategory {
   const msg = error.message?.toLowerCase() ?? "";
-  if (msg.includes("fetch") || msg.includes("network") || msg.includes("econnrefused") || msg.includes("timeout")) {
+  if (msg.includes("fetch") || msg.includes("network") || msg.includes("econnrefused") || msg.includes("timeout") ||
+    msg.includes("ulaşılamadı") || msg.includes("zamanında yanıt")) {
     return "network";
   }
-  if (msg.includes("401") || msg.includes("unauthorized") || msg.includes("forbidden") || msg.includes("403")) {
+  if (msg.includes("401") || msg.includes("unauthorized") || msg.includes("forbidden") || msg.includes("403") ||
+    msg.includes("oturum") || msg.includes("yetki")) {
     return "auth";
   }
-  if (msg.includes("404") || msg.includes("not found")) {
+  if (msg.includes("404") || msg.includes("not found") || msg.includes("bulunamadı")) {
     return "notfound";
   }
   if (msg.includes("agent") || msg.includes("pipeline") || msg.includes("llm") || msg.includes("openai")) {

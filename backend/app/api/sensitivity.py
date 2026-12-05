@@ -77,15 +77,15 @@ async def _get_pnl_for_job(job_id: str, db: AsyncSession) -> dict[str, Any]:
         raise HTTPException(
             status_code=404,
             detail=(
-                f"No P&L data found for job '{job_id}'. "
-                "Run the CFO analysis pipeline first."
+                f"'{job_id}' analizi için K/Z verisi bulunamadı. "
+            "Önce CFO analizini çalıştırın."
             ),
         )
     pnl = report.data.get("pnl")
     if not pnl:
         raise HTTPException(
             status_code=422,
-            detail="P&L data is missing from the analysis report.",
+            detail="Analiz raporunda K/Z verisi eksik.",
         )
     return pnl
 
@@ -142,17 +142,17 @@ async def compute_sensitivity_matrix(
     if body.row_variable not in DEFAULT_RANGES:
         raise HTTPException(
             status_code=400,
-            detail=f"Unknown row_variable '{body.row_variable}'. Valid: {list(DEFAULT_RANGES)}",
+            detail=f"Bilinmeyen satır değişkeni: '{body.row_variable}'. Geçerli değişkenler: {list(DEFAULT_RANGES)}",
         )
     if body.col_variable not in DEFAULT_RANGES:
         raise HTTPException(
             status_code=400,
-            detail=f"Unknown col_variable '{body.col_variable}'. Valid: {list(DEFAULT_RANGES)}",
+            detail=f"Bilinmeyen sütun değişkeni: '{body.col_variable}'. Geçerli değişkenler: {list(DEFAULT_RANGES)}",
         )
     if body.row_variable == body.col_variable:
         raise HTTPException(
             status_code=400,
-            detail="row_variable and col_variable must be different.",
+            detail="Satır ve sütun değişkenleri farklı olmalıdır.",
         )
 
     pnl = await _get_pnl_for_job(job_id, db)
@@ -165,9 +165,9 @@ async def compute_sensitivity_matrix(
             row_range=body.row_range,
             col_range=body.col_range,
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("Sensitivity matrix failed for job=%s", job_id)
-        raise HTTPException(status_code=500, detail=f"Sensitivity analysis error: {exc}")
+        raise HTTPException(status_code=500, detail="Duyarlılık analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
     return {"data": result, "error": None}
 
@@ -197,7 +197,7 @@ async def compute_single_sensitivity(
     if body.variable not in DEFAULT_RANGES:
         raise HTTPException(
             status_code=400,
-            detail=f"Unknown variable '{body.variable}'. Valid: {list(DEFAULT_RANGES)}",
+            detail=f"Bilinmeyen değişken: '{body.variable}'. Geçerli değişkenler: {list(DEFAULT_RANGES)}",
         )
 
     pnl = await _get_pnl_for_job(job_id, db)
@@ -208,8 +208,8 @@ async def compute_single_sensitivity(
             variable=body.variable,
             change_range=body.change_range,
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("Single sensitivity failed for job=%s", job_id)
-        raise HTTPException(status_code=500, detail=f"Sensitivity analysis error: {exc}")
+        raise HTTPException(status_code=500, detail="Duyarlılık analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
     return {"data": result, "error": None}

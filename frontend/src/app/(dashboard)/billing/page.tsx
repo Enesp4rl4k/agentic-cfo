@@ -61,7 +61,7 @@ export default function BillingPage() {
         const sub = (subRes?.data?.data ?? subRes?.data) as Subscription | undefined;
         setCurrentPlan(sub?.subscription_plan || sub?.plan || null);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load billing");
+        if (!cancelled) setError(e instanceof Error ? e.message : "Fatura bilgileri yüklenemedi. Lütfen sayfayı yenileyip yeniden deneyin.");
       }
     })();
     return () => {
@@ -81,10 +81,10 @@ export default function BillingPage() {
         cancel_url: `${origin}/billing`,
       });
       const checkoutUrl = res.data?.data?.url ?? res.data?.url;
-      if (!checkoutUrl) throw new Error("Stripe checkout URL missing");
+      if (!checkoutUrl) throw new Error("Ödeme sayfası açılamadı. Lütfen yeniden deneyin.");
       window.location.href = checkoutUrl;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Checkout failed");
+      setError(e instanceof Error ? e.message : "Ödeme başlatılamadı. Lütfen yeniden deneyin.");
       setLoading(null);
     }
   }
@@ -96,10 +96,10 @@ export default function BillingPage() {
       const origin = typeof window !== "undefined" ? window.location.origin : "";
       const res = await apiClient.post("/billing/portal", {});
       const url = res.data?.data?.url ?? res.data?.url;
-      if (!url) throw new Error("Customer portal URL missing");
+      if (!url) throw new Error("Abonelik yönetim sayfası açılamadı. Lütfen yeniden deneyin.");
       window.location.href = url;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Portal failed");
+      setError(e instanceof Error ? e.message : "Abonelik yönetim sayfası açılamadı. Lütfen yeniden deneyin.");
       setPortalLoading(false);
     }
   }

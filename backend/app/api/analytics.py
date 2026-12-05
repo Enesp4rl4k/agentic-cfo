@@ -358,7 +358,7 @@ async def monte_carlo(
         await load_owned_job(db, body.job_id, user)
     series, _ = await _load_cashflow_series(body.job_id, "revenue", db)
     if not series:
-        raise HTTPException(404, detail="No cashflow data found")
+        raise HTTPException(404, detail="Nakit akışı verisi bulunamadı.")
     import dataclasses
     mean_val = sum(series) / len(series)
     initial_cash_cents   = int(series[0])
@@ -415,7 +415,7 @@ async def break_even(
     user: User = Depends(get_current_user)
 ) -> dict[str, Any]:
     if body.price_per_unit <= body.variable_cost_per_unit:
-        raise HTTPException(400, "Price must be greater than variable cost")
+        raise HTTPException(400, "Satış fiyatı, birim değişken maliyetten yüksek olmalıdır.")
     contribution_margin = body.price_per_unit - body.variable_cost_per_unit
     break_even_units = body.fixed_costs / contribution_margin
     break_even_revenue = break_even_units * body.price_per_unit

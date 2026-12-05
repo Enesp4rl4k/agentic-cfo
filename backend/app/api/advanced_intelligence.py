@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 def _get_org_id(user: User) -> str:
     org_id = getattr(user, "org_id", None) or getattr(user, "organization_id", None)
     if not org_id:
-        raise HTTPException(status_code=400, detail="Kullanici bir organizasyona bagli degil")
+        raise HTTPException(status_code=400, detail="Hesabınız bir organizasyona bağlı değil.")
     return str(org_id)
 
 

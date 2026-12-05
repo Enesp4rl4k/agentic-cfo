@@ -52,12 +52,12 @@ async def correct_category(
     if body.category not in VALID_CATEGORIES:
         raise HTTPException(
             status_code=400,
-            detail=f"Invalid category '{body.category}'. Valid: {sorted(VALID_CATEGORIES)}",
+            detail=f"Geçersiz kategori: '{body.category}'. Geçerli kategoriler: {sorted(VALID_CATEGORIES)}",
         )
 
     tx = await db.get(Transaction, transaction_id)
     if not tx:
-        raise HTTPException(status_code=404, detail="Transaction not found.")
+        raise HTTPException(status_code=404, detail="İşlem bulunamadı.")
     job = await load_owned_job(db, tx.job_id, current_user)
 
     old_category = tx.category
@@ -181,7 +181,7 @@ async def get_transaction(
     """Get a single transaction by ID."""
     tx = await db.get(Transaction, transaction_id)
     if not tx:
-        raise HTTPException(status_code=404, detail="Transaction not found.")
+        raise HTTPException(status_code=404, detail="İşlem bulunamadı.")
     await load_owned_job(db, tx.job_id, current_user)
     return {
         "data": {

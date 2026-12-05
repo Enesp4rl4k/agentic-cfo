@@ -96,6 +96,7 @@ async def run_chro_analysis(
             "inceleme": inceleme,
         }
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"CHRO analysis failed: {e!s}")
+    except Exception:
+        logger.exception("CHRO pipeline failed")
+        raise HTTPException(status_code=500, detail="İK analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 

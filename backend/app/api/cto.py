@@ -59,7 +59,7 @@ async def run_cto_analysis(
     ]):
         raise HTTPException(
             status_code=400,
-            detail="At least one data source required: cloud_billing_csv, git_log_text, incident_csv, or sprint_csv.",
+            detail="En az bir veri kaynağı gerekli: cloud_billing_csv, git_log_text, incident_csv veya sprint_csv.",
         )
 
     job_id = str(uuid.uuid4())
@@ -101,9 +101,9 @@ async def run_cto_analysis(
             "error": None,
         }
 
-    except Exception as exc:
+    except Exception:
         logger.exception("CTO pipeline failed for job=%s", job_id)
-        raise HTTPException(status_code=500, detail=f"CTO analysis failed: {exc}")
+        raise HTTPException(status_code=500, detail="Teknoloji analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
 
 
