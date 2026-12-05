@@ -128,7 +128,7 @@ ISO_27001_CONTROLS = {
 async def _get_org_id(user: User) -> str:
     org_id = str(user.org_id) if user.org_id else None
     if not org_id:
-        raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
     return org_id
 
 
@@ -551,7 +551,10 @@ async def mark_breach_notified(
     except Exception as exc:
         await db.rollback()
         logger.exception("breach notify failed for id=%s", breach_id)
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=500,
+            detail="Veri ihlali bildirimi kaydedilemedi. Lütfen biraz sonra yeniden deneyin.",
+        ) from exc
 
     return {
         "data": {

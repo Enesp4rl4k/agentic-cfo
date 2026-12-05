@@ -249,8 +249,9 @@ async def export_to_sheets(
             "data": {"status": "exported", "spreadsheet_id": req.spreadsheet_id},
             "error": None,
         }
-    except Exception as exc:
-        raise HTTPException(502, f"Google Sheets export hatası: {exc}")
+    except Exception:
+        logger.exception("Google Sheets dışa aktarma başarısız org=%s", current_user.org_id)
+        raise HTTPException(502, "Google Sheets'e aktarılamadı. Lütfen biraz sonra yeniden deneyin.")
 
 
 @router.post("/integrations/sheets/import",
@@ -279,8 +280,9 @@ async def import_from_sheets(
             },
             "error": None,
         }
-    except Exception as exc:
-        raise HTTPException(502, f"Google Sheets import hatası: {exc}")
+    except Exception:
+        logger.exception("Google Sheets içe aktarma başarısız org=%s", current_user.org_id)
+        raise HTTPException(502, "Google Sheets'ten veri alınamadı. Lütfen biraz sonra yeniden deneyin.")
 
 
 # ── Webhook ───────────────────────────────────────────────────────────────────
@@ -303,7 +305,7 @@ async def test_webhook(
     if channel is None:
         raise HTTPException(400, f"Bilinmeyen kanal: {req.channel}")
     if not current_user.org_id:
-        raise HTTPException(400, "Organizasyona üye değilsiniz.")
+        raise HTTPException(400, "Hesabınız bir şirkete bağlı değil.")
     try:
         row = await outbox_immediate.enqueue_connection_test(
             db, test_id=uuid.uuid4().hex, org_id=str(current_user.org_id), channel=channel,

@@ -32,6 +32,7 @@ SETUP:
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -48,6 +49,20 @@ from app.models.user import User
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+# The OAuth error codes of RFC 6749 section 4.1.2.1. The callback parameter comes from the browser, so only a
+# match against this fixed list is logged, never the value itself.
+_OAUTH_ERRORS = frozenset({
+    "access_denied", "invalid_request", "unauthorized_client", "unsupported_response_type",
+    "invalid_scope", "server_error", "temporarily_unavailable",
+})
+
+
+def _oauth_error_kind(error: str) -> str:
+    for known in sorted(_OAUTH_ERRORS):
+        if known == error:
+            return known  # the constant, not the request's string
+    return "other"
 
 _SUPPORTED_BANKS = {
     "akbank":  {"name": "Akbank",       "color": "#e30613"},
@@ -78,7 +93,7 @@ def _get_bank_settings(bank_id: str) -> tuple[str, str, bool]:
     else:
         raise HTTPException(
             status_code=400,
-            detail=f"Desteklenmeyen banka: '{bank_id}'. Desteklenen: {list(_SUPPORTED_BANKS)}",
+            detail=f"Desteklenmeyen banka: '{bank_id}'. Desteklenen: {', '.join(sorted(_SUPPORTED_BANKS))}",
         )
 
     sandbox = getattr(settings, "open_banking_sandbox", True)
@@ -179,9 +194,10 @@ async def oauth_callback(
     Exchanges the code for tokens and saves the bank connection.
     """
     if error:
+        logger.warning("Banka yetkilendirmeyi reddetti: tür=%s", _oauth_error_kind(error))
         raise HTTPException(
             status_code=400,
-            detail=f"Banka yetkilendirme hatası: {error}",
+            detail="Banka yetkilendirmeyi tamamlamadı. Bağlantıyı yeniden başlatın.",
         )
 
     # Validate state
@@ -203,10 +219,11 @@ async def oauth_callback(
             code=code,
             redirect_uri=_get_redirect_uri(),
         )
-    except Exception as exc:
+    except Exception:
+        logger.exception("Banka yetkilendirme kodu değişimi başarısız")
         raise HTTPException(
             status_code=502,
-            detail=f"Token alışverişi başarısız: {exc}",
+            detail="Banka bağlantısı için yetkilendirme tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
         )
 
     connection_id = str(uuid.uuid4())
@@ -276,16 +293,24 @@ async def sync_transactions(
             end_date=end_date,
         )
     except Exception as exc:
+        logger.exception("Banka işlem senkronizasyonu başarısız org=%s", current_user.org_id)
         raise HTTPException(
             status_code=502,
-            detail=f"İşlem senkronizasyonu başarısız: {type(exc).__name__}",
+            detail="İşlem senkronizasyonu tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
         ) from exc
 
     outcome = result.outcome()
     period = f"{start_date} – {end_date}"
     if result.failed:
         # An outage, a refusal or a malformed response is a failed sync, never "no transactions".
-        raise HTTPException(status_code=502, detail=f"İşlem senkronizasyonu başarısız: {result.failed}")
+        logger.warning("Banka işlem senkronizasyonu başarısız (bankanın yanıtı okunamadı ya da reddedildi)")
+        # `failed` names the bank's answer ("banka 401 yanıtı verdi"): a refused token is not fixed by retrying.
+        if re.search(r"\b(401|403)\b", str(result.failed)):
+            raise HTTPException(
+                status_code=502,
+                detail="Banka bağlantınızın yetkisi sona ermiş; bankayı yeniden bağlayın.",
+            )
+        raise HTTPException(status_code=502, detail="İşlem senkronizasyonu tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
     summary = {
         "bank_id": body.bank_id, "transaction_count": len(result.rows), "period": period,

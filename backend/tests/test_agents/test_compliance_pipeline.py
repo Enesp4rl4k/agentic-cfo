@@ -441,7 +441,7 @@ class TestComplianceHealthScore:
 
         from app.agents.compliance.orchestrator import run_compliance_pipeline
 
-        with pytest.raises(ValueError, match="At least one data source"):
+        with pytest.raises(ValueError, match="En az bir veri kaynağı"):
             asyncio.run(
                 run_compliance_pipeline(job_id="test-empty")
             )

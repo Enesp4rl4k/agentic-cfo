@@ -48,7 +48,7 @@ def _resolve_org_id(org_id: str, current_user: User) -> str:
         if not current_user.org_id:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Henüz bir organizasyona üye değilsiniz.",
+                detail="Henüz bir şirkete bağlı değilsiniz.",
             )
         return current_user.org_id
 
@@ -57,7 +57,7 @@ def _resolve_org_id(org_id: str, current_user: User) -> str:
     if not current_user.org_id or current_user.org_id != org_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Bu organizasyonun context'ine erişim yetkiniz yok.",
+            detail="Bu şirketin bağlam bilgisine erişim yetkiniz yok.",
         )
     return org_id
 

@@ -48,7 +48,7 @@ async def _get_dashboard(job_id: str, db: AsyncSession) -> dict[str, Any]:
     if not rep or not rep.data:
         raise HTTPException(
             status_code=404,
-            detail=f"Job '{job_id}' için analiz verisi bulunamadı.",
+            detail="Bu analiz için veri bulunamadı.",
         )
     return rep.data
 
@@ -82,12 +82,12 @@ async def run_causal_analysis(
     if body.metric_x not in _VALID_METRICS:
         raise HTTPException(
             status_code=400,
-            detail=f"Geçersiz metric_x: '{body.metric_x}'. Geçerli: {_VALID_METRICS}",
+            detail=f"Geçersiz birinci metrik: '{body.metric_x}'. Geçerli: {', '.join(sorted(_VALID_METRICS))}",
         )
     if body.metric_y not in _VALID_METRICS:
         raise HTTPException(
             status_code=400,
-            detail=f"Geçersiz metric_y: '{body.metric_y}'. Geçerli: {_VALID_METRICS}",
+            detail=f"Geçersiz ikinci metrik: '{body.metric_y}'. Geçerli: {', '.join(sorted(_VALID_METRICS))}",
         )
     if body.metric_x == body.metric_y:
         raise HTTPException(

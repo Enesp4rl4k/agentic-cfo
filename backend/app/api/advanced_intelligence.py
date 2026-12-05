@@ -106,9 +106,12 @@ async def nl_simulate(
             "follow_up_questions": result.follow_up_questions,
             "error":               result.error,
         }
-    except Exception as exc:
-        logger.exception("NL simulate hatasi: %s", exc)
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("NL simülasyon başarısız org=%s", org_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Senaryo simülasyonu tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 # ── Proactive Alerts ────────────────────────────────────────────────────────────
@@ -130,9 +133,12 @@ async def proactive_scan(
     try:
         result = await orchestrator.scan_and_alert(org_id=org_id)
         return {"data": {"org_id": org_id, **result}, "error": None}
-    except Exception as exc:
-        logger.exception("Proactive scan hatasi: %s", exc)
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("Proaktif tarama başarısız org=%s", org_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Proaktif tarama tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 @router.get("/advanced/alert-history")
@@ -243,9 +249,14 @@ async def board_deck_pdf(
                 "Content-Length":      str(len(pdf_bytes)),
             },
         )
-    except Exception as exc:
-        logger.exception("Board deck PDF hatasi: %s", exc)
-        raise HTTPException(status_code=500, detail=str(exc))
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Yönetim kurulu sunumu PDF üretimi başarısız org=%s job=%s", org_id, req.job_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Yönetim kurulu sunumu PDF'i oluşturulamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 # ── Temporal Auto-record ──────────────────────────────────────────────────────
@@ -309,5 +320,9 @@ async def temporal_auto_record(
         )
         return {"ok": True, "event_id": event.event_id, "metrics_recorded": len(metrics)}
 
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("Otomatik analiz kaydı başarısız org=%s", org_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Analiz kaydı eklenemedi. Lütfen biraz sonra yeniden deneyin.",
+        )

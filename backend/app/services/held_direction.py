@@ -248,7 +248,7 @@ async def answer_file(
         raise held_rows.UnknownRows(file_key)
     mark = rows[0].payload["direction_file"]
     if answer not in ANSWERS.get(mark["reason"], frozenset()):
-        raise AnswerError(f"{answer} is not an option for this file")
+        raise AnswerError("Bu dosya için bu yanıt seçilemez.")
     releasable: list[str] = []
     fixes: dict[str, dict[str, Any]] = {}
     waiting: dict[str, dict[str, Any]] = {}

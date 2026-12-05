@@ -48,10 +48,10 @@ async def accept(db: AsyncSession, user_id: str, versions: dict[str, str], sourc
     now = current()
     unknown = [d for d in versions if d not in now]
     if unknown:
-        raise ValueError(f"unknown document: {unknown}")
+        raise ValueError("Bilinmeyen belge.")
     stale = [d for d, v in versions.items() if v != now[d]["version"]]
     if stale:
-        raise ValueError(f"stale version: {stale}")
+        raise ValueError("Belgenin sürümü güncel değil; yeni sürümü görüp yeniden onaylayın.")
     recorded = []
     for doc, version in versions.items():
         have = (await db.execute(

@@ -169,7 +169,7 @@ async def require_member(
     organisation's are never visible.
     """
     if not user.org_id:
-        raise HTTPException(status_code=400, detail="Bu işlem için bir organizasyon gerekli.")
+        raise HTTPException(status_code=400, detail="Bu işlem için bir şirket gerekli.")
     return user
 
 

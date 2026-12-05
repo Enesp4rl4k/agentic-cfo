@@ -48,7 +48,7 @@ def _org_id(user: User) -> str:
     if not user.org_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Henüz bir organizasyona üye değilsiniz.",
+            detail="Henüz bir şirkete bağlı değilsiniz.",
         )
     return str(user.org_id)
 
