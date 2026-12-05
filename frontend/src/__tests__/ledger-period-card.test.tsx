@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -142,5 +142,88 @@ describe("LedgerCard period", () => {
     wrap();
     expect(await screen.findByRole("alert")).toHaveTextContent("Dönem toplamları alınamadı.");
     expect(screen.getByRole("button", { name: "Yeniden dene" })).toBeInTheDocument();
+  });
+
+  describe("future-dated notice never claims more than the period provably covers", () => {
+    // Today is 2026-11 (pinned). Future rows: 3 in all, the latest in 2027-03. The count is global.
+    const serveFuture = () =>
+      serve((p) =>
+        summary({}, {
+          start: p?.start ?? "2025-12", end: p?.end ?? "2026-11", is_default: !p,
+          future_rows: 3, future_latest: "2027-03",
+        }),
+      );
+    it.each([
+      ["start after the current month", "bas=2027-02&bit=2027-03"],
+      ["start = current month + 1, end = latest", "bas=2026-12&bit=2027-03"],
+      ["end between the current month and the latest", "bas=2026-01&bit=2027-01"],
+    ])("%s: partial wording, no count", async (_name, qs) => {
+      window.history.replaceState(null, "", `/command-center?donem=ozel&${qs}`);
+      serveFuture();
+      wrap();
+      expect(await screen.findByText(/bir kısmını kapsıyor olabilir/)).toBeInTheDocument();
+      expect(screen.queryByText(/3 kayıt/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/bu toplamlara dahil/)).not.toBeInTheDocument();
+    });
+    it("says included, with the count, only when the period starts by now and reaches the latest", async () => {
+      window.history.replaceState(null, "", "/command-center?donem=ozel&bas=2026-01&bit=2027-03");
+      serveFuture();
+      wrap();
+      expect(await screen.findByText(/İleri tarihli 3 kayıt bu toplamlara dahil \(/)).toBeInTheDocument();
+    });
+    it("the widen button reaches back to the current month when the period starts after it", async () => {
+      window.history.replaceState(null, "", "/command-center?donem=ozel&bas=2027-02&bit=2027-03");
+      serveFuture();
+      wrap();
+      await userEvent.click(await screen.findByRole("button", { name: "Toplamlara katarak göster" }));
+      await waitFor(() => expect(summaryCalls().at(-1)?.[1]).toEqual({ params: { start: "2026-11", end: "2027-03" } }));
+    });
+  });
+
+  it("marks a period that includes the current month as not over yet", async () => {
+    serve(() => summary());
+    wrap();
+    expect((await screen.findAllByText(/ay henüz bitmedi/)).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("does not write a half-typed month to the URL or flip the card to invalid", async () => {
+    window.history.replaceState(null, "", "/command-center?donem=ozel&bas=2026-01&bit=2026-03");
+    serve((p) => summary({}, { start: p?.start, end: p?.end, is_default: false }));
+    wrap();
+    await screen.findByText("Gelir");
+    const end = screen.getByLabelText("Bitiş ayı");
+    expect(end).toHaveAttribute("placeholder", "YYYY-AA");
+    expect(end).toHaveAttribute("pattern");
+    fireEvent.change(end, { target: { value: "2026-1" } });
+    expect(window.location.search).toBe("?donem=ozel&bas=2026-01&bit=2026-03");
+    expect(screen.queryByText("Dönem geçerli değil")).not.toBeInTheDocument();
+    fireEvent.change(end, { target: { value: "2026-05" } });
+    await waitFor(() => expect(window.location.search).toBe("?donem=ozel&bas=2026-01&bit=2026-05"));
+  });
+
+  it("links the invalid-period message to the inputs", async () => {
+    window.history.replaceState(null, "", "/command-center?donem=ozel&bas=2026-05&bit=2026-03");
+    serve(() => summary());
+    wrap();
+    const msg = await screen.findByText("Dönem geçerli değil");
+    const id = msg.closest("[id]")?.id;
+    expect(id).toBeTruthy();
+    expect(screen.getByLabelText("Başlangıç ayı").getAttribute("aria-describedby")).toContain(id);
+  });
+
+  it("follows the address bar while mounted (back/forward, a link to ?donem=…)", async () => {
+    serve((p) => summary({}, { start: p?.start, end: p?.end, is_default: !p }));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = () => (
+      <QueryClientProvider client={qc}>
+        <LedgerCard />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(ui());
+    await screen.findByText("Gelir");
+    window.history.replaceState(null, "", "/command-center?donem=bu-yil");
+    rerender(ui());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Bu yıl" })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(summaryCalls().at(-1)?.[1]).toEqual({ params: { start: "2026-01", end: "2026-11" } }));
   });
 });

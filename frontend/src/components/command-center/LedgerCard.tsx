@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, CalendarClock } from "lucide-react";
@@ -35,6 +35,7 @@ import {
 const SUMMARY_KEY = ["ledger-summary"];
 const DUPLICATES_KEY = ["ledger-duplicates"];
 const SETTLEMENTS_KEY = ["ledger-settlements"];
+const INVALID_ID = "ledger-period-invalid";
 
 /** The company's one record of its money, and the rows waiting for a person. */
 export function LedgerCard() {
@@ -51,6 +52,14 @@ export function LedgerCard() {
   // The period lives in the URL (?donem=…, ?bas=…&bit=…) so a reload or a shared link keeps it.
   const searchParams = useSearchParams();
   const [choice, setChoice] = useState<PeriodChoice>(() => choiceFromQuery((k) => searchParams?.get(k)));
+  // Follow the address bar while mounted (back/forward, a link to ?donem=…). `pick` writes the same values
+  // it sets, so its own echo is a no-op here.
+  const urlKey = PERIOD_QUERY_KEYS.map((k) => searchParams?.get(k) ?? "").join("|");
+  useEffect(() => {
+    const fromUrl = choiceFromQuery((k) => searchParams?.get(k));
+    setChoice((prev) => (JSON.stringify(prev) === JSON.stringify(fromUrl) ? prev : fromUrl));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlKey]);
   const resolved = resolveChoice(choice);
   const params = summaryParams(resolved);
   const isDefault = choice.kind === "preset" && choice.id === "last12";
@@ -101,26 +110,31 @@ export function LedgerCard() {
 
   const period = summary?.period;
   const shown = rangeLabel(period?.start, period?.end, locale);
-  const tag = copy.periodOfFigure.replace("{period}", shown);
+  const now = currentMonth();
+  // A period that reaches the current month is to date: say so next to every figure.
+  const incomplete = !!period?.start && !!period?.end && period.start <= now && period.end >= now;
+  const tag = copy.periodOfFigure.replace("{period}", shown) + (incomplete ? ` (${copy.periodIncomplete})` : "");
   const periodNote = (
     <dd className="text-[11px] text-muted-foreground">{tag}</dd>
   );
   const future = period && period.future_rows > 0 ? period : null;
-  const now = currentMonth();
-  // future_rows counts every row after the current month, wherever the period ends: all of them are in
-  // when the period reaches the latest, none when it stops at the current month, else some are.
+  // future_rows is global (every row after the current month), a period has a start as well as an end.
+  // "Included" is said, with the count, only when the period provably holds all of them (it starts by the
+  // current month and reaches the latest); "not included" when it stops at the current month; anything
+  // else reaches into the future without covering it provably: no count that could read as the included one.
+  const futureCover: "none" | "all" | "unknown" | null = !future
+    ? null
+    : (period?.end ?? "") <= now
+      ? "none"
+      : (period?.start ?? "") <= now && !!future.future_latest && (period?.end ?? "") >= future.future_latest
+        ? "all"
+        : "unknown";
   const futureText = future
-    ? (future.future_latest && (period?.end ?? "") >= future.future_latest
-        ? copy.futureIn
-        : (period?.end ?? "") <= now
-          ? copy.futureOut
-          : copy.futurePartial
-      )
+    ? { none: copy.futureOut, all: copy.futureIn, unknown: copy.futurePartial }[futureCover ?? "unknown"]
         .replace("{n}", String(future.future_rows))
         .replace("{latest}", rangeLabel(future.future_latest, future.future_latest, locale))
     : null;
-  const canShowFuture =
-    !!future?.future_latest && !!period?.start && (period.end ?? "") < future.future_latest;
+  const canShowFuture = !!future?.future_latest && !!period?.start && futureCover !== "all";
 
   return (
     <Card className="space-y-3 p-4">
@@ -136,10 +150,10 @@ export function LedgerCard() {
           {failureMessage(failure, copy.actionError, t.roleGate.forbidden)}
         </p>
       )}
-      <LedgerPeriodPicker choice={choice} onChange={pick} />
+      <LedgerPeriodPicker choice={choice} onChange={pick} invalidId={resolved.state === "invalid" ? INVALID_ID : undefined} />
       <div aria-live="polite">
         {resolved.state === "invalid" && (
-          <div role="status" className="rounded-md border border-border p-3 text-xs">
+          <div id={INVALID_ID} role="status" className="rounded-md border border-border p-3 text-xs">
             <p className="font-medium">{copy.periodInvalidTitle}</p>
             <p className="mt-0.5 text-muted-foreground">{copy.periodInvalidBody}</p>
           </div>
@@ -173,7 +187,11 @@ export function LedgerCard() {
               size="sm"
               variant="outline"
               onClick={() =>
-                pick({ kind: "custom", start: period.start ?? "", end: period.future_latest ?? "" })
+                pick({
+                  kind: "custom",
+                  start: (period.start ?? "") < now ? (period.start ?? "") : now,
+                  end: period.future_latest ?? "",
+                })
               }
             >
               {copy.futureShow}

@@ -67,6 +67,9 @@ export type MessageTree = {
     futureIn: string;
     futurePartial: string;
     futureShow: string;
+    periodIncomplete: string;
+    monthFormatHint: string;
+    monthPlaceholder: string;
   };
   cashRadar: {
     title: string;
@@ -3605,7 +3608,10 @@ export const en: MessageTree = {
     openItemsNote: "Open items are the current position, independent of the selected period.",
     futureOut: "{n} future-dated records are not included in these totals (latest {latest}). They are dated after the current month; they may be a typo or a post-dated invoice.",
     futureIn: "{n} future-dated records are included in these totals (latest {latest}). They are dated after the current month; they may be a typo or a post-dated invoice.",
-    futurePartial: "{n} future-dated records exist (latest {latest}); the selected period may cover only some of them.",
+    futurePartial: "This period extends past the current month and may cover some of the future-dated records (latest: {latest}). How many are included is not known.",
+    periodIncomplete: "to date, month not over yet",
+    monthFormatHint: "Format: YYYY-MM, e.g. 2026-03",
+    monthPlaceholder: "YYYY-MM",
     futureShow: "Show with them included",
   },
   cashRadar: {

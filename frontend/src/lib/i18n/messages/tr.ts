@@ -66,7 +66,10 @@ export const tr: MessageTree = {
     openItemsNote: "Açık kalemler seçilen dönemden bağımsız, güncel durumdur.",
     futureOut: "İleri tarihli {n} kayıt bu toplamlara dahil değil (en geç {latest}). Bugünden sonraki aylara yazılmışlar; yazım hatası ya da vadeli fatura olabilir.",
     futureIn: "İleri tarihli {n} kayıt bu toplamlara dahil (en geç {latest}). Bugünden sonraki aylara yazılmışlar; yazım hatası ya da vadeli fatura olabilir.",
-    futurePartial: "İleri tarihli {n} kayıt var (en geç {latest}); seçtiğiniz dönem bunların yalnızca bir kısmını kapsıyor olabilir.",
+    futurePartial: "Bu dönem bugünden sonraki aylara uzanıyor ve ileri tarihli kayıtların bir kısmını kapsıyor olabilir (en geç kayıt: {latest}). Kaç tanesinin dahil olduğu bilinmiyor.",
+    periodIncomplete: "bugüne kadar, ay henüz bitmedi",
+    monthFormatHint: "Biçim: YYYY-AA, örn. 2026-03",
+    monthPlaceholder: "YYYY-AA",
     futureShow: "Toplamlara katarak göster",
   },
   cashRadar: {
