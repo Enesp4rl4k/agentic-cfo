@@ -19,6 +19,9 @@ Usage
     ... --json report.json      write the full result table
     ... --module ceo,org        sweep only these routers
     ... --include-delete        also call DELETE routes (off by default)
+    python scripts/route_sweep.py --list   print the routes (from the repo's app, no server) and exit
+
+The route list comes from the repo's own app.openapi(), not from the instance: production hides /openapi.json.
 
 Exit code is the number of routes that returned 5xx, capped at 1.
 """
@@ -31,6 +34,7 @@ import sys
 import urllib.error
 import urllib.request
 import uuid
+from pathlib import Path
 from typing import Any
 
 TIMEOUT = 60
@@ -160,13 +164,41 @@ def fill(path: str, values: dict[str, str]) -> str:
     return out
 
 
-def load_routes(s: Session, modules: set[str] | None) -> list[dict[str, Any]]:
-    # The schema is a few hundred KB — read it whole, not the 2 KB the sweep
-    # keeps for error bodies.
-    spec = s.json_call("GET", "/openapi.json", max_bytes=32 * 1024 * 1024)
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _spec_in_process() -> dict[str, Any]:
+    """The repo's own OpenAPI schema (the source scripts/api_contract.py uses), with no server or secrets.
+
+    Production hides /openapi.json on the running instance, so the route list cannot come from there. The import is
+    forced into the SQLite dev configuration first: the route set does not depend on it, and a production
+    environment in this shell would otherwise make `app.main` demand production secrets and stop the process.
+    """
+    os.environ["USE_SQLITE"] = "true"
+    os.environ["DEMO_MODE"] = "false"
+    os.environ.pop("DATABASE_URL_OVERRIDE", None)
+    sys.path.insert(0, str(ROOT / "backend"))
+    from app.main import app
+
+    return app.openapi()
+
+
+def load_routes(s: Session | None, modules: set[str] | None) -> list[dict[str, Any]]:
+    spec = _spec_in_process()
     paths = spec.get("paths") or {}
     if not paths:
-        raise SystemExit("could not read /openapi.json from the running instance")
+        raise SystemExit("the in-process app.openapi() has no paths")
+    print(f"route list: in-process app.openapi() ({len(paths)} paths)")
+    if s is not None:
+        # Optional cross-check against the running instance. Production hides /openapi.json (404): that is expected.
+        remote = s.json_call("GET", "/openapi.json", max_bytes=32 * 1024 * 1024).get("paths")
+        if not remote:
+            print("cross-check: instance serves no /openapi.json (hidden in production) - skipped")
+        elif set(remote) != set(paths):
+            diff = sorted(set(remote) ^ set(paths))
+            print(f"cross-check: instance and repo differ in {len(diff)} paths (is it the same commit?): {diff[:5]}")
+        else:
+            print("cross-check: instance /openapi.json matches the in-process schema")
     routes: list[dict[str, Any]] = []
     for path, ops in paths.items():
         if not path.startswith("/api/v1"):
@@ -188,7 +220,14 @@ def main() -> int:
     ap.add_argument("--json", dest="json_out")
     ap.add_argument("--module", dest="modules")
     ap.add_argument("--include-delete", action="store_true")
+    ap.add_argument("--list", action="store_true", help="print the route list from the repo's app and exit (no server)")
     args = ap.parse_args()
+
+    if args.list:
+        modules = {m.strip() for m in args.modules.split(",")} if args.modules else None
+        for r in load_routes(None, modules):
+            print(f"{r['method']:6} {r['path']}  [{r['tag']}]")
+        return 0
 
     base = os.environ.get("BACKEND_URL", "").strip()
     if not base:
