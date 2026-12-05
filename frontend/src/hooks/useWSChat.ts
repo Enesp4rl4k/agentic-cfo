@@ -151,7 +151,7 @@ export function useWSChat(options: UseWSChatOptions = {}) {
 
   // ── Connect ───────────────────────────────────────────────────────────────
 
-  const connect = useCallback(async (): Promise<WebSocket> => {
+  const connect = useCallback(async (pageOrgId?: string | null): Promise<WebSocket> => {
     cleanup();
     const base = options.url ?? buildWsUrl("/api/v1/ws/chat");
     if (!base) throw new Error("No WS URL");
@@ -160,6 +160,10 @@ export function useWSChat(options: UseWSChatOptions = {}) {
     // Fresh and single-use: never reused for a later reconnect. A 403 keeps its status for send().
     const issued = await fetchWsTicket("chat");
     if (!mountedRef.current) throw new Error("Bağlantı iptal edildi");
+    // The company the page is showing must be the one the ticket (the user's company right now) is bound to: a stale
+    // tab left on company B after the user switched to A elsewhere must not get a socket answering from A's data.
+    // A page with no company (a job-only context passes none) has nothing to compare, so only then is this skipped.
+    if (pageOrgId && issued.orgId !== pageOrgId) throw new OrgChangedError("Şirket değişti");
     if (convOrgRef.current !== undefined && convOrgRef.current !== issued.orgId) {
       throw new OrgChangedError("Şirket değişti");
     }
@@ -220,7 +224,7 @@ export function useWSChat(options: UseWSChatOptions = {}) {
     let ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       try {
-        connectingRef.current ??= connect().finally(() => { connectingRef.current = null; });
+        connectingRef.current ??= connect(orgId).finally(() => { connectingRef.current = null; });
         ws = await connectingRef.current;
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Bağlantı hatası";

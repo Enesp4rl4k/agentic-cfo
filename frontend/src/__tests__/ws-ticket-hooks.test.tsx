@@ -305,6 +305,36 @@ describe("chat after the server closes the socket (1008)", () => {
     expect(result.current.refusal).not.toBeNull();
   });
 
+  it("first connect from a stale tab: the ticket is for another company than the page shows, so nothing is sent", async () => {
+    ticketOrg = "org2";   // the user switched to org2 in another tab; this page still shows org1
+    const { result } = renderHook(() => useWSChat());
+    await act(async () => { await result.current.send({ question: "Nakit?", orgId: "org1" }); });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(FakeSocket.all).toHaveLength(0);
+    expect(result.current.refusal).not.toBeNull();
+  });
+
+  it("the same after clear(): a new conversation still must match the company the page shows", async () => {
+    const { result } = renderHook(() => useWSChat());
+    let first: Promise<void>;
+    act(() => { first = result.current.send({ question: "Nakit?", orgId: "org1" }); });
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    await act(async () => { FakeSocket.all[0].open(); await first; });
+    act(() => result.current.clear());
+    act(() => FakeSocket.all[0].closeWith(1006, false));
+    ticketOrg = "org2";
+    await act(async () => { await result.current.send({ question: "Peki?", orgId: "org1" }); });
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(result.current.refusal).not.toBeNull();
+  });
+
+  it("a page with no company (job-only context) has nothing to compare and connects", async () => {
+    const { result } = renderHook(() => useWSChat());
+    act(() => { void result.current.send({ question: "Nakit?", jobId: "j1" }); });
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    expect(result.current.refusal).toBeNull();
+  });
+
   it("two quick sends open one socket and ask for one ticket", async () => {
     const { result } = renderHook(() => useWSChat());
     let a: Promise<void>, b: Promise<void>;
