@@ -292,6 +292,7 @@ starts without them, the pilot should not.
 | `NEXT_PUBLIC_LEGACY_DASHBOARDS` | frontend, **build time** | `false` (default): placeholder dashboards stay hidden |
 | `NEXT_PUBLIC_BRAND_NAME`, `NEXT_PUBLIC_BRAND_DOMAIN`, `NEXT_PUBLIC_BRAND_APP_URL`, `NEXT_PUBLIC_BRAND_CONTACT_EMAIL`, `NEXT_PUBLIC_BRAND_TWITTER_URL`, `NEXT_PUBLIC_BRAND_LINKEDIN_URL` | frontend, **build time** | brand strings; a runtime value changes nothing |
 | `BACKEND_INTERNAL_URL` | frontend, runtime | server-side calls to the API inside the compose network |
+| `CSP_REPORT_ONLY` | frontend, **runtime** | unset/`false` (default): the Content-Security-Policy is enforced. `1`/`true`/`yes`/`on`: the same policy is sent as `Content-Security-Policy-Report-Only` (nothing is blocked; violations show in the browser console, nothing is reported to a server or third party). Roll-out: run report-only first, open the pages in a browser, fix what the console lists, then unset it. Read by `frontend/src/middleware.ts` on every request, so a container restart is enough; the compose file must pass it to the frontend service to take effect there (see the CSP section below) |
 | `BACKEND_PORT`, `FRONTEND_PORT`, `BACKEND_IMAGE`, `FRONTEND_IMAGE`, `GITHUB_REPOSITORY` | `docker-compose.yml` | ports and image names |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | compose and Settings | database name, user, password (the compose file hands them to the postgres container too) |
 | `APP_DOMAIN`, `API_DOMAIN`, `ACME_EMAIL` | staging stack (`docker-compose.prod.yml`, required) | public hostnames of the frontend and the API; the Let's Encrypt account e-mail. The compose file derives `BACKEND_CORS_ORIGINS`, `FRONTEND_URL`, `BRAND_APP_URL`, `BACKEND_URL` and the frontend's `NEXTAUTH_URL`/`NEXT_PUBLIC_API_URL` from them |
@@ -299,6 +300,8 @@ starts without them, the pilot should not.
 | `BACKUP_RETENTION_DAYS`, `BACKUP_KEEP_LOCAL`, `BACKUP_LOCAL_DIR` | `scripts/backup.sh` | remote retention (default 14 days), newest archives kept on the server (default 2), staging directory (default `/var/backups/aicfo`) |
 | `COMPOSE_FILE` | `scripts/backup.sh` | compose file the script talks to (default `docker-compose.prod.yml`) |
 
+
+**Browser security headers.** Owned by the frontend (Next.js): `Content-Security-Policy` (per-request nonce, `src/middleware.ts` and `src/lib/csp.ts`), `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `X-XSS-Protection: 0` (`next.config.mjs`). Owned by Caddy: `Strict-Transport-Security` and the `?` defaults of `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy`, which apply only when the app sent none. The policy allows the page's own origin and the one `NEXT_PUBLIC_API_URL` origin (http(s) and ws(s)) for `connect-src`; a new third-party origin (analytics, CDN, embedded frame) needs an edit to `src/lib/csp.ts`.
 
 `NEXT_PUBLIC_*` values are inlined by `next build`: set them as build arguments, not on the running
 container (the frontend `Dockerfile` takes `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_DEMO_MODE` and

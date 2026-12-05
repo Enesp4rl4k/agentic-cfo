@@ -45,10 +45,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   const initialLocale = resolveInitialLocale();
+  // Per-request CSP nonce set by src/middleware.ts; absent only where the middleware did not run (unit tests).
+  const nonce = headers().get("x-nonce") ?? undefined;
   return (
     <html lang={initialLocale} suppressHydrationWarning>
       <body className={`${brandFontVars} font-sans`}>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <Providers initialLocale={initialLocale}>{children}</Providers>
       </body>
     </html>

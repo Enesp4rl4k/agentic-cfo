@@ -22,15 +22,40 @@
  */
 
 import { withAuth, type NextRequestWithAuth } from "next-auth/middleware";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { buildCsp, cspHeaderName, generateNonce, isReportOnly } from "@/lib/csp";
 import { ACCESS_DENIED_ROUTE } from "@/lib/routes";
 import { ROUTE_RULES, hasRoleClass } from "@/lib/roles";
 
 // Roles and the page → class map live in @/lib/roles, mirrored from the backend.
 
+// ── Content-Security-Policy ────────────────────────────────────────────────────
+
+/**
+ * Continue the request with a fresh nonce. The policy goes on the request (Next reads the nonce from it
+ * and stamps its own scripts; the layout reads `x-nonce`) and on the response (the browser enforces it).
+ */
+function nextWithCsp(req: NextRequest): NextResponse {
+  const nonce = generateNonce();
+  const csp = buildCsp({
+    nonce,
+    apiUrl: process.env.NEXT_PUBLIC_API_URL,
+    isDev: process.env.NODE_ENV === "development",
+  });
+  const headerName = cspHeaderName(isReportOnly(process.env.CSP_REPORT_ONLY));
+
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set(headerName, csp);
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set(headerName, csp);
+  return response;
+}
+
 // ── Middleware ─────────────────────────────────────────────────────────────────
 
-export default withAuth(
+const authMiddleware = withAuth(
   function middleware(req: NextRequestWithAuth) {
     const { pathname } = req.nextUrl;
     const token = req.nextauth.token;
@@ -50,7 +75,7 @@ export default withAuth(
       return NextResponse.redirect(redirectUrl);
     }
 
-    return NextResponse.next();
+    return nextWithCsp(req);
   },
   {
     // The middleware previously used next-auth's default /api/auth/signin as
@@ -68,13 +93,27 @@ export default withAuth(
   }
 );
 
+/**
+ * Paths behind the auth guard: everything except the public ones. Previously the whole matcher; now only the
+ * guard's own scope, because the CSP has to reach the public pages too (landing, login, pricing).
+ * Public: /, /pricing, /auth/*, /api/auth/*, /api/health (the container health check, the smoke test and an
+ * uptime monitor must get 200, not a redirect to the login page), /_next/*, /favicon.ico
+ */
+export const AUTH_PROTECTED_PATTERN =
+  "/((?!$|pricing|auth|api/auth|api/health$|_next/static|_next/image|favicon.ico).*)";
+
+export function isAuthProtected(pathname: string): boolean {
+  return new RegExp(`^${AUTH_PROTECTED_PATTERN}$`).test(pathname);
+}
+
+export default function middleware(req: NextRequest, event: NextFetchEvent) {
+  if (isAuthProtected(req.nextUrl.pathname)) {
+    return authMiddleware(req as NextRequestWithAuth, event);
+  }
+  return nextWithCsp(req);
+}
+
 export const config = {
-  matcher: [
-    /*
-     * Protect these routes — everything under the dashboard group.
-     * Public: /, /pricing, /auth/*, /api/auth/*, /api/health (the container health check, the smoke test and an
-     * uptime monitor must get 200, not a redirect to the login page), /_next/*, /favicon.ico
-     */
-    "/((?!$|pricing|auth|api/auth|api/health$|_next/static|_next/image|favicon.ico).*)",
-  ],
+  // Every page and route, not the build's static files and the icon (no document there to protect).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
