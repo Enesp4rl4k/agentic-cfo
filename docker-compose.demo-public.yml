@@ -1,0 +1,315 @@
+# Herkese acik demo yigini (LinkedIn'den gelen ziyaretciler konuk olarak girer).
+#
+#   cp .env.demo-public.example .env.demo-public   # doldur (bkz. docs/ops/demo-modu.md, "Herkese acik demo kurulumu")
+#   docker compose -f docker-compose.demo-public.yml --env-file .env.demo-public up -d --build
+#
+# Bu dosya docker-compose.prod.yml'den TUREMISTIR ama ona bagli degildir; ayni sunucuda bir uretim yigini calisiyor olsa
+# bile hicbir sey paylasilmaz:
+#   * Kendi compose proje adi (`name:` asagida), kendi imaj adlari (aicfo-demo-public-*), kendi volume'lari ve kendi
+#     aglari (hepsi acik `name:` ile; `-p` ile proje adi degistirilse de uretimin volume'una dokunulmaz).
+#   * Yalnizca Caddy port yayimlar (80, 443, 443/udp). Postgres ve Redis `internal: true` agdadir: ana makineye
+#     port yayimi yok, disariya rota yok.
+#   * Varsayilan parola yok: her sir `${VAR:?mesaj}` ile ZORUNLUDUR; eksikse `up` hic baslamaz.
+#   * DEMO_MODE=true ve APP_ENV=demo (APP_ENV=production|staging ile DEMO_MODE preflight'ta FATAL'dir; bilerek).
+#   * Frontend NEXT_PUBLIC_DEMO_MODE=true ile DERLENIR (build.args): NEXT_PUBLIC_* tarayici paketine derleme zamaninda
+#     gomulur, calisma zamani `environment` ile degistirilemez (frontend/Dockerfile).
+#   * Posta DELIBERE kapali: OUTBOX_TRANSPORT=noop. Konuk kendi org'unun OWNER'idir; posta gonderebilseydi davet /
+#     bulten yoluyla dis kisilere e-posta yollayabilirdi. SMTP_* degiskenlerini bu dosyaya EKLEMEYIN.
+#   * Konuk temizligi (demo_guest_ttl_purge) ve golden yenileme (demo_golden_refresh) APScheduler'da calisir; o da
+#     yalnizca `worker` servisindedir (SCHEDULER_PROCESS=worker). Ayri bir scheduler konteyneri yoktur.
+#   * Baslangic sirasi: migrate (alembic + preflight --db) -> backend -> worker / worker-maintenance -> caddy.
+#
+# Hicbir sey bu dosyayla otomatik kurulmaz; alan adi ve barindirma karari sahibindedir.
+
+name: aicfo-demo-public
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-backend-env: &backend-env
+  APP_ENV: demo
+  DEMO_MODE: "true"
+  DEMO_COMPANY_NAME: ${DEMO_COMPANY_NAME:-Örnek Ticaret A.Ş.}
+  DEMO_GUEST_TTL_HOURS: ${DEMO_GUEST_TTL_HOURS:-24}
+  # Konuk girisi /demo/guest ile olur; acik kayit herkese gercek hesap actirirdi.
+  REGISTRATION_MODE: closed
+  # Posta kapali (yukaridaki aciklama). SMTP_* tanimlanmaz.
+  OUTBOX_TRANSPORT: noop
+  USE_SQLITE: "false"
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: ${POSTGRES_DB:-aicfo_demo}
+  POSTGRES_USER: ${POSTGRES_USER:-aicfo_demo}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD gerekli (.env.demo-public)}
+  REDIS_URL: redis://redis:6379/0
+  BACKEND_SECRET_KEY: ${BACKEND_SECRET_KEY:?BACKEND_SECRET_KEY gerekli (en az 32 karakter)}
+  NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?NEXTAUTH_SECRET gerekli}
+  ERASURE_PSEUDONYM_SECRET: ${ERASURE_PSEUDONYM_SECRET:?ERASURE_PSEUDONYM_SECRET gerekli}
+  # Cronlar (konuk temizligi, golden yenileme) yalnizca arq analiz worker'inda (backend/app/scheduler.py).
+  SCHEDULER_PROCESS: worker
+  # Onde tek vekil (Caddy): XFF'in en sagdaki girdisi gercek istemcidir. Aksi halde /demo/guest IP siniri
+  # herkesi tek IP sayar.
+  TRUSTED_PROXY_COUNT: "1"
+  ALLOW_INLINE_JOB_FALLBACK: "false"
+  STORAGE_BACKEND: local
+  STORAGE_LOCAL_PATH: /app/uploads
+  RETENTION_DRY_RUN: ${RETENTION_DRY_RUN:-true}
+  MAX_UPLOAD_SIZE_MB: "10"   # deploy/Caddyfile.demo'daki request_body siniri (12MB) buna gore
+  BACKEND_CORS_ORIGINS: https://${DEMO_DOMAIN:?DEMO_DOMAIN gerekli}
+  FRONTEND_URL: https://${DEMO_DOMAIN}
+  BRAND_APP_URL: https://${DEMO_DOMAIN}
+  BACKEND_URL: https://${DEMO_API_DOMAIN:?DEMO_API_DOMAIN gerekli}
+  GIT_SHA: ${IMAGE_TAG:-unknown}
+  # Konuk LLM butcesi (prompt+completion token). Havuz, kuresel tavanin ALTINDA olmali (preflight FATAL).
+  LLM_BUDGET_GUEST_DAILY_TOKENS: ${LLM_BUDGET_GUEST_DAILY_TOKENS:-40000}
+  LLM_BUDGET_GUEST_MONTHLY_TOKENS: ${LLM_BUDGET_GUEST_MONTHLY_TOKENS:-200000}
+  LLM_BUDGET_GUEST_POOL_DAILY_TOKENS: ${LLM_BUDGET_GUEST_POOL_DAILY_TOKENS:-400000}
+  LLM_BUDGET_GLOBAL_DAILY_TOKENS: ${LLM_BUDGET_GLOBAL_DAILY_TOKENS:-1000000}
+  # Tek surec: PARSE_PROCESS_COUNT, uvicorn --workers ile ayni olmali (preflight bellek kurali).
+  PARSE_PROCESS_COUNT: "1"
+
+x-backend: &backend
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+    target: runner
+    args:
+      GIT_SHA: ${IMAGE_TAG:-unknown}
+  # Uretim yiginiyla ayni sunucuda `agentic-cfo-backend:*` etiketi ezilmesin diye ayri ad.
+  image: aicfo-demo-public-backend:${IMAGE_TAG:-local}
+  restart: unless-stopped
+  # LLM_* gibi istege bagli degiskenler buradan gecer; zorunlu olanlar asagida `environment` ile ayrica dayatilir
+  # (environment, env_file'a baskindir).
+  env_file:
+    - .env.demo-public
+  environment:
+    <<: *backend-env
+  volumes:
+    - uploads_data:/app/uploads
+  logging: *logging
+
+# Uzun sureli backend servisleri: once preflight (cikis kodu != 0 ise konteyner baslamaz), sonra `exec`.
+x-preflight: &preflight
+  - sh
+  - -c
+  - python -m app.core.preflight --db && exec "$$@"
+  - --
+
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    environment:
+      DEMO_DOMAIN: ${DEMO_DOMAIN:?DEMO_DOMAIN gerekli}
+      DEMO_API_DOMAIN: ${DEMO_API_DOMAIN:?DEMO_API_DOMAIN gerekli}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL gerekli (Let's Encrypt hesap bildirimi)}
+      CADDY_EXTRA_GLOBAL: ${CADDY_EXTRA_GLOBAL:-}
+    volumes:
+      - ./deploy/Caddyfile.demo:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data        # sertifikalar: kaybolursa yeniden alinir (Let's Encrypt limitlerine dikkat)
+      - caddy_config:/config
+    networks:
+      - edge
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      # Caddy yonetim ucu yalnizca konteyner icinde (127.0.0.1:2019); disariya acik degil.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2019/config/ > /dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    logging: *logging
+
+  postgres:
+    image: pgvector/pgvector:pg16  # pgvector: migration 023 ve RagChunk.embedding icin gerekli
+    restart: unless-stopped
+    # Havuz hesabi: (1 uvicorn + 1 arq + 1 bakim) x (20 + 10) = 90 bagimlilik; 150 pay birakir.
+    command: ["postgres", "-c", "max_connections=150", "-c", "shared_buffers=256MB"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-aicfo_demo}
+      POSTGRES_USER: ${POSTGRES_USER:-aicfo_demo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD gerekli (.env.demo-public)}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    shm_size: 128mb
+    stop_grace_period: 60s
+    mem_limit: 768m
+    cpus: 1
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # volatile-lru: ARQ kuyruk/sonuc anahtarlarinin TTL'i yok (docker-compose.yml). appendonly: yeniden baslatma isleri dusurmesin.
+    command:
+      - redis-server
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - volatile-lru
+      - --appendonly
+      - "yes"
+    volumes:
+      - redis_data:/data
+    networks:
+      - internal
+    mem_limit: 192m   # maxmemory 128mb + append-only yeniden yazim payi
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: ["sh", "-c", "alembic upgrade head && python -m app.core.preflight --db"]
+    networks:
+      - internal
+    mem_limit: 512m
+    cpus: 1
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    entrypoint: *preflight
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--workers", "1", "--log-level", "info"]
+    # edge: Caddy ona ulasir; LLM disa cikisi icin de gerekli.
+    networks:
+      - internal
+      - edge
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    stop_grace_period: 30s
+    # 1 uvicorn sureci (~350 MB) + 1 parser cocugu (PARSE_CHILD_RSS_MB 800) = 1150 MB; preflight bunun altini uyarir.
+    mem_limit: 1536m
+    cpus: 1.5
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+  # Cronlar (konuk TTL temizligi saat :25, golden yenileme saat :40) bu konteynerde calisir.
+  worker:
+    <<: *backend
+    entrypoint: *preflight
+    command: ["arq", "app.worker.WorkerSettings"]
+    networks:
+      - internal
+      - edge   # yalnizca cikis (LLM); hicbir sey yayimlamaz
+    depends_on:
+      backend:
+        condition: service_healthy
+    stop_grace_period: 660s   # WorkerSettings.job_completion_wait = 600 s
+    mem_limit: 1536m
+    cpus: 1.5
+    healthcheck:
+      test: ["CMD", "arq", "--check", "app.worker.WorkerSettings"]
+      interval: 30s
+      timeout: 20s
+      start_period: 90s
+      retries: 3
+
+  worker-maintenance:
+    <<: *backend
+    entrypoint: *preflight
+    command: ["arq", "app.worker.MaintenanceWorkerSettings"]
+    networks:
+      - internal
+      - edge
+    depends_on:
+      backend:
+        condition: service_healthy
+    stop_grace_period: 360s   # MaintenanceWorkerSettings.job_completion_wait = 300 s
+    mem_limit: 512m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "arq", "--check", "app.worker.MaintenanceWorkerSettings"]
+      interval: 30s
+      timeout: 20s
+      start_period: 90s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: runner
+      args:
+        # Tarayici paketine DERLEME zamaninda gomulur (frontend/Dockerfile).
+        NEXT_PUBLIC_API_URL: https://${DEMO_API_DOMAIN:?DEMO_API_DOMAIN gerekli}
+        NEXT_PUBLIC_DEMO_MODE: "true"
+        NEXT_PUBLIC_LEGACY_DASHBOARDS: "false"
+    image: aicfo-demo-public-frontend:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    # env_file YOK: yalniz Next.js'in okudugu degiskenler (frontend/src/lib/auth.ts); backend sirlari buraya gelmez.
+    environment:
+      NEXT_PUBLIC_API_URL: https://${DEMO_API_DOMAIN}
+      NEXT_PUBLIC_DEMO_MODE: "true"
+      NEXTAUTH_URL: https://${DEMO_DOMAIN:?DEMO_DOMAIN gerekli}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?NEXTAUTH_SECRET gerekli}
+    networks:
+      - edge
+    depends_on:
+      backend:
+        condition: service_healthy
+    mem_limit: 384m
+    cpus: 0.75
+    healthcheck:
+      # 127.0.0.1, localhost degil: Next.js 0.0.0.0'da (yalniz IPv4) dinler; busybox wget ::1'i dener ve geri dusmez.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health > /dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    logging: *logging
+
+networks:
+  # Disariya rota yok: Postgres ve Redis yalniz burada.
+  internal:
+    name: aicfo-demo-public_internal
+    internal: true
+  edge:
+    name: aicfo-demo-public_edge
+
+volumes:
+  postgres_data:
+    name: aicfo-demo-public_postgres_data
+  redis_data:
+    name: aicfo-demo-public_redis_data
+  uploads_data:
+    name: aicfo-demo-public_uploads_data
+  caddy_data:
+    name: aicfo-demo-public_caddy_data
+  caddy_config:
+    name: aicfo-demo-public_caddy_config

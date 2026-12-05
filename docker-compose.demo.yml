@@ -107,6 +107,12 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        # NEXT_PUBLIC_* is inlined into the browser bundle at BUILD time (frontend/Dockerfile); the runtime
+        # `environment` below changes nothing the browser sees. Without these args the demo banner and the sample
+        # fixtures were compiled OFF in this image.
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+        NEXT_PUBLIC_DEMO_MODE: "true"
     restart: unless-stopped
     ports:
       - "3000:3000"

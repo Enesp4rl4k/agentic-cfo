@@ -25,17 +25,18 @@ sessizce değişmez.
 > **`docker-compose.demo.yml` yalnızca localhost içindir; herkese açık bir dağıtım DEĞİLDİR.** Düz HTTP çalışır, Postgres
 > (5432) ve Redis (6379) portları ana makineye yayımlanır (varsayılan parola `demo-local-only`), sırlar `.env.demo.example` örnek dosyasından gelir, CORS sabittir
 > (`http://localhost:3000,http://127.0.0.1:3000`) ve frontend API adresi `http://localhost:8000` olarak derlenir. İnternete
-> açılan bir demo için bölüm 7'deki açık maddeler tamamlanmadan bu dosyayı bir sunucuya koymayın.
+> açılan demo için **`docker-compose.demo-public.yml`** kullanılır (bölüm 8); bu dosyayı bir sunucuya koymayın.
 
 `DEMO_MODE=true` iken `APP_ENV=production` ya da `staging` ise preflight **FATAL** verir (konuk girişi ve örnek veri,
 gerçek şirketlerin imzaladığı yerde çalışmamalı). Bu bilerek böyledir. Demo için **ayrı bir yığın** kurun: kendi veritabanı,
 kendi volume'leri, kendi alan adları, `APP_ENV=demo`.
 
 - Yerel / hızlı deneme (yalnızca kendi makineniz): `docker compose -f docker-compose.demo.yml up --build -d` (APP_ENV=demo, frontend `NEXT_PUBLIC_DEMO_MODE=true`).
-- Sunucuda (henüz hazır değil, bölüm 7): `docker-compose.prod.yml`'in ayrı bir proje adıyla (`-p aicfo-demo`) ve ayrı `.env` ile kopyası. Dikkat:
-  prod compose frontend'i `NEXT_PUBLIC_DEMO_MODE: "false"` ile **derler** (tarayıcı paketine gömülür); demo yığınında bunun
-  `"true"` olduğu bir override dosyasıyla derleyin. Bu override'ı ve ayrı proje adıyla kurulumu bu PR'da çalıştırıp
-  **doğrulamadım**; ilk kurulumda elle doğrulayın.
+- Sunucuda (herkese açık): `docker-compose.demo-public.yml` + `.env.demo-public` (bölüm 8). Frontend `NEXT_PUBLIC_DEMO_MODE=true` ile
+  **derleme zamanında** (`build.args`) derlenir: `NEXT_PUBLIC_*` değişkenleri tarayıcı paketine build sırasında gömülür
+  (`frontend/Dockerfile`), çalışma zamanı `environment` ile değişmez. `docker-compose.demo.yml` bu değişkenleri yalnızca
+  `environment` ile veriyordu, yani demo imajında banner ve örnek veri kapalı derleniyordu; iki demo compose dosyasında da
+  `build.args` ile düzeltildi. Mevcut bir demo imajınız varsa `--build` ile yeniden derleyin.
 
 `.env` (demo yığını):
 
@@ -133,9 +134,9 @@ birebir aynı olmasını ve üreticiyle eşleşmesini kilitler).
   `/demo/guest`'in ürettiği, rastgele parolalı, başka kimsenin bağlanmadığı satırlardır; konuk parmak izi taşımayan bir org'a
   dokunulmaz.
 
-## 7. Açık madde: herkese açık demo yığını (bu PR'da kurulmadı)
+## 7. Açık madde listesi (tarihsel): herkese açık demo yığını
 
-Aşağıdakiler yapılmadan demo internete açılmamalıdır; hiçbiri bu PR'da inşa edilmedi:
+Bu liste, yığın kurulmadan önceki eksikleri sayıyordu. **Bölüm 8 maddelerin çoğunu karşılar** (1, 2, 3, 4, 5 ve 6'nın bir kısmı: TLS, kapalı portlar, zorunlu sırlar, güvenilir vekil, derleme zamanı demo bayrağı, ayrı proje/volume/ağ). Karşılanmayanlar bölüm 8.7'de dürüstçe sayılır.
 
 1. **TLS ve alan adı**: ters vekil (HTTPS), `NEXT_PUBLIC_API_URL` ve CORS'un gerçek alan adlarına göre ayarlanması.
 2. **Postgres ve Redis portlarını kapatmak**: `5432` ve `6379` yayımı kaldırılmalı, `DEMO_POSTGRES_PASSWORD` güçlü ve gizli olmalı.
@@ -145,3 +146,136 @@ Aşağıdakiler yapılmadan demo internete açılmamalıdır; hiçbiri bu PR'da 
 6. **Operasyon**: yedekleme/izleme, worker ve zamanlayıcı süreçlerinin çalıştığının doğrulanması (konuk temizliği ve golden
    yenilemesi zamanlayıcıdadır), `demo_golden_stale` uyarısına alarm bağlanması.
 7. **Kötüye kullanım**: IP başına sınırın ötesinde (bot koruması, genel yük) bir koruma düşünülmedi.
+
+## 8. Herkese açık demo kurulumu
+
+Bu bölüm, LinkedIn'den gelen ziyaretçilerin kayıt olmadan konuk girebildiği internete açık demoyu anlatır. Altyapı:
+`docker-compose.demo-public.yml` (kendi proje adı `aicfo-demo-public`, kendi imaj/volume/ağları), `deploy/Caddyfile.demo`,
+`.env.demo-public.example`. Alan adı ve barındırma sağlayıcısı **henüz seçilmedi**: her şey değişkenlerle ayarlanır, bu PR
+hiçbir şeyi dağıtmadı.
+
+> **Bu yığın bir sunucuda baştan sona çalıştırılmadı.** `docker compose config` ile yapısı doğrulandı (sırlar eksikse
+> başlamaz, portlar, ağlar, build arg'ları); imaj derlenmedi, konteyner başlatılmadı, Caddyfile makinede doğrulanmadı.
+> İlk kurulumda 8.3'teki kontrolleri sırayla yapın.
+
+### 8.1 Önkoşullar
+
+- Bir VPS: **önerilen 4 vCPU / 8 GB RAM / 40 GB disk**, asgari 2 vCPU / 4 GB (swap ile). Servis bellek tavanları toplamı
+  yaklaşık 5,5 GB'dır (backend 1,5 GB, worker 1,5 GB, Postgres 0,75 GB, bakım worker'ı 0,5 GB, migrate geçici 0,5 GB, frontend 0,4 GB,
+  Redis 0,2 GB, Caddy 0,1 GB); hepsi aynı anda tavana çıkmaz ama 4 GB'ta PDF yükleme sırasında sıkışabilir. Backend tavanı
+  parser kuralının (800 MB çocuk + 350 MB süreç) altına inmemelidir (preflight FATAL/WARN verir).
+- Docker Engine + Compose v2 (sunucuda), git, `python3` (sır üretmek için ya da `openssl`).
+- **İki DNS A kaydı** aynı sunucu IP'sine: `DEMO_DOMAIN` (frontend) ve `DEMO_API_DOMAIN` (backend API). İki ayrı ad
+  gerekir: `/api/auth/*` frontend'in (NextAuth), `/api/v1/*` backend'indir; tek ad + yol yönlendirmesi girişi bozar (üretimle aynı).
+- Sunucuda **80 ve 443 (tcp, 443/udp HTTP/3)** gelen trafiğe açık (bulut güvenlik grubu ve `ufw`). Başka hiçbir port açılmaz.
+  Sertifika alınması için DNS yayılmış olmalıdır (Let's Encrypt hız sınırları var; sık sık `down -v` yapmayın, `caddy_data`
+  sertifikaları tutar).
+- Aynı sunucuda üretim yığını olmamalı; olsa bile bu yığın ayrı ad/volume/ağ/imaj kullanır, ama 80/443'ü ikisi birden alamaz.
+
+### 8.2 Kurulum (komutlar)
+
+```bash
+git clone <depo-adresi> && cd agentic-cfo
+cp .env.demo-public.example .env.demo-public
+# Sırları ayrı ayrı üretip dosyaya yazın (her biri farklı olsun; çıktıyı kayda geçirmeyin):
+python3 -c "import secrets; print(secrets.token_hex(32))"      # POSTGRES_PASSWORD, BACKEND_SECRET_KEY, NEXTAUTH_SECRET, ERASURE_PSEUDONYM_SECRET için dörder kez
+nano .env.demo-public                                           # DEMO_DOMAIN, DEMO_API_DOMAIN, ACME_EMAIL ve sırlar; SMTP_* EKLEMEYİN
+chmod 600 .env.demo-public
+
+dc() { docker compose -f docker-compose.demo-public.yml --env-file .env.demo-public "$@"; }
+dc config -q                                                    # eksik zorunlu değişken varsa burada hata verir
+dc run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile   # Caddyfile.demo sözdizimi
+dc up -d --build                                                # migrate -> backend -> worker -> caddy; derleme birkaç dakika sürer
+dc ps                                                           # hepsi healthy; migrate "exited (0)" olmalı
+```
+
+Golden org'u doldurun (bölüm 2; yalnızca bir kez, `dc` yukarıdaki işlev):
+
+```bash
+dc cp ./demo backend:/demo
+dc cp ./backend/scripts/demo_prefill.py backend:/app/scripts/demo_prefill.py
+dc exec backend python scripts/demo_prefill.py           # ~2-3 dk
+dc exec backend python scripts/demo_prefill.py --check   # hazırsa çıkış kodu 0
+```
+
+### 8.3 Doğrulama
+
+| Ne | Komut / beklenen |
+|---|---|
+| Sağlık | `curl -fsS https://<DEMO_API_DOMAIN>/health` 200; `curl -fsSI https://<DEMO_DOMAIN>/` 200 ve geçerli sertifika |
+| HTTP -> HTTPS | `curl -sI http://<DEMO_DOMAIN>/` 308 ile https'e yönlendirir |
+| Konuk girişi | `curl -s -o /dev/null -w "%{http_code}\n" -X POST https://<DEMO_API_DOMAIN>/api/v1/demo/guest` 201 (golden hazır değilse 503). Tarayıcıda `https://<DEMO_DOMAIN>/` açıp konuk girişi yapın, panel dolu gelmeli |
+| Demo banner'ı | Panelde demo banner'ı ve "Örnek veri" etiketi görünür (görünmüyorsa frontend imajı eski derlenmiştir: `dc build --no-cache frontend && dc up -d frontend`) |
+| noindex | `curl -sI https://<DEMO_DOMAIN>/ \| grep -i x-robots-tag` -> `noindex, nofollow`; API adında da aynı; `curl -s https://<DEMO_DOMAIN>/robots.txt` -> `Disallow: /` |
+| HSTS | `curl -sI https://<DEMO_DOMAIN>/ \| grep -i strict-transport` |
+| DB/Redis dışarıdan kapalı | **Kendi bilgisayarınızdan**: `nc -zv <sunucu-ip> 5432` ve `nc -zv <sunucu-ip> 6379` reddedilmeli/zaman aşımı. Sunucuda `dc ps` çıktısında yalnızca caddy'de `0.0.0.0:80->80, 443` görünür; `ss -ltnp` yalnızca 22, 80, 443 dinlemeli |
+| Preflight | `dc exec backend python -m app.core.preflight --db` FATAL yok. Beklenen uyarılar: `demo_mode`, `no_llm_key` (anahtarsız), `no_notice_url` (metin bağlantıları boşsa), `retention_dry_run` |
+| Cron'lar | `dc logs worker \| grep -i "demo_guest_ttl_purge\|demo_golden_refresh"` (zamanlayıcı kayıtları; saat :25 ve :40'ta tetiklenir) |
+| IP sınırı | `/demo/guest`'e art arda 6 istek: altıncı 429 dönmeli. Hepsi aynı IP'den geliyorsa ve herkes tek bucket'a düşüyorsa `TRUSTED_PROXY_COUNT=1` ve Caddy'nin `header_up X-Forwarded-For` ayarını kontrol edin |
+| Posta kapalı | `dc exec backend printenv OUTBOX_TRANSPORT` -> `noop`; `printenv \| grep SMTP` boş |
+
+### 8.4 Günlük işletme
+
+- Günlükler: `dc logs -f --tail=100 backend worker caddy` (dönen günlük: 10 MB x 3 dosya/servis). Caddy erişim günlüğü JSON'dur;
+  sorgu dizesindeki `token`, `access_token`, `refresh_token`, `code`, `state` ve `Authorization`/`Cookie` başlıkları maskelenir.
+- Golden bayatladı mı: `dc exec backend python -m app.core.preflight --db` içinde `demo_golden_stale` ve worker günlüğünde
+  `Demo golden yenileme hatasi`. Bunun için **alarm yoktur** (8.7); gün aşırı bakın.
+- Güncelleme: `git pull && dc up -d --build` (migrate her seferinde çalışır). Geri alma: `IMAGE_TAG`'i önceki SHA'ya çevirip `dc up -d`.
+- Yedek: demo verisi (konuk) geçicidir; golden `demo_prefill.py` ile yeniden üretilebilir. Yine de `postgres_data` hacmi
+  `dc exec postgres pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" > yedek.sql` ile alınabilir.
+
+### 8.5 Sıfırlama ve kaldırma
+
+```bash
+dc exec backend python scripts/demo_prefill.py --force   # golden'ı baştan üretir (konuklara dokunmaz)
+dc restart backend worker worker-maintenance             # yapılandırma değişikliğinden sonra
+dc down                                                  # durdurur; veri (hacimler) kalır
+dc down -v                                               # TÜM demo verisini siler: yalnızca bu yığının hacimleri
+                                                         # (aicfo-demo-public_*); sertifikalar da gider, yeniden alınır
+```
+
+`dc down -v` yalnızca `aicfo-demo-public_*` adlı hacimleri siler; hacim adları sabittir, başka bir yığına dokunamaz. Yine de
+komutu çalıştırmadan önce `docker volume ls` ile adları kontrol edin.
+
+### 8.6 Bu yığın neyi sağlar
+
+TLS ve HSTS, yalnızca 80/443 yayımı, Postgres/Redis'in iç ağda olması, varsayılan parolasız (eksikse başlamayan) sırlar,
+`REGISTRATION_MODE=closed` (kimse gerçek hesap açamaz), `OUTBOX_TRANSPORT=noop` (hiçbir e-posta/WhatsApp/Slack çıkışı yok),
+konuk LLM bütçe tavanları (`LLM_BUDGET_GUEST_*`), güvenilir vekil (`TRUSTED_PROXY_COUNT=1`), her yanıtta
+`X-Robots-Tag: noindex, nofollow`, istek gövdesi sınırları (API 12 MB, frontend 2 MB), cron'ların worker'da çalışması
+(konuk TTL temizliği ve golden yenileme), kaynak tavanları ve günlük döndürme.
+
+### 8.7 Henüz KAPSANMAYANLAR (dürüst liste)
+
+1. **Canlı konuk sayısının toplam üst sınırı yok.** IP başına sınır (dakikada 5, günde 30) var ama hepsi toplamında bir tavan yok;
+   dağıtık bir saldırı ya da viral bir gönderi Postgres'i ve diski şişirebilir (konuk 24 saat yaşar). Disk için izleme/alarm yok.
+2. **Kötüye kullanım anahtarı yalnızca IP.** Oturum, cihaz ya da hesap bazlı bir sınır yok; CGNAT/ofis ağı arkasındaki gerçek
+   ziyaretçiler birbirini kilitleyebilir, IP değiştiren biri sınırı aşar.
+3. **Konuk, kendi org'unun OWNER'ıdır.** Briefing alıcıları belirleyebilir, entegrasyon bağlayabilir, kendi org'unda üye/davet
+   oluşturabilir. `OUTBOX_TRANSPORT=noop` posta/WhatsApp/Slack/webhook çıkışını kayıt-dışı bırakır (config.py: giden mesajları
+   yalnızca outbox gönderici taşır); bu şimdilik **tek önlemdir**. ERP/entegrasyon bağlantıları ve OAuth akışları ise uygulama içinde
+   konuk için ayrıca engellenmiş değildir; konuğun dışarıya bağlantı denemesi mümkündür (worker `edge` ağında dışarı çıkabilir).
+4. **CAPTCHA / bot koruması yok.** Konuk girişi tek bir POST'tur; otomasyon IP sınırına kadar serbesttir.
+5. **`demo_golden_stale` için alarm yok.** Golden yenilemesi sessizce düşerse konuklar bayat bakiye etiketli veriyle devam eder; yalnızca
+   preflight uyarısı ve worker günlüğü vardır.
+6. **Caddy'de IP başına hız sınırı yok.** Resmi `caddy` imajında `rate_limit` yoktur (eklenti/özel derleme gerekir; eklenmedi).
+   Genel istek seli koruması yalnızca uygulamanın kendi limitleridir. Cloudflare gibi bir kenar vekil koyarsanız `TRUSTED_PROXY_CIDRS`
+   ve istemci IP başlığı yeniden ayarlanmalıdır (şu an doğrudan Caddy'ye bağlanan adres güvenilir tek IP'dir).
+7. **Yedek/izleme/uptime alarmı yok**; sunucu güncellemeleri ve disk dolumu elle izlenir.
+8. **Gizlilik metni ve kullanım koşulları** boşsa preflight uyarır; herkese açık bir demoda KVKK aydınlatma metni bağlantısı
+   (`PRIVACY_NOTICE_URL`, `TERMS_URL`) hukuken sahibinin kararıdır.
+9. **Çalıştırılmadı:** imaj derlemesi, `caddy validate`, golden doldurma ve konuk girişi bir sunucuda denenmedi (8.3'e bakın).
+   Özellikle `REGISTRATION_MODE=closed` iken konuk akışının (`/demo/guest` kayıt modunu okumaz) sorunsuz olduğunu ilk kurulumda doğrulayın.
+
+### 8.8 Sahibin vermesi gereken kararlar
+
+1. **Alan adı**: `DEMO_DOMAIN` ve `DEMO_API_DOMAIN` (iki ad) ve DNS erişimi.
+2. **Barındırma**: sağlayıcı ve sunucu boyutu (8.1), ayrıca arkasına Cloudflare gibi bir kenar vekil konup konmayacağı (hız sınırı için
+   en kolay yol, ama IP güvenilir vekil ayarını değiştirir).
+3. **Toplam canlı konuk üst sınırı**: kaç eşzamanlı/günlük konuk, aşıldığında ne gösterilsin ("demo şu an dolu").
+4. **Konuklar davet edebilsin mi**: şimdilik hayır (posta kapalı). Açılacaksa alıcı kısıtı ya da konuk rolünün OWNER yerine daha dar bir rol
+   olması gerekir (uygulama kodu değişikliği).
+5. **LLM kullanılacak mı** ve günlük/aylık token bütçeleri (varsayılan örnekler `.env.demo-public.example` içinde; anahtarsız demo maliyetsizdir).
+6. **Gizlilik/KVKK metni** bağlantıları ve konuk verisinin 24 saat saklanmasının kabulü.
+7. **CAPTCHA** (ör. Turnstile) eklensin mi; uygulama kodu ister.
+8. **Alarm**: golden bayatlığı, disk, uptime için hangi kanal.
