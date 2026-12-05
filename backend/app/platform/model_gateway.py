@@ -508,9 +508,11 @@ async def stream(
     job_id: str | None = None,
     temperature: float | None = None,
     max_tokens: int | None = None,
+    finish_reasons: list[str] | None = None,
 ):
     """
-    Stream a completion token-by-token through the gateway.
+    Stream a completion token-by-token through the gateway. `finish_reasons`, if given, collects the provider's finish
+    reason(s) ("stop", "length", ...) so the caller can tell a complete answer from one the length limit cut.
 
     Yields text chunks. Routing, tracing and cost logging still apply (cost is
     recorded when the stream ends). No retry/caching. Raises
@@ -541,6 +543,9 @@ async def stream(
         try:
             async for chunk in llm.astream(messages):
                 piece = getattr(chunk, "content", None) or (chunk if isinstance(chunk, str) else "")
+                reason = (getattr(chunk, "response_metadata", None) or {}).get("finish_reason")
+                if reason and finish_reasons is not None:
+                    finish_reasons.append(str(reason))
                 piece = restorer.feed(piece) if restorer and piece else piece
                 if piece:
                     pieces.append(piece)

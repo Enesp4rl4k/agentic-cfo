@@ -7,12 +7,17 @@ it plus the stream's output allowance). `with_budget_notice` covers what is left
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
 from app.agents.chat_agent import STREAM_MAX_TOKENS
 from app.platform import llm_budget
 from app.platform.model_gateway import LLMBudgetExceeded, ensure_llm_budget
+
+logger = logging.getLogger(__name__)
+
+LENGTH_NOTE_TR = "Yanıt, modelin uzunluk sınırına ulaştığı için yarıda kesildi."  # one SSE line, shown and never stored
 
 
 async def precheck(org_id: str | None, *prompt_parts: Any) -> None:
@@ -33,3 +38,44 @@ async def with_budget_notice(chunks: AsyncIterator[str], notices: list[str] | No
         if notices is not None:
             notices.append(note)
         yield note
+
+
+class StreamTurn:
+    """One streamed chat turn: sends the chunks as SSE lines and remembers the exchange exactly once, however it ends.
+
+    The question is always stored; the answer only if the model wrote any, marked incomplete when something cut it (the
+    budget, the model's length limit, a provider error, a client that went away). The notes are shown, never stored.
+    An error or a cancellation propagates unchanged; a failing store is logged and never hides it."""
+
+    def __init__(self, memory: Any, user_id: str, session_id: str, question: str, metadata: dict[str, Any]) -> None:
+        self.memory, self.user_id, self.session_id, self.question, self.metadata = memory, user_id, session_id, question, metadata
+        self.finish_reasons: list[str] = []   # handed to the model stream, which reports why it stopped
+        self._answer: list[str] = []
+        self._notes: list[str] = []
+        self._broken = False
+
+    async def sse(self, chunks: AsyncIterator[str]) -> AsyncIterator[str]:
+        try:
+            async for chunk in with_budget_notice(chunks, self._notes):
+                if not (self._notes and chunk is self._notes[-1]):
+                    self._answer.append(chunk)
+                yield f"data: {chunk}\n\n"
+            if "length" in self.finish_reasons:
+                self._notes.append(LENGTH_NOTE_TR)
+                yield f"data: {LENGTH_NOTE_TR}\n\n"
+        except BaseException:   # re-raised below: only marks the answer cut (CancelledError and GeneratorExit included)
+            self._broken = True
+            raise
+        finally:
+            await self._remember()
+        yield "data: [DONE]\n\n"
+
+    async def _remember(self) -> None:
+        answer = "".join(self._answer)
+        try:
+            await self.memory.append_turn(
+                user_id=self.user_id, session_id=self.session_id, user_message=self.question,
+                assistant_message=answer or None, incomplete=bool(self._notes) or self._broken, metadata=self.metadata,
+            )
+        except Exception:
+            logger.warning("chat memory: the stream's turn was not stored", exc_info=True)  # never fail a response for memory
