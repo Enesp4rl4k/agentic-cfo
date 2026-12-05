@@ -52,13 +52,15 @@ def _sayfa_anmalari(tablo: Any) -> set[str]:
 
 
 # Columns that CARRY another currency by design (a rate, a counter-value): their name's code is no statement about the sheet.
+_TARIH_SUTUN_ADLARI = frozenset({"tarih", "date", "islem tarihi", "transaction date", "valor"})   # parsers.direction._DATE
 _KUR_SUTUNLARI = ("kur", "karsilik", "esdeger", "rate", "equivalent", "counter")
 
 
 def celiski_anmalari(tablo: Any) -> set[str]:
     """What the sheet MENTIONS outside its real movement rows, against which a sheet-level currency source is checked: the lines above
     the header, every line of the table that is not a movement (between the header and the rows, between or after them, a dated note
-    without an amount, a footer, a total), and the codes in the names of columns that are NOT an amount column (an amount column's
+    without an amount, a footer, a total, a repeated header row; only a TRUE continuation line between two movements is left out, see
+    `devam_mi`), and the codes in the names of columns that are NOT an amount column (an amount column's
     own name is the source) and NOT a rate / counter-value column. A movement row's own cells (its description) are not read."""
     from app.core.turkish import fold
     from app.parsers.direction import AMOUNT_VALUE_COLUMNS, norm_header
@@ -69,9 +71,20 @@ def celiski_anmalari(tablo: Any) -> set[str]:
     adlar = [h for h in tablo.basliklar if h and norm_header(para_jetonsuz(h)) not in AMOUNT_VALUE_COLUMNS
              and not (sade(h) and sade(h)[0] in _KUR_SUTUNLARI)]
     hareket = [k for k in range(len(tablo.satirlar)) if _hareket_mi(tablo, k)]
-    # a text line BETWEEN two movements is that movement's continuation (its description), not a sheet-level statement
     ilk, son = (hareket[0], hareket[-1]) if hareket else (0, -1)
-    hareketsiz = [row for k, row in enumerate(tablo.satirlar) if not _hareket_mi(tablo, k) and not ilk < k < son]
+    tarih_sutunu = next((n for n, h in enumerate(tablo.basliklar) if h and norm_header(para_jetonsuz(h)) in _TARIH_SUTUN_ADLARI), None)
+
+    def devam_mi(k: int) -> bool:
+        """A TRUE continuation line: between two movements, the recognised DATE cell empty, no amount in an amount column, and some digit in
+        it (a foreign amount / rate: "USD 1.000,00 KUR 35,12"). A statement without a number ("Bu hesap USD hesabıdır"), a dated note, a
+        repeated header row or any line with text in its date cell is a mention."""
+        row = tablo.satirlar[k]
+        if tarih_sutunu is None or not ilk < k < son or tarih_sutunu >= len(row) or not bos(row[tarih_sutunu]):
+            return False
+        tutarli = any(not bos(c) for n, c in enumerate(row) if n < len(tablo.basliklar) and norm_header(para_jetonsuz(tablo.basliklar[n])) in AMOUNT_VALUE_COLUMNS)
+        return not tutarli and any(ch.isdigit() for c in row if not bos(c) for ch in str(c))
+
+    hareketsiz = [row for k, row in enumerate(tablo.satirlar) if not _hareket_mi(tablo, k) and not devam_mi(k)]
     return disaridaki_anmalar(adlar, tablo.ust_satirlar, hareketsiz)
 
 

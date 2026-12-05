@@ -263,3 +263,55 @@ async def test_hareket_satirinin_kendi_aciklamasi_ya_da_uyumlu_not_sayfayi_bekle
         _, k2, b2 = await yukleme(yol, taban, tmp_path, monkeypatch)
         assert imza(k2, b2) == imza(k1, b1), f"{ad} taban={taban}"
         assert len(k1) == 4 and {r["currency"] for r in k1} == {para}, f"{ad} taban={taban}: {[r['currency'] for r in k1]}"
+
+
+# ── ilk ve son hareket ARASINDA başka bir para birimi anan satır ─────────────────────────────────────────────────────
+
+
+def _ortada(satir: str | list[str]) -> list[str]:
+    """Dört EUR hareketin ikinci ile üçüncüsü arasına `satir` (ya da satırlar) konur."""
+    return [_BASLIK3, *_SATIRLAR3[:2], *([satir] if isinstance(satir, str) else satir), *_SATIRLAR3[2:]]
+
+
+ORTADA = {
+    "m1_hesap_usd_hesabidir": _ortada("Bu hesap USD hesabıdır;;;;"),
+    "m2_tarihli_not": _ortada("15.01.2026;Bilgi: tüm tutarlar USD cinsindendir;;;"),
+    "m3_alt_hesap_usd": _ortada("Alt Hesap: USD Vadesiz;;;;"),
+    "m4_ikinci_hesap_blogu": _ortada(["HESAP 2 - USD HESABI;;;;", "İşlem Tarihi;Açıklama;Giden (USD);Gelen (USD);Bakiye (USD)"]),
+    "m5_siki_hesap_para_birimi": _ortada("Hesap Para Birimi: USD;;;;"),
+    "m7_usd_hesabi_hareketleri": _ortada("USD HESABI HAREKETLERI;;;;"),
+    "a1_bos_ilk_hucre_beyan": _ortada(";Bu hesap USD hesabıdır;;;"),   # devam satırına benzeyen ama rakamsız bir beyan
+}
+
+
+@pytest.mark.parametrize("bicim", ["csv", "xlsx"])
+@pytest.mark.parametrize("ad", sorted(ORTADA))
+async def test_ilk_ve_son_hareket_arasindaki_celiskili_satir_sayfayi_bekletir(ad: str, bicim: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tests.ekstre_yol import dogrudan
+
+    if bicim == "xlsx" and not ad.startswith(("m1", "m4")):
+        pytest.skip("xlsx: m1 (x1), m4")
+    yol = tmp_path / f"{ad}.{bicim}"
+    if bicim == "csv":
+        yol.write_text(_csv3(ORTADA[ad]), encoding="utf-8")
+    else:
+        _xlsx3(yol, ORTADA[ad])
+    for taban in ("TRY", None):
+        _, k1, b1 = await dogrudan(yol, taban, tmp_path, monkeypatch)
+        _, k2, b2 = await yukleme(yol, taban, tmp_path, monkeypatch)
+        assert imza(k2, b2) == imza(k1, b1), f"{ad} {bicim} taban={taban}: yollar farklı"
+        assert not k1, f"{ad} {bicim} taban={taban}: kabul edildi {[r['currency'] for r in k1]}"
+
+
+async def test_rakamli_devam_satiri_hala_hareketin_devamidir_rakamsiz_bos_hucreli_beyan_degil(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`;USD 1.000,00 KUR 35,12;;` (tarih hücresi boş, rakam var) hareketin açıklamasıdır: EUR kabul. Aynı yerde rakamsız `;Bu hesap USD
+    hesabıdır;;` bekler."""
+    from tests.ekstre_yol import dogrudan
+
+    yol = tmp_path / "devam.csv"
+    yol.write_text(_csv3(_ortada(";USD 1.000,00 KUR 35,12;;;")), encoding="utf-8")
+    for taban in ("TRY", None):
+        _, k1, b1 = await dogrudan(yol, taban, tmp_path, monkeypatch)
+        _, k2, b2 = await yukleme(yol, taban, tmp_path, monkeypatch)
+        assert imza(k2, b2) == imza(k1, b1)
+        assert len(k1) == 4 and {r["currency"] for r in k1} == {"EUR"}, f"taban={taban}: {[r['currency'] for r in k1]}"
