@@ -8,6 +8,7 @@ from app.database import get_db
 from app.models.report import Report, ReportFormat
 from app.models.user import User
 from app.platform.provenance import provenance_block
+from app.services.report_period import covered_period
 
 router = APIRouter()
 
@@ -62,4 +63,6 @@ async def get_dashboard(
         name: provenance_block(source, None)
         for name, source in SECTION_PROVENANCE.items()
     }
+    # Which months this stored result covers (it cannot be re-cut by a period, so it is told, not asked).
+    data["covered_period"] = covered_period(data)
     return {"data": data, "error": None}
