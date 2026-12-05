@@ -281,8 +281,16 @@ export function LottiePlayer({
   }> | null>(null);
   const [lottieError, setLottieError] = useState(false);
 
-  // Lazy-load dotlottie-react only on client
+  const resolvedSrc = src ?? (preset ? PRESETS[preset] : undefined);
+
+  // The Content-Security-Policy (src/lib/csp.ts) lets the page talk only to itself and the API, so a
+  // remote animation (lottie.host) and the player's wasm (a public CDN) cannot load: the animation would
+  // render as an empty canvas. A remote source therefore shows the CSS fallback and never loads the player.
+  const isRemote = /^(?:https?:)?\/\//i.test(resolvedSrc ?? "");
+
+  // Lazy-load dotlottie-react only on client, and only for a source the policy allows
   useEffect(() => {
+    if (isRemote) return;
     import("@lottiefiles/dotlottie-react")
       .then((mod) => {
         setLottieComponent(() => mod.DotLottieReact);
@@ -290,12 +298,10 @@ export function LottiePlayer({
       .catch(() => {
         setLottieError(true);
       });
-  }, []);
-
-  const resolvedSrc = src ?? (preset ? PRESETS[preset] : undefined);
+  }, [isRemote]);
 
   // Show CSS fallback if Lottie failed or not yet loaded
-  if (lottieError || !LottieComponent) {
+  if (isRemote || lottieError || !LottieComponent) {
     const fallback = preset ? CSS_FALLBACKS[preset]?.(size) : null;
     return (
       <div

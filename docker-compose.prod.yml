@@ -283,6 +283,8 @@ services:
       NEXT_PUBLIC_API_URL: https://${API_DOMAIN}
       NEXTAUTH_URL: https://${APP_DOMAIN:?set APP_DOMAIN in .env}
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?set NEXTAUTH_SECRET in .env}
+      # Empty = the CSP is enforced; 1/true/yes/on = report-only (frontend/src/lib/csp.ts).
+      CSP_REPORT_ONLY: ${CSP_REPORT_ONLY:-}
     networks:
       - edge
     depends_on:
