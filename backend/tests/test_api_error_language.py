@@ -45,6 +45,8 @@ _ENGLISH_WORDS = frozenset(
         "failure",
         "fail",
         "unknown",
+        "unsupported",
+        "allowed",
         "valid",
         "access",
         "denied",

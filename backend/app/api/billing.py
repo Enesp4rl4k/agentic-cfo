@@ -313,7 +313,7 @@ async def check_resource_limit(
     if resource not in valid_resources:
         raise HTTPException(
             status_code=400,
-            detail=f"Geçersiz kaynak. Geçerli değerler: {sorted(valid_resources)}",
+            detail=f"Geçersiz kaynak. Geçerli değerler: {', '.join(sorted(valid_resources))}",
         )
 
     org_id = str(user.org_id) if user.org_id else None

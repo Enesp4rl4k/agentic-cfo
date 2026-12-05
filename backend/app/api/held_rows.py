@@ -274,7 +274,7 @@ async def confirm_base_currency(
     """
     code = body.currency.strip().upper()
     if not is_currency_code(code):
-        raise HTTPException(status_code=422, detail="Para birimi geçerli bir kod olmalıdır (örneğin TRY, USD, EUR).")
+        raise HTTPException(status_code=422, detail="Para birimi geçerli üç harfli bir kod olmalıdır.")
     org = await db.get(Organization, _org(user))
     if org is None:
         raise _not_found()

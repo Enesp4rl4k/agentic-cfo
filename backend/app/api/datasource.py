@@ -143,7 +143,7 @@ async def upload_datasource(
     if ext not in _ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
-            detail=f"Unsupported file type '.{ext}'. Allowed: {sorted(_ALLOWED_EXTENSIONS)}",
+            detail=f"Bu dosya türü desteklenmiyor: '.{ext}'. İzin verilen türler: {', '.join(sorted(_ALLOWED_EXTENSIONS))}",
         )
 
     # ── Read & size-check ─────────────────────────────────────────────────────
