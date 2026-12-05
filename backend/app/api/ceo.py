@@ -99,8 +99,8 @@ async def run_ceo_analysis(
         raise HTTPException(
             status_code=400,
             detail=(
-                "En az bir girdi gerekli: finansal veri için cfo_file_path+cfo_file_type ya da transactions[]; "
-            "teknoloji verisi için cloud_billing_csv / git_log_text / incident_csv / sprint_csv."
+                "Analiz için en az bir veri gerekli: banka ekstresi/finansal dosya ya da "
+                "teknoloji verisi (bulut faturası, git günlüğü, olay kaydı, sprint)."
             ),
         )
 
@@ -240,8 +240,8 @@ async def run_ceo_analysis_async(
         raise HTTPException(
             status_code=400,
             detail=(
-                "En az bir girdi gerekli: finansal veri için cfo_file_path+cfo_file_type ya da transactions[]; "
-            "teknoloji verisi için cloud_billing_csv / git_log_text / incident_csv / sprint_csv."
+                "Analiz için en az bir veri gerekli: banka ekstresi/finansal dosya ya da "
+                "teknoloji verisi (bulut faturası, git günlüğü, olay kaydı, sprint)."
             ),
         )
 
@@ -555,8 +555,8 @@ async def synthesize_ceo_from_context(
         raise HTTPException(
             status_code=400,
             detail=(
-                "Bu şirket için ajan sonucu bulunamadı. "
-            "Önce CFO ve/veya CTO analizini çalıştırın."
+                "Bu şirket için mali ya da teknoloji analizi sonucu bulunamadı. "
+                "Önce mali ve/veya teknoloji analizini çalıştırın."
             ),
         )
 

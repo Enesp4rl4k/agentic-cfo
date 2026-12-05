@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, API_MESSAGES } from "@/lib/api/client";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { formatCurrency } from "@/lib/dashboard-utils";
@@ -61,7 +61,7 @@ export default function BillingPage() {
         const sub = (subRes?.data?.data ?? subRes?.data) as Subscription | undefined;
         setCurrentPlan(sub?.subscription_plan || sub?.plan || null);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Fatura bilgileri yüklenemedi. Lütfen sayfayı yenileyip yeniden deneyin.");
+        if (!cancelled) setError(e instanceof Error ? e.message : API_MESSAGES.billingLoad);
       }
     })();
     return () => {
@@ -81,10 +81,10 @@ export default function BillingPage() {
         cancel_url: `${origin}/billing`,
       });
       const checkoutUrl = res.data?.data?.url ?? res.data?.url;
-      if (!checkoutUrl) throw new Error("Ödeme sayfası açılamadı. Lütfen yeniden deneyin.");
+      if (!checkoutUrl) throw new Error(API_MESSAGES.checkoutUrl);
       window.location.href = checkoutUrl;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Ödeme başlatılamadı. Lütfen yeniden deneyin.");
+      setError(e instanceof Error ? e.message : API_MESSAGES.checkout);
       setLoading(null);
     }
   }
@@ -96,10 +96,10 @@ export default function BillingPage() {
       const origin = typeof window !== "undefined" ? window.location.origin : "";
       const res = await apiClient.post("/billing/portal", {});
       const url = res.data?.data?.url ?? res.data?.url;
-      if (!url) throw new Error("Abonelik yönetim sayfası açılamadı. Lütfen yeniden deneyin.");
+      if (!url) throw new Error(API_MESSAGES.portalUrl);
       window.location.href = url;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Abonelik yönetim sayfası açılamadı. Lütfen yeniden deneyin.");
+      setError(e instanceof Error ? e.message : API_MESSAGES.portal);
       setPortalLoading(false);
     }
   }

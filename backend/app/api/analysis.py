@@ -70,7 +70,7 @@ async def start_analysis(
     if job.status not in (JobStatus.PENDING, JobStatus.FAILED):
         raise HTTPException(
             status_code=409,
-            detail=f"Analiz zaten '{job.status}' durumunda; yeniden çalıştırılamaz.",
+            detail="Bu analiz şu anda yeniden çalıştırılamaz; yalnızca bekleyen ya da başarısız olmuş analizler çalıştırılabilir.",
         )
 
     idem_key = request.headers.get("Idempotency-Key")
@@ -136,7 +136,7 @@ async def rerun_analysis(
     if not await reopen_for_rerun(db, job_id):
         raise HTTPException(
             status_code=409,
-            detail=f"Analiz '{job.status}' durumunda; yalnızca tamamlanmış ya da başarısız olmuş analizler yeniden çalıştırılabilir.",
+            detail="Bu analiz şu anda yeniden çalıştırılamaz; yalnızca tamamlanmış ya da başarısız olmuş analizler yeniden çalıştırılabilir.",
         )
     await db.commit()
     await enqueue_analysis(job_id, None)

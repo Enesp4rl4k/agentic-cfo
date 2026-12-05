@@ -56,8 +56,7 @@ async def run_coo_analysis(
         raise HTTPException(
             status_code=400,
             detail=(
-                "En az bir veri kaynağı gerekli: "
-            "process_csv, resource_csv veya sla_csv."
+                "En az bir veri dosyası yükleyin (süreç, kaynak ya da hizmet seviyesi/SLA CSV'si)."
             ),
         )
 

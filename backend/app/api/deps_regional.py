@@ -24,11 +24,11 @@ async def require_tr_pack(
     if org is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Bu işlem için bir organizasyon gerekli.",
+            detail="Bu işlem için hesabınızın bir şirkete bağlı olması gerekir.",
         )
     if not org_has_tr_pack(org):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Türkiye bölgesel paketi bu organizasyon için etkin değil.",
+            detail="Türkiye bölgesel paketi şirketiniz için etkin değil.",
         )
     return current_user

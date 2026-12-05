@@ -77,15 +77,14 @@ async def _get_pnl_for_job(job_id: str, db: AsyncSession) -> dict[str, Any]:
         raise HTTPException(
             status_code=404,
             detail=(
-                f"'{job_id}' analizi için K/Z verisi bulunamadı. "
-            "Önce CFO analizini çalıştırın."
+                "Bu analiz için kâr/zarar verisi bulunamadı. Önce mali analizi çalıştırın."
             ),
         )
     pnl = report.data.get("pnl")
     if not pnl:
         raise HTTPException(
             status_code=422,
-            detail="Analiz raporunda K/Z verisi eksik.",
+            detail="Analiz raporunda kâr/zarar verisi eksik.",
         )
     return pnl
 
@@ -142,12 +141,12 @@ async def compute_sensitivity_matrix(
     if body.row_variable not in DEFAULT_RANGES:
         raise HTTPException(
             status_code=400,
-            detail=f"Bilinmeyen satır değişkeni: '{body.row_variable}'. Geçerli değişkenler: {list(DEFAULT_RANGES)}",
+            detail=f"Bilinmeyen satır değişkeni: '{body.row_variable}'. Geçerli değişkenler: {', '.join(DEFAULT_RANGES)}",
         )
     if body.col_variable not in DEFAULT_RANGES:
         raise HTTPException(
             status_code=400,
-            detail=f"Bilinmeyen sütun değişkeni: '{body.col_variable}'. Geçerli değişkenler: {list(DEFAULT_RANGES)}",
+            detail=f"Bilinmeyen sütun değişkeni: '{body.col_variable}'. Geçerli değişkenler: {', '.join(DEFAULT_RANGES)}",
         )
     if body.row_variable == body.col_variable:
         raise HTTPException(
@@ -197,7 +196,7 @@ async def compute_single_sensitivity(
     if body.variable not in DEFAULT_RANGES:
         raise HTTPException(
             status_code=400,
-            detail=f"Bilinmeyen değişken: '{body.variable}'. Geçerli değişkenler: {list(DEFAULT_RANGES)}",
+            detail=f"Bilinmeyen değişken: '{body.variable}'. Geçerli değişkenler: {', '.join(DEFAULT_RANGES)}",
         )
 
     pnl = await _get_pnl_for_job(job_id, db)

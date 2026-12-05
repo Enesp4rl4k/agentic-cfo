@@ -97,6 +97,6 @@ async def run_chro_analysis(
         }
 
     except Exception:
-        logger.exception("CHRO pipeline failed")
+        logger.exception("CHRO pipeline failed for job=%s", job_id)
         raise HTTPException(status_code=500, detail="İK analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 

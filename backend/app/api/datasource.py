@@ -117,19 +117,19 @@ async def upload_datasource(
     if domain not in _VALID_DOMAINS:
         raise HTTPException(
             status_code=400,
-            detail=f"Bilinmeyen alan: '{domain}'. Geçerli alanlar: {sorted(_VALID_DOMAINS)}",
+            detail=f"Bilinmeyen alan: '{domain}'. Geçerli alanlar: {', '.join(sorted(_VALID_DOMAINS))}",
         )
     if source_type not in _VALID_TYPES:
         raise HTTPException(
             status_code=400,
-            detail=f"Bilinmeyen kaynak türü: '{source_type}'. Geçerli türler: {sorted(_VALID_TYPES)}",
+            detail=f"Bilinmeyen kaynak türü: '{source_type}'. Geçerli türler: {', '.join(sorted(_VALID_TYPES))}",
         )
     if source_type not in _DOMAIN_TYPES.get(domain, set()):
         raise HTTPException(
             status_code=400,
             detail=(
                 f"'{source_type}' kaynak türü '{domain}' alanına ait değil. "
-                f"'{domain}' için geçerli türler: {sorted(_DOMAIN_TYPES[domain])}"
+                f"'{domain}' için geçerli türler: {', '.join(sorted(_DOMAIN_TYPES[domain]))}"
             ),
         )
 

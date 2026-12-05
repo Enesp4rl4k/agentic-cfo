@@ -253,7 +253,7 @@ async def update_preferences(
         pref.channels = json.dumps([c for c in body.channels if c in valid])
     if body.min_severity is not None:
         if body.min_severity not in ("info", "warning", "critical"):
-            raise HTTPException(400, detail="min_severity şunlardan biri olmalıdır: info, warning, critical.")
+            raise HTTPException(400, detail="Önem düzeyi şunlardan biri olmalıdır: bilgi (info), uyarı (warning), kritik (critical).")
         pref.min_severity = body.min_severity
     if body.slack_webhook_url is not None:
         pref.slack_webhook_url = body.slack_webhook_url or None

@@ -114,7 +114,7 @@ async def scan_anomalies(
     if job.status != JobStatus.COMPLETED:
         raise HTTPException(
             status_code=409,
-            detail=f"Anormallik taraması için analizin tamamlanmış olması gerekir. Şu anki durum: {job.status}",
+            detail="Anormallik taraması için analizin tamamlanmış olması gerekir; bu analiz henüz tamamlanmadı.",
         )
 
     # Load transactions

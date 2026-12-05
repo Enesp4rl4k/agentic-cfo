@@ -70,8 +70,7 @@ async def run_compliance_analysis(
         raise HTTPException(
             status_code=400,
             detail=(
-                "En az bir veri kaynağı gerekli: "
-            "policy_csv, violations_csv veya regulations_csv."
+                "En az bir veri dosyası yükleyin (politika, ihlal ya da mevzuat CSV'si)."
             ),
         )
 

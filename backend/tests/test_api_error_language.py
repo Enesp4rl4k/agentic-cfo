@@ -15,7 +15,8 @@ Machine-readable keys, codes and the dynamic parts of an f-string are not text a
 
 A value that is meant to stay English (a 404 that must look like FastAPI's own for a hidden route, a
 reply only a mail provider reads) goes into `_TECHNICAL` with the reason. `_PENDING_OTHER_PRS` is the
-temporary list of English strings in files another change owns; delete a line when that file is fixed.
+temporary list of English strings in files another change owns; delete a line when that file is fixed
+(the test fails on a line that is no longer English, so the change that fixes the file must delete it).
 """
 
 from __future__ import annotations
@@ -213,11 +214,12 @@ def test_no_english_error_text_in_api() -> None:
     )
 
 
-def test_technical_allowlist_has_no_stale_entries() -> None:
+def test_allowlists_have_no_stale_entries() -> None:
     present = {(f, t) for f, _line, t in english_details()}
-    stale = sorted(set(_TECHNICAL) - present)
+    stale = sorted((set(_TECHNICAL) | _PENDING_OTHER_PRS) - present)
     assert not stale, (
-        f"_TECHNICAL lists a string that is no longer an English detail; delete it: {stale}"
+        "An allowlist entry is no longer an English detail; delete it from _TECHNICAL / "
+        f"_PENDING_OTHER_PRS: {stale}"
     )
 
 
@@ -233,8 +235,8 @@ def test_detector_tells_english_from_turkish() -> None:
         assert looks_english(english), english
     for turkish in (
         "Analiz bulunamadı.",
-        "Kullanici bir organizasyona bagli degil",
-        "Entegrasyon bulunamadi",
+        "Hesabınız bir şirkete bağlı değil.",
+        "Entegrasyon bulunamadı.",
         "Organizasyona üye değilsiniz.",
         "cash_crisis parametreleri gerekli",
         "Bu işlem için owner rolü gerekli.",

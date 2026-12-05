@@ -332,7 +332,7 @@ async def enqueue_agent_job(
     if agent_type not in AGENT_TYPES:
         raise HTTPException(
             400,
-            detail=f"Bilinmeyen ajan türü: '{agent_type}'. Geçerli türler: {sorted(AGENT_TYPES)}",
+            detail=f"Bilinmeyen ajan türü: '{agent_type}'. Geçerli türler: {', '.join(sorted(AGENT_TYPES))}",
         )
 
     org_id = _require_org(current_user)

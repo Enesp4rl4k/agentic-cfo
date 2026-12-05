@@ -358,7 +358,7 @@ async def monte_carlo(
         await load_owned_job(db, body.job_id, user)
     series, _ = await _load_cashflow_series(body.job_id, "revenue", db)
     if not series:
-        raise HTTPException(404, detail="Nakit akışı verisi bulunamadı.")
+        raise HTTPException(404, detail="Nakit akışı verisi bulunamadı. Önce bir analiz çalıştırın.")
     import dataclasses
     mean_val = sum(series) / len(series)
     initial_cash_cents   = int(series[0])

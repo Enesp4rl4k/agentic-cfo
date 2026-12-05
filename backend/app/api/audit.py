@@ -77,6 +77,6 @@ async def run_audit_analysis(
             "inceleme":      inceleme,
         }
     except Exception:
-        logger.exception("Audit pipeline failed")
+        logger.exception("Audit pipeline failed for job=%s", job_id)
         raise HTTPException(status_code=500, detail="Denetim analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 

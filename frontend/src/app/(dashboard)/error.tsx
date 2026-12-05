@@ -11,6 +11,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
 import { openFeedback, summarizeError } from "@/lib/feedback-bus";
+import { classifyError, type ErrorCategory } from "@/lib/api/errorKind";
 
 interface ErrorPageProps {
   error: Error & { digest?: string };
@@ -47,27 +48,6 @@ const AGENT_META: Record<string, AgentMeta> = {
 };
 
 // ── Error type classification ─────────────────────────────────────────────────
-
-type ErrorCategory = "network" | "auth" | "notfound" | "agent" | "unknown";
-
-function classifyError(error: Error): ErrorCategory {
-  const msg = error.message?.toLowerCase() ?? "";
-  if (msg.includes("fetch") || msg.includes("network") || msg.includes("econnrefused") || msg.includes("timeout") ||
-    msg.includes("ulaşılamadı") || msg.includes("zamanında yanıt")) {
-    return "network";
-  }
-  if (msg.includes("401") || msg.includes("unauthorized") || msg.includes("forbidden") || msg.includes("403") ||
-    msg.includes("oturum") || msg.includes("yetki")) {
-    return "auth";
-  }
-  if (msg.includes("404") || msg.includes("not found") || msg.includes("bulunamadı")) {
-    return "notfound";
-  }
-  if (msg.includes("agent") || msg.includes("pipeline") || msg.includes("llm") || msg.includes("openai")) {
-    return "agent";
-  }
-  return "unknown";
-}
 
 interface ErrorCategoryConfig {
   title: string;

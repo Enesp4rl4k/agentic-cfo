@@ -59,7 +59,7 @@ async def run_cto_analysis(
     ]):
         raise HTTPException(
             status_code=400,
-            detail="En az bir veri kaynağı gerekli: cloud_billing_csv, git_log_text, incident_csv veya sprint_csv.",
+            detail="En az bir veri dosyası yükleyin (bulut faturası, git günlüğü, olay kaydı ya da sprint verisi).",
         )
 
     job_id = str(uuid.uuid4())

@@ -160,7 +160,7 @@ async def get_alert_digest(
     if job.status not in (JobStatus.COMPLETED, JobStatus.AWAITING_REVIEW):
         raise HTTPException(
             status_code=409,
-            detail=f"Analizin durumu '{job.status}'; özet yalnızca tamamlanmış analizler için hazırlanır.",
+            detail="Özet yalnızca tamamlanmış analizler için hazırlanır; bu analiz henüz tamamlanmadı.",
         )
 
     # Load dashboard JSON

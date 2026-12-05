@@ -92,7 +92,7 @@ async def get_subscription(
     org = result.scalar_one_or_none()
 
     if not org:
-        raise HTTPException(status_code=404, detail="Organizasyon bulunamadı.")
+        raise HTTPException(status_code=404, detail="Şirket kaydı bulunamadı.")
 
     plan_id = org.subscription_plan or "free"
     plan_cfg = PLANS.get(plan_id)
@@ -129,7 +129,7 @@ async def create_checkout_session(
     if body.plan not in PLANS:
         raise HTTPException(
             status_code=400,
-            detail=f"Geçersiz plan: '{body.plan}'. Geçerli planlar: {list(PLANS.keys())}",
+            detail=f"Geçersiz plan: '{body.plan}'. Geçerli planlar: {', '.join(PLANS)}",
         )
 
     org_id = str(user.org_id) if user.org_id else str(user.id)
@@ -165,7 +165,7 @@ async def create_billing_portal(
     """
     org_id = str(user.org_id) if user.org_id else None
     if not org_id:
-        raise HTTPException(status_code=400, detail="Hesabınız bir organizasyona bağlı değil.")
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
 
     result = await db.execute(select(Organization).where(Organization.id == org_id))
     org = result.scalar_one_or_none()
@@ -202,7 +202,7 @@ async def cancel_subscription(
     """Cancel the organization's current subscription."""
     org_id = str(user.org_id) if user.org_id else None
     if not org_id:
-        raise HTTPException(status_code=400, detail="Organizasyon bulunamadı.")
+        raise HTTPException(status_code=400, detail="Şirket kaydı bulunamadı.")
 
     result = await db.execute(select(Organization).where(Organization.id == org_id))
     org = result.scalar_one_or_none()

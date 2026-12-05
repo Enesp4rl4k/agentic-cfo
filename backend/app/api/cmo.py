@@ -56,8 +56,7 @@ async def run_cmo_analysis(
         raise HTTPException(
             status_code=400,
             detail=(
-                "En az bir veri kaynağı gerekli: "
-            "campaign_csv, funnel_csv veya cohort_csv."
+                "En az bir veri dosyası yükleyin (kampanya, satış hunisi ya da kohort CSV'si)."
             ),
         )
 

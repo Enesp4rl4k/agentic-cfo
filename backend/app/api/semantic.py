@@ -39,7 +39,7 @@ def _org_id(user: User) -> str:
     if not user.org_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Hesabınız bir organizasyona bağlı değil.",
+            detail="Hesabınız bir şirkete bağlı değil.",
         )
     return str(user.org_id)
 
@@ -108,7 +108,7 @@ async def rebuild_my_semantic(
     except Exception as exc:
         logger.exception("Semantic rebuild failed for org=%s", org_id)
         raise HTTPException(
-            status_code=500, detail="Anlamsal model yeniden kurulamadı. Lütfen biraz sonra yeniden deneyin."
+            status_code=500, detail="Şirket verisi özeti yenilenemedi. Lütfen biraz sonra yeniden deneyin."
         ) from exc
     if snap is None:
         raise HTTPException(

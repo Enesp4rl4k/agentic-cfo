@@ -22,6 +22,12 @@ export const API_MESSAGES = {
   invalidInput:
     "Girdiğiniz bilgilerde bir sorun var. Alanları kontrol edip yeniden deneyin.",
   unknown: "Beklenmeyen bir sorun oluştu. Lütfen yeniden deneyin.",
+  // The billing page's own fallbacks (see above: not in the i18n messages yet).
+  billingLoad: "Fatura bilgileri yüklenemedi. Lütfen sayfayı yenileyip yeniden deneyin.",
+  checkoutUrl: "Ödeme sayfası açılamadı. Lütfen yeniden deneyin.",
+  checkout: "Ödeme başlatılamadı. Lütfen yeniden deneyin.",
+  portalUrl: "Abonelik yönetim sayfası açılamadı. Lütfen yeniden deneyin.",
+  portal: "Abonelik yönetim sayfası açılamadı. Lütfen yeniden deneyin.",
 } as const;
 
 /**

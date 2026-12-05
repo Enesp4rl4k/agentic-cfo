@@ -424,6 +424,6 @@ async def run_risk_analysis(
         }
 
     except Exception:
-        logger.exception("Risk pipeline failed")
+        logger.exception("Risk pipeline failed for job=%s", job_id)
         raise HTTPException(status_code=500, detail="Risk analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 

@@ -125,7 +125,7 @@ async def stream_job_events(
     if sse_manager.connection_count >= get_settings().sse_max_connections:
         raise HTTPException(
             status_code=429,
-            detail="Bu sunucuda çok fazla canlı olay akışı açık. Biraz sonra yeniden deneyin.",
+            detail="Şu anda çok fazla canlı bağlantı açık. Biraz sonra yeniden deneyin.",
         )
 
     return StreamingResponse(

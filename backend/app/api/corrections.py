@@ -52,7 +52,7 @@ async def correct_category(
     if body.category not in VALID_CATEGORIES:
         raise HTTPException(
             status_code=400,
-            detail=f"Geçersiz kategori: '{body.category}'. Geçerli kategoriler: {sorted(VALID_CATEGORIES)}",
+            detail=f"Geçersiz kategori: '{body.category}'. Geçerli kategoriler: {', '.join(sorted(VALID_CATEGORIES))}",
         )
 
     tx = await db.get(Transaction, transaction_id)
