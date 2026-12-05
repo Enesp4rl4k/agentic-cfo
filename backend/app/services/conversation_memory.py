@@ -85,6 +85,9 @@ async def _get_redis() -> Any | None:
         return None
 
 
+# Appended to a cut answer when history goes back to the model: a bracketed system note, not model output.
+INCOMPLETE_MARKER = "[Sistem notu: bu yanıt yarıda kesildi, eksik. Tamamlanmış sayma.]"
+
 # ── Turn model ────────────────────────────────────────────────────────────────
 
 @dataclass
@@ -113,8 +116,15 @@ class ConversationTurn:
             metadata=d.get("metadata", {}),
         )
 
+    @property
+    def incomplete(self) -> bool:
+        """True for an answer that was cut off (older records have no flag and are complete)."""
+        return bool(self.metadata.get("incomplete"))
+
     def to_llm_message(self) -> dict[str, str]:
-        """Convert to OpenAI-compatible message format."""
+        """Convert to OpenAI-compatible message format; a cut answer keeps its text and says it was cut."""
+        if self.incomplete:
+            return {"role": self.role, "content": f"{self.content}\n\n{INCOMPLETE_MARKER}"}
         return {"role": self.role, "content": self.content}
 
 
@@ -193,10 +203,14 @@ class ConversationMemoryService:
         user_id: str,
         session_id: str,
         user_message: str,
-        assistant_message: str,
+        assistant_message: str | None,
         metadata: dict[str, Any] | None = None,
+        incomplete: bool = False,
     ) -> None:
-        """Append a user+assistant exchange to the session history."""
+        """Append the user's message and, if the model wrote one, the assistant's answer to the session history.
+
+        `assistant_message=None` stores the user turn alone (no assistant turn is invented); `incomplete=True` flags a
+        cut-off answer in its metadata (`incomplete`), which readers of older records simply do not have."""
         key = self._redis_key(user_id, session_id)
         redis = await _get_redis()
 
@@ -220,12 +234,13 @@ class ConversationMemoryService:
             ts=ts,
             metadata=metadata or {},
         ).to_dict())
-        existing.append(ConversationTurn(
-            role="assistant",
-            content=assistant_message,
-            ts=ts + 0.001,
-            metadata={"agent": "cfo_chat"},
-        ).to_dict())
+        if assistant_message is not None:
+            existing.append(ConversationTurn(
+                role="assistant",
+                content=assistant_message,
+                ts=ts + 0.001,
+                metadata={"agent": "cfo_chat", **({"incomplete": True} if incomplete else {})},
+            ).to_dict())
 
         # Prune oldest turns beyond max
         if len(existing) > self.max_turns * 2:  # *2 because user+assistant pairs
@@ -284,7 +299,7 @@ class ConversationMemoryService:
             if t.role == "user":
                 lines.append(f"  Kullanıcı: {t.content[:120]}")
             elif t.role == "assistant":
-                lines.append(f"  Asistan: {t.content[:200]}")
+                lines.append(f"  Asistan: {t.content[:200]}{' [yarıda kesildi]' if t.incomplete else ''}")
 
         return "\n".join(lines)
 
@@ -384,8 +399,9 @@ class MemoryInjector:
         user_id: str,
         session_id: str,
         user_message: str,
-        assistant_message: str,
+        assistant_message: str | None,
         metadata: dict[str, Any] | None = None,
+        incomplete: bool = False,
     ) -> None:
         """Persist a completed exchange to conversation memory."""
         await self._conv.append_turn(
@@ -394,6 +410,7 @@ class MemoryInjector:
             user_message=user_message,
             assistant_message=assistant_message,
             metadata=metadata,
+            incomplete=incomplete,
         )
 
 
