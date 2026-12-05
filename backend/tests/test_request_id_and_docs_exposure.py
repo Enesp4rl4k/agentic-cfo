@@ -1,0 +1,210 @@
+"""İstek kimliği (X-Request-ID) ve üretimde kapalı API dokümantasyonu."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from fastapi import FastAPI, WebSocket
+from fastapi.responses import StreamingResponse
+from starlette.testclient import TestClient
+
+from app.core.docs_exposure import docs_urls
+from app.middleware.request_id import (
+    RequestIDMiddleware,
+    current_request_id,
+    install_log_record_factory,
+)
+
+install_log_record_factory()
+log = logging.getLogger("test.request_id")
+
+
+def _app(**kw) -> FastAPI:
+    app = FastAPI(**kw)
+    app.add_middleware(RequestIDMiddleware)
+
+    @app.get("/ok")
+    async def ok():
+        log.warning("inside handler")
+        return {"id": current_request_id()}
+
+    @app.get("/boom")
+    async def boom():
+        raise RuntimeError("boom")
+
+    @app.get("/typed/{n}")
+    async def typed(n: int):
+        return {"n": n}
+
+    @app.get("/stream")
+    async def stream():
+        async def gen():
+            for i in range(3):
+                yield f"chunk{i}\n"
+                await asyncio.sleep(0)
+
+        return StreamingResponse(gen(), media_type="text/plain")
+
+    @app.get("/slow/{name}")
+    async def slow(name: str):
+        await asyncio.sleep(0.05 if name == "a" else 0.01)
+        log.warning("slow %s", name)
+        await asyncio.sleep(0.05)
+        return {"id": current_request_id()}
+
+    return app
+
+
+@pytest.fixture
+def client():
+    return TestClient(_app(), raise_server_exceptions=False)
+
+
+@pytest.mark.parametrize(
+    ("production", "demo", "hidden"),
+    [(False, False, False), (True, False, True), (False, True, True)],
+)
+def test_docs_urls_follow_environment(production: bool, demo: bool, hidden: bool) -> None:
+    settings = SimpleNamespace(use_sqlite=not production, demo_mode=demo)
+    app = FastAPI(**docs_urls(settings))
+    c = TestClient(app)
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert (c.get(path).status_code == 404) is hidden
+    assert app.openapi()["openapi"]  # in-process schema (contract script) still works
+
+
+def test_the_real_app_serves_docs_in_the_test_environment() -> None:
+    from app.main import app
+
+    assert app.docs_url == "/docs" and app.openapi_url == "/openapi.json"
+
+
+def test_generated_id_is_returned(client) -> None:
+    r = client.get("/ok")
+    rid = r.headers["x-request-id"]
+    assert len(rid) == 32 and r.json()["id"] == rid
+
+
+def test_safe_inbound_id_is_propagated(client) -> None:
+    r = client.get("/ok", headers={"X-Request-ID": "abc-123_XYZ"})
+    assert r.headers["x-request-id"] == "abc-123_XYZ" and r.json()["id"] == "abc-123_XYZ"
+
+
+@pytest.mark.parametrize("bad", ["short", "x" * 500, "x" * 65, "abcdefgh ijkl", "abcdefgh<script>"])
+def test_unsafe_inbound_id_is_replaced(client, bad: str) -> None:
+    r = client.get("/ok", headers={"X-Request-ID": bad})
+    assert r.headers["x-request-id"] != bad and len(r.headers["x-request-id"]) == 32
+
+
+def test_newline_in_inbound_id_is_replaced() -> None:
+    app = _app()
+
+    async def run() -> httpx.Response:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            # httpx refuses a newline in a header value, so hand the raw ASGI scope the bytes.
+            sent: list[dict] = []
+            scope = {
+                "type": "http", "method": "GET", "path": "/ok", "raw_path": b"/ok", "query_string": b"",
+                "headers": [(b"x-request-id", b"abcdefgh\r\nSet-Cookie: a=b")], "http_version": "1.1",
+                "scheme": "http", "server": ("t", 80), "client": ("1.1.1.1", 1), "root_path": "",
+            }
+
+            async def receive():
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            async def send(m):
+                sent.append(m)
+
+            await app(scope, receive, send)
+            return sent[0]
+
+    start = asyncio.run(run())
+    values = [v.decode() for k, v in start["headers"] if k == b"x-request-id"]
+    assert len(values) == 1 and len(values[0]) == 32 and "\n" not in values[0]
+
+
+def test_id_on_404_422_500_with_id_in_500_body(client) -> None:
+    assert len(client.get("/missing").headers["x-request-id"]) == 32
+    assert len(client.get("/typed/abc").headers["x-request-id"]) == 32
+    # The unhandled-500 case needs the app's own Exception handler: see the next test.
+
+
+def test_main_app_500_body_and_header_carry_the_id() -> None:
+    from app.main import app
+
+    @app.get("/__rid_boom")
+    async def _boom():
+        raise RuntimeError("x")
+
+    try:
+        r = TestClient(app, raise_server_exceptions=False).get("/__rid_boom", headers={"X-Request-ID": "pilot-quote-0002"})
+    finally:
+        app.router.routes.pop()
+    assert r.status_code == 500
+    assert r.headers["x-request-id"] == "pilot-quote-0002"
+    assert r.json()["request_id"] == "pilot-quote-0002" and r.json()["status_code"] == 500
+    assert "RuntimeError" not in r.text
+
+
+def test_id_on_streaming_response_and_body_intact(client) -> None:
+    r = client.get("/stream")
+    assert len(r.headers["x-request-id"]) == 32
+    assert r.text == "chunk0\nchunk1\nchunk2\n"
+
+
+def test_websocket_passes_through() -> None:
+    app = _app()
+
+    @app.websocket("/ws")
+    async def ws(socket: WebSocket):
+        await socket.accept()
+        await socket.send_text(current_request_id() or "none")
+        await socket.receive_text()
+
+    with TestClient(app).websocket_connect("/ws") as sock:
+        assert len(sock.receive_text()) == 32
+        sock.send_text("bye")
+
+
+def test_id_is_in_captured_log_record(client, caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.WARNING, logger="test.request_id"):
+        r = client.get("/ok", headers={"X-Request-ID": "log-me-12345"})
+    rec = next(x for x in caplog.records if x.getMessage() == "inside handler")
+    assert rec.request_id == "log-me-12345" and r.headers["x-request-id"] == "log-me-12345"
+    log.warning("outside any request")
+    assert caplog.records[-1].request_id is None
+
+
+def test_json_formatter_emits_request_id_field(client, caplog: pytest.LogCaptureFixture) -> None:
+    import json
+
+    from app.services.telemetry import JSONFormatter
+
+    with caplog.at_level(logging.WARNING, logger="test.request_id"):
+        client.get("/ok", headers={"X-Request-ID": "json-field-1"})
+    rec = next(x for x in caplog.records if x.getMessage() == "inside handler")
+    assert json.loads(JSONFormatter().format(rec))["request_id"] == "json-field-1"
+
+
+def test_concurrent_requests_do_not_leak_ids(caplog: pytest.LogCaptureFixture) -> None:
+    app = _app()
+
+    async def run():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            return await asyncio.gather(
+                c.get("/slow/a", headers={"X-Request-ID": "request-aaaa"}),
+                c.get("/slow/b", headers={"X-Request-ID": "request-bbbb"}),
+            )
+
+    with caplog.at_level(logging.WARNING, logger="test.request_id"):
+        ra, rb = asyncio.run(run())
+    assert (ra.headers["x-request-id"], ra.json()["id"]) == ("request-aaaa", "request-aaaa")
+    assert (rb.headers["x-request-id"], rb.json()["id"]) == ("request-bbbb", "request-bbbb")
+    by_msg = {r.getMessage(): r.request_id for r in caplog.records if r.getMessage().startswith("slow ")}
+    assert by_msg == {"slow a": "request-aaaa", "slow b": "request-bbbb"}

@@ -9,8 +9,14 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 from app.api.registry import register_routers
 from app.config import get_settings
+from app.core.docs_exposure import docs_urls
 from app.middleware.audit import AuditLogMiddleware
 from app.middleware.rate_limit import RateLimitMiddleware
+from app.middleware.request_id import (
+    RequestIDMiddleware,
+    bind_request_id,
+    install_log_record_factory,
+)
 from app.middleware.security_headers import SecurityHeadersMiddleware
 
 logger = logging.getLogger(__name__)
@@ -19,6 +25,7 @@ settings = get_settings()
 # Initialize telemetry early (before any imports that use loggers)
 from app.services.telemetry import initialize_telemetry
 
+install_log_record_factory()  # every log record carries request_id (None outside a request)
 initialize_telemetry(
     log_level=os.environ.get("LOG_LEVEL", "INFO"),
     json_logs=os.environ.get("LOG_FORMAT", "json").lower() == "json",
@@ -140,9 +147,8 @@ app = FastAPI(
     title="AI CFO API",
     description="Agentic financial analysis — P&L, Cash Flow, Forecasting.",
     version="0.1.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
     lifespan=lifespan,
+    **docs_urls(settings),
 )
 
 # ── SEC: Security Headers (OWASP) ─────────────────────────────────────────────
@@ -202,9 +208,14 @@ app.add_middleware(
         "X-Yevmiye-Entry-Count", "X-Yevmiye-SHA256", "X-Not-A-GIB-Filing",
         # Board deck size, so the UI can show it before opening the file.
         "X-PDF-Size-KB",
+        # The pilot user quotes it to support (istek kimliği); the same value is in every log line of the request.
+        "X-Request-ID",
     ],
     max_age=600,
 )
+
+# ── Request ID — outermost on purpose: CORS preflights, 429s and CORS-less errors carry it too ──
+app.add_middleware(RequestIDMiddleware)
 
 # ── SEC-8: Global Exception Handlers (Prevent traceback leakage) ──────────────
 from fastapi import Request
@@ -293,6 +304,8 @@ async def pdf_render_error_handler(request: Request, exc: PDFRenderError):
 
 @app.exception_handler(Exception)
 async def global_unhandled_exception_handler(request: Request, exc: Exception):
+    # Runs in ServerErrorMiddleware, outside RequestIDMiddleware: re-bind the ID for the log line and add the header.
+    rid = bind_request_id(request.scope)
     logger.exception("CRITICAL UNHANDLED ERROR on %s %s: %s", request.method, request.url.path, exc)
     return JSONResponse(
         status_code=500,
@@ -300,7 +313,9 @@ async def global_unhandled_exception_handler(request: Request, exc: Exception):
             "data": None,
             "error": "İç sunucu hatası oluştu. Lütfen sistem yöneticisiyle iletişime geçiniz.",
             "status_code": 500,
+            "request_id": rid,
         },
+        headers={"X-Request-ID": rid} if rid else None,
     )
 
 
