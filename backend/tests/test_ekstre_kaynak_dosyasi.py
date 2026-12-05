@@ -281,6 +281,7 @@ ORTADA = {
     "m5_siki_hesap_para_birimi": _ortada("Hesap Para Birimi: USD;;;;"),
     "m7_usd_hesabi_hareketleri": _ortada("USD HESABI HAREKETLERI;;;;"),
     "a1_bos_ilk_hucre_beyan": _ortada(";Bu hesap USD hesabıdır;;;"),   # devam satırına benzeyen ama rakamsız bir beyan
+    "a2_bos_ilk_hucre_beyan_rakamli": _ortada(";Bu hesap USD hesabıdır 2026;;;"),   # rakam var, ama para birimi bir tutara bağlı değil
 }
 
 

@@ -52,6 +52,7 @@ def _sayfa_anmalari(tablo: Any) -> set[str]:
 
 
 # Columns that CARRY another currency by design (a rate, a counter-value): their name's code is no statement about the sheet.
+_TUTARLI_PARA = re.compile(r"(?<![A-Za-z])[A-Za-z]{3}\s*[-+]?\d[\d.,]*|[-+]?\d[\d.,]*\s*[A-Za-z]{3}(?![A-Za-z])|[$€£]\s*\d[\d.,]*|\d[\d.,]*\s*[$€£]")
 _TARIH_SUTUN_ADLARI = frozenset({"tarih", "date", "islem tarihi", "transaction date", "valor"})   # parsers.direction._DATE
 _KUR_SUTUNLARI = ("kur", "karsilik", "esdeger", "rate", "equivalent", "counter")
 
@@ -84,7 +85,12 @@ def celiski_anmalari(tablo: Any) -> set[str]:
         tutarli = any(not bos(c) for n, c in enumerate(row) if n < len(tablo.basliklar) and norm_header(para_jetonsuz(tablo.basliklar[n])) in AMOUNT_VALUE_COLUMNS)
         return not tutarli and any(ch.isdigit() for c in row if not bos(c) for ch in str(c))
 
-    hareketsiz = [row for k, row in enumerate(tablo.satirlar) if not _hareket_mi(tablo, k) and not devam_mi(k)]
+    def devam_arti(row: list[Any]) -> list[Any]:
+        """A continuation line keeps only what is NOT "<code> <amount>" / "<amount> <code>": `;USD 1.000,00 KUR 35,12;;` is a description
+        (nothing left to mention), `;Bu hesap USD hesabıdır 2026;;` still mentions USD."""
+        return [_TUTARLI_PARA.sub(" ", c) if isinstance(c, str) else c for c in row]
+
+    hareketsiz = [devam_arti(row) if devam_mi(k) else row for k, row in enumerate(tablo.satirlar) if not _hareket_mi(tablo, k)]
     return disaridaki_anmalar(adlar, tablo.ust_satirlar, hareketsiz)
 
 
