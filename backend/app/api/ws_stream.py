@@ -9,7 +9,6 @@ from __future__ import annotations
 import dataclasses
 import json
 import logging
-import time
 from collections.abc import AsyncIterator
 from typing import Any, Literal
 
@@ -148,7 +147,7 @@ async def _end_session(websocket: WebSocket, grant: WsGrant, own_org_id: str | N
     removal, deactivation, token version, IP list) keeps the generic frame, so no client resends it anywhere.
     """
     ran_out = ws_auth.expired(grant.expires_at) and await _live_user(
-        dataclasses.replace(grant, expires_at=int(time.time()) + 60), own_org_id, ip
+        dataclasses.replace(grant, expires_at=int(ws_auth.now_epoch()) + 60), own_org_id, ip
     ) is not None
     frame: dict[str, Any] = {"type": "error", "message": SESSION_ENDED_TEXT}
     if ran_out:
@@ -184,9 +183,12 @@ async def create_ws_ticket(
     except JWTError:  # it expired between `get_current_user` and here
         raise HTTPException(status_code=401, detail="Oturum süresi doldu.") from None
     org_id = str(current_user.org_id) if current_user.org_id else None
-    ticket = await ws_ticket.issue(
-        str(current_user.id), org_id, int(current_user.token_version or 0), f"ws:{body.channel}", exp
-    )
+    try:
+        ticket = await ws_ticket.issue(
+            str(current_user.id), org_id, int(current_user.token_version or 0), f"ws:{body.channel}", exp
+        )
+    except ws_ticket.TicketRefused:
+        raise HTTPException(status_code=403, detail="Bu şirket için canlı bağlantı açılamaz.") from None
     # `org_id`: the company the ticket (and so the socket) is bound to; the page checks it is the one it is showing.
     return {"data": {"ticket": ticket, "expires_in": ws_ticket.TTL_SECONDS, "org_id": org_id}, "error": None}
 

@@ -6,7 +6,6 @@ production does it: a trusted proxy count of 1 and an X-Forwarded-For header.
 from __future__ import annotations
 
 import logging
-import time
 
 import pytest
 import pytest_asyncio
@@ -17,7 +16,7 @@ from app.core import client_ip as client_ip_module
 from app.models.decision import Decision
 from app.models.organization import Organization, OrgMembership
 from app.services import ip_allowlist
-from tests.api_helpers import PAROLA, bellek_istemcisi, kullanici
+from tests.api_helpers import PAROLA, bellek_istemcisi, kullanici, no_company_erased
 
 API = "/api/v1"
 URL = f"{API}/security/ip-whitelist"
@@ -167,13 +166,15 @@ async def test_websockets_are_held_to_the_list(client, monkeypatch):
     from app.api import ws_auth
     from app.services import ws_ticket
 
+    no_company_erased(monkeypatch)
+
     headers, org_id, user_id = await kullanici(client, "own@example.com")
     await client.put(URL, headers=headers, json={"cidrs": ["203.0.113.9", "127.0.0.1"], "enabled": True})
     monkeypatch.setattr(ws_auth, "session_factory", lambda: client._maker)
 
     async def connect(ip=None):
         # a ticket is single use: each connect attempt asks for its own
-        ticket = await ws_ticket.issue(user_id, org_id, 0, "ws:alerts", int(time.time()) + 1800)
+        ticket = await ws_ticket.issue(user_id, org_id, 0, "ws:alerts", int(ws_auth.now_epoch()) + 1800)
         return await ws_auth.websocket_caller(ticket, ip, purpose="ws:alerts")
 
     assert await connect("203.0.113.9") is not None

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import time
 import uuid
 
 import pytest
@@ -13,7 +12,7 @@ from app.core import redis_client
 from app.services import ws_ticket
 from app.services.auth import decode_token
 from app.services.ws_ticket import WsGrant
-from tests.api_helpers import bellek_istemcisi, kullanici
+from tests.api_helpers import bellek_istemcisi, kullanici, no_company_erased
 from tests.db_helpers import gecici_veritabani
 from tests.test_websocket_access import LATER, ORG_A, ORG_B, _user
 
@@ -21,6 +20,7 @@ from tests.test_websocket_access import LATER, ORG_A, ORG_B, _user
 @pytest.fixture(autouse=True)
 def _clean_store(monkeypatch):
     ws_ticket.reset_local()
+    no_company_erased(monkeypatch)
 
     async def _no_redis():
         return None
@@ -237,14 +237,14 @@ async def _run_feed(monkeypatch, *, lifetime: int, jump: int) -> _FeedSocket:
     async with gecici_veritabani() as maker:
         monkeypatch.setattr(ws_auth, "session_factory", lambda: maker)
         user = await _user(maker, org_id=ORG_A)
-        ticket = await ws_ticket.issue(user.id, ORG_A, 0, "ws:alerts", int(time.time()) + lifetime)
-        real_time, real_sleep = time.time, asyncio.sleep
+        ticket = await ws_ticket.issue(user.id, ORG_A, 0, "ws:alerts", int(ws_auth.now_epoch()) + lifetime)
+        real_time, real_sleep = ws_auth.now_epoch, asyncio.sleep
         calls = {"n": 0}
 
         async def fast_sleep(_s: float) -> None:
             calls["n"] += 1
             if calls["n"] == 1:
-                monkeypatch.setattr(time, "time", lambda: real_time() + jump)
+                monkeypatch.setattr(ws_auth, "now_epoch", lambda: real_time() + jump)
             await real_sleep(0)
             if calls["n"] > 3:  # the session is still good: end the test, not the feed
                 sock.closed = sock.closed or -1
@@ -269,14 +269,14 @@ async def test_the_alerts_feed_of_a_removed_member_closes_without_the_expiry_rea
     async with gecici_veritabani() as maker:
         monkeypatch.setattr(ws_auth, "session_factory", lambda: maker)
         user = await _user(maker, org_id=ORG_A)
-        ticket = await ws_ticket.issue(user.id, ORG_A, 0, "ws:alerts", int(time.time()) + 60)
-        real_time, real_sleep = time.time, asyncio.sleep
+        ticket = await ws_ticket.issue(user.id, ORG_A, 0, "ws:alerts", int(ws_auth.now_epoch()) + 60)
+        real_time, real_sleep = ws_auth.now_epoch, asyncio.sleep
 
         async def fast_sleep(_s: float) -> None:
             async with maker() as db:  # after the connect: the member leaves the company ...
                 (await db.get(type(user), user.id)).org_id = None
                 await db.commit()
-            monkeypatch.setattr(time, "time", lambda: real_time() + 61)  # ... and the session has run out too
+            monkeypatch.setattr(ws_auth, "now_epoch", lambda: real_time() + 61)  # ... and the session has run out too
             await real_sleep(0)
 
         monkeypatch.setattr(asyncio, "sleep", fast_sleep)
@@ -295,4 +295,36 @@ async def test_the_alerts_feed_stays_open_just_before_expiry(monkeypatch) -> Non
 
 def test_a_missing_expiry_counts_as_ended() -> None:
     assert ws_auth.expired(None) and ws_auth.expired(0)
-    assert ws_auth.expired(time.time() - 1) and not ws_auth.expired(time.time() + 30)
+    assert ws_auth.expired(ws_auth.now_epoch() - 1) and not ws_auth.expired(ws_auth.now_epoch() + 30)
+
+
+# ── a company being erased gets no ticket ────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_no_ticket_is_issued_for_an_erased_company(monkeypatch) -> None:
+    from app.services.privacy import tombstone
+
+    asked: list[tuple] = []
+
+    async def refuse(*names):
+        asked.append(names)
+        return False
+
+    monkeypatch.setattr(tombstone, "redis_write_allowed", refuse)
+    with pytest.raises(ws_ticket.TicketRefused):
+        await ws_ticket.issue("u1", ORG_A, 0, "ws:chat", LATER)
+    assert asked == [(ORG_A,)] and not ws_ticket._local
+
+
+@pytest.mark.asyncio
+async def test_the_endpoint_refuses_a_ticket_for_an_erased_company(client, monkeypatch) -> None:
+    from app.services.privacy import tombstone
+
+    headers, _org, _uid = await kullanici(client, "e@example.com")
+
+    async def refuse(*names):
+        return False
+
+    monkeypatch.setattr(tombstone, "redis_write_allowed", refuse)
+    r = await client.post("/api/v1/ws/ticket", headers=headers, json={"channel": "chat"})
+    assert r.status_code == 403 and "ticket" not in r.text

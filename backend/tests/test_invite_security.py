@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import time
 from datetime import UTC, datetime, timedelta
 
 import pytest_asyncio
@@ -16,7 +15,7 @@ from app.models.decision import Decision
 from app.models.organization import OrgInvite, OrgMembership
 from app.models.user import User
 from app.services.secret_tokens import hash_token
-from tests.api_helpers import PAROLA, bellek_istemcisi, emailed_token, kullanici
+from tests.api_helpers import PAROLA, bellek_istemcisi, emailed_token, kullanici, no_company_erased
 
 P = "/api/v1"
 
@@ -385,6 +384,8 @@ async def _chat(client, monkeypatch, uid: str, steps, lifetime: int = 1800):
     from app.api import ws_auth, ws_stream
     from app.services import ws_ticket
 
+    no_company_erased(monkeypatch)
+
     monkeypatch.setattr(ws_auth, "session_factory", lambda: client._maker)
     asked: list[str | None] = []
 
@@ -396,7 +397,7 @@ async def _chat(client, monkeypatch, uid: str, steps, lifetime: int = 1800):
     monkeypatch.setattr("app.services.llm_structured._is_placeholder_key", lambda _k: False)
     async with client._maker() as db:
         user = await db.get(User, uid)
-        ticket = await ws_ticket.issue(uid, user.org_id, int(user.token_version or 0), "ws:chat", int(time.time()) + lifetime)
+        ticket = await ws_ticket.issue(uid, user.org_id, int(user.token_version or 0), "ws:chat", int(ws_auth.now_epoch()) + lifetime)
     ws = _Socket(steps)
     await ws_stream.websocket_chat(ws, ticket=ticket)  # type: ignore[arg-type]
     return ws, asked
@@ -454,11 +455,13 @@ def _assert_generic_refusal(ws) -> None:
 
 
 def _clock_forward(monkeypatch, seconds: int):
-    """A step for `_chat`: the clock reads `seconds` later from now on."""
-    real = time.time
+    """A step for `_chat`: the wall clock a token's expiry is checked against reads `seconds` later from now on."""
+    from app.api import ws_auth
+
+    real = ws_auth.now_epoch
 
     async def step():
-        monkeypatch.setattr(time, "time", lambda: real() + seconds)
+        monkeypatch.setattr(ws_auth, "now_epoch", lambda: real() + seconds)
 
     return step
 

@@ -21,11 +21,11 @@ that decides the company is the product's own.
 """
 from __future__ import annotations
 
-import time
 from collections.abc import Awaitable, Callable
 from types import SimpleNamespace
 from typing import Any
 
+from tests.api_helpers import no_company_erased
 from tests.llm_egress_harness import CANARY, SiteEnv
 
 Driver = Callable[[SiteEnv], Awaitable[Any]]
@@ -156,9 +156,10 @@ async def _ws(env: SiteEnv, driver: Driver, monkeypatch) -> None:
     socket = _FakeSocket(json.dumps({"type": "chat", "question": question}))
     from app.services import ws_ticket
 
+    no_company_erased(monkeypatch)
     owner = await _owner(env)
     org = str(owner.org_id) if owner.org_id else None
-    ticket = await ws_ticket.issue(str(owner.id), org, int(owner.token_version or 0), "ws:chat", int(time.time()) + 1800)
+    ticket = await ws_ticket.issue(str(owner.id), org, int(owner.token_version or 0), "ws:chat", int(ws_auth.now_epoch()) + 1800)
     await ws_stream.websocket_chat(socket, ticket=ticket)
     env.ws_sent = socket.sent  # type: ignore[attr-defined]
 

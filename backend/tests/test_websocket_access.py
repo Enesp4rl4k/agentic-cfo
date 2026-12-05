@@ -13,7 +13,6 @@ and both of the app's sockets were open:
 from __future__ import annotations
 
 import inspect
-import time
 import uuid
 from types import SimpleNamespace
 from typing import Any
@@ -29,11 +28,12 @@ from app.models.organization import Organization
 from app.models.user import User
 from app.services.auth import create_access_token
 from app.services.ws_ticket import WsGrant
+from tests.api_helpers import no_company_erased
 from tests.db_helpers import gecici_veritabani
 
 ORG_A = str(uuid.uuid4())
 ORG_B = str(uuid.uuid4())
-LATER = int(time.time()) + 1800
+LATER = int(ws_auth.now_epoch()) + 1800
 
 
 def _flat(routes):
@@ -99,9 +99,9 @@ async def test_only_an_active_current_users_grant_identifies_a_caller() -> None:
             assert (await ws_auth.user_for_grant(db, grant)).id == user.id
             assert await ws_auth.user_for_grant(db, None) is None
             # the session that opened the socket has ended / is about to
-            assert await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_A, 0, int(time.time()) - 1)) is None
+            assert await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_A, 0, int(ws_auth.now_epoch()) - 1)) is None
             assert await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_A, 0, 0)) is None
-            assert (await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_A, 0, int(time.time()) + 5))).id == user.id
+            assert (await ws_auth.user_for_grant(db, WsGrant(user.id, ORG_A, 0, int(ws_auth.now_epoch()) + 5))).id == user.id
             assert await ws_auth.user_for_grant(db, WsGrant(inactive.id, ORG_A, 0, LATER)) is None
             assert await ws_auth.user_for_grant(db, WsGrant(str(uuid.uuid4()), ORG_A, 0, LATER)) is None
             # a password reset (token version) or a switch of company ends the grant
@@ -176,6 +176,7 @@ async def test_the_session_token_in_the_url_is_refused(monkeypatch) -> None:
     """
     async with gecici_veritabani() as maker:
         monkeypatch.setattr(ws_auth, "session_factory", lambda: maker)
+        no_company_erased(monkeypatch)
         user = await _user(maker, org_id=ORG_A)
         jwt = create_access_token(user.id, user.email, "analyst")
         for path in (f"/api/v1/ws/alerts/{ORG_A}", "/api/v1/ws/chat"):

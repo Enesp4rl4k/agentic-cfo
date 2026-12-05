@@ -32,10 +32,14 @@ import secrets
 import time
 from dataclasses import dataclass
 
+from redis import exceptions as redis_exc
+
 from app.core import redis_client
 from app.core.redis_client import get_redis
 
 TTL_SECONDS = 30
+# The broker being unreachable: redis-py's errors are not the builtins of the same name (and OSError covers both).
+_BROKER_DOWN = (OSError, redis_exc.ConnectionError, redis_exc.TimeoutError, redis_exc.BusyLoadingError)
 PURPOSES = frozenset({"ws:alerts", "ws:chat"})
 _PREFIX = "wsticket:"
 _MAX_LOCAL = 10_000
@@ -54,6 +58,10 @@ class WsGrant:
     expires_at: int  # unix seconds: the issuing access token's own `exp`
 
 
+class TicketRefused(Exception):
+    """The company the ticket would be bound to is being erased or was erased: no ticket."""
+
+
 def _digest(ticket: str) -> str:
     return _PREFIX + hashlib.sha256(ticket.encode("utf-8")).hexdigest()
 
@@ -68,6 +76,10 @@ def _prune(now: float) -> None:
 async def issue(user_id: str, org_id: str | None, token_version: int, purpose: str, expires_at: int) -> str:
     if purpose not in PURPOSES:
         raise ValueError("unknown WebSocket ticket purpose")
+    from app.services.privacy.tombstone import redis_write_allowed
+
+    if org_id and not await redis_write_allowed(org_id):  # an erased or erasing company gets no ticket
+        raise TicketRefused
     ticket = secrets.token_urlsafe(32)
     key = _digest(ticket)
     payload = json.dumps(
@@ -78,7 +90,7 @@ async def issue(user_id: str, org_id: str | None, token_version: int, purpose: s
         try:
             await redis.set(key, payload, ex=TTL_SECONDS)
             return ticket
-        except Exception as exc:  # broker blip: this worker can still honour its own ticket
+        except _BROKER_DOWN as exc:  # broker blip: this worker can still honour its own ticket
             redis_client.mark_unavailable(exc)
     now = time.monotonic()
     _prune(now)
@@ -94,7 +106,7 @@ async def _take(key: str) -> str | None:
             raw = await redis.getdel(key)
             if raw is not None:
                 return raw if isinstance(raw, str) else raw.decode("utf-8")
-        except Exception as exc:
+        except _BROKER_DOWN as exc:  # fail closed: a miss in the local store refuses the ticket
             redis_client.mark_unavailable(exc)
     entry = _local.pop(key, None)  # no await between the lookup and the removal
     if entry is not None and entry[0] > time.monotonic():

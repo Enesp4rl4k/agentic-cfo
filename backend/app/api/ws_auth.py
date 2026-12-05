@@ -16,10 +16,9 @@ was issued under (a password reset ends the ticket's authority too).
 """
 from __future__ import annotations
 
-import time
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import wall_now
 from app.database import session_factory
 from app.models.user import User
 from app.services import email_verification, ws_ticket
@@ -31,9 +30,15 @@ REFUSED = 1008
 SESSION_EXPIRED = "session_expired"
 
 
+def now_epoch() -> float:
+    """Seconds since the epoch on the wall clock, the one a signed token's `exp` is stamped and checked against
+    (`create_access_token` uses `wall_now`): never the pinned test clock, which would call a fresh token expired."""
+    return wall_now().timestamp()
+
+
 def expired(expires_at: int | float | None) -> bool:
     """Whether the session a socket was opened under has ended. A missing expiry counts as ended."""
-    return not expires_at or float(expires_at) <= time.time()
+    return not expires_at or float(expires_at) <= now_epoch()
 
 
 async def user_for_grant(db: AsyncSession, grant: WsGrant | None) -> User | None:
