@@ -1,0 +1,38 @@
+ÖRNEK TEST TİCARET A.Ş. (KURGU) - HESAP HAREKETLERİ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açıklama;Tutar;Bakiye
+04.02.2026;FATURA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R001;-934,40;4.999.065,60
+07.02.2026;HAVALE-GELEN Hayali Yazılım Hizmetleri A.Ş. R002;43.464,04;5.042.529,64
+10.02.2026;POS TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R003;824.518,59;5.867.048,23
+13.02.2026;EFT-GİDEN Çiğdem Kurgu Tekstil San. R004;-75.970,22;5.791.078,01
+
+14.02.2026;HAVALE-GELEN Öğrenci Test Yayınları Ltd. R005;56.285,63;5.847.363,64
+14.02.2026;EFT-GİDEN Uydurma Çelik Ürünleri A.Ş. R006;-648,97;5.846.714,67
+16.02.2026;KOMİSYON Ğ Deneme Ağaç İşleri Ltd. Şti. R007;-877.911,46;4.968.803,21
+19.02.2026;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R008;214.607,93;5.183.411,14
+
+20.02.2026;KOMİSYON Çiğdem Kurgu Tekstil San. R009;-724.505,27;4.458.905,87
+23.02.2026;POS TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R010;28.031,92;4.486.937,79
+26.02.2026;HAVALE-GELEN Örnek Kırtasiye Ltd. Şti. R011;491.155,81;4.978.093,60
+01.03.2026;İADE-GELEN Örnek Kırtasiye Ltd. Şti. R012;767.645,53;5.745.739,13
+
+04.03.2026;İADE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R013;206,98;5.745.946,11
+07.03.2026;İADE-GELEN Işıl Örnek Danışmanlık (kurgu) R014;96.872,26;5.842.818,37
+10.03.2026;FATURA ÖDEMESİ Çiğdem Kurgu Tekstil San. R015;-445.034,22;5.397.784,15
+13.03.2026;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R016;-73.970,36;5.323.813,79
+
+14.03.2026;KOMİSYON Çiğdem Kurgu Tekstil San. R017;-24.101,21;5.299.712,58
+15.03.2026;KOMİSYON Uydurma Çelik Ürünleri A.Ş. R018;-75.724,62;5.223.987,96
+15.03.2026;MAAŞ ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R019;-721.351,77;4.502.636,19
+15.03.2026;MAAŞ ÖDEMESİ Öğrenci Test Yayınları Ltd. R020;-35.684,22;4.466.951,97
+
+15.03.2026;FAST-GELEN Öğrenci Test Yayınları Ltd. R021;561.643,45;5.028.595,42
+16.03.2026;FAST-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R022;172,23;5.028.767,65
+18.03.2026;VİRMAN-GİDEN Hayali Yazılım Hizmetleri A.Ş. R023;-99.739,28;4.929.028,37
+18.03.2026;KOMİSYON Kurgusal İnşaat Taah. A.Ş. R024;-398,05;4.928.630,32
+
+21.03.2026;KİRA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R025;-725.762,51;4.202.867,81
+23.03.2026;KOMİSYON Uydurma Çelik Ürünleri A.Ş. R026;-76.745,02;4.126.122,79

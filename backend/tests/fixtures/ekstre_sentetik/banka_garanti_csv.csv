@@ -1,0 +1,32 @@
+﻿ÖRNEK TEST TİCARET A.Ş. (KURGU) - HESAP HAREKETLERİ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açıklama;Tutar;Bakiye
+04.02.2026;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R001;-487.962,14;4.512.037,86
+04.02.2026;EFT-GİDEN Deneme Gıda Ltd. Şti. R002;-116,81;4.511.921,05
+06.02.2026;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R003;-12.919,64;4.499.001,41
+06.02.2026;EFT-GİDEN Sahte Lojistik San. Tic. A.Ş. R004;-133.440,81;4.365.560,60
+09.02.2026;MAAŞ ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R005;-79.233,66;4.286.326,94
+09.02.2026;HAVALE-GELEN Işıl Örnek Danışmanlık (kurgu) R006;177.160,96;4.463.487,90
+10.02.2026;KDV ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R007;-15.891,55;4.447.596,35
+13.02.2026;İADE-GELEN Hayali Yazılım Hizmetleri A.Ş. R008;45.939,30;4.493.535,65
+16.02.2026;HAVALE-GELEN Hayali Yazılım Hizmetleri A.Ş. R009;962,41;4.494.498,06
+18.02.2026;KİRA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R010;-809.449,32;3.685.048,74
+18.02.2026;VİRMAN-GİDEN Uydurma Çelik Ürünleri A.Ş. R011;-35.106,31;3.649.942,43
+21.02.2026;HAVALE-GELEN Çiğdem Kurgu Tekstil San. R012;76.992,84;3.726.935,27
+23.02.2026;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R013;-69.714,14;3.657.221,13
+24.02.2026;FATURA ÖDEMESİ Öğrenci Test Yayınları Ltd. R014;-6.250,63;3.650.970,50
+27.02.2026;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R015;-14.916,47;3.636.054,03
+01.03.2026;ÇEK TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R016;502,04;3.636.556,07
+03.03.2026;ÇEK TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R017;37.629,25;3.674.185,32
+05.03.2026;FATURA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R018;-74.568,36;3.599.616,96
+08.03.2026;VİRMAN-GİDEN Sahte Lojistik San. Tic. A.Ş. R019;-37.193,15;3.562.423,81
+11.03.2026;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R020;-87.765,78;3.474.658,03
+12.03.2026;POS TAHSİLATI Öğrenci Test Yayınları Ltd. R021;88.534,29;3.563.192,32
+12.03.2026;KİRA ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R022;-52.166,82;3.511.025,50
+12.03.2026;VİRMAN-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R023;-724,04;3.510.301,46
+15.03.2026;KOMİSYON Çiğdem Kurgu Tekstil San. R024;-257.281,90;3.253.019,56
+15.03.2026;FAST-GELEN Kurgusal İnşaat Taah. A.Ş. R025;91.779,61;3.344.799,17
+18.03.2026;İADE-GELEN Sahte Lojistik San. Tic. A.Ş. R026;872,70;3.345.671,87

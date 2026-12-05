@@ -1,0 +1,32 @@
+ÖRNEK TEST TÝCARET A.Þ. (KURGU) - HESAP HAREKETLERÝ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açýklama;Çýkýþ;Giriþ;Bakiye
+04/02/2026;MAAÞ ÖDEMESÝ Ð Deneme Aðaç Ýþleri Ltd. Þti. R001;46.884,16;;4.953.115,84
+05/02/2026;VÝRMAN-GÝDEN Çiðdem Kurgu Tekstil San. R002;487.580,68;;4.465.535,16
+05/02/2026;FAST-GELEN Sahte Lojistik San. Tic. A.Þ. R003;;250.104,77;4.715.639,93
+07/02/2026;POS TAHSÝLATI Ð Deneme Aðaç Ýþleri Ltd. Þti. R004;;44.798,33;4.760.438,26
+08/02/2026;KOMÝSYON Hayali Yazýlým Hizmetleri A.Þ. R005;32.179,53;;4.728.258,73
+11/02/2026;FAST-GELEN Iþýl Örnek Danýþmanlýk (kurgu) R006;;155,24;4.728.413,97
+11/02/2026;FATURA ÖDEMESÝ Uydurma Çelik Ürünleri A.Þ. R007;23.995,89;;4.704.418,08
+11/02/2026;KÝRA ÖDEMESÝ Çiðdem Kurgu Tekstil San. R008;802.070,23;;3.902.347,85
+11/02/2026;MAAÞ ÖDEMESÝ Deneme Gýda Ltd. Þti. R009;105.063,33;;3.797.284,52
+11/02/2026;KOMÝSYON Örnek Kýrtasiye Ltd. Þti. R010;81.122,61;;3.716.161,91
+14/02/2026;VÝRMAN-GÝDEN Örnek Kýrtasiye Ltd. Þti. R011;537.128,50;;3.179.033,41
+14/02/2026;FATURA ÖDEMESÝ Sahte Lojistik San. Tic. A.Þ. R012;451,33;;3.178.582,08
+16/02/2026;KOMÝSYON Örnek Kýrtasiye Ltd. Þti. R013;629,90;;3.177.952,18
+16/02/2026;POS TAHSÝLATI Iþýl Örnek Danýþmanlýk (kurgu) R014;;853,04;3.178.805,22
+18/02/2026;POS TAHSÝLATI Öðrenci Test Yayýnlarý Ltd. R015;;387.714,18;3.566.519,40
+20/02/2026;KOMÝSYON Çiðdem Kurgu Tekstil San. R016;11.988,72;;3.554.530,68
+23/02/2026;KDV ÖDEMESÝ Deneme Gýda Ltd. Þti. R017;70.299,18;;3.484.231,50
+25/02/2026;EFT-GÝDEN Hayali Yazýlým Hizmetleri A.Þ. R018;634,41;;3.483.597,09
+27/02/2026;FATURA ÖDEMESÝ Uydurma Çelik Ürünleri A.Þ. R019;246,26;;3.483.350,83
+28/02/2026;KDV ÖDEMESÝ Hayali Yazýlým Hizmetleri A.Þ. R020;93.333,57;;3.390.017,26
+01/03/2026;KOMÝSYON Öðrenci Test Yayýnlarý Ltd. R021;77.773,34;;3.312.243,92
+03/03/2026;KOMÝSYON Iþýl Örnek Danýþmanlýk (kurgu) R022;42.986,21;;3.269.257,71
+06/03/2026;KOMÝSYON Kurgusal Ýnþaat Taah. A.Þ. R023;785.040,65;;2.484.217,06
+08/03/2026;MAAÞ ÖDEMESÝ Örnek Kýrtasiye Ltd. Þti. R024;249.793,45;;2.234.423,61
+09/03/2026;FAST-GELEN Çiðdem Kurgu Tekstil San. R025;;680.119,15;2.914.542,76
+12/03/2026;VÝRMAN-GÝDEN Öðrenci Test Yayýnlarý Ltd. R026;11.732,72;;2.902.810,04

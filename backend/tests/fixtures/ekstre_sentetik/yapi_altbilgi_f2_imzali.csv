@@ -1,0 +1,28 @@
+ÖRNEK TEST TİCARET A.Ş. (KURGU) - HESAP HAREKETLERİ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açıklama;Tutar;Bakiye
+03.02.2026;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R001;-12.369,52;4.987.630,48
+04.02.2026;İADE-GELEN Uydurma Çelik Ürünleri A.Ş. R002;372.607,72;5.360.238,20
+07.02.2026;FATURA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R003;-165.424,78;5.194.813,42
+09.02.2026;HAVALE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R004;291.465,11;5.486.278,53
+09.02.2026;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R005;-2.122,87;5.484.155,66
+10.02.2026;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R006;-573.395,50;4.910.760,16
+11.02.2026;KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R007;-48.733,32;4.862.026,84
+13.02.2026;FAST-GELEN Örnek Kırtasiye Ltd. Şti. R008;53.112,66;4.915.139,50
+13.02.2026;EFT-GİDEN Işıl Örnek Danışmanlık (kurgu) R009;-143.093,83;4.772.045,67
+14.02.2026;KDV ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R010;-60.059,44;4.711.986,23
+15.02.2026;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R011;69.435,83;4.781.422,06
+15.02.2026;İADE-GELEN Sahte Lojistik San. Tic. A.Ş. R012;5.857,54;4.787.279,60
+16.02.2026;EFT-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R013;-87.311,85;4.699.967,75
+17.02.2026;FAST-GELEN Örnek Kırtasiye Ltd. Şti. R014;60.758,76;4.760.726,51
+17.02.2026;VİRMAN-GİDEN Hayali Yazılım Hizmetleri A.Ş. R015;-97.113,00;4.663.613,51
+20.02.2026;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R016;336,83;4.663.950,34
+21.02.2026;POS TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R017;771.625,21;5.435.575,55
+23.02.2026;HAVALE-GELEN Sahte Lojistik San. Tic. A.Ş. R018;24.203,82;5.459.779,37
+23.02.2026;KDV ÖDEMESİ Deneme Gıda Ltd. Şti. R019;-405.171,61;5.054.607,76
+26.02.2026;HAVALE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R020;287,94;5.054.895,70
+
+;TOPLAM;54.895,70;

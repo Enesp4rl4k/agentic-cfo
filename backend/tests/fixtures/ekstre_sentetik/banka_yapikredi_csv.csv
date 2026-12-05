@@ -1,0 +1,34 @@
+ÖRNEK TEST TÝCARET A.Þ. (KURGU) - HESAP HAREKETLERÝ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açýklama;Tutar;Bakiye
+04.02.2026;KÝRA ÖDEMESÝ Deneme Gýda Ltd. Þti. R001;-17.257,57;4.982.742,43
+06.02.2026;EFT-GÝDEN Çiðdem Kurgu Tekstil San. R002;-70.521,98;4.912.220,45
+08.02.2026;POS TAHSÝLATI Örnek Kýrtasiye Ltd. Þti. R003;94.945,71;5.007.166,16
+11.02.2026;MAAÞ ÖDEMESÝ Çiðdem Kurgu Tekstil San. R004;-76.503,36;4.930.662,80
+11.02.2026;KOMÝSYON Iþýl Örnek Danýþmanlýk (kurgu) R005;-290.667,51;4.639.995,29
+14.02.2026;VÝRMAN-GÝDEN Uydurma Çelik Ürünleri A.Þ. R006;-599.630,84;4.040.364,45
+16.02.2026;HAVALE-GELEN Deneme Gýda Ltd. Þti. R007;310.050,11;4.350.414,56
+16.02.2026;KDV ÖDEMESÝ Ð Deneme Aðaç Ýþleri Ltd. Þti. R008;-556,31;4.349.858,25
+16.02.2026;VÝRMAN-GÝDEN Örnek Kýrtasiye Ltd. Þti. R009;-653.070,21;3.696.788,04
+16.02.2026;KÝRA ÖDEMESÝ Sahte Lojistik San. Tic. A.Þ. R010;-76.604,58;3.620.183,46
+17.02.2026;POS TAHSÝLATI Uydurma Çelik Ürünleri A.Þ. R011;539,26;3.620.722,72
+17.02.2026;EFT-GÝDEN Sahte Lojistik San. Tic. A.Þ. R012;-52.123,16;3.568.599,56
+17.02.2026;ÝADE-GELEN Hayali Yazýlým Hizmetleri A.Þ. R013;62.166,20;3.630.765,76
+19.02.2026;FAST-GELEN Iþýl Örnek Danýþmanlýk (kurgu) R014;33.867,79;3.664.633,55
+19.02.2026;FAST-GELEN Uydurma Çelik Ürünleri A.Þ. R015;94.750,00;3.759.383,55
+19.02.2026;KDV ÖDEMESÝ Sahte Lojistik San. Tic. A.Þ. R016;-36.891,45;3.722.492,10
+21.02.2026;KOMÝSYON Sahte Lojistik San. Tic. A.Þ. R017;-268,45;3.722.223,65
+24.02.2026;VÝRMAN-GÝDEN Iþýl Örnek Danýþmanlýk (kurgu) R018;-16.788,40;3.705.435,25
+24.02.2026;VÝRMAN-GÝDEN Uydurma Çelik Ürünleri A.Þ. R019;-704,58;3.704.730,67
+27.02.2026;HAVALE-GELEN Örnek Kýrtasiye Ltd. Þti. R020;588,22;3.705.318,89
+01.03.2026;ÇEK TAHSÝLATI Uydurma Çelik Ürünleri A.Þ. R021;46.831,23;3.752.150,12
+04.03.2026;HAVALE-GELEN Öðrenci Test Yayýnlarý Ltd. R022;84.083,88;3.836.234,00
+06.03.2026;ÇEK TAHSÝLATI Uydurma Çelik Ürünleri A.Þ. R023;99.292,88;3.935.526,88
+06.03.2026;FATURA ÖDEMESÝ Çiðdem Kurgu Tekstil San. R024;-12.293,51;3.923.233,37
+09.03.2026;VÝRMAN-GÝDEN Deneme Gýda Ltd. Þti. R025;-883,33;3.922.350,04
+09.03.2026;VÝRMAN-GÝDEN Ð Deneme Aðaç Ýþleri Ltd. Þti. R026;-705,84;3.921.644,20
+
+;Dönem Sonu Bakiye;;3.921.644,20

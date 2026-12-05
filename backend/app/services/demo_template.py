@@ -25,7 +25,6 @@ import uuid
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, desc, func, select
@@ -46,6 +45,7 @@ from app.models.report import Report
 from app.models.transaction import Transaction
 from app.services.demo_nakit import NAKIT_DOSYALARI, YENILEME_ISARETI
 from app.services.held_rows import row_key
+from app.services.ingest.job_files import remove_job_files
 from app.services.ledger import append_job
 
 logger = logging.getLogger(__name__)
@@ -431,9 +431,7 @@ async def purge_demo_workspace(db: AsyncSession, org_id: str) -> dict[str, int]:
                 ).scalar_one()
                 if others:
                     continue
-                path = Path(job.file_path)
-                if path.is_file():
-                    path.unlink()
+                remove_job_files(job.file_path)   # the file and the original beside it
             except OSError:
                 logger.warning(
                     "Demo purge: dosya silinemedi org=%s path=%s",

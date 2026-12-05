@@ -14,17 +14,28 @@ from __future__ import annotations
 import csv
 import io
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from app.core.turkish import fold
 from app.services.ingest import schemas as S
+from app.services.ingest.dosya_sinyalleri import (
+    BELIRSIZ_PARA_SUTUNU,
+    BELIRSIZ_TARIH_SUTUNU,
+    BELIRSIZ_TUTAR_SUTUNU,
+    HUCRE_PARA_SUTUNU,
+    PARA_BIRIMI_SUTUNLARI,
+    metindeki_para,
+    satirlari_coz,
+    tutar_coz,
+)
 from app.services.ingest.table import (
     OkunamayanDosya,
     Tablo,
     anahtar,
     bos,
     satirlari_oku,
+    satirlari_oku_gizli,
     sayi,
     tabloyu_bul,
     tarih,
@@ -234,6 +245,33 @@ def tabloyu_sec(veri: bytes, dosya_adi: str, tur: str) -> Tablo | None:
     return best
 
 
+def tablolari_sec(veri: bytes, dosya_adi: str, tur: str) -> list[Tablo]:
+    """EVERY sheet's table that is complete for the chosen type (a workbook of monthly sheets is one statement per
+    sheet); when none is complete, the one closest table (`tabloyu_sec`) so a partial table is still shown and held.
+
+    `tabloyu_sec` alone returned the best sheet and the other sheets' rows were never read, never counted, never
+    mentioned: a workbook with a sheet per month booked one month.
+    """
+    uzanti = dosya_adi.rsplit(".", 1)[-1].lower() if "." in dosya_adi else ""
+    sema = S.SEMA_BY_TUR.get(tur)
+    if sema is None:
+        return []
+    bilinen = set(_ESLER[tur])
+    tam: list[Tablo] = []
+    gizli: list[str] = []
+    for ad, rows, gizli_mi in satirlari_oku_gizli(veri, uzanti):
+        if gizli_mi:
+            gizli.append(str(ad))      # a hidden sheet is not read by default; the caller says so
+            continue
+        t = tabloyu_bul(rows, bilinen, sayfa=ad)
+        if t is not None and t.satirlar and not _eslestir(sema, t.basliklar).eksik:
+            tam.append(t)
+    if tam:
+        return [replace(t, gizli_sayfalar=tuple(gizli)) for t in tam]
+    en_iyi = tabloyu_sec(veri, dosya_adi, tur)
+    return [en_iyi] if en_iyi is not None else []
+
+
 # ── Normalisation ───────────────────────────────────────────────────────────
 
 def _deger(alan: S.Alan, v: Any, carpan: int = 1) -> Any:
@@ -270,26 +308,83 @@ def standart_csv(tablo: Tablo, tur: str) -> tuple[str, dict[str, str]]:
     cikis: list[tuple[int, str, S.Alan | None, int]] = []
     kullanilan: set[str] = set()
     eslesme: dict[str, str] = {}
+    # A value date ("Valör") is an alias of the date column, but it is not the movement's date: when the file also
+    # has an own transaction-date column, that one is the date, wherever the columns stand.
+    tarih_basliklari = [i for i, h in enumerate(tablo.basliklar) if h and esler.get(anahtar(h)) == "tarih"]
+    tercih = next((i for i in tarih_basliklari if "valor" not in anahtar(tablo.basliklar[i])), None)
     for i, h in enumerate(tablo.basliklar):
         ad = esler.get(anahtar(h)) if h else None
+        if ad == "tarih" and tercih is not None and i != tercih:
+            ad = None
         if ad and ad not in kullanilan:
             kullanilan.add(ad)
             eslesme[ad] = h
             # A statement's debit/credit columns keep the file's own words: "Giden" and "Çıkış" name the
             # movement, "Borç" and "Alacak" name a book, and the direction resolver must tell them apart.
             shown = h if tur == S.BANKA_EKSTRESI and ad in ("borç", "alacak") else ad
+            # The currency written in an amount or balance column's NAME ("Tutar (USD)", "Bakiye EUR") is evidence the
+            # canonical name would drop: it stays in the name, so the rewritten file says what the original said.
+            if tur == S.BANKA_EKSTRESI and shown == ad and alan_by_ad[ad].tur == S.SAYI and len(kodlar := metindeki_para(h)) == 1:
+                shown = f"{ad} ({next(iter(kodlar))})"
             cikis.append((i, shown, alan_by_ad[ad], 12 if (tur, anahtar(h)) in _AYLIK else 1))
         elif h:
             cikis.append((i, h, None, 1))
 
+    # A statement's date and amount cells are read by the ONE routine (dosya_sinyalleri.satirlari_coz) that
+    # `rows._try_parse_csv` also runs on every statement it reads; running it here makes the normalised file carry the
+    # same decisions (held cells blank, their text in a hidden column), and a second pass over it changes nothing.
+    if tur != S.BANKA_EKSTRESI:
+        return _yaz_csv(tablo, tur, cikis, [(_duz_satir(tablo, row, cikis), [], row[len(tablo.basliklar):])
+                                              for k, row in enumerate(tablo.satirlar)
+                                              if k not in tablo.toplam_satirlari], []), eslesme
+    satirlar: list[tuple[list[str], list[str], list[Any]]] = []
+    for row in tablo.satirlar:
+        vals = _duz_satir(tablo, row, cikis)
+        gizli = [""] * len(GIZLI_SUTUNLAR)
+        for n, (i, _, a, _carpan) in enumerate(cikis):
+            if a is not None and not bos(row[i]) and not isinstance(row[i], str) and a.tur == S.SAYI:
+                t = tutar_coz(row[i])          # a number cell (Excel): exact, and a third kuruş digit is marked
+                if t.kurus is not None:
+                    vals[n] = t.metin()
+                if t.belirsiz:
+                    gizli[1] = str(row[i]).strip()
+            elif a is not None and not bos(row[i]) and isinstance(row[i], str) and a.tur in (S.TARIH, S.SAYI):
+                vals[n] = str(row[i]).strip()      # text stays as the file wrote it: satirlari_coz reads it
+        satirlar.append((vals, gizli, row[len(tablo.basliklar):]))
+    adlar = [fold(ad) for _, ad, _, _ in cikis]
+    if len(set(adlar)) == len(adlar):
+        dicts = [{**dict(zip(adlar, v, strict=True)), **{GIZLI_SUTUNLAR[n]: g[n] for n in range(len(g)) if g[n]}}
+                 for v, g, _ in satirlar]
+        from app.services.ingest.rows import hareket_siniflari
+
+        satirlari_coz(dicts, frozenset(hareket_siniflari(dicts)[2]) | tablo.toplam_satirlari)
+        satirlar = [([d[ad] for ad in adlar], [d.get(c, "") for c in GIZLI_SUTUNLAR], t)
+                    for d, (_, _, t) in zip(dicts, satirlar, strict=True)]
+    kullanilan_gizli = [n for n in range(len(GIZLI_SUTUNLAR)) if any(s[1][n] for s in satirlar)]
+    return _yaz_csv(tablo, tur, cikis, satirlar, kullanilan_gizli), eslesme
+
+
+def para_sutunu_var(tablo: Tablo) -> bool:
+    """Whether the table has a currency column under one of the known names (a column of currency codes under another name is
+    not one: see `sayfalar._adsiz_kod_sutunu`)."""
+    return any(h and anahtar(h) in _PARA_SUTUNLARI for h in tablo.basliklar)
+
+
+GIZLI_SUTUNLAR = (BELIRSIZ_TARIH_SUTUNU, BELIRSIZ_TUTAR_SUTUNU, BELIRSIZ_PARA_SUTUNU, HUCRE_PARA_SUTUNU)
+_PARA_SUTUNLARI = frozenset(PARA_BIRIMI_SUTUNLARI)
+
+
+def _duz_satir(tablo: Tablo, row: list[Any], cikis: list[tuple[int, str, S.Alan | None, int]]) -> list[str]:
+    return [(_deger(a, row[i], carpan) if a else ("" if bos(row[i]) else str(row[i]).strip()))
+            for i, _, a, carpan in cikis]
+
+
+def _yaz_csv(tablo: Tablo, tur: str, cikis: list[tuple[int, str, S.Alan | None, int]],
+             satirlar: list[Any], kullanilan_gizli: list[int]) -> str:
     out = io.StringIO()
     w = csv.writer(out, lineterminator="\n")
-    w.writerow([ad for _, ad, _, _ in cikis])
-    for k, row in enumerate(tablo.satirlar):
-        if tur != S.BANKA_EKSTRESI and k in tablo.toplam_satirlari:
-            continue    # a total line of a staff list or a bill: not a record (statements keep it: rows.py judges it)
-        vals = [(_deger(a, row[i], k) if a else ("" if bos(row[i]) else str(row[i]).strip()))
-                for i, _, a, k in cikis]
+    w.writerow([ad for _, ad, _, _ in cikis] + [GIZLI_SUTUNLAR[n] for n in kullanilan_gizli])
+    for vals, gizli, tasan in satirlar:
         # Cells beyond the header travel on: the statement reader sees a row wider than its header and holds it.
-        w.writerow(vals + [str(c).strip() for c in row[len(tablo.basliklar):] if not bos(c)])
-    return out.getvalue(), eslesme
+        w.writerow(vals + [gizli[n] for n in kullanilan_gizli] + [str(c).strip() for c in tasan if not bos(c)])
+    return out.getvalue()

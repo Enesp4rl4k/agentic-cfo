@@ -1,0 +1,32 @@
+ÖRNEK TEST TİCARET A.Ş. (KURGU) - HESAP HAREKETLERİ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açıklama;Tutar;Bakiye
+02.02.2026;VİRMAN-GİDEN Çiğdem Kurgu Tekstil San. R001;-236,67;4.999.763,33
+04.02.2026;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R002;253.115,96;5.252.879,29
+05.02.2026;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R003;-3.278,97;5.249.600,32
+06.02.2026;İADE-GELEN Işıl Örnek Danışmanlık (kurgu) R004;883.514,45;6.133.114,77
+06.02.2026;İADE-GELEN Sahte Lojistik San. Tic. A.Ş. R005;576.264,42;6.709.379,19
+06.02.2026;HAVALE-GELEN Öğrenci Test Yayınları Ltd. R006;693.128,04;7.402.507,23
+07.02.2026;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R007;-506,32;7.402.000,91
+10.02.2026;HAVALE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R008;638.505,28;8.040.506,19
+11.02.2026;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R009;-202.966,88;7.837.539,31
+12.02.2026;KİRA ÖDEMESİ Çiğdem Kurgu Tekstil San. R010;-433.915,37;7.403.623,94
+12.02.2026;İADE-GELEN Çiğdem Kurgu Tekstil San. R011;370.322,01;7.773.945,95
+12.02.2026;KOMİSYON Örnek Kırtasiye Ltd. Şti. R012;-398,50;7.773.547,45
+13.02.2026;EFT-GİDEN Hayali Yazılım Hizmetleri A.Ş. R013;-883,05;7.772.664,40
+14.02.2026;POS TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R014;414,56;7.773.078,96
+16.02.2026;KDV ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R015;-251.182,87;7.521.896,09
+16.02.2026;ÇEK TAHSİLATI Deneme Gıda Ltd. Şti. R016;31.557,82;7.553.453,91
+17.02.2026;HAVALE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R017;49.824,36;7.603.278,27
+18.02.2026;MAAŞ ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R018;-467,72;7.602.810,55
+20.02.2026;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R019;-143,38;7.602.667,17
+22.02.2026;FATURA ÖDEMESİ Çiğdem Kurgu Tekstil San. R020;-624,74;7.602.042,43
+23.02.2026;FAST-GELEN Öğrenci Test Yayınları Ltd. R021;506.073,42;8.108.115,85
+25.02.2026;KOMİSYON Ğ Deneme Ağaç İşleri Ltd. Şti. R022;-513,96;8.107.601,89
+27.02.2026;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R023;-767.432,76;7.340.169,13
+27.02.2026;KOMİSYON Öğrenci Test Yayınları Ltd. R024;-97.332,81;7.242.836,32
+27.02.2026;EFT-GİDEN Işıl Örnek Danışmanlık (kurgu) R025;-20.117,59;7.222.718,73
+02.03.2026;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R026;-23.180,97;7.199.537,76

@@ -1,0 +1,42 @@
+ÖRNEK TEST TİCARET A.Ş. (KURGU) - HESAP HAREKETLERİ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açıklama;Tutar;Bakiye
+02.02.2026;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R001;-227.248,19;4.772.751,81
+04.02.2026;VİRMAN-GİDEN Örnek Kırtasiye Ltd. Şti. R002;-89.922,59;4.682.829,22
+05.02.2026;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R003;-496.409,77;4.186.419,45
+05.02.2026;EFT-GİDEN Çiğdem Kurgu Tekstil San. R004;-677.104,54;3.509.314,91
+08.02.2026;FAST-GELEN Çiğdem Kurgu Tekstil San. R005;731,20;3.510.046,11
+08.02.2026;FAST-GELEN Kurgusal İnşaat Taah. A.Ş. R006;33.305,38;3.543.351,49
+08.02.2026;FAST-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R007;563,95;3.543.915,44
+11.02.2026;KİRA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R008;-963,41;3.542.952,03
+
+Tarih;Açıklama;Tutar;Bakiye
+13.02.2026;POS TAHSİLATI Öğrenci Test Yayınları Ltd. R009;248.527,61;3.791.479,64
+15.02.2026;KİRA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R010;-13.486,18;3.777.993,46
+16.02.2026;FATURA ÖDEMESİ Öğrenci Test Yayınları Ltd. R011;-86.193,26;3.691.800,20
+18.02.2026;KİRA ÖDEMESİ Deneme Gıda Ltd. Şti. R012;-61.993,34;3.629.806,86
+19.02.2026;KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R013;-6.332,63;3.623.474,23
+21.02.2026;KOMİSYON Öğrenci Test Yayınları Ltd. R014;-886.041,70;2.737.432,53
+21.02.2026;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R015;-7.787,50;2.729.645,03
+22.02.2026;ÇEK TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R016;700.708,66;3.430.353,69
+
+Tarih;Açıklama;Tutar;Bakiye
+24.02.2026;EFT-GİDEN Sahte Lojistik San. Tic. A.Ş. R017;-440,91;3.429.912,78
+25.02.2026;KOMİSYON Ğ Deneme Ağaç İşleri Ltd. Şti. R018;-302.243,55;3.127.669,23
+25.02.2026;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R019;-890,50;3.126.778,73
+28.02.2026;VİRMAN-GİDEN Uydurma Çelik Ürünleri A.Ş. R020;-50.925,54;3.075.853,19
+28.02.2026;FATURA ÖDEMESİ Öğrenci Test Yayınları Ltd. R021;-25.892,37;3.049.960,82
+02.03.2026;FAST-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R022;75.849,95;3.125.810,77
+04.03.2026;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R023;-87,14;3.125.723,63
+07.03.2026;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R024;-825,20;3.124.898,43
+
+Tarih;Açıklama;Tutar;Bakiye
+09.03.2026;KOMİSYON Örnek Kırtasiye Ltd. Şti. R025;-88.004,90;3.036.893,53
+12.03.2026;ÇEK TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R026;6.697,80;3.043.591,33
+12.03.2026;KDV ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R027;-49.741,02;2.993.850,31
+14.03.2026;FATURA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R028;-551.784,98;2.442.065,33
+16.03.2026;FAST-GELEN Uydurma Çelik Ürünleri A.Ş. R029;183.917,98;2.625.983,31
+16.03.2026;KİRA ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R030;-25.902,49;2.600.080,82

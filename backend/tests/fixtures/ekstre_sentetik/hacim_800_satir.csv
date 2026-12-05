@@ -1,0 +1,806 @@
+ÖRNEK TEST TİCARET A.Ş. (KURGU) - HESAP HAREKETLERİ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açıklama;Tutar;Bakiye
+03.01.2025;FAST-GELEN Işıl Örnek Danışmanlık (kurgu) R001;35.452,44;5.035.452,44
+04.01.2025;POS TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R002;85.820,50;5.121.272,94
+04.01.2025;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R003;-781.375,58;4.339.897,36
+04.01.2025;MAAŞ ÖDEMESİ Öğrenci Test Yayınları Ltd. R004;-10.937,86;4.328.959,50
+05.01.2025;ÇEK TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R005;784,67;4.329.744,17
+05.01.2025;KDV ÖDEMESİ Deneme Gıda Ltd. Şti. R006;-973,08;4.328.771,09
+05.01.2025;POS TAHSİLATI Çiğdem Kurgu Tekstil San. R007;23.414,02;4.352.185,11
+05.01.2025;EFT-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R008;-209.346,04;4.142.839,07
+05.01.2025;HAVALE-GELEN Uydurma Çelik Ürünleri A.Ş. R009;36.753,44;4.179.592,51
+06.01.2025;KİRA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R010;-462,03;4.179.130,48
+07.01.2025;MAAŞ ÖDEMESİ Çiğdem Kurgu Tekstil San. R011;-765,37;4.178.365,11
+07.01.2025;MAAŞ ÖDEMESİ Çiğdem Kurgu Tekstil San. R012;-75.136,08;4.103.229,03
+07.01.2025;FAST-GELEN Kurgusal İnşaat Taah. A.Ş. R013;5.463,57;4.108.692,60
+08.01.2025;FAST-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R014;10.404,23;4.119.096,83
+09.01.2025;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R015;258.045,53;4.377.142,36
+10.01.2025;İADE-GELEN Sahte Lojistik San. Tic. A.Ş. R016;31.836,84;4.408.979,20
+11.01.2025;İADE-GELEN Çiğdem Kurgu Tekstil San. R017;2.176,62;4.411.155,82
+11.01.2025;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R018;-859,58;4.410.296,24
+11.01.2025;HAVALE-GELEN Öğrenci Test Yayınları Ltd. R019;538,97;4.410.835,21
+11.01.2025;KOMİSYON Çiğdem Kurgu Tekstil San. R020;-47.098,40;4.363.736,81
+11.01.2025;MAAŞ ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R021;-648.524,99;3.715.211,82
+11.01.2025;KOMİSYON Örnek Kırtasiye Ltd. Şti. R022;-59.553,20;3.655.658,62
+12.01.2025;İADE-GELEN Çiğdem Kurgu Tekstil San. R023;633,65;3.656.292,27
+12.01.2025;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R024;-95.683,60;3.560.608,67
+12.01.2025;ÇEK TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R025;55.101,24;3.615.709,91
+12.01.2025;KDV ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R026;-64,13;3.615.645,78
+13.01.2025;FATURA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R027;-13.089,65;3.602.556,13
+13.01.2025;EFT-GİDEN Kurgusal İnşaat Taah. A.Ş. R028;-45.255,59;3.557.300,54
+14.01.2025;KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R029;-76.894,54;3.480.406,00
+14.01.2025;FATURA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R030;-44.761,41;3.435.644,59
+15.01.2025;FAST-GELEN Çiğdem Kurgu Tekstil San. R031;9.329,14;3.444.973,73
+16.01.2025;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R032;157.360,06;3.602.333,79
+16.01.2025;EFT-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R033;-484.155,90;3.118.177,89
+17.01.2025;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R034;91.995,35;3.210.173,24
+17.01.2025;EFT-GİDEN Işıl Örnek Danışmanlık (kurgu) R035;-94.856,04;3.115.317,20
+18.01.2025;EFT-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R036;-82.646,96;3.032.670,24
+18.01.2025;ÇEK TAHSİLATI Deneme Gıda Ltd. Şti. R037;934,49;3.033.604,73
+19.01.2025;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R038;-657.506,74;2.376.097,99
+20.01.2025;KOMİSYON Öğrenci Test Yayınları Ltd. R039;-825.506,83;1.550.591,16
+21.01.2025;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R040;-12.592,57;1.537.998,59
+22.01.2025;KİRA ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R041;-855.683,28;682.315,31
+23.01.2025;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R042;-55.240,70;627.074,61
+24.01.2025;FATURA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R043;-219.450,84;407.623,77
+25.01.2025;KDV ÖDEMESİ Öğrenci Test Yayınları Ltd. R044;-23.963,63;383.660,14
+25.01.2025;EFT-GİDEN Sahte Lojistik San. Tic. A.Ş. R045;-56.124,85;327.535,29
+26.01.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R046;-621.185,61;-293.650,32
+26.01.2025;KOMİSYON Işıl Örnek Danışmanlık (kurgu) R047;-37.129,98;-330.780,30
+27.01.2025;KOMİSYON Ğ Deneme Ağaç İşleri Ltd. Şti. R048;-82.654,95;-413.435,25
+28.01.2025;İADE-GELEN Örnek Kırtasiye Ltd. Şti. R049;395.010,57;-18.424,68
+29.01.2025;MAAŞ ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R050;-45.466,27;-63.890,95
+30.01.2025;ÇEK TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R051;51.450,34;-12.440,61
+31.01.2025;FAST-GELEN Çiğdem Kurgu Tekstil San. R052;43.442,52;31.001,91
+01.02.2025;ÇEK TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R053;41.252,08;72.253,99
+02.02.2025;MAAŞ ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R054;-584,82;71.669,17
+03.02.2025;ÇEK TAHSİLATI Öğrenci Test Yayınları Ltd. R055;828,16;72.497,33
+03.02.2025;KOMİSYON Çiğdem Kurgu Tekstil San. R056;-67.237,65;5.259,68
+03.02.2025;İADE-GELEN Örnek Kırtasiye Ltd. Şti. R057;25.767,93;31.027,61
+03.02.2025;VİRMAN-GİDEN Hayali Yazılım Hizmetleri A.Ş. R058;-1.592,12;29.435,49
+03.02.2025;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R059;-42.408,79;-12.973,30
+04.02.2025;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R060;-942,09;-13.915,39
+05.02.2025;KDV ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R061;-701,06;-14.616,45
+06.02.2025;KOMİSYON Uydurma Çelik Ürünleri A.Ş. R062;-881.309,18;-895.925,63
+07.02.2025;İADE-GELEN Işıl Örnek Danışmanlık (kurgu) R063;51.781,42;-844.144,21
+07.02.2025;VİRMAN-GİDEN Hayali Yazılım Hizmetleri A.Ş. R064;-11.154,91;-855.299,12
+08.02.2025;MAAŞ ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R065;-753.660,81;-1.608.959,93
+08.02.2025;VİRMAN-GİDEN Hayali Yazılım Hizmetleri A.Ş. R066;-701.727,81;-2.310.687,74
+08.02.2025;MAAŞ ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R067;-27.510,88;-2.338.198,62
+09.02.2025;MAAŞ ÖDEMESİ Deneme Gıda Ltd. Şti. R068;-766.576,02;-3.104.774,64
+10.02.2025;POS TAHSİLATI Öğrenci Test Yayınları Ltd. R069;81.318,67;-3.023.455,97
+11.02.2025;FAST-GELEN Örnek Kırtasiye Ltd. Şti. R070;703.787,70;-2.319.668,27
+11.02.2025;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R071;-927,81;-2.320.596,08
+11.02.2025;FATURA ÖDEMESİ Çiğdem Kurgu Tekstil San. R072;-541,02;-2.321.137,10
+12.02.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R073;-77.222,39;-2.398.359,49
+12.02.2025;VİRMAN-GİDEN Deneme Gıda Ltd. Şti. R074;-48.086,84;-2.446.446,33
+13.02.2025;FATURA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R075;-66.405,39;-2.512.851,72
+13.02.2025;İADE-GELEN Sahte Lojistik San. Tic. A.Ş. R076;55.298,00;-2.457.553,72
+13.02.2025;KİRA ÖDEMESİ Deneme Gıda Ltd. Şti. R077;-9.530,10;-2.467.083,82
+14.02.2025;KOMİSYON Örnek Kırtasiye Ltd. Şti. R078;-36.477,06;-2.503.560,88
+14.02.2025;KOMİSYON Örnek Kırtasiye Ltd. Şti. R079;-43.841,89;-2.547.402,77
+15.02.2025;FATURA ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R080;-99.246,63;-2.646.649,40
+15.02.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R081;-10,86;-2.646.660,26
+15.02.2025;MAAŞ ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R082;-42.510,02;-2.689.170,28
+16.02.2025;HAVALE-GELEN Sahte Lojistik San. Tic. A.Ş. R083;49.176,54;-2.639.993,74
+16.02.2025;KDV ÖDEMESİ Öğrenci Test Yayınları Ltd. R084;-419,08;-2.640.412,82
+17.02.2025;ÇEK TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R085;244.751,27;-2.395.661,55
+18.02.2025;VİRMAN-GİDEN Örnek Kırtasiye Ltd. Şti. R086;-129.435,41;-2.525.096,96
+18.02.2025;HAVALE-GELEN Öğrenci Test Yayınları Ltd. R087;198.033,39;-2.327.063,57
+18.02.2025;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R088;-985,89;-2.328.049,46
+18.02.2025;POS TAHSİLATI Deneme Gıda Ltd. Şti. R089;430,04;-2.327.619,42
+18.02.2025;POS TAHSİLATI Çiğdem Kurgu Tekstil San. R090;549.414,70;-1.778.204,72
+18.02.2025;EFT-GİDEN Öğrenci Test Yayınları Ltd. R091;-410,79;-1.778.615,51
+18.02.2025;MAAŞ ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R092;-116.868,96;-1.895.484,47
+19.02.2025;POS TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R093;64.798,81;-1.830.685,66
+20.02.2025;HAVALE-GELEN Hayali Yazılım Hizmetleri A.Ş. R094;28,53;-1.830.657,13
+21.02.2025;EFT-GİDEN Hayali Yazılım Hizmetleri A.Ş. R095;-81.176,27;-1.911.833,40
+22.02.2025;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R096;-29.488,62;-1.941.322,02
+23.02.2025;HAVALE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R097;88.788,60;-1.852.533,42
+24.02.2025;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R098;17.337,00;-1.835.196,42
+25.02.2025;EFT-GİDEN Örnek Kırtasiye Ltd. Şti. R099;-41.371,29;-1.876.567,71
+25.02.2025;KİRA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R100;-42.365,04;-1.918.932,75
+25.02.2025;ÇEK TAHSİLATI Öğrenci Test Yayınları Ltd. R101;114,00;-1.918.818,75
+25.02.2025;EFT-GİDEN Örnek Kırtasiye Ltd. Şti. R102;-43.113,89;-1.961.932,64
+26.02.2025;MAAŞ ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R103;-206,52;-1.962.139,16
+27.02.2025;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R104;-79.784,94;-2.041.924,10
+28.02.2025;POS TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R105;65.936,17;-1.975.987,93
+28.02.2025;EFT-GİDEN Örnek Kırtasiye Ltd. Şti. R106;-748.524,25;-2.724.512,18
+28.02.2025;EFT-GİDEN Kurgusal İnşaat Taah. A.Ş. R107;-50.419,18;-2.774.931,36
+28.02.2025;KOMİSYON Deneme Gıda Ltd. Şti. R108;-49.871,69;-2.824.803,05
+01.03.2025;KOMİSYON Ğ Deneme Ağaç İşleri Ltd. Şti. R109;-995,04;-2.825.798,09
+01.03.2025;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R110;-39.273,10;-2.865.071,19
+02.03.2025;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R111;-405.084,09;-3.270.155,28
+03.03.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R112;-4.118,78;-3.274.274,06
+04.03.2025;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R113;466,29;-3.273.807,77
+05.03.2025;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R114;-62.125,77;-3.335.933,54
+06.03.2025;FAST-GELEN Öğrenci Test Yayınları Ltd. R115;111,67;-3.335.821,87
+07.03.2025;İADE-GELEN Örnek Kırtasiye Ltd. Şti. R116;639.876,37;-2.695.945,50
+08.03.2025;KİRA ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R117;-297.769,36;-2.993.714,86
+09.03.2025;ÇEK TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R118;725.958,29;-2.267.756,57
+10.03.2025;KDV ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R119;-284.446,66;-2.552.203,23
+11.03.2025;EFT-GİDEN Uydurma Çelik Ürünleri A.Ş. R120;-20.145,19;-2.572.348,42
+11.03.2025;İADE-GELEN Deneme Gıda Ltd. Şti. R121;179,79;-2.572.168,63
+11.03.2025;KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R122;-48.440,57;-2.620.609,20
+11.03.2025;FATURA ÖDEMESİ Öğrenci Test Yayınları Ltd. R123;-87.621,31;-2.708.230,51
+11.03.2025;MAAŞ ÖDEMESİ Çiğdem Kurgu Tekstil San. R124;-59.944,27;-2.768.174,78
+11.03.2025;EFT-GİDEN Öğrenci Test Yayınları Ltd. R125;-437,79;-2.768.612,57
+12.03.2025;KİRA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R126;-698.025,35;-3.466.637,92
+12.03.2025;HAVALE-GELEN Işıl Örnek Danışmanlık (kurgu) R127;964,07;-3.465.673,85
+12.03.2025;VİRMAN-GİDEN Uydurma Çelik Ürünleri A.Ş. R128;-765,91;-3.466.439,76
+12.03.2025;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R129;-73.141,04;-3.539.580,80
+13.03.2025;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R130;319,05;-3.539.261,75
+14.03.2025;KDV ÖDEMESİ Öğrenci Test Yayınları Ltd. R131;-38.496,12;-3.577.757,87
+14.03.2025;İADE-GELEN Hayali Yazılım Hizmetleri A.Ş. R132;61.253,01;-3.516.504,86
+15.03.2025;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R133;856,27;-3.515.648,59
+16.03.2025;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R134;85.764,89;-3.429.883,70
+17.03.2025;EFT-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R135;-687,32;-3.430.571,02
+17.03.2025;POS TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R136;662.470,12;-2.768.100,90
+18.03.2025;KİRA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R137;-661.379,42;-3.429.480,32
+19.03.2025;HAVALE-GELEN Deneme Gıda Ltd. Şti. R138;17.834,60;-3.411.645,72
+20.03.2025;FATURA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R139;-400.980,69;-3.812.626,41
+21.03.2025;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R140;-61.230,25;-3.873.856,66
+22.03.2025;MAAŞ ÖDEMESİ Deneme Gıda Ltd. Şti. R141;-170.469,98;-4.044.326,64
+23.03.2025;HAVALE-GELEN Örnek Kırtasiye Ltd. Şti. R142;19.506,23;-4.024.820,41
+23.03.2025;HAVALE-GELEN Öğrenci Test Yayınları Ltd. R143;279,37;-4.024.541,04
+24.03.2025;VİRMAN-GİDEN Örnek Kırtasiye Ltd. Şti. R144;-50,04;-4.024.591,08
+25.03.2025;KDV ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R145;-94.183,21;-4.118.774,29
+26.03.2025;HAVALE-GELEN Kurgusal İnşaat Taah. A.Ş. R146;21.947,49;-4.096.826,80
+27.03.2025;VİRMAN-GİDEN Çiğdem Kurgu Tekstil San. R147;-129,01;-4.096.955,81
+27.03.2025;ÇEK TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R148;348.776,23;-3.748.179,58
+28.03.2025;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R149;-20.075,18;-3.768.254,76
+29.03.2025;KİRA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R150;-271.072,88;-4.039.327,64
+30.03.2025;POS TAHSİLATI Örnek Kırtasiye Ltd. Şti. R151;46.410,29;-3.992.917,35
+31.03.2025;FATURA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R152;-93.611,68;-4.086.529,03
+01.04.2025;FATURA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R153;-94.586,83;-4.181.115,86
+01.04.2025;VİRMAN-GİDEN Sahte Lojistik San. Tic. A.Ş. R154;-81.715,54;-4.262.831,40
+01.04.2025;POS TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R155;40.364,82;-4.222.466,58
+02.04.2025;KOMİSYON Kurgusal İnşaat Taah. A.Ş. R156;-94.316,31;-4.316.782,89
+03.04.2025;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R157;-598,52;-4.317.381,41
+04.04.2025;POS TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R158;1.788,22;-4.315.593,19
+05.04.2025;EFT-GİDEN Kurgusal İnşaat Taah. A.Ş. R159;-49.432,81;-4.365.026,00
+05.04.2025;POS TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R160;42.884,35;-4.322.141,65
+05.04.2025;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R161;-864,99;-4.323.006,64
+05.04.2025;EFT-GİDEN Çiğdem Kurgu Tekstil San. R162;-81.166,75;-4.404.173,39
+06.04.2025;KİRA ÖDEMESİ Deneme Gıda Ltd. Şti. R163;-425.284,63;-4.829.458,02
+06.04.2025;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R164;860.159,95;-3.969.298,07
+06.04.2025;FATURA ÖDEMESİ Çiğdem Kurgu Tekstil San. R165;-66.058,17;-4.035.356,24
+07.04.2025;KİRA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R166;-66.478,32;-4.101.834,56
+07.04.2025;KİRA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R167;-483.013,93;-4.584.848,49
+08.04.2025;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R168;-412,11;-4.585.260,60
+09.04.2025;ÇEK TAHSİLATI Öğrenci Test Yayınları Ltd. R169;218.582,97;-4.366.677,63
+10.04.2025;KİRA ÖDEMESİ Çiğdem Kurgu Tekstil San. R170;-55.240,27;-4.421.917,90
+11.04.2025;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R171;-44.365,95;-4.466.283,85
+12.04.2025;İADE-GELEN Sahte Lojistik San. Tic. A.Ş. R172;602,71;-4.465.681,14
+13.04.2025;FAST-GELEN Öğrenci Test Yayınları Ltd. R173;20.492,99;-4.445.188,15
+13.04.2025;ÇEK TAHSİLATI Örnek Kırtasiye Ltd. Şti. R174;79.154,18;-4.366.033,97
+14.04.2025;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R175;60.276,98;-4.305.756,99
+15.04.2025;EFT-GİDEN Hayali Yazılım Hizmetleri A.Ş. R176;-12.960,08;-4.318.717,07
+15.04.2025;VİRMAN-GİDEN Hayali Yazılım Hizmetleri A.Ş. R177;-33.805,31;-4.352.522,38
+16.04.2025;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R178;-4.256,82;-4.356.779,20
+17.04.2025;KOMİSYON Ğ Deneme Ağaç İşleri Ltd. Şti. R179;-360.383,93;-4.717.163,13
+17.04.2025;KDV ÖDEMESİ Deneme Gıda Ltd. Şti. R180;-81.564,61;-4.798.727,74
+18.04.2025;EFT-GİDEN Kurgusal İnşaat Taah. A.Ş. R181;-334.840,97;-5.133.568,71
+18.04.2025;POS TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R182;272,09;-5.133.296,62
+19.04.2025;İADE-GELEN Hayali Yazılım Hizmetleri A.Ş. R183;63.385,35;-5.069.911,27
+20.04.2025;KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R184;-97.291,33;-5.167.202,60
+20.04.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R185;-81.628,53;-5.248.831,13
+20.04.2025;KİRA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R186;-52.981,36;-5.301.812,49
+21.04.2025;MAAŞ ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R187;-182.556,37;-5.484.368,86
+22.04.2025;POS TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R188;85.172,35;-5.399.196,51
+23.04.2025;KDV ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R189;-244.583,50;-5.643.780,01
+24.04.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R190;-944,09;-5.644.724,10
+24.04.2025;POS TAHSİLATI Öğrenci Test Yayınları Ltd. R191;777,50;-5.643.946,60
+24.04.2025;ÇEK TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R192;27.888,35;-5.616.058,25
+24.04.2025;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R193;-592,02;-5.616.650,27
+24.04.2025;İADE-GELEN Deneme Gıda Ltd. Şti. R194;18.679,47;-5.597.970,80
+25.04.2025;FAST-GELEN Kurgusal İnşaat Taah. A.Ş. R195;90.529,09;-5.507.441,71
+26.04.2025;VİRMAN-GİDEN Hayali Yazılım Hizmetleri A.Ş. R196;-613,16;-5.508.054,87
+27.04.2025;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R197;-90.502,96;-5.598.557,83
+28.04.2025;KOMİSYON Ğ Deneme Ağaç İşleri Ltd. Şti. R198;-83.706,62;-5.682.264,45
+28.04.2025;MAAŞ ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R199;-38.110,54;-5.720.374,99
+29.04.2025;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R200;89.272,98;-5.631.102,01
+29.04.2025;KOMİSYON Işıl Örnek Danışmanlık (kurgu) R201;-18.545,99;-5.649.648,00
+30.04.2025;VİRMAN-GİDEN Deneme Gıda Ltd. Şti. R202;-763,22;-5.650.411,22
+01.05.2025;İADE-GELEN Uydurma Çelik Ürünleri A.Ş. R203;25.297,52;-5.625.113,70
+02.05.2025;EFT-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R204;-156,85;-5.625.270,55
+02.05.2025;FAST-GELEN Kurgusal İnşaat Taah. A.Ş. R205;577.166,70;-5.048.103,85
+02.05.2025;HAVALE-GELEN Hayali Yazılım Hizmetleri A.Ş. R206;825.309,15;-4.222.794,70
+02.05.2025;VİRMAN-GİDEN Deneme Gıda Ltd. Şti. R207;-681.160,09;-4.903.954,79
+03.05.2025;İADE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R208;298,58;-4.903.656,21
+03.05.2025;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R209;50.217,45;-4.853.438,76
+04.05.2025;MAAŞ ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R210;-70.831,65;-4.924.270,41
+05.05.2025;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R211;-88.207,04;-5.012.477,45
+06.05.2025;POS TAHSİLATI Örnek Kırtasiye Ltd. Şti. R212;83.235,59;-4.929.241,86
+06.05.2025;ÇEK TAHSİLATI Öğrenci Test Yayınları Ltd. R213;69.428,42;-4.859.813,44
+07.05.2025;FAST-GELEN Örnek Kırtasiye Ltd. Şti. R214;81.732,71;-4.778.080,73
+08.05.2025;VİRMAN-GİDEN Örnek Kırtasiye Ltd. Şti. R215;-11.039,84;-4.789.120,57
+09.05.2025;FATURA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R216;-688,95;-4.789.809,52
+10.05.2025;KDV ÖDEMESİ Çiğdem Kurgu Tekstil San. R217;-69.212,72;-4.859.022,24
+10.05.2025;HAVALE-GELEN Sahte Lojistik San. Tic. A.Ş. R218;449.103,48;-4.409.918,76
+11.05.2025;KOMİSYON Çiğdem Kurgu Tekstil San. R219;-73.804,04;-4.483.722,80
+11.05.2025;ÇEK TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R220;249,86;-4.483.472,94
+12.05.2025;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R221;-12.730,61;-4.496.203,55
+13.05.2025;EFT-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R222;-23.454,25;-4.519.657,80
+14.05.2025;VİRMAN-GİDEN Çiğdem Kurgu Tekstil San. R223;-485.300,38;-5.004.958,18
+15.05.2025;İADE-GELEN Örnek Kırtasiye Ltd. Şti. R224;73.478,84;-4.931.479,34
+15.05.2025;MAAŞ ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R225;-62.520,20;-4.993.999,54
+16.05.2025;EFT-GİDEN Deneme Gıda Ltd. Şti. R226;-278,86;-4.994.278,40
+17.05.2025;POS TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R227;822.507,47;-4.171.770,93
+17.05.2025;MAAŞ ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R228;-37.626,82;-4.209.397,75
+17.05.2025;ÇEK TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R229;646.439,95;-3.562.957,80
+18.05.2025;KDV ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R230;-535.145,86;-4.098.103,66
+18.05.2025;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R231;-404.745,40;-4.502.849,06
+19.05.2025;MAAŞ ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R232;-55.286,89;-4.558.135,95
+20.05.2025;KOMİSYON Işıl Örnek Danışmanlık (kurgu) R233;-12.952,75;-4.571.088,70
+20.05.2025;HAVALE-GELEN Kurgusal İnşaat Taah. A.Ş. R234;814,41;-4.570.274,29
+21.05.2025;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R235;-988,66;-4.571.262,95
+21.05.2025;POS TAHSİLATI Deneme Gıda Ltd. Şti. R236;50.063,03;-4.521.199,92
+21.05.2025;KOMİSYON Işıl Örnek Danışmanlık (kurgu) R237;-19.667,96;-4.540.867,88
+21.05.2025;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R238;-38.523,36;-4.579.391,24
+21.05.2025;FATURA ÖDEMESİ Çiğdem Kurgu Tekstil San. R239;-8.131,17;-4.587.522,41
+21.05.2025;KDV ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R240;-382.264,15;-4.969.786,56
+22.05.2025;ÇEK TAHSİLATI Deneme Gıda Ltd. Şti. R241;3.676,98;-4.966.109,58
+23.05.2025;İADE-GELEN Sahte Lojistik San. Tic. A.Ş. R242;165.801,64;-4.800.307,94
+23.05.2025;ÇEK TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R243;53.684,18;-4.746.623,76
+24.05.2025;İADE-GELEN Sahte Lojistik San. Tic. A.Ş. R244;493,09;-4.746.130,67
+24.05.2025;MAAŞ ÖDEMESİ Çiğdem Kurgu Tekstil San. R245;-206.372,65;-4.952.503,32
+25.05.2025;KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R246;-91.478,57;-5.043.981,89
+26.05.2025;EFT-GİDEN Çiğdem Kurgu Tekstil San. R247;-49.304,17;-5.093.286,06
+26.05.2025;KİRA ÖDEMESİ Deneme Gıda Ltd. Şti. R248;-724,11;-5.094.010,17
+27.05.2025;HAVALE-GELEN Örnek Kırtasiye Ltd. Şti. R249;7.520,13;-5.086.490,04
+28.05.2025;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R250;-768,00;-5.087.258,04
+29.05.2025;FATURA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R251;-97.575,86;-5.184.833,90
+30.05.2025;EFT-GİDEN Sahte Lojistik San. Tic. A.Ş. R252;-38.940,53;-5.223.774,43
+30.05.2025;FATURA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R253;-35.458,76;-5.259.233,19
+31.05.2025;KİRA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R254;-745.556,32;-6.004.789,51
+31.05.2025;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R255;464.507,78;-5.540.281,73
+31.05.2025;MAAŞ ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R256;-368,83;-5.540.650,56
+31.05.2025;KOMİSYON Işıl Örnek Danışmanlık (kurgu) R257;-85.178,76;-5.625.829,32
+31.05.2025;KDV ÖDEMESİ Öğrenci Test Yayınları Ltd. R258;-525.358,20;-6.151.187,52
+01.06.2025;KDV ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R259;-96.162,15;-6.247.349,67
+02.06.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R260;-426,81;-6.247.776,48
+02.06.2025;HAVALE-GELEN Sahte Lojistik San. Tic. A.Ş. R261;723.865,46;-5.523.911,02
+03.06.2025;KİRA ÖDEMESİ Deneme Gıda Ltd. Şti. R262;-893,53;-5.524.804,55
+04.06.2025;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R263;-189.964,63;-5.714.769,18
+04.06.2025;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R264;18.337,57;-5.696.431,61
+04.06.2025;İADE-GELEN Örnek Kırtasiye Ltd. Şti. R265;97.886,45;-5.598.545,16
+04.06.2025;HAVALE-GELEN Deneme Gıda Ltd. Şti. R266;908,34;-5.597.636,82
+05.06.2025;EFT-GİDEN Çiğdem Kurgu Tekstil San. R267;-190.605,08;-5.788.241,90
+05.06.2025;KOMİSYON Kurgusal İnşaat Taah. A.Ş. R268;-870,24;-5.789.112,14
+05.06.2025;HAVALE-GELEN Deneme Gıda Ltd. Şti. R269;735.620,12;-5.053.492,02
+06.06.2025;KİRA ÖDEMESİ Çiğdem Kurgu Tekstil San. R270;-5.314,47;-5.058.806,49
+06.06.2025;KDV ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R271;-893,49;-5.059.699,98
+07.06.2025;FAST-GELEN Işıl Örnek Danışmanlık (kurgu) R272;988,87;-5.058.711,11
+07.06.2025;FATURA ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R273;-23.677,66;-5.082.388,77
+07.06.2025;MAAŞ ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R274;-73.300,58;-5.155.689,35
+07.06.2025;İADE-GELEN Öğrenci Test Yayınları Ltd. R275;161,57;-5.155.527,78
+07.06.2025;VİRMAN-GİDEN Sahte Lojistik San. Tic. A.Ş. R276;-44.376,42;-5.199.904,20
+07.06.2025;MAAŞ ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R277;-51.711,29;-5.251.615,49
+08.06.2025;KİRA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R278;-37.439,31;-5.289.054,80
+08.06.2025;POS TAHSİLATI Örnek Kırtasiye Ltd. Şti. R279;559,17;-5.288.495,63
+09.06.2025;KİRA ÖDEMESİ Deneme Gıda Ltd. Şti. R280;-28.184,82;-5.316.680,45
+09.06.2025;KDV ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R281;-42.831,55;-5.359.512,00
+10.06.2025;EFT-GİDEN Kurgusal İnşaat Taah. A.Ş. R282;-80.774,02;-5.440.286,02
+11.06.2025;FAST-GELEN Işıl Örnek Danışmanlık (kurgu) R283;621,11;-5.439.664,91
+11.06.2025;EFT-GİDEN Işıl Örnek Danışmanlık (kurgu) R284;-518.708,93;-5.958.373,84
+11.06.2025;POS TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R285;87.297,51;-5.871.076,33
+12.06.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R286;-206.583,19;-6.077.659,52
+12.06.2025;ÇEK TAHSİLATI Çiğdem Kurgu Tekstil San. R287;469.838,28;-5.607.821,24
+13.06.2025;KİRA ÖDEMESİ Çiğdem Kurgu Tekstil San. R288;-8,76;-5.607.830,00
+13.06.2025;MAAŞ ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R289;-81.983,72;-5.689.813,72
+13.06.2025;ÇEK TAHSİLATI Öğrenci Test Yayınları Ltd. R290;657,75;-5.689.155,97
+14.06.2025;MAAŞ ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R291;-45.850,35;-5.735.006,32
+14.06.2025;EFT-GİDEN Çiğdem Kurgu Tekstil San. R292;-686.819,19;-6.421.825,51
+14.06.2025;HAVALE-GELEN Öğrenci Test Yayınları Ltd. R293;51.637,05;-6.370.188,46
+15.06.2025;İADE-GELEN Uydurma Çelik Ürünleri A.Ş. R294;266.554,15;-6.103.634,31
+16.06.2025;KOMİSYON Örnek Kırtasiye Ltd. Şti. R295;-609.206,49;-6.712.840,80
+16.06.2025;VİRMAN-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R296;-678,91;-6.713.519,71
+16.06.2025;VİRMAN-GİDEN Uydurma Çelik Ürünleri A.Ş. R297;-898,88;-6.714.418,59
+17.06.2025;KDV ÖDEMESİ Çiğdem Kurgu Tekstil San. R298;-788.643,72;-7.503.062,31
+18.06.2025;KOMİSYON Kurgusal İnşaat Taah. A.Ş. R299;-12.051,95;-7.515.114,26
+19.06.2025;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R300;-92,88;-7.515.207,14
+19.06.2025;KİRA ÖDEMESİ Deneme Gıda Ltd. Şti. R301;-30.359,37;-7.545.566,51
+20.06.2025;EFT-GİDEN Hayali Yazılım Hizmetleri A.Ş. R302;-509.309,14;-8.054.875,65
+20.06.2025;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R303;-55.720,98;-8.110.596,63
+21.06.2025;İADE-GELEN Çiğdem Kurgu Tekstil San. R304;2.328,85;-8.108.267,78
+22.06.2025;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R305;-27.441,73;-8.135.709,51
+23.06.2025;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R306;-769,51;-8.136.479,02
+24.06.2025;İADE-GELEN Hayali Yazılım Hizmetleri A.Ş. R307;54.679,88;-8.081.799,14
+25.06.2025;MAAŞ ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R308;-31.792,33;-8.113.591,47
+25.06.2025;MAAŞ ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R309;-80.443,77;-8.194.035,24
+26.06.2025;VİRMAN-GİDEN Hayali Yazılım Hizmetleri A.Ş. R310;-24.009,43;-8.218.044,67
+26.06.2025;İADE-GELEN Örnek Kırtasiye Ltd. Şti. R311;504.082,56;-7.713.962,11
+26.06.2025;KOMİSYON Işıl Örnek Danışmanlık (kurgu) R312;-86.712,15;-7.800.674,26
+27.06.2025;EFT-GİDEN Örnek Kırtasiye Ltd. Şti. R313;-75.214,73;-7.875.888,99
+28.06.2025;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R314;-427.253,91;-8.303.142,90
+29.06.2025;KOMİSYON Öğrenci Test Yayınları Ltd. R315;-82.104,81;-8.385.247,71
+29.06.2025;ÇEK TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R316;54.261,63;-8.330.986,08
+30.06.2025;ÇEK TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R317;64.318,48;-8.266.667,60
+01.07.2025;MAAŞ ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R318;-97.427,37;-8.364.094,97
+02.07.2025;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R319;-884.114,98;-9.248.209,95
+02.07.2025;FAST-GELEN Öğrenci Test Yayınları Ltd. R320;385.904,46;-8.862.305,49
+03.07.2025;KİRA ÖDEMESİ Deneme Gıda Ltd. Şti. R321;-908,66;-8.863.214,15
+03.07.2025;POS TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R322;2.503,20;-8.860.710,95
+03.07.2025;EFT-GİDEN Işıl Örnek Danışmanlık (kurgu) R323;-392,59;-8.861.103,54
+04.07.2025;MAAŞ ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R324;-103,80;-8.861.207,34
+04.07.2025;KOMİSYON Çiğdem Kurgu Tekstil San. R325;-994,32;-8.862.201,66
+05.07.2025;FAST-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R326;17.031,33;-8.845.170,33
+06.07.2025;FATURA ÖDEMESİ Öğrenci Test Yayınları Ltd. R327;-305,63;-8.845.475,96
+07.07.2025;ÇEK TAHSİLATI Öğrenci Test Yayınları Ltd. R328;477,50;-8.844.998,46
+07.07.2025;FAST-GELEN Örnek Kırtasiye Ltd. Şti. R329;513.601,78;-8.331.396,68
+08.07.2025;HAVALE-GELEN Hayali Yazılım Hizmetleri A.Ş. R330;91.991,88;-8.239.404,80
+09.07.2025;KOMİSYON Işıl Örnek Danışmanlık (kurgu) R331;-846,45;-8.240.251,25
+10.07.2025;MAAŞ ÖDEMESİ Deneme Gıda Ltd. Şti. R332;-885.639,53;-9.125.890,78
+10.07.2025;ÇEK TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R333;920,84;-9.124.969,94
+10.07.2025;FATURA ÖDEMESİ Çiğdem Kurgu Tekstil San. R334;-47.474,23;-9.172.444,17
+11.07.2025;KİRA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R335;-848,83;-9.173.293,00
+12.07.2025;EFT-GİDEN Hayali Yazılım Hizmetleri A.Ş. R336;-86.110,30;-9.259.403,30
+12.07.2025;POS TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R337;560.114,16;-8.699.289,14
+13.07.2025;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R338;-4.930,88;-8.704.220,02
+13.07.2025;MAAŞ ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R339;-27.946,29;-8.732.166,31
+14.07.2025;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R340;-44.213,50;-8.776.379,81
+14.07.2025;FAST-GELEN Işıl Örnek Danışmanlık (kurgu) R341;36.741,97;-8.739.637,84
+15.07.2025;FATURA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R342;-46,46;-8.739.684,30
+16.07.2025;FATURA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R343;-12.817,00;-8.752.501,30
+17.07.2025;EFT-GİDEN Çiğdem Kurgu Tekstil San. R344;-329,40;-8.752.830,70
+18.07.2025;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R345;54.152,82;-8.698.677,88
+19.07.2025;FATURA ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R346;-49.435,37;-8.748.113,25
+20.07.2025;İADE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R347;55.126,61;-8.692.986,64
+21.07.2025;HAVALE-GELEN Deneme Gıda Ltd. Şti. R348;22.596,01;-8.670.390,63
+22.07.2025;KDV ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R349;-912,91;-8.671.303,54
+22.07.2025;KOMİSYON Deneme Gıda Ltd. Şti. R350;-60.724,16;-8.732.027,70
+23.07.2025;KOMİSYON Öğrenci Test Yayınları Ltd. R351;-270,69;-8.732.298,39
+24.07.2025;KDV ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R352;-32.219,02;-8.764.517,41
+24.07.2025;KOMİSYON Ğ Deneme Ağaç İşleri Ltd. Şti. R353;-44.394,29;-8.808.911,70
+25.07.2025;EFT-GİDEN Sahte Lojistik San. Tic. A.Ş. R354;-640,38;-8.809.552,08
+25.07.2025;EFT-GİDEN Uydurma Çelik Ürünleri A.Ş. R355;-198.723,39;-9.008.275,47
+25.07.2025;ÇEK TAHSİLATI Deneme Gıda Ltd. Şti. R356;434.820,50;-8.573.454,97
+25.07.2025;KOMİSYON Çiğdem Kurgu Tekstil San. R357;-59.645,60;-8.633.100,57
+25.07.2025;İADE-GELEN Çiğdem Kurgu Tekstil San. R358;35.831,20;-8.597.269,37
+25.07.2025;MAAŞ ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R359;-89.535,56;-8.686.804,93
+26.07.2025;ÇEK TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R360;878,28;-8.685.926,65
+26.07.2025;POS TAHSİLATI Öğrenci Test Yayınları Ltd. R361;7.899,37;-8.678.027,28
+27.07.2025;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R362;-71.555,07;-8.749.582,35
+28.07.2025;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R363;-493.345,76;-9.242.928,11
+28.07.2025;VİRMAN-GİDEN Uydurma Çelik Ürünleri A.Ş. R364;-40.676,86;-9.283.604,97
+29.07.2025;ÇEK TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R365;699,15;-9.282.905,82
+30.07.2025;POS TAHSİLATI Deneme Gıda Ltd. Şti. R366;6.492,98;-9.276.412,84
+31.07.2025;KİRA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R367;-509.438,69;-9.785.851,53
+31.07.2025;POS TAHSİLATI Deneme Gıda Ltd. Şti. R368;333.304,18;-9.452.547,35
+31.07.2025;VİRMAN-GİDEN Sahte Lojistik San. Tic. A.Ş. R369;-661.066,16;-10.113.613,51
+01.08.2025;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R370;-93.566,39;-10.207.179,90
+02.08.2025;KOMİSYON Öğrenci Test Yayınları Ltd. R371;-71.319,38;-10.278.499,28
+02.08.2025;HAVALE-GELEN Uydurma Çelik Ürünleri A.Ş. R372;89.716,07;-10.188.783,21
+03.08.2025;HAVALE-GELEN Deneme Gıda Ltd. Şti. R373;95,47;-10.188.687,74
+03.08.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R374;-235,25;-10.188.922,99
+03.08.2025;ÇEK TAHSİLATI Örnek Kırtasiye Ltd. Şti. R375;555,84;-10.188.367,15
+03.08.2025;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R376;372.765,44;-9.815.601,71
+03.08.2025;POS TAHSİLATI Deneme Gıda Ltd. Şti. R377;262,88;-9.815.338,83
+03.08.2025;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R378;372.113,21;-9.443.225,62
+04.08.2025;ÇEK TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R379;436,18;-9.442.789,44
+04.08.2025;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R380;-29.478,72;-9.472.268,16
+04.08.2025;KDV ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R381;-78.478,57;-9.550.746,73
+04.08.2025;EFT-GİDEN Deneme Gıda Ltd. Şti. R382;-61.219,10;-9.611.965,83
+04.08.2025;MAAŞ ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R383;-65.627,85;-9.677.593,68
+04.08.2025;HAVALE-GELEN Örnek Kırtasiye Ltd. Şti. R384;71.384,53;-9.606.209,15
+05.08.2025;KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R385;-290,39;-9.606.499,54
+06.08.2025;ÇEK TAHSİLATI Çiğdem Kurgu Tekstil San. R386;550.693,84;-9.055.805,70
+07.08.2025;KOMİSYON Deneme Gıda Ltd. Şti. R387;-82.541,83;-9.138.347,53
+08.08.2025;HAVALE-GELEN Deneme Gıda Ltd. Şti. R388;649,00;-9.137.698,53
+09.08.2025;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R389;-74.412,10;-9.212.110,63
+09.08.2025;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R390;-913,03;-9.213.023,66
+10.08.2025;POS TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R391;839,75;-9.212.183,91
+11.08.2025;İADE-GELEN Öğrenci Test Yayınları Ltd. R392;850.102,39;-8.362.081,52
+12.08.2025;ÇEK TAHSİLATI Deneme Gıda Ltd. Şti. R393;38.988,40;-8.323.093,12
+13.08.2025;FAST-GELEN Deneme Gıda Ltd. Şti. R394;87.240,12;-8.235.853,00
+13.08.2025;POS TAHSİLATI Çiğdem Kurgu Tekstil San. R395;661,17;-8.235.191,83
+14.08.2025;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R396;-88.642,01;-8.323.833,84
+14.08.2025;FAST-GELEN Işıl Örnek Danışmanlık (kurgu) R397;737.715,61;-7.586.118,23
+15.08.2025;POS TAHSİLATI Örnek Kırtasiye Ltd. Şti. R398;919,57;-7.585.198,66
+15.08.2025;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R399;-54.318,76;-7.639.517,42
+16.08.2025;FAST-GELEN Çiğdem Kurgu Tekstil San. R400;19.848,93;-7.619.668,49
+17.08.2025;KİRA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R401;-231.970,18;-7.851.638,67
+18.08.2025;KOMİSYON Örnek Kırtasiye Ltd. Şti. R402;-741,60;-7.852.380,27
+19.08.2025;KOMİSYON Deneme Gıda Ltd. Şti. R403;-577,32;-7.852.957,59
+19.08.2025;MAAŞ ÖDEMESİ Deneme Gıda Ltd. Şti. R404;-18.136,15;-7.871.093,74
+20.08.2025;KDV ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R405;-488,81;-7.871.582,55
+20.08.2025;VİRMAN-GİDEN Uydurma Çelik Ürünleri A.Ş. R406;-35,38;-7.871.617,93
+20.08.2025;FAST-GELEN Deneme Gıda Ltd. Şti. R407;644.661,86;-7.226.956,07
+20.08.2025;KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R408;-325,86;-7.227.281,93
+20.08.2025;POS TAHSİLATI Örnek Kırtasiye Ltd. Şti. R409;695,31;-7.226.586,62
+21.08.2025;VİRMAN-GİDEN Sahte Lojistik San. Tic. A.Ş. R410;-36.259,59;-7.262.846,21
+22.08.2025;KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R411;-18.469,39;-7.281.315,60
+23.08.2025;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R412;-8.534,47;-7.289.850,07
+24.08.2025;EFT-GİDEN Uydurma Çelik Ürünleri A.Ş. R413;-85.188,28;-7.375.038,35
+25.08.2025;FATURA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R414;-25.366,96;-7.400.405,31
+26.08.2025;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R415;-552,24;-7.400.957,55
+26.08.2025;MAAŞ ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R416;-13.013,92;-7.413.971,47
+27.08.2025;KDV ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R417;-74.959,31;-7.488.930,78
+27.08.2025;FAST-GELEN Öğrenci Test Yayınları Ltd. R418;60.393,04;-7.428.537,74
+28.08.2025;POS TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R419;891.557,19;-6.536.980,55
+28.08.2025;FATURA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R420;-39.186,25;-6.576.166,80
+28.08.2025;MAAŞ ÖDEMESİ Deneme Gıda Ltd. Şti. R421;-62.194,00;-6.638.360,80
+28.08.2025;VİRMAN-GİDEN Deneme Gıda Ltd. Şti. R422;-34.595,50;-6.672.956,30
+29.08.2025;MAAŞ ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R423;-6.219,54;-6.679.175,84
+30.08.2025;KİRA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R424;-43.701,45;-6.722.877,29
+30.08.2025;KDV ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R425;-129.494,76;-6.852.372,05
+31.08.2025;KDV ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R426;-724,91;-6.853.096,96
+31.08.2025;POS TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R427;619.183,58;-6.233.913,38
+01.09.2025;VİRMAN-GİDEN Sahte Lojistik San. Tic. A.Ş. R428;-224,03;-6.234.137,41
+02.09.2025;HAVALE-GELEN Örnek Kırtasiye Ltd. Şti. R429;14.210,11;-6.219.927,30
+03.09.2025;İADE-GELEN Hayali Yazılım Hizmetleri A.Ş. R430;59.152,88;-6.160.774,42
+03.09.2025;VİRMAN-GİDEN Çiğdem Kurgu Tekstil San. R431;-427,89;-6.161.202,31
+04.09.2025;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R432;-36.657,25;-6.197.859,56
+05.09.2025;KİRA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R433;-741.774,27;-6.939.633,83
+06.09.2025;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R434;-15.856,32;-6.955.490,15
+07.09.2025;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R435;76.532,92;-6.878.957,23
+08.09.2025;ÇEK TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R436;38.729,21;-6.840.228,02
+09.09.2025;POS TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R437;871,01;-6.839.357,01
+10.09.2025;ÇEK TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R438;682.723,00;-6.156.634,01
+11.09.2025;KDV ÖDEMESİ Öğrenci Test Yayınları Ltd. R439;-643,34;-6.157.277,35
+12.09.2025;KDV ÖDEMESİ Deneme Gıda Ltd. Şti. R440;-15.499,07;-6.172.776,42
+13.09.2025;MAAŞ ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R441;-66.505,28;-6.239.281,70
+14.09.2025;MAAŞ ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R442;-488,09;-6.239.769,79
+14.09.2025;POS TAHSİLATI Çiğdem Kurgu Tekstil San. R443;33,21;-6.239.736,58
+15.09.2025;VİRMAN-GİDEN Hayali Yazılım Hizmetleri A.Ş. R444;-12.595,64;-6.252.332,22
+16.09.2025;HAVALE-GELEN Işıl Örnek Danışmanlık (kurgu) R445;85.260,18;-6.167.072,04
+17.09.2025;POS TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R446;159,58;-6.166.912,46
+17.09.2025;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R447;-586,07;-6.167.498,53
+17.09.2025;KİRA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R448;-1.839,97;-6.169.338,50
+18.09.2025;KOMİSYON Ğ Deneme Ağaç İşleri Ltd. Şti. R449;-94.823,14;-6.264.161,64
+19.09.2025;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R450;-16.018,22;-6.280.179,86
+20.09.2025;İADE-GELEN Sahte Lojistik San. Tic. A.Ş. R451;91.993,68;-6.188.186,18
+20.09.2025;HAVALE-GELEN Hayali Yazılım Hizmetleri A.Ş. R452;64.444,54;-6.123.741,64
+21.09.2025;ÇEK TAHSİLATI Örnek Kırtasiye Ltd. Şti. R453;796.497,62;-5.327.244,02
+22.09.2025;İADE-GELEN Uydurma Çelik Ürünleri A.Ş. R454;18.030,24;-5.309.213,78
+22.09.2025;KDV ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R455;-544,87;-5.309.758,65
+23.09.2025;KDV ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R456;-31.992,90;-5.341.751,55
+23.09.2025;POS TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R457;353,74;-5.341.397,81
+24.09.2025;KDV ÖDEMESİ Öğrenci Test Yayınları Ltd. R458;-81.275,23;-5.422.673,04
+24.09.2025;KOMİSYON Örnek Kırtasiye Ltd. Şti. R459;-36.018,73;-5.458.691,77
+25.09.2025;KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R460;-665.674,99;-6.124.366,76
+25.09.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R461;-50.030,70;-6.174.397,46
+25.09.2025;KOMİSYON Işıl Örnek Danışmanlık (kurgu) R462;-257,12;-6.174.654,58
+25.09.2025;EFT-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R463;-493,20;-6.175.147,78
+25.09.2025;KDV ÖDEMESİ Deneme Gıda Ltd. Şti. R464;-77.028,33;-6.252.176,11
+26.09.2025;İADE-GELEN Öğrenci Test Yayınları Ltd. R465;90.975,80;-6.161.200,31
+27.09.2025;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R466;14.403,85;-6.146.796,46
+27.09.2025;FATURA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R467;-14.444,56;-6.161.241,02
+28.09.2025;KİRA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R468;-605.458,08;-6.766.699,10
+28.09.2025;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R469;492.054,83;-6.274.644,27
+28.09.2025;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R470;759,27;-6.273.885,00
+29.09.2025;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R471;-46.851,02;-6.320.736,02
+30.09.2025;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R472;751,78;-6.319.984,24
+01.10.2025;VİRMAN-GİDEN Örnek Kırtasiye Ltd. Şti. R473;-532.628,58;-6.852.612,82
+01.10.2025;FAST-GELEN Sahte Lojistik San. Tic. A.Ş. R474;839.068,86;-6.013.543,96
+02.10.2025;KDV ÖDEMESİ Deneme Gıda Ltd. Şti. R475;-169.883,89;-6.183.427,85
+03.10.2025;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R476;63.324,56;-6.120.103,29
+04.10.2025;FAST-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R477;24.987,36;-6.095.115,93
+05.10.2025;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R478;-212.010,09;-6.307.126,02
+06.10.2025;EFT-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R479;-979,32;-6.308.105,34
+07.10.2025;HAVALE-GELEN Deneme Gıda Ltd. Şti. R480;85.218,88;-6.222.886,46
+08.10.2025;KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R481;-55.529,63;-6.278.416,09
+09.10.2025;İADE-GELEN Hayali Yazılım Hizmetleri A.Ş. R482;12.774,21;-6.265.641,88
+09.10.2025;KOMİSYON Uydurma Çelik Ürünleri A.Ş. R483;-15,77;-6.265.657,65
+10.10.2025;POS TAHSİLATI Örnek Kırtasiye Ltd. Şti. R484;497.765,20;-5.767.892,45
+11.10.2025;FAST-GELEN Uydurma Çelik Ürünleri A.Ş. R485;65.690,12;-5.702.202,33
+12.10.2025;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R486;-988,89;-5.703.191,22
+12.10.2025;POS TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R487;98,78;-5.703.092,44
+13.10.2025;KİRA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R488;-82.411,69;-5.785.504,13
+14.10.2025;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R489;-75.286,74;-5.860.790,87
+14.10.2025;FAST-GELEN Uydurma Çelik Ürünleri A.Ş. R490;247.653,27;-5.613.137,60
+14.10.2025;KOMİSYON Öğrenci Test Yayınları Ltd. R491;-46.422,72;-5.659.560,32
+15.10.2025;FATURA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R492;-417.776,98;-6.077.337,30
+16.10.2025;FAST-GELEN Çiğdem Kurgu Tekstil San. R493;644.216,28;-5.433.121,02
+16.10.2025;KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R494;-98.856,53;-5.531.977,55
+17.10.2025;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R495;882.309,59;-4.649.667,96
+18.10.2025;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R496;-432.011,36;-5.081.679,32
+19.10.2025;ÇEK TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R497;88.235,52;-4.993.443,80
+19.10.2025;İADE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R498;51.465,97;-4.941.977,83
+20.10.2025;EFT-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R499;-56.005,26;-4.997.983,09
+21.10.2025;EFT-GİDEN Sahte Lojistik San. Tic. A.Ş. R500;-286.367,99;-5.284.351,08
+22.10.2025;POS TAHSİLATI Örnek Kırtasiye Ltd. Şti. R501;75.690,63;-5.208.660,45
+22.10.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R502;-80.904,68;-5.289.565,13
+22.10.2025;FATURA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R503;-576,23;-5.290.141,36
+23.10.2025;FAST-GELEN Deneme Gıda Ltd. Şti. R504;857,85;-5.289.283,51
+24.10.2025;KDV ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R505;-43.737,26;-5.333.020,77
+24.10.2025;HAVALE-GELEN Örnek Kırtasiye Ltd. Şti. R506;655,04;-5.332.365,73
+24.10.2025;VİRMAN-GİDEN Uydurma Çelik Ürünleri A.Ş. R507;-50.332,13;-5.382.697,86
+25.10.2025;VİRMAN-GİDEN Örnek Kırtasiye Ltd. Şti. R508;-10.643,10;-5.393.340,96
+25.10.2025;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R509;5.849,14;-5.387.491,82
+25.10.2025;EFT-GİDEN Öğrenci Test Yayınları Ltd. R510;-73.362,78;-5.460.854,60
+25.10.2025;ÇEK TAHSİLATI Öğrenci Test Yayınları Ltd. R511;907,01;-5.459.947,59
+25.10.2025;ÇEK TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R512;12.512,37;-5.447.435,22
+25.10.2025;FAST-GELEN Çiğdem Kurgu Tekstil San. R513;55.061,40;-5.392.373,82
+26.10.2025;KOMİSYON Çiğdem Kurgu Tekstil San. R514;-873.275,83;-6.265.649,65
+26.10.2025;MAAŞ ÖDEMESİ Öğrenci Test Yayınları Ltd. R515;-73.605,56;-6.339.255,21
+27.10.2025;FAST-GELEN Örnek Kırtasiye Ltd. Şti. R516;435,58;-6.338.819,63
+28.10.2025;POS TAHSİLATI Deneme Gıda Ltd. Şti. R517;937,58;-6.337.882,05
+28.10.2025;HAVALE-GELEN Kurgusal İnşaat Taah. A.Ş. R518;748,27;-6.337.133,78
+28.10.2025;KİRA ÖDEMESİ Çiğdem Kurgu Tekstil San. R519;-87.370,14;-6.424.503,92
+28.10.2025;HAVALE-GELEN Çiğdem Kurgu Tekstil San. R520;48.810,60;-6.375.693,32
+28.10.2025;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R521;396,94;-6.375.296,38
+28.10.2025;HAVALE-GELEN Örnek Kırtasiye Ltd. Şti. R522;173.423,31;-6.201.873,07
+28.10.2025;İADE-GELEN Işıl Örnek Danışmanlık (kurgu) R523;96.263,51;-6.105.609,56
+29.10.2025;EFT-GİDEN Uydurma Çelik Ürünleri A.Ş. R524;-54.040,51;-6.159.650,07
+30.10.2025;KDV ÖDEMESİ Deneme Gıda Ltd. Şti. R525;-61.534,99;-6.221.185,06
+30.10.2025;HAVALE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R526;14.964,10;-6.206.220,96
+30.10.2025;EFT-GİDEN Örnek Kırtasiye Ltd. Şti. R527;-62.737,31;-6.268.958,27
+30.10.2025;VİRMAN-GİDEN Sahte Lojistik San. Tic. A.Ş. R528;-46.736,77;-6.315.695,04
+30.10.2025;KOMİSYON Öğrenci Test Yayınları Ltd. R529;-428,71;-6.316.123,75
+31.10.2025;MAAŞ ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R530;-92.997,46;-6.409.121,21
+31.10.2025;HAVALE-GELEN Sahte Lojistik San. Tic. A.Ş. R531;69.713,92;-6.339.407,29
+31.10.2025;POS TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R532;53.800,35;-6.285.606,94
+01.11.2025;EFT-GİDEN Deneme Gıda Ltd. Şti. R533;-191,09;-6.285.798,03
+02.11.2025;ÇEK TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R534;548,07;-6.285.249,96
+02.11.2025;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R535;-3.199,71;-6.288.449,67
+03.11.2025;FATURA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R536;-891,84;-6.289.341,51
+04.11.2025;KİRA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R537;-249,27;-6.289.590,78
+05.11.2025;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R538;-62.429,10;-6.352.019,88
+06.11.2025;KİRA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R539;-67.390,84;-6.419.410,72
+06.11.2025;MAAŞ ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R540;-83.065,17;-6.502.475,89
+07.11.2025;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R541;-36.437,40;-6.538.913,29
+07.11.2025;FATURA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R542;-617.692,67;-7.156.605,96
+08.11.2025;KOMİSYON Deneme Gıda Ltd. Şti. R543;-28.750,30;-7.185.356,26
+08.11.2025;İADE-GELEN Işıl Örnek Danışmanlık (kurgu) R544;177.274,11;-7.008.082,15
+09.11.2025;ÇEK TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R545;616.056,85;-6.392.025,30
+09.11.2025;KDV ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R546;-543.015,41;-6.935.040,71
+10.11.2025;POS TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R547;597,01;-6.934.443,70
+10.11.2025;FAST-GELEN Çiğdem Kurgu Tekstil San. R548;761,10;-6.933.682,60
+11.11.2025;HAVALE-GELEN Çiğdem Kurgu Tekstil San. R549;36.998,38;-6.896.684,22
+11.11.2025;HAVALE-GELEN Sahte Lojistik San. Tic. A.Ş. R550;54.196,13;-6.842.488,09
+11.11.2025;POS TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R551;531,57;-6.841.956,52
+12.11.2025;KİRA ÖDEMESİ Deneme Gıda Ltd. Şti. R552;-30.354,76;-6.872.311,28
+12.11.2025;ÇEK TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R553;659.995,46;-6.212.315,82
+12.11.2025;MAAŞ ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R554;-588,75;-6.212.904,57
+12.11.2025;İADE-GELEN Hayali Yazılım Hizmetleri A.Ş. R555;107.588,78;-6.105.315,79
+12.11.2025;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R556;-790.799,96;-6.896.115,75
+12.11.2025;KDV ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R557;-8.359,34;-6.904.475,09
+12.11.2025;ÇEK TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R558;450.395,71;-6.454.079,38
+13.11.2025;ÇEK TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R559;25.360,28;-6.428.719,10
+14.11.2025;FATURA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R560;-60.127,94;-6.488.847,04
+14.11.2025;ÇEK TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R561;59.834,45;-6.429.012,59
+14.11.2025;İADE-GELEN Işıl Örnek Danışmanlık (kurgu) R562;39.312,51;-6.389.700,08
+14.11.2025;KOMİSYON Örnek Kırtasiye Ltd. Şti. R563;-730.579,02;-7.120.279,10
+15.11.2025;FAST-GELEN Işıl Örnek Danışmanlık (kurgu) R564;94.618,89;-7.025.660,21
+15.11.2025;KİRA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R565;-190,79;-7.025.851,00
+15.11.2025;KİRA ÖDEMESİ Deneme Gıda Ltd. Şti. R566;-6.985,64;-7.032.836,64
+15.11.2025;FATURA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R567;-306,27;-7.033.142,91
+16.11.2025;MAAŞ ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R568;-438,51;-7.033.581,42
+17.11.2025;VİRMAN-GİDEN Hayali Yazılım Hizmetleri A.Ş. R569;-387,39;-7.033.968,81
+17.11.2025;FAST-GELEN Öğrenci Test Yayınları Ltd. R570;42.130,71;-6.991.838,10
+17.11.2025;EFT-GİDEN Öğrenci Test Yayınları Ltd. R571;-46.615,56;-7.038.453,66
+17.11.2025;KİRA ÖDEMESİ Deneme Gıda Ltd. Şti. R572;-34.175,35;-7.072.629,01
+18.11.2025;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R573;-243.378,88;-7.316.007,89
+19.11.2025;VİRMAN-GİDEN Deneme Gıda Ltd. Şti. R574;-867.631,16;-8.183.639,05
+20.11.2025;KİRA ÖDEMESİ Çiğdem Kurgu Tekstil San. R575;-26.096,85;-8.209.735,90
+20.11.2025;ÇEK TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R576;166,49;-8.209.569,41
+21.11.2025;EFT-GİDEN Sahte Lojistik San. Tic. A.Ş. R577;-331,06;-8.209.900,47
+21.11.2025;EFT-GİDEN Sahte Lojistik San. Tic. A.Ş. R578;-86.526,66;-8.296.427,13
+22.11.2025;FAST-GELEN Uydurma Çelik Ürünleri A.Ş. R579;38.875,77;-8.257.551,36
+22.11.2025;İADE-GELEN Uydurma Çelik Ürünleri A.Ş. R580;743.635,75;-7.513.915,61
+23.11.2025;HAVALE-GELEN Uydurma Çelik Ürünleri A.Ş. R581;81,49;-7.513.834,12
+24.11.2025;POS TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R582;459,32;-7.513.374,80
+25.11.2025;KDV ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R583;-159,57;-7.513.534,37
+26.11.2025;FATURA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R584;-369.522,15;-7.883.056,52
+26.11.2025;FAST-GELEN Uydurma Çelik Ürünleri A.Ş. R585;378,39;-7.882.678,13
+26.11.2025;İADE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R586;14.327,57;-7.868.350,56
+27.11.2025;FAST-GELEN Sahte Lojistik San. Tic. A.Ş. R587;77.550,41;-7.790.800,15
+28.11.2025;ÇEK TAHSİLATI Öğrenci Test Yayınları Ltd. R588;99.650,99;-7.691.149,16
+29.11.2025;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R589;-359.556,37;-8.050.705,53
+29.11.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R590;-40.651,72;-8.091.357,25
+30.11.2025;POS TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R591;295.547,55;-7.795.809,70
+30.11.2025;HAVALE-GELEN Işıl Örnek Danışmanlık (kurgu) R592;29.520,85;-7.766.288,85
+01.12.2025;KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R593;-738,62;-7.767.027,47
+01.12.2025;FAST-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R594;67.751,06;-7.699.276,41
+01.12.2025;KİRA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R595;-431,29;-7.699.707,70
+01.12.2025;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R596;-631,17;-7.700.338,87
+02.12.2025;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R597;57.644,76;-7.642.694,11
+02.12.2025;POS TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R598;56.979,57;-7.585.714,54
+02.12.2025;İADE-GELEN Çiğdem Kurgu Tekstil San. R599;77.925,90;-7.507.788,64
+02.12.2025;HAVALE-GELEN Deneme Gıda Ltd. Şti. R600;893,14;-7.506.895,50
+02.12.2025;ÇEK TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R601;35.081,89;-7.471.813,61
+02.12.2025;İADE-GELEN Deneme Gıda Ltd. Şti. R602;908,24;-7.470.905,37
+02.12.2025;ÇEK TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R603;831,23;-7.470.074,14
+03.12.2025;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R604;-275.153,14;-7.745.227,28
+03.12.2025;HAVALE-GELEN Çiğdem Kurgu Tekstil San. R605;51.236,76;-7.693.990,52
+04.12.2025;FATURA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R606;-823,01;-7.694.813,53
+05.12.2025;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R607;664.976,53;-7.029.837,00
+06.12.2025;KOMİSYON Kurgusal İnşaat Taah. A.Ş. R608;-535.184,77;-7.565.021,77
+07.12.2025;EFT-GİDEN Işıl Örnek Danışmanlık (kurgu) R609;-645.801,03;-8.210.822,80
+07.12.2025;KİRA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R610;-897.681,78;-9.108.504,58
+08.12.2025;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R611;222.610,23;-8.885.894,35
+09.12.2025;İADE-GELEN Öğrenci Test Yayınları Ltd. R612;843,81;-8.885.050,54
+09.12.2025;MAAŞ ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R613;-70.544,22;-8.955.594,76
+09.12.2025;KDV ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R614;-990,99;-8.956.585,75
+09.12.2025;HAVALE-GELEN Uydurma Çelik Ürünleri A.Ş. R615;563,38;-8.956.022,37
+10.12.2025;FATURA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R616;-64.884,02;-9.020.906,39
+11.12.2025;ÇEK TAHSİLATI Deneme Gıda Ltd. Şti. R617;72.748,35;-8.948.158,04
+12.12.2025;KİRA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R618;-528,56;-8.948.686,60
+13.12.2025;İADE-GELEN Işıl Örnek Danışmanlık (kurgu) R619;88.466,15;-8.860.220,45
+13.12.2025;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R620;-79.383,06;-8.939.603,51
+13.12.2025;KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R621;-308.155,38;-9.247.758,89
+14.12.2025;MAAŞ ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R622;-41,93;-9.247.800,82
+14.12.2025;KİRA ÖDEMESİ Çiğdem Kurgu Tekstil San. R623;-69.993,73;-9.317.794,55
+14.12.2025;KDV ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R624;-17.243,43;-9.335.037,98
+15.12.2025;FAST-GELEN Deneme Gıda Ltd. Şti. R625;70.071,60;-9.264.966,38
+15.12.2025;VİRMAN-GİDEN Uydurma Çelik Ürünleri A.Ş. R626;-541,50;-9.265.507,88
+16.12.2025;VİRMAN-GİDEN Sahte Lojistik San. Tic. A.Ş. R627;-952,95;-9.266.460,83
+17.12.2025;İADE-GELEN Öğrenci Test Yayınları Ltd. R628;456,89;-9.266.003,94
+17.12.2025;ÇEK TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R629;21.214,30;-9.244.789,64
+18.12.2025;ÇEK TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R630;69.181,84;-9.175.607,80
+19.12.2025;VİRMAN-GİDEN Uydurma Çelik Ürünleri A.Ş. R631;-813.645,42;-9.989.253,22
+20.12.2025;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R632;9.391,50;-9.979.861,72
+20.12.2025;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R633;-93.236,85;-10.073.098,57
+20.12.2025;FAST-GELEN Uydurma Çelik Ürünleri A.Ş. R634;16.783,99;-10.056.314,58
+21.12.2025;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R635;-77.356,31;-10.133.670,89
+22.12.2025;MAAŞ ÖDEMESİ Öğrenci Test Yayınları Ltd. R636;-270.655,76;-10.404.326,65
+23.12.2025;EFT-GİDEN Işıl Örnek Danışmanlık (kurgu) R637;-50.598,80;-10.454.925,45
+23.12.2025;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R638;-339.190,95;-10.794.116,40
+24.12.2025;EFT-GİDEN Uydurma Çelik Ürünleri A.Ş. R639;-82.615,50;-10.876.731,90
+24.12.2025;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R640;-42.323,88;-10.919.055,78
+24.12.2025;FAST-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R641;16.111,12;-10.902.944,66
+24.12.2025;KOMİSYON Çiğdem Kurgu Tekstil San. R642;-138,95;-10.903.083,61
+24.12.2025;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R643;-556.789,79;-11.459.873,40
+24.12.2025;KOMİSYON Örnek Kırtasiye Ltd. Şti. R644;-633.071,74;-12.092.945,14
+25.12.2025;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R645;723.177,53;-11.369.767,61
+25.12.2025;MAAŞ ÖDEMESİ Öğrenci Test Yayınları Ltd. R646;-923,38;-11.370.690,99
+25.12.2025;KİRA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R647;-49.749,54;-11.420.440,53
+26.12.2025;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R648;-49.756,67;-11.470.197,20
+26.12.2025;VİRMAN-GİDEN Sahte Lojistik San. Tic. A.Ş. R649;-245,72;-11.470.442,92
+27.12.2025;EFT-GİDEN Çiğdem Kurgu Tekstil San. R650;-80.476,05;-11.550.918,97
+27.12.2025;KİRA ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R651;-9.930,43;-11.560.849,40
+27.12.2025;ÇEK TAHSİLATI Örnek Kırtasiye Ltd. Şti. R652;466.772,64;-11.094.076,76
+27.12.2025;FAST-GELEN Çiğdem Kurgu Tekstil San. R653;185,44;-11.093.891,32
+28.12.2025;FAST-GELEN Uydurma Çelik Ürünleri A.Ş. R654;46.020,54;-11.047.870,78
+28.12.2025;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R655;-8.198,98;-11.056.069,76
+28.12.2025;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R656;48,16;-11.056.021,60
+29.12.2025;İADE-GELEN Öğrenci Test Yayınları Ltd. R657;14.897,76;-11.041.123,84
+29.12.2025;FATURA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R658;-65.415,87;-11.106.539,71
+29.12.2025;HAVALE-GELEN Kurgusal İnşaat Taah. A.Ş. R659;17.831,21;-11.088.708,50
+30.12.2025;KDV ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R660;-77.478,08;-11.166.186,58
+31.12.2025;MAAŞ ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R661;-64.781,65;-11.230.968,23
+31.12.2025;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R662;-757,11;-11.231.725,34
+01.01.2026;FATURA ÖDEMESİ Çiğdem Kurgu Tekstil San. R663;-42.701,34;-11.274.426,68
+01.01.2026;MAAŞ ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R664;-24.649,14;-11.299.075,82
+01.01.2026;MAAŞ ÖDEMESİ Çiğdem Kurgu Tekstil San. R665;-879.841,01;-12.178.916,83
+01.01.2026;ÇEK TAHSİLATI Örnek Kırtasiye Ltd. Şti. R666;8.438,34;-12.170.478,49
+02.01.2026;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R667;-16.817,88;-12.187.296,37
+03.01.2026;FAST-GELEN Deneme Gıda Ltd. Şti. R668;522,55;-12.186.773,82
+04.01.2026;VİRMAN-GİDEN Deneme Gıda Ltd. Şti. R669;-37,37;-12.186.811,19
+05.01.2026;POS TAHSİLATI Çiğdem Kurgu Tekstil San. R670;10.759,48;-12.176.051,71
+06.01.2026;VİRMAN-GİDEN Örnek Kırtasiye Ltd. Şti. R671;-569.135,80;-12.745.187,51
+07.01.2026;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R672;-69.132,96;-12.814.320,47
+07.01.2026;POS TAHSİLATI Örnek Kırtasiye Ltd. Şti. R673;823,14;-12.813.497,33
+08.01.2026;KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R674;-50.748,45;-12.864.245,78
+09.01.2026;KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R675;-579.419,51;-13.443.665,29
+09.01.2026;POS TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R676;64.893,83;-13.378.771,46
+10.01.2026;KOMİSYON Ğ Deneme Ağaç İşleri Ltd. Şti. R677;-18.038,36;-13.396.809,82
+10.01.2026;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R678;-27.782,45;-13.424.592,27
+10.01.2026;İADE-GELEN Çiğdem Kurgu Tekstil San. R679;533,85;-13.424.058,42
+10.01.2026;POS TAHSİLATI Örnek Kırtasiye Ltd. Şti. R680;942,74;-13.423.115,68
+10.01.2026;EFT-GİDEN Uydurma Çelik Ürünleri A.Ş. R681;-738.211,04;-14.161.326,72
+11.01.2026;MAAŞ ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R682;-23.224,96;-14.184.551,68
+12.01.2026;İADE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R683;95.726,79;-14.088.824,89
+13.01.2026;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R684;89.902,10;-13.998.922,79
+13.01.2026;İADE-GELEN Öğrenci Test Yayınları Ltd. R685;55.646,26;-13.943.276,53
+13.01.2026;İADE-GELEN Uydurma Çelik Ürünleri A.Ş. R686;317.276,23;-13.626.000,30
+14.01.2026;VİRMAN-GİDEN Hayali Yazılım Hizmetleri A.Ş. R687;-393,54;-13.626.393,84
+14.01.2026;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R688;-633.025,95;-14.259.419,79
+14.01.2026;KİRA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R689;-203,43;-14.259.623,22
+15.01.2026;FATURA ÖDEMESİ Öğrenci Test Yayınları Ltd. R690;-557,21;-14.260.180,43
+15.01.2026;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R691;-254.533,22;-14.514.713,65
+16.01.2026;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R692;-98.338,75;-14.613.052,40
+16.01.2026;POS TAHSİLATI Deneme Gıda Ltd. Şti. R693;96.550,82;-14.516.501,58
+17.01.2026;POS TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R694;80.575,59;-14.435.925,99
+18.01.2026;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R695;-87.406,17;-14.523.332,16
+19.01.2026;FATURA ÖDEMESİ Çiğdem Kurgu Tekstil San. R696;-747.878,14;-15.271.210,30
+19.01.2026;EFT-GİDEN Sahte Lojistik San. Tic. A.Ş. R697;-5.179,59;-15.276.389,89
+20.01.2026;HAVALE-GELEN Uydurma Çelik Ürünleri A.Ş. R698;93.182,76;-15.183.207,13
+21.01.2026;KİRA ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R699;-13.357,27;-15.196.564,40
+21.01.2026;MAAŞ ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R700;-402,83;-15.196.967,23
+21.01.2026;MAAŞ ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R701;-654,18;-15.197.621,41
+22.01.2026;FATURA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R702;-37.559,45;-15.235.180,86
+23.01.2026;KDV ÖDEMESİ Öğrenci Test Yayınları Ltd. R703;-18,20;-15.235.199,06
+23.01.2026;FAST-GELEN Uydurma Çelik Ürünleri A.Ş. R704;37.563,68;-15.197.635,38
+23.01.2026;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R705;97.991,78;-15.099.643,60
+23.01.2026;KDV ÖDEMESİ Öğrenci Test Yayınları Ltd. R706;-30.769,03;-15.130.412,63
+24.01.2026;POS TAHSİLATI Çiğdem Kurgu Tekstil San. R707;899,49;-15.129.513,14
+24.01.2026;FAST-GELEN Örnek Kırtasiye Ltd. Şti. R708;286,88;-15.129.226,26
+25.01.2026;ÇEK TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R709;614.304,67;-14.514.921,59
+26.01.2026;KDV ÖDEMESİ Çiğdem Kurgu Tekstil San. R710;-22.879,23;-14.537.800,82
+26.01.2026;KDV ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R711;-24.587,27;-14.562.388,09
+26.01.2026;EFT-GİDEN Hayali Yazılım Hizmetleri A.Ş. R712;-23.629,65;-14.586.017,74
+27.01.2026;EFT-GİDEN Öğrenci Test Yayınları Ltd. R713;-2.946,21;-14.588.963,95
+28.01.2026;İADE-GELEN Işıl Örnek Danışmanlık (kurgu) R714;486.593,13;-14.102.370,82
+29.01.2026;POS TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R715;91.024,96;-14.011.345,86
+30.01.2026;POS TAHSİLATI Deneme Gıda Ltd. Şti. R716;32.561,94;-13.978.783,92
+31.01.2026;POS TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R717;87.490,31;-13.891.293,61
+31.01.2026;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R718;-522.031,37;-14.413.324,98
+01.02.2026;KDV ÖDEMESİ Deneme Gıda Ltd. Şti. R719;-116.629,75;-14.529.954,73
+01.02.2026;EFT-GİDEN Hayali Yazılım Hizmetleri A.Ş. R720;-67.235,13;-14.597.189,86
+01.02.2026;EFT-GİDEN Hayali Yazılım Hizmetleri A.Ş. R721;-25.047,79;-14.622.237,65
+01.02.2026;KDV ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R722;-56.285,36;-14.678.523,01
+02.02.2026;VİRMAN-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R723;-140.475,14;-14.818.998,15
+02.02.2026;ÇEK TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R724;67.907,68;-14.751.090,47
+02.02.2026;İADE-GELEN Hayali Yazılım Hizmetleri A.Ş. R725;90.673,95;-14.660.416,52
+02.02.2026;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R726;-41.638,82;-14.702.055,34
+03.02.2026;FATURA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R727;-688,48;-14.702.743,82
+03.02.2026;HAVALE-GELEN Işıl Örnek Danışmanlık (kurgu) R728;682,28;-14.702.061,54
+03.02.2026;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R729;-7.682,70;-14.709.744,24
+04.02.2026;HAVALE-GELEN Sahte Lojistik San. Tic. A.Ş. R730;470.602,49;-14.239.141,75
+04.02.2026;ÇEK TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R731;55.711,32;-14.183.430,43
+05.02.2026;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R732;-49.561,25;-14.232.991,68
+05.02.2026;HAVALE-GELEN Hayali Yazılım Hizmetleri A.Ş. R733;91.881,07;-14.141.110,61
+06.02.2026;FAST-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R734;12.001,70;-14.129.108,91
+07.02.2026;FATURA ÖDEMESİ Deneme Gıda Ltd. Şti. R735;-14.359,88;-14.143.468,79
+07.02.2026;KDV ÖDEMESİ Çiğdem Kurgu Tekstil San. R736;-10.563,92;-14.154.032,71
+08.02.2026;İADE-GELEN Çiğdem Kurgu Tekstil San. R737;66,11;-14.153.966,60
+09.02.2026;EFT-GİDEN Hayali Yazılım Hizmetleri A.Ş. R738;-280.588,38;-14.434.554,98
+10.02.2026;İADE-GELEN Uydurma Çelik Ürünleri A.Ş. R739;70.023,90;-14.364.531,08
+10.02.2026;MAAŞ ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R740;-570,01;-14.365.101,09
+11.02.2026;FAST-GELEN Deneme Gıda Ltd. Şti. R741;309.985,42;-14.055.115,67
+11.02.2026;KDV ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R742;-561,10;-14.055.676,77
+12.02.2026;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R743;-245,32;-14.055.922,09
+13.02.2026;KOMİSYON Öğrenci Test Yayınları Ltd. R744;-232.643,44;-14.288.565,53
+14.02.2026;KİRA ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R745;-274,00;-14.288.839,53
+14.02.2026;İADE-GELEN Deneme Gıda Ltd. Şti. R746;897.847,36;-13.390.992,17
+14.02.2026;VİRMAN-GİDEN Uydurma Çelik Ürünleri A.Ş. R747;-620,72;-13.391.612,89
+14.02.2026;KDV ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R748;-771,48;-13.392.384,37
+14.02.2026;KOMİSYON Örnek Kırtasiye Ltd. Şti. R749;-723,52;-13.393.107,89
+14.02.2026;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R750;-501,51;-13.393.609,40
+15.02.2026;KOMİSYON Deneme Gıda Ltd. Şti. R751;-287,50;-13.393.896,90
+16.02.2026;KİRA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R752;-214,85;-13.394.111,75
+16.02.2026;FAST-GELEN Çiğdem Kurgu Tekstil San. R753;84.762,07;-13.309.349,68
+17.02.2026;EFT-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R754;-651.162,93;-13.960.512,61
+17.02.2026;KOMİSYON Öğrenci Test Yayınları Ltd. R755;-29.887,28;-13.990.399,89
+17.02.2026;ÇEK TAHSİLATI Deneme Gıda Ltd. Şti. R756;556.199,93;-13.434.199,96
+18.02.2026;POS TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R757;83.195,63;-13.351.004,33
+18.02.2026;EFT-GİDEN Uydurma Çelik Ürünleri A.Ş. R758;-36.249,01;-13.387.253,34
+18.02.2026;FATURA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R759;-463,12;-13.387.716,46
+18.02.2026;FAST-GELEN Örnek Kırtasiye Ltd. Şti. R760;477.173,97;-12.910.542,49
+19.02.2026;EFT-GİDEN Örnek Kırtasiye Ltd. Şti. R761;-108.603,34;-13.019.145,83
+20.02.2026;KİRA ÖDEMESİ Deneme Gıda Ltd. Şti. R762;-160.381,66;-13.179.527,49
+20.02.2026;ÇEK TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R763;26.689,52;-13.152.837,97
+21.02.2026;VİRMAN-GİDEN Öğrenci Test Yayınları Ltd. R764;-35.834,65;-13.188.672,62
+21.02.2026;MAAŞ ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R765;-82.634,96;-13.271.307,58
+22.02.2026;KİRA ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R766;-257,14;-13.271.564,72
+22.02.2026;EFT-GİDEN Sahte Lojistik San. Tic. A.Ş. R767;-348,56;-13.271.913,28
+23.02.2026;İADE-GELEN Örnek Kırtasiye Ltd. Şti. R768;18.363,52;-13.253.549,76
+24.02.2026;KDV ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R769;-2.894,81;-13.256.444,57
+24.02.2026;HAVALE-GELEN Işıl Örnek Danışmanlık (kurgu) R770;847.817,22;-12.408.627,35
+25.02.2026;EFT-GİDEN Işıl Örnek Danışmanlık (kurgu) R771;-49.705,33;-12.458.332,68
+25.02.2026;KOMİSYON Sahte Lojistik San. Tic. A.Ş. R772;-53.455,07;-12.511.787,75
+25.02.2026;HAVALE-GELEN Hayali Yazılım Hizmetleri A.Ş. R773;490,07;-12.511.297,68
+25.02.2026;POS TAHSİLATI Öğrenci Test Yayınları Ltd. R774;67.367,85;-12.443.929,83
+25.02.2026;İADE-GELEN Kurgusal İnşaat Taah. A.Ş. R775;191.469,78;-12.252.460,05
+26.02.2026;EFT-GİDEN Sahte Lojistik San. Tic. A.Ş. R776;-95.683,79;-12.348.143,84
+27.02.2026;EFT-GİDEN Ğ Deneme Ağaç İşleri Ltd. Şti. R777;-135,51;-12.348.279,35
+28.02.2026;ÇEK TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R778;839,46;-12.347.439,89
+28.02.2026;MAAŞ ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R779;-58.183,05;-12.405.622,94
+28.02.2026;EFT-GİDEN Hayali Yazılım Hizmetleri A.Ş. R780;-228,80;-12.405.851,74
+01.03.2026;KOMİSYON Öğrenci Test Yayınları Ltd. R781;-423.659,68;-12.829.511,42
+01.03.2026;HAVALE-GELEN Sahte Lojistik San. Tic. A.Ş. R782;89.693,80;-12.739.817,62
+01.03.2026;EFT-GİDEN Öğrenci Test Yayınları Ltd. R783;-96.198,38;-12.836.016,00
+02.03.2026;VİRMAN-GİDEN Deneme Gıda Ltd. Şti. R784;-695,78;-12.836.711,78
+03.03.2026;FATURA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R785;-27.067,55;-12.863.779,33
+03.03.2026;KOMİSYON Ğ Deneme Ağaç İşleri Ltd. Şti. R786;-84.456,46;-12.948.235,79
+04.03.2026;POS TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R787;339.087,75;-12.609.148,04
+04.03.2026;HAVALE-GELEN Işıl Örnek Danışmanlık (kurgu) R788;29.595,10;-12.579.552,94
+04.03.2026;FATURA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R789;-18.493,95;-12.598.046,89
+05.03.2026;FAST-GELEN Uydurma Çelik Ürünleri A.Ş. R790;386.686,73;-12.211.360,16
+06.03.2026;ÇEK TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R791;801,75;-12.210.558,41
+06.03.2026;KİRA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R792;-94.502,40;-12.305.060,81
+06.03.2026;HAVALE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R793;33.840,43;-12.271.220,38
+07.03.2026;EFT-GİDEN Uydurma Çelik Ürünleri A.Ş. R794;-30.946,27;-12.302.166,65
+08.03.2026;MAAŞ ÖDEMESİ Çiğdem Kurgu Tekstil San. R795;-871.756,01;-13.173.922,66
+08.03.2026;ÇEK TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R796;7.666,91;-13.166.255,75
+09.03.2026;KİRA ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R797;-255.714,69;-13.421.970,44
+09.03.2026;HAVALE-GELEN Uydurma Çelik Ürünleri A.Ş. R798;21.242,04;-13.400.728,40
+09.03.2026;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R799;-89.163,66;-13.489.892,06
+10.03.2026;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R800;58.865,64;-13.431.026,42

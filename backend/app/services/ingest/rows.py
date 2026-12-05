@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from typing import Any
 
 from app.core import tdhp
@@ -17,14 +18,13 @@ from app.parsers.direction import (
     AMOUNT_COLUMNS,
     CREDIT_ALIASES,
     DEBIT_ALIASES,
+    RAW_PREFIX,
     FileDirection,
     RowDirection,
     header_signature,
     is_summary_phrase,
     norm_header,
-    parse_money,
     resolve_file,
-    signed_money,
 )
 from app.services.ingest.categories import (
     INCOME_CATEGORIES,
@@ -37,9 +37,29 @@ from app.services.ingest.cells import (
     _parse_date,
 )
 from app.services.ingest.currencies import is_currency_code
+from app.services.ingest.dosya_sinyalleri import (
+    BELIRSIZ_PARA_SUTUNU,
+    BELIRSIZ_TARIH_SUTUNU,
+    BELIRSIZ_TUTAR_SUTUNU,
+    HUCRE_PARA_SUTUNU,
+    PARA_BIRIMI_SUTUNLARI,
+    isaretli_kurus,
+    satirlari_coz,
+    tutar_coz,
+)
 from app.services.ingest.okuma import ReadLedger
 
 logger = logging.getLogger(__name__)
+
+# The marker keys a statement row carries between the readers and its parse: none of them is stored.
+IC_ISARETLER = (RAW_PREFIX, BELIRSIZ_TARIH_SUTUNU, BELIRSIZ_TUTAR_SUTUNU, BELIRSIZ_PARA_SUTUNU, HUCRE_PARA_SUTUNU)
+# Only a WHOLE field (a column name of the normalised table) is an internal name: user text that merely contains one stays.
+_IC_ISARET_ADI = re.compile("(?m)(?:^|(?<=[;,\t|]))(?:" + "|".join(re.escape(k) + r"\w*" for k in IC_ISARETLER) + ")(?=$|[;,\t|])")
+
+
+def belge_metni(metin: str) -> str:
+    """The document's text for the audit trail and the chat index: the normalised statement's internal column names are not part of it."""
+    return _IC_ISARET_ADI.sub("", metin)
 
 
 def _statement_to_transactions(statement: ParsedStatement) -> list[dict[str, Any]]:
@@ -218,9 +238,14 @@ def _fatura_alanlari(tx: dict[str, Any], r_lower: dict[str, str]) -> None:
     if cari:
         tx["counterparty"] = cari
         tx["vendor"] = cari
-    vade = _parse_date(_ilk(r_lower, *_VADE_KOLONLARI))
+    ham_vade = _ilk(r_lower, *_VADE_KOLONLARI)
+    vade = _parse_date(ham_vade)
     if vade:
         tx["due_date"] = vade.date().isoformat()
+    elif ham_vade.strip():
+        # A due date the file wrote and nobody could read does not vanish: the row waits with the cell as written.
+        tx["due_date_unreadable"] = ham_vade.strip()[:40]
+        tx["raw_text"] += f"{chr(10)}[vade] okunamadı: {ham_vade}"
 
 
 _PARA_BIRIMI_TAKMA_ADLARI = {"TL": "TRY", "TRL": "TRY", "₺": "TRY", "$": "USD", "€": "EUR", "£": "GBP"}
@@ -252,22 +277,24 @@ def _csv_satiri(
     account_code = tdhp.ana_hesap(_ilk(r_lower, *_HESAP_KODU_KOLONLARI))
     hesap = tdhp.hesap(account_code) if account_code else None
     parsed_dt = _parse_date(_ilk(r_lower, "date", "tarih", "islem tarihi"))
+    sutun_para = _ilk(r_lower, *PARA_BIRIMI_SUTUNLARI).strip()
     tx: dict[str, Any] = {
-        # What the row's own column says; None when it says nothing, and the
-        # document's header or the organisation's base currency (marked as
-        # assumed) is applied by the caller (app.services.ingest.hold). It used
-        # to be "TRY" whatever the file held.
-        "currency": _para_birimi(_ilk(r_lower, "currency", "para birimi", "doviz", "doviz cinsi", "pb")),
+        # What the row's own column says, else the currency written in its amount cell ("1.234,50 USD", read once by
+        # `satirlari_coz`; a contradiction between the two arrives as BELIRSIZ_PARA_SUTUNU below); None when it says
+        # nothing, and the document's header or the organisation's base currency (marked as assumed) is applied by
+        # the caller (app.services.ingest.hold). It used to be "TRY" whatever the file held.
+        "currency": _para_birimi(sutun_para) if sutun_para else (r_lower.get(HUCRE_PARA_SUTUNU) or None),
+        **({"currency_from_cell": True} if not sutun_para and r_lower.get(HUCRE_PARA_SUTUNU) else {}),
         "description": raw_desc,
         "vendor": _ilk(r_lower, "vendor", "tedarikci") or raw_desc,
         "transaction_date": parsed_dt.isoformat() if parsed_dt else None,
-        "raw_text": str(r_lower),
+        "raw_text": str({k: v for k, v in r_lower.items() if not k.startswith(IC_ISARETLER)}),   # no internal marker reaches stored data
         "account_code": account_code,
         # A code this map does not know is an income-statement account nobody
         # has classified: the row is read by its words and its sign, and says so.
         "confidence": 0.6 if account_code and hesap is None else 0.95,
     }
-    stated = _ilk(r_lower, "currency", "para birimi", "doviz", "doviz cinsi", "pb").strip()
+    stated = sutun_para
     if stated and tx["currency"] is None:
         # The row STATES a currency that cannot be read ("XXX", "a garbled symbol"): it is held with what it said and the
         # organisation's base currency is never put in its place (only a currency nobody stated may follow that rule).
@@ -289,6 +316,16 @@ def _csv_satiri(
     tx["amount_cents"] = yon.amount_cents
     if yon.amount_cents == 0:
         tx["zero_amount"] = True           # a meaningless row is held, never booked at 0
+    if r_lower.get(BELIRSIZ_TARIH_SUTUNU):
+        tx["date_ambiguous"] = True        # day-first or month-first: the file does not say (dosya_sinyalleri)
+        tx["raw_text"] += f"\n[tarih] belirsiz: {r_lower[BELIRSIZ_TARIH_SUTUNU]}"
+    if r_lower.get(BELIRSIZ_TUTAR_SUTUNU):
+        tx["amount_uncertain"] = True      # more than two kuruş digits: not rounded, held with the cell as written
+        tx["raw_text"] += f"\n[tutar] belirsiz: {r_lower[BELIRSIZ_TUTAR_SUTUNU]}"
+    if r_lower.get(BELIRSIZ_PARA_SUTUNU):
+        # The amount cell names a currency that contradicts the row's own currency column: held, no currency is put in.
+        tx["currency"], tx["currency_unreadable"] = None, str(r_lower[BELIRSIZ_PARA_SUTUNU])[:20]
+        tx["raw_text"] += f"{chr(10)}[para birimi] çelişiyor: {r_lower[BELIRSIZ_PARA_SUTUNU]}"
     if yon.mismatch:
         tx["balance_mismatch"] = True      # its balance step does not reconcile: held on its own
     if yon.outside:
@@ -301,7 +338,7 @@ def _csv_satiri(
     else:
         tx["category"] = _yukleyenin_kategorisi(raw_cat, raw_desc, yon.type)
     _fatura_alanlari(tx, r_lower)
-    bakiye = signed_money(_ilk(r_lower, "bakiye", "balance"))
+    bakiye = isaretli_kurus(_ilk(r_lower, "bakiye", "balance"))   # already read by `satirlari_coz` (one amount routine)
     if bakiye is not None:
         tx["balance_cents"] = bakiye
     return tx
@@ -318,6 +355,30 @@ def _dosya_isareti(settled: FileDirection, yon: RowDirection | None, raw_text: s
         "header_signature": settled.hold.get("header_signature"), "account": settled.hold.get("account", ""),
         "read": yon.read, "balance": yon.balance,
     }
+
+
+def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], set[int]]:
+    """(rows without an account code, those whose description is a summary phrase, those that are NOT movements).
+
+    A carried balance or a total line is not a movement: not booked, not held, but its balance anchors the check of the
+    rows around it, and its date or amount is never evidence for how the file writes dates and numbers.
+    A line is a summary line only if it is structurally one: its WHOLE description is a summary phrase and it has no
+    date or carries no amount. "Toplam fatura ödemesi" is a payment. A phrase line that has a date AND an amount is a
+    transaction; if it does not fit the balance chain it is held ("özet satırı olabilir"), never skipped.
+    """
+    uncoded = [i for i, r in enumerate(rows) if not _kodlu_mu(r)]
+    date_keys = ("date", "tarih", "islem tarihi")
+    phrased = {i for i in uncoded if is_summary_phrase(_ozet_metni(rows[i]))}
+    notmoves = {
+        i for i in phrased
+        # no amount: a summary line. An amount but NO date cell at all: a totals row. An amount and a date
+        # cell that cannot be read ("31.02.2026") is money with a broken date: a transaction, held.
+        if not _tutarli(rows[i]) or not any(ch.isdigit() for ch in _ilk(rows[i], *date_keys))
+    }
+    # The FIRST row, when it states a balance and no amount, is the statement's opening balance, not a money row.
+    if uncoded and uncoded[0] == 0 and not _tutarli(rows[0]) and isaretli_kurus(_ilk(rows[0], "bakiye", "balance")) is not None:
+        notmoves.add(0)
+    return uncoded, phrased, notmoves
 
 
 def _try_parse_csv(
@@ -348,9 +409,9 @@ def _try_parse_csv(
     try:
         # Excel sheets are read as tab-separated and Turkish exports often use
         # ";" — the header line says which one this file uses.
-        header = raw_text.lstrip("﻿").split("\n", 1)[0]
+        header = (raw_text.lstrip("﻿").splitlines() or [""])[0]   # CR, LF and CRLF all end a line
         delimiter = max((",", ";", "\t"), key=header.count)
-        reader = csv.DictReader(io.StringIO(raw_text), delimiter=delimiter)
+        reader = csv.DictReader(io.StringIO(raw_text, newline=""), delimiter=delimiter)
         if not reader.fieldnames:
             return None
         # Headers are folded (app.core.turkish): "İşlem Tarihi", "AÇIKLAMA" and
@@ -375,25 +436,13 @@ def _try_parse_csv(
             rows.append({fold(k.strip()): (v.strip() if v else "") for k, v in row.items() if k})
         if count_read:
             ledger.read += yielded
-        uncoded = [i for i, r in enumerate(rows) if not _kodlu_mu(r)]
-        # A carried balance or a total line is not a movement: not booked, not held, but its balance anchors
-        # the check of the rows around it.
+        uncoded, phrased, notmoves = hareket_siniflari(rows)
         date_keys = ("date", "tarih", "islem tarihi")
-        # A line is a summary line only if it is structurally one: its WHOLE description is a summary phrase
-        # and it has no date or carries no amount. "Toplam fatura ödemesi" is a payment. A phrase line that
-        # has a date AND an amount is a transaction; if it does not fit the balance chain it is held
-        # ("özet satırı olabilir"), never skipped. Every skipped line is counted and listed.
-        phrased = {i for i in uncoded if is_summary_phrase(_ozet_metni(rows[i]))}
-        notmoves = {
-            i for i in phrased
-            # no amount: a summary line. An amount but NO date cell at all: a totals row. An amount and a date
-            # cell that cannot be read ("31.02.2026") is money with a broken date: a transaction, held.
-            if not _tutarli(rows[i]) or not any(ch.isdigit() for ch in _ilk(rows[i], *date_keys))
-        }
-        # The FIRST row, when it states a balance and no amount, is the statement's opening balance, not a money row.
-        if uncoded and uncoded[0] == 0 and not _tutarli(rows[0]) and signed_money(_ilk(rows[0], "bakiye", "balance")) is not None:
-            notmoves.add(0)
         suspects = phrased - notmoves
+        # EVERY date and amount cell of the file is read here, once, by the file's own evidence (dosya_sinyalleri): the
+        # table reader, the generic CSV path and a re-read of a normalised upload all pass through this one call. A
+        # carried balance or a total line is neither evidence nor rewritten.
+        satirlari_coz(rows, frozenset(notmoves))
         has_balance = bool(set(names) & {"bakiye", "balance"})
         settled = resolve_file(
             headers, [rows[i] for i in uncoded], frozenset(k for k, i in enumerate(uncoded) if i in notmoves),
@@ -455,7 +504,7 @@ def _kolon(r_lower: dict[str, str], aliases: frozenset[str]) -> str:
 def _tutarli(row: dict[str, str]) -> bool:
     """Whether the row carries a debit, credit or amount that is not zero."""
     for key, cell in row.items():
-        if norm_header(key) in AMOUNT_COLUMNS and (m := parse_money(cell)) is not None and m[0]:
+        if norm_header(key) in AMOUNT_COLUMNS and tutar_coz(cell).kurus:
             return True
     return False
 
@@ -463,8 +512,15 @@ def _tutarli(row: dict[str, str]) -> bool:
 def _tablo_ekstresi(
     file_path: str, atlanan: list[str] | None = None, ledger: ReadLedger | None = None,
 ) -> list[dict[str, Any]] | None:
-    """The statement table inside a spreadsheet, found under any title rows, as transactions."""
-    from app.services.ingest.recognize import standart_csv, tabloyu_sec
+    """The statement table(s) inside a spreadsheet, found under any title rows, as transactions.
+
+    Every visible sheet that holds a complete statement table is read, each judged on its own columns, balances and
+    header (currency, account, period). Sheets are NEVER merged silently (`_birlestir`): a sheet that repeats the
+    rows of the others is left out and said, sheets of different accounts or currencies wait, hidden sheets are not
+    read and said.
+    """
+    from app.services.ingest.recognize import standart_csv, tablolari_sec
+    from app.services.ingest.sayfalar import _birlestir, _sayfa_para_birimi
     from app.services.ingest.schemas import BANKA_EKSTRESI
     from app.services.ingest.table import OkunamayanDosya
 
@@ -472,17 +528,34 @@ def _tablo_ekstresi(
     try:
         with open(file_path, "rb") as f:
             veri = f.read()
-        tablo = tabloyu_sec(veri, file_path, BANKA_EKSTRESI)
+        tablolar = tablolari_sec(veri, file_path, BANKA_EKSTRESI)
     except (OSError, OkunamayanDosya):
         return None
-    if tablo is None or not tablo.satirlar:
+    if not tablolar or not any(t.satirlar for t in tablolar):
         return None
     from app.services.statement_account import header_identity
 
-    # The table reader drops only blank rows and repeated headers, and says how many.
-    ledger.read += len(tablo.satirlar) + tablo.bos + tablo.baslik_tekrari
-    ledger.blank += tablo.bos
-    ledger.header_repeats += tablo.baslik_tekrari
-    return _try_parse_csv(
-        standart_csv(tablo, BANKA_EKSTRESI)[0], atlanan, header_identity(tablo.ust_metin), ledger, count_read=False,
-    )
+    if tablolar[0].gizli_sayfalar:
+        ledger.notes.append("Gizli sayfalar okunmadı: " + ", ".join(f"'{ad}'" for ad in tablolar[0].gizli_sayfalar) + ".")
+    okunan: list[tuple[Any, list[dict[str, Any]], ReadLedger]] = []
+    for tablo in tablolar:
+        sub = ReadLedger()
+        # The table reader drops only blank rows and repeated headers, and says how many.
+        sub.read += len(tablo.satirlar) + tablo.bos + tablo.baslik_tekrari
+        sub.blank += tablo.bos
+        sub.header_repeats += tablo.baslik_tekrari
+        txs = _try_parse_csv(
+            standart_csv(tablo, BANKA_EKSTRESI)[0], atlanan, header_identity(tablo.ust_metin), sub, count_read=False,
+        )
+        if txs is None and len(tablolar) > 1:
+            ledger.reader_failed = ledger.reader_failed or sub.reader_failed
+            continue
+        _sayfa_para_birimi(tablo, txs or [])
+        okunan.append((tablo, txs or [], sub))
+        if txs is None:
+            ledger.add(sub)
+            return None
+    if len(okunan) == 1:
+        ledger.add(okunan[0][2])
+        return okunan[0][1]
+    return _birlestir(okunan, ledger)

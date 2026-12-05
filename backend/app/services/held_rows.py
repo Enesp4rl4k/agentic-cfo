@@ -31,6 +31,7 @@ from app.models.analysis_job import AnalysisJob, JobStatus
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.held_transaction import PENDING, REJECTED, RELEASED, HeldTransaction
 from app.services.decisions import record_decision
+from app.services.ingest.ana_surum_para_birimi import ana_surum_para_birimi
 from app.services.ingest.currencies import is_currency_code
 from app.services.ingest.hold import (
     AMOUNT_UNCERTAIN,
@@ -39,6 +40,7 @@ from app.services.ingest.hold import (
     BALANCE_MISMATCH,
     CURRENCY_UNKNOWN,
     CURRENCY_UNREADABLE,
+    DATE_AMBIGUOUS,
     DATE_UNREADABLE,
     DIRECTION_FILE,
     DIRECTION_UNKNOWN,
@@ -64,6 +66,9 @@ REASON_TEXT: dict[str, str] = {
     "malformed_row": "sütunlar kaymış olabilir",
     "amount_unreadable": "tutar okunamadı",
     "date_unreadable": "tarih okunamadı",
+    "date_ambiguous": "tarih belirsiz (gün/ay sırası)",
+    "sheet_conflict": "dosya birden çok hesap/para birimi ya da çakışan sayfa içeriyor",
+    "due_date_unreadable": "vade tarihi okunamadı",
     "document_held_together": "aynı belgenin başka bir satırı bekliyor",
 }
 CURRENCY_REASON = "currency_unknown"
@@ -223,7 +228,7 @@ class UnknownRows(LookupError):
 _FIXES = {
     "type": (DIRECTION_UNKNOWN, DIRECTION_FILE, BALANCE_MISMATCH, OUTSIDE_CHAIN),
     "currency": (CURRENCY_UNKNOWN, CURRENCY_UNREADABLE),
-    "transaction_date": (DATE_UNREADABLE,),
+    "transaction_date": (DATE_UNREADABLE, DATE_AMBIGUOUS),
     "amount_cents": (AMOUNT_UNREADABLE, AMOUNT_ZERO, AMOUNT_UNCERTAIN),
 }
 _EARLIEST = date(2000, 1, 1)
@@ -260,6 +265,7 @@ def apply_corrections(payload: dict[str, Any], corrections: dict[str, Any] | Non
                 raise CorrectionError("amount_cents must be a positive integer (the direction is the type)")
         if key == "transaction_date":
             value = _valid_date(value)
+            out.pop("date_ambiguous", None)    # a person gave the date: the day/month question is answered
         out[key] = value
         fixed.add(key)
     if "amount_cents" in fixed:
@@ -494,6 +500,13 @@ async def fill_currency(
     for row in await pending_rows(db, org_id, reason=CURRENCY_REASON):
         payload = dict(row.payload)
         reasons = [r for r in payload.get("hold_reasons", []) if r != CURRENCY_REASON]
+        if (orakel := ana_surum_para_birimi(str(payload.get("raw_text") or ""))) and orakel != code:
+            # The main branch reads ANOTHER currency from this row's own text: confirming the company currency does not
+            # book it in that currency; it keeps waiting, now as a currency nobody could read.
+            payload.update(currency=None, currency_unreadable=f"belge: {orakel}"[:20],
+                           hold_reasons=[*reasons, CURRENCY_UNREADABLE])
+            waiting[row.id] = payload
+            continue
         payload.update(currency=code, currency_assumed=True, hold_reasons=reasons)
         if reasons:
             waiting[row.id] = payload

@@ -1,0 +1,28 @@
+ÖRNEK TEST TİCARET A.Ş. (KURGU) - HESAP HAREKETLERİ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açıklama;Tutar;Bakiye
+03.02.2026;VİRMAN-GİDEN Çiğdem Kurgu Tekstil San. R001;-22.379,49;4.977.620,51
+06.02.2026;MAAŞ ÖDEMESİ Öğrenci Test Yayınları Ltd. R002;-129,15;4.977.491,36
+06.02.2026;ÇEK TAHSİLATI Işıl Örnek Danışmanlık (kurgu) R003;346.538,20;5.324.029,56
+06.02.2026;KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R004;-614.425,86;4.709.603,70
+07.02.2026;ÇEK TAHSİLATI Deneme Gıda Ltd. Şti. R005;382,84;4.709.986,54
+07.02.2026;HAVALE-GELEN Sahte Lojistik San. Tic. A.Ş. R006;96.076,44;4.806.062,98
+10.02.2026;ÇEK TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R007;96.275,11;4.902.338,09
+11.02.2026;HAVALE-GELEN Çiğdem Kurgu Tekstil San. R008;13.001,17;4.915.339,26
+12.02.2026;EFT-GİDEN Hayali Yazılım Hizmetleri A.Ş. R009;-617,03;4.914.722,23
+13.02.2026;HAVALE-GELEN Işıl Örnek Danışmanlık (kurgu) R010;583,74;4.915.305,97
+13.02.2026;ÇEK TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R011;745.430,16;5.660.736,13
+13.02.2026;İADE-GELEN Uydurma Çelik Ürünleri A.Ş. R012;3.083,13;5.663.819,26
+13.02.2026;HAVALE-GELEN Hayali Yazılım Hizmetleri A.Ş. R013;463.439,75;6.127.259,01
+13.02.2026;KİRA ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R014;-188.249,19;5.939.009,82
+16.02.2026;HAVALE-GELEN Öğrenci Test Yayınları Ltd. R015;7.865,23;5.946.875,05
+16.02.2026;POS TAHSİLATI Deneme Gıda Ltd. Şti. R016;44.934,54;5.991.809,59
+19.02.2026;KİRA ÖDEMESİ Çiğdem Kurgu Tekstil San. R017;-185,64;5.991.623,95
+21.02.2026;FAST-GELEN Uydurma Çelik Ürünleri A.Ş. R018;324,66;5.991.948,61
+22.02.2026;İADE-GELEN Sahte Lojistik San. Tic. A.Ş. R019;909,02;5.992.857,63
+23.02.2026;FAST-GELEN Çiğdem Kurgu Tekstil San. R020;13.649,84;6.006.507,47
+
+;Dönem Sonu Bakiye;;6.006.507,47

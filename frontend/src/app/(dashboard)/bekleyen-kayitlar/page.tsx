@@ -39,7 +39,7 @@ function lacking(row: HeldRow): Array<keyof HeldCorrection> {
   if (!row.currency) out.push("currency");
   if (!row.type) out.push("type");
   if (!row.amount_cents) out.push("amount_cents");
-  if (row.reasons.includes("date_unreadable")) out.push("transaction_date");
+  if (row.reasons.includes("date_unreadable") || row.reasons.includes("date_ambiguous")) out.push("transaction_date");
   return out;
 }
 

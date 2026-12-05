@@ -1,0 +1,32 @@
+ÖRNEK TEST TÝCARET A.Þ. (KURGU) - HESAP HAREKETLERÝ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açýklama;Tutar;B/A;Bakiye
+04.02.2026;EFT-GÝDEN Uydurma Çelik Ürünleri A.Þ. R001;74.027,60;B;4.925.972,40
+06.02.2026;VÝRMAN-GÝDEN Uydurma Çelik Ürünleri A.Þ. R002;71.259,53;B;4.854.712,87
+07.02.2026;HAVALE-GELEN Hayali Yazýlým Hizmetleri A.Þ. R003;11.509,17;A;4.866.222,04
+07.02.2026;FATURA ÖDEMESÝ Çiðdem Kurgu Tekstil San. R004;276.182,73;B;4.590.039,31
+08.02.2026;FATURA ÖDEMESÝ Örnek Kýrtasiye Ltd. Þti. R005;960,10;B;4.589.079,21
+10.02.2026;EFT-GÝDEN Ð Deneme Aðaç Ýþleri Ltd. Þti. R006;570.071,85;B;4.019.007,36
+13.02.2026;ÝADE-GELEN Ð Deneme Aðaç Ýþleri Ltd. Þti. R007;859,67;A;4.019.867,03
+15.02.2026;KOMÝSYON Uydurma Çelik Ürünleri A.Þ. R008;60.434,73;B;3.959.432,30
+16.02.2026;EFT-GÝDEN Örnek Kýrtasiye Ltd. Þti. R009;48.876,46;B;3.910.555,84
+17.02.2026;ÝADE-GELEN Sahte Lojistik San. Tic. A.Þ. R010;708,22;A;3.911.264,06
+18.02.2026;FAST-GELEN Hayali Yazýlým Hizmetleri A.Þ. R011;24.509,22;A;3.935.773,28
+20.02.2026;ÇEK TAHSÝLATI Kurgusal Ýnþaat Taah. A.Þ. R012;44.649,21;A;3.980.422,49
+21.02.2026;ÇEK TAHSÝLATI Iþýl Örnek Danýþmanlýk (kurgu) R013;931,58;A;3.981.354,07
+24.02.2026;KÝRA ÖDEMESÝ Iþýl Örnek Danýþmanlýk (kurgu) R014;13,73;B;3.981.340,34
+26.02.2026;KÝRA ÖDEMESÝ Öðrenci Test Yayýnlarý Ltd. R015;395,26;B;3.980.945,08
+27.02.2026;KOMÝSYON Iþýl Örnek Danýþmanlýk (kurgu) R016;53.624,55;B;3.927.320,53
+02.03.2026;VÝRMAN-GÝDEN Sahte Lojistik San. Tic. A.Þ. R017;28.541,77;B;3.898.778,76
+05.03.2026;HAVALE-GELEN Iþýl Örnek Danýþmanlýk (kurgu) R018;695,72;A;3.899.474,48
+05.03.2026;KOMÝSYON Hayali Yazýlým Hizmetleri A.Þ. R019;94.464,04;B;3.805.010,44
+08.03.2026;VÝRMAN-GÝDEN Kurgusal Ýnþaat Taah. A.Þ. R020;28.204,41;B;3.776.806,03
+09.03.2026;FATURA ÖDEMESÝ Hayali Yazýlým Hizmetleri A.Þ. R021;37.658,75;B;3.739.147,28
+11.03.2026;HAVALE-GELEN Uydurma Çelik Ürünleri A.Þ. R022;515.769,88;A;4.254.917,16
+13.03.2026;KDV ÖDEMESÝ Hayali Yazýlým Hizmetleri A.Þ. R023;94.494,83;B;4.160.422,33
+13.03.2026;ÝADE-GELEN Kurgusal Ýnþaat Taah. A.Þ. R024;753.867,79;A;4.914.290,12
+15.03.2026;FATURA ÖDEMESÝ Sahte Lojistik San. Tic. A.Þ. R025;54.096,34;B;4.860.193,78
+17.03.2026;ÇEK TAHSÝLATI Ð Deneme Aðaç Ýþleri Ltd. Þti. R026;195.596,48;A;5.055.790,26

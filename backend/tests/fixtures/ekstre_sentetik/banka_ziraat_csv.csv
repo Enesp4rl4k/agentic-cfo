@@ -1,0 +1,34 @@
+ÖRNEK TEST TÝCARET A.Þ. (KURGU) - HESAP HAREKETLERÝ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açýklama;Borç;Alacak;Bakiye
+04.02.2026;EFT-GÝDEN Sahte Lojistik San. Tic. A.Þ. R001;16.252,29;;4.983.747,71
+07.02.2026;ÇEK TAHSÝLATI Kurgusal Ýnþaat Taah. A.Þ. R002;;75.355,50;5.059.103,21
+10.02.2026;POS TAHSÝLATI Örnek Kýrtasiye Ltd. Þti. R003;;387.618,73;5.446.721,94
+11.02.2026;POS TAHSÝLATI Ð Deneme Aðaç Ýþleri Ltd. Þti. R004;;456.070,51;5.902.792,45
+11.02.2026;ÇEK TAHSÝLATI Örnek Kýrtasiye Ltd. Þti. R005;;89.410,92;5.992.203,37
+12.02.2026;KDV ÖDEMESÝ Çiðdem Kurgu Tekstil San. R006;92.727,93;;5.899.475,44
+14.02.2026;FATURA ÖDEMESÝ Öðrenci Test Yayýnlarý Ltd. R007;744.989,11;;5.154.486,33
+17.02.2026;VÝRMAN-GÝDEN Hayali Yazýlým Hizmetleri A.Þ. R008;871,19;;5.153.615,14
+17.02.2026;EFT-GÝDEN Kurgusal Ýnþaat Taah. A.Þ. R009;16.393,59;;5.137.221,55
+19.02.2026;KOMÝSYON Hayali Yazýlým Hizmetleri A.Þ. R010;797,69;;5.136.423,86
+19.02.2026;KDV ÖDEMESÝ Ð Deneme Aðaç Ýþleri Ltd. Þti. R011;50.693,77;;5.085.730,09
+21.02.2026;KOMÝSYON Ð Deneme Aðaç Ýþleri Ltd. Þti. R012;547.018,83;;4.538.711,26
+24.02.2026;HAVALE-GELEN Iþýl Örnek Danýþmanlýk (kurgu) R013;;87.068,59;4.625.779,85
+26.02.2026;ÇEK TAHSÝLATI Ð Deneme Aðaç Ýþleri Ltd. Þti. R014;;329,96;4.626.109,81
+26.02.2026;ÝADE-GELEN Deneme Gýda Ltd. Þti. R015;;559,89;4.626.669,70
+26.02.2026;MAAÞ ÖDEMESÝ Sahte Lojistik San. Tic. A.Þ. R016;25,23;;4.626.644,47
+28.02.2026;KOMÝSYON Kurgusal Ýnþaat Taah. A.Þ. R017;889,19;;4.625.755,28
+03.03.2026;EFT-GÝDEN Öðrenci Test Yayýnlarý Ltd. R018;94.307,65;;4.531.447,63
+04.03.2026;EFT-GÝDEN Uydurma Çelik Ürünleri A.Þ. R019;577,38;;4.530.870,25
+04.03.2026;HAVALE-GELEN Ð Deneme Aðaç Ýþleri Ltd. Þti. R020;;766,57;4.531.636,82
+07.03.2026;KÝRA ÖDEMESÝ Sahte Lojistik San. Tic. A.Þ. R021;48.024,33;;4.483.612,49
+09.03.2026;POS TAHSÝLATI Öðrenci Test Yayýnlarý Ltd. R022;;87.680,32;4.571.292,81
+11.03.2026;KÝRA ÖDEMESÝ Deneme Gýda Ltd. Þti. R023;80.551,05;;4.490.741,76
+14.03.2026;ÇEK TAHSÝLATI Kurgusal Ýnþaat Taah. A.Þ. R024;;83.571,32;4.574.313,08
+17.03.2026;ÇEK TAHSÝLATI Sahte Lojistik San. Tic. A.Þ. R025;;323,04;4.574.636,12
+20.03.2026;KDV ÖDEMESÝ Deneme Gýda Ltd. Þti. R026;721,10;;4.573.915,02
+
+TOPLAM;;1.694.840,33;1.268.755,35;
