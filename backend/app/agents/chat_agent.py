@@ -428,8 +428,9 @@ async def stream_chat_with_cfo(
     transactions: list[dict[str, Any]],
     conversation_history: list[dict[str, str]] | None = None,
     system_prompt_override: str | None = None,
+    finish_reasons: list[str] | None = None,
 ) -> AsyncIterator[str]:
-    """Streaming CFO chat — yields text chunks."""
+    """Streaming CFO chat — yields text chunks (`finish_reasons` collects why the model stopped)."""
     from app.platform.model_gateway import stream as _gw_stream
 
     if system_prompt_override:
@@ -444,6 +445,7 @@ async def stream_chat_with_cfo(
         prompt=question,
         history=conversation_history,
         max_tokens=STREAM_MAX_TOKENS,
+        finish_reasons=finish_reasons,
     ):
         yield piece
 

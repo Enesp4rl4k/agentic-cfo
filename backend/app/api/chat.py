@@ -17,8 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.chat_money import amount, currency_lines, figure_currency
 from app.api.access import load_owned_job, owned_job
 from app.api.auth import get_current_user
+from app.api.chat_budget import StreamTurn, with_budget_notice
 from app.api.chat_budget import precheck as budget_precheck
-from app.api.chat_budget import with_budget_notice
 from app.config import get_settings
 from app.core.currency_totals import fmt_amount
 from app.database import get_db
@@ -726,38 +726,21 @@ async def chat_with_agent(
 
         from app.agents.chat_agent import stream_chat_with_cfo
 
-        # Collect streamed chunks to persist after completion
-        collected_answer: list[str] = []
-        budget_notes: list[str] = []
+        stream_turn = StreamTurn(conv_svc, user_id, session_id, body.question, {"agent_filter": body.agent_filter})
 
-        async def _generate():
-            async for chunk in with_budget_notice(stream_chat_with_cfo(
-                question=body.question,
-                dashboard=enriched_dashboard,
-                transactions=[],
-                conversation_history=conversation_history,
-                system_prompt_override=system_prompt_with_evidence,
-            ), budget_notes):
-                if not (budget_notes and chunk is budget_notes[-1]):   # the "AI step skipped" note is shown, never stored
-                    collected_answer.append(chunk)
-                yield f"data: {chunk}\n\n"
-
-            # Persist after streaming: the question always (once); the answer only if the model wrote any, marked
-            # incomplete when the budget cut it. The skip note is shown, never stored as the assistant's answer.
-            full_answer = "".join(collected_answer)
-            try:
-                await conv_svc.append_turn(
-                    user_id=user_id, session_id=session_id, user_message=body.question,
-                    assistant_message=full_answer or None, incomplete=bool(budget_notes),
-                    metadata={"agent_filter": body.agent_filter},
-                )
-            except Exception:
-                pass  # Never fail a response due to memory persistence
-
-            yield "data: [DONE]\n\n"
+        # the turn is stored once by `stream_turn` (the budget/length notes are shown, never stored); no wrapping generator,
+        # so closing the response body closes the generator that holds the storing `finally`
+        body_stream = stream_turn.sse(stream_chat_with_cfo(
+            question=body.question,
+            dashboard=enriched_dashboard,
+            transactions=[],
+            conversation_history=conversation_history,
+            system_prompt_override=system_prompt_with_evidence,
+            finish_reasons=stream_turn.finish_reasons,
+        ))
 
         return StreamingResponse(
-            _generate(),
+            body_stream,
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
