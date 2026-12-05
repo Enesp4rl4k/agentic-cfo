@@ -180,6 +180,46 @@ describe("LedgerCard period", () => {
     });
   });
 
+  it("the widen button keeps an end that is later than the latest future row", async () => {
+    // The chosen end (2027-12) is past the latest future row (2027-03): widening must not shrink it.
+    window.history.replaceState(null, "", "/command-center?donem=ozel&bas=2027-02&bit=2027-12");
+    serve((p) =>
+      summary({}, { start: p?.start, end: p?.end, is_default: false, future_rows: 3, future_latest: "2027-03" }),
+    );
+    wrap();
+    await userEvent.click(await screen.findByRole("button", { name: "Toplamlara katarak göster" }));
+    await waitFor(() => expect(summaryCalls().at(-1)?.[1]).toEqual({ params: { start: "2026-11", end: "2027-12" } }));
+  });
+
+  it("a malformed month left in the field stays there, marked invalid, and changes neither the URL nor the figures", async () => {
+    window.history.replaceState(null, "", "/command-center?donem=ozel&bas=2026-01&bit=2026-03");
+    serve((p) => summary({ rows: 5 }, { start: p?.start, end: p?.end, is_default: false }));
+    wrap();
+    await screen.findByText("Gelir");
+    const calls = summaryCalls().length;
+    const end = screen.getByLabelText("Bitiş ayı");
+    expect(end).toHaveAttribute("aria-invalid", "false");
+    // Safari and desktop Firefox render type="month" as a plain text box (jsdom would sanitise the value away).
+    end.setAttribute("type", "text");
+    fireEvent.change(end, { target: { value: "2026-1" } });
+    fireEvent.blur(end);
+    expect(await screen.findByText("Dönem geçerli değil")).toBeInTheDocument();
+    expect(end).toHaveValue("2026-1");
+    expect(end).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Başlangıç ayı")).toHaveAttribute("aria-invalid", "false");
+    expect(end.getAttribute("aria-describedby")).toContain("ledger-period-invalid");
+    expect(window.location.search).toBe("?donem=ozel&bas=2026-01&bit=2026-03");
+    // the figures are those of the last valid period, labelled as such
+    expect(screen.getByText("Gelir")).toBeInTheDocument();
+    expect(screen.getAllByText(/Oca 2026 – Mar 2026 dönemi/).length).toBeGreaterThanOrEqual(1);
+    expect(summaryCalls().length).toBe(calls);
+    // fixing the draft clears the message and commits
+    fireEvent.change(end, { target: { value: "2026-05" } });
+    await waitFor(() => expect(window.location.search).toBe("?donem=ozel&bas=2026-01&bit=2026-05"));
+    expect(screen.queryByText("Dönem geçerli değil")).not.toBeInTheDocument();
+    expect(end).toHaveAttribute("aria-invalid", "false");
+  });
+
   it("marks a period that includes the current month as not over yet", async () => {
     serve(() => summary());
     wrap();

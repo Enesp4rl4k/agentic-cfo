@@ -19,11 +19,13 @@ Usage
     ... --json report.json      write the full result table
     ... --module ceo,org        sweep only these routers
     ... --include-delete        also call DELETE routes (off by default)
+    ... --allow-route-mismatch  warn instead of failing when the instance's routes differ from this checkout's
     python scripts/route_sweep.py --list   print the routes (from the repo's app, no server) and exit
 
 The route list comes from the repo's own app.openapi(), not from the instance: production hides /openapi.json.
 
-Exit code is the number of routes that returned 5xx, capped at 1.
+Exit code is 1 when any route returned 5xx, or when the instance serves /openapi.json with a different route set
+than this checkout (a sweep from another commit); 0 otherwise.
 """
 from __future__ import annotations
 
@@ -183,22 +185,53 @@ def _spec_in_process() -> dict[str, Any]:
     return app.openapi()
 
 
-def load_routes(s: Session | None, modules: set[str] | None) -> list[dict[str, Any]]:
+def _route_pairs(paths: dict[str, Any]) -> set[str]:
+    """Every "METHOD /path" an OpenAPI `paths` object declares."""
+    return {
+        f"{method.upper()} {path}"
+        for path, ops in paths.items()
+        for method in (ops if isinstance(ops, dict) else {})
+        if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
+    }
+
+
+def cross_check(local_paths: dict[str, Any], remote_paths: dict[str, Any] | None, *, allow_mismatch: bool = False) -> str:
+    """Compare the repo's route set with the one the swept instance serves; return a one-line status.
+
+    No remote schema (production hides /openapi.json and answers 404) is "skipped", never a failure. A remote schema
+    whose routes differ from the repo's means this sweep runs from a different commit than the instance it probes, so
+    its result says nothing about that instance: that raises SystemExit(1) naming up to 20 routes, unless
+    `allow_mismatch` downgrades it to a warning line.
+    """
+    if not remote_paths:
+        return "cross-check: instance serves no /openapi.json (hidden in production) - skipped"
+    local, remote = _route_pairs(local_paths), _route_pairs(remote_paths)
+    if local == remote:
+        return "cross-check: instance /openapi.json matches the in-process schema"
+    only_repo, only_instance = sorted(local - remote), sorted(remote - local)
+    diff = [f"{r} (repo only)" for r in only_repo] + [f"{r} (instance only)" for r in only_instance]
+    shown = "\n".join(f"  {d}" for d in diff[:20])
+    more = f"\n  ... and {len(diff) - 20} more" if len(diff) > 20 else ""
+    message = (
+        f"cross-check: the instance and this checkout differ in {len(diff)} routes - the sweep is running from a "
+        f"different commit than the instance it probes:\n{shown}{more}"
+    )
+    if allow_mismatch:
+        return f"WARNING (--allow-route-mismatch) {message}"
+    raise SystemExit(f"{message}\n(use --allow-route-mismatch to continue anyway)")
+
+
+def load_routes(
+    s: Session | None, modules: set[str] | None, *, allow_mismatch: bool = False
+) -> list[dict[str, Any]]:
     spec = _spec_in_process()
     paths = spec.get("paths") or {}
     if not paths:
         raise SystemExit("the in-process app.openapi() has no paths")
     print(f"route list: in-process app.openapi() ({len(paths)} paths)")
     if s is not None:
-        # Optional cross-check against the running instance. Production hides /openapi.json (404): that is expected.
         remote = s.json_call("GET", "/openapi.json", max_bytes=32 * 1024 * 1024).get("paths")
-        if not remote:
-            print("cross-check: instance serves no /openapi.json (hidden in production) - skipped")
-        elif set(remote) != set(paths):
-            diff = sorted(set(remote) ^ set(paths))
-            print(f"cross-check: instance and repo differ in {len(diff)} paths (is it the same commit?): {diff[:5]}")
-        else:
-            print("cross-check: instance /openapi.json matches the in-process schema")
+        print(cross_check(paths, remote, allow_mismatch=allow_mismatch))
     routes: list[dict[str, Any]] = []
     for path, ops in paths.items():
         if not path.startswith("/api/v1"):
@@ -220,6 +253,11 @@ def main() -> int:
     ap.add_argument("--json", dest="json_out")
     ap.add_argument("--module", dest="modules")
     ap.add_argument("--include-delete", action="store_true")
+    ap.add_argument(
+        "--allow-route-mismatch",
+        action="store_true",
+        help="only warn when the instance's /openapi.json differs from this checkout's routes (default: fail)",
+    )
     ap.add_argument("--list", action="store_true", help="print the route list from the repo's app and exit (no server)")
     args = ap.parse_args()
 
@@ -239,7 +277,7 @@ def main() -> int:
     print(f"session ready (org={values['org_id'][:8] or '-'} job={values['job_id'][:8] or '-'})")
 
     modules = {m.strip() for m in args.modules.split(",")} if args.modules else None
-    routes = load_routes(s, modules)
+    routes = load_routes(s, modules, allow_mismatch=args.allow_route_mismatch)
 
     results: list[dict[str, Any]] = []
     failures: list[dict[str, Any]] = []

@@ -60,6 +60,7 @@ export type MessageTree = {
     periodRetry: string;
     periodInvalidTitle: string;
     periodInvalidBody: string;
+    periodDraftBody: string;
     periodEmpty: string;
     periodOfFigure: string;
     openItemsNote: string;
@@ -3602,6 +3603,7 @@ export const en: MessageTree = {
     periodError: "The period totals could not be loaded.",
     periodRetry: "Try again",
     periodInvalidTitle: "The period is not valid",
+    periodDraftBody: "The month you typed is not valid (format YYYY-MM). The totals shown are still for the last valid period; the URL is unchanged.",
     periodInvalidBody: "Choose a start and an end month; the start cannot be after the end. No totals are shown until a valid period is chosen.",
     periodEmpty: "No records in {period}. No totals are shown for this period; that does not mean zero.",
     periodOfFigure: "{period}",

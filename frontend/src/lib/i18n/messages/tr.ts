@@ -60,6 +60,7 @@ export const tr: MessageTree = {
     periodError: "Dönem toplamları alınamadı.",
     periodRetry: "Yeniden dene",
     periodInvalidTitle: "Dönem geçerli değil",
+    periodDraftBody: "Yazdığınız ay geçerli değil (biçim YYYY-AA). Gösterilen toplamlar hâlâ son geçerli döneme ait; adres değişmedi.",
     periodInvalidBody: "Başlangıç ve bitiş ayını seçin; başlangıç bitişten sonra olamaz. Geçerli bir dönem seçilene kadar toplam gösterilmiyor.",
     periodEmpty: "{period} döneminde kayıt yok. Bu dönem için toplam gösterilmiyor; sıfır demek değildir.",
     periodOfFigure: "{period} dönemi",

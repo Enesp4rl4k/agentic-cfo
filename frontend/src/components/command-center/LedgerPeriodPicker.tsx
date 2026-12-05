@@ -17,11 +17,14 @@ export function LedgerPeriodPicker({
   choice,
   onChange,
   invalidId,
+  onDraftInvalidChange,
 }: {
   choice: PeriodChoice;
   onChange: (next: PeriodChoice) => void;
   /** Id of the "period is not valid" message, linked to the inputs while it is shown. */
   invalidId?: string;
+  /** True while a malformed draft is held in an input (left uncommitted); the card says so and keeps its figures. */
+  onDraftInvalidChange?: (held: boolean) => void;
 }) {
   const { t } = useI18n();
   const copy = t.ledger;
@@ -35,14 +38,29 @@ export function LedgerPeriodPicker({
   const custom = choice.kind === "custom" ? choice : null;
   // What is typed is a draft: Safari and desktop Firefox show a plain text box for type="month", so a
   // half-typed "2026-1" must not reach the state or the URL. It is committed once both ends are real
-  // months, or when the field is left (an emptied field then says "not valid").
+  // months, or when the field is left with both ends filled in (an emptied field then says "not valid").
+  // A typed value that is not a month is never committed: on leaving the field it stays in the input, marked
+  // invalid ("held"), while the committed period, the figures and the URL stay as they were.
   const [draft, setDraft] = useState({ start: custom?.start ?? "", end: custom?.end ?? "" });
+  const [held, setHeld] = useState(false);
   useEffect(() => {
     if (custom) setDraft({ start: custom.start, end: custom.end });
+    setHeld(false);
   }, [custom?.start, custom?.end]); // eslint-disable-line react-hooks/exhaustive-deps
-  const edit = (next: { start: string; end: string }, commit: boolean) => {
+  const heldNow = held && !!custom;
+  useEffect(() => {
+    onDraftInvalidChange?.(heldNow);
+  }, [heldNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const malformed = (v: string) => !!v && !isMonth(v);
+  const edit = (next: { start: string; end: string }, leaving: boolean) => {
     setDraft(next);
-    if (commit || (isMonth(next.start) && isMonth(next.end))) {
+    const bothMonths = isMonth(next.start) && isMonth(next.end);
+    if (leaving && (malformed(next.start) || malformed(next.end))) {
+      setHeld(true);
+      return;
+    }
+    if (bothMonths) setHeld(false);
+    if (leaving || bothMonths) {
       if (custom && (next.start !== custom.start || next.end !== custom.end)) onChange({ kind: "custom", ...next });
     }
   };
@@ -97,7 +115,7 @@ export function LedgerPeriodPicker({
               <input
                 {...monthInput}
                 value={draft.start}
-                aria-invalid={startInvalid}
+                aria-invalid={startInvalid || (heldNow && malformed(draft.start))}
                 onChange={(e) => edit({ ...draft, start: e.target.value }, false)}
                 onBlur={() => edit(draft, true)}
               />
@@ -107,7 +125,7 @@ export function LedgerPeriodPicker({
               <input
                 {...monthInput}
                 value={draft.end}
-                aria-invalid={!draft.end || startInvalid}
+                aria-invalid={!draft.end || startInvalid || (heldNow && malformed(draft.end))}
                 onChange={(e) => edit({ ...draft, end: e.target.value }, false)}
                 onBlur={() => edit(draft, true)}
               />
