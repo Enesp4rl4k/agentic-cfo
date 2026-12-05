@@ -149,6 +149,8 @@ Bu liste, yığın kurulmadan önceki eksikleri sayıyordu. **Bölüm 8 maddeler
 
 ## 8. Herkese açık demo kurulumu
 
+> **Bu yığın birleştirilebilir ama bu maddeler kapanmadan herkese açık paylaşılmamalı.** Maddeler 8.7'dedir; özellikle (b) kapanmadan gizlilik metni "24 saat sonra her şey silinir" diye vaat etmemelidir.
+
 Bu bölüm, LinkedIn'den gelen ziyaretçilerin kayıt olmadan konuk girebildiği internete açık demoyu anlatır. Altyapı:
 `docker-compose.demo-public.yml` (kendi proje adı `aicfo-demo-public`, kendi imaj/volume/ağları), `deploy/Caddyfile.demo`,
 `.env.demo-public.example`. Alan adı ve barındırma sağlayıcısı **henüz seçilmedi**: her şey değişkenlerle ayarlanır, bu PR
@@ -189,11 +191,12 @@ dc up -d --build                                                # migrate -> bac
 dc ps                                                           # hepsi healthy; migrate "exited (0)" olmalı
 ```
 
-Golden org'u doldurun (bölüm 2; yalnızca bir kez, `dc` yukarıdaki işlev):
+Golden org'u doldurun (bölüm 2; yalnızca bir kez). `./demo` ve `demo_prefill.py` backend imajında YOK; bu yığında compose bunları depodan
+backend konteynerine **salt-okunur bind mount** eder (`/demo` ve `/app/scripts/demo_prefill.py`). `dc cp` kullanılmaz: kopyalanan dosyalar
+`up -d --build` konteyneri yeniden yaratınca kaybolurdu (sonra `--force` düşer, `./demo` yoksa betik sessizce 25 satırlık yedek CSV'ye
+düşerdi). Mount sayesinde depo sunucuda durduğu sürece her yeniden yaratmada hazırdır; `./demo` yoksa konteyner başlamaz (sessiz yedek yok).
 
 ```bash
-dc cp ./demo backend:/demo
-dc cp ./backend/scripts/demo_prefill.py backend:/app/scripts/demo_prefill.py
 dc exec backend python scripts/demo_prefill.py           # ~2-3 dk
 dc exec backend python scripts/demo_prefill.py --check   # hazırsa çıkış kodu 0
 ```
@@ -209,7 +212,8 @@ dc exec backend python scripts/demo_prefill.py --check   # hazırsa çıkış ko
 | noindex | `curl -sI https://<DEMO_DOMAIN>/ \| grep -i x-robots-tag` -> `noindex, nofollow`; API adında da aynı; `curl -s https://<DEMO_DOMAIN>/robots.txt` -> `Disallow: /` |
 | HSTS | `curl -sI https://<DEMO_DOMAIN>/ \| grep -i strict-transport` |
 | DB/Redis dışarıdan kapalı | **Kendi bilgisayarınızdan**: `nc -zv <sunucu-ip> 5432` ve `nc -zv <sunucu-ip> 6379` reddedilmeli/zaman aşımı. Sunucuda `dc ps` çıktısında yalnızca caddy'de `0.0.0.0:80->80, 443` görünür; `ss -ltnp` yalnızca 22, 80, 443 dinlemeli |
-| Preflight | `dc exec backend python -m app.core.preflight --db` FATAL yok. Beklenen uyarılar: `demo_mode`, `no_llm_key` (anahtarsız), `no_notice_url` (metin bağlantıları boşsa), `retention_dry_run` |
+| Preflight | `dc exec backend python -m app.core.preflight --db`: FATAL yok. **Beklenen (normal) uyarılar**: `demo_mode`, `outbox_noop` (posta bilerek kapalı), `no_llm_key` (anahtarsızsa), `no_error_tracking` (SENTRY_DSN yok), `no_field_key` (FIELD_ENCRYPTION_KEY yok), `no_operator` (PLATFORM_OPERATOR_EMAILS boş), `no_support_contact` (SUPPORT_CONTACT boş), `no_notice_url` (metin bağlantıları boşsa), `retention_dry_run`, golden doldurulmadan önce `demo_golden_missing`. `mail_required_no_sender` **beklenmez** (compose `EMAIL_VERIFICATION_REQUIRED=false` verir). Listede olmayan her uyarı yenidir: inceleyin. Not: liste kaynak koda göre yazıldı, çalışan yığında doğrulanmadı |
+| Frontend -> API adı | NextAuth'un sunucu tarafı `authorize` çağrısı sunucunun kendi herkese açık API adına ulaşmasını ister: `dc exec frontend wget -qO- https://<DEMO_API_DOMAIN>/api/v1/system/health` yanıt vermeli. Yanıt yoksa konuk girişi tarayıcıda "giriş başarısız" olur: sağlayıcının hairpin NAT/DNS davranışını kontrol edin |
 | Cron'lar | `dc logs worker \| grep -i "demo_guest_ttl_purge\|demo_golden_refresh"` (zamanlayıcı kayıtları; saat :25 ve :40'ta tetiklenir) |
 | IP sınırı | `/demo/guest`'e art arda 6 istek: altıncı 429 dönmeli. Hepsi aynı IP'den geliyorsa ve herkes tek bucket'a düşüyorsa `TRUSTED_PROXY_COUNT=1` ve Caddy'nin `header_up X-Forwarded-For` ayarını kontrol edin |
 | Posta kapalı | `dc exec backend printenv OUTBOX_TRANSPORT` -> `noop`; `printenv \| grep SMTP` boş |
@@ -220,14 +224,14 @@ dc exec backend python scripts/demo_prefill.py --check   # hazırsa çıkış ko
   sorgu dizesindeki `token`, `access_token`, `refresh_token`, `code`, `state` ve `Authorization`/`Cookie` başlıkları maskelenir.
 - Golden bayatladı mı: `dc exec backend python -m app.core.preflight --db` içinde `demo_golden_stale` ve worker günlüğünde
   `Demo golden yenileme hatasi`. Bunun için **alarm yoktur** (8.7); gün aşırı bakın.
-- Güncelleme: `git pull && dc up -d --build` (migrate her seferinde çalışır). Geri alma: `IMAGE_TAG`'i önceki SHA'ya çevirip `dc up -d`.
+- Güncelleme: `git pull && dc up -d --build` (migrate her seferinde çalışır; demo dosyaları bind mount olduğundan yeniden kopyalama gerekmez, depo sunucuda kalmalı). Geri alma: `IMAGE_TAG`'i önceki SHA'ya çevirip `dc up -d`.
 - Yedek: demo verisi (konuk) geçicidir; golden `demo_prefill.py` ile yeniden üretilebilir. Yine de `postgres_data` hacmi
   `dc exec postgres pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" > yedek.sql` ile alınabilir.
 
 ### 8.5 Sıfırlama ve kaldırma
 
 ```bash
-dc exec backend python scripts/demo_prefill.py --force   # golden'ı baştan üretir (konuklara dokunmaz)
+dc exec backend python scripts/demo_prefill.py --force   # golden'ı baştan üretir (konuklara dokunmaz; dosyalar bind mount'tan gelir)
 dc restart backend worker worker-maintenance             # yapılandırma değişikliğinden sonra
 dc down                                                  # durdurur; veri (hacimler) kalır
 dc down -v                                               # TÜM demo verisini siler: yalnızca bu yığının hacimleri
@@ -266,6 +270,19 @@ konuk LLM bütçe tavanları (`LLM_BUDGET_GUEST_*`), güvenilir vekil (`TRUSTED_
    (`PRIVACY_NOTICE_URL`, `TERMS_URL`) hukuken sahibinin kararıdır.
 9. **Çalıştırılmadı:** imaj derlemesi, `caddy validate`, golden doldurma ve konuk girişi bir sunucuda denenmedi (8.3'e bakın).
    Özellikle `REGISTRATION_MODE=closed` iken konuk akışının (`/demo/guest` kayıt modunu okumaz) sorunsuz olduğunu ilk kurulumda doğrulayın.
+
+**Yayın öncesi inceleme bulguları (herkese açık paylaşımdan önce sahibin görmesi gerekenler):**
+
+- (a) Toplam konuk sayısına tavan yok ve yükleme hacmi (`uploads_data`) için kota yok; veri kaynağı dosyaları konuk temizliğinde hiç silinmez, disk zamanla dolar.
+- (b) Konuk temizliği, org'a bağlı başka tablolarda satır bırakır: bağlayıcı bağlantıları (konuğun yazdığı jetonlar dahil), LLM çağrı günlükleri,
+  bildirimler, uyarı tercihleri, outbox satırları, davetler. Bu giderilene kadar gizlilik metni **"24 saat sonra her şey silinir" vaadini
+  VERMEMELİDİR**; konuklara gerçek bir jeton/parola yazmamaları söylenmelidir.
+- (c) Canlı güncellemeler (SSE) süreç başına 50 bağlantıyla sınırlıdır ve tek bir konuk hepsini tüketebilir (diğer ziyaretçiler canlı güncelleme alamaz).
+- (d) Konuk OWNER, sunucunun herkese açık URL'leri çekmesini ya da kendi jetonlarıyla entegrasyonları çağırmasını sağlayabilir (giden istek koruması
+  özel ve metadata adreslerini engeller, ama genel adresler serbesttir).
+- (e) Org silme bekleme süresi (7 gün), konuk ömründen (24 saat) **uzun kalmalıdır**: klonlanan işler golden dosyalarını paylaşır; süre kısaltılırsa
+  konuk silinirken golden'ın dosyaları da gidebilir. Bu iki ayarı birlikte değiştirin.
+- (f) Kenarda IP başına hız sınırı ve CAPTCHA yok (yukarıda 4 ve 6).
 
 ### 8.8 Sahibin vermesi gereken kararlar
 
