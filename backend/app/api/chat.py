@@ -728,19 +728,19 @@ async def chat_with_agent(
 
         stream_turn = StreamTurn(conv_svc, user_id, session_id, body.question, {"agent_filter": body.agent_filter})
 
-        async def _generate():   # the turn is stored once by `stream_turn` (the budget/length notes are shown, never stored)
-            async for line in stream_turn.sse(stream_chat_with_cfo(
-                question=body.question,
-                dashboard=enriched_dashboard,
-                transactions=[],
-                conversation_history=conversation_history,
-                system_prompt_override=system_prompt_with_evidence,
-                finish_reasons=stream_turn.finish_reasons,
-            )):
-                yield line
+        # the turn is stored once by `stream_turn` (the budget/length notes are shown, never stored); no wrapping generator,
+        # so closing the response body closes the generator that holds the storing `finally`
+        body_stream = stream_turn.sse(stream_chat_with_cfo(
+            question=body.question,
+            dashboard=enriched_dashboard,
+            transactions=[],
+            conversation_history=conversation_history,
+            system_prompt_override=system_prompt_with_evidence,
+            finish_reasons=stream_turn.finish_reasons,
+        ))
 
         return StreamingResponse(
-            _generate(),
+            body_stream,
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )

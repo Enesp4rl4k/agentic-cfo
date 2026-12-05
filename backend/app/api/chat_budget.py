@@ -7,6 +7,7 @@ it plus the stream's output allowance). `with_budget_notice` covers what is left
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from typing import Any
@@ -18,6 +19,18 @@ from app.platform.model_gateway import LLMBudgetExceeded, ensure_llm_budget
 logger = logging.getLogger(__name__)
 
 LENGTH_NOTE_TR = "Yanıt, modelin uzunluk sınırına ulaştığı için yarıda kesildi."  # one SSE line, shown and never stored
+FILTER_NOTE_TR = "Yanıt, sağlayıcının içerik filtresi nedeniyle yarıda kesildi."
+OTHER_CUT_NOTE_TR = "Yanıt tamamlanmadan sona erdi."
+_COMPLETE_REASONS = frozenset({"stop", "tool_calls", "function_call", "end_turn", "stop_sequence"})
+_PENDING: set[asyncio.Task[None]] = set()   # strong references: a store that outlives a cancelled stream must not be collected
+
+
+def cut_note(finish_reasons: list[str]) -> str | None:
+    """The one-line note for a stream the provider ended without finishing the answer (None: it finished)."""
+    cut = [r for r in finish_reasons if r not in _COMPLETE_REASONS]
+    if not cut:
+        return None
+    return LENGTH_NOTE_TR if "length" in cut else FILTER_NOTE_TR if "content_filter" in cut else OTHER_CUT_NOTE_TR
 
 
 async def precheck(org_id: str | None, *prompt_parts: Any) -> None:
@@ -60,15 +73,24 @@ class StreamTurn:
                 if not (self._notes and chunk is self._notes[-1]):
                     self._answer.append(chunk)
                 yield f"data: {chunk}\n\n"
-            if "length" in self.finish_reasons:
-                self._notes.append(LENGTH_NOTE_TR)
-                yield f"data: {LENGTH_NOTE_TR}\n\n"
+            if note := cut_note(self.finish_reasons):
+                self._notes.append(note)
+                yield f"data: {note}\n\n"
         except BaseException:   # re-raised below: only marks the answer cut (CancelledError and GeneratorExit included)
             self._broken = True
             raise
         finally:
-            await self._remember()
+            await self._remember_surviving_cancel()
         yield "data: [DONE]\n\n"
+
+    async def _remember_surviving_cancel(self) -> None:
+        """Store in a task of its own: a client that went away cancels the stream's scope, and a cancelled scope cancels
+        every await inside it (the store's first real round trip too), which would lose the turn. The cancellation
+        still propagates afterwards."""
+        task = asyncio.ensure_future(self._remember())
+        _PENDING.add(task)
+        task.add_done_callback(_PENDING.discard)
+        await asyncio.shield(task)
 
     async def _remember(self) -> None:
         answer = "".join(self._answer)

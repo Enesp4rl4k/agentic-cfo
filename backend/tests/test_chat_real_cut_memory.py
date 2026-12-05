@@ -204,3 +204,119 @@ async def test_a_storage_failure_does_not_mask_the_original_error(memory):
     with pytest.raises(_Boom):
         async for _ in _turn(memory, Broken()).sse(stream()):
             pass
+
+
+# ── 3. a real disconnect cancels the whole scope: the store must still happen ──
+
+def _slow_store(monkeypatch, delay=0.05):
+    """The in-process store never suspends; a Redis round trip does. This one genuinely suspends first."""
+    from app.services.conversation_memory import ConversationMemoryService
+
+    real = ConversationMemoryService.append_turn
+
+    async def slow(self, *a, **k):
+        await asyncio.sleep(delay)
+        return await real(self, *a, **k)
+
+    monkeypatch.setattr(ConversationMemoryService, "append_turn", slow)
+
+
+async def _disconnecting_response(body_stream, after=0.2):
+    """Starlette's real StreamingResponse (ASGI spec 2.3: a task group cancels the stream when the client goes away)."""
+    from starlette.responses import StreamingResponse
+
+    async def receive():
+        await asyncio.sleep(after)
+        return {"type": "http.disconnect"}
+
+    async def send(_message):
+        pass
+
+    await StreamingResponse(body_stream, media_type="text/event-stream")(
+        {"type": "http", "asgi": {"spec_version": "2.3"}}, receive, send)
+
+
+async def test_a_client_disconnect_still_stores_the_partial_when_the_store_suspends(monkeypatch, memory):
+    _slow_store(monkeypatch)
+
+    async def stream(**_k):
+        yield "Yarısı "
+        await asyncio.sleep(60)
+
+    await _disconnecting_response(_turn(memory).sse(stream()))
+    await asyncio.sleep(0.2)            # the store runs on after the cancelled scope has unwound
+    turns = _turns(memory)
+    assert [(t["role"], t["content"]) for t in turns] == [("user", Q), ("assistant", "Yarısı ")]
+    assert turns[1]["metadata"].get("incomplete") is True
+
+
+async def test_the_endpoint_stores_the_partial_when_the_client_disconnects(monkeypatch, memory):
+    """Through the endpoint's own body stream (no extra generator in between) and the real ASGI app."""
+    import json
+
+    import app.agents.chat_agent as ca
+    from app.main import app
+
+    _slow_store(monkeypatch)
+    monkeypatch.setattr(get_settings(), "openai_api_key", "sk-test-not-real")
+
+    async def stream(*_a, **_k):
+        yield "Yarısı "
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(ca, "stream_chat_with_cfo", stream)
+    async with bellek_istemcisi() as client:
+        headers, _org, _ = await kullanici(client, "cut-disconnect@example.com")
+        payload = json.dumps({"question": Q, "stream": True, "session_id": "s-cut"}).encode()
+        sent = False
+
+        async def receive():
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": payload, "more_body": False}
+            await asyncio.sleep(0.3)
+            return {"type": "http.disconnect"}
+
+        async def send(_message):
+            pass
+
+        scope = {
+            "type": "http", "asgi": {"spec_version": "2.3", "version": "3.0"}, "http_version": "1.1", "method": "POST",
+            "path": "/api/v1/chat/agent", "raw_path": b"/api/v1/chat/agent", "query_string": b"", "scheme": "http",
+            "server": ("test", 80), "client": ("127.0.0.1", 1), "root_path": "",
+            "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(payload)).encode()),
+                        *[(k.lower().encode(), v.encode()) for k, v in headers.items()]],
+        }
+        await app(scope, receive, send)
+        await asyncio.sleep(0.3)
+    turns = _turns(memory)
+    assert [(t["role"], t["content"]) for t in turns] == [("user", Q), ("assistant", "Yarısı ")]
+    assert turns[1]["metadata"].get("incomplete") is True
+
+
+# ── 4. a provider that ends the answer without finishing it ───────────────────
+
+@pytest.mark.parametrize("reason, note", [
+    ("content_filter", "FILTER_NOTE_TR"), ("length", "LENGTH_NOTE_TR"), ("something_new", "OTHER_CUT_NOTE_TR")])
+async def test_every_cut_finish_reason_is_stored_incomplete_with_a_note(monkeypatch, memory, reason, note):
+    import app.api.chat_budget as cb
+
+    async def stream(*_a, finish_reasons=None, **_k):
+        yield "Başı. "
+        finish_reasons.append(reason)
+
+    res = await _post(monkeypatch, stream, f"cut-{reason}@example.com")
+    turns = _turns(memory)
+    assert turns[1]["content"] == "Başı. " and turns[1]["metadata"].get("incomplete") is True
+    assert f"data: {getattr(cb, note)}\n\n" in res.text and getattr(cb, note) not in turns[1]["content"]
+
+
+@pytest.mark.parametrize("reason", ["stop", "tool_calls", "function_call"])
+async def test_a_normal_finish_reason_is_not_marked(monkeypatch, memory, reason):
+    async def stream(*_a, finish_reasons=None, **_k):
+        yield "Tam."
+        finish_reasons.append(reason)
+
+    res = await _post(monkeypatch, stream, f"ok-{reason}@example.com")
+    assert not _turns(memory)[1]["metadata"].get("incomplete") and "kesildi" not in res.text
