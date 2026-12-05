@@ -60,6 +60,8 @@ export function LedgerCard() {
     setChoice((prev) => (JSON.stringify(prev) === JSON.stringify(fromUrl) ? prev : fromUrl));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlKey]);
+  // A malformed month typed into the picker: not committed, so the figures below stay those of the last valid period.
+  const [draftHeld, setDraftHeld] = useState(false);
   const resolved = resolveChoice(choice);
   const params = summaryParams(resolved);
   const isDefault = choice.kind === "preset" && choice.id === "last12";
@@ -150,12 +152,19 @@ export function LedgerCard() {
           {failureMessage(failure, copy.actionError, t.roleGate.forbidden)}
         </p>
       )}
-      <LedgerPeriodPicker choice={choice} onChange={pick} invalidId={resolved.state === "invalid" ? INVALID_ID : undefined} />
+      <LedgerPeriodPicker
+        choice={choice}
+        onChange={pick}
+        onDraftInvalidChange={setDraftHeld}
+        invalidId={resolved.state === "invalid" || draftHeld ? INVALID_ID : undefined}
+      />
       <div aria-live="polite">
-        {resolved.state === "invalid" && (
+        {(resolved.state === "invalid" || draftHeld) && (
           <div id={INVALID_ID} role="status" className="rounded-md border border-border p-3 text-xs">
             <p className="font-medium">{copy.periodInvalidTitle}</p>
-            <p className="mt-0.5 text-muted-foreground">{copy.periodInvalidBody}</p>
+            <p className="mt-0.5 text-muted-foreground">
+              {resolved.state === "invalid" ? copy.periodInvalidBody : copy.periodDraftBody}
+            </p>
           </div>
         )}
         {resolved.state !== "invalid" && summaryLoading && (
@@ -190,7 +199,8 @@ export function LedgerCard() {
                 pick({
                   kind: "custom",
                   start: (period.start ?? "") < now ? (period.start ?? "") : now,
-                  end: period.future_latest ?? "",
+                  // Never shrink the end the person chose: the later of it and the latest future row.
+                  end: (period.end ?? "") > (period.future_latest ?? "") ? (period.end ?? "") : (period.future_latest ?? ""),
                 })
               }
             >

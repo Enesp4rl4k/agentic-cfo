@@ -307,6 +307,11 @@ gated routes are the ones most worth probing. Destructive and outbound routes
 (DELETE, webhooks, anything that sends mail or money) are skipped by name, each
 with its reason in `SKIP`.
 
+If the instance does serve `/openapi.json` (development, not production) and its routes differ from the checkout's, the sweep
+fails and names up to 20 of the differing routes: it would be probing a different commit than the one you think you are
+testing. An instance that answers 404 for `/openapi.json` is skipped, not failed. `--allow-route-mismatch` turns the
+failure into a warning.
+
 This is the check that finds handlers nobody has ever called. Its first run over
 309 routes turned up ten, including a board deck that had always come back blank
 and a workspace endpoint no user could call twice.
