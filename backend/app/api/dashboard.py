@@ -55,7 +55,7 @@ async def get_dashboard(
     if not report:
         raise HTTPException(
             status_code=404,
-            detail="Dashboard data not found. Ensure the analysis job has completed.",
+            detail="Panel verisi bulunamadı. Analizin tamamlandığından emin olun.",
         )
     data = dict(report.data or {})
     data["provenance"] = {

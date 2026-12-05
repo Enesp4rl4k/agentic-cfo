@@ -163,7 +163,7 @@ async def swot_from_job(
     if not data:
         raise HTTPException(
             status_code=404,
-            detail=f"Job {req.job_id} icin rapor bulunamadi"
+            detail="Bu analiz için rapor bulunamadı."
         )
 
     try:
@@ -199,7 +199,7 @@ async def swot_from_org(
     if not ctx:
         raise HTTPException(
             status_code=404,
-            detail=f"Org {req.org_id} icin veri bulunamadi"
+            detail="Bu şirket için veri bulunamadı."
         )
 
     try:

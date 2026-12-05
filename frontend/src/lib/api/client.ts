@@ -10,6 +10,51 @@ export const apiClient = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+// ── Words the user can read ───────────────────────────────────────────────────
+// The product is Turkish: whatever this client has to say itself (the server
+// said nothing readable, or never answered) is Turkish too. They live here, not
+// in the i18n messages, for now; move them there when that file is free.
+export const API_MESSAGES = {
+  sessionExpired: "Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.",
+  network:
+    "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.",
+  timeout: "Sunucu zamanında yanıt vermedi. Lütfen biraz sonra yeniden deneyin.",
+  invalidInput:
+    "Girdiğiniz bilgilerde bir sorun var. Alanları kontrol edip yeniden deneyin.",
+  unknown: "Beklenmeyen bir sorun oluştu. Lütfen yeniden deneyin.",
+  // The billing page's own fallbacks (see above: not in the i18n messages yet).
+  billingLoad: "Fatura bilgileri yüklenemedi. Lütfen sayfayı yenileyip yeniden deneyin.",
+  checkoutUrl: "Ödeme sayfası açılamadı. Lütfen yeniden deneyin.",
+  checkout: "Ödeme başlatılamadı. Lütfen yeniden deneyin.",
+  portalUrl: "Abonelik yönetim sayfası açılamadı. Lütfen yeniden deneyin.",
+  portal: "Abonelik yönetim sayfası açılamadı. Lütfen yeniden deneyin.",
+} as const;
+
+/**
+ * The sentence for a failed request: the server's own `detail` when it is
+ * text (the API answers in Turkish), else a Turkish fallback by cause. axios'
+ * own English ("Network Error", "timeout of 30000ms exceeded") never reaches
+ * a screen.
+ */
+export function apiErrorMessage(error: unknown): string {
+  const e = error as {
+    code?: string;
+    response?: { data?: { detail?: unknown; error?: unknown } };
+  } | null;
+  const data = e?.response?.data;
+  const detail = data?.detail;
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (detail && typeof detail === "object" && !Array.isArray(detail)) {
+    const said = (detail as { message?: unknown }).message;
+    if (typeof said === "string" && said.trim()) return said;
+  }
+  if (Array.isArray(detail)) return API_MESSAGES.invalidInput;
+  if (typeof data?.error === "string" && data.error.trim()) return data.error;
+  if (e?.code === "ECONNABORTED" || e?.code === "ETIMEDOUT") return API_MESSAGES.timeout;
+  if (!e?.response) return API_MESSAGES.network;
+  return API_MESSAGES.unknown;
+}
+
 // ── Request: attach NextAuth access_token ─────────────────────────────────────
 function sessionExpired(): never {
   void signOut({ redirect: false })
@@ -17,7 +62,7 @@ function sessionExpired(): never {
     .finally(() => {
       window.location.href = "/auth/login?reason=session_expired";
     });
-  throw new Error("Session expired. Please log in again.");
+  throw new Error(API_MESSAGES.sessionExpired);
 }
 
 apiClient.interceptors.request.use(async (config) => {
@@ -48,14 +93,10 @@ apiClient.interceptors.response.use(
         // signOut failed — still redirect
         window.location.href = "/auth/login?reason=session_expired";
       }
-      return Promise.reject(new Error("Session expired. Please log in again."));
+      return Promise.reject(new Error(API_MESSAGES.sessionExpired));
     }
 
-    const message =
-      error.response?.data?.detail ??
-      error.response?.data?.error ??
-      error.message ??
-      "Unknown error";
+    const message = apiErrorMessage(error);
     // Still an Error, but it keeps the status: a caller that must tell "not
     // allowed" (403, with a reason worth showing) from "could not reach the
     // server" can.

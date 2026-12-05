@@ -155,12 +155,12 @@ async def get_alert_digest(
     """
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
 
     if job.status not in (JobStatus.COMPLETED, JobStatus.AWAITING_REVIEW):
         raise HTTPException(
             status_code=409,
-            detail=f"Job status is '{job.status}' — digest only available for completed jobs.",
+            detail="Özet yalnızca tamamlanmış analizler için hazırlanır; bu analiz henüz tamamlanmadı.",
         )
 
     # Load dashboard JSON
@@ -286,7 +286,7 @@ async def get_top_alerts(
     """
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
 
     result = await db.execute(
         select(Report)

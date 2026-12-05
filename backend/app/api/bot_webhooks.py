@@ -51,7 +51,7 @@ async def whatsapp_verify(
     if hub_mode == "subscribe" and hmac.compare_digest(hub_verify_token or "", settings.whatsapp_verify_token):
         logger.info("WhatsApp webhook verified.")
         return Response(content=hub_challenge, media_type="text/plain")
-    raise HTTPException(status_code=403, detail="Verification failed.")
+    raise HTTPException(status_code=403, detail="Doğrulama başarısız.")
 
 
 # ── WhatsApp Inbound Messages ─────────────────────────────────────────────────
@@ -72,7 +72,7 @@ async def whatsapp_inbound(request: Request, db: AsyncSession = Depends(get_db))
         settings.whatsapp_app_secret.encode(), body_bytes, hashlib.sha256
     ).hexdigest()
     if not hmac.compare_digest(expected, request.headers.get("X-Hub-Signature-256", "")):
-        raise HTTPException(status_code=403, detail="Invalid WhatsApp signature.")
+        raise HTTPException(status_code=403, detail="WhatsApp imzası geçersiz.")
     import json as _json
 
     payload = _json.loads(body_bytes or b"{}")
@@ -153,7 +153,7 @@ async def slack_events(request: Request, db: AsyncSession = Depends(get_db)) -> 
     ts = request.headers.get("X-Slack-Request-Timestamp", "")
     sig = request.headers.get("X-Slack-Signature", "")
     if not _verify_slack_signature(body_bytes, ts, sig, settings.slack_signing_secret):
-        raise HTTPException(status_code=403, detail="Invalid Slack signature.")
+        raise HTTPException(status_code=403, detail="Slack imzası geçersiz.")
 
     payload: dict[str, Any] = {}
     content_type = request.headers.get("content-type", "")

@@ -534,9 +534,9 @@ async def mark_breach_notified(
     try:
         row = await db.get(BreachNotification, breach_id)
         if row is None:
-            raise HTTPException(status_code=404, detail=f"Breach '{breach_id}' not found.")
+            raise HTTPException(status_code=404, detail=f"İhlal kaydı bulunamadı: '{breach_id}'.")
         if not current_user_org_matches(user, row.org_id):
-            raise HTTPException(status_code=404, detail=f"Breach '{breach_id}' not found.")
+            raise HTTPException(status_code=404, detail=f"İhlal kaydı bulunamadı: '{breach_id}'.")
         if row.status != "notified":   # a second click on an already-filed breach decides nothing new
             before = {"status": row.status}
             row.status = "notified"

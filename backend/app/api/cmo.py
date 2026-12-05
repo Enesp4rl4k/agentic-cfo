@@ -56,8 +56,7 @@ async def run_cmo_analysis(
         raise HTTPException(
             status_code=400,
             detail=(
-                "At least one data source required: "
-                "campaign_csv, funnel_csv, or cohort_csv."
+                "En az bir veri dosyası yükleyin (kampanya, satış hunisi ya da kohort CSV'si)."
             ),
         )
 
@@ -116,9 +115,9 @@ async def run_cmo_analysis(
             "error": None,
         }
 
-    except Exception as exc:
+    except Exception:
         logger.exception("CMO pipeline failed for job=%s", job_id)
-        raise HTTPException(status_code=500, detail=f"CMO analysis failed: {exc}")
+        raise HTTPException(status_code=500, detail="Pazarlama analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
 
 @router.get("/cmo/health-check")

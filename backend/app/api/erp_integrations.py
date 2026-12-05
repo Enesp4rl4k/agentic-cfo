@@ -62,7 +62,7 @@ def _get_org_id(current_user: User) -> str:
     """User'dan org_id cek."""
     org_id = getattr(current_user, "org_id", None) or getattr(current_user, "organization_id", None)
     if not org_id:
-        raise HTTPException(status_code=400, detail="Kullanici bir organizasyona bagli degil")
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
     return str(org_id)
 
 
@@ -72,7 +72,7 @@ async def _owned_integration(db: AsyncSession, integration_id: str, org_id: str)
         select(ERPIntegration).where(ERPIntegration.id == integration_id, ERPIntegration.org_id == org_id)
     )).scalar_one_or_none()
     if row is None:
-        raise HTTPException(status_code=404, detail="Entegrasyon bulunamadi")
+        raise HTTPException(status_code=404, detail="Entegrasyon bulunamadı.")
     return row
 
 
@@ -189,7 +189,7 @@ async def parasut_firma(
         select(ERPIntegration).where(ERPIntegration.org_id == org_id, ERPIntegration.provider == "parasut")
     )).scalar_one_or_none()
     if row is None:
-        raise HTTPException(status_code=404, detail="Entegrasyon bulunamadi")
+        raise HTTPException(status_code=404, detail="Entegrasyon bulunamadı.")
     try:
         await ParasutConnector(db).firma_sec(row, body.company_id.strip())
     except ValueError as exc:
@@ -234,7 +234,7 @@ async def parasut_otomatik(
         select(ERPIntegration).where(ERPIntegration.org_id == org_id, ERPIntegration.provider == "parasut")
     )).scalar_one_or_none()
     if row is None:
-        raise HTTPException(status_code=404, detail="Entegrasyon bulunamadi")
+        raise HTTPException(status_code=404, detail="Entegrasyon bulunamadı.")
     row.auto_sync_enabled = body.aralik != "kapali"
     if body.aralik != "kapali":
         row.sync_interval_hours = 24 if body.aralik == "gunluk" else 168
@@ -286,7 +286,7 @@ async def _csv_sync(kaynak: str, file: UploadFile, current_user: User, db: Async
 
     content = await file.read()
     if len(content) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Dosya boyutu 10MB sinirini asiyor")
+        raise HTTPException(status_code=413, detail="Dosya 10 MB sınırını aşıyor.")
     org_id = _get_org_id(current_user)
     connector = LogoTigerConnector(db) if kaynak == "logo_tiger" else MikroConnector(db)
     kwargs: dict[str, Any] = {"org_id": org_id, "csv_content": _decode(content)}
