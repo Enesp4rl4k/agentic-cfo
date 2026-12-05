@@ -159,6 +159,7 @@ async def test_issuing_needs_a_signed_in_user_and_a_known_channel(client) -> Non
     assert r.status_code == 200
     data = r.json()["data"]
     assert data["expires_in"] == ws_ticket.TTL_SECONDS
+    assert data["org_id"] == org_id  # the page checks this is the company it is showing
     # the ticket is the user's, in the user's own company, for the alerts channel only
     assert await ws_ticket.consume(data["ticket"], "ws:chat") is None
     r2 = await client.post("/api/v1/ws/ticket", headers=headers, json={"channel": "alerts"})
@@ -210,6 +211,7 @@ class _FeedSocket:
     def __init__(self) -> None:
         self.sent: list[str] = []
         self.closed: int | None = None
+        self.reason: str | None = None
         self._done = asyncio.Event()
 
     async def accept(self) -> None:
@@ -224,8 +226,9 @@ class _FeedSocket:
         await self._done.wait()
         raise WebSocketDisconnect()
 
-    async def close(self, code: int = 1000) -> None:
+    async def close(self, code: int = 1000, reason: str | None = None) -> None:
         self.closed = code
+        self.reason = reason
         self._done.set()
 
 
@@ -257,6 +260,30 @@ async def _run_feed(monkeypatch, *, lifetime: int, jump: int) -> _FeedSocket:
 async def test_the_alerts_feed_ends_when_the_access_token_would_have_expired(monkeypatch) -> None:
     sock = await _run_feed(monkeypatch, lifetime=60, jump=61)
     assert sock.closed == ws_auth.REFUSED
+    assert sock.reason == "session_expired"
+
+
+@pytest.mark.asyncio
+async def test_the_alerts_feed_of_a_removed_member_closes_without_the_expiry_reason(monkeypatch) -> None:
+    """Removal is not expiry even when the session has also run out: no page may reconnect on it."""
+    async with gecici_veritabani() as maker:
+        monkeypatch.setattr(ws_auth, "session_factory", lambda: maker)
+        user = await _user(maker, org_id=ORG_A)
+        ticket = await ws_ticket.issue(user.id, ORG_A, 0, "ws:alerts", int(time.time()) + 60)
+        real_time, real_sleep = time.time, asyncio.sleep
+
+        async def fast_sleep(_s: float) -> None:
+            async with maker() as db:  # after the connect: the member leaves the company ...
+                (await db.get(type(user), user.id)).org_id = None
+                await db.commit()
+            monkeypatch.setattr(time, "time", lambda: real_time() + 61)  # ... and the session has run out too
+            await real_sleep(0)
+
+        monkeypatch.setattr(asyncio, "sleep", fast_sleep)
+        sock = _FeedSocket()
+        await ws_alerts.ws_alerts(ORG_A, sock, ticket)  # type: ignore[arg-type]
+        assert sock.closed == ws_auth.REFUSED and sock.reason is None
+
 
 
 @pytest.mark.asyncio

@@ -355,6 +355,7 @@ class _Socket:
         self._messages = list(messages)
         self.sent: list[str] = []
         self.closed: int | None = None
+        self.reason: str | None = None
 
     async def accept(self):
         return None
@@ -373,8 +374,9 @@ class _Socket:
     async def send_text(self, text):
         self.sent.append(text)
 
-    async def close(self, code=1000):
+    async def close(self, code=1000, reason=None):
         self.closed = code
+        self.reason = reason
         self.client_state = self.WebSocketState.DISCONNECTED
 
 
@@ -413,6 +415,7 @@ async def test_chat_socket_refuses_the_next_message_after_removal(client, monkey
     ws, asked = await _chat(client, monkeypatch, uid, [q, remove, q])
     assert asked == [b], "the first message, before removal, is answered for B"
     assert ws.closed == 1008 and asked.count(b) == 1
+    _assert_generic_refusal(ws)
 
 
 async def test_chat_socket_never_answers_about_the_old_company_after_a_switch(client, monkeypatch):
@@ -425,6 +428,7 @@ async def test_chat_socket_never_answers_about_the_old_company_after_a_switch(cl
     q = json.dumps({"type": "chat", "question": "ciro?"})
     ws, asked = await _chat(client, monkeypatch, uid, [switch, q])
     assert asked == [] and ws.closed == 1008
+    _assert_generic_refusal(ws)
 
 
 async def test_chat_socket_refuses_a_deactivated_user(client, monkeypatch):
@@ -438,6 +442,15 @@ async def test_chat_socket_refuses_a_deactivated_user(client, monkeypatch):
     q = json.dumps({"type": "chat", "question": "ciro?"})
     ws, asked = await _chat(client, monkeypatch, uid, [deactivate, q])
     assert asked == [] and ws.closed == 1008
+    _assert_generic_refusal(ws)
+
+
+def _assert_generic_refusal(ws) -> None:
+    """Removal, a switch of company and deactivation never carry the expiry signal a page may reconnect on."""
+    frames = [json.loads(t) for t in ws.sent if '"error"' in t]
+    assert frames and all("code" not in f for f in frames), frames
+    assert "geçerli değil" in frames[-1]["message"]
+    assert ws.reason is None
 
 
 def _clock_forward(monkeypatch, seconds: int):
@@ -456,6 +469,25 @@ async def test_chat_socket_ends_when_the_access_token_it_was_asked_for_expires(c
     ws, asked = await _chat(client, monkeypatch, uid, [q, _clock_forward(monkeypatch, 61), q], lifetime=60)
     assert len(asked) == 1, "only the message before expiry is answered"
     assert ws.closed == 1008
+    frame = [json.loads(t) for t in ws.sent if '"error"' in t][-1]  # the last one: the refusal
+    assert frame["code"] == "session_expired" and "geçerli değil" in frame["message"]  # the human text stays
+    assert ws.reason == "session_expired"
+
+
+async def test_an_expired_session_that_was_also_switched_away_carries_no_expiry_signal(client, monkeypatch):
+    """A page reconnects only on a pure expiry: if the company was switched too, the generic refusal applies."""
+    headers, a, b, uid = await viewer_in_a_owner_in_b(client)
+    await client.post(f"{P}/org/switch", headers=headers, json={"org_id": b})
+    forward = _clock_forward(monkeypatch, 61)
+
+    async def switch_and_expire():
+        assert (await client.post(f"{P}/org/switch", headers=headers, json={"org_id": a})).status_code == 200
+        await forward()
+
+    q = json.dumps({"type": "chat", "question": "ciro?"})
+    ws, asked = await _chat(client, monkeypatch, uid, [switch_and_expire, q], lifetime=60)
+    assert asked == [] and ws.closed == 1008
+    _assert_generic_refusal(ws)
 
 
 async def test_chat_socket_that_only_pings_does_not_outlive_the_session(client, monkeypatch):
@@ -463,6 +495,7 @@ async def test_chat_socket_that_only_pings_does_not_outlive_the_session(client, 
     ping = json.dumps({"type": "ping"})
     ws, asked = await _chat(client, monkeypatch, uid, [ping, _clock_forward(monkeypatch, 61), ping], lifetime=60)
     assert asked == [] and ws.closed == 1008 and ws.sent.count(json.dumps({"type": "pong"})) == 1
+    assert json.loads(ws.sent[-1])["code"] == "session_expired" and ws.reason == "session_expired"
 
 
 async def test_chat_socket_still_answers_just_before_expiry(client, monkeypatch):

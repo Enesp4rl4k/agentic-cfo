@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import type { ChatEvidenceMeta } from "@/components/ui/chat-evidence-chips";
 import { explainRefusal, POLICY_CLOSE, type LiveRefusal } from "@/lib/liveRefusal";
-import { fetchWsTicket, withTicket } from "@/lib/wsTicket";
+import { fetchWsTicket, SESSION_EXPIRED, withTicket } from "@/lib/wsTicket";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -33,8 +33,8 @@ interface UseWSChatOptions {
   onError?: (msg: string) => void;
 }
 
-// The server's error frame before it closes the socket because the session behind it ended (backend ws_stream).
-const SESSION_ENDED = "Oturum bu şirket için artık geçerli değil.";
+/** Thrown when a (re)connect's ticket is for another company than the conversation's socket was opened for. */
+class OrgChangedError extends Error {}
 
 // ── URL helper ────────────────────────────────────────────────────────────────
 
@@ -83,6 +83,11 @@ export function useWSChat(options: UseWSChatOptions = {}) {
 
   // The question the socket has not answered yet, and whether it was already sent again once.
   const pendingRef    = useRef<SendOptions | null>(null);
+  // The company the conversation's socket was opened for (from its ticket). A later connect for another company is
+  // refused: a question typed here is never sent into a different company's data.
+  const convOrgRef    = useRef<string | null | undefined>(undefined);
+  // The server said, explicitly, that this socket only ended because its access token ran out.
+  const expiredRef    = useRef(false);
   const retriedRef    = useRef(false);
   const connectingRef = useRef<Promise<WebSocket> | null>(null);   // two quick sends share one connect
   const resendRef     = useRef<(o: SendOptions) => void>(() => {});
@@ -93,22 +98,21 @@ export function useWSChat(options: UseWSChatOptions = {}) {
     });
   }, []);
 
-  // The server closes with 1008 for "not allowed" AND when the access token the socket was opened with has expired
-  // (the close frame does not say which). A plain request tells them apart: a real refusal answers 403 with its
-  // sentence. Otherwise it was the session ending: ask for a fresh ticket and send the unanswered question once more.
-  const policyClosed = useCallback(() => {
-    void explainRefusal().then((sentence) => {
-      if (!mountedRef.current) return;
-      const pending = pendingRef.current;
-      if (!sentence && pending && !retriedRef.current) {
-        retriedRef.current = true;
-        setRefusal(null);
-        resendRef.current(pending);
-        return;
-      }
-      if (sentence) setRefusal({ sentence });
-    });
-  }, []);
+  // The server closes with 1008 for every "this socket may no longer talk": removal, a switch of company, IP list,
+  // and an expired access token. Only the last says so, explicitly (error frame `code`, or the close reason); only
+  // then is the unanswered question sent again, once, on a fresh ticket for the SAME company. Everything else is a
+  // refusal and nothing is sent anywhere. Never inferred from a plain request: after a switch or a removal that
+  // request succeeds, for the user's other company.
+  const policyClosed = useCallback((reason: string) => {
+    const pending = pendingRef.current;
+    if ((expiredRef.current || reason === SESSION_EXPIRED) && pending && !retriedRef.current) {
+      retriedRef.current = true;
+      setRefusal(null);
+      resendRef.current(pending);
+      return;
+    }
+    explain();
+  }, [explain]);
 
   // ── Cleanup ──────────────────────────────────────────────────────────────
 
@@ -154,9 +158,13 @@ export function useWSChat(options: UseWSChatOptions = {}) {
     if (!signedIn) throw new Error("Oturum bulunamadı");
     setStatus("connecting");
     // Fresh and single-use: never reused for a later reconnect. A 403 keeps its status for send().
-    const ticket = await fetchWsTicket("chat");
+    const issued = await fetchWsTicket("chat");
     if (!mountedRef.current) throw new Error("Bağlantı iptal edildi");
-    const url = withTicket(base, ticket);
+    if (convOrgRef.current !== undefined && convOrgRef.current !== issued.orgId) {
+      throw new OrgChangedError("Şirket değişti");
+    }
+    convOrgRef.current = issued.orgId;
+    const url = withTicket(base, issued.ticket);
 
     return new Promise((resolve, reject) => {
       const ws = new WebSocket(url);
@@ -192,7 +200,7 @@ export function useWSChat(options: UseWSChatOptions = {}) {
           if (!e.wasClean) setError("Bağlantı kesildi");
           if (e.code === POLICY_CLOSE) {
             setRefusal({ sentence: null });
-            policyClosed();
+            policyClosed(e.reason ?? "");
           }
         }
         if (pingRef.current) clearInterval(pingRef.current);
@@ -200,10 +208,12 @@ export function useWSChat(options: UseWSChatOptions = {}) {
     });
   }, [cleanup, options.url, signedIn, policyClosed]);
 
+
   // ── Send ──────────────────────────────────────────────────────────────────
 
   const transmit = useCallback(async ({ question, jobId, orgId }: SendOptions) => {
     pendingRef.current = { question, jobId, orgId };
+    expiredRef.current = false;
     setError(null);
 
     // Get or create WS connection (a second send while the first is still connecting shares that connect)
@@ -218,7 +228,8 @@ export function useWSChat(options: UseWSChatOptions = {}) {
         setStatus("error");
         // A refusal before the handshake finishes has no close code (and a refused ticket call is a 403): ask the
         // server why. Nothing here retries by itself: the next attempt is the person's next message.
-        explain();
+        if (err instanceof OrgChangedError) setRefusal({ sentence: null });   // the existing refusal notice
+        else explain();
         pendingRef.current = null;
         options.onError?.(msg);
         return;
@@ -249,6 +260,7 @@ export function useWSChat(options: UseWSChatOptions = {}) {
           content?:   string;
           full_text?: string;
           message?:   string;
+          code?:      string;
           evidence_found?: boolean;
           evidence_tx_count?: number;
           evidence_semantic_count?: number;
@@ -305,8 +317,9 @@ export function useWSChat(options: UseWSChatOptions = {}) {
             break;
 
           case "error":
-            // "Session no longer valid" is followed by a 1008 close, and the question is sent again on a fresh ticket.
-            if (data.message !== SESSION_ENDED) pendingRef.current = null;
+            // Only the explicit expiry code keeps the question for one more try on a fresh ticket (the 1008 follows).
+            if (data.code === SESSION_EXPIRED) expiredRef.current = true;
+            else pendingRef.current = null;
             setMessages((prev) => {
               const updated = [...prev];
               const last = updated[updated.length - 1];
@@ -356,6 +369,7 @@ export function useWSChat(options: UseWSChatOptions = {}) {
   // ── Clear ─────────────────────────────────────────────────────────────────
 
   const clear = useCallback(() => {
+    convOrgRef.current = undefined;   // a new conversation may open for whichever company is current
     setMessages([]);
     setStatus(wsRef.current?.readyState === WebSocket.OPEN ? "connected" : "idle");
     setError(null);
@@ -365,6 +379,7 @@ export function useWSChat(options: UseWSChatOptions = {}) {
 
   const disconnect = useCallback(() => {
     cleanup();
+    convOrgRef.current = undefined;
     if (mountedRef.current) setStatus("closed");
   }, [cleanup]);
 

@@ -27,6 +27,8 @@ from app.services.ws_ticket import WsGrant
 
 # RFC 6455 "policy violation": the server will not talk to this client.
 REFUSED = 1008
+# The one refusal a page may answer by reconnecting: the access token the socket was opened with ran out.
+SESSION_EXPIRED = "session_expired"
 
 
 def expired(expires_at: int | float | None) -> bool:

@@ -61,6 +61,16 @@ class AcknowledgeRequest(BaseModel):
 
 # ── WebSocket endpoint ────────────────────────────────────────────────────────
 
+async def _expiry_reason(user_id: str, org_id: str, ws: WebSocket) -> str | None:
+    """The close reason that lets a page reconnect: only when the session ran out and nothing else is wrong.
+
+    Removal, a switch of company or an IP-list change close with no reason, and no page reconnects on them.
+    """
+    from app.core.client_ip import client_ip
+
+    return ws_auth.SESSION_EXPIRED if await ws_auth.still_acting_in(user_id, org_id, client_ip(ws)) else None
+
+
 @router.websocket("/ws/alerts/{org_id}")
 async def ws_alerts(
     org_id:  str,
@@ -113,7 +123,10 @@ async def ws_alerts(
             try:
                 await manager.send_heartbeat(org_id)
                 # Authenticated once, at connect: ask again, so leaving or switching ends the feed.
-                if ws_auth.expired(expires_at) or not await ws_auth.still_acting_in(user_id, org_id, client_ip(ws)):
+                if ws_auth.expired(expires_at):
+                    await ws.close(code=ws_auth.REFUSED, reason=await _expiry_reason(user_id, org_id, ws))
+                    return
+                if not await ws_auth.still_acting_in(user_id, org_id, client_ip(ws)):
                     await ws.close(code=ws_auth.REFUSED)
                     return
             except Exception:
@@ -129,7 +142,10 @@ async def ws_alerts(
                 msg = json.loads(raw)
 
                 if msg.get("type") == "ack" and msg.get("alert_id"):
-                    if ws_auth.expired(expires_at) or not await ws_auth.still_acting_in(user_id, org_id, client_ip(ws)):
+                    if ws_auth.expired(expires_at):
+                        await ws.close(code=ws_auth.REFUSED, reason=await _expiry_reason(user_id, org_id, ws))
+                        break
+                    if not await ws_auth.still_acting_in(user_id, org_id, client_ip(ws)):
                         await ws.close(code=ws_auth.REFUSED)
                         break
                     await manager.broadcast_acknowledgement(

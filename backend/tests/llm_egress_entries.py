@@ -141,7 +141,7 @@ class _FakeSocket:
     async def send_text(self, text: str) -> None:
         self.sent.append(text)
 
-    async def close(self, code: int = 1000) -> None:
+    async def close(self, code: int = 1000, reason: str | None = None) -> None:
         return None
 
 

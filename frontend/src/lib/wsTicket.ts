@@ -17,11 +17,20 @@ export type WsChannel = "alerts" | "chat";
 /** Wait at least this long before asking again after the ticket call failed (do not hammer the server). */
 export const TICKET_RETRY_FLOOR_MS = 5_000;
 
-export async function fetchWsTicket(channel: WsChannel): Promise<string> {
+/** The close reason / error code with which the server marks a session that only ran out of time. */
+export const SESSION_EXPIRED = "session_expired";
+
+export interface WsTicket {
+  ticket: string;
+  /** The company the ticket, and so the socket, is bound to (the user's company right now); null for none. */
+  orgId: string | null;
+}
+
+export async function fetchWsTicket(channel: WsChannel): Promise<WsTicket> {
   const res = await apiClient.post("/ws/ticket", { channel });
-  const ticket = (res?.data as { data?: { ticket?: string } } | undefined)?.data?.ticket;
-  if (!ticket) throw new Error("WebSocket ticket missing");
-  return ticket;
+  const data = (res?.data as { data?: { ticket?: string; org_id?: string | null } } | undefined)?.data;
+  if (!data?.ticket) throw new Error("WebSocket ticket missing");
+  return { ticket: data.ticket, orgId: data.org_id ?? null };
 }
 
 /** `url` with `ticket` as its query parameter (appended to an existing query when there is one). */

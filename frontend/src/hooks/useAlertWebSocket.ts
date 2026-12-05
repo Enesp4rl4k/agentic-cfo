@@ -22,7 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { explainRefusal, POLICY_CLOSE, type LiveRefusal } from "@/lib/liveRefusal";
-import { fetchWsTicket, TICKET_RETRY_FLOOR_MS, withTicket } from "@/lib/wsTicket";
+import { fetchWsTicket, SESSION_EXPIRED, TICKET_RETRY_FLOOR_MS, withTicket } from "@/lib/wsTicket";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -63,7 +63,8 @@ interface UseAlertWebSocketReturn {
 const MAX_ALERTS    = 50;
 const MAX_BACKOFF   = 30_000;   // 30s max reconnect delay
 const INITIAL_DELAY = 1_000;    // 1s initial backoff
-const MAX_POLICY_RETRIES = 3;   // consecutive reconnects after a 1008 that was not a refusal (expired session)
+const MAX_POLICY_RETRIES = 3;   // consecutive reconnects after a session-expired close
+const MAX_FAILED_CONNECTS = 8;  // consecutive failed connects, whatever the close code; then it stops until remount
 
 function getWsBase(): string {
   if (typeof window === "undefined") return "";
@@ -90,6 +91,7 @@ export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWeb
   const retryTimer    = useRef<NodeJS.Timeout | null>(null);
   const mountedRef    = useRef(true);
   const policyRetries = useRef(0);
+  const failedConnects = useRef(0);
   const attemptRef    = useRef(0);   // a newer connect() supersedes one still waiting for its ticket
   const connectRef    = useRef<() => void>(() => {});
 
@@ -112,6 +114,9 @@ export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWeb
   }, []);
 
   const scheduleRetry = useCallback((floorMs = 0) => {
+    // A pre-accept refusal reaches the browser as a bare 1006, so the close code cannot be what stops the loop.
+    failedConnects.current += 1;
+    if (failedConnects.current > MAX_FAILED_CONNECTS) return;
     const delay = Math.max(
       Math.min(INITIAL_DELAY * Math.pow(2, retryCount.current), MAX_BACKOFF),
       floorMs,
@@ -136,7 +141,17 @@ export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWeb
     // A fresh one-time ticket for every connect, reconnects included.
     let ticket: string;
     try {
-      ticket = await fetchWsTicket("alerts");
+      const issued = await fetchWsTicket("alerts");
+      ticket = issued.ticket;
+      // The ticket is bound to the company the user acts in NOW. If that is not the one this page is for (switched
+      // or removed meanwhile), do not connect and do not retry: show the refusal notice.
+      if ((issued.orgId ?? null) !== orgId) {
+        if (mountedRef.current && attempt === attemptRef.current) {
+          setStatus("error");
+          setRefusal({ sentence: null });
+        }
+        return;
+      }
     } catch (e) {
       if (!mountedRef.current || attempt !== attemptRef.current) return;
       setStatus("error");
@@ -168,7 +183,10 @@ export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWeb
       try {
         const msg: WSMessage = JSON.parse(event.data as string);
 
-        if (msg.type === "connected") policyRetries.current = 0;   // the feed was accepted: a later 1008 starts afresh
+        if (msg.type === "connected") {   // the feed was accepted: failures and expiries start counting afresh
+          policyRetries.current = 0;
+          failedConnects.current = 0;
+        }
 
         if (msg.type === "new_alert" && msg.alert) {
           setAlerts((prev) => {
@@ -203,18 +221,17 @@ export function useAlertWebSocket(orgId: string | null | undefined): UseAlertWeb
       // would hammer the server; say why instead. The close frame has no reason, so the server is asked.
       if (event.code === POLICY_CLOSE) {
         setRefusal({ sentence: null });
-        // 1008 is also how the server ends a feed whose access token has expired. A plain request tells the two apart
-        // (a real refusal answers 403 with its sentence): if it is not refused, ask for a fresh ticket and reconnect,
-        // at most MAX_POLICY_RETRIES times in a row (reset once a feed is accepted) so a lasting refusal never loops.
+        // Only the server's explicit "session expired" close reason means "ask for a fresh ticket and reconnect"
+        // (at most MAX_POLICY_RETRIES in a row, reset once a feed is accepted). Any other 1008 (switch, removal, IP
+        // list) is a refusal: nothing is retried, and the server's own sentence is shown when it gives one.
+        if (event.reason === SESSION_EXPIRED && policyRetries.current < MAX_POLICY_RETRIES) {
+          policyRetries.current += 1;
+          setRefusal(null);
+          scheduleRetry(TICKET_RETRY_FLOOR_MS / 5);
+          return;
+        }
         void explainRefusal().then((sentence) => {
-          if (!mountedRef.current) return;
-          if (sentence) {
-            setRefusal({ sentence });
-          } else if (policyRetries.current < MAX_POLICY_RETRIES) {
-            policyRetries.current += 1;
-            setRefusal(null);
-            scheduleRetry(TICKET_RETRY_FLOOR_MS / 5);
-          }
+          if (mountedRef.current && sentence) setRefusal({ sentence });
         });
         return;
       }

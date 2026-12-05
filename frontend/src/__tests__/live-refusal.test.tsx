@@ -45,7 +45,7 @@ beforeEach(() => {
   FakeSocket.all = [];
   get.mockReset();
   post.mockReset();
-  post.mockResolvedValue({ data: { data: { ticket: "tkt", expires_in: 30 } } }); // POST /ws/ticket
+  post.mockResolvedValue({ data: { data: { ticket: "tkt", expires_in: 30, org_id: "org1" } } }); // POST /ws/ticket
   vi.stubGlobal("WebSocket", FakeSocket);
 });
 afterEach(() => vi.unstubAllGlobals());
