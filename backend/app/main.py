@@ -163,6 +163,11 @@ app.add_middleware(RateLimitMiddleware)
 # ── Audit logging ─────────────────────────────────────────────────────────────
 app.add_middleware(AuditLogMiddleware)
 
+# ── Request ID — just inside CORS (which must stay outermost, see test_orm_footguns) ──
+# Everything inside it (rate limiter 429s, audit, routes, error handlers) carries X-Request-ID. A CORS preflight is
+# answered by CORS itself, outside this middleware, and carries none: nothing is logged for it either.
+app.add_middleware(RequestIDMiddleware)
+
 # ── SEC-5: Hardened CORS ──────────────────────────────────────────────────────
 # Registered LAST on purpose. Starlette runs middleware in reverse registration
 # order, so the last one added is the outermost. CORS used to sit *inside* the
@@ -213,9 +218,6 @@ app.add_middleware(
     ],
     max_age=600,
 )
-
-# ── Request ID — outermost on purpose: CORS preflights, 429s and CORS-less errors carry it too ──
-app.add_middleware(RequestIDMiddleware)
 
 # ── SEC-8: Global Exception Handlers (Prevent traceback leakage) ──────────────
 from fastapi import Request

@@ -279,3 +279,68 @@ def test_concurrent_requests_do_not_leak_ids(caplog: pytest.LogCaptureFixture) -
     assert (rb.headers["x-request-id"], rb.json()["id"]) == ("request-bbbb", "request-bbbb")
     by_msg = {r.getMessage(): r.request_id for r in caplog.records if r.getMessage().startswith("slow ")}
     assert by_msg == {"slow a": "request-aaaa", "slow b": "request-bbbb"}
+
+
+# ── Real app: RequestIDMiddleware sits just inside CORS (CORS must stay outermost) ──
+
+
+def _origin() -> str:
+    from app.config import get_settings
+
+    return get_settings().cors_origins[0]
+
+
+def test_rate_limit_429_carries_request_id_and_cors(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.main import app
+    from app.middleware import rate_limit
+
+    async def no_redis(*a, **k):
+        return None
+
+    monkeypatch.setattr(rate_limit, "_check_rate_limit_redis", no_redis)
+    monkeypatch.setattr(rate_limit, "_check_rate_limit", lambda *a, **k: (False, 0, 30))
+    r = TestClient(app).get("/api/v1/anything", headers={"Origin": _origin(), "X-Request-ID": "limited-0001"})
+    assert r.status_code == 429
+    assert r.headers["x-request-id"] == "limited-0001"
+    assert r.headers["access-control-allow-origin"] == _origin()
+    assert "x-request-id" in r.headers["access-control-expose-headers"].lower()
+
+
+def test_audited_404_carries_request_id_and_cors() -> None:
+    from app.main import app
+
+    r = TestClient(app).get("/api/v1/does-not-exist", headers={"Origin": _origin()})
+    assert r.status_code in (401, 404)
+    assert len(r.headers["x-request-id"]) == 32
+    assert r.headers["access-control-allow-origin"] == _origin()
+
+
+def test_cors_preflight_is_answered_outside_the_request_id_middleware() -> None:
+    """Known and acceptable: CORS (outermost) answers a preflight itself, so it has no X-Request-ID and no log line."""
+    from app.main import app
+
+    r = TestClient(app).options(
+        "/api/v1/auth/me", headers={"Origin": _origin(), "Access-Control-Request-Method": "GET"}
+    )
+    assert r.status_code == 200 and r.headers["access-control-allow-origin"] == _origin()
+    assert "x-request-id" not in r.headers
+
+
+def test_unhandled_500_has_header_body_and_log_line_with_the_id(caplog: pytest.LogCaptureFixture) -> None:
+    from app.main import app
+
+    @app.get("/__rid_boom2")
+    async def _boom():
+        raise RuntimeError("x")
+
+    try:
+        with caplog.at_level(logging.ERROR):
+            r = TestClient(app, raise_server_exceptions=False).get(
+                "/__rid_boom2", headers={"X-Request-ID": "boom-0000003", "Origin": _origin()}
+            )
+    finally:
+        app.router.routes.pop()
+    assert r.status_code == 500 and r.headers["x-request-id"] == "boom-0000003"
+    assert r.json()["request_id"] == "boom-0000003"
+    rec = next(x for x in caplog.records if "CRITICAL UNHANDLED ERROR" in x.getMessage())
+    assert rec.request_id == "boom-0000003"
