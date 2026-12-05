@@ -38,14 +38,14 @@ const pnl = {
   other_currencies: [],
 };
 const covered = (over: Record<string, unknown> = {}) => ({
-  start: "2026-01", end: "2026-03", months_with_data: 3, span_months: 3, source: "file", incomplete: false,
+  start: "2026-01", end: "2026-03", months_with_data: 3, months_no_movement: 0, span_months: 3, source: "file", incomplete: false,
   selectable: false, ...over,
 });
 function show(coveredPeriod: unknown) {
   dashboardBox.current = { pnl, ...(coveredPeriod === undefined ? {} : { covered_period: coveredPeriod }) };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={qc}><PnLPage /></QueryClientProvider>);
-  return screen.getByTestId("pnl-coverage");
+  return screen.queryByTestId("pnl-coverage") as HTMLElement;
 }
 
 afterEach(() => {
@@ -55,33 +55,41 @@ afterEach(() => {
 describe("P&L coverage", () => {
   it("says which months the stored result covers, and that no period can be chosen", () => {
     const box = show(covered());
-    expect(within(box).getByText("Kapsadığı dönem: Oca 2026 – Mar 2026")).toBeInTheDocument();
+    expect(within(box).getByText("Tarihli kayıtlara göre kapsadığı dönem: Oca 2026 – Mar 2026")).toBeInTheDocument();
     expect(within(box).getByText(/tek seferlik hesabıdır; dönem seçilemez/)).toBeInTheDocument();
-    expect(within(box).getByText("3 ayın 3 tanesinde kayıt var")).toBeInTheDocument();
+    expect(within(box).getByText("3 ayın 3 tanesinde tarihli kayıt var")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Bu çeyrek" })).toBeNull();   // no picker
     expect(screen.queryByRole("group", { name: /dönem/i })).toBeNull();
   });
 
   it("names months inside the range that hold no record as missing, not zero", () => {
     const box = show(covered({ months_with_data: 2 }));
-    expect(box.textContent).toContain("3 ayın 2 tanesinde kayıt var");
-    expect(box.textContent).toContain("Aralıktaki 1 ayda kayıt yok; bu aylar sıfır değil, eksiktir.");
+    expect(box.textContent).toContain("3 ayın 2 tanesinde tarihli kayıt var");
+    expect(box.textContent).toContain("Aralıktaki 1 ayda rakamlara giren kayıt yok; bu aylar sıfır değil, eksiktir.");
   });
 
   it("says 'to date, month not over yet' when the last month is the current one", () => {
     const box = show(covered({ incomplete: true }));
-    expect(box.textContent).toContain("Kapsadığı dönem: Oca 2026 – Mar 2026 (bugüne kadar, ay henüz bitmedi)");
+    expect(box.textContent).toContain("Tarihli kayıtlara göre kapsadığı dönem: Oca 2026 – Mar 2026 (bugüne kadar, ay henüz bitmedi)");
   });
 
   it("says the period is not known when the result has no dated rows, instead of showing a range", () => {
     const box = show(covered({ start: null, end: null, months_with_data: 0, span_months: 0, source: null }));
     expect(box.textContent).toContain("dönem bilinmiyor");
-    expect(box.textContent).not.toContain("Kapsadığı dönem");
+    expect(box.textContent).not.toContain("kapsadığı dönem:");
   });
 
-  it("says the same when the payload carries no coverage at all", () => {
-    const box = show(undefined);
-    expect(box.textContent).toContain("dönem bilinmiyor");
+  it("says nothing when the payload carries no coverage at all (no claim of a failed read)", () => {
+    show(undefined);
+    expect(screen.queryByTestId("pnl-coverage")).toBeNull();
+    expect(document.body.textContent).not.toContain("dönem bilinmiyor");
+  });
+
+  it("reports months a statement proves empty apart from months nothing proves", () => {
+    const box = show(covered({ span_months: 6, months_with_data: 3, months_no_movement: 2 }));
+    expect(box.textContent).toContain("6 ayın 3 tanesinde tarihli kayıt var");
+    expect(box.textContent).toContain("2 ayda hareket yok (ekstre bu ayları kapsıyor).");
+    expect(box.textContent).toContain("Aralıktaki 1 ayda rakamlara giren kayıt yok; bu aylar sıfır değil, eksiktir.");
   });
 
   it("is not driven by the period in the address bar", () => {

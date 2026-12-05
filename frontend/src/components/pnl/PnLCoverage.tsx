@@ -13,14 +13,17 @@ import type { CoveredPeriod } from "@/types";
 export function PnLCoverage({ covered }: { covered: CoveredPeriod | undefined }) {
   const { t, locale } = useI18n();
   const copy = t.pnl.coverage;
-  if (!covered || !covered.start || !covered.end) {
+  // Absent: this payload did not come from GET /dashboard, so nothing is claimed either way.
+  if (!covered) return null;
+  if (!covered.start || !covered.end) {
     return (
       <p role="status" data-testid="pnl-coverage" className="mt-1 text-xs text-muted-foreground">
         {copy.unknown}
       </p>
     );
   }
-  const missing = covered.span_months - covered.months_with_data;
+  const empty = covered.months_no_movement ?? 0;
+  const missing = covered.span_months - covered.months_with_data - empty;
   const shown =
     rangeLabel(covered.start, covered.end, locale) + (covered.incomplete ? ` (${t.ledger.periodIncomplete})` : "");
   return (
@@ -32,6 +35,7 @@ export function PnLCoverage({ covered }: { covered: CoveredPeriod | undefined })
           {copy.monthsWithData
             .replace("{n}", String(covered.months_with_data))
             .replace("{span}", String(covered.span_months))}
+          {empty > 0 && ` · ${copy.noMovement.replace("{k}", String(empty))}`}
           {missing > 0 && ` · ${copy.gaps.replace("{missing}", String(missing))}`}
         </p>
       )}

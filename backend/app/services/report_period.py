@@ -23,7 +23,7 @@ def _span(start: str, end: str) -> int:
 
 def _unknown() -> dict[str, Any]:
     return {
-        "start": None, "end": None, "months_with_data": 0, "span_months": 0,
+        "start": None, "end": None, "months_with_data": 0, "months_no_movement": 0, "span_months": 0,
         "source": None, "incomplete": False, "selectable": False,
     }
 
@@ -35,7 +35,8 @@ def covered_period(data: dict[str, Any], today_month: str | None = None) -> dict
     period the ledger was read for) and "file" when it was computed from one run's own rows (the
     months of its dated rows). `incomplete`: the last month is the current one, so its figures are
     to date. `selectable` is always False: a stored result is not sliceable by a period.
-    `months_with_data` below `span_months` means months inside the range that hold no row.
+    `months_with_data`: months with a non-zero row total; `months_no_movement`: months a proven statement covers with no
+    movement; what is left of `span_months` is not proven either way (missing, not zero).
     """
     now = today_month or current_month()
     ledger = data.get("period") if data.get("source") == "ledger" else None
@@ -45,19 +46,26 @@ def covered_period(data: dict[str, Any], today_month: str | None = None) -> dict
         held = ledger.get("months")
         return {
             "start": start, "end": end,
-            "months_with_data": held if isinstance(held, int) else 0,
+            "months_with_data": held if isinstance(held, int) else 0, "months_no_movement": 0,
             "span_months": _span(start, end), "source": "ledger",
             "incomplete": start <= now <= end, "selectable": False,
         }
-    series = (data.get("cashflow") or {}).get("monthly_series") or []
-    months = sorted({
-        str(m["month"]) for m in series
+    series = [
+        m for m in (data.get("cashflow") or {}).get("monthly_series") or []
         if isinstance(m, dict) and _MONTH_RE.match(str(m.get("month") or ""))
-    })
+    ]
+    months = sorted({str(m["month"]) for m in series})
     if not months:
         return _unknown()
+    # `annotate_series` (services/coverage.py) adds an `{in: 0, out: 0}` month, flagged complete, for every month a
+    # proven statement covers that holds no row. It sets no marker of its own, so a month "has records" here only
+    # when its in or out is non-zero; a zero month the statement proves (`complete` True) is "no movement", and a
+    # month absent from the series (or zero without that proof) is not proven at all.
+    moved = {str(m["month"]) for m in series if m.get("in") or m.get("out")}
+    proven_empty = {str(m["month"]) for m in series if str(m["month"]) not in moved and m.get("complete") is True}
     return {
-        "start": months[0], "end": months[-1], "months_with_data": len(months),
+        "start": months[0], "end": months[-1], "months_with_data": len(moved),
+        "months_no_movement": len(proven_empty),
         "span_months": _span(months[0], months[-1]), "source": "file",
         "incomplete": months[0] <= now <= months[-1],
         "selectable": False,

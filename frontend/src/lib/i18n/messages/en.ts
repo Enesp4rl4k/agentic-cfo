@@ -1063,6 +1063,7 @@ export type MessageTree = {
       scopeLedger: string;
       covers: string;
       monthsWithData: string;
+      noMovement: string;
       gaps: string;
       unknown: string;
     };
@@ -4654,9 +4655,10 @@ export const en: MessageTree = {
     coverage: {
       scopeFile: "This statement is one calculation over the whole uploaded file; a period cannot be chosen.",
       scopeLedger: "This statement is the company ledger read for the period below; a period cannot be chosen on this page.",
-      covers: "Period covered: {period}",
-      monthsWithData: "{n} of {span} months hold records",
-      gaps: "{missing} months in the range hold no records; they are missing, not zero.",
+      covers: "Period covered, by dated records: {period}",
+      monthsWithData: "{n} of {span} months hold dated records",
+      noMovement: "{k} months with no movement (the statement covers them).",
+      gaps: "{missing} months in the range hold no records that enter the figures; they are missing, not zero.",
       unknown: "The period this statement covers could not be read from its records; it is not known.",
     },
     kpi: {

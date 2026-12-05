@@ -167,8 +167,10 @@ export interface AnomalyItem {
 export interface CoveredPeriod {
   start: string | null;
   end: string | null;
-  /** Months inside the range that hold a row; below `span_months` means months with no record at all. */
+  /** Months with a non-zero row total. */
   months_with_data: number;
+  /** Months a proven bank statement covers that hold no movement (a real zero). The rest of the span is missing. */
+  months_no_movement: number;
   span_months: number;
   source: "file" | "ledger" | null;
   /** The last month is the current one: the figures are to date. */

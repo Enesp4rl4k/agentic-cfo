@@ -1103,9 +1103,10 @@ export const tr: MessageTree = {
     coverage: {
       scopeFile: "Bu tablo, yüklenen dosyanın tamamının tek seferlik hesabıdır; dönem seçilemez.",
       scopeLedger: "Bu tablo, şirket defterinin aşağıdaki dönem için okunmuş halidir; bu sayfada dönem seçilemez.",
-      covers: "Kapsadığı dönem: {period}",
-      monthsWithData: "{span} ayın {n} tanesinde kayıt var",
-      gaps: "Aralıktaki {missing} ayda kayıt yok; bu aylar sıfır değil, eksiktir.",
+      covers: "Tarihli kayıtlara göre kapsadığı dönem: {period}",
+      monthsWithData: "{span} ayın {n} tanesinde tarihli kayıt var",
+      noMovement: "{k} ayda hareket yok (ekstre bu ayları kapsıyor).",
+      gaps: "Aralıktaki {missing} ayda rakamlara giren kayıt yok; bu aylar sıfır değil, eksiktir.",
       unknown: "Bu tablonun hangi dönemi kapsadığı kayıtlarından okunamadı; dönem bilinmiyor.",
     },
     kpi: {
