@@ -3,6 +3,7 @@
 # Secrets
 .env
 .env.demo
+.env.demo-public
 *.env.local
 
 # Python

@@ -1,0 +1,112 @@
+# Caddy — TLS kenari: herkese acik demo yigini (docker-compose.demo-public.yml).
+#
+# deploy/Caddyfile (uretim) ile ayni yonlendirme: iki ana bilgisayar adi, yol bazli degil. Frontend /api/auth/*
+# (NextAuth) sahibidir, backend /api/v1/* sahibidir; "/api -> backend" kurali girisi bozar. Sertifikalar, iki adin DNS
+# kaydi bu sunucuya isaret edip 80/443 acik olunca Let's Encrypt'ten otomatik alinir.
+#
+# Fark (demo'ya ozgu):
+#   * X-Robots-Tag: noindex, nofollow HER yanitta + /robots.txt "Disallow: /" (arama motorlari demo'yu indekslemesin).
+#   * Erisim logunda sorgu dizesindeki token'lar maskelenir (?token= ve ?ticket= WebSocket kimligi, ?code=/&state= OAuth,
+#     parola sifirlama / davet tokenlari) ve Authorization/Cookie basliklari loga hic girmez.
+#   * Istek govdesi siniri iki adda da var (uygulama yukleme siniri: MAX_UPLOAD_SIZE_MB = 10).
+#
+# IP basina hiz siniri BURADA YOKTUR: `rate_limit` resmi caddy imajinda yoktur, eklenti (xcaddy ile ozel derleme)
+# gerektirir; ozel imaj eklenmedi. Konuk girisi icin uygulamanin kendi siniri gecerlidir: /demo/guest IP basina
+# dakikada 5 ve gunde 30 (backend/app/api/demo.py, KONUK_LIMITLERI; Redis'te ortak) ve konuk LLM token butceleri.
+# Bunun disinda genel istek seli korumasi yoktur (docs/ops/demo-modu.md: "Henuz kapsanmayanlar").
+#
+# Bu dosya makinede dogrulanmadi (caddy ikilisi yok): ilk kurulumda
+#   docker compose -f docker-compose.demo-public.yml --env-file .env.demo-public run --rm --no-deps caddy \
+#     caddy validate --config /etc/caddy/Caddyfile
+# ile dogrulayin.
+{
+	email {$ACME_EMAIL}
+	# Bos birakin. Yerel deneme icin `local_certs` (Caddy'nin kendi CA'si) verilebilir.
+	{$CADDY_EXTRA_GLOBAL}
+	servers {
+		timeouts {
+			# Yavas istemci sinirlari. read_body tek yuklemeyi sinirlar; idle SSE akislarini acik tutar
+			# (uygulama ping atar) ama olu baglantilari birakir.
+			read_header 10s
+			read_body 300s
+			idle 5m
+		}
+	}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		# HSTS: bir yil. includeSubDomains YOK: ust alan adi TLS arkasinda olmayan seyler barindirabilir.
+		Strict-Transport-Security "max-age=31536000"
+		# Uygulamanin (Next.js, FastAPI) kendisinin koymadigi yerde varsayilanlar.
+		?X-Content-Type-Options "nosniff"
+		?X-Frame-Options "DENY"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		# Demo hicbir arama motorunda cikmasin: uygulamanin koyduguna bakmadan EZER.
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				request>headers>Set-Cookie delete
+				resp_headers>Set-Cookie delete
+				request>uri query {
+					replace token REDACTED
+					replace ticket REDACTED
+					replace access_token REDACTED
+					replace refresh_token REDACTED
+					replace code REDACTED
+					replace state REDACTED
+				}
+			}
+		}
+	}
+}
+
+{$DEMO_DOMAIN} {
+	import common
+	handle /robots.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond <<TXT
+			User-agent: *
+			Disallow: /
+			TXT 200
+	}
+	handle {
+		# NextAuth / form govdeleri kucuktur; yuklemeler API adina gider (NEXT_PUBLIC_API_URL).
+		request_body {
+			max_size 2MB
+		}
+		reverse_proxy frontend:3000
+	}
+}
+
+{$DEMO_API_DOMAIN} {
+	import common
+	# Yuklemeler uygulamada max_upload_size_mb = 10 MB ile sinirli (MAX_UPLOAD_SIZE_MB); multipart payi birakip
+	# fazlasini kenarda reddedin. MAX_UPLOAD_SIZE_MB artarsa bunu da artirin.
+	request_body {
+		max_size 12MB
+	}
+	# Savunma derinligi: API dokumani herkese acik olmasin (uygulama tarafinda da gizlenir).
+	@apidocs path /docs /docs/* /redoc /redoc/* /openapi.json
+	respond @apidocs 404
+	# SSE (/api/v1/.../stream) tamponlanmamali; WebSocket (/api/v1/ws/...) reverse_proxy'de kendiliginden gecer.
+	reverse_proxy backend:8000 {
+		flush_interval -1
+		# Uygulamaya bildirilen TEK vekil kademesi (TRUSTED_PROXY_COUNT=1): baslik Caddy'ye baglanan adresle
+		# EZILIR; istemcinin gonderdigi X-Forwarded-For hic iletilmez, uygulamanin okudugu en sag girdi gercek istemcidir.
+		header_up X-Forwarded-For {remote_host}
+		transport http {
+			dial_timeout 5s
+			# Yavas analizler ve buyuk yuklemeler: basliklari 5 dakika icinde yanitla.
+			response_header_timeout 300s
+		}
+	}
+}
