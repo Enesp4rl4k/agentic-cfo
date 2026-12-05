@@ -92,7 +92,7 @@ async def get_subscription(
     org = result.scalar_one_or_none()
 
     if not org:
-        raise HTTPException(status_code=404, detail="Organization not found")
+        raise HTTPException(status_code=404, detail="Şirket kaydı bulunamadı.")
 
     plan_id = org.subscription_plan or "free"
     plan_cfg = PLANS.get(plan_id)
@@ -129,7 +129,7 @@ async def create_checkout_session(
     if body.plan not in PLANS:
         raise HTTPException(
             status_code=400,
-            detail=f"Invalid plan '{body.plan}'. Valid plans: {list(PLANS.keys())}",
+            detail=f"Geçersiz plan: '{body.plan}'. Geçerli planlar: {', '.join(PLANS)}",
         )
 
     org_id = str(user.org_id) if user.org_id else str(user.id)
@@ -165,7 +165,7 @@ async def create_billing_portal(
     """
     org_id = str(user.org_id) if user.org_id else None
     if not org_id:
-        raise HTTPException(status_code=400, detail="No organization associated with this user")
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
 
     result = await db.execute(select(Organization).where(Organization.id == org_id))
     org = result.scalar_one_or_none()
@@ -173,7 +173,7 @@ async def create_billing_portal(
     if not org or not org.stripe_customer_id:
         raise HTTPException(
             status_code=404,
-            detail="No Stripe customer found. Please create a subscription first.",
+            detail="Stripe müşteri kaydı bulunamadı. Önce bir abonelik oluşturun.",
         )
 
     from app.config import get_settings
@@ -202,13 +202,13 @@ async def cancel_subscription(
     """Cancel the organization's current subscription."""
     org_id = str(user.org_id) if user.org_id else None
     if not org_id:
-        raise HTTPException(status_code=400, detail="No organization found")
+        raise HTTPException(status_code=400, detail="Şirket kaydı bulunamadı.")
 
     result = await db.execute(select(Organization).where(Organization.id == org_id))
     org = result.scalar_one_or_none()
 
     if not org or not org.stripe_subscription_id:
-        raise HTTPException(status_code=404, detail="No active subscription found")
+        raise HTTPException(status_code=404, detail="Aktif abonelik bulunamadı.")
 
     svc = get_stripe_service()
     cancel_result = await svc.cancel_subscription(
@@ -313,7 +313,7 @@ async def check_resource_limit(
     if resource not in valid_resources:
         raise HTTPException(
             status_code=400,
-            detail=f"Geçersiz kaynak. Geçerli değerler: {sorted(valid_resources)}",
+            detail=f"Geçersiz kaynak. Geçerli değerler: {', '.join(sorted(valid_resources))}",
         )
 
     org_id = str(user.org_id) if user.org_id else None

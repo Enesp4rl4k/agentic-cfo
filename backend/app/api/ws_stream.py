@@ -6,19 +6,28 @@ Token-level LLM streaming over WebSocket with optional dual-RAG grounding.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import JWTError
+from pydantic import BaseModel
 from starlette.websockets import WebSocketState
 
 from app.api import ws_auth
 from app.api.access import can_access
+from app.api.auth import get_current_user
 from app.core.client_ip import client_ip
 from app.core.tenancy import set_current_tenant
+from app.models.user import User
 from app.platform.llm_egress import DataMode, effective_mode
+from app.services import ws_ticket
+from app.services.auth import decode_token
+from app.services.ws_ticket import WsGrant
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -115,19 +124,90 @@ async def _build_chat_prompt(
     return base_system, question, None
 
 
+_bearer = HTTPBearer(auto_error=False)
+
+SESSION_ENDED_TEXT = "Oturum bu şirket için artık geçerli değil."
+
+
+async def _live_user(grant: WsGrant, own_org_id: str | None, ip: str | None) -> User | None:
+    """The user the open socket still stands for, or None: removed, deactivated, switched away, IP-listed out, expired."""
+    user = await ws_auth.websocket_caller(grant, ip)
+    if user is None or (user.org_id and str(user.org_id) != own_org_id) or (
+        own_org_id is not None and not await ws_auth.still_acting_in(str(user.id), own_org_id)
+    ) or (own_org_id is None and user.org_id):
+        return None
+    return user
+
+
+async def _end_session(websocket: WebSocket, grant: WsGrant, own_org_id: str | None, ip: str | None) -> None:
+    """Say the session behind the socket is over, and close it (1008).
+
+    Only a session that merely ran out of time says so, in the machine-readable `code` and the close reason: it is
+    the one case in which the page may reconnect and send the question again. Everything else (company switch,
+    removal, deactivation, token version, IP list) keeps the generic frame, so no client resends it anywhere.
+    """
+    ran_out = ws_auth.expired(grant.expires_at) and await _live_user(
+        dataclasses.replace(grant, expires_at=int(ws_auth.now_epoch()) + 60), own_org_id, ip
+    ) is not None
+    frame: dict[str, Any] = {"type": "error", "message": SESSION_ENDED_TEXT}
+    if ran_out:
+        frame["code"] = ws_auth.SESSION_EXPIRED
+    await _send(websocket, frame)
+    await websocket.close(code=ws_auth.REFUSED, reason=ws_auth.SESSION_EXPIRED if ran_out else None)
+
+
+class WsTicketRequest(BaseModel):
+    channel: Literal["alerts", "chat"]
+
+
+@router.post("/ws/ticket")
+async def create_ws_ticket(
+    body: WsTicketRequest,
+    current_user: User = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> dict:
+    """A one-time ticket to open a WebSocket, so the session token never goes in a URL.
+
+    Asked for over the normal Authorization header, right before connecting (and
+    again on every reconnect). It is good for a few seconds, once, for this user,
+    this company and this channel only. Any member may ask, a viewer included: the
+    sockets are read feeds and the socket re-checks membership as it always did.
+    """
+    # Session (JWT) callers only: an API key could never open a socket and still cannot. `get_current_user` tries
+    # the bearer token first and only falls back to X-API-Key without one, so a bearer token here is the one it
+    # validated; its `exp` bounds the socket.
+    if credentials is None or not credentials.credentials:
+        raise HTTPException(status_code=401, detail="Canlı bağlantı için oturum açmanız gerekir (API anahtarı yetmez).")
+    try:
+        exp = int(decode_token(credentials.credentials).get("exp") or 0)
+    except JWTError:  # it expired between `get_current_user` and here
+        raise HTTPException(status_code=401, detail="Oturum süresi doldu.") from None
+    org_id = str(current_user.org_id) if current_user.org_id else None
+    try:
+        ticket = await ws_ticket.issue(
+            str(current_user.id), org_id, int(current_user.token_version or 0), f"ws:{body.channel}", exp
+        )
+    except ws_ticket.TicketRefused:
+        raise HTTPException(status_code=403, detail="Bu şirket için canlı bağlantı açılamaz.") from None
+    # `org_id`: the company the ticket (and so the socket) is bound to; the page checks it is the one it is showing.
+    return {"data": {"ticket": ticket, "expires_in": ws_ticket.TTL_SECONDS, "org_id": org_id}, "error": None}
+
+
 @router.websocket("/ws/chat")
 async def websocket_chat(
     websocket: WebSocket,
-    token: str | None = Query(None),
+    ticket: str | None = Query(None),
 ) -> None:
     # The socket used to take no token and to ground its answer in whatever
     # job and organisation the client named: another company's figures, on
     # our model bill. Signed-in callers only, and only their own data.
-    user = await ws_auth.websocket_caller(token, client_ip(websocket))
+    user = await ws_auth.websocket_caller(ticket, client_ip(websocket), purpose="ws:chat")
     if user is None:
         await websocket.close(code=ws_auth.REFUSED)
         return
     own_org_id = str(user.org_id) if user.org_id else None
+    # The ticket is spent; what stays is who it stood for, to ask again before every message.
+    grant = WsGrant(str(user.id), own_org_id, int(user.token_version or 0), int(getattr(user, "ws_expires_at", 0)))
     await websocket.accept()
     logger.info("WebSocket chat connection opened")
 
@@ -152,18 +232,18 @@ async def websocket_chat(
             msg_type = msg.get("type", "chat")
 
             if msg_type == "ping":
+                if ws_auth.expired(grant.expires_at):  # a socket that only pings does not outlive its session either
+                    await _end_session(websocket, grant, own_org_id, client_ip(websocket))
+                    return
                 await _send(websocket, {"type": "pong"})
                 continue
 
-            # The token was checked once, at connect. Everything after it is asked again, per message:
+            # The ticket was spent once, at connect. Everything after it is asked again, per message:
             # a removed, deactivated or switched-away person is refused and the socket closed, so the
             # answer is never grounded in a company they no longer act in.
-            user = await ws_auth.websocket_caller(token, client_ip(websocket))
-            if user is None or (user.org_id and str(user.org_id) != own_org_id) or (
-                own_org_id is not None and not await ws_auth.still_acting_in(str(user.id), own_org_id)
-            ) or (own_org_id is None and user.org_id):
-                await _send(websocket, {"type": "error", "message": "Oturum bu şirket için artık geçerli değil."})
-                await websocket.close(code=ws_auth.REFUSED)
+            user = await _live_user(grant, own_org_id, client_ip(websocket))
+            if user is None:
+                await _end_session(websocket, grant, own_org_id, client_ip(websocket))
                 return
 
             set_current_tenant(own_org_id)

@@ -25,6 +25,8 @@ const nextConfig = {
   },
 
   // ── Security Headers ───────────────────────────────────────────────────────
+  // The Content-Security-Policy is not here: it carries a per-request nonce, so src/middleware.ts sets it
+  // (policy in src/lib/csp.ts, CSP_REPORT_ONLY switch). Caddy adds only HSTS and `?`-defaults of these.
   async headers() {
     return [
       {
@@ -32,9 +34,10 @@ const nextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "X-XSS-Protection", value: "1; mode=block" },
+          // Legacy auditor off (OWASP): "1; mode=block" is itself an attack surface in old browsers; the CSP replaces it.
+          { key: "X-XSS-Protection", value: "0" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), browsing-topics=()" },
         ],
       },
       // The reset link carries a one-time token: never let the address leave in a Referer.

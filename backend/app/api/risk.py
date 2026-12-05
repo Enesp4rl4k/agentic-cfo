@@ -358,8 +358,9 @@ async def run_cascade_simulation(body: CascadeRequest, current_user: User = Depe
             "data": result.model_dump(),
             "error": None,
         }
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Cascade simulation failed: {exc}")
+    except Exception:
+        logger.exception("Cascade simulation failed")
+        raise HTTPException(status_code=500, detail="Zincirleme etki simülasyonu tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
 
 @router.post("/risk/analyze", dependencies=[Depends(require_writer)])
@@ -422,6 +423,7 @@ async def run_risk_analysis(
             "inceleme": inceleme,
         }
 
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Risk analysis failed: {exc}")
+    except Exception:
+        logger.exception("Risk pipeline failed for job=%s", job_id)
+        raise HTTPException(status_code=500, detail="Risk analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 

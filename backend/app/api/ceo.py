@@ -99,9 +99,8 @@ async def run_ceo_analysis(
         raise HTTPException(
             status_code=400,
             detail=(
-                "Provide at least one input: "
-                "cfo_file_path+cfo_file_type or transactions[] for financial data, "
-                "or cloud_billing_csv / git_log_text / incident_csv / sprint_csv for tech data."
+                "Analiz için en az bir veri gerekli: banka ekstresi/finansal dosya ya da "
+                "teknoloji verisi (bulut faturası, git günlüğü, olay kaydı, sprint)."
             ),
         )
 
@@ -154,9 +153,9 @@ async def run_ceo_analysis(
             "error": None,
         }
 
-    except Exception as exc:
+    except Exception:
         logger.exception("CEO pipeline failed for job=%s", job_id)
-        raise HTTPException(status_code=500, detail=f"CEO analysis failed: {exc}")
+        raise HTTPException(status_code=500, detail="CEO analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
 
 def _compute_overall_health(result: dict[str, Any]) -> float | None:
@@ -241,9 +240,8 @@ async def run_ceo_analysis_async(
         raise HTTPException(
             status_code=400,
             detail=(
-                "Provide at least one input: "
-                "cfo_file_path+cfo_file_type or transactions[] for financial data, "
-                "or cloud_billing_csv / git_log_text / incident_csv / sprint_csv for tech data."
+                "Analiz için en az bir veri gerekli: banka ekstresi/finansal dosya ya da "
+                "teknoloji verisi (bulut faturası, git günlüğü, olay kaydı, sprint)."
             ),
         )
 
@@ -267,9 +265,9 @@ async def run_ceo_analysis_async(
             period=body.period,
             org_id=str(current_user.org_id) if current_user.org_id else None,
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("Failed to enqueue CEO analysis job=%s", job_id)
-        raise HTTPException(status_code=500, detail=f"Failed to enqueue job: {exc}")
+        raise HTTPException(status_code=500, detail="Analiz kuyruğa alınamadı. Lütfen biraz sonra yeniden deneyin.")
 
     return {
         "data": {
@@ -303,7 +301,7 @@ async def get_ceo_job_status(
     if owner is None or not can_access(current_user, **owner):
         # A job with no recorded owner is refused, not shown: it predates the
         # owner record, or the id is a guess.
-        raise HTTPException(status_code=404, detail=f"Job {job_id} not found or expired.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı ya da süresi doldu.")
 
     status_data = await _get_status(job_id)
     status = status_data.get("status", "not_found")
@@ -311,7 +309,7 @@ async def get_ceo_job_status(
     if status == "not_found":
         raise HTTPException(
             status_code=404,
-            detail=f"Job {job_id} not found or expired.",
+            detail="Analiz bulunamadı ya da süresi doldu.",
         )
 
     if status == "unavailable":
@@ -454,8 +452,8 @@ async def run_ceo_from_job(
         raise HTTPException(
             status_code=400,
             detail=(
-                "No data sources found for this job. "
-                "Upload a bank statement and/or domain CSV files first."
+                "Bu analiz için veri kaynağı bulunamadı. "
+            "Önce bir banka ekstresi ve/veya alan CSV dosyaları yükleyin."
             ),
         )
 
@@ -484,9 +482,9 @@ async def run_ceo_from_job(
             # The job's organisation: the CFO run's checkpoints carry it, so that organisation's erasure removes them.
             org_id=str(job.org_id) if job.org_id else None,
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("CEO pipeline failed for job=%s", job_id)
-        raise HTTPException(status_code=500, detail=f"CEO analysis failed: {exc}")
+        raise HTTPException(status_code=500, detail="CEO analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
     logs_serializable = [
         {"step": lg.step, "ok": lg.ok, "detail": lg.detail, "confidence": lg.confidence}
@@ -557,8 +555,8 @@ async def synthesize_ceo_from_context(
         raise HTTPException(
             status_code=400,
             detail=(
-                f"No agent results found for org '{org_id}'. "
-                "Run CFO and/or CTO analysis first."
+                "Bu şirket için mali ya da teknoloji analizi sonucu bulunamadı. "
+                "Önce mali ve/veya teknoloji analizini çalıştırın."
             ),
         )
 
@@ -598,9 +596,9 @@ async def synthesize_ceo_from_context(
         # Step 4: Board deck
         state = await node_board_deck(state, config)  # type: ignore[arg-type]
 
-    except Exception as exc:
+    except Exception:
         logger.exception("CEO context synthesis failed for org=%s", org_id)
-        raise HTTPException(status_code=500, detail=f"CEO synthesis failed: {exc}")
+        raise HTTPException(status_code=500, detail="CEO sentezi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
     # Save CEO result back to CompanyContext
     try:

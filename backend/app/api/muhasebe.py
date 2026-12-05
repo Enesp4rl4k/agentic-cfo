@@ -260,7 +260,7 @@ async def muhasebe_tr_vertical(
     # them into every other organisation's jobs.
     job = await load_owned_job(db, body.job_id, current_user)
     if not job.file_path:
-        raise HTTPException(status_code=400, detail="Job'a ait dosya yolu yok.")
+        raise HTTPException(status_code=400, detail="Analize ait dosya yolu yok.")
 
     from app.agents.run_ledger import agent_run
     from app.platform.authority_matrix import load_active_rules

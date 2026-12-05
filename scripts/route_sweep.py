@@ -19,8 +19,13 @@ Usage
     ... --json report.json      write the full result table
     ... --module ceo,org        sweep only these routers
     ... --include-delete        also call DELETE routes (off by default)
+    ... --allow-route-mismatch  warn instead of failing when the instance's routes differ from this checkout's
+    python scripts/route_sweep.py --list   print the routes (from the repo's app, no server) and exit
 
-Exit code is the number of routes that returned 5xx, capped at 1.
+The route list comes from the repo's own app.openapi(), not from the instance: production hides /openapi.json.
+
+Exit code is 1 when any route returned 5xx, or when the instance serves /openapi.json with a different route set
+than this checkout (a sweep from another commit); 0 otherwise.
 """
 from __future__ import annotations
 
@@ -31,6 +36,7 @@ import sys
 import urllib.error
 import urllib.request
 import uuid
+from pathlib import Path
 from typing import Any
 
 TIMEOUT = 60
@@ -160,13 +166,72 @@ def fill(path: str, values: dict[str, str]) -> str:
     return out
 
 
-def load_routes(s: Session, modules: set[str] | None) -> list[dict[str, Any]]:
-    # The schema is a few hundred KB — read it whole, not the 2 KB the sweep
-    # keeps for error bodies.
-    spec = s.json_call("GET", "/openapi.json", max_bytes=32 * 1024 * 1024)
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _spec_in_process() -> dict[str, Any]:
+    """The repo's own OpenAPI schema (the source scripts/api_contract.py uses), with no server or secrets.
+
+    Production hides /openapi.json on the running instance, so the route list cannot come from there. The import is
+    forced into the SQLite dev configuration first: the route set does not depend on it, and a production
+    environment in this shell would otherwise make `app.main` demand production secrets and stop the process.
+    """
+    os.environ["USE_SQLITE"] = "true"
+    os.environ["DEMO_MODE"] = "false"
+    os.environ.pop("DATABASE_URL_OVERRIDE", None)
+    sys.path.insert(0, str(ROOT / "backend"))
+    from app.main import app
+
+    return app.openapi()
+
+
+def _route_pairs(paths: dict[str, Any]) -> set[str]:
+    """Every "METHOD /path" an OpenAPI `paths` object declares."""
+    return {
+        f"{method.upper()} {path}"
+        for path, ops in paths.items()
+        for method in (ops if isinstance(ops, dict) else {})
+        if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
+    }
+
+
+def cross_check(local_paths: dict[str, Any], remote_paths: dict[str, Any] | None, *, allow_mismatch: bool = False) -> str:
+    """Compare the repo's route set with the one the swept instance serves; return a one-line status.
+
+    No remote schema (production hides /openapi.json and answers 404) is "skipped", never a failure. A remote schema
+    whose routes differ from the repo's means this sweep runs from a different commit than the instance it probes, so
+    its result says nothing about that instance: that raises SystemExit(1) naming up to 20 routes, unless
+    `allow_mismatch` downgrades it to a warning line.
+    """
+    if not remote_paths:
+        return "cross-check: instance serves no /openapi.json (hidden in production) - skipped"
+    local, remote = _route_pairs(local_paths), _route_pairs(remote_paths)
+    if local == remote:
+        return "cross-check: instance /openapi.json matches the in-process schema"
+    only_repo, only_instance = sorted(local - remote), sorted(remote - local)
+    diff = [f"{r} (repo only)" for r in only_repo] + [f"{r} (instance only)" for r in only_instance]
+    shown = "\n".join(f"  {d}" for d in diff[:20])
+    more = f"\n  ... and {len(diff) - 20} more" if len(diff) > 20 else ""
+    message = (
+        f"cross-check: the instance and this checkout differ in {len(diff)} routes - the sweep is running from a "
+        f"different commit than the instance it probes:\n{shown}{more}"
+    )
+    if allow_mismatch:
+        return f"WARNING (--allow-route-mismatch) {message}"
+    raise SystemExit(f"{message}\n(use --allow-route-mismatch to continue anyway)")
+
+
+def load_routes(
+    s: Session | None, modules: set[str] | None, *, allow_mismatch: bool = False
+) -> list[dict[str, Any]]:
+    spec = _spec_in_process()
     paths = spec.get("paths") or {}
     if not paths:
-        raise SystemExit("could not read /openapi.json from the running instance")
+        raise SystemExit("the in-process app.openapi() has no paths")
+    print(f"route list: in-process app.openapi() ({len(paths)} paths)")
+    if s is not None:
+        remote = s.json_call("GET", "/openapi.json", max_bytes=32 * 1024 * 1024).get("paths")
+        print(cross_check(paths, remote, allow_mismatch=allow_mismatch))
     routes: list[dict[str, Any]] = []
     for path, ops in paths.items():
         if not path.startswith("/api/v1"):
@@ -188,7 +253,19 @@ def main() -> int:
     ap.add_argument("--json", dest="json_out")
     ap.add_argument("--module", dest="modules")
     ap.add_argument("--include-delete", action="store_true")
+    ap.add_argument(
+        "--allow-route-mismatch",
+        action="store_true",
+        help="only warn when the instance's /openapi.json differs from this checkout's routes (default: fail)",
+    )
+    ap.add_argument("--list", action="store_true", help="print the route list from the repo's app and exit (no server)")
     args = ap.parse_args()
+
+    if args.list:
+        modules = {m.strip() for m in args.modules.split(",")} if args.modules else None
+        for r in load_routes(None, modules):
+            print(f"{r['method']:6} {r['path']}  [{r['tag']}]")
+        return 0
 
     base = os.environ.get("BACKEND_URL", "").strip()
     if not base:
@@ -200,7 +277,7 @@ def main() -> int:
     print(f"session ready (org={values['org_id'][:8] or '-'} job={values['job_id'][:8] or '-'})")
 
     modules = {m.strip() for m in args.modules.split(",")} if args.modules else None
-    routes = load_routes(s, modules)
+    routes = load_routes(s, modules, allow_mismatch=args.allow_route_mismatch)
 
     results: list[dict[str, Any]] = []
     failures: list[dict[str, Any]] = []

@@ -35,7 +35,16 @@
 	}
 	log {
 		output stdout
-		format json
+		# Defence in depth: the app takes no credential in a URL any more (WebSocket and SSE use short-lived
+		# one-time tickets), but a client that still sends one must not leave it in the access log.
+		# `query` filter: https://caddyserver.com/docs/caddyfile/directives/log#filter
+		format filter {
+			wrap json
+			request>uri query {
+				replace token REDACTED
+				replace ticket REDACTED
+			}
+		}
 	}
 }
 

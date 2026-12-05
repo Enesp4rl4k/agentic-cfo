@@ -105,7 +105,7 @@ npm run dev   # start on :3000
 - **Landing page:** http://localhost:3000
 - **Login:** http://localhost:3000/auth/login
 - **Register:** http://localhost:3000/auth/register
-- **API docs:** http://localhost:8000/docs
+- **API docs:** http://localhost:8000/docs (development only; production and the demo stack do not serve it)
 
 ---
 
@@ -300,12 +300,17 @@ this whenever `BACKEND_URL` is set.
 BACKEND_URL=http://127.0.0.1:8000 python scripts/route_sweep.py
 ```
 
-Reads `/openapi.json`, calls every registered route once, and reports only the
+Takes the route list from the repo's own `app.openapi()` (production hides `/openapi.json`), calls every registered route once, and reports only the
 500s — a 401/404/422 means the route is alive and rejecting input properly. It
 registers a user, creates a workspace and enables the TR pack first, because the
 gated routes are the ones most worth probing. Destructive and outbound routes
 (DELETE, webhooks, anything that sends mail or money) are skipped by name, each
 with its reason in `SKIP`.
+
+If the instance does serve `/openapi.json` (development, not production) and its routes differ from the checkout's, the sweep
+fails and names up to 20 of the differing routes: it would be probing a different commit than the one you think you are
+testing. An instance that answers 404 for `/openapi.json` is skipped, not failed. `--allow-route-mismatch` turns the
+failure into a warning.
 
 This is the check that finds handlers nobody has ever called. Its first run over
 309 routes turned up ten, including a board deck that had always come back blank

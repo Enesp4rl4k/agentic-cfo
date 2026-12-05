@@ -216,10 +216,10 @@ async def create_schedule(
 ) -> dict[str, Any]:
     valid_sources = [s["id"] for s in SOURCE_TYPES]
     if body.source_type not in valid_sources:
-        raise HTTPException(status_code=400, detail=f"Invalid source type: {body.source_type}")
+        raise HTTPException(status_code=400, detail=f"Geçersiz kaynak türü: {body.source_type}")
     valid_freqs = [f["id"] for f in FREQUENCY_OPTIONS]
     if body.frequency not in valid_freqs:
-        raise HTTPException(status_code=400, detail=f"Invalid frequency: {body.frequency}")
+        raise HTTPException(status_code=400, detail=f"Geçersiz sıklık: {body.frequency}")
 
     org_id = str(user.org_id) if user.org_id else str(user.id)
     row = SyncSchedule(
@@ -258,7 +258,7 @@ async def update_schedule(
     org_id = str(user.org_id) if user.org_id else str(user.id)
     row = await db.get(SyncSchedule, schedule_id)
     if not row or row.org_id != org_id:
-        raise HTTPException(status_code=404, detail="Schedule not found")
+        raise HTTPException(status_code=404, detail="Zamanlama bulunamadı.")
     if body.frequency is not None:
         row.frequency = body.frequency
     if body.hour_utc is not None:
@@ -286,7 +286,7 @@ async def delete_schedule(
     org_id = str(user.org_id) if user.org_id else str(user.id)
     row = await db.get(SyncSchedule, schedule_id)
     if not row or row.org_id != org_id:
-        raise HTTPException(status_code=404, detail="Schedule not found")
+        raise HTTPException(status_code=404, detail="Zamanlama bulunamadı.")
     await db.delete(row)
     await db.commit()
     return {"data": {"deleted": True, "schedule_id": schedule_id}, "error": None}
@@ -304,7 +304,7 @@ async def trigger_manual_run(
     org_id = str(user.org_id) if user.org_id else str(user.id)
     row = await db.get(SyncSchedule, schedule_id)
     if not row or row.org_id != org_id:
-        raise HTTPException(status_code=404, detail="Schedule not found")
+        raise HTTPException(status_code=404, detail="Zamanlama bulunamadı.")
 
     row_dict = _schedule_to_dict(row)
     schedule = SyncScheduleConfig(

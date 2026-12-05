@@ -117,33 +117,33 @@ async def upload_datasource(
     if domain not in _VALID_DOMAINS:
         raise HTTPException(
             status_code=400,
-            detail=f"Unknown domain '{domain}'. Valid: {sorted(_VALID_DOMAINS)}",
+            detail=f"Bilinmeyen alan: '{domain}'. Geçerli alanlar: {', '.join(sorted(_VALID_DOMAINS))}",
         )
     if source_type not in _VALID_TYPES:
         raise HTTPException(
             status_code=400,
-            detail=f"Unknown source_type '{source_type}'. Valid: {sorted(_VALID_TYPES)}",
+            detail=f"Bilinmeyen kaynak türü: '{source_type}'. Geçerli türler: {', '.join(sorted(_VALID_TYPES))}",
         )
     if source_type not in _DOMAIN_TYPES.get(domain, set()):
         raise HTTPException(
             status_code=400,
             detail=(
-                f"source_type '{source_type}' does not belong to domain '{domain}'. "
-                f"Valid for {domain}: {sorted(_DOMAIN_TYPES[domain])}"
+                f"'{source_type}' kaynak türü '{domain}' alanına ait değil. "
+                f"'{domain}' için geçerli türler: {', '.join(sorted(_DOMAIN_TYPES[domain]))}"
             ),
         )
 
     # ── Validate parent job exists ────────────────────────────────────────────
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
 
     # ── Validate file extension ───────────────────────────────────────────────
     ext = _ext(file.filename or "")
     if ext not in _ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
-            detail=f"Unsupported file type '.{ext}'. Allowed: {sorted(_ALLOWED_EXTENSIONS)}",
+            detail=f"Bu dosya türü desteklenmiyor: '.{ext}'. İzin verilen türler: {', '.join(sorted(_ALLOWED_EXTENSIONS))}",
         )
 
     # ── Read & size-check ─────────────────────────────────────────────────────
@@ -152,7 +152,7 @@ async def upload_datasource(
     if len(content) > max_bytes:
         raise HTTPException(
             status_code=413,
-            detail=f"File too large. Maximum size is {settings.max_upload_size_mb} MB.",
+            detail=f"Dosya çok büyük. En fazla {settings.max_upload_size_mb} MB yükleyebilirsiniz.",
         )
 
     # ── Persist file ──────────────────────────────────────────────────────────
@@ -210,7 +210,7 @@ async def list_datasources(
     # Verify job exists
     job = await db.get(AnalysisJob, job_id)
     if not job:
-        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
 
     result = await db.execute(
         select(DataSource).where(DataSource.job_id == job_id)
@@ -259,7 +259,7 @@ async def delete_datasource(
     )
     source = result.scalar_one_or_none()
     if not source:
-        raise HTTPException(status_code=404, detail="Data source not found.")
+        raise HTTPException(status_code=404, detail="Veri kaynağı bulunamadı.")
 
     # Remove file from disk (best-effort)
     try:

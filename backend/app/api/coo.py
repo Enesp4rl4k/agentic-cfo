@@ -56,8 +56,7 @@ async def run_coo_analysis(
         raise HTTPException(
             status_code=400,
             detail=(
-                "At least one data source required: "
-                "process_csv, resource_csv, or sla_csv."
+                "En az bir veri dosyası yükleyin (süreç, kaynak ya da hizmet seviyesi/SLA CSV'si)."
             ),
         )
 
@@ -116,9 +115,9 @@ async def run_coo_analysis(
             "error": None,
         }
 
-    except Exception as exc:
+    except Exception:
         logger.exception("COO pipeline failed for job=%s", job_id)
-        raise HTTPException(status_code=500, detail=f"COO analysis failed: {exc}")
+        raise HTTPException(status_code=500, detail="Operasyon analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
 
 @router.get("/coo/health-check")

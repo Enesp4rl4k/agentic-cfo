@@ -8,7 +8,7 @@ that decides the company is the product's own.
 
   request   the real `api.auth.get_current_user` resolves a bearer token of the seeded owner (as FastAPI does
             before the route body), then the site runs in the same task
-  ws        the real `/ws/chat` handler (`api.ws_stream.websocket_chat`) with a token and one chat message
+  ws        the real `/ws/chat` handler (`api.ws_stream.websocket_chat`) with a one-time ticket and one chat message
   cfo_job   the real worker wrapper `worker._records_run` (CFO analysis jobs) around the site
   review    the real `services.review_continuation.devam_et` (approved jobs, queued; also the reaper), with
             the continuation body replaced by the site
@@ -25,6 +25,7 @@ from collections.abc import Awaitable, Callable
 from types import SimpleNamespace
 from typing import Any
 
+from tests.api_helpers import no_company_erased
 from tests.llm_egress_harness import CANARY, SiteEnv
 
 Driver = Callable[[SiteEnv], Awaitable[Any]]
@@ -140,7 +141,7 @@ class _FakeSocket:
     async def send_text(self, text: str) -> None:
         self.sent.append(text)
 
-    async def close(self, code: int = 1000) -> None:
+    async def close(self, code: int = 1000, reason: str | None = None) -> None:
         return None
 
 
@@ -153,7 +154,13 @@ async def _ws(env: SiteEnv, driver: Driver, monkeypatch) -> None:
     monkeypatch.setattr(ws_auth, "session_factory", lambda: env.maker)
     question = f"{CANARY.counterparty_short} borcu ne kadar? {env.description}"
     socket = _FakeSocket(json.dumps({"type": "chat", "question": question}))
-    await ws_stream.websocket_chat(socket, token=await _token(env))
+    from app.services import ws_ticket
+
+    no_company_erased(monkeypatch)
+    owner = await _owner(env)
+    org = str(owner.org_id) if owner.org_id else None
+    ticket = await ws_ticket.issue(str(owner.id), org, int(owner.token_version or 0), "ws:chat", int(ws_auth.now_epoch()) + 1800)
+    await ws_stream.websocket_chat(socket, ticket=ticket)
     env.ws_sent = socket.sent  # type: ignore[attr-defined]
 
 

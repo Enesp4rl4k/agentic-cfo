@@ -8,6 +8,7 @@ from app.database import get_db
 from app.models.report import Report, ReportFormat
 from app.models.user import User
 from app.platform.provenance import provenance_block
+from app.services.report_period import covered_period
 
 router = APIRouter()
 
@@ -55,11 +56,13 @@ async def get_dashboard(
     if not report:
         raise HTTPException(
             status_code=404,
-            detail="Dashboard data not found. Ensure the analysis job has completed.",
+            detail="Panel verisi bulunamadı. Analizin tamamlandığından emin olun.",
         )
     data = dict(report.data or {})
     data["provenance"] = {
         name: provenance_block(source, None)
         for name, source in SECTION_PROVENANCE.items()
     }
+    # Which months this stored result covers (it cannot be re-cut by a period, so it is told, not asked).
+    data["covered_period"] = covered_period(data)
     return {"data": data, "error": None}

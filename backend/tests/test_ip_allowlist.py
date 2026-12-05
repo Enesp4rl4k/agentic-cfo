@@ -16,7 +16,7 @@ from app.core import client_ip as client_ip_module
 from app.models.decision import Decision
 from app.models.organization import Organization, OrgMembership
 from app.services import ip_allowlist
-from tests.api_helpers import PAROLA, bellek_istemcisi, kullanici
+from tests.api_helpers import PAROLA, bellek_istemcisi, kullanici, no_company_erased
 
 API = "/api/v1"
 URL = f"{API}/security/ip-whitelist"
@@ -164,16 +164,23 @@ async def test_login_is_not_organisation_scoped_and_is_never_refused(client, mon
 
 async def test_websockets_are_held_to_the_list(client, monkeypatch):
     from app.api import ws_auth
-    from app.services.auth import create_access_token
+    from app.services import ws_ticket
 
-    headers, _org_id, user_id = await kullanici(client, "own@example.com")
+    no_company_erased(monkeypatch)
+
+    headers, org_id, user_id = await kullanici(client, "own@example.com")
     await client.put(URL, headers=headers, json={"cidrs": ["203.0.113.9", "127.0.0.1"], "enabled": True})
-    token = create_access_token(user_id, "own@example.com", "owner", token_version=0)
     monkeypatch.setattr(ws_auth, "session_factory", lambda: client._maker)
-    assert await ws_auth.websocket_caller(token, "203.0.113.9") is not None
-    assert await ws_auth.websocket_caller(token, "198.51.100.7") is None
-    assert await ws_auth.websocket_caller(token, "unknown") is None
-    assert await ws_auth.websocket_caller(token) is not None  # no address given: the caller that has none (tests)
+
+    async def connect(ip=None):
+        # a ticket is single use: each connect attempt asks for its own
+        ticket = await ws_ticket.issue(user_id, org_id, 0, "ws:alerts", int(ws_auth.now_epoch()) + 1800)
+        return await ws_auth.websocket_caller(ticket, ip, purpose="ws:alerts")
+
+    assert await connect("203.0.113.9") is not None
+    assert await connect("198.51.100.7") is None
+    assert await connect("unknown") is None
+    assert await connect() is not None  # no address given: the caller that has none (tests)
 
 
 # ── break-glass ─────────────────────────────────────────────────────────────

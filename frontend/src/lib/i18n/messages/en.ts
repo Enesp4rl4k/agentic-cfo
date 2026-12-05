@@ -45,6 +45,32 @@ export type MessageTree = {
     keep: string;
     exclude: string;
     actionError: string;
+    periodGroup: string;
+    periodShown: string;
+    presetThisMonth: string;
+    presetLastMonth: string;
+    presetThisQuarter: string;
+    presetThisYear: string;
+    presetLast12: string;
+    presetCustom: string;
+    customStart: string;
+    customEnd: string;
+    periodLoading: string;
+    periodError: string;
+    periodRetry: string;
+    periodInvalidTitle: string;
+    periodInvalidBody: string;
+    periodDraftBody: string;
+    periodEmpty: string;
+    periodOfFigure: string;
+    openItemsNote: string;
+    futureOut: string;
+    futureIn: string;
+    futurePartial: string;
+    futureShow: string;
+    periodIncomplete: string;
+    monthFormatHint: string;
+    monthPlaceholder: string;
   };
   cashRadar: {
     title: string;
@@ -1033,6 +1059,15 @@ export type MessageTree = {
   pnl: {
     title: string;
     subtitle: string;
+    coverage: {
+      scopeFile: string;
+      scopeLedger: string;
+      covers: string;
+      monthsWithData: string;
+      noMovement: string;
+      gaps: string;
+      unknown: string;
+    };
     kpi: {
       revenue: string;
       totalIncome: string;
@@ -3563,6 +3598,32 @@ export const en: MessageTree = {
     keep: "Separate payment",
     exclude: "Same payment",
     actionError: "The action could not be completed.",
+    periodGroup: "Period selection",
+    periodShown: "Period shown",
+    presetThisMonth: "This month",
+    presetLastMonth: "Last month",
+    presetThisQuarter: "This quarter",
+    presetThisYear: "This year",
+    presetLast12: "Last 12 months",
+    presetCustom: "Custom range",
+    customStart: "Start month",
+    customEnd: "End month",
+    periodLoading: "Loading period totals…",
+    periodError: "The period totals could not be loaded.",
+    periodRetry: "Try again",
+    periodInvalidTitle: "The period is not valid",
+    periodDraftBody: "The month you typed is not valid (format YYYY-MM). The totals shown are still for the last valid period; the URL is unchanged.",
+    periodInvalidBody: "Choose a start and an end month; the start cannot be after the end. No totals are shown until a valid period is chosen.",
+    periodEmpty: "No records in {period}. No totals are shown for this period; that does not mean zero.",
+    periodOfFigure: "{period}",
+    openItemsNote: "Open items are the current position, independent of the selected period.",
+    futureOut: "{n} future-dated records are not included in these totals (latest {latest}). They are dated after the current month; they may be a typo or a post-dated invoice.",
+    futureIn: "{n} future-dated records are included in these totals (latest {latest}). They are dated after the current month; they may be a typo or a post-dated invoice.",
+    futurePartial: "This period extends past the current month and may cover some of the future-dated records (latest: {latest}). How many are included is not known.",
+    periodIncomplete: "to date, month not over yet",
+    monthFormatHint: "Format: YYYY-MM, e.g. 2026-03",
+    monthPlaceholder: "YYYY-MM",
+    futureShow: "Show with them included",
   },
   cashRadar: {
     title: "Cash radar",
@@ -4593,6 +4654,15 @@ export const en: MessageTree = {
   pnl: {
     title: "P&L statement",
     subtitle: "Profit & loss breakdown with operating expense detail",
+    coverage: {
+      scopeFile: "This statement is one calculation over the whole uploaded file; a period cannot be chosen.",
+      scopeLedger: "This statement is the company ledger read for the period below; a period cannot be chosen on this page.",
+      covers: "Period covered, by dated records: {period}",
+      monthsWithData: "{n} of {span} months hold dated records",
+      noMovement: "{k} months with no movement (the statement covers them).",
+      gaps: "{missing} months in the range hold no records that enter the figures; they are missing, not zero.",
+      unknown: "The period this statement covers could not be read from its records; it is not known.",
+    },
     kpi: {
       revenue: "Revenue",
       totalIncome: "Total income",

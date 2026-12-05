@@ -70,8 +70,7 @@ async def run_compliance_analysis(
         raise HTTPException(
             status_code=400,
             detail=(
-                "At least one data source required: "
-                "policy_csv, violations_csv, or regulations_csv."
+                "En az bir veri dosyası yükleyin (politika, ihlal ya da mevzuat CSV'si)."
             ),
         )
 
@@ -128,11 +127,11 @@ async def run_compliance_analysis(
 
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
+    except Exception:
         logger.exception("Compliance pipeline failed for job=%s", job_id)
         raise HTTPException(
             status_code=500,
-            detail=f"Compliance analysis failed: {exc}",
+            detail="Uyum analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.",
         )
 
 

@@ -1,19 +1,15 @@
 /**
  * Which paths the auth middleware leaves public.
  *
- * The matcher is an exclusion pattern: a path the pattern matches is protected.
+ * The guard's pattern is an exclusion pattern: a path it matches is protected (the middleware itself
+ * now runs on every page, for the CSP, and sends only these paths through the auth guard).
  * This pins the public surface so a change to the pattern cannot open a page by
  * accident, or close the landing (`/`) and the auth pages to visitors.
  */
 import { describe, it, expect } from "vitest";
-import { config } from "@/middleware";
+import { isAuthProtected } from "@/middleware";
 
-function isProtected(pathname: string): boolean {
-  const pattern = config.matcher[0];
-  // Next compiles matchers with path-to-regexp; for this lookahead pattern a
-  // plain anchored RegExp of the same source is equivalent.
-  return new RegExp(`^${pattern}$`).test(pathname);
-}
+const isProtected = isAuthProtected;
 
 describe("auth middleware: public routes", () => {
   it.each(["/", "/pricing", "/auth/login", "/auth/register", "/api/auth/session", "/api/health"])("leaves %s public", (path) => {

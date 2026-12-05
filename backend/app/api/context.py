@@ -185,7 +185,7 @@ async def get_agent_result(
     if agent.lower() not in _VALID_AGENTS:
         raise HTTPException(
             status_code=400,
-            detail=f"Unknown agent '{agent}'. Valid: {sorted(_VALID_AGENTS)}",
+            detail=f"Bilinmeyen ajan: '{agent}'. Geçerli ajanlar: {', '.join(sorted(_VALID_AGENTS))}",
         )
 
     resolved_id = _resolve_org_id(org_id, current_user)

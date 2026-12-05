@@ -3,7 +3,7 @@ WebSocket Alerts API — Sprint M1
 
 WebSocket endpoint for real-time org-scoped alert delivery.
 
-ws://api/v1/ws/alerts/{org_id}?token={jwt}
+ws://api/v1/ws/alerts/{org_id}?ticket={one-time ticket from POST /ws/ticket}
 
 Message types (server → client):
   connected:            Initial welcome + channel info
@@ -61,23 +61,35 @@ class AcknowledgeRequest(BaseModel):
 
 # ── WebSocket endpoint ────────────────────────────────────────────────────────
 
+async def _expiry_reason(user_id: str, org_id: str, ws: WebSocket) -> str | None:
+    """The close reason that lets a page reconnect: only when the session ran out and nothing else is wrong.
+
+    Removal, a switch of company or an IP-list change close with no reason, and no page reconnects on them.
+    """
+    from app.core.client_ip import client_ip
+
+    return ws_auth.SESSION_EXPIRED if await ws_auth.still_acting_in(user_id, org_id, client_ip(ws)) else None
+
+
 @router.websocket("/ws/alerts/{org_id}")
 async def ws_alerts(
     org_id:  str,
     ws:      WebSocket,
-    token:   str | None = Query(None),   # JWT via query param
+    ticket:  str | None = Query(None),   # one-time ticket (POST /ws/ticket), never the session JWT
 ) -> None:
     """
     Org-scoped WebSocket alert channel.
 
-    Authentication: pass JWT as ?token=<jwt> query parameter.
+    Authentication: a one-time ticket from `POST /ws/ticket` (channel "alerts") as ?ticket=.
+    The session JWT is not accepted here: it would end up in access logs.
     Once connected, the client receives real-time alerts for the org.
 
     Client does not need to send any messages — read-only channel.
     If client sends an "ack" message, it will be broadcast to all org members.
 
     Example client (JavaScript):
-        const ws = new WebSocket(`${WS_BASE}/ws/alerts/${orgId}?token=${jwt}`);
+        const { ticket } = (await api.post('/ws/ticket', { channel: 'alerts' })).data.data;
+        const ws = new WebSocket(`${WS_BASE}/ws/alerts/${orgId}?ticket=${ticket}`);
         ws.onmessage = (e) => {
           const msg = JSON.parse(e.data);
           if (msg.type === 'new_alert') dispatch(addAlert(msg.alert));
@@ -85,17 +97,19 @@ async def ws_alerts(
     """
     import asyncio
 
-    # A token is required and must belong to a member of this organisation.
+    # A ticket is required and must belong to a member of this organisation.
     # Without one, anyone could subscribe to any organisation's live alerts by
     # putting its id in the path.
     from app.core.client_ip import client_ip
     from app.services.ws_alert_manager import get_ws_alert_manager
 
-    user = await ws_auth.websocket_caller(token, client_ip(ws))
+    user = await ws_auth.websocket_caller(ticket, client_ip(ws), purpose="ws:alerts")
     if user is None or not current_user_org_matches(user, org_id):
         await ws.close(code=ws_auth.REFUSED)
         return
     user_id = str(user.id)
+    # The feed ends with the session that opened it (the access token's expiry), as the chat socket does.
+    expires_at = int(getattr(user, "ws_expires_at", 0))
 
     manager = get_ws_alert_manager()
     await manager.connect(org_id, ws)
@@ -109,6 +123,9 @@ async def ws_alerts(
             try:
                 await manager.send_heartbeat(org_id)
                 # Authenticated once, at connect: ask again, so leaving or switching ends the feed.
+                if ws_auth.expired(expires_at):
+                    await ws.close(code=ws_auth.REFUSED, reason=await _expiry_reason(user_id, org_id, ws))
+                    return
                 if not await ws_auth.still_acting_in(user_id, org_id, client_ip(ws)):
                     await ws.close(code=ws_auth.REFUSED)
                     return
@@ -125,6 +142,9 @@ async def ws_alerts(
                 msg = json.loads(raw)
 
                 if msg.get("type") == "ack" and msg.get("alert_id"):
+                    if ws_auth.expired(expires_at):
+                        await ws.close(code=ws_auth.REFUSED, reason=await _expiry_reason(user_id, org_id, ws))
+                        break
                     if not await ws_auth.still_acting_in(user_id, org_id, client_ip(ws)):
                         await ws.close(code=ws_auth.REFUSED)
                         break
