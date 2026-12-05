@@ -4,6 +4,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { encode } from "next-auth/jwt";
 import { apiConnectSources, buildCsp, cspHeaderName, generateNonce, isReportOnly } from "@/lib/csp";
 import middleware, { config } from "@/middleware";
 
@@ -75,6 +76,8 @@ describe("report-only switch", () => {
     expect(isReportOnly("")).toBe(false);
     expect(isReportOnly("false")).toBe(false);
     expect(isReportOnly("0")).toBe(false);
+    // The compose files pass an empty string when the operator sets nothing: that must enforce.
+    expect(isReportOnly("   ")).toBe(false);
     for (const on of ["1", "true", "TRUE", " yes ", "on"]) expect(isReportOnly(on)).toBe(true);
     expect(cspHeaderName(false)).toBe("Content-Security-Policy");
     expect(cspHeaderName(true)).toBe("Content-Security-Policy-Report-Only");
@@ -118,5 +121,39 @@ describe("middleware response", () => {
     const re = new RegExp(`^${config.matcher[0]}$`);
     for (const p of ["/", "/auth/login", "/pnl", "/api/health"]) expect(re.test(p)).toBe(true);
     for (const p of ["/_next/static/chunks/a.js", "/_next/image", "/favicon.ico"]) expect(re.test(p)).toBe(false);
+  });
+});
+
+describe("middleware dispatch to the auth guard", () => {
+  const SECRET = "csp-test-throwaway-secret-0123456789abcdef";
+  const call = (url: string, headers?: Record<string, string>) =>
+    middleware(new NextRequest(url, { headers }), {} as never) as Promise<Response> | Response;
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(["/pnl", "/cfo"])("sends an unauthenticated visitor of %s to the login page", async (path) => {
+    vi.stubEnv("NEXTAUTH_SECRET", SECRET);
+    const res = await call(`https://app.example.com${path}`);
+    expect(res.status).toBeGreaterThanOrEqual(300);
+    expect(res.status).toBeLessThan(400);
+    const location = new URL(res.headers.get("location") ?? "", "https://app.example.com");
+    expect(location.pathname).toBe("/auth/login");
+  });
+
+  it.each(["/api/health", "/auth/login", "/"])("serves public %s with the CSP and no redirect", async (path) => {
+    vi.stubEnv("NEXTAUTH_SECRET", SECRET);
+    const res = await call(`https://app.example.com${path}`);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("content-security-policy")).toContain("script-src");
+  });
+
+  it("lets a signed-in session through a protected path, with the CSP", async () => {
+    vi.stubEnv("NEXTAUTH_SECRET", SECRET);
+    const token = await encode({ token: { sub: "u1", role: "cfo", userId: "u1", orgId: "o1", accessToken: "a", refreshToken: "r" }, secret: SECRET });
+    const res = await call("https://app.example.com/pnl", {
+      cookie: `next-auth.session-token=${token}`,
+    });
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("content-security-policy")).toContain("'strict-dynamic'");
   });
 });
