@@ -21,6 +21,7 @@ import { BaseCurrencyNotice } from "@/components/ui/other-currency-lines";
 import { WhatIfRadarPanel } from "@/components/simulation/WhatIfRadarPanel";
 import { ConsolidatedRadarView } from "@/components/consolidation/ConsolidatedRadarView";
 import { getConsolidatedRadar } from "@/lib/api/consolidation";
+import { GuestSampleBadge } from "@/components/demo/GuestSampleBadge";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import { RadarCurve } from "@/components/radar/RadarCurve";
 import { RadarAnswer } from "@/components/radar/RadarAnswer";
@@ -471,6 +472,7 @@ export default function NakitRadariPage() {
           </div>
           {viewMode === "individual" && radar && !isEmpty(radar) && <Headline radar={radar} copy={copy} fmt={fmt} />}
         </div>
+        <GuestSampleBadge />
         {radar && <BaseCurrencyNotice state={radar.base_state} base={radar.currency} />}
 
         <div className="flex w-fit items-center rounded-lg border border-border bg-muted/40 p-1">

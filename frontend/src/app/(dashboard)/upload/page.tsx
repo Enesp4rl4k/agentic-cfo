@@ -541,6 +541,20 @@ export default function UploadPage() {
         </p>
       </div>
 
+      {/* Sample statements of the fictitious sample company, for testers without data of their own. */}
+      <div className="rounded-lg border border-border bg-card px-4 py-3" data-testid="sample-statements">
+        <p className="text-sm font-medium">{up.sampleStatements.title}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{up.sampleStatements.body}</p>
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+          <a href="/ornek-ekstre/ornek_ticaret_tl_hesap.csv" download className="text-primary underline underline-offset-2">
+            {up.sampleStatements.tl}
+          </a>
+          <a href="/ornek-ekstre/ornek_ticaret_usd_hesap.csv" download className="text-primary underline underline-offset-2">
+            {up.sampleStatements.usd}
+          </a>
+        </div>
+      </div>
+
       {/* ── Drop zone ────────────────────────────────────────────────────── */}
       {(phase === "idle" || phase === "error") && (
         <DropZone onFile={handleFile} loading={false} />

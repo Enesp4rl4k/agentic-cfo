@@ -21,6 +21,7 @@ from httpx import AsyncClient
 
 from app.config import get_settings
 from tests.api_helpers import bellek_istemcisi
+from tests.golden_seed import ensure_golden
 
 
 @pytest_asyncio.fixture
@@ -35,7 +36,8 @@ async def test_client(monkeypatch):
 
 
 async def _guest(client: AsyncClient) -> dict:
-    """POST /demo/guest and return the data payload."""
+    """POST /demo/guest and return the data payload (a golden org exists: a guest is never minted without one)."""
+    await ensure_golden(client)
     resp = await client.post("/api/v1/demo/guest")
     assert resp.status_code == 201, resp.text
     payload = resp.json()
@@ -127,7 +129,8 @@ async def test_seed_requires_token_and_works_for_guest(
         headers={"Authorization": f"Bearer {b['access_token']}"},
     )
     assert status_resp.status_code == 200
-    assert status_resp.json()["data"]["has_demo"] is False
+    # B's own clone of the golden demo, never A's job.
+    assert status_resp.json()["data"]["job_id"] != job_id
 
     # Idempotent reseed returns the same job
     again = await test_client.post("/api/v1/demo/seed", headers=headers)

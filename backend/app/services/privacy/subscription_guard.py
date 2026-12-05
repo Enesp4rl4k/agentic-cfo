@@ -49,8 +49,10 @@ OPERATOR_STEP = (
 )
 OWNER_MESSAGE = (
     "Bu şirketin etkin bir ücretli aboneliği var; silme, abonelik iptal edilmeden başlatılamaz (aksi halde silinen şirket "
-    "faturalanmaya devam edebilir). Önce aboneliği iptal edin: Faturalama > Aboneliği iptal et (dönem sonunda değil, hemen), "
-    "durumun 'iptal' olduğunu görün ve silme talebini yeniden verin. Sorun yaşarsanız platform operatörüne başvurun."
+    "faturalanmaya devam edebilir). Önce aboneliği iptal edin: Faturalama sayfasında \"Aboneliği yönet\"e basın "
+    "(İngilizce arayüzde Billing > Manage subscription; Stripe müşteri portalı açılır), aboneliği orada dönem sonunda değil "
+    "hemen iptal edin, durumun 'iptal' olduğunu görün ve silme talebini yeniden verin. Sorun yaşarsanız platform operatörüne "
+    "başvurun."
 )
 
 

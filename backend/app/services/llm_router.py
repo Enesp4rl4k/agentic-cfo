@@ -210,21 +210,20 @@ class LLMTaskRouter:
         Gerçek LLM API çağrısı.
 
         ``ChatOpenAI`` doğrudan burada kurulmaz — tek çıkış kapısı olan
-        ``app.platform.model_gateway`` üzerinden gider (retry / timeout / trace
-        orada uygulanır). Lazy import: gateway bu modülü import ettiği için.
+        ``app.platform.model_gateway.complete`` üzerinden gider (veri modu, maskeleme,
+        token bütçesi, retry / timeout / trace orada uygulanır; özel `_raw_chat`
+        yardımcısı gateway dışında kullanılmaz). Lazy import: gateway bu modülü import ettiği için.
         """
         try:
-            from app.platform.model_gateway import _raw_chat
+            from app.platform.model_gateway import complete
 
-            text, _parsed, in_tok, out_tok = await _raw_chat(
-                config,
-                system_prompt,
-                prompt,
-                schema=None,
-                temperature=None,
-                max_tokens=None,
+            res = await complete(
+                task="llm_router",
+                prompt=prompt,
+                system_prompt=system_prompt,
+                model_override=config.model_id,
             )
-            return text, int(in_tok), int(out_tok)
+            return res.text, int(res.input_tokens), int(res.output_tokens)
 
         except Exception as exc:
             raise RuntimeError(f"LLM API çağrısı başarısız: {exc}") from exc

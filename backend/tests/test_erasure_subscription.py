@@ -192,3 +192,20 @@ async def test_the_operator_route_without_a_subscription_is_unchanged(client, mo
     async with client._maker() as db:
         rec = (await db.execute(select(Decision).where(Decision.org_id == org, Decision.outcome == "scheduled"))).scalar_one()
         assert "subscription_override" not in rec.after
+
+
+def test_the_owners_409_message_names_the_billing_controls_that_exist() -> None:
+    """The message once sent the owner to "Faturalama > Aboneliği iptal et", a button the billing page never had: the page only
+    has "Aboneliği yönet" (it opens the Stripe portal). The message must carry the labels the frontend really shows, tr and en."""
+    import re
+    from pathlib import Path
+
+    messages = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "i18n" / "messages"
+    labels = {
+        lang: re.search(r'^\s*managePortal: "([^"]+)"', (messages / f"{lang}.ts").read_text(encoding="utf-8"), re.MULTILINE)
+        for lang in ("tr", "en")
+    }
+    assert all(labels.values()), "managePortal not found in the i18n files"
+    text = subscription_guard.OWNER_MESSAGE
+    assert labels["tr"].group(1) in text and labels["en"].group(1) in text
+    assert "Aboneliği iptal et" not in text

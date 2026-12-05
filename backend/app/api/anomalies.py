@@ -312,7 +312,7 @@ async def explain_anomaly(
 
     async def _generate():
         try:
-            from app.platform.model_gateway import LLMDisabled, LLMEgressRefused
+            from app.platform.model_gateway import LLMBudgetExceeded, LLMDisabled, LLMEgressRefused
             from app.platform.model_gateway import stream as _gw_stream
 
             prompt = (
@@ -339,6 +339,8 @@ async def explain_anomaly(
 
         except LLMEgressRefused as refused:  # masked mode failed closed: nothing was sent
             yield f"data: {refused} Bu açıklama üretilmedi.\n\n"
+        except LLMBudgetExceeded as budget_stop:  # the quota, not an error: say it in plain words
+            yield f"data: Yapay zekâ adımı atlandı ({budget_stop.reason_tr}): bu açıklama üretilmedi.\n\n"
         except LLMDisabled:
             yield "data: Yapay zekâ adımı kapalı (LLM_DATA_MODE=off): bu açıklama üretilmedi.\n\n"
         except Exception as exc:

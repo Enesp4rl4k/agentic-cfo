@@ -72,10 +72,5 @@ LLM_CALL_BACKOFF_BASE_SECONDS: float = 0.75
 LLM_CACHE_TTL_SECONDS: float = 300.0
 LLM_CACHE_MAX_ENTRIES: int = 512
 
-# ── Per-org LLM budget (USD) ─────────────────────────────────────────────────
-# Rolling window = current calendar month. Spend is measured from LLMCallLog.
-# 0 / None on an org means "use the default". A hard-cap breach raises
-# LLMBudgetExceeded before the call leaves the process.
-LLM_ORG_MONTHLY_BUDGET_USD_DEFAULT: float = 50.0
-LLM_ORG_BUDGET_SOFT_WARN_RATIO: float = 0.80   # log a warning past 80 % of budget
-LLM_ORG_BUDGET_CHECK_TTL_SECONDS: float = 60.0  # cache the per-org spend lookup
+# The LLM token budget (per organisation day/month, global day) lives in settings (LLM_BUDGET_*) and
+# app/platform/llm_budget.py; it is enforced at the Model Gateway.

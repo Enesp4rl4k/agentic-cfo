@@ -191,6 +191,12 @@ starts without them, the pilot should not.
 | `REASONING_LOOP_ENABLED` | False | optional | WARNING (`reasoning_loop_enabled`) when production runs with it true; never fatal | EXPERIMENTAL. the chat's Think, Plan, Act, Synthesize loop (`POST /chat` with `use_reasoning=true`). Off: `use_reasoning` is ignored, the chat answers directly and the reply says so (`reasoning_note`). On: at most 6 model calls per question (think, plan, up to 3 act steps, synthesize), each through the gateway (mode, masking, budget, audit row): up to 6 billed calls per request, so leave it off unless that cost is decided |
 | `REASONING_LOOP_TIMEOUT_SECONDS` | 60.0 | optional | - | the whole reasoning loop's time limit; past it the answer is the labelled template ("Yapay zekâ adımı süre sınırını aştı") and an `llm_call_logs` row (`reasoning_loop.loop`, `TimeoutError:loop_timeout`) is written |
 | `LLM_ORG_MAY_RELAX` | False | optional | - | `true`: a company's owner may choose a MORE permissive mode than `LLM_DATA_MODE` (masked to raw). Default `false`: `LLM_DATA_MODE` is the operator's ceiling and an owner can only tighten it |
+| `LLM_BUDGET_ORG_DAILY_TOKENS` | 300000 | optional | - | tokens (prompt + completion) one company may use per business day (Europe/Istanbul) through the Model Gateway; past it the AI step is skipped and the deterministic fallback answers, 'bugünkü yapay zekâ kotası doldu'. Counted in Redis (shared by all workers); if Redis is expected and unreachable the AI step is refused, never unlimited |
+| `LLM_BUDGET_ORG_MONTHLY_TOKENS` | 3000000 | optional | - | the same, per business month, per company |
+| `LLM_BUDGET_GUEST_DAILY_TOKENS` | 60000 | optional | - | the daily cap of a demo guest workspace (`Organization.is_demo_guest`); calls with no company known share one bucket on the guest caps |
+| `LLM_BUDGET_GUEST_MONTHLY_TOKENS` | 300000 | optional | - | the monthly cap of a demo guest workspace |
+| `LLM_BUDGET_GUEST_POOL_DAILY_TOKENS` | 1000000 | optional | - | the combined daily ceiling of ALL demo guest workspaces and of calls with no company known; must stay BELOW the global ceiling (at or above it the preflight refuses to start: **FATAL `llm_budget_guest_pool_not_below_global`**), so guests can never switch the AI off for real companies (past it only guests lose the AI step: 'demo kullanımının bugünkü yapay zekâ kapasitesi doldu') |
+| `LLM_BUDGET_GLOBAL_DAILY_TOKENS` | 5000000 | optional | - | kill-switch: tokens all companies together may use per business day; past it every AI step is skipped until the next business day |
 | `PLATFORM_OPERATOR_EMAILS` | (empty) | recommended | WARN if empty | who can mint pilot invites and break-glass an IP allow-list |
 | `SUPPORT_CONTACT` | (empty) | recommended | WARN if empty | named in the lock-out message and on the invite-only sign-up page ("ask here for an invitation") |
 | `REGISTRATION_MODE` | `invite_only` | REQUIRED to decide | FATAL with APP_ENV production/staging when `invite_only` and no mail sender | `open` anyone, `invite_only` a pilot or organisation invite, `closed` as invite_only but a pilot invite no longer creates a company. Governs `/auth/register`, SSO sign-up and `/org/create` |
@@ -238,7 +244,7 @@ starts without them, the pilot should not.
 | `USE_SQLITE` | True | REQUIRED | FATAL with APP_ENV=production or staging | must be `false` |
 | `SQLITE_BUSY_TIMEOUT_SEC` | 15.0 | optional | - |  |
 | `DEMO_MODE` | `False` | optional | FATAL with APP_ENV production/staging, else WARN | never on where real companies sign in |
-| `DEMO_COMPANY_NAME` | `TechNova Yazılım A.Ş.` | optional | - |  |
+| `DEMO_COMPANY_NAME` | `Örnek Ticaret A.Ş.` | optional | - |  |
 | `DEMO_GUEST_TTL_HOURS` | 24 | optional | - |  |
 | `STRIPE_SECRET_KEY` | (empty) | optional | - |  |
 | `STRIPE_WEBHOOK_SECRET` | (empty) | optional | - |  |
@@ -269,7 +275,7 @@ starts without them, the pilot should not.
 | `NEXTAUTH_SECRET` | (unset) | frontend session secret; the backend only refuses a template value when a shared `.env` carries it |
 | `USE_SQLITE` | `true` | also read directly by `app/core/redis_client.py` to switch Redis off for development |
 | `REDIS_URL` | `redis://localhost:6379/0` | also read directly by `app/services/agent_bus.py` |
-| `DISABLE_REDIS` | (unset) | `true` runs with no broker (development, tests) |
+| `DISABLE_REDIS` | (unset) | `true` (any case, blanks ignored: the client and the preflight read it one way) runs with no broker (development, tests). Under `APP_ENV` production/staging it is **FATAL `redis_disabled_in_production`**: the LLM token budget and the rate limiter would count per worker process, so two workers double every limit |
 | `AGENT_BUS_REDIS` | (unset) | agent bus backend switch (`app/services/agent_bus.py`) |
 | `LANGGRAPH_CHECKPOINT` | follows `USE_SQLITE` | `memory`, `sqlite` or `postgres` checkpoint store. In production (not SQLite, or `APP_ENV` production/staging) a `postgres`/`sqlite` store that cannot be built stops the process; there is no fallback to memory. `/api/v1/ready` reports `checkpointer` |
 | `OTEL_ENABLED`, `OTEL_ENDPOINT`, `OTEL_EXPORTER`, `JAEGER_HOST`, `JAEGER_PORT` | off | OpenTelemetry tracing (`app/services/telemetry.py`) |

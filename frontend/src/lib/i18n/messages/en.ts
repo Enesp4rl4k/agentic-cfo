@@ -442,6 +442,8 @@ export type MessageTree = {
     starting: string;
     startSample: string;
     startFailed: string;
+    sampleLabel: string;
+    sampleApprovedNote: string;
   };
   decisionPacket: {
     unavailable: string;
@@ -611,6 +613,12 @@ export type MessageTree = {
   upload: {
     title: string;
     subtitle: string;
+    sampleStatements: {
+      title: string;
+      body: string;
+      tl: string;
+      usd: string;
+    };
     modeTabs: {
       aria: string;
       single: string;
@@ -3215,6 +3223,35 @@ export type MessageTree = {
     closeMenu: string;
     openMenu: string;
   };
+  feedback: {
+    open: string;
+    title: string;
+    subtitle: string;
+    close: string;
+    ratingAnalysis: string;
+    ratingAccuracy: string;
+    ratingUsefulness: string;
+    ratingSpeed: string;
+    starAria: string;
+    npsQuestion: string;
+    npsAria: string;
+    npsLow: string;
+    npsHigh: string;
+    commentPlaceholder: string;
+    gapPlaceholder: string;
+    needInput: string;
+    submit: string;
+    sending: string;
+    later: string;
+    successTitle: string;
+    successBody: string;
+    errorGeneric: string;
+    errorSession: string;
+    errorInvalid: string;
+    errorSummary: string;
+    errorReport: string;
+    errorReportHint: string;
+  };
   billingSuccess: {
     title: string;
     bodyPlan: string;
@@ -3928,6 +3965,8 @@ export const en: MessageTree = {
     starting: "Starting analysis…",
     startSample: "Start sample company analysis",
     startFailed: "Could not start the demo.",
+    sampleLabel: "Sample data — Örnek Ticaret A.Ş. (fictitious company)",
+    sampleApprovedNote: "The USD statement was held at the confidence gate; the demo setup approved it, not the system on its own.",
   },
   decisionPacket: {
     unavailable: "Could not be calculated",
@@ -4110,6 +4149,12 @@ export const en: MessageTree = {
   upload: {
     title: "Upload financial data",
     subtitle: "CSV, XLSX, or PDF — analyzed by the CFO pipeline.",
+    sampleStatements: {
+      title: "Download sample statements",
+      body: "If you would rather not upload your own data, download the two bank statements of the fictitious \"Örnek Ticaret A.Ş.\" and drop them below (upload each one separately). They contain no real person or company data; some rows are deliberately incomplete (blocked-amount lines with an empty balance column, a refund of 0.00); the system reads them but keeps them out of the balance chain, holds them and asks you about them on the \"Pending items\" screen. These files are dated samples (period ends 30 Nov 2026): once that is old, the cash radar labels the balance as last known. The statements in a demo session are regenerated relative to the run date.",
+      tl: "TL account statement (CSV)",
+      usd: "USD account statement (CSV)",
+    },
     modeTabs: {
       aria: "Upload mode",
       single: "Single upload",
@@ -7085,6 +7130,35 @@ export const en: MessageTree = {
     mobileNav: "Mobile navigation",
     closeMenu: "Close menu",
     openMenu: "Open menu",
+  },
+  feedback: {
+    open: "Feedback",
+    title: "Leave feedback",
+    subtitle: "Tell us what is missing and what works; it takes a minute.",
+    close: "Close",
+    ratingAnalysis: "Overall analysis",
+    ratingAccuracy: "Accuracy",
+    ratingUsefulness: "Usefulness",
+    ratingSpeed: "Speed",
+    starAria: "{label}: {n} out of 5 stars",
+    npsQuestion: "How likely are you to recommend this product to a colleague?",
+    npsAria: "Recommendation score: {n}",
+    npsLow: "Not at all likely",
+    npsHigh: "Extremely likely",
+    commentPlaceholder: "How did this page help you? (optional)",
+    gapPlaceholder: "Is anything missing? (optional)",
+    needInput: "To send, give a rating or write a few words.",
+    submit: "Send",
+    sending: "Sending…",
+    later: "Not now",
+    successTitle: "Thank you, your note reached us.",
+    successBody: "Your feedback is saved. You can leave another note if you like.",
+    errorGeneric: "Your note could not be sent. What you wrote is kept; try again in a moment.",
+    errorSession: "Your session seems to have expired. What you wrote is kept; sign in again and retry.",
+    errorInvalid: "Your note was not accepted. Shorten the text and try again.",
+    errorSummary: "Page error report. Page: {path}. Error type: {name}. Reference: {digest}.",
+    errorReport: "Report the problem",
+    errorReportHint: "Your feedback is saved together with your account. An error report automatically adds only the error name, reference code and page address.",
   },
   billingSuccess: {
     title: "Subscription activated",

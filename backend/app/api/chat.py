@@ -17,6 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.chat_money import amount, currency_lines, figure_currency
 from app.api.access import load_owned_job, owned_job
 from app.api.auth import get_current_user
+from app.api.chat_budget import precheck as budget_precheck
+from app.api.chat_budget import with_budget_notice
 from app.config import get_settings
 from app.core.currency_totals import fmt_amount
 from app.database import get_db
@@ -24,7 +26,11 @@ from app.models.analysis_job import AnalysisJob, JobStatus
 from app.models.report import Report, ReportFormat
 from app.models.transaction import Transaction
 from app.models.user import User
-from app.platform.model_gateway import LLMUnavailable, is_placeholder_key
+from app.platform.model_gateway import (
+    LLMBudgetExceeded,
+    LLMUnavailable,
+    is_placeholder_key,
+)
 from app.services.runway_display import PROMPT_RULE, runway_for_display
 
 router = APIRouter()
@@ -106,10 +112,18 @@ async def chat(
 
     # No model: what the stored analysis settles is still answered, and says
     # where it came from. Anything else is a reasoned 503 (plan v9 §K0).
-    if is_placeholder_key(get_settings().openai_api_key):
+    # The token budget used up (or unreadable: fail closed) takes this same path.
+    placeholder = is_placeholder_key(get_settings().openai_api_key)
+    budget_stop: LLMBudgetExceeded | None = None
+    if not placeholder:
+        try:
+            await budget_precheck(job.org_id, body.question, body.conversation_history)
+        except LLMBudgetExceeded as exc:
+            budget_stop = exc
+    if placeholder or budget_stop:
         answer = dogrudan_cevap(body.question, report.data)
         if answer is None:
-            raise LLMUnavailable("openai_api_key is a placeholder")
+            raise budget_stop or LLMUnavailable("openai_api_key is a placeholder")
         if body.stream:
             async def _tek_cevap():
                 yield f"data: {answer}\n\n"
@@ -120,12 +134,12 @@ async def chat(
 
     if body.stream:
         async def _generate():
-            async for chunk in stream_chat_with_cfo(
+            async for chunk in with_budget_notice(stream_chat_with_cfo(
                 question=body.question,
                 dashboard=report.data,
                 transactions=tx_dicts,
                 conversation_history=body.conversation_history,
-            ):
+            )):
                 yield f"data: {chunk}\n\n"
             yield "data: [DONE]\n\n"
 
@@ -217,15 +231,17 @@ async def chat_ceo(
             ]
 
     if body.stream:
+        await budget_precheck(current_user.org_id and str(current_user.org_id), body.question, body.conversation_history)  # a clean 503 before the stream starts
+
         async def _generate():
-            async for chunk in stream_chat_with_ceo(
+            async for chunk in with_budget_notice(stream_chat_with_ceo(
                 question=body.question,
                 ceo_result=body.ceo_result,
                 cto_result=body.cto_result,
                 dashboard=dashboard,
                 transactions=tx_dicts,
                 conversation_history=body.conversation_history,
-            ):
+            )):
                 yield f"data: {chunk}\n\n"
             yield "data: [DONE]\n\n"
 
@@ -706,32 +722,38 @@ async def chat_with_agent(
     ]
 
     if body.stream:
+        await budget_precheck(str(user.org_id) if user.org_id else None, body.question, conversation_history, system_prompt_with_evidence)  # a clean 503 before the stream starts, not a broken stream
+
         from app.agents.chat_agent import stream_chat_with_cfo
 
         # Collect streamed chunks to persist after completion
         collected_answer: list[str] = []
+        budget_notes: list[str] = []
 
         async def _generate():
-            async for chunk in stream_chat_with_cfo(
+            async for chunk in with_budget_notice(stream_chat_with_cfo(
                 question=body.question,
                 dashboard=enriched_dashboard,
                 transactions=[],
                 conversation_history=conversation_history,
                 system_prompt_override=system_prompt_with_evidence,
-            ):
-                collected_answer.append(chunk)
+            ), budget_notes):
+                if not (budget_notes and chunk is budget_notes[-1]):   # the "AI step skipped" note is shown, never stored
+                    collected_answer.append(chunk)
                 yield f"data: {chunk}\n\n"
 
-            # Persist exchange after streaming completes
+            # Persist exchange after streaming completes. A refused call that produced no answer stores no turn: the
+            # skip note is not model output, and later turns must not read it as the assistant's answer.
             full_answer = "".join(collected_answer)
             try:
-                await conv_svc.append_turn(
-                    user_id=user_id,
-                    session_id=session_id,
-                    user_message=body.question,
-                    assistant_message=full_answer,
-                    metadata={"agent_filter": body.agent_filter},
-                )
+                if full_answer or not budget_notes:
+                    await conv_svc.append_turn(
+                        user_id=user_id,
+                        session_id=session_id,
+                        user_message=body.question,
+                        assistant_message=full_answer,
+                        metadata={"agent_filter": body.agent_filter},
+                    )
             except Exception:
                 pass  # Never fail a response due to memory persistence
 

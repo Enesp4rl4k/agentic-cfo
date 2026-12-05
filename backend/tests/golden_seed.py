@@ -80,8 +80,19 @@ async def _seed_golden(sessionmaker) -> str:
         return str(job.id)
 
 
+async def ensure_golden(client: AsyncClient) -> None:
+    """A guest is only minted from a golden org (an empty/missing one is a 503): seed the small one if absent."""
+    from sqlalchemy import select
+
+    async with client._maker() as db:  # type: ignore[attr-defined]
+        present = (await db.execute(select(Organization.id).where(Organization.slug == GOLDEN_SLUG))).first()
+    if present is None:
+        await _seed_golden(client._maker)  # type: ignore[attr-defined]
+
+
 async def _guest(client: AsyncClient) -> dict:
     """Start a demo guest session and return its payload (token + user)."""
+    await ensure_golden(client)
     resp = await client.post("/api/v1/demo/guest")
     assert resp.status_code == 201, resp.text
     return resp.json()["data"]

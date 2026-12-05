@@ -145,6 +145,9 @@ class Table:
     # A retention / erasure behaviour that is a LEGAL question, not an engineering one: the lawyer question's id
     # (`docs/kvkk/avukata-sorular.md`). The inventory then says "saklama suresi hukuki karar bekliyor" and no period is chosen.
     legal_open: str = ""
+    # A pruning that ALREADY happens outside the retention job (a nightly job deletes rows older than this many days). It is a fact
+    # the inventory states next to `legal_open`; `tests/test_privacy_registry.py` ties the number to the constant the prune uses.
+    pruned_after_days: int = 0
 
 
 @dataclass(frozen=True)

@@ -150,7 +150,7 @@ TABLES: dict[str, Table] = {
                           note="no content; pruned after 90 days by the nightly usage prune (usage_meter), outside the retention job: "
                                "that age limit keeps the quota table small, it is not a record-keeping decision. On organisation "
                                "erasure the rows are deleted in both modes",
-                          legal_open="Q16"),
+                          legal_open="Q16", pruned_after_days=90),
     "billing_subscriptions": Table("a company's plan and Stripe ids", S.COMPANY, R.ACCOUNT,
                                    {"stripe_customer_id": _PSE, "stripe_subscription_id": _PSE},
                                    note="the usage meter reads the plan from here; no writer in the code today; no retention period "

@@ -1,0 +1,27 @@
+Örnek Bank A.Ş. - Hesap Özeti (USD döviz)
+Dönem: 01.08.2026 - 30.11.2026
+Hesap Sahibi: Örnek Ticaret A.Ş.
+IBAN: TR00 0000 0000 0000 0000 0000 02
+
+Tarih;Açıklama;Tutar;Bakiye;Para Birimi
+10.08.2026;İthalat ödemesi - Sample Parts Inc.;"-10.950,00";"85.050,00";USD
+12.08.2026;İhracat tahsilatı - Sample Buyer Ltd.;"30.300,00";"115.350,00";USD
+20.08.2026;İhracat tahsilatı - Örnek Alıcı GmbH;"24.900,00";"140.250,00";USD
+24.08.2026;İthalat ödemesi - Sample Parts Inc.;"-7.200,00";"133.050,00";USD
+28.08.2026;Hesap işletim ücreti;"-10,00";"133.040,00";USD
+08.09.2026;İhracat tahsilatı - Örnek Alıcı GmbH;"19.100,00";"152.140,00";USD
+14.09.2026;İthalat ödemesi - Örnek Supplier Co.;"-10.650,00";"141.490,00";USD
+25.09.2026;İhracat tahsilatı - Örnek Alıcı GmbH;"18.900,00";"160.390,00";USD
+25.09.2026;İthalat ödemesi - Sample Parts Inc.;"-7.450,00";"152.940,00";USD
+28.09.2026;Hesap işletim ücreti;"-8,00";"152.932,00";USD
+05.10.2026;Blokaj - provizyon tutarı (bakiyeye yansımadı);"-12.700,00";;USD
+05.10.2026;İthalat ödemesi - Sample Parts Inc.;"-12.700,00";"140.232,00";USD
+15.10.2026;İhracat tahsilatı - Sample Buyer Ltd.;"29.500,00";"169.732,00";USD
+19.10.2026;İhracat tahsilatı - Sample Buyer Ltd.;"21.000,00";"190.732,00";USD
+23.10.2026;İthalat ödemesi - Sample Parts Inc.;"-12.200,00";"178.532,00";USD
+28.10.2026;Hesap işletim ücreti;"-14,00";"178.518,00";USD
+05.11.2026;İhracat tahsilatı - Örnek Alıcı GmbH;"17.800,00";"196.318,00";USD
+13.11.2026;İthalat ödemesi - Sample Parts Inc.;"-12.500,00";"183.818,00";USD
+17.11.2026;İthalat ödemesi - Örnek Supplier Co.;"-14.100,00";"169.718,00";USD
+24.11.2026;İhracat tahsilatı - Sample Buyer Ltd.;"14.200,00";"183.918,00";USD
+30.11.2026;Hesap işletim ücreti;"-13,00";"183.905,00";USD

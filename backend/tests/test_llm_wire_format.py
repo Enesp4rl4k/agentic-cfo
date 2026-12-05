@@ -57,10 +57,6 @@ def wire(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(s, "llm_data_mode", "raw")
     monkeypatch.setattr(mg, "_persist_call_log", lambda **_: None)
 
-    async def _spend(_org: Any) -> float:
-        return 0.0
-
-    monkeypatch.setattr(mg, "_org_month_spend_usd", _spend)
     mg.reset_ledger()
 
     seen: list[httpx.Request] = []

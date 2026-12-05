@@ -37,6 +37,7 @@ def _flows(flows: tuple[Flow, ...]) -> str:
 
 
 LEGAL_OPEN = "saklama süresi hukuki karar bekliyor"
+LEGAL_OPEN_LONGER = "daha uzun yasal saklama süresi gerekip gerekmediği hukuki karar bekliyor"
 
 
 def _retention_job(table: str) -> str:
@@ -44,7 +45,11 @@ def _retention_job(table: str) -> str:
     retention is a legal question (`Table.legal_open`) says so first and names the lawyer question."""
     keys = [f"`{k}` ({p.enforcement.value})" for k, p in PURGES.items() if table in p.tables]
     legal = TABLES[table].legal_open if table in TABLES else ""
-    if legal:
+    days = TABLES[table].pruned_after_days if table in TABLES else 0
+    if legal and days:  # both facts: what runs today, and what is still the lawyer's to decide
+        keys.insert(0, f"**bugün {days} günden eskiler her gece silinir** (retention işi dışında, `usage_meter`); "
+                       f"**{LEGAL_OPEN_LONGER}** ([{legal}](avukata-sorular.md))")
+    elif legal:
         keys.insert(0, f"**{LEGAL_OPEN}** ([{legal}](avukata-sorular.md))")
     if table in org_erasure.derive_scope():  # the final sweep re-runs the erasure's own plan over these
         keys.append(f"`erasure_leftovers` ({PURGES['erasure_leftovers'].enforcement.value})")

@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { GuestSampleBadge } from "@/components/demo/GuestSampleBadge";
 import { PageHead } from "@/components/brand-app/PageHead";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
@@ -111,6 +112,7 @@ export default function BekleyenKayitlarPage() {
   return (
     <div className="space-y-4 p-5">
       <PageHead title={copy.title} subtitle={copy.subtitle} />
+      <GuestSampleBadge />
       {jobId && <IngestCounts ingest={upload.data?.ingest} />}
       {failed && <p role="alert" className="text-sm text-destructive">{copy.actionFailed}</p>}
       {rows.isError && <p role="alert" className="text-sm text-destructive">{copy.failed}</p>}

@@ -26,6 +26,7 @@ _LITERAL = re.compile(r"₺|\bTL\b|\bTRY\b|\bUSD\b|\bEUR\b|\bGBP\b")
 ALLOWED: dict[str, str] = {
     "app/platform/llm_egress/figures.py": "recognises currency words next to a number so an amount is never mistaken for an identifier",
     # ── Upload and ingest: recognising and storing what a document states ─────────────────────────────
+    "app/services/demo_ornek_ekstre.py": "generator of the fictitious sample company's statements: currency codes are fixture data",
     "app/parsers/": "document parsers recognise a stated currency and default per source format on ingest",
     "app/services/ingest/": "the upload path: currency markers read from cells, rows and e-belge fields",
     "app/services/ocr_service.py": "OCR text patterns that detect a currency marker in a scanned document",
