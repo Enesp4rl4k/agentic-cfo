@@ -24,6 +24,7 @@ from app.core.dates import parse_transaction_date
 from app.core.row_confidence import needs_review, parse_confidence
 from app.services.ingest.ana_surum_para_birimi import ana_surum_para_birimi
 from app.services.ingest.cells import _detect_currency
+from app.services.ingest.readers import KAYNAK_OKUNAMADI
 
 CONFIDENCE_UNKNOWN = "confidence_unknown"
 CONFIDENCE_LOW = "confidence_low"
@@ -51,7 +52,8 @@ def resolve_currency(
     rows: list[dict[str, Any]], raw_text: str, base_currency: str | None
 ) -> None:
     """Give each row without a currency the document's, else the confirmed base's (assumed). In place."""
-    stated = _detect_currency(raw_text)
+    kaynak_yok = raw_text == KAYNAK_OKUNAMADI   # the stored original could not be read: no document-level evidence at all
+    stated = None if kaynak_yok else _detect_currency(raw_text)
     for row in rows:
         # A statement sheet's currency is that sheet's own (rows.py `_sayfa_para_birimi`): the document text is not a
         # source for it, so a sheet that states none goes to the base currency (assumed) or waits.
@@ -69,18 +71,34 @@ def resolve_currency(
             continue
         if stated and not sheet_only:
             row["currency"] = stated
-        elif (orakel := ana_surum_para_birimi(raw_text)) and orakel != base_currency:
-            # ORACLE GUARD: the main branch read ANOTHER currency from this document's text (`ana_surum_para_birimi`): the
-            # assumption is not accepted, the row waits. It is asked whether or not a company currency is known: without
-            # one the row is `currency_unreadable`, which confirming the company currency does NOT release (a
-            # `currency_unknown` row would be released in that currency). The oracle never sets a currency.
+        elif orakel := _orakel_celiskisi(row, raw_text, base_currency):
+            # ORACLE GUARD: the main branch read ANOTHER currency from this document's text, or from this row's own text
+            # (`ana_surum_para_birimi`), or the stored original could not be read: the assumption is not accepted, the
+            # row waits. It is asked whether or not a company currency is known (so confirming the company currency
+            # later releases the same rows, `held_rows.fill_currency` asks the same question): without one the row is
+            # `currency_unreadable`, which confirming does NOT release (a `currency_unknown` row would be released in that
+            # currency). The oracle never sets a currency.
             row["currency"], row["currency_unreadable"] = None, f"belge: {orakel}"[:20]
-            row["raw_text"] = f"{row.get('raw_text', '')}{chr(10)}[para birimi] belgenin metni {orakel} diyor, taban {base_currency or 'yok'}: belirsiz"
+            row["raw_text"] = f"{row.get('raw_text', '')}{chr(10)}[para birimi] belge/satır metni: {orakel}, taban {base_currency or 'yok'}: belirsiz"
         elif base_currency:
             row["currency"] = base_currency
             row["currency_assumed"] = True
         else:
             row["currency"] = None
+
+
+def _orakel_celiskisi(row: dict[str, Any], raw_text: str, base_currency: str | None) -> str | None:
+    """What stops an assumed currency: the original unreadable, or the main branch reading another currency than the base
+    from the document's text or from this row's own text. None when nothing does."""
+    if raw_text == KAYNAK_OKUNAMADI:
+        return "okunamadı"
+    # The row's own text is compared with a base currency that exists: with none, the row waits as `currency_unknown`
+    # and `held_rows.fill_currency` asks the same question against the currency being confirmed, so either order
+    # of "upload" and "confirm the company currency" holds the same rows.
+    for metin in (raw_text, str(row.get("raw_text") or "") if base_currency else ""):
+        if (orakel := ana_surum_para_birimi(metin)) and orakel != base_currency:
+            return orakel
+    return None
 
 
 def row_reasons(row: dict[str, Any]) -> list[str]:

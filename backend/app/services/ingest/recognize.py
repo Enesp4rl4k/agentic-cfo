@@ -25,6 +25,7 @@ from app.services.ingest.dosya_sinyalleri import (
     BELIRSIZ_TUTAR_SUTUNU,
     HUCRE_PARA_SUTUNU,
     PARA_BIRIMI_SUTUNLARI,
+    metindeki_para,
     satirlari_coz,
     tutar_coz,
 )
@@ -321,6 +322,10 @@ def standart_csv(tablo: Tablo, tur: str) -> tuple[str, dict[str, str]]:
             # A statement's debit/credit columns keep the file's own words: "Giden" and "Çıkış" name the
             # movement, "Borç" and "Alacak" name a book, and the direction resolver must tell them apart.
             shown = h if tur == S.BANKA_EKSTRESI and ad in ("borç", "alacak") else ad
+            # The currency written in an amount or balance column's NAME ("Tutar (USD)", "Bakiye EUR") is evidence the
+            # canonical name would drop: it stays in the name, so the rewritten file says what the original said.
+            if tur == S.BANKA_EKSTRESI and shown == ad and alan_by_ad[ad].tur == S.SAYI and len(kodlar := metindeki_para(h)) == 1:
+                shown = f"{ad} ({next(iter(kodlar))})"
             cikis.append((i, shown, alan_by_ad[ad], 12 if (tur, anahtar(h)) in _AYLIK else 1))
         elif h:
             cikis.append((i, h, None, 1))

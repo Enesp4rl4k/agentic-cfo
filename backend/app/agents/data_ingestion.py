@@ -53,6 +53,7 @@ from app.services.ingest.rows import (
     _statement_to_transactions,
     _tablo_ekstresi,
     _try_parse_csv,
+    belge_metni,
 )
 from app.services.pdf_isolation import apply_pdf_notes, ingest_hata_metni
 
@@ -163,7 +164,7 @@ def _csv_sonucu(
     )
     return SkillResult(
         ok=True,
-        patch={"raw_text": raw_text, "transactions": csv_txs},
+        patch={"raw_text": belge_metni(raw_text), "transactions": csv_txs},
         confidence=overall_confidence,
         needs_review=overall_confidence < 0.80 or bool(tanimsiz or celisen or atlanan),
         detail=f"Parsed {len(csv_txs)} transactions via CSV parser ({'; '.join(notlar)})",
@@ -362,10 +363,8 @@ async def _belgeyi_al(
     if sonuc.ok and any(not str(r.get("currency") or "").strip() for r in rows):
         from app.services.org_identity import own_base_currency
 
-        resolve_currency(
-            rows, kaynak_metni(file_path, str((sonuc.patch or {}).get("raw_text") or "")),
-            await own_base_currency(state.get("org_id")),
-        )
+        resolve_currency(rows, kaynak_metni(file_path, str((sonuc.patch or {}).get("raw_text") or "")),
+                         await own_base_currency(state.get("org_id")))
     return sonuc
 
 

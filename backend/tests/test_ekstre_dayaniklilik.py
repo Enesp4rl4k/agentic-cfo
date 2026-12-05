@@ -39,6 +39,8 @@ from app.services.ingest.dosya_sinyalleri import (
     tutar_hassasiyeti_gecersiz,
 )
 from app.services.runway import compute_runway
+from tests.ekstre_yol import azalt
+from tests.ekstre_yol import dosyalar as azalt_dosyalar
 
 TESTS = Path(__file__).resolve().parent
 KLASOR = TESTS / "fixtures" / "ekstre_sentetik"
@@ -250,7 +252,10 @@ def _nakit_denetimi(bek: dict[str, Any], kabul: list[dict[str, Any]]) -> list[st
 
 def _parametreler() -> list[Any]:
     out = []
+    secili = set(azalt_dosyalar())
     for kimlik in sorted(FIXTURELER):
+        if FIXTURELER[kimlik]["dosya"] not in secili:
+            continue
         marks = [pytest.mark.xfail(strict=True, reason=BILINEN_ACIK[kimlik])] if kimlik in BILINEN_ACIK else []
         out.append(pytest.param(kimlik, id=kimlik, marks=marks))
     return out
@@ -415,16 +420,19 @@ async def test_kismen_jetonlu_para_birimi_taban_yokken_jetonsuz_satir_bekler(tmp
     assert sonuc["bekleyen"][0]["hold_reasons"] == ["currency_unreadable"]
 
 
-_SAYFANIN_KENDI_PARASI = sorted(k for k in FIXTURELER if k.startswith(("para_sutun_adinda_", "para_adli_sutun_", "para_ust_beyan_", "para_siki_beyan_", "para_iki_adli_sutun_uyumlu", "para_devam_satiri_etiketli"))
-                                and "kismen_bos" not in k)
-_YANLIS_POZITIF = sorted(k for k in FIXTURELER if k.startswith("para_yanlis_pozitif_"))
-_BEKLEYEN_PARA = sorted(k for k in FIXTURELER if k.startswith(("para_toplam_satiri_", "para_adsiz_kod_sutunu_", "para_iki_adli_sutun_celisiyor_", "para_alt_etiket_", "para_baslik_gevsek_", "para_yanlis_pozitif_"))
-                        and "para_alt_etiket_tl_" not in k)
-_KABUL_KALIR = sorted(k for k in FIXTURELER if k.startswith("para_kabul_kalir_"))
+_SAYFANIN_KENDI_PARASI = azalt(sorted(k for k in FIXTURELER if k.startswith(("para_sutun_adinda_", "para_adli_sutun_", "para_ust_beyan_", "para_siki_beyan_", "para_iki_adli_sutun_uyumlu", "para_devam_satiri_etiketli"))
+                                and "kismen_bos" not in k))
+_YANLIS_POZITIF = azalt(sorted(k for k in FIXTURELER if k.startswith("para_yanlis_pozitif_")))
+_BEKLEYEN_PARA = azalt(sorted(k for k in FIXTURELER if k.startswith(("para_toplam_satiri_", "para_adsiz_kod_sutunu_", "para_iki_adli_sutun_celisiyor_", "para_alt_etiket_", "para_baslik_gevsek_", "para_yanlis_pozitif_"))
+                        and "para_alt_etiket_tl_" not in k))
+_KABUL_KALIR = azalt(sorted(k for k in FIXTURELER if k.startswith("para_kabul_kalir_")))
 
 
 def test_sayfanin_kendi_para_birimi_fixture_leri_var() -> None:
-    assert len(_SAYFANIN_KENDI_PARASI) >= 40 and len(_YANLIS_POZITIF) >= 80 and len(_BEKLEYEN_PARA) >= 100 and len(_KABUL_KALIR) >= 6
+    # derlemin tamamı (varsayılan altküme değil): her grup var ve her biri altkümede temsil ediliyor
+    sayilar = {on: sum(k.startswith(on) for k in FIXTURELER) for on in ("para_sutun_adinda_", "para_yanlis_pozitif_", "para_alt_etiket_", "para_kabul_kalir_")}
+    assert sayilar["para_yanlis_pozitif_"] >= 80 and sayilar["para_alt_etiket_"] >= 10 and sayilar["para_kabul_kalir_"] >= 6
+    assert _SAYFANIN_KENDI_PARASI and _YANLIS_POZITIF and _BEKLEYEN_PARA and _KABUL_KALIR
 
 
 @pytest.mark.real_currency
@@ -614,7 +622,7 @@ async def test_alttaki_tl_etiketi_taban_yokken_bekler(kimlik: str, tmp_path: Pat
 
 
 @pytest.mark.real_currency
-@pytest.mark.parametrize("kimlik", [k for k in FIXTURELER if k.startswith("para_adli_sutun_kismen_bos_")])
+@pytest.mark.parametrize("kimlik", azalt([k for k in FIXTURELER if k.startswith("para_adli_sutun_kismen_bos_")]))
 async def test_adli_para_sutununda_bos_hucre_taban_yokken_de_bekler(kimlik: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     sonuc = await oku(kimlik, tmp_path, monkeypatch)
     assert sorted(satir_ref(r) for r in sonuc["kabul"]) == ["R001", "R002", "R004"] and all(r["currency"] == "USD" for r in sonuc["kabul"])

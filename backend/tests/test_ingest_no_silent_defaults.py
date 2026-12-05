@@ -674,3 +674,34 @@ async def test_the_release_path_rechecks_the_oracle_before_booking_in_the_confir
         kalan = (await db.execute(select(HeldTransaction).where(HeldTransaction.status == "pending"))).scalars().all()
     assert [t.description for t in txs] == ["B"] and [h.payload["description"] for h in kalan] == ["A"]
     assert "currency_unreadable" in kalan[0].payload["hold_reasons"] and kalan[0].payload["currency"] is None
+
+
+KARISIK_EKSTRE = NL.join(["tarih,açıklama,tutar,tip", "2026-03-15,USD ALIS,1500.00,expense", "2026-03-16,FAST TL KIRA,700.00,expense",
+                          "2026-03-17,ODEME,300.00,expense", ""])
+
+
+async def _bekleyenler_ve_kabuller(client, job_id):
+    from app.models.held_transaction import HeldTransaction
+    from app.models.transaction import Transaction
+
+    async with client._maker() as db:
+        bek = (await db.execute(select(HeldTransaction).where(HeldTransaction.status == "pending", HeldTransaction.job_id == job_id))).scalars().all()
+        kabul = (await db.execute(select(Transaction).where(Transaction.job_id == job_id))).scalars().all()
+    return sorted(h.payload["description"] for h in bek), sorted(t.description for t in kabul)
+
+
+async def test_yukle_onayla_sirasi_ile_onayla_yukle_sirasi_ayni_satirlari_bekletir(ortam, monkeypatch):
+    """Şirket para birimi ÖNCE onaylanıp sonra yüklenen ekstre ile ÖNCE yüklenip sonra onaylananı AYNI satırları bekletir:
+    açıklaması başka bir para birimi (USD) söyleyen satır her iki sırada da bekler, kalanlar taban para biriminde kabul edilir."""
+    client, tmp_path = ortam
+    h1, org1, _ = await kullanici(client, "sira1@x.com")
+    await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=h1)
+    job1, _ = await _upload(client, tmp_path, monkeypatch, [], org1, content=KARISIK_EKSTRE, name="a.csv")
+    ilk = await _bekleyenler_ve_kabuller(client, job1)
+
+    h2, org2, _ = await kullanici(client, "sira2@x.com")
+    job2, _ = await _upload(client, tmp_path, monkeypatch, [], org2, content=KARISIK_EKSTRE, name="b.csv")
+    await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=h2)
+    ikinci = await _bekleyenler_ve_kabuller(client, job2)
+    assert ilk == ikinci
+    assert len(ilk[0]) == 1 and "USD ALIS" in ilk[0][0] and len(ilk[1]) == 2

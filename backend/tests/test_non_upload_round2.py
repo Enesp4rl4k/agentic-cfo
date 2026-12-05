@@ -311,12 +311,13 @@ async def test_a_stated_but_unreadable_currency_is_held_not_booked_as_the_base_c
     booked = {x["description"]: x for x in patch["transactions"]}
     assert "STATED" in held and "currency_unreadable" in held["STATED"]["hold_reasons"] and held["STATED"]["currency"] is None
     assert "STATED" not in booked
-    # A row that stated nothing, in a currency column whose other cell WROTE something unreadable ("XXX", "US$1"), is
-    # not booked in the base currency any more: the blank cell may belong to the currency its neighbour wrote, and a
-    # wrong currency on an accepted row is the worst outcome, a held row is not (hold.resolve_currency: a named currency
-    # column that is only partly filled holds its blank cells, reason `currency_unreadable`). What the test protects is
-    # unchanged: the STATED row is never booked as the base currency. For "12" and "TL?" the neighbour is not a
-    # currency statement at all and the earlier policy holds: the base currency, marked assumed (or the document's).
+    # A row that stated nothing is not booked in the base currency any more when something in the file puts the base in
+    # doubt, and a wrong currency on an accepted row is the worst outcome (a held row is not). Two different reasons, both
+    # `currency_unreadable`: for "XXX" the currency column is only partly filled (the blank cell may belong to the currency
+    # its neighbour wrote: hold.resolve_currency holds a named column's blank cells); for "US$1" it is the "$" in the file
+    # that makes the main branch's currency reading (`ana_surum_para_birimi`, the oracle) say USD against the base TRY.
+    # What the test protects is unchanged: the STATED row is never booked as the base currency. For "12" and "TL?" nothing
+    # puts the base in doubt and the earlier policy holds: the base currency, marked assumed (or the document's).
     if stated in ("XXX", "US$1"):
         assert "UNSTATED" not in booked
         assert "currency_unreadable" in held["UNSTATED"]["hold_reasons"] and held["UNSTATED"]["currency"] is None

@@ -101,3 +101,19 @@ def imza(kabul: list[dict[str, Any]], bekleyen: list[dict[str, Any]]) -> dict[st
         "kabul": sorted((str(r.get("amount_cents")), str(r.get("transaction_date"))[:10], str(r.get("currency")), bool(r.get("currency_assumed"))) for r in kabul),
         "bekleyen": sorted((str(r.get("amount_cents")), str(r.get("transaction_date"))[:10], tuple(sorted(r.get("hold_reasons") or []))) for r in bekleyen),
     }
+
+
+def azalt(kimlikler: list[str], adim: int = 4) -> list[str]:
+    """Bir test grubunun varsayılan altkümesi: adın ilk `adim` parçası (boyut ve csv/xlsx sonekleri atılarak) aynı olanların en küçüğü.
+    EKSTRE_TAM=1: grubun tamamı."""
+    import re
+
+    if TAM:
+        return kimlikler
+    manifest = json.loads((KLASOR / "manifest.json").read_text(encoding="utf-8"))["fixtureler"]
+    en_kucuk: dict[str, str] = {}
+    for k in kimlikler:
+        a = "_".join(re.sub(r"(_(csv|xlsx|\d+))+$", "", k).split("_")[:adim])
+        if a not in en_kucuk or (KLASOR / manifest[k]["dosya"]).stat().st_size < (KLASOR / manifest[en_kucuk[a]]["dosya"]).stat().st_size:
+            en_kucuk[a] = k
+    return sorted(en_kucuk.values())

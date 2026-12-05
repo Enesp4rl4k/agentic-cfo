@@ -46,6 +46,8 @@ async def _kontrol(yol: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                 sizan = [k for k in IC_ISARETLER if k in str(r) or k in str(r.get("raw_text", ""))]
                 assert not sizan, f"{etiket}: iç işaret sızdı {sizan}"
             assert RAW_PREFIX not in str({k: v for k, v in patch.items() if k != "raw_text"})
+            # belgenin kendi metni de (denetim izi, sohbet dizini) iç sütun adlarını taşımaz
+            assert not any(k in str(patch.get("raw_text", "")) for k in IC_ISARETLER), f"{etiket}: belge metninde iç işaret"
         # YOL EŞDEĞERLİĞİ: yükleme sayfasının yolu (dosyayı normalleştirir) doğrudan okumayla aynı sonucu verir
         assert sonuclar["yukleme"] == sonuclar["dogrudan"], f"{yol.name} taban={taban}: yükleme yolu doğrudan okumadan farklı"
 

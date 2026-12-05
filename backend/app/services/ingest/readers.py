@@ -99,6 +99,10 @@ def _read_xml(file_path: str) -> str:
 
 
 KAYNAK_ADI = "kaynak"
+KAYNAK_UZANTILARI = ("csv", "txt", "xlsx")
+
+
+KAYNAK_OKUNAMADI = "\x00kaynak-okunamadi"   # not text of any document: "the original is there and cannot be read"
 
 
 def kaynak_metni(file_path: str, raw_text: str) -> str:
@@ -106,12 +110,21 @@ def kaynak_metni(file_path: str, raw_text: str) -> str:
 
     A statement the upload page rewrote as a normalised CSV (`ekle._finansal_ekle`) keeps the file as it came beside it,
     as `kaynak.<ext>`: the reading is run on THAT text, so the upload path and a file read directly give one verdict.
-    Without such a file the document's own text is the text."""
+    If that original cannot be read (corrupt, over a limit) the answer is `KAYNAK_OKUNAMADI`, never the normalised text:
+    document-level currency evidence is then unavailable and `hold.resolve_currency` holds every row that has no currency
+    of its own. The ONE silent fallback is a job with no original at all (uploaded before the original was kept, or a
+    file that was never rewritten): its own text is the text."""
     import os
 
+    from app.services.sheet_isolation import SheetOkunamadi
+
     klasor = os.path.dirname(file_path)
-    for uzanti, okuyucu in (("csv", _read_csv), ("txt", _read_csv), ("xlsx", _read_excel)):
+    for uzanti, okuyucu in zip(KAYNAK_UZANTILARI, (_read_csv, _read_csv, _read_excel), strict=True):
         yol = os.path.join(klasor, f"{KAYNAK_ADI}.{uzanti}")
         if os.path.isfile(yol):
-            return okuyucu(yol)
+            try:
+                return okuyucu(yol)
+            except (SheetOkunamadi, OSError, ValueError) as exc:
+                logger.warning("Özgün ekstre okunamadı (%s): para birimi kanıtı yok, satırlar bekler", type(exc).__name__)
+                return KAYNAK_OKUNAMADI
     return raw_text

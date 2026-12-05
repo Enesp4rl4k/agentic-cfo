@@ -118,7 +118,7 @@ async def _finansal_ekle(
             # The rows above the header (the bank's title, the account, a "Para Birimi" statement) have no room in the
             # normalised table, so they travel as the first lines, which the table reader reads as title rows again:
             # everything the sheet says about its currency and its account is still said.
-            ust = "".join('"' + t[:400].replace('"', "") + '"' + chr(10) for t in tablo.ust_satirlar[:30])
+            ust = "".join('"' + t[:2000].replace('"', "") + '"' + chr(10) for t in tablo.ust_satirlar[:30])
             kaynak = (uzanti, veri)
             veri, uzanti = (ust + csv_text).encode("utf-8"), "csv"
     try:
