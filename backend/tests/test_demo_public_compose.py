@@ -115,3 +115,49 @@ def test_every_long_running_service_has_limits_healthcheck_restart_and_log_rotat
             continue
         assert svc["restart"] == "unless-stopped", name
         assert "healthcheck" in svc, name
+
+
+# ── Pins that closed mutation gaps ────────────────────────────────────────────
+
+CADDYFILE = REPO_ROOT / "deploy" / "Caddyfile.demo"
+
+
+def test_frontend_urls_come_from_the_right_domains() -> None:
+    frontend = _doc()["services"]["frontend"]
+    env = _env(frontend)
+    # The browser bundle talks to the API host, never to the app host; NextAuth's own URL is the app host.
+    assert re.fullmatch(r"https://\$\{DEMO_API_DOMAIN(:\?[^}]*)?\}", frontend["build"]["args"]["NEXT_PUBLIC_API_URL"])
+    assert re.fullmatch(r"https://\$\{DEMO_API_DOMAIN\}", env["NEXT_PUBLIC_API_URL"])
+    assert re.fullmatch(r"https://\$\{DEMO_DOMAIN(:\?[^}]*)?\}", env["NEXTAUTH_URL"])
+    backend_env = _env(_doc()["services"]["backend"])
+    assert backend_env["BACKEND_URL"].startswith("https://${DEMO_API_DOMAIN")
+    assert backend_env["BACKEND_CORS_ORIGINS"].startswith("https://${DEMO_DOMAIN")
+
+
+def test_services_that_call_out_are_on_the_edge_network() -> None:
+    # LLM / outbound calls and (for the frontend) the server-side call to the public API name need a route out.
+    services = _doc()["services"]
+    for name in ("backend", "worker", "worker-maintenance"):
+        assert {"internal", "edge"} <= set(services[name]["networks"]), name
+    assert "edge" in services["frontend"]["networks"] and "edge" in services["caddy"]["networks"]
+
+
+def test_prefill_files_are_bind_mounted_read_only_not_copied() -> None:
+    mounts = {m["target"]: m for m in _doc()["services"]["backend"]["volumes"] if isinstance(m, dict)}
+    for target in ("/demo", "/app/scripts/demo_prefill.py"):
+        assert mounts[target]["read_only"] is True and mounts[target]["bind"]["create_host_path"] is False, target
+
+
+def test_mail_verification_is_off_with_mail_off() -> None:
+    env = _env(_doc()["services"]["backend"])
+    assert env["EMAIL_VERIFICATION_REQUIRED"] == "false" and env["REGISTRATION_MODE"] == "closed"
+
+
+def test_caddyfile_demo_pins_noindex_redaction_and_api_docs() -> None:
+    text = CADDYFILE.read_text(encoding="utf-8")
+    assert re.search(r'X-Robots-Tag\s+"noindex, nofollow"', text)
+    assert "Strict-Transport-Security" in text
+    for key in ("token", "ticket"):
+        assert re.search(rf"replace {key} REDACTED", text), key
+    assert "request>headers>Authorization delete" in text and "request>headers>Cookie delete" in text
+    assert re.search(r"@apidocs path .*/docs.*/redoc.*/openapi\.json", text) and "respond @apidocs 404" in text

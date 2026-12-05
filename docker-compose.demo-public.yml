@@ -38,6 +38,9 @@ x-backend-env: &backend-env
   REGISTRATION_MODE: closed
   # Posta kapali (yukaridaki aciklama). SMTP_* tanimlanmaz.
   OUTBOX_TRANSPORT: noop
+  # Posta yok ve kayit kapali: konuk girisi e-postayi dogrulanmis isaretler (backend/app/api/demo.py), baska hesap acilamaz.
+  # Aksi halde preflight `mail_required_no_sender` verir. Konuk icin baska etkisi yoktur.
+  EMAIL_VERIFICATION_REQUIRED: "false"
   USE_SQLITE: "false"
   POSTGRES_HOST: postgres
   POSTGRES_PORT: "5432"
@@ -209,6 +212,24 @@ services:
       redis:
         condition: service_healthy
     stop_grace_period: 30s
+    # Golden doldurma dosyalari imajda YOK (yalniz app/, alembic/ ve iki operator betigi). `docker compose cp` ile
+    # konteynere kopyalanan dosyalar `up -d --build` konteyneri yeniden yaratinca kaybolur; bu yuzden depodan
+    # salt-okunur bind mount: `demo_prefill.py --force` her zaman calisir, `./demo` eksikse konteyner baslamaz
+    # (long syntax, create_host_path: false; sessiz 25 satirlik CSV yedegine dusmez). Yol, betigin `parents[3]` ile buldugu `/demo`dur. Depo kopyasi sunucuda olmali.
+    volumes:
+      - uploads_data:/app/uploads
+      - type: bind
+        source: ./demo
+        target: /demo
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./backend/scripts/demo_prefill.py
+        target: /app/scripts/demo_prefill.py
+        read_only: true
+        bind:
+          create_host_path: false
     # 1 uvicorn sureci (~350 MB) + 1 parser cocugu (PARSE_CHILD_RSS_MB 800) = 1150 MB; preflight bunun altini uyarir.
     mem_limit: 1536m
     cpus: 1.5

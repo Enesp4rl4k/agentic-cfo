@@ -6,7 +6,7 @@
 #
 # Fark (demo'ya ozgu):
 #   * X-Robots-Tag: noindex, nofollow HER yanitta + /robots.txt "Disallow: /" (arama motorlari demo'yu indekslemesin).
-#   * Erisim logunda sorgu dizesindeki token'lar maskelenir (?token= WebSocket JWT'si, ?code=/&state= OAuth,
+#   * Erisim logunda sorgu dizesindeki token'lar maskelenir (?token= ve ?ticket= WebSocket kimligi, ?code=/&state= OAuth,
 #     parola sifirlama / davet tokenlari) ve Authorization/Cookie basliklari loga hic girmez.
 #   * Istek govdesi siniri iki adda da var (uygulama yukleme siniri: MAX_UPLOAD_SIZE_MB = 10).
 #
@@ -58,6 +58,7 @@
 				resp_headers>Set-Cookie delete
 				request>uri query {
 					replace token REDACTED
+					replace ticket REDACTED
 					replace access_token REDACTED
 					replace refresh_token REDACTED
 					replace code REDACTED
@@ -93,6 +94,9 @@
 	request_body {
 		max_size 12MB
 	}
+	# Savunma derinligi: API dokumani herkese acik olmasin (uygulama tarafinda da gizlenir).
+	@apidocs path /docs /docs/* /redoc /redoc/* /openapi.json
+	respond @apidocs 404
 	# SSE (/api/v1/.../stream) tamponlanmamali; WebSocket (/api/v1/ws/...) reverse_proxy'de kendiliginden gecer.
 	reverse_proxy backend:8000 {
 		flush_interval -1
