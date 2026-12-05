@@ -377,8 +377,10 @@ class _Socket:
         self.client_state = self.WebSocketState.DISCONNECTED
 
 
-async def _chat(client, monkeypatch, headers_token: str, steps):
+async def _chat(client, monkeypatch, uid: str, steps):
+    """Open the socket the way a browser does: a one-time ticket for the user's current company, redeemed once at connect."""
     from app.api import ws_auth, ws_stream
+    from app.services import ws_ticket
 
     monkeypatch.setattr(ws_auth, "session_factory", lambda: client._maker)
     asked: list[str | None] = []
@@ -389,13 +391,12 @@ async def _chat(client, monkeypatch, headers_token: str, steps):
 
     monkeypatch.setattr(ws_stream, "_build_chat_prompt", fake_prompt)
     monkeypatch.setattr("app.services.llm_structured._is_placeholder_key", lambda _k: False)
+    async with client._maker() as db:
+        user = await db.get(User, uid)
+        ticket = await ws_ticket.issue(uid, user.org_id, int(user.token_version or 0), "ws:chat")
     ws = _Socket(steps)
-    await ws_stream.websocket_chat(ws, token=headers_token)  # type: ignore[arg-type]
+    await ws_stream.websocket_chat(ws, ticket=ticket)  # type: ignore[arg-type]
     return ws, asked
-
-
-def _token(headers):
-    return headers["Authorization"].split()[1]
 
 
 async def test_chat_socket_refuses_the_next_message_after_removal(client, monkeypatch):
@@ -408,25 +409,25 @@ async def test_chat_socket_refuses_the_next_message_after_removal(client, monkey
         assert (await client.delete(f"{P}/org/members/{uid}", headers=boss_headers)).status_code == 200
 
     q = json.dumps({"type": "chat", "question": "ciro?"})
-    ws, asked = await _chat(client, monkeypatch, _token(headers), [q, remove, q])
+    ws, asked = await _chat(client, monkeypatch, uid, [q, remove, q])
     assert asked == [b], "the first message, before removal, is answered for B"
     assert ws.closed == 1008 and asked.count(b) == 1
 
 
 async def test_chat_socket_never_answers_about_the_old_company_after_a_switch(client, monkeypatch):
-    headers, a, b, _uid = await viewer_in_a_owner_in_b(client)
+    headers, a, b, uid = await viewer_in_a_owner_in_b(client)
     await client.post(f"{P}/org/switch", headers=headers, json={"org_id": b})
 
     async def switch():
         assert (await client.post(f"{P}/org/switch", headers=headers, json={"org_id": a})).status_code == 200
 
     q = json.dumps({"type": "chat", "question": "ciro?"})
-    ws, asked = await _chat(client, monkeypatch, _token(headers), [switch, q])
+    ws, asked = await _chat(client, monkeypatch, uid, [switch, q])
     assert asked == [] and ws.closed == 1008
 
 
 async def test_chat_socket_refuses_a_deactivated_user(client, monkeypatch):
-    headers, _a, _b, uid = await viewer_in_a_owner_in_b(client)
+    _headers, _a, _b, uid = await viewer_in_a_owner_in_b(client)
 
     async def deactivate():
         async with client._maker() as db:
@@ -434,7 +435,7 @@ async def test_chat_socket_refuses_a_deactivated_user(client, monkeypatch):
             await db.commit()
 
     q = json.dumps({"type": "chat", "question": "ciro?"})
-    ws, asked = await _chat(client, monkeypatch, _token(headers), [deactivate, q])
+    ws, asked = await _chat(client, monkeypatch, uid, [deactivate, q])
     assert asked == [] and ws.closed == 1008
 
 
