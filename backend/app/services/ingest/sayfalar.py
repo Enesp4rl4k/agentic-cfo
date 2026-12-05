@@ -10,7 +10,7 @@ from typing import Any
 
 from app.services.ingest.dosya_sinyalleri import metindeki_para, para_degeri_mi, para_jetonsuz
 from app.services.ingest.okuma import ReadLedger
-from app.services.ingest.para_beyani import anmalar, baslik_beyani, disaridaki_anmalar
+from app.services.ingest.para_beyani import baslik_beyani, disaridaki_anmalar
 from app.services.ingest.table import bos
 
 CELISKILI = "çelişkili"
@@ -49,6 +49,30 @@ def _sayfa_anmalari(tablo: Any) -> set[str]:
     """ASSUMPTION GUARD input: every currency code / symbol / name mentioned outside the movement rows' own cells (`para_beyani`)."""
     hareketsiz = [row for k, row in enumerate(tablo.satirlar) if not _hareket_mi(tablo, k)]
     return disaridaki_anmalar(tablo.basliklar, tablo.ust_satirlar, hareketsiz)
+
+
+# Columns that CARRY another currency by design (a rate, a counter-value): their name's code is no statement about the sheet.
+_KUR_SUTUNLARI = ("kur", "karsilik", "esdeger", "rate", "equivalent", "counter")
+
+
+def celiski_anmalari(tablo: Any) -> set[str]:
+    """What the sheet MENTIONS outside its real movement rows, against which a sheet-level currency source is checked: the lines above
+    the header, every line of the table that is not a movement (between the header and the rows, between or after them, a dated note
+    without an amount, a footer, a total), and the codes in the names of columns that are NOT an amount column (an amount column's
+    own name is the source) and NOT a rate / counter-value column. A movement row's own cells (its description) are not read."""
+    from app.core.turkish import fold
+    from app.parsers.direction import AMOUNT_VALUE_COLUMNS, norm_header
+
+    def sade(h: str) -> list[str]:
+        return fold(para_jetonsuz(h)).split()
+
+    adlar = [h for h in tablo.basliklar if h and norm_header(para_jetonsuz(h)) not in AMOUNT_VALUE_COLUMNS
+             and not (sade(h) and sade(h)[0] in _KUR_SUTUNLARI)]
+    hareket = [k for k in range(len(tablo.satirlar)) if _hareket_mi(tablo, k)]
+    # a text line BETWEEN two movements is that movement's continuation (its description), not a sheet-level statement
+    ilk, son = (hareket[0], hareket[-1]) if hareket else (0, -1)
+    hareketsiz = [row for k, row in enumerate(tablo.satirlar) if not _hareket_mi(tablo, k) and not ilk < k < son]
+    return disaridaki_anmalar(adlar, tablo.ust_satirlar, hareketsiz)
 
 
 def _kolon_adi_para(tablo: Any) -> set[str]:
@@ -105,9 +129,9 @@ def _sayfa_para_birimi(tablo: Any, txs: list[dict[str, Any]]) -> None:
     and the workbook's text are not sources.
     """
     beyan, adi, anma = _baslik_beyanlari(tablo), _kolon_adi_para(tablo), _sayfa_anmalari(tablo)
-    # Loose mentions in the sheet's TITLE lines ("USD HESABI", "Hesap No: 12345 USD"): never a source, but evidence a
-    # sheet-level source can contradict.
-    baslik_anma = anmalar(" ".join(tablo.ust_satirlar))
+    # Loose mentions anywhere in the sheet outside its real movement rows (`celiski_anmalari`: title lines, notes, footers, lines
+    # between the header and the rows, names of non-amount columns): never a source, but evidence a sheet-level source can contradict.
+    celiski_anma = celiski_anmalari(tablo)
     # Currencies written in this sheet's amount cells or mentioned where a guess either way would be wrong.
     jetonlar = {str(tx["currency"]) for tx in txs
                 if tx.get("currency_from_cell") and tx.get("currency") and not tx.get("currency_unreadable")}
@@ -121,9 +145,9 @@ def _sayfa_para_birimi(tablo: Any, txs: list[dict[str, Any]]) -> None:
             soz = " / ".join(sorted(kaynaklar))
             tx["currency"], tx["currency_unreadable"] = None, soz[:20]
             tx["raw_text"] = f"{tx.get('raw_text', '')}{chr(10)}[para birimi] satır ve sayfa farklı para birimi söylüyor ({soz}): çelişiyor"
-        elif not kendi and kaynaklar and (celisen := baslik_anma - kaynaklar):
+        elif not kendi and kaynaklar and (celisen := celiski_anma - kaynaklar):
             # CONTRADICTING DOCUMENT-LEVEL EVIDENCE: the header names one currency (an amount column's name, a strict
-            # statement) and a title line mentions ANOTHER. Booking either would be a guess: the row waits. A currency a
+            # statement) and the sheet mentions ANOTHER outside its movement rows (`celiski_anmalari`). Booking either would be a guess: the row waits. A currency a
             # row writes in its own cells (`kendi`) is certain for that row and is not touched; a title that only repeats the
             # header's currency is no contradiction.
             soz = " / ".join(sorted(kaynaklar | celisen))

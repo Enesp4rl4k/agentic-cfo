@@ -188,3 +188,78 @@ def test_belge_metni_yalniz_ic_sutun_adlarini_ayiklar_kullanici_metnine_dokunmaz
 
     metin = chr(10).join(["tarih;tutar;__belirsiz_tarih;__hucre_para", "__belirsiz_tarih notu R001;5;;"])
     assert belge_metni(metin) == chr(10).join(["tarih;tutar;;", "__belirsiz_tarih notu R001;5;;"])
+
+
+# ── çelişki başlıkta değil, sayfanın başka bir yerinde anılıyor ──────────────────────────────────────────────────────
+
+_BASLIK3 = "İşlem Tarihi;Açıklama;Giden (EUR);Gelen (EUR);Bakiye (EUR)"
+_SATIRLAR3 = ["05.01.2026;ODEME R001 a;;1.234,50;11.234,50", "06.01.2026;ODEME R002 b;10,00;;11.224,50",
+              "14.01.2026;ODEME R003 c;;2.500,00;13.724,50", "20.01.2026;ODEME R004 d;450,75;;13.273,75"]
+
+
+def _tablo3(alt: list[str] | None = None, ara: str = "", baslik: str = _BASLIK3, ust: str = "") -> list[str]:
+    """Başlık + 4 hareket (EUR sütunları); `ara` başlıkla ilk satır arası, `alt` son satırın altı, `ust` tablonun üstü."""
+    return [*([ust, ""] if ust else []), baslik, *([ara] if ara else []), *_SATIRLAR3, *(alt or [])]
+
+
+COKSAYFA = {
+    "c07_tarihli_not_satiri": _tablo3(["31.01.2026;Bilgi: tüm tutarlar USD cinsindendir;;;"]),
+    "c05_alt_bilgi": _tablo3(["Bu hesap USD hesabıdır"]),
+    "c06_devreden_satiri": _tablo3(ara="Devreden bakiye USD;;;;"),
+    "c15_aciklama_sutunu_usd": _tablo3(baslik="İşlem Tarihi;Açıklama (USD);Giden (EUR);Gelen (EUR);Bakiye (EUR)"),
+    "uzun_baslik_sonda_usd": _tablo3(ust="Hesap hareketleri " + "ek bilgi " * 600 + "USD HESABI"),
+}
+# nötr kontroller: hareket satırının KENDİ açıklaması başka bir para birimi andığında sayfa topluca bekletilmez
+KONTROL3 = {
+    "hareket_aciklamasinda_usd": ([*_tablo3()[:1], "05.01.2026;USD ALIS R001 a;;1.234,50;11.234,50", *_SATIRLAR3[1:]], "EUR"),
+    "uyumlu_not": (_tablo3(["31.01.2026;Bilgi: tüm tutarlar EUR cinsindendir;;;"]), "EUR"),
+}
+
+
+def _csv3(satirlar: list[str]) -> str:
+    return chr(10).join([*satirlar, ""])
+
+
+def _xlsx3(yol: Path, satirlar: list[str]) -> None:
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    for s in satirlar:
+        ws.append(s.split(";"))
+    wb.save(yol)
+
+
+@pytest.mark.parametrize("bicim", ["csv", "xlsx"])
+@pytest.mark.parametrize("ad", sorted(COKSAYFA))
+async def test_sayfanin_baska_yerinde_anilan_para_birimi_celiskiyse_bekler(ad: str, bicim: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Altbilgi, tarihli bilgi satırı, başlıkla ilk satır arasındaki satır, tutar olmayan sütunun adı ya da uzun bir başlığın kuyruğu: sütun
+    adı EUR derken sayfanın başka bir yeri USD diyorsa satırlar BEKLER (iki yol, iki taban)."""
+    from tests.ekstre_yol import dogrudan
+
+    if bicim == "xlsx" and ad not in ("c05_alt_bilgi", "c06_devreden_satiri", "c07_tarihli_not_satiri"):
+        pytest.skip("xlsx: c05, c06, c07")
+    yol = tmp_path / f"{ad}.{bicim}"
+    if bicim == "csv":
+        yol.write_text(_csv3(COKSAYFA[ad]), encoding="utf-8")
+    else:
+        _xlsx3(yol, COKSAYFA[ad])
+    for taban in ("TRY", None):
+        _, k1, b1 = await dogrudan(yol, taban, tmp_path, monkeypatch)
+        _, k2, b2 = await yukleme(yol, taban, tmp_path, monkeypatch)
+        assert imza(k2, b2) == imza(k1, b1), f"{ad} {bicim} taban={taban}: yollar farklı"
+        assert not k1 and len(b1) >= 4, f"{ad} {bicim} taban={taban}: kabul edildi {[r['currency'] for r in k1]}"
+
+
+@pytest.mark.parametrize("ad", sorted(KONTROL3))
+async def test_hareket_satirinin_kendi_aciklamasi_ya_da_uyumlu_not_sayfayi_bekletmez(ad: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tests.ekstre_yol import dogrudan
+
+    satirlar, para = KONTROL3[ad]
+    yol = tmp_path / f"{ad}.csv"
+    yol.write_text(_csv3(satirlar), encoding="utf-8")
+    for taban in ("TRY", None):
+        _, k1, b1 = await dogrudan(yol, taban, tmp_path, monkeypatch)
+        _, k2, b2 = await yukleme(yol, taban, tmp_path, monkeypatch)
+        assert imza(k2, b2) == imza(k1, b1), f"{ad} taban={taban}"
+        assert len(k1) == 4 and {r["currency"] for r in k1} == {para}, f"{ad} taban={taban}: {[r['currency'] for r in k1]}"

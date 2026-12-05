@@ -38,6 +38,7 @@ from app.services.ingest.recognize import (
     tabloyu_sec,
     tani,
 )
+from app.services.ingest.sayfalar import celiski_anmalari
 from app.services.ingest.table import OkunamayanDosya
 from app.services.upload_service import (
     FileValidationError,
@@ -118,7 +119,12 @@ async def _finansal_ekle(
             # The rows above the header (the bank's title, the account, a "Para Birimi" statement) have no room in the
             # normalised table, so they travel as the first lines, which the table reader reads as title rows again:
             # everything the sheet says about its currency and its account is still said.
-            ust = "".join('"' + t[:2000].replace('"', "") + '"' + chr(10) for t in tablo.ust_satirlar[:30])
+            ust = "".join('"' + t[:90_000].replace('"', "") + '"' + chr(10) for t in tablo.ust_satirlar[:30])
+            # What the sheet MENTIONS outside its movement rows (a footer, a dated note, a line between the header and the rows, a
+            # non-amount column's name, a title line cut short) is not in the normalised table either: its currencies travel as one
+            # more title line, so the contradiction check sees what it sees on the file as it came (sayfalar.celiski_anmalari).
+            if anma := celiski_anmalari(tablo):
+                ust += '"' + " ".join(sorted(anma)) + '"' + chr(10)
             kaynak = (uzanti, veri)
             veri, uzanti = (ust + csv_text).encode("utf-8"), "csv"
     try:
