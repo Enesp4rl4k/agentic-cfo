@@ -207,11 +207,12 @@ class TestParseDate:
         assert result is not None
         assert result.day == 15
 
-    def test_mm_dd_yyyy(self):
-        result = _parse_date("03/15/2024")
-        assert result is not None
-        assert result.month == 3
-        assert result.day == 15
+    def test_mm_dd_yyyy_is_not_guessed_for_a_single_cell(self):
+        # A lone "03/15/2024" used to be read month-first as a fallback, so one file could mix both orders. The order
+        # of a file is settled with the file's own evidence (ingest/dosya_sinyalleri); a single cell is day-first or
+        # unreadable (the row then waits for a person).
+        assert _parse_date("03/15/2024") is None
+        assert _parse_date("15/03/2024").month == 3
 
     def test_returns_utc_timezone(self):
         result = _parse_date("2024-01-15")

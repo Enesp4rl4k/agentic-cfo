@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models.analysis_job import AnalysisJob, JobStatus
+from app.services.ingest.job_files import remove_job_files
 
 logger = logging.getLogger(__name__)
 
@@ -156,7 +157,6 @@ async def _eski_sorulari_ayir(db: AsyncSession, job_ids: list[str], *, org_id: s
 async def _isleri_sil(db: AsyncSession, org_id: str, job_ids: list[str]) -> None:
     """Eski ekstre işlerini ve onlara bağlı her satırı (defter dahil) sil. Dosya başka iş paylaşmıyorsa kalkar
     (konuk klonları golden'ın dosyasını paylaşır)."""
-    from pathlib import Path as _P
 
     from sqlalchemy import delete, func
 
@@ -179,9 +179,8 @@ async def _isleri_sil(db: AsyncSession, org_id: str, job_ids: list[str]) -> None
             paylasan = (await db.execute(select(func.count()).select_from(AnalysisJob).where(
                 AnalysisJob.file_path == job.file_path, AnalysisJob.id.notin_(job_ids)))).scalar_one()
             try:
-                yol = _P(job.file_path)
-                if not paylasan and yol.is_file():
-                    yol.unlink()
+                if not paylasan:
+                    remove_job_files(job.file_path)   # the file and the original beside it
             except OSError:
                 logger.warning("Eski örnek ekstre dosyası silinemedi: %s", job.file_path)
         await db.delete(job)

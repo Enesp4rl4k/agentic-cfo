@@ -32,6 +32,7 @@ class Tablo:
     sayfa: str | None = None
     baslik_satiri: int = 0          # 0-based row of the header in the original
     ust_metin: str = ""             # what the rows above the header say (bank, account): the statement's identity
+    ust_satirlar: tuple[str, ...] = ()   # the same, one entry per original row above the header (its cells joined by a space)
     # The reader drops ONLY structurally empty rows and repeated header rows, and counts both. It does not
     # decide what is a transaction: a row that looks like a total is TAGGED here (`toplam_satirlari`, indexes
     # into `satirlar`) and kept. Statements are judged by app.services.ingest.rows (one rule, counted); the
@@ -39,6 +40,8 @@ class Tablo:
     bos: int = 0
     baslik_tekrari: int = 0
     toplam_satirlari: frozenset[int] = frozenset()
+    # Hidden sheets of the workbook this table came from: not read, and said (the same list on every table).
+    gizli_sayfalar: tuple[str, ...] = ()
 
 
 def anahtar(baslik: str) -> str:
@@ -67,6 +70,16 @@ def satirlari_oku(veri: bytes, uzanti: str) -> list[tuple[str | None, list[list[
 
         return read_sheets(veri, uzanti)
     raise OkunamayanDosya(f".{uzanti} bir tablo dosyası değil.")
+
+
+def satirlari_oku_gizli(veri: bytes, uzanti: str) -> list[tuple[str | None, list[list[Any]], bool]]:
+    """`satirlari_oku` with each sheet's hidden flag (a CSV has no hidden sheet)."""
+    uzanti = uzanti.lower().lstrip(".")
+    if uzanti != "xlsx":
+        return [(t, r, False) for t, r in satirlari_oku(veri, uzanti)]
+    from app.services.sheet_isolation import read_sheets_full
+
+    return read_sheets_full(veri, uzanti)
 
 
 def bos(v: Any) -> bool:
@@ -112,7 +125,8 @@ def tabloyu_bul(rows: list[list[Any]], bilinen: set[str], sayfa: str | None = No
             tagged.add(len(data))
         data.append(row)
     above = " ".join(str(c) for row in rows[:best_i] for c in row if not bos(c))
-    return Tablo(basliklar=header, satirlar=data, sayfa=sayfa, baslik_satiri=best_i, ust_metin=above,
+    ust_satirlar = tuple(t for row in rows[:best_i] if (t := " ".join(str(c) for c in row if not bos(c))))
+    return Tablo(basliklar=header, satirlar=data, sayfa=sayfa, baslik_satiri=best_i, ust_metin=above, ust_satirlar=ust_satirlar,
                  bos=empty, baslik_tekrari=repeats, toplam_satirlari=frozenset(tagged))
 
 
@@ -126,7 +140,7 @@ def sayi(v: Any) -> float | None:
         return float(v)
     if bos(v):
         return None
-    t = str(v).strip()
+    t = str(v).strip().replace("−", "-").replace("–", "-")    # U+2212 and the en dash are minus signs
     negatif = t.startswith("-") or t.endswith("-") or (t.startswith("(") and t.endswith(")"))
     s = re.sub(r"[^\d,.]", "", t)
     if not s or not re.search(r"\d", s):
@@ -136,9 +150,11 @@ def sayi(v: Any) -> float | None:
     elif "," in s:
         parts = s.split(",")
         # "1,500" is fifteen hundred; "12,5" is twelve and a half.
-        s = s.replace(",", "") if len(parts) > 2 or (len(parts) == 2 and len(parts[1]) == 3) else s.replace(",", ".")
+        # A leading zero cannot head a thousands group: "0,500" is a half, not five hundred.
+        s = (s.replace(",", "") if len(parts) > 2 or (len(parts) == 2 and len(parts[1]) == 3 and not parts[0].startswith("0"))
+             else s.replace(",", "."))
     elif s.count(".") > 1 or (s.count(".") == 1 and len(s.split(".")[1]) == 3 and len(s.split(".")[0]) <= 3
-                              and not isinstance(v, float)):
+                              and not s.startswith("0") and not isinstance(v, float)):
         # "45.000" in a Turkish export is forty-five thousand.
         s = s.replace(".", "")
     try:

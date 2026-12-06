@@ -1,0 +1,34 @@
+ÖRNEK TEST TÝCARET A.Þ. (KURGU) - HESAP HAREKETLERÝ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açýklama;Borç;Alacak;Bakiye
+03.02.2026;ÇEK TAHSÝLATI Iþýl Örnek Danýþmanlýk (kurgu) R001;0,00;638.503,36;5.638.503,36
+03.02.2026;EFT-GÝDEN Iþýl Örnek Danýþmanlýk (kurgu) R002;77.333,83;0,00;5.561.169,53
+05.02.2026;EFT-GÝDEN Ð Deneme Aðaç Ýþleri Ltd. Þti. R003;37.664,68;0,00;5.523.504,85
+06.02.2026;KOMÝSYON Ð Deneme Aðaç Ýþleri Ltd. Þti. R004;28.215,80;0,00;5.495.289,05
+09.02.2026;VÝRMAN-GÝDEN Uydurma Çelik Ürünleri A.Þ. R005;517,74;0,00;5.494.771,31
+11.02.2026;KÝRA ÖDEMESÝ Deneme Gýda Ltd. Þti. R006;29.142,88;0,00;5.465.628,43
+13.02.2026;KDV ÖDEMESÝ Ð Deneme Aðaç Ýþleri Ltd. Þti. R007;53.231,74;0,00;5.412.396,69
+16.02.2026;KÝRA ÖDEMESÝ Deneme Gýda Ltd. Þti. R008;780,28;0,00;5.411.616,41
+19.02.2026;MAAÞ ÖDEMESÝ Kurgusal Ýnþaat Taah. A.Þ. R009;59.416,08;0,00;5.352.200,33
+20.02.2026;FAST-GELEN Öðrenci Test Yayýnlarý Ltd. R010;0,00;47.337,09;5.399.537,42
+21.02.2026;VÝRMAN-GÝDEN Iþýl Örnek Danýþmanlýk (kurgu) R011;126,31;0,00;5.399.411,11
+24.02.2026;POS TAHSÝLATI Hayali Yazýlým Hizmetleri A.Þ. R012;0,00;40.236,63;5.439.647,74
+25.02.2026;ÇEK TAHSÝLATI Sahte Lojistik San. Tic. A.Þ. R013;0,00;241,50;5.439.889,24
+28.02.2026;KOMÝSYON Öðrenci Test Yayýnlarý Ltd. R014;486,41;0,00;5.439.402,83
+02.03.2026;FAST-GELEN Ð Deneme Aðaç Ýþleri Ltd. Þti. R015;0,00;699,08;5.440.101,91
+03.03.2026;ÇEK TAHSÝLATI Ð Deneme Aðaç Ýþleri Ltd. Þti. R016;0,00;735,18;5.440.837,09
+03.03.2026;KÝRA ÖDEMESÝ Örnek Kýrtasiye Ltd. Þti. R017;44.146,81;0,00;5.396.690,28
+05.03.2026;KDV ÖDEMESÝ Çiðdem Kurgu Tekstil San. R018;1.017,83;0,00;5.395.672,45
+05.03.2026;POS TAHSÝLATI Iþýl Örnek Danýþmanlýk (kurgu) R019;0,00;70.877,22;5.466.549,67
+08.03.2026;KDV ÖDEMESÝ Öðrenci Test Yayýnlarý Ltd. R020;30.657,78;0,00;5.435.891,89
+11.03.2026;HAVALE-GELEN Hayali Yazýlým Hizmetleri A.Þ. R021;0,00;332.740,36;5.768.632,25
+14.03.2026;FAST-GELEN Uydurma Çelik Ürünleri A.Þ. R022;0,00;88.028,99;5.856.661,24
+16.03.2026;KOMÝSYON Ð Deneme Aðaç Ýþleri Ltd. Þti. R023;20,82;0,00;5.856.640,42
+19.03.2026;EFT-GÝDEN Sahte Lojistik San. Tic. A.Þ. R024;762,01;0,00;5.855.878,41
+21.03.2026;FAST-GELEN Ð Deneme Aðaç Ýþleri Ltd. Þti. R025;0,00;121.004,31;5.976.882,72
+24.03.2026;KÝRA ÖDEMESÝ Hayali Yazýlým Hizmetleri A.Þ. R026;922,59;0,00;5.975.960,13
+
+;TOPLAM;364.443,59;1.340.403,72;

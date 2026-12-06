@@ -19,6 +19,9 @@ export type HeldReason =
   | "malformed_row"
   | "amount_unreadable"
   | "date_unreadable"
+  | "date_ambiguous"
+  | "sheet_conflict"
+  | "due_date_unreadable"
   | "document_held_together";
 
 export interface HeldRow {

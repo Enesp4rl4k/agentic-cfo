@@ -10,7 +10,8 @@ E = Enforcement
 
 STORES: tuple[Store, ...] = (
     Store("uploads", "the uploaded file itself (PDF, XLSX, CSV, XML): statements, invoices, anything in them",
-          "<STORAGE_LOCAL_PATH>/uploads/<job_id>/ and <STORAGE_LOCAL_PATH>/<job_id>_<name> (demo upload)",
+          "<STORAGE_LOCAL_PATH>/uploads/<job_id>/ (document.<ext>, and for a bank statement the normalised copy is the document and the "
+          "original as uploaded is kept beside it as kaynak.<ext>) and <STORAGE_LOCAL_PATH>/<job_id>_<name> (demo upload)",
           S.ANYONE, R.BOOKS, "kept until erasure or the raw-file retention job (default: keep)",
           "org_erasure.remove_org_files", (Flow.LLM,), E.DRY_RUN_DEFAULT,
           "the raw-file purge (`uploads` below; RETENTION_UPLOAD_DAYS, default 0 = keep) only counts while "
@@ -81,7 +82,7 @@ _REVIEW = ("deleting it is irreversible and something still reads it, so the ope
 
 # Every key the retention job reports (`retention.run_retention` counts), and whether it is in effect today.
 PURGES: dict[str, Purge] = {
-    "uploads": Purge("the raw file (uploads store), raw text and text chunks of a processed upload (the ledger rows stay)",
+    "uploads": Purge("the raw file and the stored original statement beside it (uploads store), raw text and text chunks of a processed upload (the ledger rows stay)",
                      ("analysis_jobs", "transactions", "rag_chunks"),
                      "RETENTION_UPLOAD_DAYS (default 0 = keep)", E.DRY_RUN_DEFAULT,
                      "the source document of the books and the chat evidence read from it; " + _REVIEW),

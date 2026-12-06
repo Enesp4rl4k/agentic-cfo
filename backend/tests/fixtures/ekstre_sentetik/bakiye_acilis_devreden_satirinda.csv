@@ -1,0 +1,31 @@
+ÖRNEK TEST TİCARET A.Ş. (KURGU) - HESAP HAREKETLERİ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açıklama;Borç;Alacak;Bakiye
+;Devreden Bakiye;;;5.000.000,00
+04.02.2026;KDV ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R001;233,18;;4.999.766,82
+07.02.2026;KİRA ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R002;31.573,80;;4.968.193,02
+08.02.2026;KİRA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R003;764.144,97;;4.204.048,05
+08.02.2026;FATURA ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R004;13.919,82;;4.190.128,23
+09.02.2026;KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R005;835,21;;4.189.293,02
+10.02.2026;KOMİSYON Deneme Gıda Ltd. Şti. R006;43.976,27;;4.145.316,75
+13.02.2026;POS TAHSİLATI Örnek Kırtasiye Ltd. Şti. R007;;149.523,20;4.294.839,95
+14.02.2026;KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R008;48.702,59;;4.246.137,36
+17.02.2026;MAAŞ ÖDEMESİ Çiğdem Kurgu Tekstil San. R009;86.638,20;;4.159.499,16
+18.02.2026;İADE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R010;;71.369,05;4.230.868,21
+18.02.2026;KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R011;551.867,02;;3.679.001,19
+20.02.2026;KDV ÖDEMESİ Öğrenci Test Yayınları Ltd. R012;978,29;;3.678.022,90
+23.02.2026;VİRMAN-GİDEN Hayali Yazılım Hizmetleri A.Ş. R013;199.728,12;;3.478.294,78
+26.02.2026;FAST-GELEN Deneme Gıda Ltd. Şti. R014;;45.050,34;3.523.345,12
+27.02.2026;KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R015;78.966,60;;3.444.378,52
+02.03.2026;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R016;240,50;;3.444.138,02
+05.03.2026;FAST-GELEN Deneme Gıda Ltd. Şti. R017;;351.255,96;3.795.393,98
+07.03.2026;KOMİSYON Hayali Yazılım Hizmetleri A.Ş. R018;344.622,15;;3.450.771,83
+08.03.2026;ÇEK TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R019;;595,51;3.451.367,34
+09.03.2026;KDV ÖDEMESİ Uydurma Çelik Ürünleri A.Ş. R020;192.168,44;;3.259.198,90
+11.03.2026;EFT-GİDEN Hayali Yazılım Hizmetleri A.Ş. R021;680,30;;3.258.518,60
+14.03.2026;FAST-GELEN Öğrenci Test Yayınları Ltd. R022;;501,68;3.259.020,28
+15.03.2026;KOMİSYON Öğrenci Test Yayınları Ltd. R023;660,71;;3.258.359,57
+18.03.2026;İADE-GELEN Uydurma Çelik Ürünleri A.Ş. R024;;16,62;3.258.376,19

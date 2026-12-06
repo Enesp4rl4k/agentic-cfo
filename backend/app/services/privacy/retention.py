@@ -212,13 +212,9 @@ async def _purge_uploads(db: AsyncSession, org_id: str, cutoff: datetime, dry_ru
 def _remove_raw_file(root: Path, recorded: str) -> None:
     """Delete exactly the uploaded raw file a job recorded: one regular file under the storage root. Reports, board
     decks, data-source files and every other file of the job are NOT touched (they are other retention classes)."""
-    try:
-        path = (Path(recorded) if Path(recorded).is_absolute() else Path.cwd() / recorded).resolve()
-        path.relative_to(root)
-    except (ValueError, OSError):
-        return
-    if path != root and path.is_file():
-        path.unlink()
+    from app.services.ingest.job_files import remove_job_files
+
+    remove_job_files(recorded, root)   # the recorded file and the original statement beside it (`kaynak.<ext>`)
 
 
 async def purge_platform(db: AsyncSession, policy: dict[str, int], *, dry_run: bool, now: datetime) -> dict[str, int]:

@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 # A currency the document STATES. Symbols and codes only count as whole tokens: "ENTRY" and
 # "COUNTRY" contain TRY and say nothing about lira.
 _PARA_BIRIMI_ALANI = re.compile(
-    r"(?:hesap\s+para\s+birimi|para\s+birimi|d[oö]viz\s+cinsi|d[oö]viz\s+kodu|currency|account\s+currency)"
+    r"(?:hesap\s+para\s+birimi|para\s+birimi|para\s+cinsi|d[oö]viz\s+cinsi|d[oö]viz\s+kodu|currency|account\s+currency)"
     r"\s*[:=\-]?\s*([A-Za-z₺$€£]{1,12})",
     re.IGNORECASE,
 )
@@ -106,8 +106,19 @@ def _is_negative(raw: str) -> bool:
 
 def _parse_date(raw: str) -> datetime | None:
     # Excel date cells arrive as "2024-01-03 00:00:00".
-    formats = ["%d.%m.%Y", "%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%m/%d/%Y",
+    # No month-first fallback ("%m/%d/%Y"): a cell that day-first reading rejects ("02/25/2026") used to be read
+    # month-first, so one file could mix both orders. The order of a file is settled once, with the file's own
+    # evidence (app.services.ingest.dosya_sinyalleri); a single cell here is day-first or unreadable.
+    formats = ["%d.%m.%Y", "%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y",
                "%Y-%m-%d %H:%M:%S", "%d.%m.%Y %H:%M:%S"]
+    if re.match(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", raw.strip()):
+        # An ISO date-time, as the table reader normalises a timestamp: the wall-clock date is the date (an offset
+        # is ignored, so 00:30+03:00 stays on its own day).
+        try:
+            d = datetime.fromisoformat(raw.strip())
+            return datetime(d.year, d.month, d.day, tzinfo=UTC)
+        except ValueError:
+            return None
     for fmt in formats:
         try:
             return datetime.strptime(raw.strip(), fmt).replace(tzinfo=UTC)

@@ -1,0 +1,28 @@
+ÖRNEK TEST TİCARET A.Ş. (KURGU) - HESAP HAREKETLERİ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açıklama;Giden;Gelen;Bakiye
+01.02.2026;FATURA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R001;397,08;;4.999.602,92
+04.02.2026;ÇEK TAHSİLATI Deneme Gıda Ltd. Şti. R002;;55.473,04;5.055.075,96
+05.02.2026;ÇEK TAHSİLATI Ğ Deneme Ağaç İşleri Ltd. Şti. R003;;80.818,98;5.135.894,94
+07.02.2026;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R004;;263.185,48;5.399.080,42
+07.02.2026;KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R005;459.425,73;;4.939.654,69
+09.02.2026;KDV ÖDEMESİ Kurgusal İnşaat Taah. A.Ş. R006;42.147,33;;4.897.507,36
+09.02.2026;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R007;5.437,98;;4.892.069,38
+10.02.2026;İADE-GELEN Ğ Deneme Ağaç İşleri Ltd. Şti. R008;;873.143,61;5.765.212,99
+11.02.2026;FAST-GELEN Sahte Lojistik San. Tic. A.Ş. R009;;48.137,27;5.813.350,26
+11.02.2026;FATURA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R010;79.001,57;;5.734.348,69
+12.02.2026;İADE-GELEN Işıl Örnek Danışmanlık (kurgu) R011;;346,13;5.734.694,82
+13.02.2026;FAST-GELEN Kurgusal İnşaat Taah. A.Ş. R012;;15.358,40;5.750.053,22
+16.02.2026;MAAŞ ÖDEMESİ Örnek Kırtasiye Ltd. Şti. R013;70.851,72;;5.679.201,50
+18.02.2026;FAST-GELEN Hayali Yazılım Hizmetleri A.Ş. R014;;965,29;5.680.166,79
+19.02.2026;POS TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R015;;35.721,59;5.715.888,38
+19.02.2026;ÇEK TAHSİLATI Deneme Gıda Ltd. Şti. R016;;135.526,29;5.851.414,67
+21.02.2026;FAST-GELEN Çiğdem Kurgu Tekstil San. R017;;659.987,96;6.511.402,63
+24.02.2026;POS TAHSİLATI Kurgusal İnşaat Taah. A.Ş. R018;;20.862,54;6.532.265,17
+27.02.2026;ÇEK TAHSİLATI Örnek Kırtasiye Ltd. Şti. R019;;45,95;6.532.311,12
+28.02.2026;FATURA ÖDEMESİ Hayali Yazılım Hizmetleri A.Ş. R020;11.710,89;;6.520.600,23
+
+28.02.2026;Kapanış Bakiyesi;;;6.520.600,23

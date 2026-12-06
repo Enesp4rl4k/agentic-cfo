@@ -135,6 +135,11 @@ _REFUSAL_FOR_STATUS = {"overflow": "sheet_output_too_large", "memory": "sheet_me
 
 
 def read_sheets(data: bytes, ext: str) -> list[tuple[str | None, list[list[Any]]]]:
+    """Every sheet's rows as (sheet name, rows), hidden sheets included (see `read_sheets_full`)."""
+    return [(title, rows) for title, rows, _hidden in read_sheets_full(data, ext)]
+
+
+def read_sheets_full(data: bytes, ext: str) -> list[tuple[str | None, list[list[Any]], bool]]:
     """Every sheet's rows as (sheet name, rows) for an `xlsx`, `csv` or `txt` file's bytes, read in the child.
 
     Raises `SheetOkunamadi` for a limit, a damaged file, a timeout or a busy system.
@@ -168,9 +173,9 @@ def read_sheets(data: bytes, ext: str) -> list[tuple[str | None, list[list[Any]]
     if "refusal" in payload:
         refusal = payload["refusal"]
         raise SheetOkunamadi(refusal.get("code", "sheet_unreadable"), **refusal.get("params", {}))
-    out: list[tuple[str | None, list[list[Any]]]] = []
+    out: list[tuple[str | None, list[list[Any]], bool]] = []
     for sheet in payload.get("sheets", []):
         width = sheet.get("width", 0)
         rows = [[decode_cell(c) for c in r] + [None] * (width - len(r)) for r in sheet["rows"]]
-        out.append((sheet["title"], rows))
+        out.append((sheet["title"], rows, bool(sheet.get("hidden", False))))
     return out

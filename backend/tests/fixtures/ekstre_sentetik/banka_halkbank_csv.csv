@@ -1,0 +1,32 @@
+ÖRNEK TEST TİCARET A.Ş. (KURGU) - HESAP HAREKETLERİ
+IBAN;TR33 0006 1005 1978 6457 8413 26
+Dönem;01.02.2026 - 31.03.2026
+Hesap Para Birimi;TL
+
+Tarih;Açıklama;Tutar;Bakiye
+03.02.2026;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R001;30.198,25-;4.969.801,75
+04.02.2026;İADE-GELEN Işıl Örnek Danışmanlık (kurgu) R002;4.033,49;4.973.835,24
+05.02.2026;POS TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R003;295,49;4.974.130,73
+07.02.2026;KDV ÖDEMESİ Sahte Lojistik San. Tic. A.Ş. R004;314.309,33-;4.659.821,40
+07.02.2026;POS TAHSİLATI Sahte Lojistik San. Tic. A.Ş. R005;311,41;4.660.132,81
+09.02.2026;FATURA ÖDEMESİ Işıl Örnek Danışmanlık (kurgu) R006;56.608,09-;4.603.524,72
+10.02.2026;FAST-GELEN Uydurma Çelik Ürünleri A.Ş. R007;96.734,68;4.700.259,40
+12.02.2026;FAST-GELEN Çiğdem Kurgu Tekstil San. R008;9.584,90;4.709.844,30
+12.02.2026;VİRMAN-GİDEN Işıl Örnek Danışmanlık (kurgu) R009;296.201,15-;4.413.643,15
+15.02.2026;ÇEK TAHSİLATI Uydurma Çelik Ürünleri A.Ş. R010;74.821,08;4.488.464,23
+16.02.2026;KDV ÖDEMESİ Ğ Deneme Ağaç İşleri Ltd. Şti. R011;722.779,75-;3.765.684,48
+18.02.2026;KOMİSYON Uydurma Çelik Ürünleri A.Ş. R012;94.672,92-;3.671.011,56
+20.02.2026;FAST-GELEN Çiğdem Kurgu Tekstil San. R013;95.659,61;3.766.671,17
+23.02.2026;KOMİSYON Uydurma Çelik Ürünleri A.Ş. R014;86.038,13-;3.680.633,04
+24.02.2026;İADE-GELEN Çiğdem Kurgu Tekstil San. R015;669,45;3.681.302,49
+27.02.2026;KİRA ÖDEMESİ Öğrenci Test Yayınları Ltd. R016;459.232,44-;3.222.070,05
+27.02.2026;KOMİSYON Çiğdem Kurgu Tekstil San. R017;281,16-;3.221.788,89
+01.03.2026;KDV ÖDEMESİ Deneme Gıda Ltd. Şti. R018;21.356,09-;3.200.432,80
+01.03.2026;HAVALE-GELEN Kurgusal İnşaat Taah. A.Ş. R019;291.162,25;3.491.595,05
+03.03.2026;EFT-GİDEN Sahte Lojistik San. Tic. A.Ş. R020;701.287,25-;2.790.307,80
+04.03.2026;HAVALE-GELEN Örnek Kırtasiye Ltd. Şti. R021;834.027,43;3.624.335,23
+07.03.2026;KOMİSYON Uydurma Çelik Ürünleri A.Ş. R022;496.090,62-;3.128.244,61
+10.03.2026;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R023;135.736,25-;2.992.508,36
+11.03.2026;VİRMAN-GİDEN Kurgusal İnşaat Taah. A.Ş. R024;40.577,72-;2.951.930,64
+14.03.2026;KOMİSYON Örnek Kırtasiye Ltd. Şti. R025;864.883,30-;2.087.047,34
+17.03.2026;POS TAHSİLATI Hayali Yazılım Hizmetleri A.Ş. R026;696,89;2.087.744,23

@@ -25,6 +25,7 @@ from app.config import get_settings
 from app.models.analysis_job import AnalysisJob
 from app.models.data_source import DataSource, DataSourceDomain, DataSourceType
 from app.services.ingest import schemas as S
+from app.services.ingest.readers import KAYNAK_ADI
 from app.services.ingest.recognize import (
     BELIRSIZ,
     FINANSAL_BELGE,
@@ -33,9 +34,11 @@ from app.services.ingest.recognize import (
     Tanima,
     edefter_ret_nedeni,
     standart_csv,
+    tablolari_sec,
     tabloyu_sec,
     tani,
 )
+from app.services.ingest.sayfalar import celiski_anmalari
 from app.services.ingest.table import OkunamayanDosya
 from app.services.upload_service import (
     FileValidationError,
@@ -103,19 +106,27 @@ async def _finansal_ekle(
     the job here, out of band, and is passed only by `islemleri_ekle`. The upload page, the mail inbox and every other
     caller of `dosyalari_ekle` never pass it, and nothing in a file's content can set it."""
     uzanti = _uzanti(dosya_adi)
+    kaynak: tuple[str, bytes] | None = None   # the file as it came, when it is rewritten below
     if tanima.tur == S.BANKA_EKSTRESI and uzanti in ("csv", "xlsx", "txt"):
         # The statement as its parser reads it: the header row found under the
         # bank's title rows, one signed amount, ISO dates, no totals row.
-        tablo = await asyncio.to_thread(tabloyu_sec, veri, dosya_adi, S.BANKA_EKSTRESI)
+        tablolar = await asyncio.to_thread(tablolari_sec, veri, dosya_adi, S.BANKA_EKSTRESI)
+        # A workbook with several statement sheets (a sheet per month) is kept as it came: the analysis reads every
+        # sheet; rewriting it as one CSV would keep only one.
+        tablo = tablolar[0] if len(tablolar) == 1 else None
         if tablo is not None:
-            from app.services.statement_account import header_identity
-
             csv_text = standart_csv(tablo, S.BANKA_EKSTRESI)[0]
-            # The bank's title rows say which account this is; the normalised table has no room for them,
-            # so the account travels as a first line the table reader skips as a title row.
-            if header_identity(tablo.ust_metin):
-                csv_text = '"' + tablo.ust_metin[:400].replace('"', "") + '"' + chr(10) + csv_text
-            veri, uzanti = csv_text.encode("utf-8"), "csv"
+            # The rows above the header (the bank's title, the account, a "Para Birimi" statement) have no room in the
+            # normalised table, so they travel as the first lines, which the table reader reads as title rows again:
+            # everything the sheet says about its currency and its account is still said.
+            ust = "".join('"' + t[:90_000].replace('"', "") + '"' + chr(10) for t in tablo.ust_satirlar[:30])
+            # What the sheet MENTIONS outside its movement rows (a footer, a dated note, a line between the header and the rows, a
+            # non-amount column's name, a title line cut short) is not in the normalised table either: its currencies travel as one
+            # more title line, so the contradiction check sees what it sees on the file as it came (sayfalar.celiski_anmalari).
+            if anma := celiski_anmalari(tablo):
+                ust += '"' + " ".join(sorted(anma)) + '"' + chr(10)
+            kaynak = (uzanti, veri)
+            veri, uzanti = (ust + csv_text).encode("utf-8"), "csv"
     try:
         validate_magic_bytes(uzanti, veri[:8])
     except FileValidationError as exc:
@@ -132,6 +143,9 @@ async def _finansal_ekle(
     settings = get_settings()
     yol = await asyncio.to_thread(
         _dosya_yaz, os.path.join(settings.storage_local_path, "uploads", job_id), f"document.{uzanti}", veri)
+    if kaynak is not None:
+        # Beside it, the file as it came: the currency reading of the main branch is run on its text (readers.kaynak_metni).
+        await asyncio.to_thread(_dosya_yaz, os.path.dirname(yol), f"{KAYNAK_ADI}.{kaynak[0]}", kaynak[1])
     job = await create_analysis_job(
         result=UploadResult(job_id=job_id, file_path=yol, ext=uzanti, size_bytes=len(veri),
                             original_name=dosya_adi),

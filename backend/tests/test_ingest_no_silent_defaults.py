@@ -613,3 +613,95 @@ async def test_erasure_deletes_held_rows_whose_payload_names_people(ortam, monke
 
     assert "held_transactions" not in org_erasure.RETAINED
     assert "held_transactions" in org_erasure.derive_scope()
+
+
+# ── the company currency is confirmed AFTER a statement whose text names another currency ─────────────────────────────
+
+USD_EKSTRE = "tarih,açıklama,tutar,tip" + NL + "2026-03-15,USD ALIS ODEMESI,1500.00,expense" + NL + "2026-03-16,KIRA,700.00,expense" + NL
+
+
+async def test_a_statement_whose_text_says_usd_is_not_released_as_try_when_the_company_currency_is_confirmed(ortam, monkeypatch):
+    """A TL statement with 'USD' in its text, uploaded before any company currency: the main branch read USD from this text
+    (`ana_surum_para_birimi`), so the rows wait as `currency_unreadable` and confirming TRY does NOT release them."""
+    from app.models.held_transaction import HeldTransaction
+    from app.models.transaction import Transaction
+
+    client, tmp_path = ortam
+    headers, org_id, _ = await kullanici(client, "orakel@x.com")
+    job_id, _ = await _upload(client, tmp_path, monkeypatch, [], org_id, content=USD_EKSTRE)
+    async with client._maker() as db:
+        beklenen = (await db.execute(select(HeldTransaction).where(HeldTransaction.job_id == job_id))).scalars().all()
+    assert len(beklenen) == 2 and all(h.payload["hold_reasons"] == ["currency_unreadable"] for h in beklenen)
+    assert (await client.get("/api/v1/org/base-currency", headers=headers)).json()["data"]["waiting_for_currency"] == 0
+
+    done = await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=headers)
+    assert done.status_code == 200 and done.json()["data"]["released"]["resolved"] == 0, done.json()
+    async with client._maker() as db:
+        assert (await db.execute(select(func.count()).select_from(Transaction).where(Transaction.job_id == job_id))).scalar() == 0
+        kalan = (await db.execute(select(HeldTransaction).where(HeldTransaction.status == "pending"))).scalars().all()
+    assert len(kalan) == 2 and all(h.payload.get("currency") is None for h in kalan)
+
+
+async def test_the_other_order_company_currency_first_gives_the_same_hold(ortam, monkeypatch):
+    from app.models.held_transaction import HeldTransaction
+
+    client, tmp_path = ortam
+    headers, org_id, _ = await kullanici(client, "orakel2@x.com")
+    await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=headers)
+    job_id, _ = await _upload(client, tmp_path, monkeypatch, [], org_id, content=USD_EKSTRE)
+    async with client._maker() as db:
+        beklenen = (await db.execute(select(HeldTransaction).where(HeldTransaction.job_id == job_id))).scalars().all()
+    assert len(beklenen) == 2 and all(h.payload["hold_reasons"] == ["currency_unreadable"] for h in beklenen)
+
+
+async def test_the_release_path_rechecks_the_oracle_before_booking_in_the_confirmed_currency(ortam, monkeypatch):
+    """Even a row held as `currency_unknown` (an older row, or one the first reading did not catch) is kept when its own
+    text now makes the main branch read another currency than the one being confirmed."""
+    from app.models.held_transaction import HeldTransaction
+    from app.models.transaction import Transaction
+
+    client, tmp_path = ortam
+    headers, org_id, _ = await kullanici(client, "orakel3@x.com")
+    job_id, _ = await _upload(client, tmp_path, monkeypatch, GOOD, org_id)
+    async with client._maker() as db:
+        for h in (await db.execute(select(HeldTransaction).where(HeldTransaction.job_id == job_id))).scalars():
+            h.payload = {**h.payload, "raw_text": f"{h.payload.get('raw_text', '')} USD ALIS"} if h.payload["description"] == "A" else h.payload
+        await db.commit()
+    done = await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=headers)
+    assert done.json()["data"]["released"]["resolved"] == 1       # B is released, A (text says USD) is not
+    async with client._maker() as db:
+        txs = (await db.execute(select(Transaction).where(Transaction.job_id == job_id))).scalars().all()
+        kalan = (await db.execute(select(HeldTransaction).where(HeldTransaction.status == "pending"))).scalars().all()
+    assert [t.description for t in txs] == ["B"] and [h.payload["description"] for h in kalan] == ["A"]
+    assert "currency_unreadable" in kalan[0].payload["hold_reasons"] and kalan[0].payload["currency"] is None
+
+
+KARISIK_EKSTRE = NL.join(["tarih,açıklama,tutar,tip", "2026-03-15,USD ALIS,1500.00,expense", "2026-03-16,FAST TL KIRA,700.00,expense",
+                          "2026-03-17,ODEME,300.00,expense", ""])
+
+
+async def _bekleyenler_ve_kabuller(client, job_id):
+    from app.models.held_transaction import HeldTransaction
+    from app.models.transaction import Transaction
+
+    async with client._maker() as db:
+        bek = (await db.execute(select(HeldTransaction).where(HeldTransaction.status == "pending", HeldTransaction.job_id == job_id))).scalars().all()
+        kabul = (await db.execute(select(Transaction).where(Transaction.job_id == job_id))).scalars().all()
+    return sorted(h.payload["description"] for h in bek), sorted(t.description for t in kabul)
+
+
+async def test_yukle_onayla_sirasi_ile_onayla_yukle_sirasi_ayni_satirlari_bekletir(ortam, monkeypatch):
+    """Şirket para birimi ÖNCE onaylanıp sonra yüklenen ekstre ile ÖNCE yüklenip sonra onaylananı AYNI satırları bekletir:
+    açıklaması başka bir para birimi (USD) söyleyen satır her iki sırada da bekler, kalanlar taban para biriminde kabul edilir."""
+    client, tmp_path = ortam
+    h1, org1, _ = await kullanici(client, "sira1@x.com")
+    await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=h1)
+    job1, _ = await _upload(client, tmp_path, monkeypatch, [], org1, content=KARISIK_EKSTRE, name="a.csv")
+    ilk = await _bekleyenler_ve_kabuller(client, job1)
+
+    h2, org2, _ = await kullanici(client, "sira2@x.com")
+    job2, _ = await _upload(client, tmp_path, monkeypatch, [], org2, content=KARISIK_EKSTRE, name="b.csv")
+    await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=h2)
+    ikinci = await _bekleyenler_ve_kabuller(client, job2)
+    assert ilk == ikinci
+    assert len(ilk[0]) == 1 and "USD ALIS" in ilk[0][0] and len(ilk[1]) == 2
