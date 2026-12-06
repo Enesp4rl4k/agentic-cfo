@@ -701,7 +701,6 @@ async def _radar_konuk(c, g: dict) -> dict:
 async def test_one_failing_guest_purge_does_not_stop_the_others(ortam, monkeypatch):
     from datetime import timedelta
 
-    import app.services.demo_template as tpl
     from app.models.organization import Organization
     from app.scheduler import _purge_expired_guests
 
