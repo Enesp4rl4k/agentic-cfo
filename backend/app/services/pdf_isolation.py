@@ -520,7 +520,7 @@ def apply_pdf_notes(result: Any, file_path: str) -> None:
 
         meta = getattr(cached_result(file_path), "metadata", None) or {}
         # What the upload screen shows (worker: meta["ingest"]["pages_not_read"]): per page, Turkish and English, held or not
-        result.patch = {**(result.patch or {}), "pages_not_read": [{"file": Path(file_path).name, "pages": page_gap.entries(meta)}]}
+        result.patch = {**(result.patch or {}), "pages_not_read": [*((result.patch or {}).get("pages_not_read") or []), {"file": Path(file_path).name, "pages": page_gap.entries(meta)}]}
     if attachment:
         detail = f"{detail} [{attachment[0]}]"
     if pages or attachment:
