@@ -33,7 +33,9 @@ from tests.db_helpers import gecici_veritabani
 
 ORG_A = str(uuid.uuid4())
 ORG_B = str(uuid.uuid4())
-LATER = int(ws_auth.now_epoch()) + 1800
+# A fixed far-future expiry (2100-01-01). Never `now + 1800` at import: collection happens once, a full run takes
+# longer than that, and later tests would present an already-expired grant (flaky refusals of a valid ticket).
+LATER = 4_102_444_800
 
 
 def _flat(routes):
