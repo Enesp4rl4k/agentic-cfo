@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 GUEST_MAX_ALIVE = 50                      # aynı anda yaşayan (süresi dolmamış) konuk çalışma alanı
 GUEST_MAX_UPLOADS = 3                     # konuk başına yüklenen dosya (analiz) sayısı
 GUEST_MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # tek yükleme isteğinin toplam boyutu (5 MiB)
+GUEST_SEED_WINDOW = timedelta(hours=24)   # `POST /demo/seed`: konuk başına bu pencerede bir tam analiz
 # ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 API = "/api/v1"
@@ -37,6 +38,8 @@ UPLOAD_LIMIT_MESSAGE = (
     "ya da kendi hesabınızı açın."
 )
 UPLOAD_SIZE_MESSAGE = f"Demo hesabında yükleme en fazla {GUEST_MAX_UPLOAD_BYTES // (1024 * 1024)} MB olabilir."
+SEED_LIMIT_MESSAGE = "Örnek analiz bugün zaten başlatıldı. Sıfırlamış olsanız da yarın yeniden başlatabilirsiniz."
+SEED_RESOURCE = "demo_seed"
 CAPACITY_MESSAGE = "Demo şu an çok yoğun. Lütfen birkaç dakika sonra tekrar deneyin."
 
 _READ = (
@@ -112,16 +115,35 @@ async def refuse_if_full(db: AsyncSession, now: Any, ttl_hours: int) -> None:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=CAPACITY_MESSAGE)
 
 
+async def usage_count(db: AsyncSession, org_id: Any, resource: str, since: Any = None) -> int:
+    """Kullanım olayları (`usage_events`): sıfırlamanın silmediği, şirket silinirken gidenler."""
+    from app.models.usage_event import UsageEvent
+
+    q = select(func.coalesce(func.sum(UsageEvent.quantity), 0)).where(
+        UsageEvent.org_id == str(org_id), UsageEvent.resource == resource)
+    if since is not None:
+        q = q.where(UsageEvent.recorded_at >= since)
+    return int((await db.execute(q)).scalar_one())
+
+
+async def refuse_if_seeded(db: AsyncSession, org_id: Any, now: Any) -> None:
+    """Örnek analiz konuk başına pencerede bir kez başlar; sıfırlamak hakkı geri vermez."""
+    if await usage_count(db, org_id, SEED_RESOURCE, now - GUEST_SEED_WINDOW) >= 1:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=SEED_LIMIT_MESSAGE)
+
+
 async def _check_upload(request: Request, db: AsyncSession, org_id: Any) -> None:
     from app.models.analysis_job import AnalysisJob
 
     raw = request.headers.get("content-length", "")
     if not raw.isdigit() or int(raw) > GUEST_MAX_UPLOAD_BYTES:  # boyutu bilinmeyen istek de reddedilir
         raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=UPLOAD_SIZE_MESSAGE)
-    used = (await db.execute(
+    jobs = (await db.execute(
         select(func.count()).select_from(AnalysisJob).where(
             AnalysisJob.org_id == str(org_id), AnalysisJob.user_id.is_not(None))
     )).scalar_one()
+    # Yükleme olayları `DELETE /demo/reset` ile silinmez: sıfırlama sayacı sıfırlayamaz. İkisinden büyüğü geçerli.
+    used = max(int(jobs), await usage_count(db, org_id, "upload"))
     if used >= GUEST_MAX_UPLOADS:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=UPLOAD_LIMIT_MESSAGE)
 

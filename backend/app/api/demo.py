@@ -320,6 +320,12 @@ async def seed_demo(
     except Exception as exc:
         logger.warning("Demo seed: existing check failed: %s", exc)
 
+    from app.core import clock
+    from app.services.demo_guest import SEED_RESOURCE, refuse_if_seeded
+    from app.services.usage_meter import record_usage_event
+
+    await refuse_if_seeded(db, org_id, clock.now())  # tam analiz konuk başına günde bir: sıfırlama sayacı silmez
+
     # ── Write demo CSV to upload dir ──────────────────────────────────────────
     # There is no `upload_dir` setting — the hasattr guard silently sent every
     # demo file to a bare "/tmp/uploads", which on Windows is a stray C:	mp.
@@ -359,6 +365,7 @@ async def seed_demo(
         # Don't fail the request — worker may pick it up via polling
         # or user can still navigate to dashboard and wait
 
+    await record_usage_event(org_id, SEED_RESOURCE, db=db)
     logger.info("Demo seed: created job=%s for org=%s", job_id, org_id)
     return {
         "data": {

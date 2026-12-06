@@ -407,7 +407,7 @@ async def erase_org(
     if request_id is not None:
         return ErasureResult(record=record, counts=shown, plan=plan)
     done = await run_cleanup(plan, root)  # not durable: a failure here is only reported
-    shown["_files"] = done["_files"]
+    shown["_files"] = {**shown.get("_files", {}), **done["_files"]}  # `kept_shared` is known only here
     eph = shown.setdefault("_ephemeral", {})
     for key, n in done["_ephemeral"].items():
         eph[key] = eph.get(key, 0) + n
@@ -451,10 +451,18 @@ async def _erase(
             select(t.c.file_path).where(_clause(t, org_id, scope, tables))
         )).scalars().all()
     job_ids = [r.id for r in job_rows]
-    # A file another organisation's job still names is not this company's to unlink (a demo guest's job shares the
-    # golden workspace's file): it stays, the rows that name it go.
-    shared = set((await db.execute(select(jobs.c.file_path).where(jobs.c.file_path.in_([p for p in paths if p]),
-                                                                   jobs.c.org_id != org_id))).scalars().all()) if any(paths) else set()
+    # A file ANY row of another organisation still names (a job, a report, a data source, an export) is not this
+    # company's to unlink: a demo guest's clone shares the golden workspace's files. The rows go, the file stays,
+    # and the count says so (`_files.kept_shared`).
+    wanted = [p for p in dict.fromkeys(paths) if p]
+    shared: set[str] = set()
+    for t in (jobs, reports, sources, exports):
+        pk = next(iter(t.primary_key.columns))
+        mine = select(pk).where(_clause(t, org_id, scope, tables))
+        for chunk in _chunks(wanted):
+            shared.update((await db.execute(
+                select(t.c.file_path).where(t.c.file_path.in_(chunk), pk.not_in(mine))
+            )).scalars().all())
     paths = [p for p in paths if p not in shared]
     plan = build_plan(root, org_id, erase_users, job_ids, export_ids, paths)
 
@@ -532,7 +540,7 @@ async def _erase(
         update(reqs).where(reqs.c.target_org_id == org_id)
         .values(target_org_id=None, requested_by_user_id=None)
     )
-    counts["_files"] = {"deleted": len(plan["paths"])}  # what the plan will remove
+    counts["_files"] = {"deleted": len(plan["paths"]), "kept_shared": len(shared)}  # what the plan will remove; what stays
     # The Postgres agent memory is transactional: it goes with the rows, and a failure aborts everything (see
     # `privacy.ephemeral`). In-process caches, other backends and Redis are in the plan, after the commit.
     from app.services.privacy.ephemeral import erase_org_in_transaction

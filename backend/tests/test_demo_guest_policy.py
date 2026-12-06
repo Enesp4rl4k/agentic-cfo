@@ -199,3 +199,77 @@ async def test_a_guest_upload_over_the_size_or_count_limit_is_refused_politely(c
     r = await client.post("/api/v1/upload", headers=_auth(g), files=files)
     assert r.status_code == 429
     assert r.json()["error"] == demo_guest.UPLOAD_LIMIT_MESSAGE
+
+
+# ── 4. Ortak rapor dosyası, sayaçlar ve sıfırlama ───────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_purging_a_guest_keeps_the_golden_report_file_and_says_so(client, tmp_path, monkeypatch) -> None:
+    from app.models.report import Report
+    from app.scheduler import _purge_expired_guests
+
+    monkeypatch.setattr(get_settings(), "storage_local_path", str(tmp_path))
+    g = await _guest(client)
+    org = g["user"]["org_id"]
+    golden_xlsx, own_xlsx = tmp_path / "golden_rapor.xlsx", tmp_path / "konuk_rapor.xlsx"
+    golden_xlsx.write_bytes(b"golden")
+    own_xlsx.write_bytes(b"konuk")
+    async with client._maker() as db:
+        golden_org = (await db.execute(select(Organization.id).where(Organization.slug == "demo-golden"))).scalar_one()
+        golden_jobs = (await db.execute(select(AnalysisJob.id).where(AnalysisJob.org_id == str(golden_org)))).scalars().all()
+        for report in (await db.execute(select(Report).where(Report.job_id.in_(golden_jobs)))).scalars():
+            report.file_path = str(golden_xlsx)
+        guest_job = (await db.execute(select(AnalysisJob).where(AnalysisJob.org_id == org))).scalars().first()
+        for report in (await db.execute(select(Report).where(Report.job_id == guest_job.id))).scalars():
+            report.file_path = str(golden_xlsx)  # klon, golden'ın rapor dosyasını paylaşır
+        db.add(Report(job_id=guest_job.id, report_type="x", report_format=(await db.execute(select(Report.report_format))).scalars().first(),
+                      data={}, file_path=str(own_xlsx)))
+        await db.commit()
+    await _age(client, org, NOW - timedelta(hours=TTL + 1))
+    async with client._maker() as db:
+        assert await _purge_expired_guests(db, ttl_hours=TTL, now=NOW) == 1
+    assert golden_xlsx.exists() and golden_xlsx.read_bytes() == b"golden"
+    assert not own_xlsx.exists()
+    async with client._maker() as db:
+        counts = (await db.execute(select(OrgErasureRecord.counts))).scalars().one()
+        assert counts["_files"]["kept_shared"] >= 1
+        assert (await db.execute(select(func.count()).select_from(Report).where(Report.file_path == str(golden_xlsx)))).scalar_one() >= 1
+
+
+@pytest.mark.asyncio
+async def test_reset_does_not_give_the_upload_allowance_back(client, monkeypatch) -> None:
+    from app.services.usage_meter import record_usage_event
+
+    g = await _guest(client)
+    org = g["user"]["org_id"]
+    async with client._maker() as db:
+        for i in range(demo_guest.GUEST_MAX_UPLOADS):
+            db.add(AnalysisJob(status=JobStatus.COMPLETED, filename=f"{i}.csv", file_path=f"x{i}", file_type="csv",
+                               org_id=org, user_id=g["user"]["user_id"]))
+            await record_usage_event(org, "upload", db=db)
+        await db.commit()
+    files = {"file": ("x.csv", b"tarih,tutar\n2026-01-01,10\n", "text/csv")}
+    assert (await client.post("/api/v1/upload", headers=_auth(g), files=files)).status_code == 429
+    assert (await client.delete("/api/v1/demo/reset", headers=_auth(g))).status_code == 200
+    async with client._maker() as db:
+        assert (await db.execute(select(func.count()).select_from(AnalysisJob).where(AnalysisJob.org_id == org, AnalysisJob.user_id.is_not(None)))).scalar_one() == 0
+    r = await client.post("/api/v1/upload", headers=_auth(g), files=files)
+    assert r.status_code == 429 and r.json()["error"] == demo_guest.UPLOAD_LIMIT_MESSAGE
+
+
+@pytest.mark.asyncio
+async def test_reset_does_not_allow_a_second_seed_within_the_day(client, monkeypatch) -> None:
+    import app.worker
+
+    async def _no_queue(job_id, *a, **k):
+        return "queued"
+
+    monkeypatch.setattr(app.worker, "enqueue_analysis", _no_queue)
+    g = await _guest(client)
+    assert (await client.delete("/api/v1/demo/reset", headers=_auth(g))).status_code == 200  # klonun hazır analizini sil
+    first = await client.post("/api/v1/demo/seed", headers=_auth(g))
+    assert first.status_code == 200 and first.json()["data"]["is_new"] is True, first.text
+    assert (await client.delete("/api/v1/demo/reset", headers=_auth(g))).status_code == 200
+    second = await client.post("/api/v1/demo/seed", headers=_auth(g))
+    assert second.status_code == 429
+    assert second.json()["error"] == demo_guest.SEED_LIMIT_MESSAGE
