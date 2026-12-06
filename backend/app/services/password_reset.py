@@ -34,7 +34,10 @@ from app.services.secret_tokens import claim_token, hash_token, new_token
 
 logger = logging.getLogger(__name__)
 
-RequestOutcome = Literal["sent", "unknown_account", "inactive", "sso_only", "rate_limited", "cooldown"]
+RequestOutcome = Literal["sent", "unknown_account", "inactive", "sso_only", "rate_limited", "cooldown", "guest"]
+
+# The demo guest's made-up address (api/demo.py): nothing can be delivered there, so no link is minted for it.
+_GUEST_DOMAIN = "@demo.local"
 CompleteOutcome = Literal["ok", "invalid", "expired", "used"]
 
 
@@ -101,6 +104,8 @@ async def request_reset(
     outcome: RequestOutcome
     if rate_limited:
         outcome = "rate_limited"
+    elif normalize_email(email).endswith(_GUEST_DOMAIN):
+        outcome = "guest"  # same answer and same work as an unknown address; no token, no mail
     elif user is None:
         outcome = "unknown_account"
     elif not user.is_active:
