@@ -276,7 +276,7 @@ async def test_acceptance_is_versioned_and_asked_again_when_the_version_changes(
 
 async def test_unknown_document_is_refused(maker) -> None:
     async with maker() as db:
-        with pytest.raises(ValueError, match="unknown document"):
+        with pytest.raises(ValueError, match="Bilinmeyen belge"):
             await notices.accept(db, "u1", {"cookie_policy": "1"})
 
 

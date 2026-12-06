@@ -58,7 +58,7 @@ def _adres(kod: str) -> str:
 
 def _org(user: User) -> str:
     if not user.org_id:
-        raise HTTPException(status_code=400, detail="Kullanıcı bir organizasyona bağlı değil.")
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
     return str(user.org_id)
 
 

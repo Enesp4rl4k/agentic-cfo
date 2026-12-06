@@ -102,7 +102,7 @@ async def simulate_headcount(
     if not pnl:
         raise HTTPException(
             status_code=404,
-            detail="Bu job için P&L verisi bulunamadı. Önce analizi tamamlayın.",
+            detail="Bu analiz için kâr/zarar verisi bulunamadı. Önce analizi tamamlayın.",
         )
 
     from app.services.counterfactual_engine import CounterfactualEngine
@@ -145,7 +145,7 @@ async def simulate_cost_reduction(
     if not pnl:
         raise HTTPException(
             status_code=404,
-            detail="Bu job için P&L verisi bulunamadı.",
+            detail="Bu analiz için kâr/zarar verisi bulunamadı.",
         )
 
     from app.services.counterfactual_engine import CounterfactualEngine

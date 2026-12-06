@@ -277,7 +277,7 @@ async def get_usage(
 
     org_id = str(user.org_id) if user.org_id else None
     if not org_id:
-        raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
 
     try:
         summary = await get_usage_summary(org_id, db)
@@ -318,7 +318,7 @@ async def check_resource_limit(
 
     org_id = str(user.org_id) if user.org_id else None
     if not org_id:
-        raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
 
     try:
         plan_name = await get_org_plan(org_id, db)

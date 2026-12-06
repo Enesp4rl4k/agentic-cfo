@@ -123,7 +123,7 @@ async def muhasebe_analiz(
     if not txs:
         raise HTTPException(
             status_code=400,
-            detail="Bu job'a ait işlem bulunamadı. Önce analiz çalıştırın.",
+            detail="Bu analize ait işlem bulunamadı. Önce analizi çalıştırın.",
         )
 
     # A journal is kept per currency: one run per currency, never one trial balance adding USD to TRY.
@@ -412,8 +412,8 @@ async def muhasebe_yevmiye_dokumu(
     if not vkn:
         raise HTTPException(
             status_code=503,
-            detail="Bu organizasyonun VKN'si tanımlı değil — döküm üretilemez "
-            "(PATCH /org/me ile vkn girin).",
+            detail="Şirketinizin vergi kimlik numarası (VKN) tanımlı değil; döküm üretilemez. "
+            "Şirket ayarlarından VKN'yi girin.",
         )
 
     try:
@@ -495,8 +495,8 @@ async def _edefter_context(
     if not vkn:
         raise HTTPException(
             status_code=503,
-            detail="Bu organizasyonun VKN'si tanımlı değil — e-Defter üretilemez "
-            "(PATCH /org/me ile vkn girin).",
+            detail="Şirketinizin vergi kimlik numarası (VKN) tanımlı değil; e-Defter üretilemez. "
+            "Şirket ayarlarından VKN'yi girin.",
         )
 
     try:
@@ -795,7 +795,7 @@ async def pnl_uzlastirma(
     ).scalar_one_or_none()
     pnl = ((dash.data if dash is not None else None) or {}).get("pnl")
     if not pnl:
-        raise HTTPException(status_code=404, detail="Bu iş için K/Z sonucu bulunamadı.")
+        raise HTTPException(status_code=404, detail="Bu analiz için kâr/zarar sonucu bulunamadı.")
     try:
         journal, onayli = await onayli_yukle(db, job_id)
     except DefensibilityError as exc:

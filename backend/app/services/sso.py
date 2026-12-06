@@ -234,9 +234,9 @@ class SSOService:
     def get_provider(self, name: str) -> OAuthProvider:
         p = self._providers.get(name)
         if not p:
-            raise ValueError(f"Unknown SSO provider: {name}")
+            raise ValueError("Bilinmeyen giriş sağlayıcısı.")
         if not p.enabled:
-            raise ValueError(f"SSO provider '{name}' is not configured")
+            raise ValueError("Bu giriş sağlayıcısı bu sunucuda ayarlanmamış.")
         return p
 
     async def get_authorization_url(

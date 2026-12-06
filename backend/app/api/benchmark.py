@@ -50,7 +50,7 @@ async def _get_pnl(job_id: str, db: AsyncSession) -> dict[str, Any]:
     if not rep or not rep.data:
         raise HTTPException(
             status_code=404,
-            detail=f"Job '{job_id}' için analiz verisi bulunamadı.",
+            detail="Bu analiz için veri bulunamadı.",
         )
     pnl = rep.data.get("pnl")
     if not pnl:
@@ -106,7 +106,7 @@ async def get_full_benchmark(
     if sector not in _VALID_SECTORS:
         raise HTTPException(
             status_code=400,
-            detail=f"Geçersiz sektör: '{sector}'. Geçerli: {_VALID_SECTORS}",
+            detail=f"Geçersiz sektör: '{sector}'. Geçerli: {', '.join(sorted(_VALID_SECTORS))}",
         )
 
     pnl = await _get_pnl(job_id, db)
@@ -135,7 +135,7 @@ async def get_metric_benchmark(
     if metric not in _VALID_METRICS:
         raise HTTPException(
             status_code=400,
-            detail=f"Geçersiz metrik: '{metric}'. Geçerli: {_VALID_METRICS}",
+            detail=f"Geçersiz metrik: '{metric}'. Geçerli: {', '.join(sorted(_VALID_METRICS))}",
         )
     if sector not in _VALID_SECTORS:
         raise HTTPException(

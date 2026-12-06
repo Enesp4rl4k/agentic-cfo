@@ -289,7 +289,7 @@ async def run_cmo_pipeline(
     Returns the final CMOState.
     """
     if not any([campaign_csv, funnel_csv, cohort_csv]):
-        raise ValueError("At least one of campaign_csv, funnel_csv, or cohort_csv is required.")
+        raise ValueError("En az bir veri dosyası gerekli: kampanya, satış hunisi ya da kohort CSV'si.")
 
     base: CMOState = {
         "job_id":       job_id,

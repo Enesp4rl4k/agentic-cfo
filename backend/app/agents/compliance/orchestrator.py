@@ -424,8 +424,7 @@ async def run_compliance_pipeline(
     """
     if not any([policy_csv, violations_csv, regulations_csv]):
         raise ValueError(
-            "At least one data source required: "
-            "policy_csv, violations_csv, or regulations_csv."
+            "En az bir veri kaynağı gerekli: politika, ihlal ya da mevzuat CSV dosyası."
         )
 
     base: ComplianceState = {

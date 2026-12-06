@@ -365,7 +365,8 @@ async def test_ceo_analysis_refuses_a_server_file_path(client) -> None:
     resp = await client.post("/api/v1/ceo/analyze", headers=owner,
                              json={"cfo_file_path": "/etc/passwd", "cfo_file_type": "csv"})
     assert resp.status_code == 422
-    assert "analyze-from-job" in resp.text
+    assert "Bu yolla analiz başlatılamıyor" in resp.text
+    assert "analyze-from-job" not in resp.text and "cfo_file_path" not in resp.text
 
 
 @pytest.mark.asyncio

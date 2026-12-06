@@ -152,7 +152,7 @@ async def advanced_anomaly_detection(
     if not transactions:
         raise HTTPException(
             status_code=404,
-            detail=f"job_id={body.job_id} için işlem verisi bulunamadı.",
+            detail="Bu analiz için işlem verisi bulunamadı.",
         )
 
     svc = AnomalyMLService()
@@ -220,7 +220,7 @@ async def forecast_v2(
     if not series:
         raise HTTPException(
             status_code=404,
-            detail=f"job_id={body.job_id} için nakit akış verisi bulunamadı.",
+            detail="Bu analiz için nakit akış verisi bulunamadı.",
         )
 
     svc    = ForecastingService()

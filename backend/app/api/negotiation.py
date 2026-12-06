@@ -76,14 +76,14 @@ async def run_consensus(
         raise HTTPException(status_code=404, detail="Kayıt bulunamadı.")
     org_id = str(user.org_id) if user.org_id else None
     if not org_id:
-        raise HTTPException(status_code=400, detail="Organizasyon bulunamadı.")
+        raise HTTPException(status_code=400, detail="Şirket bulunamadı.")
 
     # Validate topic
     valid_topics = list(TOPIC_WEIGHTS.keys())
     if body.topic not in valid_topics:
         raise HTTPException(
             status_code=400,
-            detail=f"Geçersiz konu: '{body.topic}'. Geçerli konular: {valid_topics}",
+            detail=f"Geçersiz konu: '{body.topic}'. Geçerli konular: {', '.join(sorted(valid_topics))}",
         )
 
     engine = ConsensusEngine()

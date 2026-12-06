@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 def _require_org(user: User) -> str:
     if not user.org_id:
-        raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
     return user.org_id
 
 
