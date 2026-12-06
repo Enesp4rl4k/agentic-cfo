@@ -75,6 +75,22 @@ for _name in _REAL_MODULE_NAMES:
         pass
 
 
+# ── 1a. Cheap password hashing in tests ───────────────────────────────────────────
+# app/services/auth.hash_password calls bcrypt.gensalt() with its default cost (12 rounds, ~0.2 s a hash, and the same
+# again on every login check): most of the ~770 sign-up/login call sites in the suite paid it. A test that hashes
+# asks for the library's minimum (4 rounds); the hash is still a real bcrypt hash that verify_password really checks
+# (a wrong password still fails). Production code and its default are untouched; a caller that passes `rounds` keeps it.
+import bcrypt as _bcrypt
+
+_real_gensalt = _bcrypt.gensalt
+
+
+def _cheap_gensalt(rounds: int = 4, prefix: bytes = b"2b") -> bytes:
+    return _real_gensalt(rounds, prefix)
+
+
+_bcrypt.gensalt = _cheap_gensalt
+
 # ── 1b. One clock, pinned (app/core/clock.py) ───────────────────────────────────
 # Every test starts at the same documented instant (`clock.TEST_INSTANT`, a Wednesday 10:00 UTC) and the clock
 # ticks from there, so "today minus 3 days" is the same date on every run. `TEST_CLOCK_INSTANT` moves the whole
