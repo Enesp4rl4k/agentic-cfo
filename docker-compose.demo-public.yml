@@ -54,7 +54,9 @@ x-backend-env: &backend-env
   # Cronlar (konuk temizligi, golden yenileme) yalnizca arq analiz worker'inda (backend/app/scheduler.py).
   SCHEDULER_PROCESS: worker
   # Onde tek vekil (Caddy): XFF'in en sagdaki girdisi gercek istemcidir. Aksi halde /demo/guest IP siniri
-  # herkesi tek IP sayar.
+  # herkesi tek IP sayar. Cloudflare onde olsa da ESAS DEGISMEZ: Caddy istemci IP'sini kendisi cozer
+  # (CF-Connecting-IP, yalniz Cloudflare araliklarindan; deploy/caddy/client-ip-on.caddy) ve backend'e tek girdi yollar.
+  # TRUSTED_PROXY_CIDRS BURAYA EKLENMEZ (Cloudflare araliklari backend'e tanitilmaz).
   TRUSTED_PROXY_COUNT: "1"
   ALLOW_INLINE_JOB_FALLBACK: "false"
   STORAGE_BACKEND: local
@@ -116,6 +118,14 @@ services:
       CADDY_EXTRA_GLOBAL: ${CADDY_EXTRA_GLOBAL:-}
     volumes:
       - ./deploy/Caddyfile.demo:/etc/caddy/Caddyfile:ro
+      # Istemci IP kaynagi (CLOUDFLARE_PROXY=off|on; varsayilan off = dogrudan mod). Gecersiz deger -> dosya yok -> baslamaz
+      # (long syntax, create_host_path: false; Docker sessizce dizin yaratmaz). Bkz. docs/ops/demo-modu.md "Cloudflare".
+      - type: bind
+        source: ./deploy/caddy/client-ip-${CLOUDFLARE_PROXY:-off}.caddy
+        target: /etc/caddy/client-ip.caddy
+        read_only: true
+        bind:
+          create_host_path: false
       - caddy_data:/data        # sertifikalar: kaybolursa yeniden alinir (Let's Encrypt limitlerine dikkat)
       - caddy_config:/config
     networks:

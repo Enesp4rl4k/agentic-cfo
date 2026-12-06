@@ -1,0 +1,4 @@
+# Dogrudan mod (CLOUDFLARE_PROXY=off, varsayilan): Caddy'nin onunde guvenilir vekil YOKTUR.
+# `trusted_proxies` tanimlanmaz: hicbir ustbilgi (CF-Connecting-IP, X-Forwarded-For) istemci IP'si icin dikkate alinmaz,
+# `{client_ip}` = Caddy'ye baglanan TCP adresidir. Bu, Cloudflare'siz kurulumun davranisidir.
+# (Bilerek bos: yalniz yorum satirlari. Dosya compose tarafindan /etc/caddy/client-ip.caddy olarak baglanir.)
