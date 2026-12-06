@@ -13,7 +13,8 @@
 # IP basina hiz siniri BURADA YOKTUR: `rate_limit` resmi caddy imajinda yoktur, eklenti (xcaddy ile ozel derleme)
 # gerektirir; ozel imaj eklenmedi. Konuk girisi icin uygulamanin kendi siniri gecerlidir: /demo/guest IP basina
 # dakikada 5 ve gunde 30 (backend/app/api/demo.py, KONUK_LIMITLERI; Redis'te ortak) ve konuk LLM token butceleri.
-# Bunun disinda genel istek seli korumasi yoktur (docs/ops/demo-modu.md: "Henuz kapsanmayanlar").
+# Bunun disinda genel istek seli korumasi yoktur (docs/ops/demo-modu.md 8.7). Cloudflare onde ise kenarda hiz sinirlama
+# kurali onerilir (8.10) ve istemci IP'si CLOUDFLARE_PROXY=on ile cozulur (deploy/caddy/client-ip-on.caddy).
 #
 # Bu dosya makinede dogrulanmadi (caddy ikilisi yok): ilk kurulumda
 #   docker compose -f docker-compose.demo-public.yml --env-file .env.demo-public run --rm --no-deps caddy \
@@ -24,6 +25,10 @@
 	# Bos birakin. Yerel deneme icin `local_certs` (Caddy'nin kendi CA'si) verilebilir.
 	{$CADDY_EXTRA_GLOBAL}
 	servers {
+		# Istemci IP'si kaynagi: CLOUDFLARE_PROXY=off|on ile compose, deploy/caddy/client-ip-<mod>.caddy dosyasini
+		# buraya /etc/caddy/client-ip.caddy olarak baglar. off: hicbir ustbilgiye guvenilmez; on: CF-Connecting-IP
+		# yalniz Cloudflare araliklarindan gelen baglantida okunur. Her iki modda `{client_ip}` guvenilir tek degerdir.
+		import /etc/caddy/client-ip.caddy
 		timeouts {
 			# Yavas istemci sinirlari. read_body tek yuklemeyi sinirlar; idle SSE akislarini acik tutar
 			# (uygulama ping atar) ama olu baglantilari birakir.
@@ -100,9 +105,11 @@
 	# SSE (/api/v1/.../stream) tamponlanmamali; WebSocket (/api/v1/ws/...) reverse_proxy'de kendiliginden gecer.
 	reverse_proxy backend:8000 {
 		flush_interval -1
-		# Uygulamaya bildirilen TEK vekil kademesi (TRUSTED_PROXY_COUNT=1): baslik Caddy'ye baglanan adresle
+		# Uygulamaya bildirilen TEK vekil kademesi (TRUSTED_PROXY_COUNT=1): baslik Caddy'nin hesapladigi istemci IP'siyle
 		# EZILIR; istemcinin gonderdigi X-Forwarded-For hic iletilmez, uygulamanin okudugu en sag girdi gercek istemcidir.
-		header_up X-Forwarded-For {remote_host}
+		# {client_ip}: dogrudan modda baglanan TCP adresi (eski {remote_host} ile ayni); Cloudflare modunda ve yalniz
+		# Cloudflare araligindan gelen baglantida CF-Connecting-IP (deploy/caddy/client-ip-on.caddy).
+		header_up X-Forwarded-For {client_ip}
 		transport http {
 			dial_timeout 5s
 			# Yavas analizler ve buyuk yuklemeler: basliklari 5 dakika icinde yanitla.

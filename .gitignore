@@ -4,6 +4,7 @@
 .env
 .env.demo
 .env.demo-public
+.env.demo-watch
 *.env.local
 
 # Python

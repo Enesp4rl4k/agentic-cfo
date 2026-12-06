@@ -7,6 +7,7 @@ and the localhost demo compose passes the same build args.
 """
 from __future__ import annotations
 
+import ipaddress
 import re
 from pathlib import Path
 from typing import Any
@@ -161,3 +162,68 @@ def test_caddyfile_demo_pins_noindex_redaction_and_api_docs() -> None:
         assert re.search(rf"replace {key} REDACTED", text), key
     assert "request>headers>Authorization delete" in text and "request>headers>Cookie delete" in text
     assert re.search(r"@apidocs path .*/docs.*/redoc.*/openapi\.json", text) and "respond @apidocs 404" in text
+
+
+# ── Cloudflare in front: one switch, one trustworthy client IP ────────────────
+
+CADDY_DIR = REPO_ROOT / "deploy" / "caddy"
+ENV_EXAMPLE = REPO_ROOT / ".env.demo-public.example"
+
+
+def _snippet(mode: str) -> str:
+    return (CADDY_DIR / f"client-ip-{mode}.caddy").read_text(encoding="utf-8")
+
+
+def _code_lines(text: str) -> list[str]:
+    return [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("#")]
+
+
+def test_cloudflare_switch_defaults_to_direct_and_selects_the_snippet_by_env() -> None:
+    mounts = [m for m in _doc()["services"]["caddy"]["volumes"] if isinstance(m, dict)]
+    (mount,) = [m for m in mounts if m["target"] == "/etc/caddy/client-ip.caddy"]
+    assert mount["source"] == "./deploy/caddy/client-ip-${CLOUDFLARE_PROXY:-off}.caddy"   # unset = direct mode
+    assert mount["read_only"] is True and mount["bind"]["create_host_path"] is False       # a typo fails, never a silent dir
+    assert re.search(r"^CLOUDFLARE_PROXY=off$", ENV_EXAMPLE.read_text(encoding="utf-8"), re.M)
+    for mode in ("off", "on"):
+        assert (CADDY_DIR / f"client-ip-{mode}.caddy").is_file(), mode
+
+
+def test_direct_mode_trusts_no_header() -> None:
+    assert _code_lines(_snippet("off")) == []   # no trusted_proxies, no client_ip_headers: peer address only
+
+
+def test_cloudflare_mode_trusts_only_published_cloudflare_ranges_and_cf_connecting_ip() -> None:
+    text = _snippet("on")
+    code = _code_lines(text)
+    assert "client_ip_headers CF-Connecting-IP" in code
+    (trusted,) = [line for line in code if line.startswith("trusted_proxies ")]
+    assert trusted.startswith("trusted_proxies static ")
+    ranges = trusted.split()[2:]
+    nets = [ipaddress.ip_network(r) for r in ranges]            # every entry is a valid CIDR
+    assert len(nets) >= 20 and {n.version for n in nets} == {4, 6}
+    for net in nets:
+        assert net.prefixlen >= (13 if net.version == 4 else 29), f"{net} is wider than anything Cloudflare publishes"
+        assert not (net.is_private or net.is_loopback or net.is_link_local), f"{net} is not a public Cloudflare range"
+    assert "private_ranges" not in text and "0.0.0.0/0" not in text and "::/0" not in text
+    # Provenance must stay in the file: source URLs and the date of the copy.
+    assert "https://www.cloudflare.com/ips-v4" in text and "https://www.cloudflare.com/ips-v6" in text
+    assert re.search(r"20\d\d-\d\d-\d\d", text)
+
+
+def test_caddyfile_passes_one_computed_client_ip_and_imports_the_snippet_in_the_servers_block() -> None:
+    text = CADDYFILE.read_text(encoding="utf-8")
+    assert "header_up X-Forwarded-For {client_ip}" in text
+    assert "{remote_host}" not in "\n".join(_code_lines(text))                  # the old direct-only value
+    servers = text[text.index("servers {"):text.index("(common)")]
+    assert "import /etc/caddy/client-ip.caddy" in servers
+    # Nothing in the Caddyfile itself trusts a client-supplied header.
+    code = "\n".join(_code_lines(text))
+    assert "CF-Connecting-IP" not in code and "trusted_proxies" not in code
+
+
+def test_backend_still_trusts_exactly_one_hop_in_both_modes() -> None:
+    env = _env(_doc()["services"]["backend"])
+    assert env["TRUSTED_PROXY_COUNT"] == "1"
+    for svc in _doc()["services"].values():
+        assert "TRUSTED_PROXY_CIDRS" not in _env(svc)                           # Cloudflare ranges never reach the app
+    assert "TRUSTED_PROXY_CIDRS" not in ENV_EXAMPLE.read_text(encoding="utf-8").replace("TRUSTED_PROXY_CIDRS'", "")

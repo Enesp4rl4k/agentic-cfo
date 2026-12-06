@@ -1,0 +1,16 @@
+# Cloudflare modu (CLOUDFLARE_PROXY=on): Caddy'nin onunde Cloudflare'in vekili vardir.
+#
+# Kural: `CF-Connecting-IP` basligina YALNIZCA baglanti asagidaki Cloudflare adres araliklarindan geliyorsa guvenilir.
+# Baska bir adresten gelen istek (orijin IP'ye dogrudan baglanan biri) bu basligi yazsa bile YOKSAYILIR ve
+# `{client_ip}` onun gercek TCP adresi olur. Caddy bu degeri deploy/Caddyfile.demo'da tek bir `X-Forwarded-For`
+# girdisi olarak backend'e iletir; backend `TRUSTED_PROXY_COUNT=1` ("yalniz Caddy") olarak kalir.
+#
+# ARALIK LISTESI: https://www.cloudflare.com/ips-v4 ve https://www.cloudflare.com/ips-v6 (Cloudflare'in yayimladigi liste).
+# Liste 2026-12-06 tarihinde yayimli kaynakla karsilastirildi: 22 aralik (15 IPv4 + 7 IPv6), fark yok.
+# Ilk kurulumda docs/ops/demo-modu.md "Cloudflare aralik listesini yenileme" adimini
+# calistirin ve fark varsa bu dosyayi guncelleyin. Eski liste = yeni bir Cloudflare araligindan gelenler "tek IP" sayilir
+# (hepsi ayni hiz siniri kovasina duser); scripts/demo-watch.sh `cf_ranges` kontrolu farki uyarir.
+#
+# Not: dosya tek `trusted_proxies static` satiridir (Caddyfile satir devamini garanti etmez).
+trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+client_ip_headers CF-Connecting-IP
