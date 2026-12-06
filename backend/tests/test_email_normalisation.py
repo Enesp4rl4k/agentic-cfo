@@ -267,20 +267,23 @@ def _is_normalised(node: ast.AST) -> bool:
     return isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "normalize_email"
 
 
+def _where(path, node: ast.AST) -> str:
+    return f"{path.relative_to(APP)}:{getattr(node, 'lineno', 0)}"
+
+
 def test_every_query_on_an_email_column_goes_through_the_normaliser():
     offenders: list[str] = []
     for path in sorted(APP.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            where = f"{path.relative_to(APP)}:{getattr(node, 'lineno', 0)}"
             if isinstance(node, ast.Compare) and any(_is_email_column(n) for n in [node.left, *node.comparators]):
                 others = [n for n in [node.left, *node.comparators] if not _is_email_column(n)]
                 if not all(_is_normalised(o) for o in others):
-                    offenders.append(where)
+                    offenders.append(_where(path, node))
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                 if node.func.attr in {"in_", "ilike", "like", "startswith"} and _is_email_column(node.func.value):
                     if not all(_is_normalised(a) for a in node.args):
-                        offenders.append(where)
+                        offenders.append(_where(path, node))
                 if node.func.attr == "filter_by" and any(k.arg == "email" and not _is_normalised(k.value) for k in node.keywords):
-                    offenders.append(where)
+                    offenders.append(_where(path, node))
     assert offenders == [], "compare e-mail columns only with normalize_email(...): " + ", ".join(offenders)
