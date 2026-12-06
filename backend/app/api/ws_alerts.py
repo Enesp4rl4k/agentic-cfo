@@ -282,11 +282,11 @@ async def test_alert_channel(
 
     org_id = str(user.org_id) if user.org_id else None
     if not org_id:
-        raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
+        raise HTTPException(status_code=400, detail="Bir şirkete bağlı değilsiniz.")
 
     test_alert = {
         "id":       "test-alert",
-        "message":  "✅ Test alert — kanal bağlantısı başarılı",
+        "message":  "✅ Deneme uyarısı: kanal bağlantısı başarılı",
         "severity": "info",
         "source":   "test",
         "ts":       datetime.now(UTC).isoformat(),
@@ -315,7 +315,7 @@ async def test_alert_channel(
             from app.services.notification_service import NotificationService
 
             alert = RawAlert(
-                level="info", message="Test alert — Slack kanal testi",
+                level="info", message="Deneme uyarısı: Slack kanalı denemesi",
                 domain="system", source="test", job_id="test",
             )
             router_svc = AlertRouter(escalate_threshold=0.9)
@@ -323,8 +323,12 @@ async def test_alert_channel(
             svc = NotificationService()
             result = await svc.deliver(decisions, org_id=org_id, org_name="Test")
             return {"data": {"channel": "slack", "result": result}, "error": None}
-        except Exception as exc:
-            return {"data": {"channel": "slack", "sent": False, "error": str(exc)}, "error": None}
+        except Exception:
+            logger.exception("Slack test alert failed for org=%s", org_id)
+            return {
+                "data": {"channel": "slack", "sent": False, "error": "Slack'e gönderilemedi; bağlantı ayarlarını kontrol edin."},
+                "error": None,
+            }
 
     return {
         "data": {"channel": channel, "sent": False, "message": "Kanal desteklenmiyor"},
@@ -342,7 +346,7 @@ async def list_alert_rules(
     """List custom alert rules for the org."""
     org_id = str(user.org_id) if user.org_id else None
     if not org_id:
-        raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
+        raise HTTPException(status_code=400, detail="Bir şirkete bağlı değilsiniz.")
 
     try:
         result = await db.execute(
@@ -367,7 +371,7 @@ async def create_alert_rule(
     """Create a custom alert rule."""
     org_id = str(user.org_id) if user.org_id else None
     if not org_id:
-        raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
+        raise HTTPException(status_code=400, detail="Bir şirkete bağlı değilsiniz.")
 
     import uuid as _uuid
     rule_id = _uuid.uuid4().hex
@@ -389,7 +393,7 @@ async def create_alert_rule(
     except Exception as exc:
         await db.rollback()
         logger.exception("Alert rule create failed for org=%s", org_id)
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="Uyarı kuralı kaydedilemedi; lütfen tekrar deneyin.") from exc
 
     return {
         "data": {"rule_id": rule_id, "name": body.name, "created": True},
@@ -409,7 +413,7 @@ async def delete_alert_rule(
     try:
         row = await db.get(AlertRule, rule_id)
         if row is None or not current_user_org_matches(user, row.org_id):
-            raise HTTPException(status_code=404, detail=f"Rule '{rule_id}' not found.")
+            raise HTTPException(status_code=404, detail="Uyarı kuralı bulunamadı.")
         await db.delete(row)
         await db.commit()
     except HTTPException:
@@ -417,5 +421,5 @@ async def delete_alert_rule(
     except Exception as exc:
         await db.rollback()
         logger.exception("Alert rule delete failed for id=%s", rule_id)
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="Uyarı kuralı silinemedi; lütfen tekrar deneyin.") from exc
     return {"data": {"rule_id": rule_id, "deleted": True}, "error": None}

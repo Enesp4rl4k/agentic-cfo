@@ -85,6 +85,33 @@ async def test_the_answer_is_identical_for_known_unknown_sso_only_and_deactivate
     assert [r.recipient for r in await outbox_rows(client)] == ["known@example.com"]
 
 
+async def test_a_demo_guest_address_is_a_silent_no_op_like_an_unknown_one(client):
+    """The HTTP model refuses a `.local` address today (a 422, as for any malformed one); the service is the
+    second line, so a relaxed validator could never mail a made-up guest address."""
+    from app.services.auth import hash_password
+    from app.services.password_reset import request_reset
+
+    async with client._maker() as db:
+        db.add(User(email="demo-abc123@demo.local", hashed_password=hash_password("x" * 20), full_name="Demo Misafir"))
+        await db.commit()
+    async with client._maker() as db:
+        guest = await request_reset(db, email=" Demo-ABC123@Demo.Local ", ip=None, user_agent=None, rate_limited=False)
+    async with client._maker() as db:
+        unknown = await request_reset(db, email="nobody@example.com", ip=None, user_agent=None, rate_limited=False)
+    assert guest == "guest" and unknown == "unknown_account"
+    assert await outbox_rows(client) == []
+    async with client._maker() as db:
+        assert (await db.execute(select(PasswordResetToken))).scalars().all() == []
+
+
+async def test_the_http_answer_for_a_guest_address_is_the_one_for_any_refused_address(client):
+    guest = await forgot(client, "demo-abc123@demo.local")
+    malformed = await forgot(client, "not-an-address@x.test")
+    assert guest.status_code == malformed.status_code
+    assert guest.json()["error"] == malformed.json()["error"]
+    assert await outbox_rows(client) == []
+
+
 async def test_the_address_is_normalised_like_everywhere_else(client):
     await register(client, "ada@example.com")
     await forgot(client, "  ADA@Example.COM ")

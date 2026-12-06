@@ -39,9 +39,14 @@ _DIR = tempfile.mkdtemp(prefix="aicfo_test_db_")
 atexit.register(shutil.rmtree, _DIR, ignore_errors=True)
 
 
-def gecici_motor(**kwargs: Any) -> AsyncEngine:
-    """An engine on a fresh SQLite file, deleted when the engine is disposed."""
+def gecici_motor(*, template: str | None = None, **kwargs: Any) -> AsyncEngine:
+    """An engine on a fresh SQLite file, deleted when the engine is disposed.
+
+    `template`: a finished database file to start from (a byte copy: the test still gets a file of its own).
+    """
     path = os.path.join(_DIR, f"{uuid.uuid4().hex}.db")
+    if template is not None:
+        shutil.copyfile(template, path)
     kwargs.setdefault("connect_args", {}).setdefault("timeout", 30)
     engine = create_async_engine(f"sqlite+aiosqlite:///{path}", **kwargs)
 
@@ -66,6 +71,34 @@ def gecici_motor(**kwargs: Any) -> AsyncEngine:
     return engine
 
 
+_SCHEMA_TEMPLATES: dict[tuple, str] = {}
+
+
+def _schema_template() -> str:
+    """A file holding the app's full schema, built once per process and copied for every test.
+
+    `create_all` over every table cost about as much as the rest of a small test; a copy of the finished file is the
+    same empty schema, and each test still opens its own copy (nothing is shared, and a test that writes never
+    touches the template). Keyed on the tables and their columns, so a model added or changed after the first call
+    (a test's own table on `Base`) gets a template of its own.
+    """
+    from sqlalchemy import create_engine
+
+    from app.database import Base
+
+    key = tuple((t.name, tuple(c.name for c in t.columns)) for t in Base.metadata.sorted_tables)
+    path = _SCHEMA_TEMPLATES.get(key)
+    if path is None:
+        path = os.path.join(_DIR, f"schema-template-{len(_SCHEMA_TEMPLATES)}.db")
+        engine = create_engine(f"sqlite:///{path}")
+        try:
+            Base.metadata.create_all(engine)
+        finally:
+            engine.dispose()
+        _SCHEMA_TEMPLATES[key] = path
+    return path
+
+
 @asynccontextmanager
 async def gecici_veritabani(tables: Sequence[Any] | None = None) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
     """The app's schema (or just `tables`) on a fresh file; yields its sessionmaker."""
@@ -75,10 +108,14 @@ async def gecici_veritabani(tables: Sequence[Any] | None = None) -> AsyncIterato
         from app.models.erasure_record import OrgErasureRecord, OrgErasureRequest
 
         tables = [*tables, *(t.__table__ for t in (OrgErasureRecord, OrgErasureRequest) if t.__table__ not in tables)]
-    engine = gecici_motor()
+    if tables is None:
+        engine = gecici_motor(template=_schema_template())
+    else:
+        engine = gecici_motor()
     try:
-        async with engine.begin() as conn:
-            await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=tables))
+        if tables is not None:
+            async with engine.begin() as conn:
+                await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=tables))
         yield async_sessionmaker(engine, expire_on_commit=False)
     finally:
         await engine.dispose()

@@ -238,9 +238,9 @@ _LATEST_AHEAD = timedelta(days=366)
 def _valid_date(value: Any) -> str:
     parsed, estimated = parse_transaction_date(str(value))
     if estimated:
-        raise CorrectionError("transaction_date must be a readable date (YYYY-MM-DD)")
+        raise CorrectionError("Tarih okunamadı. Tarihi gün-ay-yıl olarak yazın (örneğin 2026-03-15).")
     if not (_EARLIEST <= parsed.date() <= business_today() + _LATEST_AHEAD):
-        raise CorrectionError("transaction_date is outside the plausible range (2000 to a year ahead)")
+        raise CorrectionError("Tarih makul aralığın dışında. 2000 yılından en çok bir yıl sonrasına kadar bir tarih yazın.")
     return str(value)
 
 
@@ -252,17 +252,17 @@ def apply_corrections(payload: dict[str, Any], corrections: dict[str, Any] | Non
         if key not in _CORRECTABLE or value is None or value == "":
             continue
         if key == "type" and value not in ("income", "expense"):
-            raise CorrectionError("type must be income or expense")
+            raise CorrectionError("İşlem türü gelir ya da gider olmalı. Birini seçin.")
         if key == "currency":
             value = str(value).strip().upper()
             if not is_currency_code(value):
-                raise CorrectionError("currency must be a known ISO-4217 code")
+                raise CorrectionError("Para birimi tanınmadı. Üç harfli geçerli bir para birimi kodu yazın.")
             out.pop("currency_assumed", None)   # a person said it: it is no longer assumed
             out.pop("currency_unreadable", None)
         if key == "amount_cents":
             # The direction is its own field: an amount is a magnitude.
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-                raise CorrectionError("amount_cents must be a positive integer (the direction is the type)")
+                raise CorrectionError("Tutar sıfırdan büyük bir sayı olmalı. Gelir ya da gider olduğunu tutara değil, işlem türüne yazın.")
         if key == "transaction_date":
             value = _valid_date(value)
             out.pop("date_ambiguous", None)    # a person gave the date: the day/month question is answered

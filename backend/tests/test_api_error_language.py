@@ -134,26 +134,18 @@ _TECHNICAL: dict[tuple[str, str], str] = {
 }
 
 # English strings in files that another open change owns. Delete a line when its file is translated.
-_PENDING_OTHER_PRS: frozenset[tuple[str, str]] = frozenset(
-    {
-        ("ws_alerts.py", "Rule '{}' not found."),
-    }
-)
+_PENDING_OTHER_PRS: frozenset[tuple[str, str]] = frozenset()
 
 
 # Words a user-facing detail never uses (see the module docstring). Matched at a word start, case-insensitively.
 _FORBIDDEN_WORDS = re.compile(r"\b(job|organizasyon)", re.IGNORECASE)
 
 # (file, normalized text) -> why the wording stays. Files another open change owns; delete the line when fixed.
-_PENDING_WORDING: frozenset[tuple[str, str]] = frozenset(
-    {("ws_alerts.py", "Organizasyona üye değilsiniz.")}
-)
+_PENDING_WORDING: frozenset[tuple[str, str]] = frozenset()
 
 # (file, `detail` source) of an `except Exception` block that still passes the exception on, with the reason.
 # Stale entries fail the test, so the change that fixes the site must delete its line.
-_PENDING_PASSTHROUGH: dict[tuple[str, str], str] = {
-    ("ws_alerts.py", "str(exc)"): "ws_alerts.py belongs to another open change",
-}
+_PENDING_PASSTHROUGH: dict[tuple[str, str], str] = {}
 
 
 def looks_english(text: str) -> bool:

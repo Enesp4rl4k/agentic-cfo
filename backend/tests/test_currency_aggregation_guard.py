@@ -12,6 +12,7 @@ checked mechanically (a statutory document, a record with no currency field); ea
 from __future__ import annotations
 
 import ast
+import functools
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -189,6 +190,7 @@ def _is_count(call: ast.Call) -> bool:
         call.args[0].elt, ast.Constant)
 
 
+@functools.cache  # app/ does not change during a run; two tests read the same, never-mutated result
 def _aggregations() -> dict[str, bool]:
     """'file::function' -> whether it handles currency, for every function that adds up money."""
     found: dict[str, bool] = {}
@@ -201,14 +203,18 @@ def _aggregations() -> dict[str, bool]:
                 continue
             adds = False
             for inner in ast.walk(node):
-                segment = ast.get_source_segment(source, inner) or ""
+                if adds:
+                    break  # `adds` only ever turns True: the rest of this function cannot change the answer
+                # The source segment is cut out only for a node that can count (get_source_segment re-splits the
+                # whole file on every call, which made this scan minutes long when it ran for every node).
                 if isinstance(inner, ast.Call):
                     name = inner.func.id if isinstance(inner.func, ast.Name) else (
                         inner.func.attr if isinstance(inner.func, ast.Attribute) else "")
-                    adds = adds or (name == "sum" and not _is_count(inner) and bool(MONEY.search(segment)))
+                    adds = name == "sum" and not _is_count(inner) and bool(
+                        MONEY.search(ast.get_source_segment(source, inner) or ""))
                 elif isinstance(inner, ast.AugAssign) and isinstance(inner.op, ast.Add):
-                    adds = adds or (not isinstance(inner.value, ast.JoinedStr | ast.Constant | ast.List)
-                                    and bool(MONEY.search(segment)))
+                    adds = not isinstance(inner.value, ast.JoinedStr | ast.Constant | ast.List) and bool(
+                        MONEY.search(ast.get_source_segment(source, inner) or ""))
             if adds:
                 found[f"{rel}::{node.name}"] = bool(HANDLES.search(ast.get_source_segment(source, node) or ""))
     return found
