@@ -701,7 +701,6 @@ async def _radar_konuk(c, g: dict) -> dict:
 async def test_one_failing_guest_purge_does_not_stop_the_others(ortam, monkeypatch):
     from datetime import timedelta
 
-    import app.services.demo_template as tpl
     from app.models.organization import Organization
     from app.scheduler import _purge_expired_guests
 
@@ -712,14 +711,16 @@ async def test_one_failing_guest_purge_does_not_stop_the_others(ortam, monkeypat
         for o in orgs:
             (await db.get(Organization, o)).created_at = datetime.now(UTC) - timedelta(hours=25)
         await db.commit()
-    gercek = tpl.purge_demo_workspace
+    import app.services.org_erasure as erasure
 
-    async def bozuk(db, org_id):
+    gercek = erasure.erase_org
+
+    async def bozuk(db, org_id, **kw):
         if org_id == orgs[1]:
             raise RuntimeError("deneme hatası")
-        return await gercek(db, org_id)
+        return await gercek(db, org_id, **kw)
 
-    monkeypatch.setattr(tpl, "purge_demo_workspace", bozuk)
+    monkeypatch.setattr(erasure, "erase_org", bozuk)
     async with ortam._maker() as db:
         assert await _purge_expired_guests(db, ttl_hours=24) == 2
     async with ortam._maker() as db:

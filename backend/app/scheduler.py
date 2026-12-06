@@ -785,28 +785,25 @@ async def _daily_active_org_analysis() -> None:
         )
 
 
-async def _purge_expired_guests(db: Any, *, ttl_hours: int) -> int:
+async def _purge_expired_guests(db: Any, *, ttl_hours: int, now: Any = None) -> int:
     """
-    D4 çekirdeği: TTL'ı dolmuş konuk org'larının workspace'ini purge eder.
+    D4 çekirdeği: TTL'ı dolmuş konuk org'larını siler. `now` dışarıdan verilir (testler saati sabitler).
 
-    Konuklar /demo/guest parmak iziyle tanınır (slug `demo-<12hex>` + misafir
-    description) — golden ve kullanıcı org'ları regex/description'a takılmaz,
-    yine de son savunma olarak `is_guest_org` uygulanır. Dönüş: purge edilen
-    konuk sayısı.
+    Silme yolu ikinci bir yol DEĞİL: şirket silmenin kendisidir (`org_erasure.erase_org`, HARD_DELETE): tüm org
+    satırları, yüklenen dosyalar, önbellekler, Redis ve mezar taşı (geç gelen yazılar reddedilir). İdempotent:
+    ikinci çalıştırmada konuk zaten yoktur ya da kanıt kaydı vardır. Konuklar /demo/guest parmak iziyle tanınır
+    (bayrak + slug `demo-<12hex>` + açıklama); golden ve gerçek şirketler buna takılmaz. Dönüş: temizlenen konuk sayısı.
     """
-    from datetime import UTC, datetime, timedelta
+    from datetime import timedelta
 
     from sqlalchemy import select
 
+    from app.core import clock
     from app.models.organization import Organization
-    from app.services.demo_template import (
-        GUEST_SLUG_RE,
-        is_guest_org,
-        purge_demo_workspace,
-        purge_konuk_kimligi,
-    )
+    from app.services.demo_template import GUEST_SLUG_RE, is_guest_org
+    from app.services.org_erasure import HARD_DELETE, erase_org
 
-    cutoff = datetime.now(UTC) - timedelta(hours=ttl_hours)
+    cutoff = (now or clock.now()) - timedelta(hours=ttl_hours)
     orgs = (
         await db.execute(
             select(Organization).where(
@@ -816,20 +813,18 @@ async def _purge_expired_guests(db: Any, *, ttl_hours: int) -> int:
         )
     ).scalars().all()
 
+    # Kimlikler önceden alınır: bir hata `rollback` ile nesneleri süresi dolmuş yapar, sonraki konuk bundan etkilenmesin.
+    guest_ids = [str(o.id) for o in orgs if is_guest_org(o) and GUEST_SLUG_RE.match(o.slug or "")]  # yalnızca kesin konuklar
     purged = 0
-    for org in orgs:
-        if not is_guest_org(org) or not GUEST_SLUG_RE.match(org.slug or ""):
-            continue  # belt & braces: yalnızca kesin konuklar
-        org_id = str(org.id)
+    for org_id in guest_ids:
         try:
-            counts = await purge_demo_workspace(db, org_id)
-            counts.update(await purge_konuk_kimligi(db, org_id))  # kimlik satırları yalnızca demo'ya ait: onlar da gider
+            result = await erase_org(db, org_id, mode=HARD_DELETE)
         except Exception as exc:  # bir konuğun hatası diğerlerinin temizliğini durdurmaz
             await db.rollback()
             logger.error("Demo TTL purge hatasi: org=%s: %s", org_id, exc)
             continue
         purged += 1
-        logger.info("Demo TTL purge: org=%s counts=%s", org_id, counts)
+        logger.info("Demo TTL purge: org=%s already_erased=%s", org_id, result.already_erased)
     if purged:
         logger.info("Demo TTL purge: %d konuk workspace temizlendi", purged)
     return purged
