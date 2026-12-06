@@ -39,6 +39,7 @@ from app.services.ingest.cells import _detect_currency, _parse_amount, _parse_da
 from app.services.ingest.door import read_document, read_text_statement
 from app.services.ingest.ebelge import _try_parse_ubl_xml
 from app.services.ingest.hold import resolve_currency, split_uncertain
+from app.services.ingest.llm_parca import kismi_okumayi_belirt, parca_parca_oku
 from app.services.ingest.okuma import ReadLedger, merge_counts, reconcile
 from app.services.ingest.readers import (
     _pdf_embedded_xml,
@@ -112,7 +113,7 @@ async def _extract_transactions_with_llm(
         rows = await complete_json(
             task="simple_extraction",
             system_prompt=system,
-            prompt=f"Document text:\n\n{raw_text[:8000]}",
+            prompt=f"Document text:\n\n{raw_text}",
             temperature=0.0,
             max_tokens=4096,
             strict=True,
@@ -523,7 +524,7 @@ async def _belgeyi_oku(
         logger.info("job=%s — no bank or CSV parser matched, using LLM extraction", state.get("job_id"))
         if skipped := await begin_document_extraction(state.get("org_id")):  # `off` / strict mode: nothing leaves
             return SkillResult(ok=False, detail=skipped, needs_review=True, confidence=0.4)
-        raw_transactions = await _extract_transactions_with_llm(raw_text, settings)
+        raw_transactions, kismi = await parca_parca_oku(raw_text, _extract_transactions_with_llm, settings)
 
         if not raw_transactions:
             return SkillResult(
@@ -582,7 +583,7 @@ async def _belgeyi_oku(
         # rows are mostly unreadable is held as a whole.
         overall_confidence = 0.55 if parse_ratio < 0.5 else 0.95
 
-        return SkillResult(
+        return kismi_okumayi_belirt(SkillResult(
             ok=True,
             patch={"raw_text": raw_text, "transactions": transactions},
             confidence=overall_confidence,
@@ -591,7 +592,7 @@ async def _belgeyi_oku(
                 f"[LLM] Extracted {len(transactions)} transactions "
                 f"({parseable} fully parsed, confidence={overall_confidence:.2f})"
             ),
-        )
+        ), kismi, file_path)
 
     except Exception as exc:
         logger.exception("Data ingestion failed for job=%s", state.get("job_id"))
