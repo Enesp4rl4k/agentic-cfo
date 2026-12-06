@@ -92,7 +92,7 @@ async def start_analysis(
     "/analysis/{job_id}/rerun",
     dependencies=[Depends(require_contributor)],
     responses={
-        404: {"description": "Job not found."},
+        404: {"description": "Analiz bulunamadı."},
         409: {"description": "Job is under review, still running, or its SMMM packet is finalized."},
     },
 )
@@ -147,7 +147,7 @@ async def rerun_analysis(
     "/analysis/{job_id}/company-view",
     dependencies=[Depends(require_writer)],
     responses={
-        404: {"description": "Job not found."},
+        404: {"description": "Analiz bulunamadı."},
         409: {"description": "Job is not completed or has no dashboard."},
     },
 )

@@ -100,6 +100,9 @@ async def _refuse_while_subscribed(db: AsyncSession, org_id: str, *, operator: b
     )
 
 
+_ROLE_NAMES = {"owner": "şirket sahibi", "admin": "yönetici", "platform_operator": "platform operatörü"}
+
+
 async def _require(db: AsyncSession, user: User, allowed: frozenset[str]) -> str:
     role = None
     if user.org_id:
@@ -111,7 +114,9 @@ async def _require(db: AsyncSession, user: User, allowed: frozenset[str]) -> str
     if role not in allowed:
         raise HTTPException(
             status_code=403,
-            detail=f"Organizasyon verisini silmek için '{'/'.join(sorted(allowed))}' rolü gerekli.",
+            detail="Şirket verisini silmek için "
+            + " ya da ".join(sorted(_ROLE_NAMES.get(r, r) for r in allowed))
+            + " yetkisi gerekli.",
         )
     return str(user.org_id)
 

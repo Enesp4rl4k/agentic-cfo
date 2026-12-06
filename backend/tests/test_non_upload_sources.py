@@ -641,7 +641,8 @@ async def test_an_open_banking_outage_is_a_502_with_the_reason_and_no_analysis(c
     h = await _login(client, "obf@example.com")
     r = await client.post("/api/v1/open-banking/connections/c1/sync", headers=h,
                           json={"bank_id": "akbank", "account_id": "A", "access_token": SECRET})
-    assert r.status_code == 502 and "503" in r.json()["error"] and SECRET not in r.text
+    assert r.status_code == 502 and "İşlem senkronizasyonu tamamlanamadı" in r.json()["error"]
+    assert "503" not in r.json()["error"] and SECRET not in r.text
     async with client._maker() as db:
         assert (await db.execute(select(func.count()).select_from(AnalysisJob))).scalar() == 0
 

@@ -172,7 +172,7 @@ async def donem_kapat(
     if not karar_verebilir_rol(await acting_role(db, current_user)):
         raise HTTPException(status_code=403, detail="Bu rol dönem kapatamaz.")
     if not current_user.org_id:
-        raise HTTPException(status_code=400, detail="Organizasyona üye değilsiniz.")
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
     try:
         kilit = await kilitle(db, str(current_user.org_id), req.donem, _user_id(current_user))
     except DonemHatasi as exc:

@@ -424,8 +424,12 @@ async def benchmark_compare(
             company_name = req.company_name,
         )
         return {"data": {"report": report.to_dict()}, "error": None}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except Exception:
+        logger.exception("Sektör karşılaştırması başarısız org=%s", current_user.org_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Sektör karşılaştırması hazırlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 @router.post("/benchmark/from-org")
@@ -457,8 +461,14 @@ async def benchmark_from_org(
             company_name = req.company_name or ctx.get("company_name", "Şirket"),
         )
         return {"data": {"report": report.to_dict()}, "error": None}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Şirket verisiyle sektör karşılaştırması başarısız org=%s", current_user.org_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Sektör karşılaştırması hazırlanamadı. Lütfen biraz sonra yeniden deneyin.",
+        )
 
 
 @router.get("/benchmark/sectors")

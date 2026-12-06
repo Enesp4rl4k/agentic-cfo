@@ -339,7 +339,7 @@ async def update_ip_whitelist(
     result = await db.execute(select(Organization).where(Organization.id == str(org_id)))
     org    = result.scalar_one_or_none()
     if not org:
-        raise HTTPException(status_code=404, detail="Organizasyon bulunamadı")
+        raise HTTPException(status_code=404, detail="Şirket bulunamadı.")
 
     before = {
         "enabled": bool(org.ip_whitelist_enabled),
@@ -386,7 +386,7 @@ async def clear_ip_whitelist_break_glass(
 
     org = (await db.execute(select(Organization).where(Organization.id == org_id))).scalar_one_or_none()
     if org is None:
-        raise HTTPException(status_code=404, detail="Organizasyon bulunamadı")
+        raise HTTPException(status_code=404, detail="Şirket bulunamadı.")
     before = {
         "enabled": bool(org.ip_whitelist_enabled),
         "cidrs": [c.strip() for c in (org.ip_whitelist or "").split(",") if c.strip()],

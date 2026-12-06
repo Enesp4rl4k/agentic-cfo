@@ -147,7 +147,11 @@ def _validated(payload: dict[str, Any]) -> TriggerDefinition:
     try:
         parse_condition(payload.get("condition"))
     except (TypeError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=f"Geçersiz koşul: {exc}") from exc
+        # The parser's own text is a validation library's English; the caller is told what to fix.
+        raise HTTPException(
+            status_code=400,
+            detail="Geçersiz koşul: ölçü, işleç ve değer alanlarını kontrol edin.",
+        ) from exc
     try:
         return TriggerDefinition(**payload)
     except ValidationError as exc:
@@ -284,7 +288,11 @@ async def dry_run_condition(
     try:
         condition = parse_condition(body.condition)
     except (TypeError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=f"Geçersiz koşul: {exc}") from exc
+        # The parser's own text is a validation library's English; the caller is told what to fix.
+        raise HTTPException(
+            status_code=400,
+            detail="Geçersiz koşul: ölçü, işleç ve değer alanlarını kontrol edin.",
+        ) from exc
     return {
         "data": {
             "would_fire": evaluate(condition, body.values),

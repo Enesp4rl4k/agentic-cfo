@@ -72,6 +72,14 @@ ERASURE_SWEEP_DAYS = 30
 
 FLOOR_DAYS = 30
 ORG_KEYS = ("upload_days", "outbox_body_days", "notification_days", "alert_history_days")
+
+# What each setting is called to the person who reads a refusal (the settings page uses the same words).
+_LABELS = {
+    "upload_days": "Yüklenen dosyaların saklama süresi",
+    "outbox_body_days": "E-posta gövdelerinin saklama süresi",
+    "notification_days": "Bildirimlerin saklama süresi",
+    "alert_history_days": "Uyarı geçmişinin saklama süresi",
+}
 PLATFORM_KEYS = ("token_days", "audit_ip_days", "checkpoint_days", "temporal_days")
 AUDIT_PAGE = 1000
 
@@ -111,18 +119,18 @@ def validate_choice(choice: dict[str, Any]) -> dict[str, int]:
     clean: dict[str, int] = {}
     for key, value in choice.items():
         if key not in ORG_KEYS:
-            raise ValueError(f"not a company setting: {key}")
+            raise ValueError("Bu ayar şirket tarafından değiştirilemez.")
         if isinstance(value, bool) or not isinstance(value, int):
-            raise ValueError(f"{key} must be a whole number of days")
+            raise ValueError(f"{_LABELS[key]} tam gün sayısı olmalıdır.")
         platform = platform_policy()[key]
         if value == 0 and key == "upload_days":
             if platform > 0:
-                raise ValueError(f"{key} cannot be switched off: the platform default is {platform} days")
+                raise ValueError(f"{_LABELS[key]} kapatılamaz: platform varsayılanı {platform} gündür.")
             clean[key] = 0
         elif value < FLOOR_DAYS:
-            raise ValueError(f"{key} must be at least {FLOOR_DAYS} days" + (" (or 0 to keep)" if key == "upload_days" else ""))
+            raise ValueError(f"{_LABELS[key]} en az {FLOOR_DAYS} gün olmalıdır" + (" (ya da 0: saklamaya devam)." if key == "upload_days" else "."))
         elif platform > 0 and value > platform:
-            raise ValueError(f"{key} cannot be longer than the platform default of {platform} days")
+            raise ValueError(f"{_LABELS[key]} platform varsayılanından ({platform} gün) uzun olamaz.")
         else:
             clean[key] = value
     return clean

@@ -79,7 +79,7 @@ class FileDirectionAnswer(BaseModel):
 
 def _org(user: User) -> str:
     if not user.org_id:
-        raise HTTPException(status_code=400, detail="Bu işlem için bir organizasyon gerekli.")
+        raise HTTPException(status_code=400, detail="Bu işlem için bir şirket gerekli.")
     return str(user.org_id)
 
 

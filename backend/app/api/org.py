@@ -64,7 +64,7 @@ async def _load_org(user: User, db: AsyncSession) -> Organization:
     if org is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Henüz bir organizasyona üye değilsiniz. Önce bir workspace oluşturun.",
+            detail="Henüz bir şirkete bağlı değilsiniz. Önce bir şirket oluşturun.",
         )
     return org
 
@@ -241,7 +241,7 @@ async def create_org(
     if current_user.org_id:
         raise HTTPException(
             status_code=400,
-            detail="Zaten bir organizasyona üyesiniz. Yeni bir org oluşturmak için önce ayrılın.",
+            detail="Zaten bir şirkete bağlısınız. Yeni bir şirket oluşturmak için önce mevcut şirketten ayrılın.",
         )
 
     if body.slug and body.slug.lower().startswith("demo-"):
@@ -809,7 +809,7 @@ async def switch_org(
         )
     ).first()
     if target is None:
-        raise HTTPException(status_code=404, detail="Organizasyon bulunamadı.")
+        raise HTTPException(status_code=404, detail="Şirket bulunamadı.")
     membership, org = target
 
     # Moving INTO an organisation that limits its addresses: refused from outside them (moving out is not).

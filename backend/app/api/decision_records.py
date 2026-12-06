@@ -98,7 +98,7 @@ async def list_decision_records(
     db: AsyncSession = Depends(get_db),
 ) -> DecisionList:
     if not user.org_id:
-        raise HTTPException(400, "Bu işlem için bir organizasyon gerekli.")
+        raise HTTPException(400, "Bu işlem için bir şirket gerekli.")
     org_id = str(user.org_id)
     since, until = (d if d is None or d.tzinfo else d.replace(tzinfo=UTC) for d in (since, until))
     role = await acting_role(db, user)
