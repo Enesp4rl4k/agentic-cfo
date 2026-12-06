@@ -135,12 +135,20 @@ def _refuse_outside_allow_list(request: Request, user: User, enabled: bool | Non
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=refusal)
 
 
+async def _refuse_guest(request: Request, db: AsyncSession, user: User, is_guest: bool | None) -> None:
+    """A demo guest reaches only what `services.demo_guest.GUEST_ALLOWED` lists, and nothing outside its own workspace."""
+    if is_guest:
+        from app.services import demo_guest
+
+        await demo_guest.enforce(request, db, user.org_id)
+
+
 def _user_with_allow_list(*where: Any):
     """User columns plus the acting organisation's allow-list fields, in one statement."""
     from app.models.organization import Organization
 
     return (
-        select(User, Organization.ip_whitelist_enabled, Organization.ip_whitelist)
+        select(User, Organization.ip_whitelist_enabled, Organization.ip_whitelist, Organization.is_demo_guest)
         .outerjoin(Organization, Organization.id == User.org_id)
         .where(*where)
     )
@@ -190,6 +198,7 @@ async def get_current_user(
         if not email_verification.is_verified(user):
             raise unverified_exception
         _refuse_outside_allow_list(request, user, found[1], found[2])
+        await _refuse_guest(request, db, user, found[3])
 
         # Detached, so every caller gets the same kind of object (reads work; endpoints
         # that change the user re-load it through their own session, see `create_org`).
@@ -210,6 +219,7 @@ async def get_current_user(
         if not email_verification.is_verified(user):
             raise unverified_exception
         _refuse_outside_allow_list(request, user, found[1], found[2])
+        await _refuse_guest(request, db, user, found[3])
         set_current_tenant(str(user.org_id) if user.org_id else None)
         return user
 

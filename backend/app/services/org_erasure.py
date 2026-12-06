@@ -451,6 +451,11 @@ async def _erase(
             select(t.c.file_path).where(_clause(t, org_id, scope, tables))
         )).scalars().all()
     job_ids = [r.id for r in job_rows]
+    # A file another organisation's job still names is not this company's to unlink (a demo guest's job shares the
+    # golden workspace's file): it stays, the rows that name it go.
+    shared = set((await db.execute(select(jobs.c.file_path).where(jobs.c.file_path.in_([p for p in paths if p]),
+                                                                   jobs.c.org_id != org_id))).scalars().all()) if any(paths) else set()
+    paths = [p for p in paths if p not in shared]
     plan = build_plan(root, org_id, erase_users, job_ids, export_ids, paths)
 
     # Members who also belong to another organisation keep their account; they

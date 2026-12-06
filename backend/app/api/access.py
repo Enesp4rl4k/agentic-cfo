@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -448,6 +448,7 @@ def issue_stream_ticket(job_id: str, user_id: str) -> tuple[str, int]:
 
 
 async def stream_ticket_user(
+    request: Request,
     job_id: str,
     ticket: str = "",
     db: AsyncSession = Depends(get_db),
@@ -473,6 +474,13 @@ async def stream_ticket_user(
     if user is None or not user.is_active:
         raise HTTPException(status_code=401, detail="Geçersiz akış bileti.")
     await load_owned_job(db, job_id, user)
+    from app.models.organization import Organization
+
+    org = await db.get(Organization, user.org_id) if user.org_id else None
+    if org is not None and org.is_demo_guest:
+        from app.services import demo_guest
+
+        await demo_guest.enforce(request, db, user.org_id)  # a guest's stream ticket opens the same doors as its token
     return user
 
 

@@ -169,6 +169,10 @@ async def create_demo_guest(request: Request, db: AsyncSession = Depends(get_db)
     if not settings.demo_mode:
         raise HTTPException(status_code=403, detail="Demo modu kapalı.")
     await _konuk_hiz_siniri(request)
+    from app.core import clock
+    from app.services.demo_guest import refuse_if_full
+
+    await refuse_if_full(db, clock.now(), settings.demo_guest_ttl_hours)  # eşzamanlı konuk tavanı (sahip kararı bekliyor)
 
     # Boş golden = boş konuk. Konuğa boş bir çalışma alanı vermektense, hiçbir şey oluşturmadan açık hata döneriz
     # (operatöre log: python scripts/demo_prefill.py, docs/ops/demo-modu.md).
