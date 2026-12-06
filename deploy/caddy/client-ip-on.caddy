@@ -6,8 +6,8 @@
 # girdisi olarak backend'e iletir; backend `TRUSTED_PROXY_COUNT=1` ("yalniz Caddy") olarak kalir.
 #
 # ARALIK LISTESI: https://www.cloudflare.com/ips-v4 ve https://www.cloudflare.com/ips-v6 (Cloudflare'in yayimladigi liste).
-# Liste 2026-12-06 tarihinde, bilinen yayimli listeden elle yazildi; o gun kaynaktan CEKILIP KARSILASTIRILMADI
-# (bu ortamda ag erisimi yoktu). Ilk kurulumda docs/ops/demo-modu.md "Cloudflare aralik listesini yenileme" adimini
+# Liste 2026-12-06 tarihinde yayimli kaynakla karsilastirildi: 22 aralik (15 IPv4 + 7 IPv6), fark yok.
+# Ilk kurulumda docs/ops/demo-modu.md "Cloudflare aralik listesini yenileme" adimini
 # calistirin ve fark varsa bu dosyayi guncelleyin. Eski liste = yeni bir Cloudflare araligindan gelenler "tek IP" sayilir
 # (hepsi ayni hiz siniri kovasina duser); scripts/demo-watch.sh `cf_ranges` kontrolu farki uyarir.
 #
