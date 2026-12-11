@@ -68,7 +68,7 @@ section's own moment.
 
 ### Copy
 - The first screen names **what is sold** and where the figures come from ("Şirketlerin nakit rotası,
-  kendi belgelerinden çizilir · her pazartesi 08.00"); the storm line is the second line, not the h1.
+  kendi belgelerinden çizilir · her pazartesi 10.00"); the storm line is the second line, not the h1.
   Never name the doubt in a headline ("uydurulmuş rakam", a Trojan horse) and never promise a fixed
   horizon in the h1: "13 haftalık" is a product fact for the app's route screen, not a limit of the
   promise.

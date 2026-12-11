@@ -882,11 +882,13 @@ GRACE_DAILY = 3600     # daily/weekly: an hour of stall still runs it; beyond th
 
 def _add(
     scheduler: AsyncIOScheduler, fn: Callable[..., Awaitable[object]], job_id: str, trigger: Any, *,
-    grace: int, ttl: int = 1800,
+    grace: int, ttl: int = 1800, first_run: datetime | None = None,
 ) -> None:
+    # `first_run`: also run once at that moment (a cron alone waits for its next boundary).
+    extra = {} if first_run is None else {"next_run_time": first_run}
     scheduler.add_job(
         _exclusive(fn, job_id, ttl=ttl), trigger, id=job_id, replace_existing=True,
-        max_instances=1, coalesce=True, misfire_grace_time=grace,
+        max_instances=1, coalesce=True, misfire_grace_time=grace, **extra,
     )
 
 
@@ -931,7 +933,10 @@ def get_scheduler() -> AsyncIOScheduler:
         _add(sched, _trigger_schedule_tick, "trigger_schedule_tick", CronTrigger(minute=10), grace=GRACE_HOURLY,
              ttl=3000)
         # C9: every 5 minutes - the outbox sends pending messages and records each outcome.
-        _add(sched, _deliver_outbox, "outbox_delivery", CronTrigger(minute="*/5"), grace=GRACE_TICK, ttl=240)
+        # It also runs 30 s after start: its pass writes the heartbeat `/ready` reads as "scheduler", and a cron
+        # alone leaves that missing (degraded) for up to five minutes after every start.
+        _add(sched, _deliver_outbox, "outbox_delivery", CronTrigger(minute="*/5"), grace=GRACE_TICK, ttl=240,
+             first_run=datetime.now(UTC) + timedelta(seconds=30))
         # O5: daily, before the Monday briefing (07:00) - the forecast log.
         _add(sched, _record_radar_forecasts, "radar_forecast_log", CronTrigger(hour=5, minute=30), grace=GRACE_DAILY)
         # USAGE: Nightly at 03:00 UTC — prune old usage_events (>90 days)
