@@ -50,6 +50,7 @@ SCOPED_IN_HANDLER: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/privacy/member-erasure/{request_id}/cancel"): "only the person the request is about, the person who made it, or a platform operator; anyone else gets 404 (checked in the handler)",
     ("GET", "/api/v1/privacy/exports/{export_id}"): "`_own_export`: the caller must be an owner, then ensure_tenant on the export's own company and the ids compared; another company's export is a 404",
     ("GET", "/api/v1/privacy/exports/{export_id}/download"): "`_own_export`: the caller must be an owner, then ensure_tenant on the export's own company and the ids compared; another company's export is a 404",
+    ("POST", "/api/v1/notifications/failed-emails/{message_id}/retry"): "owner/admin only; `failed_email.retry` selects and updates only a row of the caller's own org (WHERE org_id), another company's id is a 404 (tests/test_failed_email_api.py)",
     ("GET", "/api/v1/efatura/invoices/{direction}"): "inbound|outbound, not an object",
     ("GET", "/api/v1/efatura/tax-calendar/{period}"): "a YYYY-MM period, not an object",
     ("GET", "/api/v1/billing/check-limit/{resource}"): "resource name; usage read for the caller's org",

@@ -8,6 +8,7 @@ import { useSession } from "next-auth/react";
 
 const { api } = vi.hoisted(() => ({ api: { getDeliveryStatus: vi.fn() } }));
 vi.mock("@/lib/api/deliveryStatus", () => api);
+vi.mock("@/components/org/FailedEmailsCard", () => ({ FailedEmailsCard: () => null }));
 vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
 
 import { DeliveryStatusCard } from "@/components/org/DeliveryStatusCard";

@@ -64,6 +64,7 @@ _NOTICES = [
     ("PATCH", "/api/v1/notifications/read-all"),
     ("DELETE", "/api/v1/notifications/{notification_id}"),
     ("PATCH", "/api/v1/notifications/{notification_id}/read"),
+    ("POST", "/api/v1/notifications/failed-emails/{message_id}/retry"),  # queues one undelivered e-mail again; audit-logged
 ]
 
 _INTEGRATION_CONFIG = [

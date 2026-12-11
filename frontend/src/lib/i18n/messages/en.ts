@@ -3451,6 +3451,11 @@ export type MessageTree = {
     failing: string; working: string; lastSuccess: string; noSuccess: string; lastFailure: string; noFailure: string;
     reason: string; reasonFallback: string;
   };
+  failedEmails: {
+    title: string; intro: string; loading: string; loadFailed: string; forbidden: string; empty: string;
+    failed: string; retrying: string; retryingAt: string; attempts: string; reason: string; reasonFallback: string;
+    retry: string; retryFailed: string; queued: string;
+  };
   liveRefusal: { title: string; generic: string; recovery: string };
   notFound: { title: string; body: string; home: string };
   /** The blocking prompt after sign-in while a current notice version is not accepted. */
@@ -7444,6 +7449,23 @@ export const en: MessageTree = {
     noFailure: "No failed delivery",
     reason: "Reason: {reason}",
     reasonFallback: "no reason given",
+  },
+  failedEmails: {
+    title: "E-mails that could not be sent",
+    intro: "E-mails that could not be delivered. You can send a failed one again once the cause is fixed; the system retries the others by itself.",
+    loading: "Loading",
+    loadFailed: "The failed e-mails could not be read.",
+    forbidden: "Only the company's owner and admins can see failed e-mails.",
+    empty: "No failed e-mails.",
+    failed: "Could not be sent, given up",
+    retrying: "The system will try again",
+    retryingAt: "The system will try again: {when}",
+    attempts: "{n} attempts",
+    reason: "Reason: {reason}",
+    reasonFallback: "no reason given",
+    retry: "Send again",
+    queued: "Queued again. It will be tried again within a few minutes.",
+    retryFailed: "The e-mail could not be queued again. Try again in a moment.",
   },
   liveRefusal: {
     title: "The live connection was closed",

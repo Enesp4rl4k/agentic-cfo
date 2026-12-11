@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
+import { FailedEmailsCard } from "@/components/org/FailedEmailsCard";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/hooks/useI18n";
@@ -33,6 +34,7 @@ export function DeliveryStatusCard() {
   const channels = d.channels as Record<string, string>;
 
   return (
+    <>
     <Card className="space-y-3 p-4">
       <h2 className="tc-display m-0 text-[20px]">{d.title}</h2>
       <p className="m-0 text-sm text-muted-foreground">{d.intro}</p>
@@ -67,5 +69,7 @@ export function DeliveryStatusCard() {
         </ul>
       )}
     </Card>
+    <FailedEmailsCard />
+    </>
   );
 }
