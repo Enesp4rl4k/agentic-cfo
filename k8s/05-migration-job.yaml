@@ -15,7 +15,7 @@ spec:
       restartPolicy: OnFailure
       containers:
       - name: db-migration
-        image: agentic-cfo-backend:latest
+        image: agentic-cfo-backend:REPLACE_WITH_RELEASE_TAG
         imagePullPolicy: IfNotPresent
         command: ["alembic", "upgrade", "head"]
         envFrom:

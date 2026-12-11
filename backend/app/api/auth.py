@@ -427,20 +427,26 @@ async def register(
 @router.post("/auth/login", response_model=None)
 async def login(
     body: LoginRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any] | JSONResponse:
     """Email/password login → returns access + refresh tokens."""
-    result = await db.execute(select(User).where(User.email == normalize_email(str(body.email))))
-    user = result.scalar_one_or_none()
+    from app.core.client_ip import client_ip
+    from app.services import login_guard
+
+    address, ip = normalize_email(str(body.email)), client_ip(request)
+    user = (await db.execute(select(User).where(User.email == normalize_email(str(body.email))))).scalar_one_or_none()
+    paused = await login_guard.check(db, address)
 
     stored = (user.hashed_password if user else None) or _DUMMY_HASH
     password_ok = verify_password(body.password, stored)  # always runs: an unknown address costs the same
-    if not user or not user.hashed_password or not password_ok:
+    if paused.locked or not user or not user.hashed_password or not password_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="E-posta veya şifre hatalı.",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers=await login_guard.refusal_headers(db, paused, address, ip, user),
         )
+    await login_guard.record_success(db, address, ip)
 
     if not user.is_active:
         raise HTTPException(

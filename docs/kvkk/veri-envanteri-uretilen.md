@@ -8,7 +8,7 @@
 
 ## Tables
 
-69 tables hold or may hold personal data (72 tables exist).
+70 tables hold or may hold personal data (73 tables exist).
 
 | Table | Whose | Purpose | Columns (category) | Retention class | Retention job | On organisation erasure | Third parties |
 |---|---|---|---|---|---|---|---|
@@ -50,6 +50,7 @@
 | `journal_entries` | counterparty | double-entry journal | `aciklama` (free_text), `onay_neden` (free_text) | books | `erasure_leftovers` (enforced) | kept, columns scrubbed | - |
 | `journal_lines` | counterparty | journal lines | `aciklama` (free_text) | books | `erasure_leftovers` (enforced) | kept, columns scrubbed | - |
 | `llm_call_logs` | anyone | one row per model call: task, model, tokens, cost, data mode, bytes sent, placeholder counts, error (the exception type and a fixed code only, never its message, never the prompt) | `error` (free_text) | operational | `erasure_leftovers` (enforced) | deleted | - |
+| `login_attempts` | anyone | failed sign-ins: counter for the temporary lockout and the alerts | `email_hash` (pseudonym), `ip_address` (network) | operational | - (no retention job: kept until erasure) | deleted | - |
 | `open_item_matches` | member | invoice-to-payment matches | `decided_by` (pseudonym) | books | `erasure_leftovers` (enforced) | kept, columns scrubbed | - |
 | `open_items` | counterparty | receivables and payables | `counterparty` (identity), `description` (free_text), `payment_note` (free_text) | books | `erasure_leftovers` (enforced) | kept, columns scrubbed | llm_provider |
 | `org_erasure_records` | company | hash-chained proof that an erasure ran | - | proof | - (no retention job: kept until erasure) | kept (proof, no personal data) | - |

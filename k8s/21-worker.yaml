@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: worker
-        image: agentic-cfo-backend:latest
+        image: agentic-cfo-backend:REPLACE_WITH_RELEASE_TAG
         imagePullPolicy: IfNotPresent
         command: ["arq", "app.worker.WorkerSettings"]
         envFrom:

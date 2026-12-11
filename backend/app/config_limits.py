@@ -46,3 +46,15 @@ class UploadLimitSettings(BaseModel):
     # Pages of a PDF (counted in a parser child, never in the API process) and rows of a CSV / each .xlsx sheet.
     upload_max_pdf_pages: int = Field(200, ge=1)
     upload_max_rows: int = Field(200_000, ge=1)
+
+
+class LoginGuardSettings(BaseModel):
+    """Failed sign-in counter, temporary lockout and alerts (`services/login_guard.py`)."""
+
+    login_guard_enabled: bool = True
+    # Consecutive failures for one account inside the window that lock it; the lock then lasts `login_lock_minutes`.
+    login_lock_threshold: int = Field(10, ge=1)
+    login_failure_window_minutes: int = Field(15, ge=1)
+    login_lock_minutes: int = Field(15, ge=1)
+    # Failures across the whole system inside the window that tell the operators (once per window).
+    login_failure_alert_threshold: int = Field(50, ge=1)

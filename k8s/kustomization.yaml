@@ -18,3 +18,13 @@ resources:
   - 30-frontend.yaml
   - 40-ingress.yaml
   - 50-networkpolicy.yaml
+
+# The images carry the tag REPLACE_WITH_RELEASE_TAG on purpose: it is not a valid tag in any registry, so a
+# deploy that forgot to set the release fails with an image pull error instead of running whatever `latest` was.
+# Set it at deploy time (an immutable tag or digest of the release):
+#
+#   cd k8s && kustomize edit set image agentic-cfo-backend=<registry>/agentic-cfo-backend:<release-tag> \
+#                                       agentic-cfo-frontend=<registry>/agentic-cfo-frontend:<release-tag>
+#
+# or add an `images:` block (name, newName, newTag) to your own overlay, as k8s-overlays/managed-postgres does.
+# tests: backend/tests/test_k8s_image_tags.py fails on `:latest` or an untagged image.

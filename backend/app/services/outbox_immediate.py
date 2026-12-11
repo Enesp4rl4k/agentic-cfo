@@ -63,6 +63,8 @@ IMMEDIATE_KINDS: dict[str, Kind] = {
     "pilot_invite": Kind(frozenset({"email"}), scrub=True),
     # Fixed text to the platform operators (services/operator_alerts.py): identifiers only, no business data.
     "operator_alert": Kind(frozenset({"email"}), scrub=False),
+    # To the account holder when repeated failed sign-ins locked the account (services/login_guard.py): no link, no token.
+    "login_locked": Kind(frozenset({"email"}), scrub=False),
 }
 
 
@@ -147,6 +149,30 @@ async def enqueue_operator_alert(
     return await _write(
         db, kind="operator_alert", key=key, org_id=SYSTEM_ORG, channel="email", recipient=address,
         subject=f"[Tiphys] {_line(subject, 100)}", body=body, source_ref=key[:100],
+    )
+
+
+async def enqueue_login_locked(
+    db: AsyncSession, *, key_ref: str, org_id: str | None, email: str, lock_minutes: int,
+) -> OutboxMessage:
+    """"Your account had repeated failed sign-ins and is locked for a while", to the address of the account.
+
+    Fixed text with no link: a mail about a sign-in attack must not itself be a way in (or a phishing template)."""
+    body = (
+        "Hesabınıza art arda başarısız giriş denemesi yapıldı. Güvenliğiniz için hesabınıza girişler "
+        f"yaklaşık {lock_minutes} dakika süreyle durduruldu; süre dolunca kendiliğinden açılır.\n"
+        "Bu denemeleri siz yaptıysanız bekleyip tekrar deneyin. Yapmadıysanız şifrenizi değiştirmenizi "
+        "öneririz (giriş sayfasındaki \"Şifremi unuttum\" seçeneği).\n"
+        "There were repeated failed sign-in attempts on your account. For your safety, sign-ins are paused for "
+        f"about {lock_minutes} minutes and resume on their own.\n"
+        "If this was you, wait and try again. If not, we recommend changing your password (use "
+        "\"Forgot password\" on the sign-in page).\n\n"
+        "Bu e-postadaki hiçbir bağlantıya tıklamanız gerekmez. / Nothing in this e-mail needs a click."
+    )
+    return await _write(
+        db, kind="login_locked", key=f"login_locked:{key_ref}", org_id=org_id or SYSTEM_ORG, channel="email",
+        recipient=normalize_email(email), subject="Hesabınıza başarısız giriş denemeleri / Failed sign-ins on your account",
+        body=body, source_ref=key_ref[:100],
     )
 
 

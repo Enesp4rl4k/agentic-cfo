@@ -84,6 +84,7 @@ SPECIAL_TABLES: dict[str, str] = {
     "users": "members; deleted unless they belong to another organisation too",
     "audit_logs": "no org column; linked through the erased users' ids",
     "pilot_invites": "global table; linked through the erased users' ids / emails",
+    "login_attempts": "no org column, no person: a hash of the typed address and an IP, deleted after a day",
     "ops_state": "platform-wide operator facts (last backup report); no organisation, no personal data",
     PasswordResetToken.__tablename__: "no org column; linked through the erased users' ids",
     EmailVerificationToken.__tablename__: "no org column; linked through the erased users' ids",
@@ -310,14 +311,10 @@ def _chain_hash(prev_hash: str, payload: dict[str, Any]) -> str:
 
 
 async def verify_chain(db: AsyncSession) -> list[int]:
-    """Sequence numbers of records that no longer match their hash (empty = intact)."""
-    rows = (await db.execute(select(OrgErasureRecord).order_by(OrgErasureRecord.seq))).scalars().all()
-    bad, prev = [], GENESIS_HASH
-    for rec in rows:
-        if rec.prev_hash != prev or rec.record_hash != _chain_hash(prev, record_payload(rec)):
-            bad.append(rec.seq)
-        prev = rec.record_hash
-    return bad
+    """Sequence numbers of records that no longer match their hash (empty = intact). Read in pages."""
+    from app.services.audit_chain_watch import verify_chain_batched
+
+    return await verify_chain_batched(db)
 
 
 async def _user_ids(db: AsyncSession, org_id: str, tables: dict[str, Table]) -> tuple[list[str], list[str], list[str]]:
