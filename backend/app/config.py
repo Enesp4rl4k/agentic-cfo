@@ -455,6 +455,18 @@ class Settings(BaseSettings):
     # these before raising process counts.
     db_pool_size: int = 20
     db_max_overflow: int = 10
+    # Postgres per-statement and lock-wait limits, in milliseconds (0 = off). Applied to the API
+    # process's connections as server settings; SQLite ignores them. The ARQ workers and the scheduler
+    # (analysis, maintenance, crons: long legitimate statements) have their own pair, off by default.
+    # Alembic, pg_dump/restore and the LangGraph saver use their own connections and are never limited.
+    db_statement_timeout_ms: int = Field(30_000, ge=0)
+    db_lock_timeout_ms: int = Field(5_000, ge=0)
+    worker_db_statement_timeout_ms: int = Field(0, ge=0)
+    worker_db_lock_timeout_ms: int = Field(0, ge=0)
+
+    # Host headers the API answers to, comma-separated (TrustedHostMiddleware). Empty = no check
+    # (development, tests). Production (APP_ENV=production|staging) refuses to start with it empty.
+    allowed_hosts: str = ""
 
     # LangGraph checkpoint store (LANGGRAPH_CHECKPOINT). sqlite keeps it in this
     # file (dev / single-node); postgres is the production path
@@ -523,6 +535,10 @@ class Settings(BaseSettings):
             f"postgresql://{self.postgres_user}:{self.postgres_password}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}{tls}"
         )
+
+    @property
+    def allowed_host_list(self) -> list[str]:
+        return [h.strip() for h in self.allowed_hosts.split(",") if h.strip()]
 
     @property
     def cors_origins(self) -> list[str]:

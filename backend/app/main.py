@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.registry import register_routers
 from app.config import get_settings
@@ -167,6 +168,10 @@ app.add_middleware(AuditLogMiddleware)
 # Everything inside it (rate limiter 429s, audit, routes, error handlers) carries X-Request-ID. A CORS preflight is
 # answered by CORS itself, outside this middleware, and carries none: nothing is logged for it either.
 app.add_middleware(RequestIDMiddleware)
+
+# ── SEC: Host header allow-list (empty = off; just inside CORS, outside everything else; production requires it, see core/preflight.py) ──
+if settings.allowed_host_list:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_host_list)
 
 # ── SEC-5: Hardened CORS ──────────────────────────────────────────────────────
 # Registered LAST on purpose. Starlette runs middleware in reverse registration

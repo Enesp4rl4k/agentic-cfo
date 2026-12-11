@@ -68,6 +68,10 @@ x-backend-env: &backend-env
   # section 7); until then the preflight warns `retention_dry_run`.
   RETENTION_DRY_RUN: ${RETENTION_DRY_RUN:-true}
   BACKEND_CORS_ORIGINS: https://${APP_DOMAIN:?set APP_DOMAIN in .env}
+  # Host allow-list (TrustedHostMiddleware; the preflight refuses an empty one). Caddy forwards the public API host
+  # unchanged; the API healthcheck (curl http://localhost:8000/health) sends `localhost`; `backend` is the service
+  # name for in-network callers.
+  ALLOWED_HOSTS: ${API_DOMAIN:?set API_DOMAIN in .env},localhost,127.0.0.1,backend
   FRONTEND_URL: https://${APP_DOMAIN}
   BRAND_APP_URL: https://${APP_DOMAIN}
   # Public API URL; the Paraşüt OAuth callback is built from it.

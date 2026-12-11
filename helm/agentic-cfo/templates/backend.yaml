@@ -38,12 +38,18 @@ spec:
           httpGet:
             path: /health
             port: {{ .Values.backend.service.port }}
+            httpHeaders:
+            - name: Host
+              value: localhost
           initialDelaySeconds: 15
           periodSeconds: 10
         livenessProbe:
           httpGet:
             path: /health
             port: {{ .Values.backend.service.port }}
+            httpHeaders:
+            - name: Host
+              value: localhost
           initialDelaySeconds: 30
           periodSeconds: 20
       volumes:

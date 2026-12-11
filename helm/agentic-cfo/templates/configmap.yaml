@@ -13,6 +13,8 @@ data:
   APP_ENV: "production"
   BACKEND_PORT: "8000"
   BACKEND_CORS_ORIGINS: "http://localhost:3000,https://{{ (index .Values.ingress.hosts 0).host }}"
+  # Host allow-list; the probes send `Host: localhost`.
+  ALLOWED_HOSTS: "localhost,127.0.0.1,{{ (index .Values.ingress.hosts 0).host }}"
   NEXT_PUBLIC_API_URL: "https://{{ (index .Values.ingress.hosts 0).host }}/api"
   NEXTAUTH_URL: "https://{{ (index .Values.ingress.hosts 0).host }}"
   # E-mailed links (verification, reset, invite) and the app's public address: the preflight refuses localhost.

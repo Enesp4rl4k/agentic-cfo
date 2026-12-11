@@ -182,6 +182,19 @@ def _exposure_findings(settings: Settings, env: Mapping[str, str]) -> list[Findi
     return out
 
 
+def _host_findings(settings: Settings, env: Mapping[str, str]) -> list[Finding]:
+    if settings.allowed_host_list:
+        return []
+    explicit = _fatal if app_env(env) in _PRODUCTION_ENVS else _warn
+    return [
+        explicit(
+            "allowed_hosts_missing",
+            "ALLOWED_HOSTS is empty: the API would answer to any Host header. Set the public API host plus "
+            "the hosts health checks use (e.g. api.example.com,localhost,127.0.0.1).",
+        )
+    ]
+
+
 def _mail_findings(settings: Settings, env: Mapping[str, str]) -> list[Finding]:
     declared = app_env(env) in _PRODUCTION_ENVS
     no_sender = settings.outbox_transport == "noop" or not (settings.smtp_user and settings.smtp_password)
@@ -428,6 +441,7 @@ def check_settings(settings: Settings, environ: Mapping[str, str] | None = None,
         *_secret_findings(settings, env),
         *_env_findings(settings, env),
         *_exposure_findings(settings, env),
+        *_host_findings(settings, env),
         *_checkpointer_findings(settings, env),
         *_mail_findings(settings, env),
         *_degraded_findings(settings, env),
