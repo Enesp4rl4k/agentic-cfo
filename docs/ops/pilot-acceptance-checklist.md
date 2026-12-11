@@ -56,7 +56,7 @@ Bu bölümün satırları çalışan bir sunucu gerektirir. CI'ın aynı şeyi s
 - [x] **Hazır.** Dump, geri yükleme, migrate, sağlık mekaniği CI'da: `Migrations on Postgres` işinde "Backup and restore roundtrip" adımı. Kanıt: [ci.yml](../../.github/workflows/ci.yml), `scripts/restore-roundtrip.sh`.
 - [ ] **Açık (sahip), engel.** Gece yedeği sunucuda en az üç gece çalışmadı; yedek hedefi yok (D3). En yeni uzak arşiv 24 saatten genç olmalı. Kanıt: `rclone lsl` ([runbooks/db-restore.md](runbooks/db-restore.md)).
 - [ ] **Açık (sahip), engel.** Sahibin gerçek anahtarıyla sunucuda geri yükleme tatbikatı yapılmadı; gerçek veri girmeden önce `RESULT: OK` gerekir. CI yalnızca atılabilir anahtarı sınar. Kanıt: tatbikat çıktısı ve tarih.
-- [ ] **Açık (biz + sahip).** `docs/ops/staging.md` içindeki cron satırı `report-backup.sh` çağırmıyor ve `OPS_REPORT_TOKEN` verilmedi; başarısız veya bayat yedek haber vermez. Kanıt: satır eklendi, token verildi.
+- [ ] **Açık (sahip).** `docs/ops/staging.md` §4 adım 10'daki cron satırı artık `report-backup.sh ok|failed` çağırıyor (PR #207; yalnızca belge, sunucuda çalıştırılmadı); `OPS_REPORT_TOKEN` hâlâ verilmedi, o olmadan başarısız veya bayat yedek haber vermez. Kanıt: token verildi, cron satırı sunucuda bir kez elle çalıştırıldı.
 - [ ] **Açık (sahip).** age özel anahtarı sahibin parola yöneticisinde ve sunucuda değil. Kanıt: sahibin onayı.
 
 ## D. İşletme
