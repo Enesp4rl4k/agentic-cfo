@@ -201,6 +201,7 @@ starts without them, the pilot should not.
 | `SUPPORT_CONTACT` | (empty) | recommended | WARN if empty | named in the lock-out message and on the invite-only sign-up page ("ask here for an invitation") |
 | `REGISTRATION_MODE` | `invite_only` | REQUIRED to decide | FATAL with APP_ENV production/staging when `invite_only` and no mail sender | `open` anyone, `invite_only` a pilot or organisation invite, `closed` as invite_only but a pilot invite no longer creates a company. Governs `/auth/register`, SSO sign-up and `/org/create` |
 | `PILOT_INVITE_EXPIRE_DAYS` | 14 | optional | - | lifetime of a pilot invitation link |
+| `PILOT_UPLOADS_PER_MONTH` | 100 | optional | - | monthly upload allowance of a company created by a pilot invite (plan `pilot`); -1 = unlimited |
 | `OPERATOR_ALERT_COOLDOWN_MINUTES` | 360 | optional | - | one alert code and subject goes to the operators once per this window |
 | `JOB_FAILURE_ALERT_AFTER` | 3 | optional | - | a scheduled job (company and period) that failed this many times alerts the operators; retries stop after 5 |
 | `OUTBOX_FAILURE_ALERT_THRESHOLD` | 5 | optional | - | failed outbox rows to one destination in 24 hours that alert the operators |

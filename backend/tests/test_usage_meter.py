@@ -137,7 +137,7 @@ async def test_the_refusal_message_names_the_numbers(maker):
     org = org_id()
     await seed(maker, org, n=3)
     async with maker() as s:
-        with pytest.raises(UsageLimitExceeded, match=r"3/3 .*free"):
+        with pytest.raises(UsageLimitExceeded, match=r"3/3.*Free.*/billing"):
             await check_upload_limit(org, s)
 
 
