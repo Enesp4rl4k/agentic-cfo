@@ -204,3 +204,43 @@ async def test_my_data_is_the_callers_own_and_nobody_elses(client) -> None:
     legacy = await client.get("/api/v1/compliance/data-export", headers=mine)  # the old path answers the same
     assert legacy.status_code == 200 and legacy.json()["profile"]["user_id"] == uid
     assert (await client.get("/api/v1/privacy/my-data")).status_code in (401, 403)
+
+
+async def test_the_audit_log_is_not_exported_and_the_manifest_says_why(maker, tmp_path: Path) -> None:
+    async with maker() as db:
+        a, _, _ = await _two_orgs(db)
+        await _insert(db, Base.metadata.tables["audit_logs"], "B", user_id=a["users"][0], action="POST /ZZAUDIT", resource="/ZZAUDIT")
+        await db.commit()
+        dest = tmp_path / "a.zip"
+        manifest = await export_bundle.build(db, a["org"], dest, tmp_path, 10_000_000)
+    with zipfile.ZipFile(dest) as zf:
+        assert not [n for n in zf.namelist() if "audit" in n.lower()]
+        assert "ZZAUDIT" not in _everything(dest)
+        readme = zf.read("README.txt").decode()
+    assert "audit_log" not in manifest["datasets"]
+    ex = next(e for e in manifest["excluded"] if e["dataset"] == "audit_log")
+    assert ex["reason_tr"] and ex["reason_en"]
+    assert "audit log" in readme.lower()
+
+
+async def test_outbox_metadata_is_the_companys_only_even_for_a_member_of_two_companies(maker, tmp_path: Path) -> None:
+    async with maker() as db:
+        a, b, shared = await _two_orgs(db)  # `shared` is a member of both companies
+        T = Base.metadata.tables
+        await _insert(db, T["outbox_messages"], "A", org_id=a["org"], recipient="a-rcpt@x.test", subject="ZZSUBJA",
+                      body="ZZBODYA", last_error="ZZERRA", key="ZZKEYA", status="sent")
+        await _insert(db, T["outbox_messages"], "B", org_id=b["org"], recipient=f"{shared}@x.test", subject="ZZSUBJB",
+                      body="ZZBODYB", last_error="ZZERRB", key="ZZKEYB", status="sent")
+        await db.commit()
+        dest = tmp_path / "a.zip"
+        manifest = await export_bundle.build(db, a["org"], dest, tmp_path, 10_000_000)
+    with zipfile.ZipFile(dest) as zf:
+        outbox = zf.read("outbox_messages.jsonl").decode()
+    assert "ZZSUBJA" in outbox and "a-rcpt@x.test" in outbox
+    for needle in ("ZZBODYA", "ZZERRA", "ZZKEYA", "ZZSUBJB", "ZZBODYB", shared):
+        assert needle not in outbox, needle
+    row = json.loads(outbox.splitlines()[0])
+    assert not {"body", "last_error", "key"} & set(row)
+    assert {"recipient", "subject", "kind", "channel", "status", "attempts", "created_at", "sent_at"} <= set(row)
+    assert manifest["datasets"]["outbox_messages"]["rows"] >= 1
+    assert not {"body", "last_error", "key"} & set(manifest["datasets"]["outbox_messages"]["columns"])
