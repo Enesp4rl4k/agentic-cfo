@@ -6355,7 +6355,7 @@ export const en: MessageTree = {
       },
       digest: {
         title: "Daily digest",
-        body: "A summary of all alerts is sent every morning at 08:00 UTC.",
+        body: "A summary of all alerts is sent every morning at 07:00 UTC (10:00 Istanbul time).",
       },
       save: "Save",
       saved: "Saved",

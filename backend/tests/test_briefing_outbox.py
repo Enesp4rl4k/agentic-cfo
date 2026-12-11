@@ -14,7 +14,7 @@ from datetime import date
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.models.organization import OrgMembership
 from app.models.outbox_message import OutboxMessage
@@ -156,9 +156,13 @@ async def test_a_transient_failure_is_retried_then_given_up(client, monkeypatch)
 
     monkeypatch.setattr(outbox, "send_plain_email", boom)
     async with client._maker() as db:
+        async def make_due() -> None:
+            await db.execute(update(OutboxMessage).values(next_attempt_at=None))
+
         for _ in range(outbox.MAX_ATTEMPTS - 1):
             assert (await outbox.deliver_pending(db))["retry"] == 1
             await db.commit()
+            await make_due()  # the backoff wait has passed
         assert (await outbox.deliver_pending(db))["failed"] == 1
         await db.commit()
         row = (await db.execute(select(OutboxMessage).where(OutboxMessage.org_id == org_id))).scalar_one()
