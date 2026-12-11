@@ -2,7 +2,7 @@
 
 `enqueue` writes a row keyed by what the effect is for; the same key twice writes
 nothing new. `deliver_pending` sends what is pending and records the outcome on the
-row: sent, failed with the reason, or retried until MAX_ATTEMPTS. Nothing is skipped
+row: sent, failed with the reason, or retried with a growing wait (5, 10, 20, 30 minutes) until MAX_ATTEMPTS. Nothing is skipped
 in silence: a missing SMTP configuration is a failure with a reason the screen shows.
 
 Nothing else in the application sends mail, WhatsApp, Slack or a webhook (the architecture
@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -55,6 +55,9 @@ from app.services.outbox_transport import (
 logger = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 5
+# Backoff after the n-th failed attempt: 5, 10, 20, 30 (cap) minutes; the fifth failure gives up.
+RETRY_BASE = timedelta(minutes=5)
+RETRY_CAP = timedelta(minutes=30)
 BATCH = 100
 CHANNELS = ("email", "slack", "webhook", "whatsapp", "slack_bot")
 SCRUBBED = "[removed after delivery]"
@@ -109,6 +112,11 @@ async def enqueue(
             raise
         return existing
     return row
+
+
+def retry_delay(attempts: int) -> timedelta:
+    """How long to wait after `attempts` failed tries: doubling from RETRY_BASE, never past RETRY_CAP."""
+    return min(RETRY_BASE * 2 ** max(attempts - 1, 0), RETRY_CAP)
 
 
 def destination_host(url: str) -> str:
@@ -325,7 +333,11 @@ async def deliver_pending(db: AsyncSession, *, limit: int = BATCH) -> dict[str, 
     rows = (
         await db.execute(
             select(OutboxMessage)
-            .where(OutboxMessage.status == PENDING, OutboxMessage.channel.in_(CHANNELS))
+            .where(
+                OutboxMessage.status == PENDING,
+                OutboxMessage.channel.in_(CHANNELS),
+                or_(OutboxMessage.next_attempt_at.is_(None), OutboxMessage.next_attempt_at <= datetime.now(UTC)),
+            )
             .order_by(OutboxMessage.created_at)
             .limit(limit)
             .with_for_update(skip_locked=True)
@@ -340,6 +352,7 @@ async def deliver_pending(db: AsyncSession, *, limit: int = BATCH) -> dict[str, 
             row.status = SENT
             row.sent_at = datetime.now(UTC)
             row.last_error = None
+            row.next_attempt_at = None
             row.transport = "noop" if outcome == "sent:noop" else ("smtp" if row.channel == "email" else "http")
             if outcome == "sent":
                 # Only a message that really left: a recorded no-op (development) keeps its text, so a
@@ -364,6 +377,7 @@ async def deliver_pending(db: AsyncSession, *, limit: int = BATCH) -> dict[str, 
                 _scrub(row)
                 counts["failed"] += 1
             else:
+                row.next_attempt_at = datetime.now(UTC) + retry_delay(row.attempts)
                 counts["retry"] += 1
         await db.flush()
         if row.status == FAILED:

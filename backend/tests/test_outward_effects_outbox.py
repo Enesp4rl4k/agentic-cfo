@@ -98,6 +98,8 @@ async def test_failed_delivery_shows_as_a_failed_outbox_row(db, monkeypatch):
     monkeypatch.setattr(alert_dispatcher.AlertDispatcher, "dispatch_slack", refused)
     for _ in range(outbox.MAX_ATTEMPTS):
         await outbox.deliver_pending(db)
+        for waiting in await _rows(db):
+            waiting.next_attempt_at = None  # the backoff wait has passed
 
     (row,) = await _rows(db)
     assert (row.status, row.attempts, row.last_error) == ("failed", outbox.MAX_ATTEMPTS, "http_500")

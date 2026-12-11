@@ -114,7 +114,14 @@ if [[ -n "$APP" ]]; then
     [[ -n "$(header "$name")" ]] && pass "frontend sends $name" || fail "frontend is missing $name"
   done
   [[ "$APP" == https://* && -z "$(header Strict-Transport-Security)" ]] && fail "frontend is missing Strict-Transport-Security"
-  [[ -z "$(header Content-Security-Policy)" ]] && warn "frontend sends no Content-Security-Policy (known gap, docs/ops/operational-readiness-2026-11.md)"
+  csp="$(header Content-Security-Policy)"
+  if [[ -z "$csp" ]]; then
+    fail "frontend sends no Content-Security-Policy (middleware.ts sets a nonce policy on every page)"
+  elif [[ "$csp" == *"nonce-"* && "$csp" == *"script-src"* ]]; then
+    pass "frontend sends a nonce Content-Security-Policy"
+  else
+    warn "frontend Content-Security-Policy has no script-src nonce"
+  fi
 fi
 
 if [[ "$FAILED" -ne 0 ]]; then
