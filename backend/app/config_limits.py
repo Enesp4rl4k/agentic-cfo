@@ -32,3 +32,15 @@ class HostAndDatabaseLimitSettings(BaseModel):
     @property
     def allowed_host_list(self) -> list[str]:
         return [h.strip() for h in self.allowed_hosts.split(",") if h.strip()]
+
+
+class LoginGuardSettings(BaseModel):
+    """Failed sign-in counter, temporary lockout and alerts (`services/login_guard.py`)."""
+
+    login_guard_enabled: bool = True
+    # Consecutive failures for one account inside the window that lock it; the lock then lasts `login_lock_minutes`.
+    login_lock_threshold: int = Field(10, ge=1)
+    login_failure_window_minutes: int = Field(15, ge=1)
+    login_lock_minutes: int = Field(15, ge=1)
+    # Failures across the whole system inside the window that tell the operators (once per window).
+    login_failure_alert_threshold: int = Field(50, ge=1)

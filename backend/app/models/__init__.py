@@ -38,6 +38,7 @@ from app.models.institutionalization_snapshot import InstitutionalizationSnapsho
 from app.models.job_run import OpsState, ScheduledJobRun
 from app.models.journal import JournalEntry, JournalLine
 from app.models.llm_call_log import LLMCallLog
+from app.models.login_attempt import LoginAttempt
 from app.models.open_item import OpenItem
 from app.models.open_item_match import OpenItemMatch
 from app.models.organization import Organization
@@ -107,6 +108,7 @@ __all__ = [
     "JournalEntry",
     "JournalLine",
     "LLMCallLog",
+    "LoginAttempt",
     "OnayDurumu",
     "OpenItem",
     "OpenItemMatch",
