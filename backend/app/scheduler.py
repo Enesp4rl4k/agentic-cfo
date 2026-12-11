@@ -895,7 +895,8 @@ def _add(
         # less than `ttl` later was skipped and a whole five-minute pass (and its heartbeat) was lost.
         scheduler.add_job(
             _exclusive(fn, f"{job_id}_first_run", ttl=ttl), DateTrigger(run_date=first_run),
-            id=f"{job_id}_first_run", replace_existing=True, misfire_grace_time=grace,
+            id=f"{job_id}_first_run", replace_existing=True,
+            max_instances=1, coalesce=True, misfire_grace_time=grace,
         )
 
 
