@@ -17,6 +17,7 @@ Billable resources
 Plan limits (mirrors PLANS in stripe_billing.py)
 ------------------------------------------------
   free:       3 uploads/month
+  pilot:      PILOT_UPLOADS_PER_MONTH (default 100), set on a company created by a pilot invite
   starter:    5 uploads/month, CFO only (no C-Suite kernels)
   pro:        unlimited uploads, all agents
   enterprise: unlimited everything
@@ -80,6 +81,12 @@ PLAN_LIMITS: dict[str, dict[str, Any]] = {
         "allowed_agents": ["cfo"],    # CFO pipeline only
         "display_name": "Free",
     },
+    "pilot": {   # a company created by a pilot invite; the upload figure is the PILOT_UPLOADS_PER_MONTH setting
+        "uploads_per_month":    100,
+        "agent_runs_per_month": 0,
+        "allowed_agents": ["cfo"],
+        "display_name": "Pilot",
+    },
     "starter": {
         "uploads_per_month":    5,
         "agent_runs_per_month": 10,
@@ -100,8 +107,31 @@ PLAN_LIMITS: dict[str, dict[str, Any]] = {
     },
 }
 
+def plan_limits(plan_name: str) -> dict[str, Any]:
+    """The limits of a plan; an unknown name is "free". The pilot upload figure is read from the settings here (not at
+    import), so that the operator's value and a test's override both apply."""
+    limits = PLAN_LIMITS.get(plan_name, PLAN_LIMITS["free"])
+    if plan_name == "pilot":
+        from app.config import get_settings
+
+        limits = {**limits, "uploads_per_month": get_settings().pilot_uploads_per_month}
+    return limits
+
+
 # Agents that require at least "pro" plan
 PRO_ONLY_AGENTS = {"cto", "cmo", "coo", "chro", "ceo", "compliance"}
+
+
+async def grant_pilot_plan(db: Any, org_id: str) -> None:
+    """Record the pilot plan of a company created by a pilot invite as a real subscription row (the caller commits).
+
+    Without the row the company would read as "free" (3 uploads a month). The row has no Stripe ids: it is never billed."""
+    import uuid
+
+    from app.models.usage_event import BillingSubscription
+
+    db.add(BillingSubscription(id=str(uuid.uuid4()), org_id=org_id, plan="pilot", status="active"))
+    await db.flush()
 
 
 # ── Usage event recording ──────────────────────────────────────────────────────
@@ -230,6 +260,9 @@ async def get_monthly_usage(
 
 # ── Main gate: check + increment ──────────────────────────────────────────────
 
+_RESOURCE_TR = {"upload": "dosya yükleme", "agent_run": "ajan çalıştırma", "connector_sync": "bağlayıcı senkronizasyon"}
+
+
 class UsageLimitExceeded(Exception):
     """Raised when an org has exceeded their plan limit for a resource."""
     def __init__(self, resource: str, plan: str, limit: int, current: int):
@@ -237,10 +270,13 @@ class UsageLimitExceeded(Exception):
         self.plan     = plan
         self.limit    = limit
         self.current  = current
-        super().__init__(
-            f"Plan limiti aşıldı: {resource} ({current}/{limit} bu ay, plan: {plan}). "
-            f"Planınızı yükseltmek için /billing sayfasını ziyaret edin."
-        )
+        what = _RESOURCE_TR.get(resource, resource)
+        name = str(PLAN_LIMITS.get(plan, {}).get("display_name", plan))
+        if plan == "pilot":
+            todo = "Ek kota için platform yöneticinizle iletişime geçin; yeni ay başında kota yenilenir."
+        else:
+            todo = "Planınızı yükseltmek için /billing sayfasını ziyaret edin; kota yeni ay başında yenilenir."
+        super().__init__(f"Aylık {what} limitiniz doldu ({current}/{limit}, paket: {name}). {todo}")
 
 
 class AgentNotAllowed(Exception):
@@ -264,7 +300,7 @@ async def check_upload_limit(
     Does NOT record the event — call record_usage_event after successful upload.
     """
     plan_name = await get_org_plan(org_id, db)
-    limits    = PLAN_LIMITS.get(plan_name, PLAN_LIMITS["free"])
+    limits    = plan_limits(plan_name)
     max_uploads = limits["uploads_per_month"]
 
     if max_uploads == -1:
@@ -290,7 +326,7 @@ async def check_agent_access(
     Raises AgentNotAllowed if the plan doesn't include the agent.
     """
     plan_name = await get_org_plan(org_id, db)
-    limits    = PLAN_LIMITS.get(plan_name, PLAN_LIMITS["free"])
+    limits    = plan_limits(plan_name)
     allowed   = limits["allowed_agents"]
 
     if allowed == "*":
@@ -308,7 +344,7 @@ async def get_usage_summary(org_id: str, db: Any) -> dict[str, Any]:
     Used by GET /billing/usage endpoint.
     """
     plan_name = await get_org_plan(org_id, db)
-    limits    = PLAN_LIMITS.get(plan_name, PLAN_LIMITS["free"])
+    limits    = plan_limits(plan_name)
 
     resources  = ["upload", "agent_run", "connector_sync"]
     usage_data: dict[str, Any] = {}

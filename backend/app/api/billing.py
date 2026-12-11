@@ -303,10 +303,10 @@ async def check_resource_limit(
     Use this for frontend gates before showing upload/run buttons.
     """
     from app.services.usage_meter import (
-        PLAN_LIMITS,
         MeteringUnavailable,
         get_monthly_usage,
         get_org_plan,
+        plan_limits,
     )
 
     valid_resources = {"upload", "agent_run", "connector_sync"}
@@ -325,7 +325,7 @@ async def check_resource_limit(
         current   = await get_monthly_usage(org_id, resource, db)
     except MeteringUnavailable as exc:
         raise HTTPException(status_code=503, detail="Kullanım bilgisi şu an okunamıyor; lütfen tekrar deneyin.") from exc
-    limits    = PLAN_LIMITS.get(plan_name, PLAN_LIMITS["free"])
+    limits    = plan_limits(plan_name)
     limit_key = f"{resource}s_per_month"
     max_val   = limits.get(limit_key, -1)
 

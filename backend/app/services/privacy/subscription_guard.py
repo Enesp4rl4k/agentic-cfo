@@ -38,7 +38,7 @@ from app.models.organization import Organization
 from app.models.usage_event import BillingSubscription
 
 BILLING_STATUSES = frozenset({"active", "trialing", "past_due"})
-FREE_PLANS = frozenset({"", "free"})
+FREE_PLANS = frozenset({"", "free", "pilot"})  # "pilot": granted by an operator invite, never billed
 BLOCKED_REASON = "active_subscription"  # the fixed code on a blocked request (`blocked_reason`)
 OVERRIDE_KEY = "subscription_override"
 

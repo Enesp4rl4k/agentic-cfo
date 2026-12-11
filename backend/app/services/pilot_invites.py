@@ -40,6 +40,7 @@ from app.services.decisions import record_decision
 from app.services.org_membership import ensure_membership
 from app.services.org_provisioning import create_organisation
 from app.services.secret_tokens import hash_token, new_token
+from app.services.usage_meter import grant_pilot_plan
 
 
 class PilotInviteError(Exception):
@@ -136,6 +137,7 @@ async def redeem(
     if claimed.rowcount != 1:
         raise PilotInviteError(400, "Bu davet daha önce kullanılmış.")
     org = await create_organisation(db, name=invite.company_name or address.split("@")[0])
+    await grant_pilot_plan(db, str(org.id))
     user = User(
         email=address, hashed_password=hashed_password, full_name=full_name, role=UserRole.OWNER,
         org_id=org.id, email_verified_at=now,  # the invite was e-mailed to this address

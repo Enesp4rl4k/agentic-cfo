@@ -5,14 +5,18 @@ Nothing leaves the process: the invitation is read from the outbox row, like the
 """
 from __future__ import annotations
 
+import uuid
+
 import pytest
 import pytest_asyncio
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from app.config import get_settings
 from app.models.organization import Organization, OrgMembership
 from app.models.pilot import PilotInvite
+from app.models.usage_event import BillingSubscription
 from app.models.user import User
+from app.services.usage_meter import UsageLimitExceeded, check_upload_limit, get_org_plan
 from tests.api_helpers import PAROLA, bellek_istemcisi, emailed_token, kullanici
 
 P = "/api/v1"
@@ -269,3 +273,40 @@ async def test_a_live_sender_adds_no_notice(client, monkeypatch):
     mode(monkeypatch, "open")
     reg = (await client.post(f"{P}/auth/register", json={"email": "a@b.co", "password": PAROLA})).json()["data"]
     assert reg["mail_delivery"] == "live" and reg["mail_notice"] is None
+
+
+# ── the pilot plan: a pilot company is not on the 3-uploads-a-month free fallback ────────────────────────────
+
+async def test_a_pilot_invited_company_gets_a_recorded_pilot_plan_and_is_not_held_to_the_free_limit(client, monkeypatch):
+    headers = await operator_headers(client, monkeypatch)
+    mode(monkeypatch, "invite_only")
+    await issue(client, headers)
+    token = await emailed_token(client, "pilot_invite", "sahip@yenisirket.com")
+    done = await client.post(f"{P}/auth/register", json={"email": "sahip@yenisirket.com", "password": PAROLA, "invite_token": token})
+    assert done.status_code == 201, done.text
+    org_id = done.json()["data"]["org_id"]
+    async with client._maker() as db:
+        rows = (await db.execute(select(BillingSubscription).where(BillingSubscription.org_id == org_id))).scalars().all()
+        assert [(r.plan, r.status, r.stripe_subscription_id) for r in rows] == [("pilot", "active", None)]
+        assert await get_org_plan(org_id, db) == "pilot"
+        for _ in range(5):  # beyond the free plan's 3: the pilot company keeps uploading
+            await db.execute(text("INSERT INTO usage_events (id, org_id, resource, quantity) VALUES (:i, :o, 'upload', 1)"),
+                             {"i": uuid.uuid4().hex, "o": org_id})
+        await db.commit()
+        await check_upload_limit(org_id, db)  # does not raise
+        monkeypatch.setattr(get_settings(), "pilot_uploads_per_month", 5)  # the allowance is a setting
+        with pytest.raises(UsageLimitExceeded) as hit:
+            await check_upload_limit(org_id, db)
+    assert "Pilot" in str(hit.value) and "platform yöneticinizle" in str(hit.value) and "5/5" in str(hit.value)
+
+
+async def test_a_company_without_a_subscription_still_gets_the_free_limit(client, monkeypatch):
+    _, org_id, _ = await kullanici(client, "serbest@example.com", role="owner")
+    async with client._maker() as db:
+        assert await get_org_plan(str(org_id), db) == "free"
+        for _ in range(3):
+            await db.execute(text("INSERT INTO usage_events (id, org_id, resource, quantity) VALUES (:i, :o, 'upload', 1)"),
+                             {"i": uuid.uuid4().hex, "o": str(org_id)})
+        await db.commit()
+        with pytest.raises(UsageLimitExceeded, match="3/3"):
+            await check_upload_limit(str(org_id), db)

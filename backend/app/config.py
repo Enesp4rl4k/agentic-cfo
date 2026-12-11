@@ -363,6 +363,9 @@ class Settings(BaseSettings):
     # Default invite_only: a host that forgets the setting is closed, not open.
     registration_mode: Literal["open", "invite_only", "closed"] = "invite_only"
     pilot_invite_expire_days: int = 14
+    # Uploads per month of a company created by a pilot invite (plan "pilot", services/usage_meter.py). A pilot
+    # uploads bank statements weekly plus invoices; the free plan's 3 would be spent in the first week. -1 = unlimited.
+    pilot_uploads_per_month: int = 100
 
     # Operator notifications (services/operator_alerts.py): a mail to PLATFORM_OPERATOR_EMAILS through the
     # outbox. One alert code, subject and window is sent once per cool-down, however often it fires.
