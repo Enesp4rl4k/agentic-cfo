@@ -128,6 +128,9 @@ async def lifespan(app: FastAPI):
         logger.info("SQLite: tables ensured via create_all.")
     else:
         logger.info("PostgreSQL mode: skipping create_all — expecting Alembic migrations.")
+        from app.core.schema_guard import enforce_schema_at_startup
+
+        await enforce_schema_at_startup(settings)  # exit 1 when the schema is behind (production-like only)
 
     # Production: a configured durable checkpointer that cannot be built stops startup (no per-process fallback).
     from app.agents.checkpointer import verify_checkpointer

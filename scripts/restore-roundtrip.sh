@@ -153,13 +153,11 @@ start_api() {
 }
 stop_api() { kill "$API_PID" 2>/dev/null || true; wait "$API_PID" 2>/dev/null || true; API_PID=""; }
 
-start_api
-ready_code="$(curl -s --max-time 10 -o "$WORK/ready.json" -w '%{http_code}' "http://127.0.0.1:${RT_API_PORT}/api/v1/ready")"
-[[ "$ready_code" == 503 ]] || { cat "$WORK/ready.json"; die "/ready answered $ready_code on a database behind the code (want 503)"; }
-# Anonymous callers see verdicts only (the revision is for operators): migrations must be "fail".
-grep -q '"migrations": *"fail"' "$WORK/ready.json" || { cat "$WORK/ready.json"; die "/ready did not report migrations 'fail'"; }
-log "/api/v1/ready answers 503 with migrations 'fail'"
-stop_api
+# The API itself refuses to start on a schema behind the code (app/core/schema_guard.py, readiness 2.3).
+(cd "$REPO_ROOT/backend" && timeout 120 python -m uvicorn app.main:app --host 127.0.0.1 --port "$RT_API_PORT") \
+  >"$WORK/api-behind.log" 2>&1 && { tail -20 "$WORK/api-behind.log"; die "the API started on a database behind the code"; }
+grep -q 'database schema is behind' "$WORK/api-behind.log" || { tail -40 "$WORK/api-behind.log"; die "the API did not refuse with the schema message"; }
+log "the API refuses to start on a database behind the code"
 
 in_backend alembic upgrade head >/dev/null
 in_backend python -m app.core.preflight --db || die "preflight refused the database after migrating"
