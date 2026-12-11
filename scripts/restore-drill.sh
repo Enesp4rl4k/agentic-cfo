@@ -94,11 +94,18 @@ docker network create --internal "$NET" >/dev/null
 docker run -d --name "$PG" --network "$NET" \
   -e POSTGRES_USER=aicfo -e POSTGRES_DB=aicfo -e POSTGRES_PASSWORD="$PGPASS" \
   pgvector/pgvector:pg16 >/dev/null
-for _ in $(seq 1 60); do
-  docker exec "$PG" pg_isready -U aicfo -d aicfo >/dev/null 2>&1 && break
+# Ready means answering on TCP, not on the unix socket: the image's entrypoint runs a temporary
+# server during initdb that listens on the socket only, and a socket check passes there and then
+# fails a moment later when that server stops ("postgres did not start", seen in CI). The real
+# server listens on TCP; two consecutive answers rule out a check that landed on the switch-over.
+pg_up() { docker exec "$PG" pg_isready -h 127.0.0.1 -U aicfo -d aicfo >/dev/null 2>&1; }
+ok_in_a_row=0
+for _ in $(seq 1 90); do
+  if pg_up; then ok_in_a_row=$((ok_in_a_row + 1)); else ok_in_a_row=0; fi
+  [[ $ok_in_a_row -ge 2 ]] && break
   sleep 1
 done
-docker exec "$PG" pg_isready -U aicfo -d aicfo >/dev/null || { echo "drill: postgres did not start" >&2; exit 1; }
+[[ $ok_in_a_row -ge 2 ]] || { echo "drill: postgres did not start" >&2; exit 1; }
 
 docker exec -i "$PG" pg_restore -U aicfo -d aicfo --no-owner --exit-on-error < "$B/db.dump"
 log "pg_restore ok"
