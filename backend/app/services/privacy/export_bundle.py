@@ -3,7 +3,7 @@
     manifest.json     format, scope, time, per dataset: file, row count, columns, whether it was cut by the size bound;
                       the uploaded files included and those omitted; what is never exported
     README.txt        the same, for a person (Turkish and English)
-    ledger.jsonl, open_items.jsonl, journal_entries.jsonl, journal_lines.jsonl, decisions.jsonl, audit_log.jsonl,
+    ledger.jsonl, open_items.jsonl, journal_entries.jsonl, journal_lines.jsonl, decisions.jsonl,
                       outbox_messages.jsonl (metadata only: no body, key or error text), members.json, settings.json, uploads.json
     files/<job id>/<file name>   the uploaded files, in upload order, until the size bound is reached
 
@@ -51,6 +51,15 @@ def _plain(value: Any) -> Any:
 
 OUTBOX_COLUMNS = ("id", "channel", "recipient", "subject", "kind", "transport", "delivery_class", "source", "status",
                   "attempts", "created_at", "sent_at")
+
+
+EXCLUDED_AUDIT_LOG = {
+    "dataset": "audit_log",
+    "reason_tr": "Denetim kaydi sirket bazinda tutulmaz; bir kisi birden fazla sirkette calisabildiginden guvenle ayrilamaz. "
+                 "Isletmeciden talep uzerine verilir.",
+    "reason_en": "The audit log is not stored per company, so it cannot be split safely (one person can work in several "
+                 "companies). It is available on request from the operator.",
+}
 
 
 def exportable(table: Table) -> list[str]:
@@ -126,11 +135,7 @@ async def build(db: AsyncSession, org_id: str, dest: Path, storage_root: Path, m
         datasets["journal_lines"] = await _dataset(
             db, zf, budget, "journal_lines.jsonl", jl, jl.c.entry_id.in_(select(je.c.id).where(je.c.org_id == org_id)))
         datasets["decisions"] = await _dataset(db, zf, budget, "decisions.jsonl", dc, dc.c.org_id == org_id, "decided_at")
-        # The audit log has no org column: an entry belongs to the company when its actor is a member of it.
-        al, ob = T["audit_logs"], T["outbox_messages"]
-        member_ids = select(members.c.user_id).where(members.c.org_id == org_id)
-        datasets["audit_log"] = await _dataset(
-            db, zf, budget, "audit_log.jsonl", al, al.c.user_id.in_(member_ids), "created_at")
+        ob = T["outbox_messages"]
         # Outbox: who was written to, about what, and how it went. Never the body (it can carry a security link), the
         # idempotency key, or the raw error text.
         datasets["outbox_messages"] = await _dataset(
@@ -168,6 +173,7 @@ async def build(db: AsyncSession, org_id: str, dest: Path, storage_root: Path, m
             "files": {"included": len(included), "omitted": omitted},
             "size_bound_reached": budget.cut,
             "never_exported": list(NEVER),
+            "excluded": [EXCLUDED_AUDIT_LOG],
             "money": "integer kurus as stored; divide by 100 for lira",
         }
         _put(zf, "manifest.json", manifest)
@@ -213,13 +219,15 @@ TR: Bu paket sirketinizin verisidir. manifest.json her veri setinin dosyasini, s
 siniri nedeniyle kesilip kesilmedigini ve eklenen / eklenemeyen yuklenmis dosyalari soyler. *.jsonl dosyalarinda her satir
 bir kayittir. Tutarlar kurus cinsinden tam sayidir (100'e bolun). Parola ozeti, API anahtari, token, sifreli entegrasyon
 bilgisi, webhook adresi, faturalama kimligi ve metin gomme vektorleri hicbir zaman pakete konmaz.
-audit_log.jsonl sirket uyelerinin islem kayitlaridir; outbox_messages.jsonl giden iletilerin ustverisidir (alici, konu,
-durum, deneme sayisi, tarihler) - ileti metni ve hata metni yoktur.
+outbox_messages.jsonl giden iletilerin ustverisidir (alici, konu,
+durum, deneme sayisi, tarihler) - ileti metni ve hata metni yoktur. Denetim kaydi (audit log) sirket bazinda tutulmadigi
+icin guvenle ayrilamaz, pakette yoktur; isletmeciden talep uzerine verilir.
 
 EN: This bundle is your company's data. manifest.json names each dataset's file, row count and columns, whether the size
 bound cut it, and the uploaded files included or omitted. In *.jsonl files each line is one record. Amounts are integer
 kurus (divide by 100). Password hashes, API keys, tokens, encrypted integration credentials, webhook URLs, billing
 identifiers and text embeddings are never included.
-audit_log.jsonl holds the actions of the company's members; outbox_messages.jsonl is outgoing-message metadata
-(recipient, subject, status, attempts, dates) - no message body and no error text.
+outbox_messages.jsonl is outgoing-message metadata
+(recipient, subject, status, attempts, dates) - no message body and no error text. The audit log is not stored per
+company, so it cannot be split safely and is not in the bundle; it is available on request from the operator.
 """
