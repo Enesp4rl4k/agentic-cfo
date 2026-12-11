@@ -38,6 +38,31 @@ _session_factory = None
 _lock = threading.Lock()
 
 
+_process_role = "api"
+
+
+def set_process_role(role: str) -> None:
+    """Mark this process as "api" (default) or "worker". Call before the engine is first used: workers get their own
+    (by default no) statement and lock limits, because analyses, backfills and crons run long legitimate statements."""
+    global _process_role, _engine, _session_factory
+    if role not in ("api", "worker"):
+        raise ValueError(f"unknown process role {role!r}")
+    with _lock:
+        if role != _process_role:
+            _process_role = role
+            _engine = None
+            _session_factory = None
+
+
+def postgres_server_settings(settings, role: str) -> dict[str, str]:
+    """`statement_timeout` / `lock_timeout` (ms) for a Postgres connection; a limit of 0 is left out (off)."""
+    if role == "worker":
+        limits = {"statement_timeout": settings.worker_db_statement_timeout_ms, "lock_timeout": settings.worker_db_lock_timeout_ms}
+    else:
+        limits = {"statement_timeout": settings.db_statement_timeout_ms, "lock_timeout": settings.db_lock_timeout_ms}
+    return {name: str(ms) for name, ms in limits.items() if ms > 0}
+
+
 def _build_engine():
     settings = get_settings()
     if settings.database_url.startswith("sqlite"):
@@ -63,6 +88,9 @@ def _build_engine():
             "max_overflow": settings.db_max_overflow,
             "pool_recycle": 1800,
         }
+        server_settings = postgres_server_settings(settings, _process_role)
+        if server_settings:
+            kwargs["connect_args"] = {"server_settings": server_settings}
     return create_async_engine(settings.database_url, **kwargs)
 
 

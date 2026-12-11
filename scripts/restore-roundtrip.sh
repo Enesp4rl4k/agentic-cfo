@@ -66,6 +66,8 @@ app_env() {
   export OPENAI_API_KEY="llm-placeholder-ci" LANGGRAPH_CHECKPOINT=memory
   # APP_ENV is required with Postgres, and invite-only registration needs a mail sender (never used here).
   export APP_ENV=production SMTP_USER=roundtrip
+  # Production preflight requires a Host allow-list; the API is reached on 127.0.0.1 (health, ready, smoke test).
+  export ALLOWED_HOSTS="localhost,127.0.0.1"
   ERASURE_PSEUDONYM_SECRET="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"; export ERASURE_PSEUDONYM_SECRET  # production preflight requires its own value
   export PRIVACY_NOTICE_URL="https://app.roundtrip.test/aydinlatma" TERMS_URL="https://app.roundtrip.test/kosullar"  # production preflight requires both
   SMTP_PASSWORD="$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' ')"; export SMTP_PASSWORD
