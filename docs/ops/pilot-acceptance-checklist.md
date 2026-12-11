@@ -1,59 +1,85 @@
-# Pilot acceptance checklist
+# Pilot kabul listesi (güncel: 2026-12-11)
 
-Tick every line before inviting the first company. Each line names its evidence; a line you cannot show
-evidence for is not ticked. The audit ([operational-readiness-2026-11.md](operational-readiness-2026-11.md))
-explains the reasons and ratings. "Blocker" lines are the ones the audit rated GAP, blocker.
+İlk şirketi davet etmeden önce her satır işaretlenmiş olmalı. Her satırın bir durumu vardır:
 
-## A. Decisions the owner makes
+- **Hazır**: kanıtı yanında; kutu işaretli (`[x]`).
+- **Açık**: eksik olan ve kararı verenin adı (biz = geliştirme, sahip = iş sahibi); kutu boş.
+- **Doğrulanamadı**: neden doğrulanamadığı yazılı; kutu boş. Sunucuda yapılacak kontrol.
 
-- [ ] Hosting provider chosen and the VPS exists in Turkey (D8). Evidence: the contract.
-- [ ] Domain, `APP_DOMAIN` and `API_DOMAIN` resolve to the VPS (`dig +short`). Evidence: command output.
-- [x] Registration policy decided and applied (D1: closed, invitation only; `REGISTRATION_MODE=invite_only`, PR #139). Evidence: `POST /auth/register` without an invite answers 403 on the host; the register page says "yalnızca davetle".
-- [ ] The first operator account exists (`scripts/issue_pilot_invite.py`, [runbooks/onboard-company.md](runbooks/onboard-company.md)). Evidence: the operator signs in and `GET /api/v1/pilot/invites` answers 200.
-- [ ] Mail provider chosen, SPF, DKIM and DMARC pass (D2). Evidence: "show original" of a received invitation ([mail.md](mail.md)).
-- [ ] Backup destination chosen, in Turkey, separate from the VPS provider (D3). Evidence: `rclone lsd` output.
-- [ ] Alert channel chosen: an uptime monitor on `/api/v1/ready` and a backup heartbeat ping (D4). Evidence: a test alert received.
-- [ ] LLM provider decided with a lawyer, or the narrative features switched off (D6). Evidence: the decision note.
-- [ ] Erasure retention decided (D7) and the KVKK documents of PR #68 reviewed by a lawyer. Evidence: the lawyer's reply.
+Kanıtı gösterilemeyen satır işaretlenmez. Nedenler ve derecelendirme: [operational-readiness-2026-11.md](operational-readiness-2026-11.md).
+"Engel" satırları ilk şirketten önce kapanmalıdır veya sahip bilerek kabul etmelidir.
 
-## B. The host is configured
+## Özet (10 satır)
 
-- [ ] `APP_ENV` is set (production) and `REGISTRATION_MODE` is not `open` (the host says so on `/api/v1/version` and `/auth/registration`). Evidence: both responses.
-- [ ] `.env` is mode 600, not in git, and passes the preflight: `dc run --rm --no-deps backend python -m app.core.preflight --db`
-      exits 0 with no `FATAL`. Evidence: output ([configuration.md](configuration.md)).
-- [ ] No `WARN` left that you have not decided to accept: mail sender, LLM key, `SENTRY_DSN`, `TRUSTED_PROXY_COUNT=1`,
-      `FIELD_ENCRYPTION_KEY`, `ERASURE_PSEUDONYM_SECRET` (own random value, never rotated), `PRIVACY_NOTICE_URL` and `TERMS_URL` (required in production: public https links that open; a missing or malformed value is FATAL), `PLATFORM_OPERATOR_EMAILS` (two operators), `SUPPORT_CONTACT`. Evidence: the same output.
-- [ ] `APP_ENV=production`, `DEMO_MODE` unset, `NEXT_PUBLIC_DEMO_MODE=false`, `NEXT_PUBLIC_LEGACY_DASHBOARDS=false` (built, not just set). Evidence: `.env`; `/cto` shows "not found" when signed in.
-- [ ] The host holds the parser memory minimum: API container (`backend`) **>= 2.5 GB** (`mem_limit: 2560m`), worker **>= 2 GB** (`2g`), plus Postgres and Redis (about 8.8 GB of limits in all: plan a 12 GB host). On Kubernetes the backend limit is `2560Mi` (`k8s/20-backend.yaml`, Helm `backend.resources.limits.memory`). Evidence: `docker inspect -f '{{.HostConfig.Memory}}' <backend and worker>` and no `parser_memory_exceeds_container` in the preflight output ([parser-sizing.md](parser-sizing.md)).
-- [ ] Only ports 22, 80, 443 are reachable from outside; Postgres and Redis are not (`nmap` from another host). Evidence: scan output.
-- [ ] `./scripts/smoke-test.sh --api ... --app ... --expect-commit <sha> --strict` ends `SMOKE TEST PASSED`. Evidence: output.
-- [ ] `GET /api/v1/ready` says `ready`, not `degraded`, five minutes after start. Evidence: response.
+1. Hazır: kayıt yalnızca davetle; pilot davetiyle açılan şirket `pilot` planı alır (yükleme sınırı `PILOT_UPLOADS_PER_MONTH`, varsayılan 100).
+2. Hazır: yedek betiği ve geri yükleme tatbikatı CI "Production stack" işinde kanıtlı; eski `/ceo` ekranı gizli.
+3. Dikkat: #198'den önce davet edilen şirketlerin plan satırı yok, ücretsiz sınırda kalırlar.
+4. Engel (sahip): üretim sunucusu ve alan adı yok; aşağıdaki B bölümünün çoğu buna bağlı.
+5. Engel (sahip): yedek hedefi yok; sunucuda üç gece yedek ve gerçek anahtarla tatbikat yapılmadı.
+6. Engel (sahip): uyarı kanalı kurulmadı; deneme uyarısı alınmadı.
+7. Engel (biz): `/ready` üretim yığını koşusunda `scheduler: degraded` gösteriyor; inceleniyor.
+8. Açık: izin verilen host (allowed-hosts) ara katmanı yok; Pazartesi bülteni saat metni tutarsız (düzeltiliyor); yükleme analizi dakikalar sürüyor.
+9. Açık: KVKK belgeleri (PR #68) birleşmedi; LLM sağlayıcısı ve saklama kararı bekliyor.
+10. Sahibin kararı: sunucu ve alan adı, posta, yedek hedefi, uyarı kanalı, LLM sağlayıcısı, silme saklama süresi, KVKK belgeleri.
 
-## C. Backups
+## A. Sahibin vereceği kararlar
 
-- [ ] **Blocker:** the nightly backup ran at least three nights and the newest remote archive is under 24 hours old. Evidence: `rclone lsl` ([runbooks/db-restore.md](runbooks/db-restore.md)).
-- [ ] **Blocker:** a restore drill on the host ended `RESULT: OK` with the owner's real key, before real data. Evidence: drill output and date.
-- [ ] The age private key is in the owner's password manager and not on the server. Evidence: the owner confirms.
-- [ ] CI is green on the "Backup and restore roundtrip" step of the `Migrations on Postgres` job (the mechanics of dump, restore, migrate, health). Evidence: [ci.yml](../../.github/workflows/ci.yml).
+- [ ] **Açık (sahip, D8).** Sunucu sağlayıcısı seçilmedi, Türkiye'de VPS yok. Kanıt: sözleşme.
+- [ ] **Açık (sahip, D8).** Alan adı yok; `APP_DOMAIN` ve `API_DOMAIN` sunucuya çözülmüyor. Kanıt: `dig +short` çıktısı.
+- [x] **Hazır.** Kayıt politikası karar verildi ve uygulandı (D1: yalnızca davet; `REGISTRATION_MODE=invite_only`, varsayılan). Kanıt: `backend/app/config.py` (`registration_mode`); `backend/tests/test_pilot_onboarding.py::test_register_without_an_invite_creates_nothing`.
+- [ ] **Doğrulanamadı.** İlk operatör hesabı: sunucu olmadan sınanamaz. Betik `backend/scripts/issue_pilot_invite.py` (eski sürümde yolu yanlış yazılıydı), adımlar [runbooks/onboard-company.md](runbooks/onboard-company.md). Kanıt, sunucuda: operatör giriş yapar ve `GET /api/v1/pilot/invites` 200 verir.
+- [ ] **Açık (sahip, D2).** Posta sağlayıcısı seçilmedi; SPF, DKIM, DMARC yok. Kanıt: gelen davetin "orijinali göster" çıktısı ([mail.md](mail.md)).
+- [ ] **Açık (sahip, D3).** Yedek hedefi seçilmedi (Türkiye'de, VPS sağlayıcısından ayrı). Kanıt: `rclone lsd` çıktısı.
+- [ ] **Açık (sahip, D4).** Uyarı kanalı seçilmedi: `/api/v1/ready` için dış izleme ve yedek nabız. Kanıt: alınan deneme uyarısı.
+- [ ] **Açık (sahip, D6).** LLM sağlayıcısı karar verilmedi (varsayılan DeepSeek, `LLM_DATA_MODE` varsayılanı `masked`). Karar not olarak yazılmalı.
+- [ ] **Açık (sahip + avukat, D7).** Silme saklama süresi (D7) ve KVKK belgeleri (PR #68, birleşmedi) avukata gösterilmedi. Kanıt: avukatın yanıtı.
+- [ ] **Açık (sahip).** #198'den önce davet edilmiş şirket varsa (plan satırı yok, ücretsiz sınırda) `pilot` planı verilmeli. Varsa listesi yok.
 
-## D. Operations
+## B. Sunucu yapılandırması
 
-- [ ] **Blocker:** an alert actually reaches the owner when `/api/v1/ready` fails (external monitor) and when the backup does not run (`OPS_REPORT_TOKEN` set, `scripts/report-backup.sh failed` called once on purpose: an `[Tiphys] Yedekleme başarısız` mail arrives at an operator). Evidence: a deliberate test.
-- [ ] The Monday briefing arrived by e-mail at a test company, on a Monday, from the scheduler (not by hand) ([runbooks/briefing-not-sent.md](runbooks/briefing-not-sent.md)). Evidence: the mail and `worker` log line.
-- [ ] A worker restart at 07:00 UTC does not lose the briefing: restart the worker on a Monday between 07:00 and 07:10 and see the briefing arrive within about 11 minutes (catch-up; audit 6.3; ledger `scheduled_job_runs`). Evidence: the mail and the `catch-up` log line.
-- [ ] Verification, reset, organisation-invitation and pilot-invitation mail each reached a real mailbox ([runbooks/login-and-email.md](runbooks/login-and-email.md)). Evidence: three received mails.
-- [ ] The IP allow-list break-glass was run once on a test company ([runbooks/ip-allowlist-lockout.md](runbooks/ip-allowlist-lockout.md)). Evidence: the decision record.
-- [ ] The owner has read every page in [runbooks/](runbooks/) and knows where the commands are.
+Bu bölümün satırları çalışan bir sunucu gerektirir. CI'ın aynı şeyi sıfırdan kurulan yığında yaptığı yerde bu yazılıdır.
 
-## E. Data and security
+- [ ] **Doğrulanamadı** (sunucu yok). `APP_ENV` üretim ve `REGISTRATION_MODE` `open` değil. Kod tarafı Hazır: Postgres ile `APP_ENV` zorunlu (`core/preflight.py` `_env_findings`), `docker-compose.prod.yml` varsayılanı `production`. Kanıt, sunucuda: `/api/v1/version` ve `/auth/registration` yanıtları.
+- [ ] **Doğrulanamadı** (sunucu yok). `.env` kipi 600, git dışı ve preflight temiz: `dc run --rm --no-deps backend python -m app.core.preflight --db` çıkış 0, `FATAL` yok. CI aynı komutu atılabilir değerlerle sınar (`scripts/stack-ci.sh preflight`); gerçek `.env` için sunucuda çalıştırılmalı ([configuration.md](configuration.md)).
+- [ ] **Doğrulanamadı** (sunucu yok). Kabul etmediğiniz `WARN` kalmamalı: posta göndericisi, LLM anahtarı, `SENTRY_DSN`, `TRUSTED_PROXY_COUNT=1`, `FIELD_ENCRYPTION_KEY`, `ERASURE_PSEUDONYM_SECRET` (kendi rastgele değeri, hiç değişmez), `PRIVACY_NOTICE_URL` ve `TERMS_URL` (üretimde zorunlu, açılan https bağlantısı; eksik veya bozuksa FATAL), `PLATFORM_OPERATOR_EMAILS` (iki operatör), `SUPPORT_CONTACT`. Kanıt: aynı çıktı.
+- [ ] **Doğrulanamadı** (sunucu yok). `DEMO_MODE` ayarsız, `NEXT_PUBLIC_DEMO_MODE=false`, `NEXT_PUBLIC_LEGACY_DASHBOARDS=false` (derlemede). Kod tarafı Hazır: compose derleme argümanları bu değerleri verir (`docker-compose.prod.yml`), `/ceo`, `/cto` ve diğer eski ekranlar "bulunamadı" verir (`frontend/src/lib/legacy-dashboards.ts`, `frontend/src/__tests__/legacy-dashboards.test.tsx`; PR #199). Kanıt, sunucuda: `/ceo` ve `/cto` oturum açıkken "bulunamadı" gösterir.
+- [ ] **Doğrulanamadı** (sunucu yok). Bellek alt sınırı: API (`backend`) en az 2,5 GB (`mem_limit: 2560m`), worker en az 2 GB (`2g`), Postgres ve Redis ile toplam yaklaşık 8,8 GB; 12 GB sunucu planlayın. Kubernetes'te backend sınırı `2560Mi`. Kod tarafı Hazır: `docker-compose.prod.yml` değerleri, `core/preflight.py` `_parser_memory_findings`. Kanıt, sunucuda: `docker inspect -f '{{.HostConfig.Memory}}'` ve preflight çıktısında `parser_memory_exceeds_container` yok ([parser-sizing.md](parser-sizing.md)).
+- [ ] **Doğrulanamadı** (sunucu yok). Dışarıdan yalnızca 22, 80, 443 erişilebilir; Postgres ve Redis değil. Kod tarafı: compose'ta yalnızca Caddy port açar (`docker-compose.prod.yml`). Kanıt, sunucuda: başka makineden `nmap`.
+- [ ] **Doğrulanamadı** (sunucu yok). `./scripts/smoke-test.sh --api ... --app ... --expect-commit <sha> --strict` `SMOKE TEST PASSED` ile biter. CI duman testini kendi yığınında çalıştırır (`.github/workflows/stack.yml`); gerçek sunucu için çalıştırılmalı.
+- [ ] **Açık (biz).** `GET /api/v1/ready` beş dakika sonra `ready` demeli. Üretim yığını koşusunda `scheduler: degraded` görüldü ve ayrıca inceleniyor; CI `degraded`'i de kabul ettiği için bunu yakalamaz (`scripts/stack-ci.sh` satır 177). `--strict` ile duman testi bu durumda başarısız olur. Kanıt: yanıt.
+- [ ] **Açık (biz).** İzin verilen host ara katmanı yok; API her `Host` başlığına yanıt verir. Caddy iki adı yönlendirdiği için risk düşük; kararı biz veririz, sahip bilmeli.
 
-- [ ] A test company's upload to briefing ran end to end on the host with a real-shaped file (the Playwright "Pilot flow" job covers the code, not the host). Evidence: screenshots.
-- [ ] A test company's organisation erasure was requested, confirmed and verified ([runbooks/offboard-and-erasure.md](runbooks/offboard-and-erasure.md)). Evidence: the proof record.
-- [ ] Cookie flags checked once in the browser (`Secure`, `HttpOnly`, `SameSite`) for the NextAuth session (audit 1.13). Evidence: devtools screenshot.
-- [ ] Response headers of API and app checked by the smoke test; the missing frontend CSP is accepted knowingly (audit 8.3).
-- [ ] The accepted GAPs in the audit (8.6 upload limits, 8.10 dependency audit, 8.12 database role, 9.3 export, 9.4 retention) were read and accepted by the owner. Evidence: initials and date on this page.
+## C. Yedekler
 
-## F. The first company
+- [x] **Hazır.** Yedek betiği mekaniği: `scripts/backup.sh` şifreli arşiv üretir, uzak hedefe koyar, başarı işareti yazar. Kanıt: CI "Production stack" işi `backup` aşaması (`scripts/stack-ci.sh` `phase_backup`, `.github/workflows/stack.yml`).
+- [x] **Hazır.** Geri yükleme tatbikatı betiği: `scripts/restore-drill.sh` `RESULT: OK` ile biter; şirket, kullanıcı ve yüklenen dosya geri gelir (PR #197). Kanıt: CI "Production stack" işi `restore` aşaması (`scripts/stack-ci.sh` `phase_restore`).
+- [x] **Hazır.** Dump, geri yükleme, migrate, sağlık mekaniği CI'da: `Migrations on Postgres` işinde "Backup and restore roundtrip" adımı. Kanıt: [ci.yml](../../.github/workflows/ci.yml), `scripts/restore-roundtrip.sh`.
+- [ ] **Açık (sahip), engel.** Gece yedeği sunucuda en az üç gece çalışmadı; yedek hedefi yok (D3). En yeni uzak arşiv 24 saatten genç olmalı. Kanıt: `rclone lsl` ([runbooks/db-restore.md](runbooks/db-restore.md)).
+- [ ] **Açık (sahip), engel.** Sahibin gerçek anahtarıyla sunucuda geri yükleme tatbikatı yapılmadı; gerçek veri girmeden önce `RESULT: OK` gerekir. CI yalnızca atılabilir anahtarı sınar. Kanıt: tatbikat çıktısı ve tarih.
+- [ ] **Açık (biz + sahip).** `docs/ops/staging.md` içindeki cron satırı `report-backup.sh` çağırmıyor ve `OPS_REPORT_TOKEN` verilmedi; başarısız veya bayat yedek haber vermez. Kanıt: satır eklendi, token verildi.
+- [ ] **Açık (sahip).** age özel anahtarı sahibin parola yöneticisinde ve sunucuda değil. Kanıt: sahibin onayı.
 
-- [ ] [runbooks/onboard-company.md](runbooks/onboard-company.md) done with them, not for them.
-- [ ] They know: who to write to (`SUPPORT_CONTACT`), that backups are nightly, what a held row is, and that numbers older than seven days say "last known".
+## D. İşletme
+
+- [ ] **Açık (sahip, D4), engel.** Uyarı gerçekten sahibe ulaşmalı: `/api/v1/ready` bozulunca (dış izleme) ve yedek çalışmayınca (`OPS_REPORT_TOKEN` verilmiş, `scripts/report-backup.sh failed` bilerek bir kez çağrılmış, bir operatöre `[Tiphys] Yedekleme başarısız` postası gelmiş). Uygulama tarafı Hazır: `backend/app/services/operator_alerts.py`, `services/ops_watch.py`, `tests/test_operator_ops.py`. Kanıt: bilerek yapılmış deneme.
+- [ ] **Doğrulanamadı** (sunucu ve posta yok). Pazartesi bülteni bir test şirketine, Pazartesi günü, zamanlayıcıdan (elle değil) e-postayla gelmeli ([runbooks/briefing-not-sent.md](runbooks/briefing-not-sent.md)). Zamanlayıcı Pazartesi 07:00 UTC'de çalışır (`backend/app/scheduler.py:908`). Kanıt: posta ve `worker` günlük satırı.
+- [ ] **Açık (biz).** Pazartesi bülteni saat metni tutarsız (ekran ve belge ile zamanlayıcı saati uyuşmuyor); ayrıca düzeltiliyor. Düzelince bu satır kapanır.
+- [x] **Hazır.** Kaçan bülten telafisi kodda ve testte: defter `scheduled_job_runs`, açılıştan sonra ve her 10 dakikada telafi işi. Kanıt: `backend/tests/test_schedule_catchup.py`. Sunucuda deneme (07:00-07:10 arası worker yeniden başlat, yaklaşık 11 dakikada bülten gelmeli) ayrıca **Doğrulanamadı**, sunucu yok.
+- [ ] **Doğrulanamadı** (posta sağlayıcısı yok). Doğrulama, sıfırlama, şirket daveti ve pilot daveti postalarının her biri gerçek bir posta kutusuna ulaşmalı ([runbooks/login-and-email.md](runbooks/login-and-email.md)). Kanıt: gelen üç posta.
+- [x] **Hazır.** Posta yokken dürüst yanıt: gönderilemeyen davet reddedilir ve oluşturulmaz; üretimde göndericisiz davetle kayıt FATAL. Kanıt: `backend/tests/test_pilot_onboarding.py`; `core/preflight.py` `_mail_findings`.
+- [ ] **Doğrulanamadı** (sunucu yok). IP izin listesi acil çıkışı bir test şirketinde bir kez çalıştırılmalı ([runbooks/ip-allowlist-lockout.md](runbooks/ip-allowlist-lockout.md)). Kanıt: karar kaydı.
+- [ ] **Açık (sahip).** Sahip [runbooks/](runbooks/) altındaki 13 sayfayı okuyup komutların yerini bilmeli. Sayfalar yazılı (Hazır); okunduğunun kanıtı yok.
+
+## E. Veri ve güvenlik
+
+- [ ] **Doğrulanamadı** (sunucu yok). Bir test şirketinin yüklemeden bültene kadar akışı sunucuda gerçek biçimli dosyayla çalışmalı. Kod tarafı Hazır: Playwright "Pilot flow" işi (`.github/workflows/e2e.yml`, `frontend/e2e/pilot-flow.spec.ts`) kodu sınar, sunucuyu değil. Kanıt: ekran görüntüleri.
+- [ ] **Açık (sahip karar verir).** Yükleme analizi dakikalar sürüyor (iş zaman aşımı 600 sn, `backend/app/worker.py`). Yükleme ekranı metinleri sadeleştirildi (PR #199) ama süre kısalmadı. Müşteriye bunun söylenmesi veya sürenin kısaltılması gerekir. Karar: sahip.
+- [ ] **Doğrulanamadı** (sunucu yok). NextAuth oturumunun çerez bayrakları (`Secure`, `HttpOnly`, `SameSite`) tarayıcıda bir kez kontrol edilmeli (denetim 1.13). Kanıt: devtools ekran görüntüsü.
+- [ ] **Doğrulanamadı** (sunucu yok). API ve uygulamanın yanıt başlıkları sunucuda duman testiyle kontrol edilmeli. Kod tarafı Hazır: API CSP'si ve ön yüz nonce'lu CSP (`backend/app/middleware/security_headers.py`, `frontend/src/middleware.ts`). `CSP_REPORT_ONLY` sunucuda boş olmalı.
+- [ ] **Açık (sahip).** Bir test şirketinin silinmesi istenmeli, onaylanmalı ve doğrulanmalı ([runbooks/offboard-and-erasure.md](runbooks/offboard-and-erasure.md)). Kod tarafı Hazır: `backend/tests/test_org_erasure.py`. Kanıt: kanıt kaydı.
+- [ ] **Açık (sahip).** Kabul edilen açıklar sahip tarafından okunup kabul edilmeli: yükleme sınırları (zip-bomba, PDF sayfa; denetim 8.6), bağımlılık denetimi yok (8.10), veritabanı rolü (8.12), şirket verisi dışa aktarımı yok (9.3), saklama süresi (9.4). Kanıt: bu sayfada baş harf ve tarih.
+
+## F. İlk şirket
+
+- [ ] **Açık (sahip).** [runbooks/onboard-company.md](runbooks/onboard-company.md) şirketle birlikte yapılmalı, onlar yerine değil. Önce yukarıdaki engeller kapanmalı.
+- [ ] **Açık (sahip).** Şirket şunları bilmeli: kime yazacağı (`SUPPORT_CONTACT`), yedeklerin gecelik olduğu, "bekleyen kayıt" nedir, yedi günden eski rakamların "son bilinen" yazdığı. Kod tarafı: son bilinen etiketi `frontend/src/lib/i18n/messages/tr.ts`.
