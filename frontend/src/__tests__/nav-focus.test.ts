@@ -89,7 +89,7 @@ describe("PROFILE_NAV: the menu by company-size profile", () => {
   it("lists what focus mode hides, each once, so every screen stays one click away", () => {
     const hidden = hiddenNavItems(NAV_GROUPS, { ...FULL, focusMode: true, sizeProfile: "micro" }).map((i) => i.href);
     expect(new Set(hidden).size).toBe(hidden.length);
-    expect(hidden).toContain("/ceo");
+    expect(hidden).toContain("/trends");
     expect(hidden).toContain("/forecast");
     expect(hiddenNavItems(NAV_GROUPS, { ...FULL, focusMode: true, sizeProfile: "small" }).map((i) => i.href)).not.toContain("/forecast");
     expect(hiddenNavItems(NAV_GROUPS, FULL)).toEqual([]);

@@ -17,6 +17,7 @@
  * `NEXT_PUBLIC_*` is inlined by the build, so this is a build-time switch.
  */
 export const LEGACY_DASHBOARD_HREFS: readonly string[] = [
+  "/ceo",
   "/cto",
   "/cmo",
   "/coo",

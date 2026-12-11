@@ -20,6 +20,7 @@ const dashboardDir = path.join(here, "..", "app", "(dashboard)");
 type LayoutModule = { default: (props: { children: React.ReactNode }) => React.ReactElement };
 // One entry per legacy route: a route in LEGACY_DASHBOARD_HREFS without a layout here (and on disk) fails below.
 const layouts: Record<string, () => Promise<LayoutModule>> = {
+  "/ceo": () => import("@/app/(dashboard)/ceo/layout"),
   "/cto": () => import("@/app/(dashboard)/cto/layout"),
   "/cmo": () => import("@/app/(dashboard)/cmo/layout"),
   "/coo": () => import("@/app/(dashboard)/coo/layout"),
@@ -56,7 +57,8 @@ describe("the flag", () => {
     expect(isLegacyHref("/cto?job=abc")).toBe(true);
     expect(isLegacyHref("/analytics/cohort/")).toBe(true);
     expect(isLegacyHref("/analytics/monte-carlo")).toBe(false);
-    expect(isLegacyHref("/ceo")).toBe(false);
+    expect(isLegacyHref("/ceo")).toBe(true);
+    expect(isLegacyHref("/ceox")).toBe(false);
     expect(isLegacyHref("/cfo")).toBe(false);
     expect(isLegacyHref("/ctoo")).toBe(false);
     expect(isLegacyHref("/")).toBe(false);
@@ -90,9 +92,9 @@ describe("sidebar", () => {
     }
   });
 
-  it("keeps the real screens while off (ceo carries the autonomous-action approvals, cfo the job dashboard)", () => {
+  it("keeps the real screens while off (cfo carries the job dashboard)", () => {
     const shown = hrefsOf(visibleNavGroups(NAV_GROUPS, OPTIONS[0]));
-    for (const href of ["/ceo", "/cfo", "/risk", "/pnl", "/nakit-radari", "/onay"]) expect(shown).toContain(href);
+    for (const href of ["/cfo", "/risk", "/pnl", "/nakit-radari", "/onay"]) expect(shown).toContain(href);
   });
 
   it("shows them again, outside focus mode, when on", () => {
@@ -106,14 +108,14 @@ describe("sidebar", () => {
 });
 
 describe("command palette", () => {
-  const legacyCommandIds = ["cto", "cmo", "coo", "chro"];
+  const legacyCommandIds = ["ceo", "cto", "cmo", "coo", "chro"];
 
   it("offers none of the legacy dashboards while off", () => {
     const commands = availableCommands();
     const ids = commands.map((c) => c.id);
     for (const id of legacyCommandIds) expect(ids).not.toContain(id);
     for (const c of commands) expect(c.href ? isLegacyHref(c.href) : false, c.id).toBe(false);
-    for (const id of ["ceo", "risk", "pnl", "upload", "settings"]) expect(ids).toContain(id);
+    for (const id of ["risk", "pnl", "upload", "settings"]) expect(ids).toContain(id);
   });
 
   it("offers them again when on", () => {
