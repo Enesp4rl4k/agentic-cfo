@@ -39,6 +39,7 @@ OUTSIDE_THE_ORM: dict[str, str] = {
 # Model tables that hold no organisation's data at all, with the reason. Each must also be declared in the erasure plan
 # (`org_erasure.SPECIAL_TABLES`) and must have no organisation column: `classify` checks both.
 NOT_ORG_DATA: dict[str, str] = {
+    "login_attempts": "failed sign-in record: a hash of the typed address and an IP, no organisation; deleted after a day",
     "ops_state": "platform-wide operator facts (last backup report): one row per fact, no organisation, no person",
 }
 

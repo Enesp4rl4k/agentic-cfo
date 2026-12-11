@@ -263,6 +263,8 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
             "details": exc.detail if not isinstance(exc.detail, str) else None,
             "status_code": exc.status_code,
         },
+        # Only Retry-After survives (the lockout in services/login_guard.py); other headers were never forwarded.
+        headers={k: v for k, v in (exc.headers or {}).items() if k.lower() == "retry-after"},
     )
 
 
