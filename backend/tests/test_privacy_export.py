@@ -204,3 +204,34 @@ async def test_my_data_is_the_callers_own_and_nobody_elses(client) -> None:
     legacy = await client.get("/api/v1/compliance/data-export", headers=mine)  # the old path answers the same
     assert legacy.status_code == 200 and legacy.json()["profile"]["user_id"] == uid
     assert (await client.get("/api/v1/privacy/my-data")).status_code in (401, 403)
+
+
+async def test_audit_log_and_outbox_metadata_are_in_the_bundle_for_that_company_only(maker, tmp_path: Path) -> None:
+    async with maker() as db:
+        a, b, _ = await _two_orgs(db)
+        T = Base.metadata.tables
+        owner_a, owner_b = a["users"][0], b["users"][0]
+        await _insert(db, T["audit_logs"], "A", user_id=owner_a, action="POST /api/v1/ZZMARKA", resource="/ZZMARKA")
+        await _insert(db, T["audit_logs"], "B", user_id=owner_b, action="POST /api/v1/ZZMARKB", resource="/ZZMARKB")
+        await _insert(db, T["outbox_messages"], "A", org_id=a["org"], recipient="a-rcpt@x.test", subject="ZZSUBJA",
+                      body="ZZBODYA secret link", last_error="ZZERRA", key="ZZKEYA", status="sent")
+        await _insert(db, T["outbox_messages"], "B", org_id=b["org"], recipient="b-rcpt@x.test", subject="ZZSUBJB",
+                      body="ZZBODYB", last_error="ZZERRB", key="ZZKEYB", status="sent")
+        await db.commit()
+        dest = tmp_path / "a.zip"
+        manifest = await export_bundle.build(db, a["org"], dest, tmp_path, 10_000_000)
+    with zipfile.ZipFile(dest) as zf:
+        audit = zf.read("audit_log.jsonl").decode()
+        outbox = zf.read("outbox_messages.jsonl").decode()
+        readme = zf.read("README.txt").decode()
+    assert "ZZMARKA" in audit and "ZZMARKB" not in audit
+    assert "ZZSUBJA" in outbox and "a-rcpt@x.test" in outbox
+    for needle in ("ZZBODYA", "ZZERRA", "ZZKEYA", "ZZSUBJB", "ZZBODYB", "b-rcpt@x.test"):
+        assert needle not in outbox, needle
+    row = json.loads(outbox.splitlines()[0])
+    assert not {"body", "last_error", "key"} & set(row)
+    assert {"recipient", "subject", "kind", "channel", "status", "attempts", "created_at", "sent_at"} <= set(row)
+    for name in ("audit_log", "outbox_messages"):
+        assert manifest["datasets"][name]["rows"] >= 1 and manifest["datasets"][name]["file"] == f"{name}.jsonl"
+        assert f"{name}.jsonl" in readme
+    assert not {"body", "last_error", "key"} & set(manifest["datasets"]["outbox_messages"]["columns"])

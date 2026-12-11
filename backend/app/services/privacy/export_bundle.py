@@ -3,7 +3,8 @@
     manifest.json     format, scope, time, per dataset: file, row count, columns, whether it was cut by the size bound;
                       the uploaded files included and those omitted; what is never exported
     README.txt        the same, for a person (Turkish and English)
-    ledger.jsonl, open_items.jsonl, journal_entries.jsonl, journal_lines.jsonl, decisions.jsonl, members.json, settings.json, uploads.json
+    ledger.jsonl, open_items.jsonl, journal_entries.jsonl, journal_lines.jsonl, decisions.jsonl, audit_log.jsonl,
+                      outbox_messages.jsonl (metadata only: no body, key or error text), members.json, settings.json, uploads.json
     files/<job id>/<file name>   the uploaded files, in upload order, until the size bound is reached
 
 One JSON object per line (`.jsonl`) so a large ledger is written and read as a stream: rows are fetched in chunks and
@@ -48,6 +49,10 @@ def _plain(value: Any) -> Any:
     return value
 
 
+OUTBOX_COLUMNS = ("id", "channel", "recipient", "subject", "kind", "transport", "delivery_class", "source", "status",
+                  "attempts", "created_at", "sent_at")
+
+
 def exportable(table: Table) -> list[str]:
     return [c.name for c in table.columns if not SECRET_COLUMN.search(c.name)]
 
@@ -75,8 +80,10 @@ class Dataset:
     columns: list[str] = field(default_factory=list)
 
 
-async def _stream(db: AsyncSession, table: Table, where: ColumnElement[bool], order: str = "id") -> AsyncIterator[dict[str, Any]]:
-    cols = exportable(table)
+async def _stream(
+    db: AsyncSession, table: Table, where: ColumnElement[bool], order: str = "id", only: tuple[str, ...] | None = None
+) -> AsyncIterator[dict[str, Any]]:
+    cols = [c for c in exportable(table) if only is None or c in only]  # `only` narrows, never widens, the deny regex
     stmt = select(*[table.c[c] for c in cols]).where(where).order_by(table.c[order]).execution_options(yield_per=CHUNK)
     result = await db.stream(stmt)
     async for row in result:
@@ -88,12 +95,13 @@ async def _collect(stream: AsyncIterator[dict[str, Any]]) -> list[dict[str, Any]
 
 
 async def _dataset(
-    db: AsyncSession, zf: zipfile.ZipFile, budget: Budget, name: str, table: Table, where: ColumnElement[bool], order: str = "id"
+    db: AsyncSession, zf: zipfile.ZipFile, budget: Budget, name: str, table: Table, where: ColumnElement[bool], order: str = "id",
+    only: tuple[str, ...] | None = None,
 ) -> Dataset:
     """Stream one table into one `.jsonl` entry: a chunk is pulled, serialised, written, dropped."""
-    ds = Dataset(file=name, columns=exportable(table))
+    ds = Dataset(file=name, columns=[c for c in exportable(table) if only is None or c in only])
     with zf.open(name, "w", force_zip64=True) as out:
-        async for row in _stream(db, table, where, order):
+        async for row in _stream(db, table, where, order, only):
             data = (json.dumps(row, ensure_ascii=False, default=str) + "\n").encode()
             if not budget.take(len(data)):
                 ds.truncated = True
@@ -118,6 +126,15 @@ async def build(db: AsyncSession, org_id: str, dest: Path, storage_root: Path, m
         datasets["journal_lines"] = await _dataset(
             db, zf, budget, "journal_lines.jsonl", jl, jl.c.entry_id.in_(select(je.c.id).where(je.c.org_id == org_id)))
         datasets["decisions"] = await _dataset(db, zf, budget, "decisions.jsonl", dc, dc.c.org_id == org_id, "decided_at")
+        # The audit log has no org column: an entry belongs to the company when its actor is a member of it.
+        al, ob = T["audit_logs"], T["outbox_messages"]
+        member_ids = select(members.c.user_id).where(members.c.org_id == org_id)
+        datasets["audit_log"] = await _dataset(
+            db, zf, budget, "audit_log.jsonl", al, al.c.user_id.in_(member_ids), "created_at")
+        # Outbox: who was written to, about what, and how it went. Never the body (it can carry a security link), the
+        # idempotency key, or the raw error text.
+        datasets["outbox_messages"] = await _dataset(
+            db, zf, budget, "outbox_messages.jsonl", ob, ob.c.org_id == org_id, "created_at", only=OUTBOX_COLUMNS)
         # members: a view, not a table dump (the account row holds a password hash and keys)
         member_rows = (await db.execute(
             select(users.c.id, users.c.email, users.c.full_name, members.c.role, members.c.created_at)
@@ -196,9 +213,13 @@ TR: Bu paket sirketinizin verisidir. manifest.json her veri setinin dosyasini, s
 siniri nedeniyle kesilip kesilmedigini ve eklenen / eklenemeyen yuklenmis dosyalari soyler. *.jsonl dosyalarinda her satir
 bir kayittir. Tutarlar kurus cinsinden tam sayidir (100'e bolun). Parola ozeti, API anahtari, token, sifreli entegrasyon
 bilgisi, webhook adresi, faturalama kimligi ve metin gomme vektorleri hicbir zaman pakete konmaz.
+audit_log.jsonl sirket uyelerinin islem kayitlaridir; outbox_messages.jsonl giden iletilerin ustverisidir (alici, konu,
+durum, deneme sayisi, tarihler) - ileti metni ve hata metni yoktur.
 
 EN: This bundle is your company's data. manifest.json names each dataset's file, row count and columns, whether the size
 bound cut it, and the uploaded files included or omitted. In *.jsonl files each line is one record. Amounts are integer
 kurus (divide by 100). Password hashes, API keys, tokens, encrypted integration credentials, webhook URLs, billing
 identifiers and text embeddings are never included.
+audit_log.jsonl holds the actions of the company's members; outbox_messages.jsonl is outgoing-message metadata
+(recipient, subject, status, attempts, dates) - no message body and no error text.
 """
