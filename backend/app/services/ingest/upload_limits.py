@@ -6,7 +6,8 @@ of pages. This module judges the file from its structure alone, before any parse
 * ZIP-based files (.xlsx, .xlsm, .docx, .zip): the central directory is read with `zipfile` and nothing is extracted
   (only 4 bytes of a member, to see whether it is itself an archive). Refused: too many members, total or single-member
   uncompressed size over the limit, a compression ratio over the limit for members above 1 MB, a nested archive.
-* PDF: pages are counted in a parser child (the API process never opens an uploaded PDF), refused over the page limit.
+* PDF: pages are read from the page tree's `/Count` by a bounded byte scan (milliseconds, no parse); only when that is
+  inconclusive (object streams, encryption) a parser child counts them. The API process never opens an uploaded PDF.
 * XML (e-Fatura / e-Defter): DTD and ENTITY declarations are refused (`app.core.xml_safety`), so no entity expands.
 * CSV / .xlsx: refused over the row limit (CSV: line count; .xlsx: each sheet's declared `<dimension>`).
 
@@ -147,12 +148,44 @@ def check_csv_rows(data: bytes, max_rows: int) -> None:
         )
 
 
+_PAGES_NODE = re.compile(rb"<<[^<>]*?/Type\s*/Pages\b[^<>]*?>>", re.S)
+_COUNT = re.compile(rb"/Count\s+(\d+)")
+_CHILD_CODE = (
+    "import sys\n"
+    "try:\n"
+    " import resource;m=int(sys.argv[1])<<20;resource.setrlimit(resource.RLIMIT_AS,(m,m))\n"
+    "except Exception:pass\n"
+    "n=-1\n"
+    "try:\n"
+    " import pymupdf\n"
+    " d=pymupdf.open(stream=sys.stdin.buffer.read(),filetype='pdf')\n"
+    " n=-1 if d.needs_pass else d.page_count\n"
+    "except Exception:pass\n"
+    "print(n)\n"
+)
+
+
+def pdf_page_count_cheap(data: bytes) -> int | None:
+    """Pages from the page-tree nodes' `/Count`, by a regex over the bytes: no parse, a few milliseconds.
+
+    Conclusive only when the page tree is written in the open (no object streams); otherwise None and the isolated
+    child counts. A file that understates its `/Count` is still caught by the parser child's `pdf_max_pages`."""
+    if b"/ObjStm" in data or b"/Encrypt" in data:
+        return None
+    counts = [int(m.group(1)) for node in _PAGES_NODE.findall(data) if (m := _COUNT.search(node))]
+    return max(counts) if counts else None
+
+
 def pdf_page_count(data: bytes) -> int | None:
-    """Pages of a PDF, counted in a parser child; None when it cannot be counted (busy, damaged, encrypted)."""
+    """Pages of a PDF: the cheap read when it is conclusive, else a parser child (the API never opens the PDF);
+    None when it cannot be counted (busy, damaged, encrypted)."""
+    cheap = pdf_page_count_cheap(data)
+    if cheap is not None:
+        return cheap
     from app.services import pdf_isolation
 
     outcome = pdf_isolation.run_worker(
-        [sys.executable, "-m", "app.services.ingest.upload_limits", str(_PDF_COUNT_MEMORY_MB)],
+        [sys.executable, "-I", "-c", _CHILD_CODE, str(_PDF_COUNT_MEMORY_MB)],
         timeout_s=_PDF_COUNT_SECONDS, stdin_data=data, label="a PDF page count",
     )
     if outcome.status != "ok":
@@ -189,29 +222,3 @@ def check_upload_bytes(ext: str, data: bytes) -> None:
 async def acheck_upload_bytes(ext: str, data: bytes) -> None:
     """`check_upload_bytes` off the event loop (the PDF page count waits for a child process)."""
     await asyncio.to_thread(check_upload_bytes, ext, data)
-
-
-def _child_main(argv: list[str]) -> int:
-    """`python -m app.services.ingest.upload_limits <mem_mb>`: PDF bytes on stdin, page count on stdout (-1: unknown)."""
-    try:
-        import resource
-
-        limit = int(argv[1]) * _MB
-        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
-    except (ImportError, ValueError, OSError, IndexError):
-        pass
-    pages = -1
-    try:
-        import pymupdf
-
-        with pymupdf.open(stream=sys.stdin.buffer.read(), filetype="pdf") as doc:
-            if not doc.needs_pass:
-                pages = doc.page_count
-    except Exception:
-        pages = -1
-    sys.stdout.write(f"{pages}\n")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(_child_main(sys.argv))

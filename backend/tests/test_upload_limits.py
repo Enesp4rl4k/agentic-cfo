@@ -43,11 +43,11 @@ def make_xlsx(rows: int = 3) -> bytes:
     return buf.getvalue()
 
 
-def make_pdf(pages: int) -> bytes:
+def make_pdf(pages: int, objstm: bool = False) -> bytes:
     doc = pymupdf.open()
     for _ in range(pages):
         doc.new_page().insert_text((50, 72), "x", fontsize=10)
-    data = doc.tobytes()
+    data = doc.tobytes(use_objstms=1, garbage=3, deflate=True) if objstm else doc.tobytes()
     doc.close()
     return data
 
@@ -158,3 +158,21 @@ async def test_upload_endpoint_answers_413_in_turkish_and_stores_nothing(client,
     async with client._maker() as db:
         assert (await db.execute(select(func.count()).select_from(AnalysisJob))).scalar_one() == 0
     assert not (storage / "uploads").exists() or not any((storage / "uploads").rglob("*"))
+
+
+@pytest.mark.parametrize("pages", [5, 150])
+def test_the_page_count_is_a_cheap_byte_scan_for_a_plain_pdf(pages, monkeypatch):
+    from app.services import pdf_isolation
+    from app.services.ingest import upload_limits as ul
+
+    monkeypatch.setattr(pdf_isolation, "run_worker", lambda *a, **k: pytest.fail("child must not start"))
+    assert ul.pdf_page_count(make_pdf(pages)) == pages
+
+
+def test_object_streams_fall_back_to_the_isolated_child_and_still_refuse():
+    from app.services.ingest import upload_limits as ul
+
+    pdf = make_pdf(201, objstm=True)
+    assert ul.pdf_page_count_cheap(pdf) is None
+    with pytest.raises(UploadLimitError, match="201 sayfa"):
+        check_upload_bytes("pdf", pdf)
