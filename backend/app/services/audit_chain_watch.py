@@ -72,24 +72,23 @@ async def _alert_operators(db: AsyncSession, broken: list[int], day: str) -> int
 
 
 async def run_audit_chain_check(now: datetime | None = None) -> str:
-    """Nightly job body (never raises): verify, alert on broken links, record the run. Returns the ledger outcome."""
-    try:
-        from app.services import outbox
-        from app.services.schedule_runner import GLOBAL, run_guarded
+    """Nightly job body: verify, alert on broken links, record the run. Returns the ledger outcome.
 
-        day = (now or datetime.now(UTC)).strftime("%Y-%m-%d")
-        found: list[int] = []
+    No blanket handler: `run_guarded` already records a failing `work` (ledger, retry, operator alert); anything
+    else is a programming error and surfaces in the scheduler's log instead of being read as "nothing to do"."""
+    from app.services import outbox
+    from app.services.schedule_runner import GLOBAL, run_guarded
 
-        async def work(db: Any) -> None:
-            found.extend(await verify_chain_batched(db))
-            if found:
-                logger.error("audit chain: %d broken link(s), first %s", len(found), found[:SHOWN_IDS])
-                await _alert_operators(db, found, day)
+    day = (now or datetime.now(UTC)).strftime("%Y-%m-%d")
+    found: list[int] = []
 
-        outcome = await run_guarded(AUDIT_CHAIN_VERIFY, GLOBAL, day, work)
-        if found and outcome == "done":
-            outbox.kick()
-        return outcome
-    except Exception:
-        logger.exception("audit chain check failed")
-        return "failed"
+    async def work(db: Any) -> None:
+        found.extend(await verify_chain_batched(db))
+        if found:
+            logger.error("audit chain: %d broken link(s), first %s", len(found), found[:SHOWN_IDS])
+            await _alert_operators(db, found, day)
+
+    outcome = await run_guarded(AUDIT_CHAIN_VERIFY, GLOBAL, day, work)
+    if found and outcome == "done":
+        outbox.kick()
+    return outcome
