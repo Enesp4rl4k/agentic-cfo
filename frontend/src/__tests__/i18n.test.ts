@@ -151,7 +151,7 @@ describe("getMessages", () => {
     expect(en.cashflow.title).toBe("Cash flow statement");
     expect(tr.baglan.title).toBe("Verilerimi Bağla");
     expect(en.baglan.title).toBe("Connect my data");
-    expect(tr.upload.mapping.heading).toBe("Kolon Eşleştirme");
+    expect(tr.upload.mapping.heading).toBe("Sütunları Eşleştirin");
     expect(en.upload.mapping.heading).toBe("Column mapping");
     expect(tr.chat.title).toBe("CFO Asistanı");
     expect(en.chat.title).toBe("CFO Assistant");

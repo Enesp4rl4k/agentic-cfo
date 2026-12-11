@@ -548,29 +548,9 @@ test.describe("Pilot flow", () => {
     expect(proposals[0].target_id).toBe(approvals[0].target_id);
   });
 
-  test("15. an approved action says plainly that it is not connected and that nothing was done", async ({ page, request }) => {
-    // The one call that needs a model: a boardroom debate puts an action in front of the owner.
-    // The model is a stub at the HTTP boundary (see support/llm_stub.py), behind a second API process
-    // on port 8001 that shares the first one's database; every other step runs without any model.
-    const debate = await request.post(`${API_WITH_MODEL}/negotiation/boardroom/debate`, {
-      headers: bearer(S.ownerToken as string),
-      data: { topic: "Tahsilat önceliği", context: "Mavi Tekstil alacağı bu hafta vadeli." },
-      timeout: 120_000, // three rounds of model calls, on a process that has just started
-    });
-    expect(debate.status(), await debate.text()).toBe(200);
-
-    await loginInBrowser(page, OWNER);
-    // The screen talks to the first API; the action lives in the one that has the model's memory.
-    await page.route(`${API}/actions/**`, (route) =>
-      route.continue({ url: route.request().url().replace("localhost:8000", "localhost:8001") }),
-    );
-    await page.goto("/ceo");
-    await expect(page.getByText("Onay Bekleyen Otonom Aksiyonlar")).toBeVisible({ timeout: 60_000 });
-    await page.getByRole("button", { name: "Onayla" }).first().click();
-    await expect(page.getByRole("status").filter({ hasText: "Bu işlem henüz bağlı değil — hiçbir şey yapılmadı." })).toBeVisible();
-    // It stays on the list: nothing ran.
-    await expect(page.getByText("1 Bekleyen")).toBeVisible();
-  });
+  // Test 15 (the approve button on the old /ceo screen answering "nothing was done") is gone with the screen:
+  // /ceo is a legacy dashboard now and answers "not found" in the pilot build. The unit test
+  // action-center-not-connected.test.tsx still pins the component's 501 behaviour.
 
   test("15b. the accountant (smmm) can try dates on the calendar, but sending is inert and says why: she advises, the company proposes", async ({ browser, request }) => {
     // A payment-date change is the company's commercial decision (docs/payment-plan-approval.md): the

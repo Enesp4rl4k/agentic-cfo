@@ -657,7 +657,7 @@ export const tr: MessageTree = {
   },
   upload: {
     title: "Finansal veri yükle",
-    subtitle: "CSV, XLSX veya PDF — CFO pipeline ile analiz.",
+    subtitle: "CSV, XLSX veya PDF dosyanızı yükleyin; dosya okunur ve içindeki hareketler kontrol edilir.",
     sampleStatements: {
       title: "Örnek ekstre indir",
       body: "Kendi verinizi yüklemek istemezseniz, kurgusal \"Örnek Ticaret A.Ş.\" şirketinin iki banka ekstresini indirip aşağıya bırakın (her birini ayrı yükleyin). Gerçek kişi ya da kuruluş verisi içermez; bazı satırlar bilerek eksik bırakılmıştır (bakiye sütunu boş blokaj satırları, tutarı 0,00 olan bir iade); sistem bunları okur ama bakiye zincirine katmaz, bekletir ve \"Bekleyen kayıtlar\" ekranında size sorar. Bu dosyalar sabit tarihlidir (dönem sonu 30.11.2026): bugünden eskiyse nakit radarı bakiyeyi \"son bilinen\" diye etiketler. Demo oturumundaki ekstreler ise çalışma tarihine göre yeniden üretilir.",
@@ -676,7 +676,7 @@ export const tr: MessageTree = {
     },
     dropzone: {
       aria: "CSV dosyası seçmek için tıklayın veya sürükleyin",
-      analyzing: "Analiz ediliyor…",
+      analyzing: "Dosya okunuyor…",
       hint: "CSV dosyasını sürükleyin veya tıklayın",
       sources: "Logo Tiger · Paraşüt · Akbank · Garanti · GİB e-Fatura XML · Genel CSV/Excel",
       limits: "Maksimum 10 MB · .csv, .xlsx, .pdf, .xml",
@@ -686,8 +686,8 @@ export const tr: MessageTree = {
       uploadFailed: "Yükleme başarısız",
       formatsLabel: "Desteklenen formatlar:",
       maxSizeLabel: "Maksimum boyut:",
-      supportedExports: "Logo Tiger, Paraşüt, Akbank, Garanti, Ziraat, İş Bankası export'ları destekleniyor",
-      retryAsCsv: "Sorun devam ederse CSV formatında kayıt ederek tekrar deneyin",
+      supportedExports: "Logo Tiger, Paraşüt, Akbank, Garanti, Ziraat, İş Bankası dışa aktarımları destekleniyor",
+      retryAsCsv: "Sorun sürerse dosyayı CSV olarak kaydedip tekrar deneyin",
     },
     health: {
       excellent: "Mükemmel",
@@ -704,10 +704,10 @@ export const tr: MessageTree = {
       showMore: "tane daha göster",
     },
     mapping: {
-      heading: "Kolon Eşleştirme",
-      hint: "Kolonları sistem alanlarıyla eşleştirin",
-      confirm: "Eşleştirmeyi Onayla & Yükle",
-      needDateAmount: "Devam etmek için tarih ve tutar kolonlarını eşleştirin.",
+      heading: "Sütunları Eşleştirin",
+      hint: "Dosyanızdaki her sütunun hangi bilgiye karşılık geldiğini seçin",
+      confirm: "Eşleştirmeyi onayla ve yükle",
+      needDateAmount: "Devam etmek için tarih ve tutar sütunlarını eşleştirin.",
       nullShare: "%{pct} boş · ",
       fields: {
         none: "— Eşleştirme yok —",
@@ -719,20 +719,20 @@ export const tr: MessageTree = {
       },
     },
     review: {
-      regionAria: "Veri kalitesi raporu",
-      encoding: "Kodlama",
-      delimiter: "Ayraç",
+      regionAria: "Dosya kontrol raporu",
+      encoding: "Karakter kodlaması",
+      delimiter: "Ayırıcı karakter",
       differentFile: "Farklı dosya seç",
       uploadAnyway: "Yine de yükle",
     },
     uploading: {
-      heading: "Yükleniyor…",
-      body: "AI ajanlar hazırlanıyor",
+      heading: "Dosya yükleniyor…",
+      body: "Dosya okunuyor ve kaydediliyor.",
     },
     done: {
-      heading: "Yükleme Başarılı!",
-      body: "AI ajanlar analizi başlattı. Dashboard'a yönlendiriliyorsunuz…",
-      goTo: "Hemen Git",
+      heading: "Dosya yüklendi",
+      body: "Gelir tablosuna yönlendiriliyorsunuz…",
+      goTo: "Gelir tablosunu aç",
     },
   },
   csvInput: {
