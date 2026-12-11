@@ -97,6 +97,17 @@ class Sahip:
         return cls(str(user.org_id) if user.org_id else None, str(user.id))
 
 
+async def _yapi_siniri(uzanti: str, veri: bytes) -> str | None:
+    """The structural limits (zip bomb, pages, rows) of the pre-parse guard; the refusal's message, or None."""
+    from app.services.ingest.upload_limits import UploadLimitError, acheck_upload_bytes
+
+    try:
+        await acheck_upload_bytes(uzanti, veri)
+    except UploadLimitError as exc:
+        return str(exc)
+    return None
+
+
 async def _finansal_ekle(
     veri: bytes, dosya_adi: str, tanima: Tanima, sahip: Sahip, db: AsyncSession, besleme: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -264,6 +275,8 @@ async def dosyalari_ekle(
                          mesaj="Bu dosya türü desteklenmiyor. Excel, CSV, PDF ya da e-Fatura XML yükleyin.")
         elif len(veri) > max_bytes:
             sonuc.update(durum=REDDEDILDI, mesaj=f"Dosya {get_settings().max_upload_size_mb} MB'tan büyük.")
+        elif _uzanti(ad) != "xml" and (sinir := await _yapi_siniri(_uzanti(ad), veri)) is not None:
+            sonuc.update(durum=REDDEDILDI, mesaj=sinir)
         elif _uzanti(ad) == "xml":
             # Checked at the door, before anything parses it.
             try:

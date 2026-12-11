@@ -36,6 +36,7 @@ from app.models.user import User
 from app.services.acting_role import acting_role
 from app.services.csv_validator import FIELD_MAP_CANDIDATES, CSVValidator
 from app.services.decisions import record_decision
+from app.services.ingest.upload_limits import UploadLimitError, acheck_upload_bytes
 from app.services.smmm_clients import ClientNotOwned, assert_owns_client
 
 logger = logging.getLogger(__name__)
@@ -94,6 +95,11 @@ async def validate_csv(
             status_code=413,
             detail=f"Dosya çok büyük. Maksimum: {settings.max_upload_size_mb}MB"
         )
+
+    try:
+        await acheck_upload_bytes("csv", file_bytes)
+    except UploadLimitError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
 
     try:
         result = CSVValidator.validate(file_bytes, filename=file.filename)
@@ -156,6 +162,11 @@ async def validate_and_upload(
             status_code=413,
             detail=f"Dosya çok büyük. Maksimum: {settings.max_upload_size_mb}MB"
         )
+
+    try:
+        await acheck_upload_bytes(get_extension(file.filename), file_bytes)
+    except UploadLimitError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
 
     # Phase 1: validate
     ext = get_extension(file.filename)

@@ -32,3 +32,17 @@ class HostAndDatabaseLimitSettings(BaseModel):
     @property
     def allowed_host_list(self) -> list[str]:
         return [h.strip() for h in self.allowed_hosts.split(",") if h.strip()]
+
+
+class UploadLimitSettings(BaseModel):
+    """Pre-parse limits for an uploaded file (app/services/ingest/upload_limits.py). They refuse the file at the door,
+    with a 4xx and nothing stored; the parser children keep their own, tighter `sheet_*` / `pdf_*` limits as a second line."""
+    # ZIP-based files (.xlsx, .xlsm, .docx, .zip), judged from the central directory without extracting.
+    upload_zip_max_uncompressed_mb: int = Field(200, ge=1)    # all members together
+    upload_zip_max_member_mb: int = Field(100, ge=1)          # any single member
+    upload_zip_max_ratio: int = Field(100, ge=1)              # uncompressed : compressed, for members above `upload_zip_ratio_min_mb`
+    upload_zip_ratio_min_mb: int = Field(1, ge=1)
+    upload_zip_max_members: int = Field(2000, ge=1)
+    # Pages of a PDF (counted in a parser child, never in the API process) and rows of a CSV / each .xlsx sheet.
+    upload_max_pdf_pages: int = Field(200, ge=1)
+    upload_max_rows: int = Field(200_000, ge=1)

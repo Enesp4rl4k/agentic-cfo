@@ -25,6 +25,7 @@ ALLOWED = {
     "services/ocr_service.py": "child code: native text, pdfplumber tables, OCR render and Tesseract; reached via pdf_isolation",
     "services/pdf_embedded.py": "child code: the e-Belge attachment, size-capped while inflating; reached via pdf_isolation",
     "services/sheet_child.py": "child code: openpyxl, zipfile and csv of an upload, with size/zip/row/cell caps; reached via sheet_isolation",
+    "services/ingest/upload_limits.py": "child code (`python -m ...upload_limits`, RLIMIT_AS, supervised by pdf_isolation.run_worker): counts the pages of an uploaded PDF; the API process never opens it",
 }
 # Imports of a spreadsheet library that are NOT a parse of uploaded bytes: files the server itself generates.
 SERVER_GENERATED = {

@@ -35,6 +35,7 @@ from app.models.data_source import (
     DataSourceDomain,
     DataSourceType,
 )
+from app.services.ingest.upload_limits import UploadLimitError, acheck_upload_bytes
 
 router = APIRouter()
 
@@ -154,6 +155,12 @@ async def upload_datasource(
             status_code=413,
             detail=f"Dosya çok büyük. En fazla {settings.max_upload_size_mb} MB yükleyebilirsiniz.",
         )
+
+    # ── Structural limits (zip bomb, rows): refused before anything is stored ─
+    try:
+        await acheck_upload_bytes(ext, content)
+    except UploadLimitError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
 
     # ── Persist file ──────────────────────────────────────────────────────────
     source_id = str(uuid.uuid4())
