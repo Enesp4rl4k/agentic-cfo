@@ -68,8 +68,15 @@ def _settings(**kw: Any) -> Settings:
     return Settings(_env_file=None, **kw)
 
 
+def test_the_shipped_defaults_are_30s_and_5s_for_the_api_and_off_for_workers() -> None:
+    fields = Settings.model_fields
+    assert (fields["db_statement_timeout_ms"].default, fields["db_lock_timeout_ms"].default) == (30_000, 5_000)
+    assert (fields["worker_db_statement_timeout_ms"].default, fields["worker_db_lock_timeout_ms"].default) == (0, 0)
+
+
 def test_api_connections_get_the_default_limits() -> None:
-    assert database.postgres_server_settings(_settings(), "api") == {"statement_timeout": "30000", "lock_timeout": "5000"}
+    # Explicit values: the ambient environment (CI) may override the limits.
+    assert database.postgres_server_settings(_settings(db_statement_timeout_ms=30_000, db_lock_timeout_ms=5_000), "api") == {"statement_timeout": "30000", "lock_timeout": "5000"}
 
 
 def test_zero_turns_a_limit_off() -> None:
@@ -78,21 +85,25 @@ def test_zero_turns_a_limit_off() -> None:
 
 
 def test_workers_are_exempt_by_default_and_configurable() -> None:
-    assert database.postgres_server_settings(_settings(), "worker") == {}
+    off = _settings(worker_db_statement_timeout_ms=0, worker_db_lock_timeout_ms=0)
+    assert database.postgres_server_settings(off, "worker") == {}
     s = _settings(worker_db_statement_timeout_ms=900_000)
     assert database.postgres_server_settings(s, "worker") == {"statement_timeout": "900000"}
 
 
 def test_postgres_engine_carries_the_server_settings_and_sqlite_does_not(monkeypatch: pytest.MonkeyPatch) -> None:
     captured: dict[str, Any] = {}
+    # Another test (random order) may have switched this process to the worker role; this one is about the API's.
+    monkeypatch.setattr(database, "_process_role", "api")
     monkeypatch.setattr(database, "create_async_engine", lambda url, **kw: captured.update(kw) or object())
-    pg = _settings(use_sqlite=False, database_url_override="postgresql+asyncpg://u:p@db:5432/x")
+    pg = _settings(use_sqlite=False, database_url_override="postgresql+asyncpg://u:p@db:5432/x",
+                   db_statement_timeout_ms=30_000, db_lock_timeout_ms=5_000)
     monkeypatch.setattr(database, "get_settings", lambda: pg)
     database._build_engine()
     assert captured["connect_args"] == {"server_settings": {"statement_timeout": "30000", "lock_timeout": "5000"}}
 
     captured.clear()
-    lite = _settings(use_sqlite=True)
+    lite = _settings(use_sqlite=True, database_url_override="sqlite+aiosqlite:///./x.db")
     monkeypatch.setattr(database, "get_settings", lambda: lite)
     database._build_engine()
     assert set(captured["connect_args"]) == {"check_same_thread", "timeout"}

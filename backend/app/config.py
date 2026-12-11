@@ -9,6 +9,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.config_limits import HostAndDatabaseLimitSettings
+
 # ── Known-insecure default values (SEC-7) ─────────────────────────────────────
 _INSECURE_SECRETS: frozenset[str] = frozenset(
     {
@@ -42,7 +44,7 @@ def _for_driver(url: str, parameter: str) -> str:
     return urlunsplit(parts._replace(query=urlencode([*rest, (parameter, mode)])))
 
 
-class Settings(BaseSettings):
+class Settings(HostAndDatabaseLimitSettings, BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # ── Product identity ──────────────────────────────────────────────────────
@@ -445,28 +447,6 @@ class Settings(BaseSettings):
     # long time while nothing enforced it; the endpoint now returns 429.
     sse_max_connections: int = 50
 
-    # Postgres connection pool, per process. Capacity math for operators:
-    #   (uvicorn workers + ARQ workers) × (pool_size + max_overflow + 5)
-    #   must stay below Postgres max_connections (default 100). The + 5 is the
-    #   LangGraph checkpoint pool (`checkpointer._postgres_saver`, max_size=5),
-    #   opened by every process that builds the saver (API, both workers).
-    # With the shipped defaults (2+2 processes × 35) that is 140 — under the
-    # production compose's max_connections=200; raise max_connections or lower
-    # these before raising process counts.
-    db_pool_size: int = 20
-    db_max_overflow: int = 10
-    # Postgres per-statement and lock-wait limits, in milliseconds (0 = off). Applied to the API
-    # process's connections as server settings; SQLite ignores them. The ARQ workers and the scheduler
-    # (analysis, maintenance, crons: long legitimate statements) have their own pair, off by default.
-    # Alembic, pg_dump/restore and the LangGraph saver use their own connections and are never limited.
-    db_statement_timeout_ms: int = Field(30_000, ge=0)
-    db_lock_timeout_ms: int = Field(5_000, ge=0)
-    worker_db_statement_timeout_ms: int = Field(0, ge=0)
-    worker_db_lock_timeout_ms: int = Field(0, ge=0)
-
-    # Host headers the API answers to, comma-separated (TrustedHostMiddleware). Empty = no check
-    # (development, tests). Production (APP_ENV=production|staging) refuses to start with it empty.
-    allowed_hosts: str = ""
 
     # LangGraph checkpoint store (LANGGRAPH_CHECKPOINT). sqlite keeps it in this
     # file (dev / single-node); postgres is the production path
@@ -535,10 +515,6 @@ class Settings(BaseSettings):
             f"postgresql://{self.postgres_user}:{self.postgres_password}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}{tls}"
         )
-
-    @property
-    def allowed_host_list(self) -> list[str]:
-        return [h.strip() for h in self.allowed_hosts.split(",") if h.strip()]
 
     @property
     def cors_origins(self) -> list[str]:

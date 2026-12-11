@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from app.core.preflight_budget import budget_findings
+from app.core.preflight_hosts import host_findings
 
 if TYPE_CHECKING:
     from app.config import Settings
@@ -180,19 +181,6 @@ def _exposure_findings(settings: Settings, env: Mapping[str, str]) -> list[Findi
     if env.get("LOG_LEVEL", "").strip().upper() == "DEBUG":
         out.append(_warn("log_debug", "LOG_LEVEL=DEBUG: request detail reaches the logs; use INFO."))
     return out
-
-
-def _host_findings(settings: Settings, env: Mapping[str, str]) -> list[Finding]:
-    if settings.allowed_host_list:
-        return []
-    explicit = _fatal if app_env(env) in _PRODUCTION_ENVS else _warn
-    return [
-        explicit(
-            "allowed_hosts_missing",
-            "ALLOWED_HOSTS is empty: the API would answer to any Host header. Set the public API host plus "
-            "the hosts health checks use (e.g. api.example.com,localhost,127.0.0.1).",
-        )
-    ]
 
 
 def _mail_findings(settings: Settings, env: Mapping[str, str]) -> list[Finding]:
@@ -441,7 +429,7 @@ def check_settings(settings: Settings, environ: Mapping[str, str] | None = None,
         *_secret_findings(settings, env),
         *_env_findings(settings, env),
         *_exposure_findings(settings, env),
-        *_host_findings(settings, env),
+        *host_findings(settings, env),
         *_checkpointer_findings(settings, env),
         *_mail_findings(settings, env),
         *_degraded_findings(settings, env),
