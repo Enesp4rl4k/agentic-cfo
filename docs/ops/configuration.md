@@ -246,6 +246,11 @@ starts without them, the pilot should not.
 | `WORKER_DB_STATEMENT_TIMEOUT_MS` | 0 | optional | - | Same limit for the ARQ workers (analysis and maintenance) and the crons that run in them; off by default because analyses, backfills and retention run long legitimate statements |
 | `WORKER_DB_LOCK_TIMEOUT_MS` | 0 | optional | - | Same, for lock waits in the workers |
 | `ALLOWED_HOSTS` | (empty) | REQUIRED in production | FATAL `allowed_hosts_missing` with APP_ENV=production or staging; WARN otherwise | Comma-separated `Host` values the API answers to (Starlette `TrustedHostMiddleware`; others get 400). Empty = no check (development, tests). Include the public API host and the hosts health checks use: the compose stack sets `API_DOMAIN,localhost,127.0.0.1,backend`; Kubernetes probes send `Host: localhost` |
+| `LOGIN_GUARD_ENABLED` | True | optional | - | Failed sign-in counter, temporary lockout and alerts on `/auth/login` (`services/login_guard.py`); `false` turns all of it off |
+| `LOGIN_LOCK_THRESHOLD` | 10 | optional | - | Failed sign-ins for one address inside the window that lock it |
+| `LOGIN_FAILURE_WINDOW_MINUTES` | 15 | optional | - | Window (minutes) in which failures are counted, also for the operator alert |
+| `LOGIN_LOCK_MINUTES` | 15 | optional | - | How long a locked address is refused (generic 401 + `Retry-After`); expires on its own |
+| `LOGIN_FAILURE_ALERT_THRESHOLD` | 50 | optional | - | Failed sign-ins system-wide inside the window that e-mail the operators (once per window) |
 | `CHECKPOINT_SQLITE_PATH` | `./langgraph_checkpoints.sqlite` | optional | - |  |
 | `USE_SQLITE` | True | REQUIRED | FATAL with APP_ENV=production or staging | must be `false` |
 | `SQLITE_BUSY_TIMEOUT_SEC` | 15.0 | optional | - |  |
