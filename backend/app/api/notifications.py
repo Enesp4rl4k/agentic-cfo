@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from sqlalchemy import desc, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.access import require_writer
+from app.api.access import require_decider, require_writer
 from app.api.auth import get_current_user
 from app.database import get_db
 from app.models.alert_preference import AlertPreference
@@ -301,6 +301,57 @@ async def delivery_status(
     from app.services.delivery_status import destination_status
 
     return {"data": {"destinations": await destination_status(db, org_id)}, "error": None}
+
+
+# ── Failed e-mails (owner / admin) ────────────────────────────────────────────
+
+async def _require_decider_role(db: AsyncSession, user: User) -> str:
+    org_id = _require_org(user)
+    if await acting_role(db, user) not in ("owner", "admin"):
+        raise HTTPException(status_code=403, detail="Sadece admin ve owner erişebilir")
+    return org_id
+
+
+@router.get("/notifications/failed-emails", dependencies=[Depends(require_decider)])
+async def failed_emails(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """E-mails of this company that failed or wait for an automatic retry (owner and admin)."""
+    org_id = await _require_decider_role(db, current_user)
+    from app.services.failed_email import list_failed
+
+    return {"data": {"emails": await list_failed(db, org_id)}, "error": None}
+
+
+@router.post("/notifications/failed-emails/{message_id}/retry", dependencies=[Depends(require_decider)])
+async def retry_failed_email(
+    message_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Queue one failed e-mail again (owner and admin). Idempotent; the delivery pass sends it."""
+    from app.models.audit_log import AuditLog
+    from app.services.failed_email import retry
+
+    org_id = await _require_decider_role(db, current_user)
+    outcome = await retry(db, org_id, message_id)
+    if outcome == "not_found":
+        raise HTTPException(status_code=404, detail="E-posta bulunamadı.")
+    if outcome == "sent":
+        raise HTTPException(status_code=409, detail="Bu e-posta zaten gönderilmiş.")
+    if outcome == "gone":
+        raise HTTPException(
+            status_code=409, detail="Bu e-postanın içeriği güvenlik nedeniyle silindi; işlemi baştan başlatın."
+        )
+    if outcome == "queued":
+        db.add(AuditLog(
+            user_id=current_user.id, user_email=current_user.email, action="outbox.email_retry",
+            resource=f"/api/v1/notifications/failed-emails/{message_id}/retry",
+            request_body={"org_id": org_id, "message_id": message_id},
+        ))
+    await db.commit()
+    return {"data": {"status": outcome}, "error": None}
 
 
 # ── Test endpoint ─────────────────────────────────────────────────────────────

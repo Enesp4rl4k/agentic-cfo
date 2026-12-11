@@ -21,6 +21,7 @@ from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.date import DateTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
+from app.core import degraded as _degraded
 from app.core.clock import business_today
 from app.services.schedule_runner import (
     GLOBAL,
@@ -39,6 +40,24 @@ logger = logging.getLogger(__name__)
 _scheduler: AsyncIOScheduler | None = None
 
 
+# Jobs that may run in every process when Redis is down, because the database already makes a duplicate harmless:
+# the run ledger's unique (job, org, period) claim (services/job_runs.py; tests/test_schedule_catchup.py) for the
+# briefing, morning brief, nightly run and KRI scan, and `FOR UPDATE SKIP LOCKED` plus the outbox's unique key for
+# delivery (services/outbox.py). Everything else fails closed (see `_exclusive`).
+_SAFE_WITHOUT_LOCK = frozenset({
+    "weekly_summary", "morning_brief", "nightly_intelligence_run", "hourly_proactive_kri_scan", "outbox_delivery",
+    "outbox_delivery_first_run",  # the same delivery pass, run once 30 s after start
+})
+
+
+def _redis_expected() -> bool:
+    """True when this deployment is meant to have a broker (not dev/tests, not DISABLE_REDIS, a URL is set)."""
+    from app.config import get_settings
+    from app.core.redis_client import redis_enabled
+
+    return redis_enabled() and bool(get_settings().redis_url)
+
+
 def _exclusive(
     fn: Callable[..., Awaitable[object]],
     name: str,
@@ -50,8 +69,9 @@ def _exclusive(
     APScheduler starts in *every* uvicorn worker, so without this each cron
     tick ran N times: the daily anomaly scan inserted duplicates, the ERP
     sync hit vendor APIs N-fold. A Redis NX lock elects one runner; the
-    others skip. Without a broker (dev/tests) the job runs locally — the
-    old single-process behaviour.
+    others skip. Without a broker by design (dev/tests, DISABLE_REDIS) the job runs
+    locally. With a broker configured but unreachable, only `_SAFE_WITHOUT_LOCK` jobs
+    run; the rest skip the tick and count a degraded marker (fail closed).
 
     The lock is deliberately NOT released on completion: TTL is the
     release. Two workers' cron ticks can fire seconds apart (startup
@@ -77,12 +97,19 @@ def _exclusive(
                 )
             except Exception as exc:
                 mark_unavailable(exc)
-                acquired = True  # broker down → run locally, as it always did
-            if not acquired:
+                client = None  # broker down: decided below
+                acquired = True
+            if client is not None and not acquired:
                 logger.debug(
                     "Scheduler job %s skipped — held by another process", name
                 )
                 return
+        if client is None and _redis_expected() and name not in _SAFE_WITHOUT_LOCK:
+            # Redis is configured but unreachable (or cooling down): no election is possible, so a job with an
+            # outward effect must not run in every process. Skip this tick; the next one retries.
+            _degraded.report(f"scheduler.lock_unavailable.{name}", RuntimeError("redis unreachable"))
+            logger.warning("Scheduler job %s skipped — Redis lock unavailable (fail closed)", name)
+            return
         await fn()
 
     return _run
