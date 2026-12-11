@@ -18,6 +18,7 @@ from typing import Any
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.date import DateTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
 from app.core.clock import business_today
@@ -884,12 +885,18 @@ def _add(
     scheduler: AsyncIOScheduler, fn: Callable[..., Awaitable[object]], job_id: str, trigger: Any, *,
     grace: int, ttl: int = 1800, first_run: datetime | None = None,
 ) -> None:
-    # `first_run`: also run once at that moment (a cron alone waits for its next boundary).
-    extra = {} if first_run is None else {"next_run_time": first_run}
     scheduler.add_job(
         _exclusive(fn, job_id, ttl=ttl), trigger, id=job_id, replace_existing=True,
-        max_instances=1, coalesce=True, misfire_grace_time=grace, **extra,
+        max_instances=1, coalesce=True, misfire_grace_time=grace,
     )
+    if first_run is not None:
+        # Also run once at that moment (a cron alone waits for its next boundary). A separate one-shot job with its
+        # OWN lock: sharing the cron's lock held it for `ttl` after the early run, so a boundary tick that came
+        # less than `ttl` later was skipped and a whole five-minute pass (and its heartbeat) was lost.
+        scheduler.add_job(
+            _exclusive(fn, f"{job_id}_first_run", ttl=ttl), DateTrigger(run_date=first_run),
+            id=f"{job_id}_first_run", replace_existing=True, misfire_grace_time=grace,
+        )
 
 
 def get_scheduler() -> AsyncIOScheduler:
