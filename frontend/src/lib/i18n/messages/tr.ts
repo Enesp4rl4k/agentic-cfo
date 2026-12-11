@@ -3892,7 +3892,8 @@ export const tr: MessageTree = {
   },
   failedEmails: {
     title: "Gönderilemeyen e-postalar",
-    intro: "Teslim edilemeyen e-postalar. Başarısız olanı gönderimi düzelttikten sonra yeniden gönderebilirsiniz; yeniden denenenleri sistem kendisi tekrar dener.",
+    intro: "Teslim edilemeyen e-postalar. Sistem bir süre kendiliğinden yeniden dener; vazgeçtiklerini sorunu giderdikten sonra buradan yeniden gönderebilirsiniz.",
+    queued: "Yeniden sıraya alındı. Birkaç dakika içinde tekrar denenecek.",
     loading: "Yükleniyor",
     loadFailed: "Gönderilemeyen e-postalar alınamadı.",
     forbidden: "Gönderilemeyen e-postaları yalnızca şirketin sahibi ve yöneticileri görebilir.",

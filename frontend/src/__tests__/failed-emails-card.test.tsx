@@ -39,7 +39,7 @@ describe("FailedEmailsCard", () => {
     expect(await screen.findAllByText("ali@firma.com")).toHaveLength(2);
     expect(screen.getByText("Gönderilemedi, vazgeçildi")).toBeInTheDocument();
     expect(screen.getAllByText(/Neden: e-posta sunucusu ayarlanmamış/)).toHaveLength(2);
-    expect(screen.getByText(/Sistem yeniden deneyecek: /)).toBeInTheDocument();
+    expect(screen.getByText(/Sistem yeniden deneyecek: \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/)).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Yeniden gönder" })).toHaveLength(1);
   });
 
@@ -50,6 +50,7 @@ describe("FailedEmailsCard", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Yeniden gönder" }));
     await waitFor(() => expect(api.retryFailedEmail).toHaveBeenCalledWith("m1"));
     expect(await screen.findByText("Gönderilemeyen e-posta yok.")).toBeInTheDocument();
+    expect(screen.getByText("Yeniden sıraya alındı. Birkaç dakika içinde tekrar denenecek.")).toBeInTheDocument();
   });
 
   it("says so when the retry fails", async () => {
@@ -58,6 +59,7 @@ describe("FailedEmailsCard", () => {
     renderWithQuery(<FailedEmailsCard />);
     await userEvent.click(await screen.findByRole("button", { name: "Yeniden gönder" }));
     expect(await screen.findByText(/yeniden gönderilemedi/)).toBeInTheDocument();
+    expect(screen.queryByText(/Yeniden sıraya alındı/)).toBeNull();
   });
 
   it("shows the empty state, the load error and the 403 sentence", async () => {

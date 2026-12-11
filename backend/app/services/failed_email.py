@@ -38,12 +38,22 @@ _GENERIC = ("e-posta gönderilemedi", "the e-mail could not be sent")
 
 
 def reason(last_error: str | None) -> dict[str, str]:
+    """Specific words when the code is known (e-mail codes, then the shared `describe` table, then
+    timeout / connection failures named by exception class or text); the generic sentence otherwise."""
     code = (last_error or "").split(":", 1)[0].strip()
     if code in _EMAIL_REASONS:
         tr, en = _EMAIL_REASONS[code]
         return {"code": code, "tr": tr, "en": en}
+    low = (last_error or "").lower()
     if code.startswith("http_"):
         return describe(last_error)
+    if "timeout" in low or "timed out" in low:
+        return describe("timeout")
+    if "connect" in low or "refused" in low or "unreachable" in low:
+        return describe("connection_failed")
+    known = describe(last_error)
+    if known["code"] != "failed":
+        return known
     return {"code": "failed", "tr": _GENERIC[0], "en": _GENERIC[1]}
 
 

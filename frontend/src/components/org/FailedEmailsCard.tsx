@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
@@ -23,8 +24,17 @@ export function FailedEmailsCard() {
   const allowed = hasRoleClass(session?.user?.role, "decider");
   const queryClient = useQueryClient();
   const q = useQuery({ queryKey: ["failed-emails"], queryFn: getFailedEmails, retry: false, enabled: allowed });
+  // Shown after a retry was queued: it stays until the next reload or 8 seconds.
+  const [queued, setQueued] = useState(false);
+  useEffect(() => {
+    if (!queued) return;
+    const timer = setTimeout(() => setQueued(false), 8000);
+    return () => clearTimeout(timer);
+  }, [queued]);
   const retry = useMutation({
     mutationFn: (id: string) => retryFailedEmail(id),
+    onMutate: () => setQueued(false),
+    onSuccess: () => setQueued(true),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["failed-emails"] }),
   });
   if (!allowed) return null;
@@ -32,7 +42,7 @@ export function FailedEmailsCard() {
   const dateTag = locale === "tr" ? "tr-TR" : "en-US";
   const when = (iso: string) => {
     const date = new Date(iso);
-    return Number.isNaN(date.getTime()) ? iso : date.toLocaleString(dateTag);
+    return Number.isNaN(date.getTime()) ? iso : date.toLocaleString(dateTag, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   };
   const words = (f: FailedEmail["last_failure"]): string => (f ? (locale === "tr" ? f.tr : f.en) : "") || c.reasonFallback;
 
@@ -46,9 +56,9 @@ export function FailedEmailsCard() {
           {isForbidden(q.error) ? c.forbidden : c.loadFailed}
         </p>
       )}
-      {retry.isError && (
-        <p role="alert" className="m-0 text-sm text-destructive">
-          {failureMessage(retry.error, c.retryFailed, c.forbidden)}
+      {queued && (
+        <p role="status" className="m-0 text-sm font-medium">
+          {c.queued}
         </p>
       )}
       {q.data && q.data.length === 0 && <p className="m-0 text-sm text-muted-foreground">{c.empty}</p>}
@@ -69,6 +79,11 @@ export function FailedEmailsCard() {
               <p className="m-0 text-xs text-muted-foreground">
                 {c.attempts.replace("{n}", String(mail.attempts))} · {c.reason.replace("{reason}", words(mail.last_failure))}
               </p>
+              {retry.isError && retry.variables === mail.id && (
+                <p role="alert" className="m-0 text-xs text-destructive">
+                  {failureMessage(retry.error, c.retryFailed, c.forbidden)}
+                </p>
+              )}
               {mail.can_retry && (
                 <Button
                   type="button"

@@ -50,7 +50,7 @@ async def test_lists_failed_and_retrying_rows_in_words_for_owner_and_admin_only(
     assert sorted(e["state"] for e in emails) == ["failed", "retrying"]
     failed = next(e for e in emails if e["state"] == "failed")
     assert failed["recipient"] == "a@example.com" and failed["attempts"] == 5 and failed["can_retry"] is True
-    assert failed["last_failure"]["tr"] == "e-posta gönderilemedi"
+    assert failed["last_failure"]["tr"] == "hedefe bağlanılamadı"
     assert "secret.host" not in str(emails) and "metin" not in str(emails)  # no raw error, no body
     retrying = next(e for e in emails if e["state"] == "retrying")
     assert retrying["next_attempt_at"] is not None and retrying["can_retry"] is False
@@ -94,3 +94,15 @@ async def test_another_company_cannot_see_or_retry_a_row(client):
     assert (await client.get(API, headers=other)).json()["data"]["emails"] == []
     assert (await client.post(f"{API}/{rid}/retry", headers=other)).status_code == 404
     assert (await _get(client, rid)).status == "failed"
+
+
+async def test_the_reason_is_specific_when_known_and_generic_only_as_fallback(client):
+    owner, org_id, _ = await kullanici(client, "own@example.com")
+    for key, err in (("a", "timeout"), ("b", "connection refused"), ("c", "TimeoutError: x"),
+                     ("d", "ConnectionRefusedError: [Errno 111]"), ("e", "http_503"), ("f", "weird thing")):
+        await _row(client, org_id, key, status="failed", attempts=5, last_error=err)
+    emails = (await client.get(API, headers=owner)).json()["data"]["emails"]
+    said = {e["last_failure"]["code"]: e["last_failure"]["tr"] for e in emails}
+    assert said["timeout"] == "zaman aşımı" and said["connection_failed"] == "hedefe bağlanılamadı"
+    assert said["http_503"] == "hedef 503 yanıtı verdi" and said["failed"] == "e-posta gönderilemedi"
+    assert sum(e["last_failure"]["code"] == "timeout" for e in emails) == 2

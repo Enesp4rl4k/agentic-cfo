@@ -3454,7 +3454,7 @@ export type MessageTree = {
   failedEmails: {
     title: string; intro: string; loading: string; loadFailed: string; forbidden: string; empty: string;
     failed: string; retrying: string; retryingAt: string; attempts: string; reason: string; reasonFallback: string;
-    retry: string; retryFailed: string;
+    retry: string; retryFailed: string; queued: string;
   };
   liveRefusal: { title: string; generic: string; recovery: string };
   notFound: { title: string; body: string; home: string };
@@ -7464,6 +7464,7 @@ export const en: MessageTree = {
     reason: "Reason: {reason}",
     reasonFallback: "no reason given",
     retry: "Send again",
+    queued: "Queued again. It will be tried again within a few minutes.",
     retryFailed: "The e-mail could not be queued again. Try again in a moment.",
   },
   liveRefusal: {
