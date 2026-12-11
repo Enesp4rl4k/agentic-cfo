@@ -2928,7 +2928,7 @@ export const tr: MessageTree = {
     navLabel: "Ana menü",
     nav: { product: "Ürün", how: "Nasıl çalışır", trust: "Güven", faq: "SSS", login: "Giriş yap" },
     hero: {
-      eyebrow: "Her pazartesi 08.00 · kendi belgelerinden",
+      eyebrow: "Her pazartesi 10.00 · kendi belgelerinden",
       titleBefore: "Şirketlerin ",
       titleEm: "nakit rotası",
       titleAfter: ", kendi belgelerinden çizilir",
@@ -2955,7 +2955,7 @@ export const tr: MessageTree = {
         path: "uygulama / pazartesi",
         title: "Haftanın cevabı tek cümle",
         body: "Açılış ekranı bir gösterge paneli değil, bir cevap: kasa ne zaman, ne kadar daralıyor. Dört rakam o cümleyi destekler.",
-        bullets: ["Her pazartesi 08.00'de yenilenir", "Aynı cümle e-postayla da gelir"],
+        bullets: ["Her pazartesi 10.00'da yenilenir", "Aynı cümle e-postayla da gelir"],
       },
       rota: {
         label: "Nakit rotası",

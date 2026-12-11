@@ -6483,7 +6483,7 @@ export const en: MessageTree = {
     navLabel: "Main menu",
     nav: { product: "Product", how: "How it works", trust: "Trust", faq: "FAQ", login: "Log in" },
     hero: {
-      eyebrow: "Every Monday 08:00 · from your own documents",
+      eyebrow: "Every Monday 10:00 · from your own documents",
       titleBefore: "A company's ",
       titleEm: "cash route",
       titleAfter: ", drawn from your own documents",
@@ -6510,7 +6510,7 @@ export const en: MessageTree = {
         path: "app / monday",
         title: "The week's answer in one sentence",
         body: "The opening screen is not a dashboard but an answer: when and by how much your cash tightens. Four figures back that sentence.",
-        bullets: ["Refreshes every Monday at 08:00", "The same sentence arrives by email"],
+        bullets: ["Refreshes every Monday at 10:00", "The same sentence arrives by email"],
       },
       rota: {
         label: "Cash route",

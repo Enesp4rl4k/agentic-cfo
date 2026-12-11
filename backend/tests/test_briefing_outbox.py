@@ -237,3 +237,15 @@ def test_the_scheduler_registers_outbox_delivery():
     from app.scheduler import get_scheduler
 
     assert get_scheduler().get_job("outbox_delivery") is not None
+
+
+def test_outbox_delivery_also_runs_shortly_after_start():
+    """Its pass writes the heartbeat `/ready` reports as "scheduler"; a bare */5 cron leaves it missing (degraded)
+    for up to five minutes after every start."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.scheduler import get_scheduler
+
+    job = get_scheduler().get_job("outbox_delivery")
+    assert job.next_run_time is not None
+    assert job.next_run_time - datetime.now(UTC) < timedelta(minutes=1)
