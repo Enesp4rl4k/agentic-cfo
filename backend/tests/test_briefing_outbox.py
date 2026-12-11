@@ -250,6 +250,44 @@ def test_outbox_delivery_also_runs_shortly_after_start():
 
     from app.scheduler import get_scheduler
 
-    job = get_scheduler().get_job("outbox_delivery")
-    assert job.next_run_time is not None
-    assert job.next_run_time - datetime.now(UTC) < timedelta(minutes=1)
+    job = get_scheduler().get_job("outbox_delivery_first_run")
+    assert job.trigger.run_date - datetime.now(UTC) < timedelta(minutes=1)
+
+
+def test_the_early_outbox_run_does_not_hold_the_crons_lock():
+    """Regression (stack CI): the early run shared the cron's 240 s lock, so a */5 tick less than 240 s later was
+    skipped and no heartbeat was written for another five minutes."""
+    from app.scheduler import get_scheduler
+
+    sched = get_scheduler()
+    cron, first = sched.get_job("outbox_delivery"), sched.get_job("outbox_delivery_first_run")
+    assert cron.func is not first.func  # two wrappers, two lock names
+
+
+async def test_an_early_run_does_not_make_the_next_tick_skip(monkeypatch):
+    from app import scheduler as sch
+    from app.core import redis_client
+
+    store: dict[str, str] = {}
+
+    class FakeRedis:
+        async def set(self, key, value, ex=None, nx=False):
+            if nx and key in store:
+                return None
+            store[key] = value
+            return True
+
+    async def fake_get_redis():
+        return FakeRedis()
+
+    monkeypatch.setattr(redis_client, "get_redis", fake_get_redis)
+    ran: list[str] = []
+
+    async def job():
+        ran.append("x")
+
+    first = sch._exclusive(job, "outbox_delivery_first_run", ttl=240)
+    tick = sch._exclusive(job, "outbox_delivery", ttl=240)
+    await first()
+    await tick()  # the */5 boundary, seconds after the early run
+    assert ran == ["x", "x"]

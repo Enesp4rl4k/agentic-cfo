@@ -13,6 +13,8 @@ data:
   APP_ENV: "production"
   BACKEND_PORT: "8000"
   BACKEND_CORS_ORIGINS: "http://localhost:3000"
+  # Host allow-list; the probes in 20-backend.yaml send `Host: localhost`. Add the real ingress host.
+  ALLOWED_HOSTS: "localhost,127.0.0.1"
   NEXT_PUBLIC_API_URL: "http://localhost:8000"
   NEXTAUTH_URL: "http://localhost:3000"
   STORAGE_BACKEND: "local"

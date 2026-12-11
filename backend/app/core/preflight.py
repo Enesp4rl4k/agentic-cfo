@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from app.core.preflight_budget import budget_findings
+from app.core.preflight_hosts import host_findings
 
 if TYPE_CHECKING:
     from app.config import Settings
@@ -428,6 +429,7 @@ def check_settings(settings: Settings, environ: Mapping[str, str] | None = None,
         *_secret_findings(settings, env),
         *_env_findings(settings, env),
         *_exposure_findings(settings, env),
+        *host_findings(settings, env),
         *_checkpointer_findings(settings, env),
         *_mail_findings(settings, env),
         *_degraded_findings(settings, env),
