@@ -46,6 +46,7 @@ _scheduler: AsyncIOScheduler | None = None
 # delivery (services/outbox.py). Everything else fails closed (see `_exclusive`).
 _SAFE_WITHOUT_LOCK = frozenset({
     "weekly_summary", "morning_brief", "nightly_intelligence_run", "hourly_proactive_kri_scan", "outbox_delivery",
+    "outbox_delivery_first_run",  # the same delivery pass, run once 30 s after start
 })
 
 
