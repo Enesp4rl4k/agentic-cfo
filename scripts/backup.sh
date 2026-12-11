@@ -83,16 +83,11 @@ flock -n 9 || { echo "backup: another run holds the lock" >&2; exit 1; }
 
 log "start $NAME"
 
-# 1. Database. Custom format: compressed, and pg_restore can pick tables.
-#    One pg_dump = one consistent snapshot of every table.
-dc exec -T postgres pg_dump -U "$PGUSER_" -d "$PGDB_" -Fc --no-owner \
-  > "$WORK/$NAME/db.dump"
-[[ -s "$WORK/$NAME/db.dump" ]] || { log "pg_dump produced an empty file"; exit 1; }
-
-# 2. Manifest the restore drill checks against. Row counts are taken right
-#    after the dump, so a table written during the dump window can differ by
-#    a few rows; the drill reports those, and fails only on a table that had
-#    rows and came back empty or missing.
+# 1. Manifest the restore drill checks against. Row counts are taken right
+#    BEFORE the dump: a row written in between is then in the dump but not in
+#    the count (the drill reports that as slight drift). Counting after the
+#    dump made a table's very first row look like "had rows, restored empty",
+#    which fails the drill for a healthy backup.
 dc exec -T postgres psql -U "$PGUSER_" -d "$PGDB_" -At -F $'\t' -c "
   SELECT table_name,
          (xpath('/row/c/text()',
@@ -101,6 +96,12 @@ dc exec -T postgres psql -U "$PGUSER_" -d "$PGDB_" -At -F $'\t' -c "
   FROM information_schema.tables
   WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
   ORDER BY table_name;" > "$WORK/$NAME/row_counts.tsv"
+
+# 2. Database. Custom format: compressed, and pg_restore can pick tables.
+#    One pg_dump = one consistent snapshot of every table.
+dc exec -T postgres pg_dump -U "$PGUSER_" -d "$PGDB_" -Fc --no-owner \
+  > "$WORK/$NAME/db.dump"
+[[ -s "$WORK/$NAME/db.dump" ]] || { log "pg_dump produced an empty file"; exit 1; }
 
 dc exec -T postgres psql -U "$PGUSER_" -d "$PGDB_" -At \
   -c "SELECT version_num FROM alembic_version;" > "$WORK/$NAME/alembic_version.txt"
