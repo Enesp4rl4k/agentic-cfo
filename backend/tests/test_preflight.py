@@ -45,6 +45,7 @@ def production_settings(**overrides: Any) -> Settings:
         "frontend_url": "https://app.example.test",
         "brand_app_url": "https://app.example.test",
         "backend_url": "https://api.example.test",
+        "allowed_hosts": "api.example.test,localhost",
         "smtp_user": "mailer",
         "smtp_password": "x" * 16,
         "openai_api_key": "sk-real",

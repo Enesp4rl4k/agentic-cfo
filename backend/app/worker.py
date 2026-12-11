@@ -1173,10 +1173,22 @@ async def _verify_checkpointer(ctx: dict[str, Any]) -> None:
     await asyncio.to_thread(verify_checkpointer)
 
 
+def _worker_database_limits() -> None:
+    from app.database import set_process_role
+
+    set_process_role("worker")
+
+
+async def _start_maintenance(ctx: dict[str, Any]) -> None:
+    _worker_database_limits()
+    await _verify_checkpointer(ctx)
+
+
 async def _start_crons(ctx: dict[str, Any]) -> None:
     """Run APScheduler here when SCHEDULER_PROCESS=worker (staging/prod)."""
     from app.scheduler import start_scheduler
 
+    _worker_database_limits()
     await _verify_checkpointer(ctx)
     start_scheduler("worker")
 
@@ -1234,7 +1246,7 @@ class MaintenanceWorkerSettings:
     health_check_interval = 30      # see WorkerSettings
     # run_review_continuation reaches run_cfo_pipeline (post_completion): build the saver at startup, off the event
     # loop, so production stops here and not inside a job (no crons in this worker type).
-    on_startup = _verify_checkpointer
+    on_startup = _start_maintenance
 
     # A plain attribute: arq reads the settings class's `__dict__`, so a classmethod here is handed over as the raw
     # descriptor and `create_pool` fails with "'classmethod' object has no attribute 'host'" (the worker never started).

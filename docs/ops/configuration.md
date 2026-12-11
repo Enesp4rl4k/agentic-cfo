@@ -241,6 +241,11 @@ starts without them, the pilot should not.
 | `SSE_MAX_CONNECTIONS` | 50 | optional | - |  |
 | `DB_POOL_SIZE` | 20 | optional | - |  |
 | `DB_MAX_OVERFLOW` | 10 | optional | - |  |
+| `DB_STATEMENT_TIMEOUT_MS` | 30000 | optional | - | Postgres `statement_timeout` (ms) on the API process's connections; `0` = off. SQLite ignores it. Alembic, `pg_dump`/restore and the LangGraph saver use their own connections and are not limited |
+| `DB_LOCK_TIMEOUT_MS` | 5000 | optional | - | Postgres `lock_timeout` (ms) on the API process's connections; `0` = off |
+| `WORKER_DB_STATEMENT_TIMEOUT_MS` | 0 | optional | - | Same limit for the ARQ workers (analysis and maintenance) and the crons that run in them; off by default because analyses, backfills and retention run long legitimate statements |
+| `WORKER_DB_LOCK_TIMEOUT_MS` | 0 | optional | - | Same, for lock waits in the workers |
+| `ALLOWED_HOSTS` | (empty) | REQUIRED in production | FATAL `allowed_hosts_missing` with APP_ENV=production or staging; WARN otherwise | Comma-separated `Host` values the API answers to (Starlette `TrustedHostMiddleware`; others get 400). Empty = no check (development, tests). Include the public API host and the hosts health checks use: the compose stack sets `API_DOMAIN,localhost,127.0.0.1,backend`; Kubernetes probes send `Host: localhost` |
 | `CHECKPOINT_SQLITE_PATH` | `./langgraph_checkpoints.sqlite` | optional | - |  |
 | `USE_SQLITE` | True | REQUIRED | FATAL with APP_ENV=production or staging | must be `false` |
 | `SQLITE_BUSY_TIMEOUT_SEC` | 15.0 | optional | - |  |

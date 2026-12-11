@@ -157,7 +157,7 @@ while IFS=$'\t' read -r table want; do
     drift=$((drift + 1))
   fi
 done < "$B/row_counts.tsv"
-[[ "$drift" -eq 0 ]] || log "WARN $drift table(s) differ slightly — rows written between pg_dump and the count (see backup.sh)"
+[[ "$drift" -eq 0 ]] || log "WARN $drift table(s) differ slightly — rows written between the count and pg_dump (see backup.sh)"
 
 # ── 5. Uploads ───────────────────────────────────────────────────────────────
 mkdir -p "$WORK/uploads-restore"

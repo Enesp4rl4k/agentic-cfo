@@ -9,6 +9,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.config_limits import HostAndDatabaseLimitSettings
+
 # ── Known-insecure default values (SEC-7) ─────────────────────────────────────
 _INSECURE_SECRETS: frozenset[str] = frozenset(
     {
@@ -42,7 +44,7 @@ def _for_driver(url: str, parameter: str) -> str:
     return urlunsplit(parts._replace(query=urlencode([*rest, (parameter, mode)])))
 
 
-class Settings(BaseSettings):
+class Settings(HostAndDatabaseLimitSettings, BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # ── Product identity ──────────────────────────────────────────────────────
@@ -445,16 +447,6 @@ class Settings(BaseSettings):
     # long time while nothing enforced it; the endpoint now returns 429.
     sse_max_connections: int = 50
 
-    # Postgres connection pool, per process. Capacity math for operators:
-    #   (uvicorn workers + ARQ workers) × (pool_size + max_overflow + 5)
-    #   must stay below Postgres max_connections (default 100). The + 5 is the
-    #   LangGraph checkpoint pool (`checkpointer._postgres_saver`, max_size=5),
-    #   opened by every process that builds the saver (API, both workers).
-    # With the shipped defaults (2+2 processes × 35) that is 140 — under the
-    # production compose's max_connections=200; raise max_connections or lower
-    # these before raising process counts.
-    db_pool_size: int = 20
-    db_max_overflow: int = 10
 
     # LangGraph checkpoint store (LANGGRAPH_CHECKPOINT). sqlite keeps it in this
     # file (dev / single-node); postgres is the production path
