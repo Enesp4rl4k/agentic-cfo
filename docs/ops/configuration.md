@@ -221,6 +221,13 @@ starts without them, the pilot should not.
 | `SHEET_MAX_UNCOMPRESSED_MB` | 128 | optional | - | Total uncompressed size of an .xlsx's zip members: checked from the zip directory before reading and counted again while reading. Over it: refused (zip-bomb defence). |
 | `SHEET_MAX_ZIP_MEMBERS` | 500 | optional | - | Most parts an .xlsx zip may hold. |
 | `SHEET_MAX_ROWS` | 200000 | optional | - | Most rows in one sheet (or CSV). More is refused, never truncated. |
+| `UPLOAD_ZIP_MAX_UNCOMPRESSED_MB` | 200 | optional | - | Upload door (before anything is stored): most total uncompressed size of the members of a zip-based upload (.xlsx, .xlsm, .docx, .zip), judged from the zip directory. Over it: refused with a 413. |
+| `UPLOAD_ZIP_MAX_MEMBER_MB` | 100 | optional | - | Upload door: most uncompressed size of any single zip member. |
+| `UPLOAD_ZIP_MAX_RATIO` | 100 | optional | - | Upload door: highest uncompressed:compressed ratio of a zip member above `UPLOAD_ZIP_RATIO_MIN_MB` (zip-bomb defence). |
+| `UPLOAD_ZIP_RATIO_MIN_MB` | 1 | optional | - | Upload door: members below this size are not judged by ratio. |
+| `UPLOAD_ZIP_MAX_MEMBERS` | 2000 | optional | - | Upload door: most members in a zip-based upload. A nested archive is always refused. |
+| `UPLOAD_MAX_PDF_PAGES` | 200 | optional | - | Upload door: most pages of an uploaded PDF, counted by a byte scan or an isolated child; the parser keeps `PDF_MAX_PAGES`. |
+| `UPLOAD_MAX_ROWS` | 200000 | optional | - | Upload door: most rows of an uploaded CSV, or of an .xlsx sheet's declared dimension; the parser keeps `SHEET_MAX_ROWS`. |
 | `SHEET_MAX_COLUMNS` | 256 | optional | - | Most columns in a row once empty trailing cells are dropped. |
 | `SHEET_MAX_CELLS` | 1000000 | optional | - | Most cells in one file. |
 | `SHEET_MAX_CSV_LINE_CHARS` | 100000 | optional | - | Longest line a CSV may have. |
