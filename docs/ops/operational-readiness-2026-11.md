@@ -1,6 +1,6 @@
-# Operasyonel hazırlık denetimi (güncel: 2026-12-11)
+# Operasyonel hazırlık denetimi (güncel: 2026-12-12)
 
-Kapsam: `origin/master` (PR #199 dahil) üzerindeki uygulama; hedef, tek bir VPS üzerinde, ters vekilin
+Kapsam: `origin/master` (PR #209 dahil) üzerindeki uygulama; hedef, tek bir VPS üzerinde, ters vekilin
 (Caddy) arkasında çalışacak üç pilot şirket. Yöntem: kod, yapılandırma, compose dosyaları, CI iş akışları ve
 testler okundu. Hiçbir sunucuya erişilmedi; bu belge için yığın çalıştırılmadı. CI'ın kanıtladığı şeyler
 "CI" diye belirtilir. Çalışan bir sunucu gerektiren şey "Doğrulanamadı" yazılır, tahmin edilmez.
@@ -15,7 +15,7 @@ Her satırın üç durumundan biri vardır:
 <!-- summary -->
 ## Özet (10 satır)
 
-1. Hazır: kayıt yalnızca davetle (PR #139), üretim açılış denetimi (preflight), geri yükleme tatbikatı (PR #197) ve yedek betiği CI'da kanıtlı.
+1. Hazır: kayıt yalnızca davetle (PR #139), üretim açılış denetimi (preflight), geri yükleme tatbikatı (PR #197) ve yedek betiği CI'da kanıtlı; yükleme yapısal sınırları (PR #209) ve giriş kilidi (PR #208) kodda ve testte kanıtlı (virüs taraması hâlâ yok, 8.6).
 2. Hazır: pilot daveti ile açılan şirket gerçek `pilot` planı alır; yükleme sınırı `PILOT_UPLOADS_PER_MONTH` (varsayılan 100) (PR #198).
 3. Hazır: eski `/ceo` ekranı eski panolar bayrağının arkasında gizli; yükleme ekranı metinleri sadeleştirildi (PR #199).
 4. Dikkat: PR #198'den önce davet edilen şirketlerin plan satırı yoktur; ücretsiz sınırda kalırlar. Gerekirse elle plan verilmeli.
@@ -81,7 +81,7 @@ Bağlantılar: [configuration.md](configuration.md) (tüm değişkenler) · [pil
 | 4.3 | Hazır | Çıkış ve dönüş mekaniği (dump, geri yükleme, migrate, sağlık) her PR'da CI'da koşar. | `ci.yml` adımı "Backup and restore roundtrip"; `scripts/restore-roundtrip.sh` |
 | 4.4 | Açık | **Yedek hedefi yok** (S3 uyumlu depolama, VPS sağlayıcısından ayrı). Gerçek hedefle `backup.sh` hiç çalışmadı. Karar: sahip (D3). | `docs/ops/staging.md` §4 |
 | 4.5 | Açık | Gerçek anahtarla tatbikat yapılmadı. age özel anahtarı sahipte; CI'da atılabilir anahtar kullanıldı. Sunucuda gerçek veriden önce `restore-drill.sh` çalıştırılmalı. Karar: sahip. | `docs/ops/staging.md` §4 adım 11 |
-| 4.6 | Açık | Gece yedeği cron satırı `docs/ops/staging.md` içinde, `report-backup.sh` çağrısı o satırda yok. Satırın sonuna `report-backup.sh ok\|failed` eklenmeli ve `OPS_REPORT_TOKEN` verilmeli; yoksa başarısız yedek kimseye haber vermez. Karar: biz (satır), sahip (token). | `docs/ops/staging.md` (satır 97-110); `scripts/report-backup.sh` |
+| 4.6 | Hazır (belge) | **Yedek bildirimi (PR #207).** `docs/ops/staging.md` §4 adım 10 gece yedeği cron satırı artık `backup.sh` sonrası `report-backup.sh ok` (başarısızsa `failed` ve çıkış kodu) çağırır; `OPS_REPORT_TOKEN` ve `API_URL` crontab'ın en üstünde tanımlanır (cron `.env` okumaz), token yoksa betik `OPS_REPORT_TOKEN is not set` ile çıkar. **Yalnızca belge:** satır gerçek bir sunucuda çalıştırılmadı, `OPS_REPORT_TOKEN` verilmedi. Karar: sahip (token, D4). | `docs/ops/staging.md` §4 adım 10; `scripts/report-backup.sh`; `docs/ops/configuration.md` (`OPS_REPORT_TOKEN`) |
 | 4.7 | Açık | Yüklemeler `uploads_data` hacminde (`/app/uploads`) ve yedekte. `/app/data` (boardroom hafızası) Dockerfile'da var ama compose'ta hacim yok: yedekte değil, yeniden üretilebilir. LangGraph checkpoint'i bellekte (staging.md §5). Kabul edilirse sahip onaylar. | `backend/Dockerfile:60`; `docker-compose.prod.yml` hacimler; `docs/ops/staging.md` §5 |
 
 ## 5. Sağlık, hazır olma, gözlem
@@ -95,7 +95,7 @@ Bağlantılar: [configuration.md](configuration.md) (tüm değişkenler) · [pil
 | 5.5 | Hazır | İstek kimliği: her yanıt ve günlük `X-Request-ID` taşır. | `backend/app/middleware/request_id.py`, `main.py` |
 | 5.6 | Açık | Metrik uç noktası yok (Prometheus istemcisi `requirements`'ta yok). Pilotta zorunlu değil; karar: biz. | `backend/requirements*.txt` |
 | 5.7 | Açık, **engel** | **Uyarı kanalı.** Uygulama tarafı hazır: `operator_alert` outbox satırı operatörlere gider (zamanlanmış iş hatası, tekrarlayan teslim hatası, kaçan bülten, başarısız veya bayat yedek raporu). Ama kimse bilerek gönderilmiş bir deneme uyarısını almadı ve dış izleme (`/api/v1/ready`) kurulmadı. "Hazır olma uzun süre bozuk" uyarısını uygulama kendisi veremez; dış izleme gerekir. Karar: sahip (D4). | `backend/app/services/operator_alerts.py`, `services/ops_watch.py`; `tests/test_operator_ops.py` |
-| 5.8 | Açık | Başarısız girişlerde sayaç ve uyarı yok; giriş sınırı dakikada 5. | `backend/app/middleware/rate_limit.py` |
+| 5.8 | Hazır | **Giriş koruması (PR #208).** Her başarısız girişte `login_attempts` satırı yazılır (adresin SHA-256'sı, IP, zaman; parola ve adres saklanmaz). Aynı adreste son başarılı girişten beri 15 dakika içinde 10 başarısızlık hesabı 15 dakika kilitler (kilit sırasında yanıt yanlış parolayla aynı genel 401 + `Retry-After`; reddedilen denemeler sayılmaz, kilit uzamaz, doğru parola sayacı sıfırlar). Kilit başladığında hesap sahibine tek e-posta gider; sistem genelinde 15 dakikada 50 başarısızlık her operatöre pencere başına en çok bir `operator_alert` yollar. IP başına kilit yok, onun freni dakikada 5 giriş sınırıdır. Bilinen ödünleşim (modül belgesinde yazılı): bir yabancı dakikada yaklaşık bir istekle bir hesabın girişini kapalı tutabilir; kabul edildi, parola sıfırlama çalışmaya devam eder. Ayarlar: `LOGIN_GUARD_ENABLED`, `LOGIN_LOCK_THRESHOLD`, `LOGIN_FAILURE_WINDOW_MINUTES`, `LOGIN_LOCK_MINUTES`, `LOGIN_FAILURE_ALERT_THRESHOLD`. **Postgres'te CI dışında çalıştırılmadı.** | `backend/app/services/login_guard.py`; `backend/app/config_limits.py`; `backend/alembic/versions/081_login_attempts.py`; `backend/app/api/auth.py`; `backend/tests/test_login_guard.py` |
 
 ## 6. Arka plan işleri
 
@@ -129,14 +129,14 @@ Bağlantılar: [configuration.md](configuration.md) (tüm değişkenler) · [pil
 | 8.3 | Hazır | Ön yüz CSP'si her istekte nonce ile `middleware.ts` içinde verilir; `CSP_REPORT_ONLY` ile yalnızca rapor moduna alınabilir. `CSP_REPORT_ONLY` kapalıyken başlık zorlayıcıdır; sunucuda değerin boş olduğu görülmeli. | `frontend/src/middleware.ts`, `frontend/src/lib/csp.ts` |
 | 8.4 | Hazır | CORS: açık kaynaklar; joker reddedilir. | `backend/app/main.py`; `core/preflight.py` |
 | 8.5 | Hazır | Yüklemeler: uzantı izin listesi, 10 MB sınır (`max_upload_size_mb`), sihirli bayt, `.xml` DTD reddi, ayrıştırıcılar alt süreçte (PR #154). | `backend/app/config.py`, `services/upload_service.py`, `core/xml_safety.py` |
-| 8.6 | Açık | Virüs taraması yok; `.xlsx` için zip-bomba sınırı ve PDF sayfa sınırı kodda bulunamadı. 10 MB yalnızca sıkıştırılmış boyutu sınırlar. Karar: sahip kabul eder, biz çözer. | `backend/app/parsers/`, `services/ingest/` (aranıp bulunmadı) |
+| 8.6 | Açık (kısmen kapandı) | **Yapısal yükleme sınırları (PR #209) var, virüs taraması hâlâ YOK.** Dosya saklanmadan önce, ayrıştırıcıdan önce yapısına bakılır ve reddedilir: ZIP tabanlı dosyalarda (.xlsx, .xlsm, .docx, .zip) parça sayısı (2000), toplam (200 MB) ve tek parça (100 MB) açılmış boyutu, 1 MB üstü parçalarda sıkıştırma oranı (100), iç içe arşiv; PDF'te sayfa sayısı (200); CSV ve .xlsx'te satır sayısı (200 000); `.xml`'de DTD/ENTITY. Sınırlar `UPLOAD_*` ayarlarıyla değişir. Zararlı yazılım taraması (ClamAV vb.) yok: yüklenen dosya içeriği virüs açısından denetlenmez. Karar: sahip kabul eder, taramayı biz ekleriz. | `backend/app/services/ingest/upload_limits.py`; `backend/app/config_limits.py`; `services/upload_service.py`; `backend/tests/test_upload_limits.py` |
 | 8.7 | Açık | İstek zaman aşımı: Caddy'de yalnızca bazı zaman aşımları var (üst akış `response_header_timeout 300s`); yavaş istemci davranışı sınanmadı. Karar: biz. | `deploy/Caddyfile` |
 | 8.8 | Hazır | Rota sınıfına göre hız sınırı (giriş, kayıt, sıfırlama, yükleme, sohbet), Redis destekli. | `backend/app/middleware/rate_limit.py` |
 | 8.9 | Hazır | Her rota kimlik doğrular ya da gerekçeyle `PUBLIC_ROUTES`'tadır; durum değiştiren rotalar yetki sınıfı taşır. | `tests/test_route_access.py`, `tests/test_route_authorisation.py` |
 | 8.10 | Açık | Bağımlılık denetimi (pip-audit, npm audit) ve Dependabot yok. `.github/` bu belgeyle değiştirilmez. Karar: biz. | `.github/workflows/` içinde aranıp bulunmadı |
 | 8.11 | Hazır | Arka uç konteyneri uid 1001 ile çalışır; imaja yalnızca uygulama kodu girer. | `backend/Dockerfile` (satır 37-38, 68) |
 | 8.12 | Açık | Uygulama Postgres'e süper kullanıcı rolüyle bağlanır; yalnızca DML yapan ikinci rol yok. Redis şifresiz (yalnızca iç ağ). Karar: sahip kabul eder. | `docker-compose.prod.yml` |
-| 8.13 | Açık | Kubernetes bildirimleri `agentic-cfo-backend:latest` kullanır. Pilot sunucusu bu değil; kullanılmadan önce düzeltilmeli. Karar: biz. | `k8s/20-backend.yaml:20` |
+| 8.13 | Hazır (kısmen: Helm hariç) | **Kubernetes bildirimleri (PR #207).** `k8s/` ve `k8s-overlays/` altındaki imajlar `:latest` yerine bilerek geçersiz `REPLACE_WITH_RELEASE_TAG` taşır; sürüm etiketi dağıtımda `kustomize edit set image` veya overlay `images:` ile verilir, unutulursa imaj çekme hatası alınır. Test `:latest` veya etiketsiz imajda başarısız olur. **Helm grafiği hâlâ `tag: latest` kullanıyor** (`helm/agentic-cfo/values.yaml` iki yerde, `values-dev.yaml` iki yerde); düzeltilmedi. Pilot sunucusu Kubernetes veya Helm değil. Karar: biz. | `k8s/kustomization.yaml`; `k8s/20-backend.yaml`; `backend/tests/test_k8s_image_tags.py`; `helm/agentic-cfo/values.yaml` |
 | 8.14 | Açık | LLM sağlayıcısı: varsayılan `llm_base_url` DeepSeek; `LLM_DATA_MODE` varsayılanı `masked` (`raw` seçilirse ve sağlayıcı yerel değilse preflight uyarır). Maskeleme koruması kodda var; hangi sağlayıcıya hangi verinin gideceği KVKK kararıdır. Karar: sahip + avukat (D6). | `backend/app/config.py` (`llm_data_mode`, `llm_base_url`); `core/preflight.py` `_llm_egress_findings`; `tests/test_llm_egress_preflight.py`; `docs/kvkk/yapay-zeka-veri-akisi.md` |
 
 ## 9. Veri yaşam döngüsü ve KVKK
@@ -145,10 +145,10 @@ Bağlantılar: [configuration.md](configuration.md) (tüm değişkenler) · [pil
 |---|---|---|---|
 | 9.1 | Hazır | Şirket silme: iki adım; kapsam şemadan hesaplanır; tek işlem; dosyalar silinir; zincirli kanıt kaydı. | `backend/app/services/org_erasure.py`, `api/org_erasure.py`; `tests/test_org_erasure.py` |
 | 9.2 | Açık | `anonymise` defter ve denetim kaydını tutar; `hard_delete` kapalı (`org_erasure_hard_delete_enabled=False`). Silme isteği gelmeden sahip ve avukat saklama süresine karar vermeli. Karar: sahip (D7). | `backend/app/config.py:267` |
-| 9.3 | Açık | Dışa aktarım yalnızca kişi bazlı (`/compliance/data-export`); şirketin tüm verisini dışa aktarma yok. Karar: biz. | `backend/app/api/compliance_gdpr.py` |
+| 9.3 | Hazır | **Şirketin tüm verisinin dışa aktarımı vardı; eski satır yanlıştı.** Yalnızca şirket sahibi (`owner`) `POST /privacy/exports` ile ister; iş kuyrukta zip paketini kurar, sahip süreli indirir (`DATA_EXPORT_TTL_HOURS`), süre dolunca dosya silinir. Ekran: Gizlilik sayfasındaki `CompanyPrivacy`. PR #206 pakete giden iletilerin üst verisini ekledi (`outbox_messages.jsonl`: alıcı, konu, durum, deneme sayısı, tarih; ileti metni ve hata metni yok). **Sınırlama:** denetim kaydı (audit log) şirket bazında tutulmadığı için güvenle ayrılamaz ve pakete bilerek girmez; pakette bu açıkça yazılıdır. Kişi bazlı dışa aktarım ayrıca duruyor. Tarayıcıda elle görülmedi. | `backend/app/api/privacy_data.py`; `services/privacy/export_flow.py`, `export_bundle.py`; `frontend/src/components/privacy/CompanyPrivacy.tsx`; `backend/tests/test_privacy_export.py` |
 | 9.4 | Açık | Otomatik saklama süresi silmesi yok; yüklemeler süresiz kalır. Karar: sahip. | `backend/app/api/compliance_gdpr.py` |
 | 9.5 | Açık | **KVKK belgeleri (PR #68) birleşmedi:** veri envanteri, aydınlatma metni ve VİS taslakları hâlâ açık PR'da (`docs/kvkk/` altında master'da yalnızca mühendislik notları, avukata sorular ve yapay zeka veri akışı var). Karar: sahip + avukat. | PR #68 (OPEN); `docs/kvkk/` |
-| 9.6 | Açık | Denetim kaydı zinciri periyodik doğrulanmıyor (`verify_chain` var, çağıran zamanlanmış iş yok). Karar: biz. | `backend/app/services/org_erasure.py` (`verify_chain`) |
+| 9.6 | Hazır | **Silme kanıtı zinciri her gece doğrulanır (PR #207).** Doğrulanan şey denetim kaydı değil, şirket silme kanıt zinciridir (`org_erasure_records`, hash zinciri). `audit_chain_verify` işi her gün 04:20 UTC'de zinciri sayfa sayfa yürür; bozuk halka bulunursa her operatöre `operator_alert` gider (gün ve operatör başına tek; yalnızca adet ve sıra numaraları, şirket veya kişi yok). Temiz tur defterde `done`. Uyarı kanalı kurulmadığı için (5.7) uyarının ulaşması sunucuda doğrulanmadı. | `backend/app/services/audit_chain_watch.py`; `backend/app/scheduler.py` (`audit_chain_verify`); `backend/app/services/org_erasure.py` (`verify_chain`); `backend/tests/test_audit_chain_watch.py` |
 | 9.7 | Açık | `PRIVACY_NOTICE_URL` ve `TERMS_URL` üretimde zorunlu (herkese açık https bağlantısı); bu bağlantıların göstereceği metinler yazılmadı. Karar: sahip + avukat. | `scripts/stack-ci.sh` `MINIMAL_KEYS` |
 
 ## 10. Dağıtım ve geri alma
@@ -199,7 +199,7 @@ Durum: **Açık** (sahip karar verir). Analiz işi arka planda çalışır ve za
 | Engel | Durum |
 |---|---|
 | Üretim sunucusu ve alan adı (10.6) | **Açık**, sahip (D8) |
-| Yedek hedefi, sunucuda üç gece yedek, gerçek anahtarla tatbikat (4.4, 4.5, 4.6) | **Açık**, sahip; mekanik CI'da kanıtlı (4.1, 4.2) |
+| Yedek hedefi, sunucuda üç gece yedek, gerçek anahtarla tatbikat, `OPS_REPORT_TOKEN` (4.4, 4.5, 4.6) | **Açık**, sahip; mekanik CI'da kanıtlı (4.1, 4.2), cron satırı belgede hazır (4.6) |
 | Uyarı kanalı denemesi (5.7) | **Açık**, sahip (D4) |
 | `/ready` zamanlayıcı `degraded` (5.3) | **Hazır** (PR #200) |
 | Posta sağlayıcısı (7.5) | **Açık**, sahip (D2) |
@@ -209,4 +209,4 @@ Durum: **Açık** (sahip karar verir). Analiz işi arka planda çalışır ve za
 
 ## Bu güncellemede değişen
 
-Yalnızca iki belge güncellendi: bu denetim ve pilot kabul listesi. Kod değişmedi. Her satır 2026-12-11 itibarıyla master'daki koda, teste ve CI yapılandırmasına bakılarak yazıldı. Eski sürümde yanlış kalan satırlar düzeltildi (aşağıdaki PR gövdesi ve rapora bakın).
+Yalnızca belgeler güncellendi, kod değişmedi. 2026-12-12: 4.6, 5.8, 8.6, 8.13, 9.3 ve 9.6 PR #206-#209 sonrası master'daki koda göre yeniden yazıldı. 2026-12-11: denetim ve pilot kabul listesi güncellendi; her satır 2026-12-11 itibarıyla master'daki koda, teste ve CI yapılandırmasına bakılarak yazıldı. Eski sürümde yanlış kalan satırlar düzeltildi (aşağıdaki PR gövdesi ve rapora bakın).
