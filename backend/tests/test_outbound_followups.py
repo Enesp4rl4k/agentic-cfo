@@ -6,11 +6,12 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 import pytest_asyncio
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core import outbound
 from app.models.audit_log import AuditLog
 from app.models.in_app_notification import InAppNotification
+from app.models.outbox_message import OutboxMessage
 from app.services import delivery_status, outbox
 from app.services.alert_dispatcher import AlertDispatcher
 from app.services.integrations import ShopifyConnector, TrendyolConnector
@@ -166,6 +167,9 @@ async def test_a_timeout_is_named(client):
     AlertDispatcher.transport = httpx.MockTransport(timeout)
     for i in range(outbox.MAX_ATTEMPTS):
         await _failing_row(client, org_id, f"t{i}", url="https://hooks.example.com/x")
+        async with client._maker() as db:  # the backoff wait has passed: the next pass retries the first row
+            await db.execute(update(OutboxMessage).values(next_attempt_at=None))
+            await db.commit()
     got = (await client.get(f"{API}/notifications/delivery-status", headers=owner)).json()["data"]["destinations"]
     assert got[0]["last_failure"]["code"] == "timeout" and got[0]["last_failure"]["tr"] == "zaman aşımı"
 

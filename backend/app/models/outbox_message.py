@@ -57,3 +57,5 @@ class OutboxMessage(Base):
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # A failed attempt sets this; the delivery pass skips the row until then (null = due now).
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

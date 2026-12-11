@@ -2801,7 +2801,7 @@ export const tr: MessageTree = {
       },
       digest: {
         title: "Günlük Özet",
-        body: "Her sabah 08:00 UTC tüm alertlerin özeti gönderilir.",
+        body: "Her sabah 10.00'da (İstanbul saati, UTC+3) tüm alertlerin özeti gönderilir.",
       },
       save: "Kaydet",
       saved: "Kaydedildi",

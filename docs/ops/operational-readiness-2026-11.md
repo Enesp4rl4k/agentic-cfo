@@ -22,8 +22,8 @@ Her satırın üç durumundan biri vardır:
 5. Engel (sahip): üretim sunucusu ve alan adı yok. Sunucu olmadan yedek, uyarı ve posta doğrulanamaz.
 6. Engel (sahip): yedek hedefi seçilmedi; sunucuda üç gece yedek ve gerçek anahtarla tatbikat yapılmadı.
 7. Engel (sahip): uyarı kanalı seçilmedi; bilerek gönderilmiş bir deneme uyarısı alınmadı.
-8. Engel (biz): `/ready` üretim yığını koşusunda `scheduler: degraded` gösteriyor; ayrıca inceleniyor.
-9. Açık: izin verilen host (allowed-hosts) ara katmanı yok; KVKK belgeleri (PR #68) birleşmedi; Pazartesi bülteni saat metni tutarsız; yükleme analizi dakikalar sürüyor.
+8. Hazır: `/ready` içindeki `scheduler: degraded` düzeltildi (PR #200); outbox geçişi başlangıçtan 30 sn sonra da çalışır. Yeniden denemeler artık geri çekilmeli (7.2).
+9. Açık: izin verilen host (allowed-hosts) ara katmanı yok; KVKK belgeleri (PR #68) birleşmedi; yükleme analizi dakikalar sürüyor.
 10. Sahibin kararı: sunucu ve alan adı (D8), posta (D2), yedek hedefi (D3), uyarı kanalı (D4), LLM sağlayıcısı (D6), silme saklama süresi (D7), KVKK belgeleri.
 <!-- /summary -->
 
@@ -90,7 +90,7 @@ Bağlantılar: [configuration.md](configuration.md) (tüm değişkenler) · [pil
 |---|---|---|---|
 | 5.1 | Hazır | Canlılık `/health`; hazır olma `/api/v1/ready`: zorunlu kontroller 503, danışma niteliğindekiler `degraded` ile 200. Anonim çağıran yalnızca durumları görür; revizyon, outbox sayıları ve son yedek raporu operatör içindir. | `backend/app/api/ops.py`; `tests/test_operator_ops.py` |
 | 5.2 | Hazır | Worker sağlık anahtarı 30 sn'de bir yenilenir; compose'ta worker sağlık kontrolü var. | `backend/app/worker.py` (`health_check_interval = 30`); `docker-compose.prod.yml` |
-| 5.3 | Açık | **`/ready` içinde `scheduler: degraded`.** Production stack koşusunda zamanlayıcı kontrolü `degraded` görüldü; neden ayrıca inceleniyor. CI `ready` veya `degraded` kabul ettiği için bunu yakalamıyor. Zamanlayıcıya doğrudan sorulamaz; outbox geçişi nabzından çıkarılır. Pilot için `ready` olmalı. Karar: biz. | `scripts/stack-ci.sh` (satır 177: `ready` veya `degraded` kabul); `backend/app/api/ops.py`, `core/heartbeat.py` |
+| 5.3 | Hazır | **`/ready` içinde `scheduler: degraded`.** Production stack koşusunda zamanlayıcı kontrolü `degraded` görüldü; neden ayrıca inceleniyor. CI `ready` veya `degraded` kabul ettiği için bunu yakalamıyor. Zamanlayıcıya doğrudan sorulamaz; outbox geçişi nabzından çıkarılır. Pilot için `ready` olmalı. **Düzeltildi (PR #200):** outbox geçişi başlangıçtan 30 sn sonra da bir kez çalışır, nabız beş dakika beklemeden oluşur. | `scripts/stack-ci.sh` (satır 177: `ready` veya `degraded` kabul); `backend/app/api/ops.py`, `core/heartbeat.py`; `backend/app/scheduler.py` (`outbox_delivery`, `first_run=now+30s`) |
 | 5.4 | Hazır | Günlüklerde e-posta, IBAN, bearer jeton ve `anahtar=değer` sırları maskelenir. | `backend/app/core/log_redaction.py`; `tests/test_log_redaction_and_headers.py` |
 | 5.5 | Hazır | İstek kimliği: her yanıt ve günlük `X-Request-ID` taşır. | `backend/app/middleware/request_id.py`, `main.py` |
 | 5.6 | Açık | Metrik uç noktası yok (Prometheus istemcisi `requirements`'ta yok). Pilotta zorunlu değil; karar: biz. | `backend/requirements*.txt` |
@@ -108,14 +108,14 @@ Bağlantılar: [configuration.md](configuration.md) (tüm değişkenler) · [pil
 | 6.5 | Hazır | Düzgün kapanma: worker `job_completion_wait` bekler, compose `stop_grace_period` bunun üstünde. | `backend/app/worker.py` (`job_completion_wait`); `docker-compose.prod.yml` |
 | 6.6 | Açık | Operatör için başarısız outbox satırı ve takılı iş görünümü veya yeniden deneme ucu yok; işletme kitapları SQL verir. Karar: biz. | `backend/app/api/notifications.py`; `docs/ops/runbooks/` |
 | 6.7 | Doğrulanamadı | İki zamanlayıcı örneği gerçek Redis ve Postgres ile birlikte çalıştırılmadı. | - |
-| 6.8 | Açık | Pazartesi bülteni saat metni tutarsız: zamanlayıcı bülteni Pazartesi 07:00 UTC'de çalıştırır (`CronTrigger(day_of_week="mon", hour=7, minute=0)`), ekranlarda ve belgelerde verilen saat bununla uyuşmuyor. Ayrıca düzeltiliyor. Karar: biz. | `backend/app/scheduler.py:908` |
+| 6.8 | Hazır | Pazartesi bülteni saat metni tutarsız: zamanlayıcı bülteni Pazartesi 07:00 UTC'de çalıştırır (`CronTrigger(day_of_week="mon", hour=7, minute=0)`), ekranlarda ve belgelerde verilen saat bununla uyuşmuyor. **Düzeltildi (PR #200):** ekran metni artık "Her pazartesi 10.00" (İstanbul saati; 07:00 UTC). | `backend/app/scheduler.py:908`; `frontend/src/lib/i18n/messages/tr.ts` ("Her pazartesi 10.00") |
 
 ## 7. Outbox ve e-posta
 
 | # | Durum | Bulgu | Kanıt / eksik |
 |---|---|---|---|
 | 7.1 | Hazır | Tek gönderici; durumlar pending, sent, failed, held; benzersiz anahtar; kilit; deneme sayacı; hata nedeni saklanır. | `backend/app/services/outbox.py`, `models/outbox_message.py` |
-| 7.2 | Açık | Yeniden deneme beş dakikada bir, en çok 5 kez, geri çekilme yok. Pilot hacminde kabul edilebilir; karar: biz. | `backend/app/services/outbox.py` |
+| 7.2 | Hazır | Yeniden deneme üstel geri çekilmeli: başarısız denemeden sonra 5, 10, 20, 30 dk (üst sınır 30 dk) beklenir; beşinci başarısızlıkta satır `failed` olur ve bir daha denenmez. Zamanı gelmemiş satır atlanır; gönderilmiş satır bir daha gönderilmez. Yeni sütun: `outbox_messages.next_attempt_at` (migrasyon 080, ekleyici). Karar: biz. | `backend/app/services/outbox.py` (`retry_delay`); `backend/tests/test_outbox_backoff.py` |
 | 7.3 | Açık | Geri dönen (bounce) ve şikayet işlenmez: SMTP kabul eder, outbox `sent` der. Azaltma SPF/DKIM/DMARC; yalnızca belge. Karar: sahip (D2). | `docs/ops/mail.md` |
 | 7.4 | Hazır | Posta yoksa dürüst yanıt: `mail_delivery` (`live` / `dev_recorded` / `not_configured`); gönderilemeyen davet 503 ile reddedilir ve oluşturulmaz; üretimde "davetle kayıt + gönderici yok" FATAL. | `services/mail_capability.py`, `core/preflight.py` `_mail_findings`; `tests/test_pilot_onboarding.py` |
 | 7.5 | Açık | Alan adı, SPF/DKIM/DMARC kayıtları ve gönderici sağlayıcı seçilmedi. Karar: sahip (D2, D8). | `docs/ops/mail.md` |
@@ -201,7 +201,7 @@ Durum: **Açık** (sahip karar verir). Analiz işi arka planda çalışır ve za
 | Üretim sunucusu ve alan adı (10.6) | **Açık**, sahip (D8) |
 | Yedek hedefi, sunucuda üç gece yedek, gerçek anahtarla tatbikat (4.4, 4.5, 4.6) | **Açık**, sahip; mekanik CI'da kanıtlı (4.1, 4.2) |
 | Uyarı kanalı denemesi (5.7) | **Açık**, sahip (D4) |
-| `/ready` zamanlayıcı `degraded` (5.3) | **Açık**, biz (inceleniyor) |
+| `/ready` zamanlayıcı `degraded` (5.3) | **Hazır** (PR #200) |
 | Posta sağlayıcısı (7.5) | **Açık**, sahip (D2) |
 | LLM sağlayıcısı ve KVKK belgeleri (8.14, 9.5) | **Açık**, sahip + avukat |
 | Kayıt kapalı (1.11), posta yokken dürüst yanıt (7.4), kaçan bülten telafisi (6.3) | **Hazır** (PR #139) |
