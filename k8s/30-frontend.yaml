@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: agentic-cfo-frontend:latest
+        image: agentic-cfo-frontend:REPLACE_WITH_RELEASE_TAG
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 3000

@@ -23,6 +23,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from app.core import degraded as _degraded
 from app.core.clock import business_today
+from app.services.audit_chain_watch import run_audit_chain_check
 from app.services.schedule_runner import (
     GLOBAL,
     HOURLY_KRI_SCAN,
@@ -47,6 +48,9 @@ _scheduler: AsyncIOScheduler | None = None
 _SAFE_WITHOUT_LOCK = frozenset({
     "weekly_summary", "morning_brief", "nightly_intelligence_run", "hourly_proactive_kri_scan", "outbox_delivery",
     "outbox_delivery_first_run",  # the same delivery pass, run once 30 s after start
+    # Read-only chain check; the run ledger claims (job, day) once and the alert key is per day and operator, so a
+    # second process running it while Redis is down repeats nothing (services/audit_chain_watch.py).
+    "audit_chain_verify",
 })
 
 
@@ -974,6 +978,9 @@ def get_scheduler() -> AsyncIOScheduler:
              first_run=datetime.now(UTC) + timedelta(seconds=30))
         # O5: daily, before the Monday briefing (07:00) - the forecast log.
         _add(sched, _record_radar_forecasts, "radar_forecast_log", CronTrigger(hour=5, minute=30), grace=GRACE_DAILY)
+        # Nightly at 04:20 UTC (after the 02:00 run, 03:00 prune and 03:30 retention; before 05:30) - the erasure proof
+        # chain is verified; a broken link alerts the operators.
+        _add(sched, run_audit_chain_check, "audit_chain_verify", CronTrigger(hour=4, minute=20), grace=GRACE_DAILY)
         # USAGE: Nightly at 03:00 UTC — prune old usage_events (>90 days)
         _add(sched, _nightly_usage_prune, "nightly_usage_prune", CronTrigger(hour=3, minute=0), grace=GRACE_DAILY)
 

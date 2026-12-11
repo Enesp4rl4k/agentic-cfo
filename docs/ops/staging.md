@@ -96,9 +96,11 @@ Komutlar sunucuda, `deploy` kullanıcısıyla. Sahibin dizüstünde yapılacakla
 9. **İlk açılış**: [§6.1](#61-birinci-deploy-ilk-kurulum) sırasını izleyin (ön kontrol, smoke test ve `ready` dahil).
 10. **Gece yedeği** (`crontab -e`, deploy kullanıcısı):
     ```
-    15 2 * * * cd /opt/agentic-cfo && ./scripts/backup.sh >> /var/log/aicfo-backup.log 2>&1
+    OPS_REPORT_TOKEN=<uygulamadaki OPS_REPORT_TOKEN ile aynı değer>
+    API_URL=https://api.<alan>
+    15 2 * * * cd /opt/agentic-cfo && ./scripts/backup.sh >> /var/log/aicfo-backup.log 2>&1 && ./scripts/report-backup.sh ok "backup.sh tamam" >> /var/log/aicfo-backup.log 2>&1 || ./scripts/report-backup.sh failed "backup.sh cikis kodu $?" >> /var/log/aicfo-backup.log 2>&1
     ```
-    Bir kez elle çalıştırın ve uzakta dosyayı görün.
+    Yedek başarılıysa `report-backup.sh ok`, değilse `report-backup.sh failed` çağrılır (operatörlere e-posta gider; bkz. §9). Cron `.env`'i okumaz: `OPS_REPORT_TOKEN`'ı (uygulamanın `.env`'indeki değerle aynı, `openssl rand -hex 32` ile üretilir) ve `API_URL`'i crontab'ın en üstündeki iki satırda tanımlayın; token yoksa betik `OPS_REPORT_TOKEN is not set` ile çıkar ve hiçbir şey bildirilmez. Bir kez elle çalıştırın ve uzakta dosyayı görün.
 11. **İlk geri yükleme tatbikatı — gerçek veri girmeden önce.** [runbook.md §4](runbook.md#4-geri-yükleme-tatbikatı). Tatbikatı geçmemiş bir yedek, yedek sayılmaz.
 
 ## 5. Bilinen açıklar (bu PR kapatmıyor)

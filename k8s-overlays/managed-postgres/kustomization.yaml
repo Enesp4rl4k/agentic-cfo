@@ -12,6 +12,14 @@ kind: Kustomization
 resources:
   - ../../k8s
 
+# Set the release at deploy time. The base images carry the invalid-on-purpose tag REPLACE_WITH_RELEASE_TAG
+# (never `latest`); replace newName / newTag below with your registry and the release tag (or digest via `digest:`).
+images:
+  - name: agentic-cfo-backend
+    newTag: REPLACE_WITH_RELEASE_TAG
+  - name: agentic-cfo-frontend
+    newTag: REPLACE_WITH_RELEASE_TAG
+
 patches:
   - target:
       kind: StatefulSet
