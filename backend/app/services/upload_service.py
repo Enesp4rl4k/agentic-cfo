@@ -169,9 +169,12 @@ async def stream_to_disk(upload: UploadFile, ext: str, max_mb: int) -> UploadRes
         # An entity declaration can sit anywhere in the document, so the whole
         # file is checked once it is on disk — before anything parses it and
         # before the atomic publish below makes it reachable at file_path.
-        if ext == "xml":
-            async with aiofiles.open(tmp_path, "rb") as f:
-                validate_xml_payload(await f.read())
+        # The same moment is where the structural limits are judged (zip bomb, pages, rows): see
+        # app/services/ingest/upload_limits.py. A refusal removes the side file below; nothing is stored.
+        from app.services.ingest.upload_limits import acheck_upload_bytes
+
+        async with aiofiles.open(tmp_path, "rb") as f:
+            await acheck_upload_bytes(ext, await f.read())
 
         os.replace(tmp_path, file_path)
 

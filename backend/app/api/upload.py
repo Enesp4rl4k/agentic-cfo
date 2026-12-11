@@ -19,6 +19,7 @@ from app.api.auth import get_current_user
 from app.config import get_settings
 from app.database import get_db
 from app.models.user import User
+from app.services.ingest.upload_limits import UploadLimitError
 from app.services.smmm_clients import ClientNotOwned, assert_owns_client
 from app.services.upload_service import (
     FileValidationError,
@@ -109,6 +110,8 @@ async def upload_file(
             org_id=org_id,
             db=db,
         )
+    except UploadLimitError as exc:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(exc)) from exc
     except FileValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
