@@ -1,0 +1,48 @@
+# Accepted dependency risks, read by scripts/dep-audit.sh.
+# One entry per line:  <advisory id or alias>  <expiry YYYY-MM-DD>  <reason>
+# An entry stops blocking until its expiry date; after that the finding blocks again
+# (the script prints "acceptance EXPIRED"). The prose list is docs/ops/dependency-audit.md.
+# Dated 2026-12-12.
+
+# --- backend (pip-audit) ---
+PYSEC-2026-4298 2027-03-12 python-jose CVE-2026-85394 / GHSA-3qf3-8w2g-rqmx, no fixed release; only HS256 jwt.decode with a symmetric secret (app/services/auth.py); replacement is a follow-up
+PYSEC-2026-1325 2027-03-12 ecdsa CVE-2024-23342 (Minerva timing), no fixed release; pulled in by python-jose only, nothing signs with ECDSA
+PYSEC-2026-4403 2027-03-12 orjson 3.13.0 (latest release) GHSA-8w9h-qcf8-jg86 hash collision on loads; no fixed release; transitive via langsmith/langgraph, the app imports no orjson
+PYSEC-2026-4404 2027-03-12 orjson 3.13.0 (latest release) GHSA-gxwc-9pfr-x84p dumps heap overflow; no fixed release; transitive, not imported by the app
+PYSEC-2026-4405 2027-03-12 orjson 3.13.0 (latest release) GHSA-xx49-6mph-j9xm loads of a released memoryview; no fixed release; transitive, not imported by the app
+PYSEC-2026-4406 2027-03-12 orjson 3.13.0 (latest release) GHSA-x24x-6cph-g679 dumps heap overflow; no fixed release; transitive, not imported by the app
+
+# --- frontend (npm audit) ---
+# next 14.2.35: every fix is in 15.5.x/16.x (major, React 19 / App Router migration). Short expiry on purpose: decide the Next major by then.
+
+GHSA-9g9p-9gw9-jx7f 2027-01-12 next 14.2.35 moderate: Next.js self-hosted applications vulnerable to DoS via Image Optimizer remotePatterns conf; fix only in the next major
+GHSA-h25m-26qc-wcjf 2027-01-12 next 14.2.35 high: Next.js HTTP request deserialization can lead to DoS when using insecure React Server Comp; fix only in the next major
+GHSA-ggv3-7p47-pfv8 2027-01-12 next 14.2.35 moderate: Next.js: HTTP request smuggling in rewrites; fix only in the next major
+GHSA-3x4c-7xq6-9pq8 2027-01-12 next 14.2.35 moderate: Next.js: Unbounded next/image disk cache growth can exhaust storage; fix only in the next major
+GHSA-q4gf-8mx6-v5v3 2027-01-12 next 14.2.35 high: Next.js has a Denial of Service with Server Components; fix only in the next major
+GHSA-8h8q-6873-q5fj 2027-01-12 next 14.2.35 high: Next.js Vulnerable to Denial of Service with Server Components; fix only in the next major
+GHSA-3g8h-86w9-wvmq 2027-01-12 next 14.2.35 low: Next.js's Middleware / Proxy redirects can be cache-poisoned; fix only in the next major
+GHSA-ffhc-5mcf-pf4q 2027-01-12 next 14.2.35 moderate: Next.js vulnerable to cross-site scripting in App Router applications using CSP nonces; fix only in the next major
+GHSA-vfv6-92ff-j949 2027-01-12 next 14.2.35 low: Next.js vulnerable to cache poisoning via collisions in React Server Component cache-busti; fix only in the next major
+GHSA-gx5p-jg67-6x7h 2027-01-12 next 14.2.35 moderate: Next.js has cross-site scripting in beforeInteractive scripts with untrusted input; fix only in the next major
+GHSA-h64f-5h5j-jqjh 2027-01-12 next 14.2.35 moderate: Next.js has a Denial of Service in the Image Optimization API; fix only in the next major
+GHSA-c4j6-fc7j-m34r 2027-01-12 next 14.2.35 high: Next.js vulnerable to server-side request forgery in applications using WebSocket upgrades; fix only in the next major
+GHSA-wfc6-r584-vfw7 2027-01-12 next 14.2.35 moderate: Next.js vulnerable to cache poisoning in React Server Component responses; fix only in the next major
+GHSA-36qx-fr4f-26g5 2027-01-12 next 14.2.35 high: Next.js has a Middleware / Proxy bypass in Pages Router applications using i18n; fix only in the next major
+GHSA-m99w-x7hq-7vfj 2027-01-12 next 14.2.35 high: Next.js: Denial of Service in App Router using Server Actions; fix only in the next major
+GHSA-89xv-2m56-2m9x 2027-01-12 next 14.2.35 high: Next.js: Server-Side Request Forgery in Server Actions on custom servers; fix only in the next major
+GHSA-68g3-v927-f742 2027-01-12 next 14.2.35 moderate: Next.js: Cache confusion of response bodies for requests with bodies; fix only in the next major
+GHSA-4633-3j49-mh5q 2027-01-12 next 14.2.35 moderate: Next.js: Cache confusion of response bodies for requests with bodies containing invalid UT; fix only in the next major
+GHSA-4c39-4ccg-62r3 2027-01-12 next 14.2.35 moderate: Next.js: Unbounded Server Action payload in Edge runtime; fix only in the next major
+GHSA-p9j2-gv94-2wf4 2027-01-12 next 14.2.35 high: Next.js: Server-Side Request Forgery in rewrites via attacker-controlled destination hostn; fix only in the next major
+GHSA-955p-x3mx-jcvp 2027-01-12 next 14.2.35 moderate: Next.js: Unauthenticated disclosure of internal Server Function endpoints; fix only in the next major
+GHSA-p293-qw3h-jr36 2027-01-12 next 14.2.35 critical: Next.js: Unauthenticated Remote Code Execution on windows-hosted servers; fix only in the next major
+GHSA-2xp9-vwfh-vxw4 2027-01-12 next 14.2.35 critical: Next.js: Unauthenticated Remote Code Execution in Image Optimization API when AVIF files a; fix only in the next major
+GHSA-2464-fhr4-w9xw 2027-01-12 next 14.2.35 critical: Next.js: Unauthenticated Remote Code Execution in Image Optimization API when SVG files ar; fix only in the next major
+GHSA-p3m5-59mp-jv5r 2027-01-12 next 14.2.35 high: Next.js: Denial of Service in App Router using Server Actions; fix only in the next major
+GHSA-pc58-hwjq-p385 2027-01-12 next 14.2.35 moderate: Next.js: Cross-client response injection and disclosure in self-hosted Next.js application; fix only in the next major
+GHSA-7mvr-c777-76hp 2027-03-12 playwright 1.52.0 dev-only (e2e, optional peer of next, not in the image): browser download without cert check; bump to >=1.55.1 once the e2e suite is run
+GHSA-qx2v-qp2m-jg93 2027-01-12 postcss 8.4.31 nested in next moderate: build-time CSS parsing, fixed by the same next major
+GHSA-6g55-p6wh-862q 2027-01-12 postcss 8.4.31 nested in next high: build-time CSS parsing, fixed by the same next major
+GHSA-fxqj-rqcc-2cmp 2027-01-12 postcss 8.4.31 nested in next moderate: build-time CSS parsing, fixed by the same next major
+GHSA-r28c-9q8g-f849 2027-01-12 postcss 8.4.31 nested in next high: build-time CSS parsing, fixed by the same next major

@@ -10,6 +10,11 @@ const nextConfig = {
   output: "standalone",
   distDir: process.env.NEXT_DIST_DIR || ".next",
 
+  // The app uses no next/image, so the /_next/image optimizer is switched off. Next 14.2.35 has open advisories
+  // in that endpoint (GHSA-2464-fhr4-w9xw, GHSA-2xp9-vwfh-vxw4, critical RCE) whose fix is only in the next major
+  // (docs/ops/dependency-audit.md).
+  images: { unoptimized: true },
+
   // This is a fully client-side dashboard app — all pages use useSearchParams
   // and must be rendered dynamically (no static prerendering).
   experimental: {
