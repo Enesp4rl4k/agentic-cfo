@@ -101,7 +101,8 @@ kubectl apply -k k8s/
 helm upgrade --install aicfo ./helm/agentic-cfo \
   --namespace aicfo \
   --create-namespace \
-  -f ./helm/agentic-cfo/values-dev.yaml
+  -f ./helm/agentic-cfo/values-dev.yaml \
+  --set backend.image.tag=<SÜRÜM_ETİKETİ> --set frontend.image.tag=<SÜRÜM_ETİKETİ>
 ```
 
 ### Canlı Ortam (Production):
@@ -109,8 +110,11 @@ helm upgrade --install aicfo ./helm/agentic-cfo \
 helm upgrade --install aicfo ./helm/agentic-cfo \
   --namespace aicfo \
   --create-namespace \
-  -f ./helm/agentic-cfo/values.yaml
+  -f ./helm/agentic-cfo/values.yaml \
+  --set backend.image.tag=<SÜRÜM_ETİKETİ> --set frontend.image.tag=<SÜRÜM_ETİKETİ>
 ```
+
+`values*.yaml` içindeki imaj etiketi bilerek geçersiz `REPLACE_WITH_RELEASE_TAG`'dir (`latest` yoktur; `k8s/` ile aynı kural): etiket verilmezse imaj çekme hatası alınır. Etiketi `--set` ile ya da kendi değer dosyanızla verin.
 
 ---
 

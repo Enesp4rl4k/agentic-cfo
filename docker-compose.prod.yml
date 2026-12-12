@@ -92,6 +92,9 @@ x-backend: &backend
     <<: *backend-env
   volumes:
     - uploads_data:/app/uploads
+    # Boardroom memory (data/boardroom_memory/debates.json, app/services/negotiation/boardroom_memory.py): action
+    # decisions live only in this file, so it survives a recreate and goes into scripts/backup.sh (data.tar.gz).
+    - boardroom_data:/app/data
   logging: *logging
 
 # `sh -c` wrapper for the long-running backend services: preflight first (a
@@ -279,6 +282,13 @@ services:
         NEXT_PUBLIC_API_URL: https://${API_DOMAIN:?set API_DOMAIN in .env}
         NEXT_PUBLIC_DEMO_MODE: "false"
         NEXT_PUBLIC_LEGACY_DASHBOARDS: ${NEXT_PUBLIC_LEGACY_DASHBOARDS:-false}
+        # Brand: build-time too, changing .env needs `dc build frontend` (docs/ops/staging.md section 5).
+        NEXT_PUBLIC_BRAND_NAME: ${NEXT_PUBLIC_BRAND_NAME:-Tiphys}
+        NEXT_PUBLIC_BRAND_DOMAIN: ${NEXT_PUBLIC_BRAND_DOMAIN:-}
+        NEXT_PUBLIC_BRAND_APP_URL: ${NEXT_PUBLIC_BRAND_APP_URL:-}
+        NEXT_PUBLIC_BRAND_CONTACT_EMAIL: ${NEXT_PUBLIC_BRAND_CONTACT_EMAIL:-}
+        NEXT_PUBLIC_BRAND_TWITTER_URL: ${NEXT_PUBLIC_BRAND_TWITTER_URL:-}
+        NEXT_PUBLIC_BRAND_LINKEDIN_URL: ${NEXT_PUBLIC_BRAND_LINKEDIN_URL:-}
     image: agentic-cfo-frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     # No env_file (see the header): only what Next.js reads at runtime
@@ -316,5 +326,6 @@ volumes:
   postgres_data:
   redis_data:
   uploads_data:
+  boardroom_data:
   caddy_data:
   caddy_config:

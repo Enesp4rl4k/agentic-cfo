@@ -56,7 +56,7 @@ Downgrade bir sütun/tabloyu düşürüyorsa o sütundaki veri gider (CLAUDE.md 
 ## 3. Yedek
 
 - Her gece 02:15'te `scripts/backup.sh` (cron, [staging.md §4.10](staging.md)). Log: `/var/log/aicfo-backup.log`.
-- İçerik: `pg_dump -Fc` + `uploads/` + `MANIFEST` (sha256'lar, alembic revizyonu, tablo başına satır sayısı, dosya sayısı) → tek tar → `age` ile şifreli → `BACKUP_RCLONE_REMOTE`'a.
+- İçerik: `pg_dump -Fc` + `uploads/` + `data/` (boardroom hafızası) + `MANIFEST` (sha256'lar, alembic revizyonu, tablo başına satır sayısı, dosya sayısı) → tek tar → `age` ile şifreli → `BACKUP_RCLONE_REMOTE`'a.
 - Saklama: uzakta 14 gün (`BACKUP_RETENTION_DAYS`), sunucuda son 2 arşiv.
 - Şifre çözme anahtarı **sunucuda yoktur**; sahibin parola yöneticisindedir.
 - Başarı işareti: `/var/backups/aicfo/last-success` (uzak kopya doğrulanınca yazılır, [staging.md §9](staging.md#9-yedek-başarısını-izlemek)).
@@ -88,6 +88,7 @@ dc exec -T postgres dropdb -U aicfo aicfo
 dc exec -T postgres createdb -U aicfo aicfo
 dc exec -T postgres pg_restore -U aicfo -d aicfo --no-owner --exit-on-error < $B/db.dump
 dc run --rm --no-deps -T --entrypoint sh backend -c 'rm -rf /app/uploads/* && tar -C /app -xzf -' < $B/uploads.tar.gz
+[ -f $B/data.tar.gz ] && dc run --rm --no-deps -T --entrypoint sh backend -c 'rm -rf /app/data/* && tar -C /app -xzf -' < $B/data.tar.gz   # boardroom hafızası; eski arşivde yoktur
 rm -rf $B
 dc up -d
 ```

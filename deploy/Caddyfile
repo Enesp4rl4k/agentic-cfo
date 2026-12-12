@@ -11,9 +11,16 @@
 	{$CADDY_EXTRA_GLOBAL}
 	servers {
 		timeouts {
-			# Slow-client limits at the edge. read_body bounds one upload (12 MB
-			# at even 0.5 Mbit/s fits in 200 s); idle keeps SSE streams open
-			# (the app pings) but drops dead connections.
+			# Slow-client limits at the edge (Caddy 2.8 `servers > timeouts`: read_body, read_header, write, idle).
+			# read_header: a client has 10 s to send its request headers (slowloris).
+			# read_body: one upload must arrive within 300 s; the largest allowed body (request_body max_size 12MB
+			#   below, MAX_UPLOAD_SIZE_MB=10 plus multipart overhead) needs 192 s at 0.5 Mbit/s. Longer than the
+			#   300 s upstream response_header_timeout is not needed: the two phases are sequential, not summed.
+			# idle: a keep-alive connection with no request is dropped after 5 min; an active SSE stream is not idle
+			#   (the app pings).
+			# write is deliberately NOT set: it is a deadline on the whole response, so any value would cut off SSE
+			#   streams (/api/v1/.../stream, unbounded by design) and the up-to-300 s analyses behind
+			#   response_header_timeout. tests/test_caddyfile_timeouts.py pins that.
 			read_header 10s
 			read_body 300s
 			idle 5m

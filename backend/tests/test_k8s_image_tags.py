@@ -63,3 +63,37 @@ def test_the_overlay_sets_the_release_through_images():
     kust = yaml.safe_load((ROOT / "k8s-overlays" / "managed-postgres" / "kustomization.yaml").read_text("utf-8"))
     assert {i["name"] for i in kust["images"]} == {"agentic-cfo-backend", "agentic-cfo-frontend"}
     assert all(i["newTag"] != "latest" for i in kust["images"])
+
+
+# ── Helm chart: the same rule (values files only; templates build "repository:tag") ──────────────────────────────
+HELM = ROOT / "helm" / "agentic-cfo"
+HELM_VALUES = sorted(HELM.glob("values*.yaml"))
+
+
+def _helm_images(path: Path) -> list[tuple[str, object]]:
+    doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return [
+        (f"{k}.image", doc[k]["image"]) for k in ("backend", "frontend") if isinstance(doc.get(k), dict) and "image" in doc[k]
+    ]
+
+
+def test_helm_values_were_found():
+    assert sum(len(_helm_images(p)) for p in HELM_VALUES) >= 4
+
+
+@pytest.mark.parametrize("path", HELM_VALUES, ids=lambda p: p.name)
+def test_helm_values_never_set_latest_or_an_empty_tag(path: Path):
+    for where, image in _helm_images(path):
+        tag = image.get("tag")
+        assert tag and str(tag) != "latest", f"{path.name} {where}.tag is {tag!r}"
+
+
+def test_helm_default_tag_is_the_deploy_time_placeholder():
+    for name in ("values.yaml", "values-dev.yaml"):
+        for where, image in _helm_images(HELM / name):
+            assert image["tag"] == "REPLACE_WITH_RELEASE_TAG", f"{name} {where}"
+
+
+def test_helm_templates_use_the_values_tag_and_no_literal_latest():
+    for path in (HELM / "templates").glob("*.yaml"):
+        assert ":latest" not in path.read_text(encoding="utf-8"), path.name
