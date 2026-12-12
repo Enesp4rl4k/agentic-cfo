@@ -79,3 +79,4 @@ graphify-out/
 frontend/e2e/.run/
 frontend/test-results/
 frontend/playwright-report/
+.dep-audit-venv/
