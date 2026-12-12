@@ -387,9 +387,12 @@ def get_agent_bus(use_redis: bool = False, redis_url: str = "redis://localhost:6
         import os
         use_redis = use_redis or os.environ.get("AGENT_BUS_REDIS", "").lower() == "true"
         if use_redis:
-            url = os.environ.get("REDIS_URL", redis_url)
+            from app.config import get_settings
+
+            # Settings, not the raw variable: only they add REDIS_PASSWORD to the URL. The URL is not logged.
+            url = get_settings().redis_url if os.environ.get("REDIS_URL") else redis_url
             _bus_instance = RedisAgentBus(redis_url=url)
-            logger.info("AgentBus: Redis backend (%s)", url)
+            logger.info("AgentBus: Redis backend")
         else:
             _bus_instance = InMemoryBus()
             logger.info("AgentBus: InMemory backend (dev mode)")

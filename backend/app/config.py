@@ -9,7 +9,12 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.config_limits import HostAndDatabaseLimitSettings, LoginGuardSettings, UploadLimitSettings
+from app.config_limits import (
+    DataStoreAccessSettings,
+    HostAndDatabaseLimitSettings,
+    LoginGuardSettings,
+    UploadLimitSettings,
+)
 
 # ── Known-insecure default values (SEC-7) ─────────────────────────────────────
 _INSECURE_SECRETS: frozenset[str] = frozenset(
@@ -44,7 +49,9 @@ def _for_driver(url: str, parameter: str) -> str:
     return urlunsplit(parts._replace(query=urlencode([*rest, (parameter, mode)])))
 
 
-class Settings(HostAndDatabaseLimitSettings, LoginGuardSettings, UploadLimitSettings, BaseSettings):
+class Settings(
+    HostAndDatabaseLimitSettings, LoginGuardSettings, UploadLimitSettings, DataStoreAccessSettings, BaseSettings
+):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # ── Product identity ──────────────────────────────────────────────────────

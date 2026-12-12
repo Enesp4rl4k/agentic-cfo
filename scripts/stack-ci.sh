@@ -32,7 +32,7 @@ mkdir -p "$SCRATCH"
 
 # The settings this job has to put into .env for a PRODUCTION start: the minimal production configuration.
 # docs/ops/first-deploy-checklist.md and docs/ops/configuration.md must name every one (phase `env` checks it).
-MINIMAL_KEYS=(APP_DOMAIN API_DOMAIN ACME_EMAIL POSTGRES_PASSWORD BACKEND_SECRET_KEY NEXTAUTH_SECRET
+MINIMAL_KEYS=(APP_DOMAIN API_DOMAIN ACME_EMAIL POSTGRES_PASSWORD POSTGRES_APP_PASSWORD REDIS_PASSWORD BACKEND_SECRET_KEY NEXTAUTH_SECRET
   ERASURE_PSEUDONYM_SECRET PRIVACY_NOTICE_URL TERMS_URL SMTP_HOST SMTP_USER SMTP_PASSWORD NOTIFICATION_FROM)
 # Set on top of the minimal list because the checklist's operator steps need them (not needed to start).
 EXTRA_KEYS=(PLATFORM_OPERATOR_EMAILS SUPPORT_CONTACT AGE_RECIPIENT BACKUP_RCLONE_REMOTE BACKUP_LOCAL_DIR)
@@ -54,6 +54,8 @@ phase_env() {
   setenv API_DOMAIN "$API_HOST"
   setenv ACME_EMAIL "ops@example.test"
   setenv POSTGRES_PASSWORD "$(openssl rand -hex 24)" secret
+  setenv POSTGRES_APP_PASSWORD "$(openssl rand -hex 24)" secret
+  setenv REDIS_PASSWORD "$(openssl rand -hex 24)" secret
   setenv BACKEND_SECRET_KEY "$(openssl rand -hex 32)" secret
   setenv NEXTAUTH_SECRET "$(openssl rand -hex 32)" secret
   setenv ERASURE_PSEUDONYM_SECRET "$(openssl rand -hex 32)" secret
@@ -125,6 +127,77 @@ phase_migrations() {
   current="$(dc exec -T backend alembic current 2>&1 | tail -n1)"
   grep -q '(head)' <<<"$current" || bad "alembic is not at head: $current"
   ok "alembic current: $current"
+  database_roles
+}
+
+# Two database roles, and what the application one cannot do. Runs inside the backend container with the container's own
+# database settings: the very credentials the API uses.
+database_roles() {
+  local owner app out
+  owner="$(env_value POSTGRES_USER || true)"; owner="${owner:-aicfo}"
+  app="$(env_value POSTGRES_APP_USER || true)"; app="${app:-aicfo_app}"
+  # The application role as the server sees it: a plain login role, nothing more.
+  [[ "$(psql_q "select rolcanlogin and not rolsuper and not rolcreatedb and not rolcreaterole and not rolreplication and not rolbypassrls from pg_roles where rolname='${app}'")" == t ]] \
+    || bad "role ${app} is missing or has more than LOGIN (superuser/createdb/createrole/replication/bypassrls)"
+  [[ "$(psql_q "select has_schema_privilege('${app}','public','CREATE')")" == f ]] || bad "role ${app} can CREATE in schema public"
+  ok "role ${app}: login only, no CREATE; the owner role is ${owner}"
+  out="$(dc exec -T backend python - <<'PY'
+import asyncio
+
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+
+from app.config import get_settings
+from app.database import engine
+
+
+async def attempt(sql: str) -> str:
+    """Run one statement in its own transaction; return 'ok' or 'denied'. Always rolled back."""
+    async with engine().connect() as conn:
+        try:
+            await conn.execute(text(sql))
+        except DBAPIError as exc:
+            return "denied" if "permission denied" in str(exc.orig) or "must be owner" in str(exc.orig) else f"error: {exc.orig}"
+        finally:
+            await conn.rollback()
+    return "ok"
+
+
+async def main() -> None:
+    s = get_settings()
+    async with engine().connect() as conn:
+        who = (await conn.execute(text("select current_user"))).scalar_one()
+    print(f"connected as {who}")
+    assert who == s.postgres_user, (who, s.postgres_user)
+    # Reads and writes, as the application does them (rolled back; login_attempts is a plain table of migration 081).
+    for sql in (
+        "select count(*) from organizations",
+        "select version_num from alembic_version",
+        "insert into login_attempts (id, email_hash, succeeded, created_at) values ('ci-role-probe', 'x', false, now())",
+        "update login_attempts set succeeded = true where id = 'ci-role-probe'",
+        "delete from login_attempts where id = 'ci-role-probe'",
+    ):
+        assert await attempt(sql) == "ok", f"the application role could not run: {sql}"
+    print("read/write ok")
+    # Nothing structural.
+    for sql in (
+        "create table ci_role_probe (id int)",
+        "alter table login_attempts add column ci_probe int",
+        "drop table login_attempts",
+        "truncate login_attempts",
+        "create index ci_role_probe_idx on login_attempts (created_at)",
+        "create role ci_role_probe",
+    ):
+        verdict = await attempt(sql)
+        assert verdict == "denied", f"expected permission denied for `{sql}`, got {verdict}"
+    print("ddl denied ok")
+
+
+asyncio.run(main())
+PY
+)" || { echo "$out"; bad "the application role's access check failed"; }
+  echo "$out"
+  ok "the API's database role can read and write and cannot CREATE/ALTER/DROP/TRUNCATE (permission denied)"
 }
 
 phase_preflight() {
@@ -148,6 +221,21 @@ phase_preflight() {
     grep -q "\[${code}\]" <<<"$out" || { echo "$out"; bad "preflight without $var did not name [$code]"; }
     ok "preflight without $var exits $rc and names [$code]"
   done
+
+  # Negative: a Redis URL without the password, and a database URL with the OWNER role, are FATAL for a service.
+  out="$(dc exec -T -e "REDIS_URL=redis://redis:6379/0" -e "REDIS_PASSWORD=" backend python -m app.core.preflight --db 2>&1)" && rc=0 || rc=$?
+  [[ "$rc" != 0 ]] || { echo "$out"; bad "preflight accepted a Redis URL without a password"; }
+  grep -q '\[redis_no_password\]' <<<"$out" || { echo "$out"; bad "preflight without a Redis password did not name [redis_no_password]"; }
+  ok "preflight with a password-less REDIS_URL exits $rc and names [redis_no_password]"
+  out="$(dc exec -T -e "POSTGRES_USER=$(env_value POSTGRES_USER || echo aicfo)" -e "POSTGRES_PASSWORD=$(env_value POSTGRES_PASSWORD)" backend python -m app.core.preflight --db 2>&1)" && rc=0 || rc=$?
+  [[ "$rc" != 0 ]] || { echo "$out"; bad "preflight accepted the database OWNER role for a service"; }
+  grep -q '\[db_role_too_privileged\]' <<<"$out" || { echo "$out"; bad "preflight with the owner role did not name [db_role_too_privileged]"; }
+  ok "preflight with the owner role exits $rc and names [db_role_too_privileged]"
+  # Redis itself refuses a client without the password (the health check and operators use REDISCLI_AUTH).
+  out="$(dc exec -T redis env -u REDISCLI_AUTH redis-cli ping 2>&1 || true)"
+  grep -q 'NOAUTH' <<<"$out" || { echo "$out"; bad "redis answered an unauthenticated client: $out"; }
+  [[ "$(dc exec -T redis redis-cli ping | tr -d '\r')" == PONG ]] || bad "redis does not answer PONG with the password"
+  ok "redis answers NOAUTH without the password and PONG with it"
 
   # The container wrapper itself refuses to start (what protects a deploy): no `exec` of the service happens.
   out="$(dc run --rm --no-deps -T -e ERASURE_PSEUDONYM_SECRET= backend echo SERVICE-STARTED 2>&1)" && rc=0 || rc=$?
