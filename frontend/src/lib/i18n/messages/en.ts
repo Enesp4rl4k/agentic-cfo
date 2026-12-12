@@ -580,6 +580,13 @@ export type MessageTree = {
     selectPlan: string;
     redirecting: string;
     managePortal: string;
+    perMonth: string;
+    perYear: string;
+    yourPlan: string;
+    uploadsLine: string;
+    noCheckout: string;
+    contactLine: string;
+    contactAdmin: string;
   };
   periodLock: {
     title: string;
@@ -2554,6 +2561,7 @@ export type MessageTree = {
     loading: string;
     createWorkspace: string;
     planBadge: string;
+    planUnknown: string;
     memberCount: string;
     roles: {
       owner: string;
@@ -3252,6 +3260,7 @@ export type MessageTree = {
     recentAnalyses: string;
     upgradePlan: string;
     upgradeHint: string;
+    planChip: string;
     breadcrumb: string;
     sidebarNav: string;
     mobileNav: string;
@@ -4144,6 +4153,13 @@ export const en: MessageTree = {
     selectPlan: "Select plan",
     redirecting: "Redirecting…",
     managePortal: "Manage subscription",
+    perMonth: "/mo",
+    perYear: "/yr",
+    yourPlan: "Your plan: {plan}",
+    uploadsLine: "File uploads per month: {n}",
+    noCheckout: "Online payment is not open at the moment. To change your plan, write to us.",
+    contactLine: "Write to us: {contact}",
+    contactAdmin: "Ask your platform administrator to change your plan.",
   },
   periodLock: {
     title: "Closed months",
@@ -6281,6 +6297,7 @@ export const en: MessageTree = {
     loading: "Loading…",
     createWorkspace: "Create a workspace →",
     planBadge: "{plan} plan",
+    planUnknown: "Plan could not be read",
     memberCount: "{count} / {max} members",
     roles: {
       owner: "Owner",
@@ -7200,6 +7217,7 @@ export const en: MessageTree = {
     recentAnalyses: "Recent analyses",
     upgradePlan: "Upgrade plan",
     upgradeHint: "All management views",
+    planChip: "Plan: {plan}",
     breadcrumb: "Breadcrumb",
     sidebarNav: "Sidebar navigation",
     mobileNav: "Mobile navigation",

@@ -137,7 +137,7 @@ async def test_the_refusal_message_names_the_numbers(maker):
     org = org_id()
     await seed(maker, org, n=3)
     async with maker() as s:
-        with pytest.raises(UsageLimitExceeded, match=r"3/3.*Free.*/billing"):
+        with pytest.raises(UsageLimitExceeded, match=r"3/3.*Ücretsiz.*yenilenir"):
             await check_upload_limit(org, s)
 
 
@@ -323,7 +323,8 @@ async def test_the_billing_endpoints_read_the_callers_org_only(client):
     await seed(client._maker, a, n=3)
 
     r = (await client.get("/api/v1/billing/check-limit/upload", headers=ha)).json()["data"]
-    assert (r["allowed"], r["used"], r["limit"], r["upgrade_url"]) == (False, 3, 3, "/billing")
+    assert (r["allowed"], r["used"], r["limit"]) == (False, 3, 3)
+    assert "upgrade_url" not in r  # no checkout to send anyone to
     r = (await client.get("/api/v1/billing/check-limit/upload", headers=hb)).json()["data"]
     assert (r["allowed"], r["used"]) == (True, 0)
     assert (await client.get("/api/v1/billing/usage", headers=hb)).json()["data"]["resources"]["upload"]["used"] == 0
