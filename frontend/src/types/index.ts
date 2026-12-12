@@ -233,6 +233,10 @@ export interface AnalysisJob {
   completed_at: string | null;
   /** Where every row of the upload went: read, saved, waiting, skipped (null until the run read it). */
   ingest?: import("@/components/held-rows/IngestCounts").IngestSummary | null;
+  /** True from "completed" until the upload's rows are in the company ledger; missing on an older backend (= false). */
+  ledger_pending?: boolean;
+  /** The ledger write is owed but stuck (failed or lost): not "updating", the system keeps retrying. */
+  ledger_stalled?: boolean;
 }
 
 export interface ReportMeta {

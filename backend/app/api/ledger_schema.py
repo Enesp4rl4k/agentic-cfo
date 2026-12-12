@@ -59,6 +59,8 @@ class CurrencySubtotalOut(BaseModel):
 
 
 class LedgerSummaryOut(BaseModel):
+    # "guncelleniyor" while an upload's ledger write is running, "takildi" when it is owed but stuck, else None.
+    ledger_update: str | None = None
     last_upload: LastUploadOut | None
     open_items: OpenItemsOut
     rows: int

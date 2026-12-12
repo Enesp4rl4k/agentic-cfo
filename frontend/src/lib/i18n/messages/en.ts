@@ -72,6 +72,13 @@ export type MessageTree = {
     monthFormatHint: string;
     monthPlaceholder: string;
   };
+  ledgerUpdate: {
+    updating: string;
+    updatingBody: string;
+    stalled: string;
+    stalledBody: string;
+    emptyUpload: string;
+  };
   cashRadar: {
     title: string;
     subtitle: string;
@@ -3629,6 +3636,13 @@ export const en: MessageTree = {
     monthFormatHint: "Format: YYYY-MM, e.g. 2026-03",
     monthPlaceholder: "YYYY-MM",
     futureShow: "Show with them included",
+  },
+  ledgerUpdate: {
+    updating: "Updating the ledger…",
+    updatingBody: "Your upload has been read; its rows are still being written to the company ledger. The figures below do not include it yet and will refresh by themselves.",
+    stalled: "The ledger update is taking longer than expected",
+    stalledBody: "The rows of your last upload have not reached the ledger yet. The system keeps retrying; the figures below do not include that upload. If this stays, contact support.",
+    emptyUpload: "Upload a bank statement",
   },
   cashRadar: {
     title: "Cash radar",

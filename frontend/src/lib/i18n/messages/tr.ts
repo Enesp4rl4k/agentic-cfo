@@ -73,6 +73,13 @@ export const tr: MessageTree = {
     monthPlaceholder: "YYYY-AA",
     futureShow: "Toplamlara katarak göster",
   },
+  ledgerUpdate: {
+    updating: "Defter güncelleniyor…",
+    updatingBody: "Yüklediğiniz dosya okundu; satırları şirket defterine yazılıyor. Aşağıdaki rakamlar bunu henüz içermiyor, kendiliğinden yenilenecek.",
+    stalled: "Defter güncellemesi beklenenden uzun sürüyor",
+    stalledBody: "Son yüklemenizin satırları henüz deftere yazılamadı. Sistem yeniden deniyor; aşağıdaki rakamlar o yüklemeyi içermiyor. Bu sürerse destekle iletişime geçin.",
+    emptyUpload: "Banka ekstresi yükle",
+  },
   cashRadar: {
     title: "Nakit Radarı",
     subtitle: "Önümüzdeki 13 hafta: açık faturalar, son bilinen banka bakiyesine karşı.",

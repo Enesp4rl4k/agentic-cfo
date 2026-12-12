@@ -1,6 +1,7 @@
 """The company ledger: what it holds, and the rows waiting for a person."""
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from typing import Any, Literal
 
@@ -42,6 +43,7 @@ from app.services.reconciliation import (
     payment_behaviour,
     settle_from_matches,
 )
+from app.services.review_continuation import sirket_defter_durumu
 from app.services.settlement_decisions import record_person_answer
 
 router = APIRouter()
@@ -93,7 +95,9 @@ async def get_summary(
         period = Period(start or None, end or None)
     except ValueError:
         raise HTTPException(400, "Geçersiz dönem (YYYY-AA biçiminde, başlangıç bitişten sonra olamaz).") from None
-    return {"data": await ledger_summary(db, _org(user), period), "error": None}
+    org_id = _org(user)
+    summary = await ledger_summary(db, org_id, period)
+    return {"data": {**summary, "ledger_update": await sirket_defter_durumu(db, org_id)}, "error": None}
 
 
 @router.get("/ledger/possible-duplicates", responses={400: {"description": "The user has no organisation."}})
@@ -305,7 +309,7 @@ async def get_cash_radar(
     if knows_something(result):
         await record_forecast(db, org_id, result, today=business_today())
         await db.commit()
-    return {"data": result.to_dict(), "error": None}
+    return {"data": replace(result, ledger_update=await sirket_defter_durumu(db, org_id)).to_dict(), "error": None}
 
 
 @router.post(
