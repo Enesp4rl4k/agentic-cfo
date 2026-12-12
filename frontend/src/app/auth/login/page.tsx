@@ -4,6 +4,8 @@ import { useState, FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { APP_HOME } from "@/lib/routes";
+import { safeCallbackPath } from "@/lib/safeCallback";
+import { loginErrorMessage } from "@/lib/loginErrors";
 import { GuestDemoButton } from "@/components/demo/GuestDemoButton";
 import { AuthBrandPanel } from "@/components/auth/AuthBrandPanel";
 import { Logo } from "@/components/ui/logo";
@@ -53,7 +55,13 @@ export default function LoginPage() {
   const searchParams = useSearchParams();
   // Defaulting to "/" sent people who signed in straight to the marketing
   // page — the same trap as the post-upload redirect.
-  const callbackUrl = searchParams.get("callbackUrl") ?? APP_HOME;
+  // Only a path on this site is followed (an absolute link to another site would be an open redirect).
+  const callbackUrl = safeCallbackPath(
+    searchParams.get("callbackUrl"),
+    APP_HOME,
+    typeof window === "undefined" ? undefined : window.location.origin,
+  );
+  const sessionExpired = searchParams.get("reason") === "session_expired";
 
   const [email, setEmail]           = useState("");
   const [password, setPassword]     = useState("");
@@ -81,7 +89,7 @@ export default function LoginPage() {
       if (result?.error === "email_unverified") {
         setUnverified(true);
       } else if (result?.error) {
-        setError("E-posta veya şifre hatalı. Lütfen tekrar deneyin.");
+        setError(loginErrorMessage(result.error));
       } else {
         router.push(callbackUrl);
         router.refresh();
@@ -114,6 +122,16 @@ export default function LoginPage() {
               Hesabınıza giriş yapın
             </p>
           </div>
+
+          {sessionExpired && (
+            <div
+              role="status"
+              data-testid="session-expired-notice"
+              className="mb-5 rounded-lg border border-border bg-muted/30 px-3.5 py-2.5 text-sm"
+            >
+              {t.entry.sessionExpired}
+            </div>
+          )}
 
           {/* SSO buttons */}
           <div className="mb-5 space-y-2">

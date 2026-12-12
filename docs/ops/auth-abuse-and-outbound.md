@@ -17,6 +17,15 @@ address.
 | `TRUSTED_PROXY_CIDRS=10.0.0.0/8,fd00::/8` | The header is read only when the socket peer is inside one of these networks. Hops inside them are skipped from the right; the first address outside is the client. Wins over the count when both are set. |
 | `TRUSTED_PROXY_COUNT=1` | Exactly N proxies sit in front of the app. The chain is `X-Forwarded-For` entries followed by the peer; the client is the N+1-th from the right. |
 
+**Sign-in comes from the frontend container, not the browser.** NextAuth's `authorize()` runs in the Next.js server,
+which calls `/auth/login` itself. In `docker-compose.prod.yml` it uses `BACKEND_INTERNAL_URL=http://backend:8000` and
+forwards the customer's address (the last `X-Forwarded-For` entry Caddy wrote on the way to the frontend, validated as an
+IP) in `X-Forwarded-For`; the backend sees the frontend container as the one trusted hop (`TRUSTED_PROXY_COUNT=1`) and
+limits per customer address. Without that, the call left through the public API host and Caddy wrote the server's own
+address for every customer: one shared bucket of 5 sign-ins a minute. The header is believed only because the frontend
+port is not published (only Caddy reaches it) and the backend port is not published either; a client cannot send
+`X-Forwarded-For` to the backend from the internet, and Caddy overwrites a client-written one.
+
 An entry that is not an IP address ends the walk (the hop to its right is used). A malformed
 CIDR in the setting is an error, not skipped.
 

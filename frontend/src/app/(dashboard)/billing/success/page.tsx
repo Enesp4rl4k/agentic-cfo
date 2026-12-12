@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/hooks/useI18n";
+import { APP_HOME } from "@/lib/routes";
 
 export default function BillingSuccessPage() {
   const params = useSearchParams();
@@ -21,7 +22,7 @@ export default function BillingSuccessPage() {
         <Link href="/billing" className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
           {t.billingSuccess.back}
         </Link>
-        <Link href="/command-center" className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">
+        <Link href={APP_HOME} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">
           {t.billingSuccess.open}
         </Link>
       </div>

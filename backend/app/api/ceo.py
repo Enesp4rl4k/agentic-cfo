@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,6 +30,8 @@ from app.services.runway_display import view_from_fin
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+NO_INPUT_CODE = "no_input"
 
 
 class CEOAnalyzeRequest(BaseModel):
@@ -96,12 +98,19 @@ async def run_ceo_analysis(
     ])
 
     if not has_cfo and not has_cto:
-        raise HTTPException(
+        # `error_code`, like the 503s in main.py: a screen must tell "nothing was sent to analyse" from a real
+        # failure by this code, not by the status or the wording.
+        return JSONResponse(
             status_code=400,
-            detail=(
-                "Analiz için en az bir veri gerekli: banka ekstresi/finansal dosya ya da "
-                "teknoloji verisi (bulut faturası, git günlüğü, olay kaydı, sprint)."
-            ),
+            content={
+                "data": None,
+                "error": (
+                    "Analiz için en az bir veri gerekli: banka ekstresi/finansal dosya ya da "
+                    "teknoloji verisi (bulut faturası, git günlüğü, olay kaydı, sprint)."
+                ),
+                "error_code": NO_INPUT_CODE,
+                "status_code": 400,
+            },
         )
 
     job_id = str(uuid.uuid4())

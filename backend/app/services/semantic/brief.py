@@ -16,6 +16,32 @@ from app.services.semantic.types import (
 CONFIDENCE_GATE = 0.80
 
 
+
+# What a person reads for a conflict's machine names (a customer never sees `revenue_vs_canonical_inflow`).
+_TOPIC_TR = {
+    "revenue_vs_canonical_inflow": "gelir ile tahsil edilen para",
+    "growth_vs_cash": "büyüme harcaması ile nakit ömrü",
+    "cash_risk": "nakit riski",
+    "revenue_outlook": "gelir görünümü",
+}
+_PARTY_TR = {"canonical": "defter"}
+
+
+def _conflict_topic(raw: object, tr: bool) -> str:
+    key = str(raw or "").strip()
+    if not tr:
+        return key or "cross-domain topic"
+    return _TOPIC_TR.get(key, "iki rakam arasındaki fark")
+
+
+def _conflict_party(raw: object, tr: bool) -> str:
+    key = str(raw or "").strip()
+    if not key:
+        return "?"
+    if tr and key in _PARTY_TR:
+        return _PARTY_TR[key]
+    return key.upper() if len(key) <= 5 else key
+
 def _is_turkish(locale: str | None) -> bool:
     """Brief copy follows the org locale (snapshot carries org.locale at rebuild)."""
     return (locale or "").lower().startswith("tr")
@@ -199,15 +225,15 @@ def build_from_snapshot(
         )
 
     for conflict in conflicts or []:
-        topic = str(conflict.get("topic") or ("konu" if tr else "cross-domain topic"))
-        agent_a = str(conflict.get("agent_a") or conflict.get("agent_a") or "?")
-        agent_b = str(conflict.get("agent_b") or conflict.get("agent_b") or "?")
+        topic = _conflict_topic(conflict.get("topic"), tr)
+        agent_a = _conflict_party(conflict.get("agent_a"), tr)
+        agent_b = _conflict_party(conflict.get("agent_b"), tr)
         findings.append(
             BriefFinding(
                 severity="high",
                 domain="governance",
                 statement=(
-                    f"Açık ajan çatışması: {topic} ({agent_a} — {agent_b})."
+                    f"İki kaynak birbirini tutmuyor: {topic} ({agent_a} ile {agent_b})."
                     if tr
                     else f"Open agent conflict on {topic} ({agent_a} vs {agent_b})."
                 ),

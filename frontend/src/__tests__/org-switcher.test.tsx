@@ -98,7 +98,7 @@ describe("OrgSwitcher", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Şirket değiştir" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: /Kaya Gıda/ }));
 
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("/command-center"));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/ana-ekran"));
     expect(switchOrg).toHaveBeenCalledWith("kaya");
     expect(clearWorkspace).toHaveBeenCalledTimes(1);
     // the session's role is re-read before the reload
