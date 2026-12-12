@@ -29,9 +29,9 @@ export const metadata: Metadata = {
  * principle). The org row remains authoritative and DocumentLang corrects
  * `<html lang>` once it resolves.
  */
-function resolveInitialLocale(): AppLocale {
-  const localeCookie = cookies().get(LOCALE_COOKIE_KEY)?.value ?? null;
-  const acceptLanguage = headers().get("accept-language") ?? "";
+async function resolveInitialLocale(): Promise<AppLocale> {
+  const localeCookie = (await cookies()).get(LOCALE_COOKIE_KEY)?.value ?? null;
+  const acceptLanguage = (await headers()).get("accept-language") ?? "";
   const languages = acceptLanguage
     .split(",")
     .map((part) => part.split(";")[0].trim())
@@ -39,14 +39,14 @@ function resolveInitialLocale(): AppLocale {
   return detectInitialLocale(localeCookie, languages);
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const initialLocale = resolveInitialLocale();
+  const initialLocale = await resolveInitialLocale();
   // Per-request CSP nonce set by src/middleware.ts; absent only where the middleware did not run (unit tests).
-  const nonce = headers().get("x-nonce") ?? undefined;
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang={initialLocale} suppressHydrationWarning>
       <body className={`${brandFontVars} font-sans`}>

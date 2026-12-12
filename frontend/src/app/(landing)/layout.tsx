@@ -9,17 +9,17 @@ import { getMessages } from "@/lib/i18n";
  *
  * The brand fonts come from `@/lib/brand-fonts`, scoped by variable so the app's Inter stays untouched.
  */
-export function generateMetadata(): Metadata {
-  const { hero } = getMessages(resolveLandingLocale()).brandLanding;
+export async function generateMetadata(): Promise<Metadata> {
+  const { hero } = getMessages(await resolveLandingLocale()).brandLanding;
   return {
     title: `${brand.name} — ${hero.titleBefore}${hero.titleEm}${hero.titleAfter}`,
     description: hero.lead,
   };
 }
 
-export default function LandingLayout({ children }: { children: React.ReactNode }) {
+export default async function LandingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div lang={resolveLandingLocale()}>
+    <div lang={await resolveLandingLocale()}>
       {children}
     </div>
   );

@@ -200,7 +200,10 @@ describe("LedgerCard period", () => {
     const end = screen.getByLabelText("Bitiş ayı");
     expect(end).toHaveAttribute("aria-invalid", "false");
     // Safari and desktop Firefox render type="month" as a plain text box (jsdom would sanitise the value away).
+    // React 19 re-applies `type` to the node on every update, so the swap has to survive its writes:
+    // the element ignores assignments to `type` and stays a text box.
     end.setAttribute("type", "text");
+    Object.defineProperty(end, "type", { configurable: true, get: () => "text", set: () => {} });
     fireEvent.change(end, { target: { value: "2026-1" } });
     fireEvent.blur(end);
     expect(await screen.findByText("Dönem geçerli değil")).toBeInTheDocument();
