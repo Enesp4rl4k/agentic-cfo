@@ -203,9 +203,10 @@ class _PostgreSQLBackend:
                 import asyncpg
                 self._pool = await asyncpg.create_pool(self._dsn, min_size=1, max_size=5)
                 async with self._pool.acquire() as conn:
-                    await conn.execute(self._CREATE)
-                    await conn.execute(self._CREATE_IDX_ORG)
-                    await conn.execute(self._CREATE_IDX_AGENT)
+                    # Migration 082 owns the table; the app role cannot CREATE, even IF NOT EXISTS: dev databases only.
+                    if await conn.fetchval("SELECT to_regclass('agent_memory_episodes') IS NOT NULL") is not True:
+                        for ddl in (self._CREATE, self._CREATE_IDX_ORG, self._CREATE_IDX_AGENT):
+                            await conn.execute(ddl)
                 logger.info("AgentMemory: PostgreSQL backend connected")
             except Exception as exc:
                 logger.error("AgentMemory: PostgreSQL init failed: %s", exc)
