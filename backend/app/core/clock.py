@@ -127,7 +127,7 @@ def business_month_start_utc() -> real_datetime:
 
 def wall_now() -> real_datetime:
     """The wall clock, never pinned. Only for what a party outside the product checks against ITS wall clock:
-    a signed token's `exp` / `iat` (python-jose here, the Next.js server's refresh rule, the browser's cookie
+    a signed token's `exp` / `iat` (PyJWT here, the Next.js server's refresh rule, the browser's cookie
     jar). Stamped by the pinned clock they would be born expired whenever the pin is in the past."""
     return real_datetime.now(_dt.UTC)
 
