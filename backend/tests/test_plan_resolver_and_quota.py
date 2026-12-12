@@ -314,3 +314,25 @@ async def test_a_file_whose_analysis_failed_gives_its_quota_back_once(client):
         assert await return_upload(s, org, job, None) is True
         assert await return_upload(s, org, job, None) is False
     assert await used(client, org) == 0
+
+
+async def test_an_erased_company_is_not_written_to_by_a_refund_and_nothing_breaks(client, monkeypatch):
+    from app.services.privacy import tombstone
+
+    _, org, _ = await kullanici(client, "silinmis@example.com")
+    job = await completed_job(client, org, 100_00)
+    seen: list[str] = []
+
+    async def erased(_db, org_id):
+        seen.append(org_id)
+        raise tombstone.OrgErasedError("erased")
+
+    monkeypatch.setattr(tombstone, "refuse_if_erased", erased)
+
+    # The erasure check runs on PostgreSQL only: make this session's dialect say so for the gate.
+    async with client._maker() as s:
+        monkeypatch.setattr(type(s.get_bind().dialect), "name", "postgresql", raising=False)
+        assert await return_upload(s, org, job, None) is False   # skipped silently, no exception
+    assert seen == [org]
+    monkeypatch.undo()
+    assert await used(client, org) == 1                           # the refund row was never written

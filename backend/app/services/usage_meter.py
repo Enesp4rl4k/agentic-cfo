@@ -216,6 +216,8 @@ async def return_upload(db: Any, org_id: str, job_id: str, uploaded_at: datetime
     try:
         from sqlalchemy import text
 
+        from app.services.privacy.tombstone import OrgErasedError, refuse_if_erased
+
         async with _guard(db):
             found = (await db.execute(
                 text("SELECT resource FROM usage_events WHERE org_id = :o AND resource IN (:m, :r)"),
@@ -227,6 +229,10 @@ async def return_upload(db: Any, org_id: str, job_id: str, uploaded_at: datetime
         if when.tzinfo is None:
             when = when.replace(tzinfo=UTC)
         async with _guard(db):
+            # A raw INSERT is invisible to the session guard: the erasure check by hand (PostgreSQL only, as in
+            # `record_usage_event`). An erased company's refund is simply not written.
+            if db.get_bind().dialect.name == "postgresql":
+                await refuse_if_erased(db, org_id)
             for resource, quantity in (("upload", -1), (f"{_RETURNED}{job_id}", 0)):
                 await db.execute(
                     text(
@@ -238,6 +244,8 @@ async def return_upload(db: Any, org_id: str, job_id: str, uploaded_at: datetime
                 )
         await db.commit()
         return True
+    except OrgErasedError:  # the company is gone: nothing to give back, and the post-analysis path goes on
+        return False
     except Exception as exc:
         if not _table_missing(exc):
             from app.core import degraded
