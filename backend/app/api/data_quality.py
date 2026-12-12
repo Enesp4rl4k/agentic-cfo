@@ -170,7 +170,11 @@ async def validate_and_upload(
 
     # The same plan gate as POST /upload (the browser posts here, not there): refused before any work is done.
     if user.org_id:
-        from app.services.usage_meter import MeteringUnavailable, UsageLimitExceeded, check_upload_limit
+        from app.services.usage_meter import (
+            MeteringUnavailable,
+            UsageLimitExceeded,
+            check_upload_limit,
+        )
 
         try:
             await check_upload_limit(str(user.org_id), db)
