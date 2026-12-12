@@ -3,7 +3,7 @@ Auth Service — JWT token management and password hashing.
 
 Uses:
   - passlib[bcrypt] for password hashing (already in requirements.txt)
-  - python-jose[cryptography] for JWT (already in requirements.txt)
+  - PyJWT for JWT (HS256 only)
 
 Token lifecycle:
   - Access token:  30 minutes (short-lived, used for API calls)
@@ -17,7 +17,7 @@ from datetime import timedelta
 from typing import Any
 
 import bcrypt
-from jose import jwt
+import jwt
 
 from app.config import get_settings
 from app.core.clock import wall_now
@@ -61,7 +61,7 @@ def create_access_token(
     *,
     token_version: int = 0,
 ) -> str:
-    # A token's times are checked against the wall clock (python-jose, the frontend's refresh rule), so they are
+    # A token's times are checked against the wall clock (PyJWT, the frontend's refresh rule), so they are
     # stamped by it, never by a pinned test clock (app/core/clock.py `wall_now`).
     issued = wall_now()
     expire = issued + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
@@ -93,8 +93,17 @@ def create_refresh_token(user_id: str, *, token_version: int = 0) -> str:
 
 
 def decode_token(token: str) -> dict[str, Any]:
-    """Decode and validate a JWT token. Raises JWTError if invalid."""
-    return jwt.decode(token, _secret(), algorithms=[ALGORITHM])
+    """Decode and validate a JWT token. Raises `jwt.PyJWTError` (use `InvalidTokenError`) if invalid.
+
+    Only HS256 is accepted (`alg: none` and asymmetric algorithms are rejected), `exp` is enforced and `exp` and
+    `sub` must be present: every token this app issues carries both. `iat` is not checked against the clock
+    (python-jose never did, and replicas with a few seconds of skew must not reject each other's tokens)."""
+    return jwt.decode(
+        token,
+        _secret(),
+        algorithms=[ALGORITHM],
+        options={"require": ["exp", "sub"], "verify_iat": False},
+    )
 
 
 def token_is_current(payload: dict[str, Any], user_token_version: int) -> bool:

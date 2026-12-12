@@ -23,7 +23,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError
+from jwt import InvalidTokenError
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -188,7 +188,7 @@ async def get_current_user(
             user_id: str = payload.get("sub", "")
             if not user_id:
                 raise credentials_exception
-        except JWTError:
+        except InvalidTokenError:
             raise credentials_exception
 
         found = (await db.execute(_user_with_allow_list(User.id == user_id))).first()
@@ -505,7 +505,7 @@ async def refresh_token(
         if payload.get("type") != "refresh":
             raise credentials_exception
         user_id = payload.get("sub", "")
-    except JWTError:
+    except InvalidTokenError:
         raise credentials_exception
 
     user = await db.get(User, user_id)

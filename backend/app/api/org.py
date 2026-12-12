@@ -723,14 +723,14 @@ async def accept_invite(
 
 def _proves_account(credentials: HTTPAuthorizationCredentials | None, user: User, password: str | None) -> bool:
     """The caller is this account: a valid access token of it, or its password."""
-    from jose import JWTError
+    from jwt import InvalidTokenError
 
     from app.services.auth import decode_token, token_is_current, verify_password
 
     if credentials and credentials.credentials:
         try:
             payload = decode_token(credentials.credentials)
-        except JWTError:
+        except InvalidTokenError:
             payload = {}
         if (
             payload.get("type") == "access"

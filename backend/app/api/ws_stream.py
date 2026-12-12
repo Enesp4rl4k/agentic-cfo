@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError
+from jwt import InvalidTokenError
 from pydantic import BaseModel
 from starlette.websockets import WebSocketState
 
@@ -180,7 +180,7 @@ async def create_ws_ticket(
         raise HTTPException(status_code=401, detail="Canlı bağlantı için oturum açmanız gerekir (API anahtarı yetmez).")
     try:
         exp = int(decode_token(credentials.credentials).get("exp") or 0)
-    except JWTError:  # it expired between `get_current_user` and here
+    except InvalidTokenError:  # it expired between `get_current_user` and here
         raise HTTPException(status_code=401, detail="Oturum süresi doldu.") from None
     org_id = str(current_user.org_id) if current_user.org_id else None
     try:
