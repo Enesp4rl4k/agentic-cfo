@@ -25,12 +25,10 @@ What to do with a finding:
 
 ## Accepted-risk list (2026-12-12, updated after the Next 15 move)
 
-Machine-readable copy: `scripts/dep-audit-accepted.txt`. Last full run 2026-12-12 before the Next move: backend 7 findings, frontend production 31, frontend full 54. After the Next 15.5.29 / React 19 move (same day, `sh scripts/dep-audit.sh`): backend 7 (unchanged), frontend production **0** (was 31), frontend full 19 (was 54; all vitest/vite/esbuild/glob/minimatch dev tooling); none unaccepted at `high`.
+Machine-readable copy: `scripts/dep-audit-accepted.txt`. Last full run 2026-12-12, after the Next 15.5.29 / React 19 move and the PyJWT swap (`sh scripts/dep-audit.sh`): backend 5 findings (was 7: python-jose and ecdsa were replaced by PyJWT), frontend production **0** (was 31), frontend full 19 (was 54; all vitest/vite/esbuild/glob/minimatch dev tooling); none unaccepted at `high`.
 
 | Package (version) | Advisory | Severity | Why accepted | Until |
 |---|---|---|---|---|
-| python-jose 3.5.0 | PYSEC-2026-4298 / CVE-2026-85394 / GHSA-3qf3-8w2g-rqmx | critical | No fixed release. Not reachable today: only `jwt.decode(..., algorithms=["HS256"])` with a symmetric secret (`app/services/auth.py`). Replacing python-jose is a follow-up. | 2027-03-12 |
-| ecdsa 0.19.2 | PYSEC-2026-1325 / CVE-2024-23342 | high | No fixed release. Pulled in by python-jose only; nothing signs with ECDSA. | 2027-03-12 |
 | orjson 3.13.0 | PYSEC-2026-4403, -4404, -4405, -4406 (GHSA-8w9h-qcf8-jg86, GHSA-gxwc-9pfr-x84p, GHSA-xx49-6mph-j9xm, GHSA-x24x-6cph-g679) | not rated | 3.13.0 is the newest release and is affected; no fix. Transitive (langsmith/langgraph); the app imports no `orjson`. Whether the libraries pass attacker-chosen data through it: unknown (bilinmiyor). Re-check on each orjson release. | 2027-03-12 |
 | langchain-openai 1.1.9 | PYSEC-2026-76 / GHSA-r7w7-9xr2-qq2r | low | Below the threshold, so it does not need an accepted line. Fixed in 1.1.14, which needs openai 2.x (see `dependency-pinning.md`). | n/a |
 | vite 5.4.21, vitest 2.1.9, @vitest/*, tinypool, glob, minimatch, esbuild 0.21.5 | 30+ advisories (full audit only, incl. 3 critical in vitest/tinypool) | critical | Dev-time test tooling, not in any image, only listed by the information-only section. Fix needs vitest 5 / vite 8 (major). | not gated |
