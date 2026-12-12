@@ -36,7 +36,9 @@ page stops naming one of them. Where each value comes from:
 |---|---|---|
 | `APP_DOMAIN`, `API_DOMAIN` | the two hostnames of 1.2 | Used by Caddy, CORS, e-mailed links: **verified in CI** with `app.ci.internal` / `api.ci.internal` |
 | `ACME_EMAIL` | your address, for certificate expiry mail | **verified in CI** (required by compose); issuance itself: **cannot be verified in CI: verify by hand** |
-| `POSTGRES_PASSWORD` | `openssl rand -hex 24` | **verified in CI** |
+| `POSTGRES_PASSWORD` | `openssl rand -hex 24`: the database OWNER (migrations, backup); only the `migrate` job gets it | **verified in CI** |
+| `POSTGRES_APP_PASSWORD` | `openssl rand -hex 24`: the DML-only role every running service connects as (created on first start; an existing volume needs the one-time step of runbook §7) | **verified in CI** (the role cannot CREATE/ALTER/DROP) |
+| `REDIS_PASSWORD` | `openssl rand -hex 24` (hex only: it goes into `REDIS_URL`) | **verified in CI** (Redis answers NOAUTH without it) |
 | `BACKEND_SECRET_KEY` | `openssl rand -hex 32` (at least 32 characters) | **verified in CI** |
 | `NEXTAUTH_SECRET` | `openssl rand -base64 32` | **verified in CI** |
 | `ERASURE_PSEUDONYM_SECRET` | `openssl rand -hex 32`, set once, **never rotated** | **verified in CI** (a start without it is refused) |

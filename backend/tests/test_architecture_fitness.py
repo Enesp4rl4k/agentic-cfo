@@ -98,7 +98,8 @@ _UNIMPORTED: frozenset[str] = frozenset(
 
 # Entry points and modules loaded by the framework rather than imported.
 _ENTRY_POINTS: frozenset[str] = frozenset(
-    {"app", "app.main", "app.worker", "app.scheduler", "app.config", "app.database", "app.mcp.__main__"}
+    {"app", "app.main", "app.worker", "app.scheduler", "app.config", "app.database", "app.mcp.__main__",
+     "app.agents.checkpoint_setup"}  # `python -m app.agents.checkpoint_setup`: the compose `migrate` job
 )
 _LOADED_BY_FRAMEWORK = ("app.api.", "app.models.")
 

@@ -36,7 +36,9 @@ a safe default or only produces a WARN.
 | Key | Why it is needed | Without it |
 |---|---|---|
 | `APP_DOMAIN`, `API_DOMAIN`, `ACME_EMAIL` | the two public hostnames and the certificate account | compose refuses to start (`${VAR:?}`) |
-| `POSTGRES_PASSWORD` | the database password | Postgres does not initialise; the preflight refuses `changeme` |
+| `POSTGRES_PASSWORD` | the database OWNER's password (migrations, backup); given to the `migrate` job only | Postgres does not initialise; the preflight refuses `changeme` |
+| `POSTGRES_APP_PASSWORD` | the password of the DML-only role the services connect as (`POSTGRES_APP_USER`, default `aicfo_app`) | compose refuses to start (`${VAR:?}`) |
+| `REDIS_PASSWORD` | Redis `requirepass`; the services read it as a setting that is added to `REDIS_URL` (use hex: it becomes part of a URL) | compose refuses to start; FATAL `redis_no_password` if a service's `REDIS_URL` has none |
 | `BACKEND_SECRET_KEY` | signs sessions; at least 32 random characters | FATAL `secret_placeholder` / `secret_short` |
 | `NEXTAUTH_SECRET` | the frontend's session secret (also read by the backend's preflight) | compose refuses to start; FATAL `nextauth_placeholder` for the template value |
 | `ERASURE_PSEUDONYM_SECRET` | its own random value, set once, never rotated | FATAL `no_pseudonym_secret` |
@@ -82,7 +84,10 @@ starts without them, the pilot should not.
 | `POSTGRES_PASSWORD` | `changeme` | REQUIRED | FATAL if empty or `changeme` | or DATABASE_URL_OVERRIDE; never `changeme` |
 | `POSTGRES_SSLMODE` | (empty) | optional | validated against the known modes |  |
 | `DATABASE_URL_OVERRIDE` | (empty) | optional | FATAL if it carries `:changeme@` |  |
-| `REDIS_URL` | `redis://localhost:6379/0` | REQUIRED | - | queue, locks, rate limits |
+| `REDIS_URL` | `redis://localhost:6379/0` | REQUIRED | `redis_no_password` (FATAL when `REDIS_REQUIRE_PASSWORD`, else WARN) | queue, locks, rate limits; `redis://:<password>@host:6379/0` |
+| `REDIS_PASSWORD` | (empty) | `docker-compose.prod.yml` requires it | added to `REDIS_URL` when that carries no password (hex only) | also Redis `requirepass` in compose |
+| `DB_REQUIRE_LEAST_PRIVILEGE` | `false` | `true` in `docker-compose.prod.yml` | `preflight --db`: `db_role_too_privileged` (FATAL when true, else WARN) when the connecting role is a superuser, can create databases/roles or can CREATE in `public` | the `migrate` job sets `false`: it is the owner. runbook §7 |
+| `REDIS_REQUIRE_PASSWORD` | `false` | `true` in `docker-compose.prod.yml` | makes `redis_no_password` FATAL | the Helm/k8s manifests have no Redis password yet, so the default only warns |
 | `ARQ_ANALYSIS_QUEUE_NAME` | `arq:queue:analysis` | optional | - |  |
 | `ARQ_PRODUCER_CONN_RETRIES` | 1 | optional | - |  |
 | `ARQ_MAINTENANCE_QUEUE_NAME` | `arq:queue:maintenance` | optional | - |  |
@@ -312,7 +317,9 @@ starts without them, the pilot should not.
 | `BACKEND_INTERNAL_URL` | frontend, runtime | server-side calls to the API inside the compose network. Sign-in uses it: `docker-compose.prod.yml` sets `http://backend:8000`, so the backend sees the frontend container as its (trusted) proxy and reads the customer's address that the frontend forwards in `X-Forwarded-For`; unset, the sign-in call goes to `NEXT_PUBLIC_API_URL` and, behind Caddy, every customer shares one login bucket (5/min). Never set it to a URL reachable from the internet |
 | `CSP_REPORT_ONLY` | frontend, **runtime** | unset/`false` (default): the Content-Security-Policy is enforced. `1`/`true`/`yes`/`on`: the same policy is sent as `Content-Security-Policy-Report-Only` (nothing is blocked; violations show in the browser console, nothing is reported to a server or third party). Roll-out: run report-only first, open the pages in a browser, fix what the console lists, then unset it. Read by `frontend/src/middleware.ts` on every request, so a container restart is enough. Both compose files pass it from `.env` to the frontend service (`CSP_REPORT_ONLY: ${CSP_REPORT_ONLY:-}`; empty enforces) and `scripts/check-prod-compose.sh` allows it |
 | `BACKEND_PORT`, `FRONTEND_PORT`, `BACKEND_IMAGE`, `FRONTEND_IMAGE`, `GITHUB_REPOSITORY` | `docker-compose.yml` | ports and image names |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | compose and Settings | database name, user, password (the compose file hands them to the postgres container too) |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | compose and Settings | database name and the OWNER role's user and password (the compose file hands them to the postgres container and to `migrate`; the running services get the application role instead) |
+| `POSTGRES_APP_USER`, `POSTGRES_APP_PASSWORD` | `docker-compose.prod.yml` (password required) | the DML-only role (default user `aicfo_app`) created by `deploy/postgres/10-app-role.sh`; the compose file sets it as the services' `POSTGRES_USER` / `POSTGRES_PASSWORD`. Existing volume: runbook §7 |
+| `REDIS_PASSWORD` | `docker-compose.prod.yml` (required) | Redis `requirepass`; also a backend setting (section 1) that is added to the services' `REDIS_URL` |
 | `APP_DOMAIN`, `API_DOMAIN`, `ACME_EMAIL` | staging stack (`docker-compose.prod.yml`, required) | public hostnames of the frontend and the API; the Let's Encrypt account e-mail. The compose file derives `BACKEND_CORS_ORIGINS`, `FRONTEND_URL`, `BRAND_APP_URL`, `BACKEND_URL` and the frontend's `NEXTAUTH_URL`/`NEXT_PUBLIC_API_URL` from them |
 | `AGE_RECIPIENT`, `BACKUP_RCLONE_REMOTE` | `scripts/backup.sh` (required) | the `age1...` public key and the rclone `remote:path` of the off-server copy |
 | `BACKUP_RETENTION_DAYS`, `BACKUP_KEEP_LOCAL`, `BACKUP_LOCAL_DIR` | `scripts/backup.sh` | remote retention (default 14 days), newest archives kept on the server (default 2), staging directory (default `/var/backups/aicfo`) |
@@ -329,8 +336,8 @@ third from `.env`, default `false`).
 **What each compose service sees.** The backend containers (`migrate`, `backend`, `worker`,
 `worker-maintenance`) read the whole `.env` plus the fixed values the compose file sets (`APP_ENV`,
 `USE_SQLITE=false`, `SCHEDULER_PROCESS=worker`, `TRUSTED_PROXY_COUNT=1`, `ALLOW_INLINE_JOB_FALLBACK=false`,
-`GIT_SHA`, the Postgres/Redis hosts, the public URLs): a value of those in `.env` is ignored. Postgres gets
-only `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`. Caddy gets `APP_DOMAIN`, `API_DOMAIN`, `ACME_EMAIL`.
+`GIT_SHA`, the Postgres/Redis hosts, the database user and password (the application role; only `migrate` gets the owner's), `REDIS_URL`, the public URLs): a value of those in `.env` is ignored. Postgres gets
+only `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (owner) and `POSTGRES_APP_USER`, `POSTGRES_APP_PASSWORD` (for the init script). Redis gets `REDIS_PASSWORD`. Caddy gets `APP_DOMAIN`, `API_DOMAIN`, `ACME_EMAIL`.
 The frontend gets exactly `NEXT_PUBLIC_API_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET` and `BACKEND_INTERNAL_URL` (fixed by the compose file) at runtime and no backend secret;
 `scripts/check-prod-compose.sh` fails CI if that changes.
 

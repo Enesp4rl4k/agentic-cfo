@@ -365,6 +365,24 @@ def _acquire_setup_lock(conn: Any, timeout: float = 90.0) -> None:
         time.sleep(0.25)
 
 
+def _schema_current(pool: Any, saver: Any) -> bool:
+    """True when the library's own migration table says every migration of the installed library has run.
+
+    Read-only, so the application role may do it. A missing table (`UndefinedTable`) or an unknown library layout is
+    "not current": the caller then runs `setup()`, which is what an owner or a development database wants."""
+    from psycopg import errors
+
+    migrations = getattr(saver, "MIGRATIONS", None)
+    if not migrations:
+        return False
+    try:
+        with pool.connection() as conn:
+            row = conn.execute("SELECT v FROM checkpoint_migrations ORDER BY v DESC LIMIT 1").fetchone()
+    except errors.UndefinedTable:
+        return False
+    return bool(row) and int(row["v"]) >= len(migrations) - 1
+
+
 def _postgres_saver(dsn: str) -> Any:
     """A durable saver on a psycopg connection pool; creates the library's tables if they are missing.
 
@@ -394,12 +412,16 @@ def _postgres_saver(dsn: str) -> Any:
     pool.open(wait=True, timeout=15)
     try:
         saver = PostgresSaver(cast("Any", pool), serde=_serde())
-        with pool.connection() as lock_conn:  # session-level advisory lock, held while setup() runs on another one
-            _acquire_setup_lock(lock_conn)
-            try:
-                saver.setup()
-            finally:
-                lock_conn.execute("SELECT pg_advisory_unlock(%s)", (_SETUP_LOCK_KEY,))
+        # The library's tables belong to the owner role (the compose `migrate` job runs `python -m
+        # app.agents.checkpoint_setup`); the application role cannot CREATE. setup() therefore runs only when the
+        # tables are missing or behind: development, tests, a database nobody migrated.
+        if not _schema_current(pool, saver):
+            with pool.connection() as lock_conn:  # session-level advisory lock, held while setup() runs on another one
+                _acquire_setup_lock(lock_conn)
+                try:
+                    saver.setup()
+                finally:
+                    lock_conn.execute("SELECT pg_advisory_unlock(%s)", (_SETUP_LOCK_KEY,))
     except Exception:
         pool.close()
         raise
