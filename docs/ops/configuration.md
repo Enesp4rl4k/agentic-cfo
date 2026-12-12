@@ -136,7 +136,7 @@ starts without them, the pilot should not.
 | `SMTP_PORT` | 587 | optional | - |  |
 | `SMTP_USER` | (empty) | REQUIRED in production | FATAL `mail_required_no_sender` when APP_ENV is production/staging and REGISTRATION_MODE is `invite_only` (the default) or verification is required; WARN elsewhere | without it no invite, reset, verification or briefing mail leaves, and nobody could ever register; a deployment without mail must set `REGISTRATION_MODE=open` and `EMAIL_VERIFICATION_REQUIRED=false` knowingly |
 | `SMTP_PASSWORD` | (empty) | REQUIRED in production | same as `SMTP_USER` (both must be set) | see SMTP_USER |
-| `NOTIFICATION_FROM` | `noreply@aicfo.app` | recommended | - | From address; its domain needs SPF and DKIM (docs/ops/mail.md) |
+| `NOTIFICATION_FROM` | `noreply@aicfo.app` | recommended | - | From address; its domain needs SPF and DKIM (docs/ops/mail.md). The display name is `BRAND_NAME` ("Tiphys") unless the value already has one ("Ad <adres>"); the language of a mail is the organisation locale, Turkish by default |
 | `OUTBOX_TRANSPORT` | `auto` | optional | WARN if `noop`; FATAL with APP_ENV production/staging when REGISTRATION_MODE=invite_only or verification is required | `noop` means no mail leaves the process |
 | `OUTBOX_KICK_ON_ENQUEUE` | True | optional | - |  |
 | `EMAIL_VERIFICATION_REQUIRED` | True | recommended | FATAL with APP_ENV production/staging when no mail sender is configured (else WARN) | true needs a working mail sender |

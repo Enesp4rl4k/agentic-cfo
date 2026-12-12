@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import outbound
 from app.core.email_address import normalize_email
 from app.models.outbox_message import IMMEDIATE, OutboxMessage
-from app.services import outbox
+from app.services import mail_text, outbox
 
 # Organisation id of a message that belongs to no organisation (a password reset for a person
 # without one; a bot reply). No organisation's delivery list shows it.
@@ -80,7 +80,7 @@ def kind_scrubs(kind: str | None) -> bool:
 
 def _line(value: str, limit: int = 120) -> str:
     """One line of text: a name that reaches a subject or a sentence cannot carry a newline."""
-    return " ".join(value.split())[:limit]
+    return mail_text.one_line(value, limit)
 
 
 async def _write(
@@ -100,17 +100,30 @@ async def enqueue_org_invite(
     accept_url: str, expires_at: datetime,
 ) -> OutboxMessage:
     """The invitation e-mail, to the address invited."""
-    name = _line(org_name)
-    body = (
-        f"Sizi {name} şirketine {_line(role, 20)} olarak davet ettiler.\n"
-        f"You have been invited to join {name} as {_line(role, 20)}.\n\n"
-        f"Davete katılın / Accept: {accept_url}\n\n"
-        f"Bağlantı {expires_at.date().isoformat()} tarihine kadar geçerlidir. "
-        f"This invitation expires on {expires_at.date().isoformat()}."
-    )
+    loc = await mail_text.mail_locale(db, org_id)
+    name, brand = _line(org_name), mail_text.brand_name()
+    label = mail_text.role_label(role, loc)  # an unknown role is left out, never shown as a code
+    until = mail_text.date_text(expires_at.date(), loc)
+    if loc == mail_text.EN:
+        subject = f"{brand}: you have been invited to {name}"
+        paragraphs = [
+            f"You have been invited to join {name} on {brand}." + (f" Your role: {label}." if label else ""),
+            f"Accept the invitation: {accept_url}",
+            f"The link is valid until {until}.",
+        ]
+        why = f"You are receiving this because someone invited this address to {name} on {brand}."
+    else:
+        subject = f"{brand}: {name} şirketine davet edildiniz"
+        paragraphs = [
+            f"{name} şirketine {brand} üzerinde katılmanız için davet edildiniz."
+            + (f" Rolünüz: {label}." if label else ""),
+            f"Daveti kabul etmek için: {accept_url}",
+            f"Bağlantı {until} tarihine kadar geçerlidir.",
+        ]
+        why = f"Bu e-postayı, biri bu adresi {brand} üzerinde {name} şirketine davet ettiği için aldınız."
     return await _write(
         db, kind="org_invite", key=f"org_invite:{invite_id}", org_id=org_id, channel="email",
-        recipient=normalize_email(email), subject=f"Davet / Invitation: {name}", body=body,
+        recipient=normalize_email(email), subject=subject, body=mail_text.finish(loc, paragraphs, why),
         source_ref=invite_id,
     )
 
@@ -119,20 +132,33 @@ async def enqueue_pilot_invite(
     db: AsyncSession, *, invite_id: str, email: str, company_name: str, register_url: str,
     expires_at: datetime,
 ) -> OutboxMessage:
-    """The pilot invitation, to the address invited: whoever follows the link becomes the owner of a new company."""
-    name = _line(company_name)
-    body = (
-        f"{name} şirketi için Tiphys'e davet edildiniz. Bağlantıdan hesabınızı oluşturun; "
-        "şirketin sahibi (owner) siz olacaksınız ve ekibinizi sonra davet edebilirsiniz.\n"
-        f"You have been invited to Tiphys for {name}. Create your account from the link: you become the "
-        "owner of the company and can invite your team afterwards.\n\n"
-        f"Hesap oluştur / Create account: {register_url}\n\n"
-        f"Bağlantı {expires_at.date().isoformat()} tarihine kadar geçerlidir ve yalnızca bir kez kullanılabilir. "
-        f"This invitation expires on {expires_at.date().isoformat()} and works once."
-    )
+    """The pilot invitation, to the address invited: whoever follows the link becomes the owner of a new company.
+
+    It belongs to no organisation yet, so there is no stored locale: Turkish."""
+    loc = await mail_text.mail_locale(db, None)
+    name, brand = _line(company_name), mail_text.brand_name()
+    until = mail_text.date_text(expires_at.date(), loc)
+    if loc == mail_text.EN:
+        subject = f"You have been invited to {brand}: {name}"
+        paragraphs = [
+            f"You have been invited to {brand} for {name}. Create your account from the link: you become "
+            "the owner of the company and can invite your team afterwards.",
+            f"Create your account: {register_url}",
+            f"The link is valid until {until} and works once.",
+        ]
+        why = f"You are receiving this because {brand} invited this address to set up {name}."
+    else:
+        subject = f"{brand}'e davet edildiniz: {name}"
+        paragraphs = [
+            f"{name} şirketi için {brand}'e davet edildiniz. Bağlantıdan hesabınızı oluşturun; şirketin "
+            "sahibi siz olacaksınız ve ekibinizi sonra davet edebilirsiniz.",
+            f"Hesabınızı oluşturmak için: {register_url}",
+            f"Bağlantı {until} tarihine kadar geçerlidir ve yalnızca bir kez kullanılabilir.",
+        ]
+        why = f"Bu e-postayı, {brand} bu adresi {name} için davet ettiği için aldınız."
     return await _write(
         db, kind="pilot_invite", key=f"pilot_invite:{invite_id}", org_id=SYSTEM_ORG, channel="email",
-        recipient=normalize_email(email), subject=f"Davet / Invitation: {name}", body=body,
+        recipient=normalize_email(email), subject=subject, body=mail_text.finish(loc, paragraphs, why),
         source_ref=invite_id,
     )
 
@@ -148,7 +174,7 @@ async def enqueue_operator_alert(
         raise ImmediateKindRefused("recipient_not_an_operator")
     return await _write(
         db, kind="operator_alert", key=key, org_id=SYSTEM_ORG, channel="email", recipient=address,
-        subject=f"[Tiphys] {_line(subject, 100)}", body=body, source_ref=key[:100],
+        subject=f"[{mail_text.brand_name()}] {_line(subject, 100)}", body=body, source_ref=key[:100],
     )
 
 
@@ -158,21 +184,32 @@ async def enqueue_login_locked(
     """"Your account had repeated failed sign-ins and is locked for a while", to the address of the account.
 
     Fixed text with no link: a mail about a sign-in attack must not itself be a way in (or a phishing template)."""
-    body = (
-        "Hesabınıza art arda başarısız giriş denemesi yapıldı. Güvenliğiniz için hesabınıza girişler "
-        f"yaklaşık {lock_minutes} dakika süreyle durduruldu; süre dolunca kendiliğinden açılır.\n"
-        "Bu denemeleri siz yaptıysanız bekleyip tekrar deneyin. Yapmadıysanız şifrenizi değiştirmenizi "
-        "öneririz (giriş sayfasındaki \"Şifremi unuttum\" seçeneği).\n"
-        "There were repeated failed sign-in attempts on your account. For your safety, sign-ins are paused for "
-        f"about {lock_minutes} minutes and resume on their own.\n"
-        "If this was you, wait and try again. If not, we recommend changing your password (use "
-        "\"Forgot password\" on the sign-in page).\n\n"
-        "Bu e-postadaki hiçbir bağlantıya tıklamanız gerekmez. / Nothing in this e-mail needs a click."
-    )
+    loc = await mail_text.mail_locale(db, org_id)
+    brand = mail_text.brand_name()
+    if loc == mail_text.EN:
+        subject = f"{brand}: failed sign-in attempts on your account"
+        paragraphs = [
+            "There were repeated failed sign-in attempts on your account. For your safety, sign-ins are "
+            f"paused for about {lock_minutes} minutes and resume on their own.",
+            "If this was you, wait and try again. If not, we recommend changing your password (use "
+            "\"Forgot password\" on the sign-in page).",
+            "Nothing in this e-mail needs a click.",
+        ]
+        why = "You are receiving this because of failed sign-in attempts on your account."
+    else:
+        subject = f"{brand}: hesabınıza başarısız giriş denemeleri yapıldı"
+        paragraphs = [
+            "Hesabınıza art arda başarısız giriş denemesi yapıldı. Güvenliğiniz için hesabınıza girişler "
+            f"yaklaşık {lock_minutes} dakika süreyle durduruldu; süre dolunca kendiliğinden açılır.",
+            "Bu denemeleri siz yaptıysanız bekleyip tekrar deneyin. Yapmadıysanız şifrenizi değiştirmenizi "
+            "öneririz (giriş sayfasındaki \"Şifremi unuttum\" seçeneği).",
+            "Bu e-postadaki hiçbir bağlantıya tıklamanız gerekmez.",
+        ]
+        why = "Bu e-postayı, hesabınıza yapılan başarısız giriş denemeleri nedeniyle aldınız."
     return await _write(
         db, kind="login_locked", key=f"login_locked:{key_ref}", org_id=org_id or SYSTEM_ORG, channel="email",
-        recipient=normalize_email(email), subject="Hesabınıza başarısız giriş denemeleri / Failed sign-ins on your account",
-        body=body, source_ref=key_ref[:100],
+        recipient=normalize_email(email), subject=subject, body=mail_text.finish(loc, paragraphs, why),
+        source_ref=key_ref[:100],
     )
 
 
@@ -181,19 +218,30 @@ async def enqueue_password_reset(
     expires_minutes: int,
 ) -> OutboxMessage:
     """The reset link, to the address of the account."""
-    body = (
-        "Şifrenizi sıfırlamak için bir istek aldık. Bağlantı "
-        f"{expires_minutes} dakika geçerlidir ve yalnızca bir kez kullanılabilir.\n"
-        f"We received a request to reset your password. The link is valid for {expires_minutes} "
-        "minutes and works once.\n\n"
-        f"{reset_url}\n\n"
-        "Bu isteği siz yapmadıysanız bu e-postayı yok sayın; şifreniz değişmez. "
-        "If you did not ask for this, ignore this e-mail: your password stays as it is."
-    )
+    loc = await mail_text.mail_locale(db, org_id)
+    brand = mail_text.brand_name()
+    if loc == mail_text.EN:
+        subject = f"{brand}: reset your password"
+        paragraphs = [
+            f"We received a request to reset your {brand} password. The link is valid for "
+            f"{expires_minutes} minutes and works once.",
+            f"Reset your password: {reset_url}",
+            "If you did not ask for this, ignore this e-mail: your password stays as it is.",
+        ]
+        why = "You are receiving this because a password reset was requested for this address."
+    else:
+        subject = f"{brand}: şifrenizi sıfırlayın"
+        paragraphs = [
+            f"{brand} şifrenizi sıfırlamak için bir istek aldık. Bağlantı {expires_minutes} dakika "
+            "geçerlidir ve yalnızca bir kez kullanılabilir.",
+            f"Şifrenizi sıfırlamak için: {reset_url}",
+            "Bu isteği siz yapmadıysanız bu e-postayı yok sayın; şifreniz değişmez.",
+        ]
+        why = "Bu e-postayı, bu adres için şifre sıfırlama istendiği için aldınız."
     return await _write(
         db, kind="password_reset", key=f"password_reset:{token_id}", org_id=org_id or SYSTEM_ORG,
-        channel="email", recipient=normalize_email(email),
-        subject="Şifre sıfırlama / Password reset", body=body, source_ref=token_id,
+        channel="email", recipient=normalize_email(email), subject=subject,
+        body=mail_text.finish(loc, paragraphs, why), source_ref=token_id,
     )
 
 
@@ -202,19 +250,30 @@ async def enqueue_email_verification(
     expires_hours: int,
 ) -> OutboxMessage:
     """The verification link, to the address being verified."""
-    body = (
-        "Hesabınızı etkinleştirmek için e-posta adresinizi doğrulayın. Bağlantı "
-        f"{expires_hours} saat geçerlidir ve yalnızca bir kez kullanılabilir.\n"
-        f"Verify your e-mail address to activate your account. The link is valid for {expires_hours} "
-        "hours and works once.\n\n"
-        f"{verify_url}\n\n"
-        "Bu hesabı siz açmadıysanız bu e-postayı yok sayın. "
-        "If you did not create this account, ignore this e-mail."
-    )
+    loc = await mail_text.mail_locale(db, org_id)
+    brand = mail_text.brand_name()
+    if loc == mail_text.EN:
+        subject = f"{brand}: verify your e-mail address"
+        paragraphs = [
+            f"Verify your e-mail address to activate your {brand} account. The link is valid for "
+            f"{expires_hours} hours and works once.",
+            f"Verify your address: {verify_url}",
+            "If you did not create this account, ignore this e-mail.",
+        ]
+        why = f"You are receiving this because this address was used to create a {brand} account."
+    else:
+        subject = f"{brand}: e-posta adresinizi doğrulayın"
+        paragraphs = [
+            f"{brand} hesabınızı etkinleştirmek için e-posta adresinizi doğrulayın. Bağlantı "
+            f"{expires_hours} saat geçerlidir ve yalnızca bir kez kullanılabilir.",
+            f"Adresinizi doğrulamak için: {verify_url}",
+            "Bu hesabı siz açmadıysanız bu e-postayı yok sayın.",
+        ]
+        why = f"Bu e-postayı, bu adresle bir {brand} hesabı açıldığı için aldınız."
     return await _write(
         db, kind="email_verification", key=f"email_verification:{token_id}",
         org_id=org_id or SYSTEM_ORG, channel="email", recipient=normalize_email(email),
-        subject="E-posta doğrulama / Verify your e-mail", body=body, source_ref=token_id,
+        subject=subject, body=mail_text.finish(loc, paragraphs, why), source_ref=token_id,
     )
 
 
@@ -225,18 +284,28 @@ async def enqueue_account_exists(
 
     Replaces the "already registered" error of /auth/register, so the page itself cannot tell a
     stranger which addresses exist. Contains no token: the reset page proves the mailbox itself."""
-    body = (
-        "Bu e-posta adresiyle zaten bir hesabınız var, bu yüzden yeni bir hesap açılmadı.\n"
-        "An account already exists for this e-mail address, so a new one was not created.\n\n"
-        f"Giriş / Sign in: {login_url}\n"
-        f"Şifrenizi mi unuttunuz? / Forgot your password? {reset_url}\n\n"
-        "Bu isteği siz yapmadıysanız bu e-postayı yok sayın; hesabınızda hiçbir şey değişmedi. "
-        "If this was not you, ignore this e-mail: nothing changed on your account."
-    )
+    loc = await mail_text.mail_locale(db, org_id)
+    brand = mail_text.brand_name()
+    if loc == mail_text.EN:
+        subject = f"{brand}: you already have an account"
+        paragraphs = [
+            "An account already exists for this e-mail address, so a new one was not created.",
+            f"Sign in: {login_url}\nForgot your password? {reset_url}",
+            "If this was not you, ignore this e-mail: nothing changed on your account.",
+        ]
+        why = f"You are receiving this because someone tried to register this address on {brand}."
+    else:
+        subject = f"{brand}: bu adresle zaten bir hesabınız var"
+        paragraphs = [
+            "Bu e-posta adresiyle zaten bir hesabınız var, bu yüzden yeni bir hesap açılmadı.",
+            f"Giriş yapmak için: {login_url}\nŞifrenizi mi unuttunuz? {reset_url}",
+            "Bu isteği siz yapmadıysanız bu e-postayı yok sayın; hesabınızda hiçbir şey değişmedi.",
+        ]
+        why = f"Bu e-postayı, biri bu adresle {brand}'e kayıt olmayı denediği için aldınız."
     return await _write(
         db, kind="account_exists", key=f"account_exists:{user_id}:{uuid.uuid4().hex}",
         org_id=org_id or SYSTEM_ORG, channel="email", recipient=normalize_email(email),
-        subject="Hesabınız zaten var / You already have an account", body=body, source_ref=user_id,
+        subject=subject, body=mail_text.finish(loc, paragraphs, why), source_ref=user_id,
     )
 
 
@@ -257,7 +326,10 @@ async def mailed_recently(db: AsyncSession, *, kind: str, email: str, minutes: i
     return found is not None
 
 
-_TEST_TEXT = "Bağlantı testi: bu mesajı görüyorsanız bağlantınız çalışıyor. / Connection test: this message arrived."
+_TEST_TEXT = {
+    "tr": "Bağlantı testi: bu mesajı görüyorsanız bağlantınız çalışıyor.",
+    "en": "Connection test: if you can read this message, your connection works.",
+}
 
 
 PUBLIC_REFUSAL = "Hedefe ulaşılamadı veya izin verilmiyor. / The destination could not be reached or is not allowed."
@@ -285,23 +357,32 @@ async def enqueue_connection_test(
 
     An e-mail goes only to someone the organisation may be mailed (a member or a listed
     recipient); a Slack or webhook URL must pass the same check the sender applies."""
+    loc = await mail_text.mail_locale(db, org_id)
+    brand = mail_text.brand_name()
+    text = _TEST_TEXT[loc]
+    title = "Connection test" if loc == mail_text.EN else "Bağlantı testi"
     if channel == "email":
         if normalize_email(destination) not in await outbox.allowed_email_recipients(db, org_id):
             raise ImmediateKindRefused("recipient_not_allowed")
-        recipient, body = normalize_email(destination), _TEST_TEXT
+        why = (
+            f"You are receiving this because a connection test was started in {brand}."
+            if loc == mail_text.EN else
+            f"Bu e-postayı, {brand} içinde bir bağlantı testi başlatıldığı için aldınız."
+        )
+        recipient, body = normalize_email(destination), mail_text.finish(loc, [text], why)
     else:
         problem = await outbound.destination_problem(destination)
         if problem:
             raise ImmediateKindRefused(problem)
         recipient = outbox.destination_host(destination)
         if channel == "slack":
-            body = json.dumps({"url": destination, "title": "Bağlantı testi", "message": _TEST_TEXT,
+            body = json.dumps({"url": destination, "title": title, "message": text,
                                "severity": "info"})
         else:
-            body = json.dumps({"url": destination, "event_type": "connection_test", "data": {"text": _TEST_TEXT}})
+            body = json.dumps({"url": destination, "event_type": "connection_test", "data": {"text": text}})
     return await _write(
         db, kind="connection_test", key=f"connection_test:{test_id}", org_id=org_id, channel=channel,
-        recipient=recipient, subject="Bağlantı testi / Connection test", body=body, source_ref=test_id,
+        recipient=recipient, subject=f"{brand}: {title}", body=body, source_ref=test_id,
     )
 
 

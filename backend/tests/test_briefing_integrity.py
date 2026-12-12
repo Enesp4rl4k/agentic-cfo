@@ -81,7 +81,7 @@ async def _rows(client, org_id: str) -> list[OutboxMessage]:
 async def test_the_body_carries_the_date_of_the_data(client):
     org_id, _, _ = await _held_company(client, "datebody")
     (row,) = await _rows(client, org_id)
-    assert "3 Şubat tarihli verilere göre" in row.body
+    assert "3 Şubat 2025 tarihli verilere göre" in row.body
 
 
 @pytest.mark.asyncio
@@ -162,9 +162,9 @@ async def test_confirming_sends_the_refreshed_text_with_its_date(client):
     assert row.status == "pending"
     assert "70.000,00" in row.body and "50.000,00" not in row.body
     today = business_today()
-    from app.services.monday_briefing import _tr_date
+    from app.core.turkish import long_date
 
-    assert f"{_tr_date(today.isoformat())} tarihli verilere göre" in row.body
+    assert f"{long_date(today)} tarihli verilere göre" in row.body
     hold, release = await _decisions(client, org_id)
     assert (release.outcome, release.decided_via, release.decided_by) == (
         "released_refreshed", "human", smmm_id,
