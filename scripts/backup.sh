@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Nightly backup for the single-VPS stack (docker-compose.prod.yml).
 #
-#   pg_dump (custom format) + uploads/ + manifest
+#   pg_dump (custom format) + uploads/ + data/ (boardroom memory) + manifest
 #     → one tar → encrypted with age (public key only on the server)
 #     → copied off-server with rclone → remote copies older than 14 days deleted.
 #
@@ -111,12 +111,17 @@ dc exec -T backend tar -C /app -czf - uploads > "$WORK/$NAME/uploads.tar.gz"
 tar -tzf "$WORK/$NAME/uploads.tar.gz" > "$WORK/uploads.list"   # fails loudly on a corrupt archive
 grep -vc '/$' "$WORK/uploads.list" > "$WORK/$NAME/uploads_file_count.txt" || true   # grep -c exits 1 on a count of 0
 
+# 3b. Boardroom memory (/app/data: debates.json, the board's action decisions; not in the database).
+dc exec -T backend tar -C /app -czf - data > "$WORK/$NAME/data.tar.gz"
+tar -tzf "$WORK/$NAME/data.tar.gz" > "$WORK/data.list"   # fails loudly on a corrupt archive
+grep -vc '/$' "$WORK/data.list" > "$WORK/$NAME/data_file_count.txt" || true
+
 {
   echo "name=$NAME"
   echo "created_utc=$STAMP"
   echo "git_sha=$(git rev-parse HEAD 2>/dev/null || echo unknown)"
   echo "host=$(hostname)"
-  (cd "$WORK/$NAME" && sha256sum db.dump uploads.tar.gz row_counts.tsv alembic_version.txt)
+  (cd "$WORK/$NAME" && sha256sum db.dump uploads.tar.gz data.tar.gz row_counts.tsv alembic_version.txt)
 } > "$WORK/$NAME/MANIFEST"
 
 # 4. Encrypt. Plaintext only ever exists in $WORK (removed on exit).

@@ -5,7 +5,7 @@ backend:
   replicaCount: 1
   image:
     repository: agentic-cfo-backend
-    tag: latest
+    tag: REPLACE_WITH_RELEASE_TAG   # deliberately invalid: pass the release, --set backend.image.tag=<tag> --set frontend.image.tag=<tag>
     pullPolicy: IfNotPresent
   autoscaling:
     enabled: false
@@ -20,7 +20,7 @@ frontend:
   replicaCount: 1
   image:
     repository: agentic-cfo-frontend
-    tag: latest
+    tag: REPLACE_WITH_RELEASE_TAG   # deliberately invalid: pass the release, --set backend.image.tag=<tag> --set frontend.image.tag=<tag>
     pullPolicy: IfNotPresent
 
 ingress:
