@@ -10,7 +10,8 @@
 #   2. sets IMAGE_TAG in .env to the checkout's short commit (UP_KEEP_IMAGE_TAG=1 keeps the value already there): the
 #      images are tagged with it and /api/v1/version shows it
 #   3. docker compose build
-#   4. migrate: `alembic upgrade head`, then `python -m app.core.preflight --db` (a FATAL finding stops here,
+#   4. migrate (the one service that connects as the database OWNER role): `alembic upgrade head`, the checkpoint tables,
+#      then `python -m app.core.preflight --db` (a FATAL finding stops here,
 #      before anything is replaced)
 #   5. docker compose up -d, then waits (bounded) until every long-running service is healthy; one that exits,
 #      restarts or turns unhealthy stops the wait at once
@@ -50,7 +51,7 @@ docker compose version >/dev/null 2>&1 || die "the docker compose plugin is not 
 [[ -f .env ]] || die ".env is missing: cp .env.example .env and fill it in (docs/ops/staging.md section 4, docs/ops/first-deploy-checklist.md)"
 
 env_value() { grep -E "^$1=" .env | tail -n1 | tr -d '\r' | cut -d= -f2- || true; }
-for key in APP_DOMAIN API_DOMAIN ACME_EMAIL POSTGRES_PASSWORD BACKEND_SECRET_KEY NEXTAUTH_SECRET; do
+for key in APP_DOMAIN API_DOMAIN ACME_EMAIL POSTGRES_PASSWORD POSTGRES_APP_PASSWORD REDIS_PASSWORD BACKEND_SECRET_KEY NEXTAUTH_SECRET; do
   [[ -n "$(env_value "$key")" ]] || die "$key is not set in .env"
 done
 

@@ -8,6 +8,9 @@
 # published, nothing touching the live stack's volumes):
 #   1. fetch + checksum-verify + decrypt the archive (needs the age PRIVATE key)
 #   2. start an EMPTY pgvector/pgvector:pg16 and pg_restore the dump into it
+#      The dump carries the table grants of the DML-only application role (POSTGRES_APP_USER), not the role itself
+#      (roles live outside a database dump): the drill creates the role first, as a fresh cluster's init script does
+#      (deploy/postgres/10-app-role.sh), and step 2b checks the restore brought the grants back
 #   3. `alembic current` (with the backend image) must equal the revision
 #      recorded at backup time, and be a head of the image's migrations
 #   4. per-table row counts vs the backup's manifest
@@ -31,7 +34,7 @@ cd "$REPO_ROOT"
 if [[ -f .env ]]; then
   # Only the keys this script needs (the .env is not shell-quoted: never `source` it). IMAGE_TAG matters:
   # the stack's images are tagged with it, and without it the drill would look for `...:latest`.
-  for key in BACKUP_RCLONE_REMOTE IMAGE_TAG; do
+  for key in BACKUP_RCLONE_REMOTE IMAGE_TAG POSTGRES_APP_USER; do
     if [[ -z "${!key:-}" ]]; then
       line="$(grep -E "^${key}=" .env | tail -n1 | tr -d '\r' || true)"
       [[ -n "$line" ]] && export "$key=${line#*=}"
@@ -107,10 +110,30 @@ for _ in $(seq 1 90); do
 done
 [[ $ok_in_a_row -ge 2 ]] || { echo "drill: postgres did not start" >&2; exit 1; }
 
+psql_q() { docker exec "$PG" psql -U aicfo -d aicfo -At -F $'\t' -c "$1"; }
+
+# The application role must exist before the restore: the dump's GRANT statements name it, and --exit-on-error stops on
+# the first one that cannot be applied. Just the role: the grants are what the dump has to bring back.
+APP_USER="${POSTGRES_APP_USER:-aicfo_app}"
+psql_q "CREATE ROLE \"$APP_USER\" LOGIN PASSWORD '$PGPASS' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS" >/dev/null
+
 docker exec -i "$PG" pg_restore -U aicfo -d aicfo --no-owner --exit-on-error < "$B/db.dump"
 log "pg_restore ok"
 
-psql_q() { docker exec "$PG" psql -U aicfo -d aicfo -At -F $'\t' -c "$1"; }
+# ── 2b. The application role's grants came back with the dump ────────────────
+short="$(psql_q "
+  SELECT count(*) FROM information_schema.tables t
+  WHERE t.table_schema = 'public' AND t.table_type = 'BASE TABLE'
+    AND NOT (has_table_privilege('$APP_USER', format('%I.%I', t.table_schema, t.table_name), 'SELECT')
+         AND has_table_privilege('$APP_USER', format('%I.%I', t.table_schema, t.table_name), 'INSERT')
+         AND has_table_privilege('$APP_USER', format('%I.%I', t.table_schema, t.table_name), 'UPDATE')
+         AND has_table_privilege('$APP_USER', format('%I.%I', t.table_schema, t.table_name), 'DELETE'));")"
+[[ "$short" == 0 ]] || fail "$short table(s) lack SELECT/INSERT/UPDATE/DELETE for $APP_USER after the restore"
+[[ "$(psql_q "SELECT has_schema_privilege('$APP_USER', 'public', 'CREATE')")" == f ]] \
+  || fail "$APP_USER can CREATE in schema public after the restore"
+[[ "$(psql_q "SELECT count(*) FROM pg_default_acl WHERE defaclnamespace = 'public'::regnamespace")" -ge 2 ]] \
+  || fail "the default privileges (what future migrations grant $APP_USER) are missing after the restore"
+[[ "$FAILED" -ne 0 ]] || log "application role $APP_USER: DML on every table, no CREATE, default privileges restored"
 
 # ── 3. alembic current ───────────────────────────────────────────────────────
 alembic_in_image() {

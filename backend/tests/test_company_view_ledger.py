@@ -332,3 +332,23 @@ async def test_a_category_correction_refreshes_the_persisted_view(ortam):
     assert view["ledger_signature"] == now.signature != before               # the correction is in it
     assert view["dashboard"]["pnl"]["revenue"] == summary["revenue_cents"] / 100
     assert view["dashboard"]["period"] == summary["period"]                  # the window it labels
+
+
+async def test_status_says_the_ledger_is_pending_until_the_continuation_is_done(ortam):
+    """The job reads "completed" before its rows are in the ledger; the radar, runway and briefing read the ledger.
+    The status says so, so a reader does not take "completed" for "counted" (the 3f e2e flake)."""
+    client, org_id, _ = ortam
+    job_id = await _upload(client, org_id, _demo_rows("01"))
+
+    async def pending(devam):
+        async with client._maker() as db:
+            job = await db.get(AnalysisJob, job_id)
+            job.result_metadata = {**(job.result_metadata or {}), "review": {"devam": devam} if devam else {}}
+            await db.commit()
+        got = await client.get(f"/api/v1/analysis/{job_id}", headers=client.headers_of_owner)
+        return got.json()["data"]["ledger_pending"]
+
+    assert await pending("bekliyor") is True
+    assert await pending("calisiyor") is True
+    assert await pending("tamam") is False
+    assert await pending(None) is False

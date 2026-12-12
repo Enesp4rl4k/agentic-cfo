@@ -230,6 +230,13 @@ async def list_held_analyses(
     return {"data": [held_analysis.describe(j) for j in jobs], "error": None}
 
 
+def _ledger_pending(job: AnalysisJob) -> bool:
+    """A completed analysis whose continuation (ledger append, company view) is still owed or running."""
+    from app.services.review_continuation import BEKLIYOR, CALISIYOR, devam_durumu
+
+    return job.status == JobStatus.COMPLETED and devam_durumu(job.result_metadata) in (BEKLIYOR, CALISIYOR)
+
+
 @router.get("/analysis/{job_id}")
 async def get_analysis_status(
     job_id: str,
@@ -250,6 +257,9 @@ async def get_analysis_status(
             "min_confidence": float(job.min_confidence) if job.min_confidence is not None else None,
             # What this upload added to the company ledger; None until it finished.
             "ledger": (job.result_metadata or {}).get("ledger"),
+            # True from the moment the analysis reads "completed" until its rows are in the company ledger:
+            # the radar, the runway and the Monday briefing read the ledger, so they do not count this upload yet.
+            "ledger_pending": _ledger_pending(job),
             # "N kayıt işlendi, M kayıt incelemenizi bekliyor", the rows without a
             # readable date, the rows whose currency was assumed.
             "ingest": (job.result_metadata or {}).get("ingest"),
