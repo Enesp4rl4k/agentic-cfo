@@ -228,8 +228,7 @@ async def list_held_analyses(
 ) -> dict:
     """Analyses of this company waiting for a person's decision, each with why it was held."""
     jobs = await held_analysis.list_held(db, current_user.org_id, current_user.id)
-    rows = await held_analysis.rows_by_job(db, [j.id for j in jobs])
-    return {"data": [held_analysis.describe(j, rows[j.id]) for j in jobs], "error": None}
+    return {"data": [held_analysis.describe(j) for j in jobs], "error": None}
 
 
 @router.get("/analysis/{job_id}")
@@ -291,7 +290,7 @@ async def approve_review(
     _check_job_access(job, current_user)
     if not job.awaiting_review:
         raise HTTPException(status_code=409, detail="Analiz şu anda onay beklemiyor.")
-    if not (await held_analysis.rows_by_job(db, [job.id]))[job.id]:
+    if held_analysis.has_no_rows(job):
         raise HTTPException(status_code=409, detail=NO_ROWS_TEXT)
     now = datetime.now(UTC)
     meta = dict(job.result_metadata or {})
@@ -356,7 +355,7 @@ async def reject_review(
     _check_job_access(job, current_user)
     if not job.awaiting_review:
         raise HTTPException(status_code=409, detail="Analiz şu anda onay beklemiyor.")
-    if not (await held_analysis.rows_by_job(db, [job.id]))[job.id]:
+    if held_analysis.has_no_rows(job):
         raise HTTPException(status_code=409, detail=NO_ROWS_TEXT)
     now = datetime.now(UTC)
     reason = (body.reason.strip() if body and body.reason else "") or None
@@ -429,9 +428,7 @@ async def get_decision_packet(
 
     from app.services.decision_packet import RUNNING_STATUSES, build_decision_packet
 
-    if (job.result_metadata or {}).get("unreadable") or (
-        job.awaiting_review and not (await held_analysis.rows_by_job(db, [job.id]))[job.id]
-    ):
+    if (job.result_metadata or {}).get("unreadable") or (job.awaiting_review and held_analysis.has_no_rows(job)):
         raise HTTPException(status_code=409, detail=NO_ROWS_TEXT)
 
     if str(job.status) in RUNNING_STATUSES:

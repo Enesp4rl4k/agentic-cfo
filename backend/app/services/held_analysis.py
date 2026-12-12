@@ -13,12 +13,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.analysis_job import AnalysisJob, JobStatus
-from app.models.held_transaction import HeldTransaction
-from app.models.transaction import Transaction
 from app.platform.policies import CONFIDENCE_AUTO_PROCEED_MIN
 
 # Reason codes, in the order a person should read them.
@@ -88,23 +86,19 @@ def proves_balance(job: AnalysisJob) -> bool:
     return bool((job.result_metadata or {}).get("closing_balance"))
 
 
-async def rows_by_job(db: AsyncSession, job_ids: list[str]) -> dict[str, int]:
-    """Rows each analysis holds: the ones it booked plus the ones waiting for a person. 0 = nothing to approve."""
-    counts = dict.fromkeys(job_ids, 0)
-    if not job_ids:
-        return counts
-    for model in (Transaction, HeldTransaction):
-        found = await db.execute(select(model.job_id, func.count()).where(model.job_id.in_(job_ids)).group_by(model.job_id))
-        for job_id, n in found.all():
-            counts[job_id] += int(n)
-    return counts
+def has_no_rows(job: AnalysisJob) -> bool:
+    """True when the run itself recorded that it booked nothing and holds nothing (`ingest`: processed 0, held 0).
+
+    A run whose record does not say so is not judged empty: the held list and the approval never guess.
+    """
+    ingest = (job.result_metadata or {}).get("ingest")
+    return isinstance(ingest, dict) and not int(ingest.get("processed") or 0) and not int(ingest.get("held") or 0)
 
 
-def describe(job: AnalysisJob, rows: int | None = None) -> dict[str, Any]:
-    """`can_approve` is false for an analysis with no row in it (None = not counted): there is nothing to approve."""
+def describe(job: AnalysisJob) -> dict[str, Any]:
+    """`can_approve` is false for an analysis that recorded no row at all: there is nothing to approve."""
     return {
-        "rows": rows,
-        "can_approve": rows is None or rows > 0,
+        "can_approve": not has_no_rows(job),
         "id": job.id,
         "filename": job.filename,
         "min_confidence": float(job.min_confidence) if job.min_confidence is not None else None,

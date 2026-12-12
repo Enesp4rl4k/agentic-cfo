@@ -149,12 +149,13 @@ async def test_a_held_analysis_with_no_row_cannot_be_approved_and_is_not_counted
     async with client._maker() as db:
         job = AnalysisJob(filename="eski.csv", file_path="x", file_type="csv", org_id=org_id,
                           status=JobStatus.AWAITING_REVIEW, awaiting_review=True,
+                          result_metadata={"ingest": {"processed": 0, "held": 0}},
                           logs=[{"step": "data_ingestion", "ok": False, "detail": "LLM returned no transactions from the document.", "confidence": 0.4}])
         db.add(job)
         await db.commit()
         job_id = job.id
     listed = (await client.get("/api/v1/analyses/held", headers=headers)).json()["data"]
-    assert [(a["id"], a["rows"], a["can_approve"]) for a in listed] == [(job_id, 0, False)]
+    assert [(a["id"], a["can_approve"]) for a in listed] == [(job_id, False)]
     refused = await client.post(f"/api/v1/analysis/{job_id}/approve", headers=headers)
     assert refused.status_code == 409 and "onaylanacak" in refused.text
     setup = (await client.get("/api/v1/baslangic", headers=headers)).json()["data"]
@@ -229,3 +230,19 @@ async def test_an_unexpected_error_speaks_to_a_customer_and_keeps_its_reference(
     assert "sistem yöneticisi" not in body["error"] and "secret" not in body["error"]
     assert "tekrar deneyin" in body["error"] and "destek@ornek.com" in body["error"]
     assert body["request_id"] and body["request_id"] in body["error"]
+
+
+async def test_a_held_analysis_that_does_not_record_zero_rows_is_never_judged_empty(ortam):
+    """The gate holds runs that have rows; a record that says nothing about rows is not a zero-row analysis."""
+    from app.models.analysis_job import AnalysisJob, JobStatus
+
+    client, _ = ortam
+    headers, org_id, _ = await kullanici(client, "satirli@example.com")
+    async with client._maker() as db:
+        job = AnalysisJob(filename="a.csv", file_path="x", file_type="csv", org_id=org_id,
+                          status=JobStatus.AWAITING_REVIEW, awaiting_review=True, min_confidence=0.6)
+        db.add(job)
+        await db.commit()
+        job_id = job.id
+    assert (await client.get("/api/v1/analyses/held", headers=headers)).json()["data"][0]["can_approve"] is True
+    assert (await client.get(f"/api/v1/analysis/{job_id}/decision-packet", headers=headers)).status_code == 200

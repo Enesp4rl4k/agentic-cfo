@@ -13,12 +13,10 @@ stable; the Turkish sentence is the frontend's (`heldAnalysis.unreadable`).
 """
 from __future__ import annotations
 
-import csv
-import io
 import re
 from dataclasses import asdict, dataclass
+from typing import Any
 
-from app.agents.state import SkillResult
 from app.core.turkish import fold
 from app.services.csv_validator import FIELD_MAP_CANDIDATES
 from app.services.ingest.cells import _parse_date
@@ -51,13 +49,6 @@ class Okunamayan:
     def as_dict(self) -> dict[str, object]:
         return {**asdict(self), "expected": list(EXPECTED_COLUMNS)}
 
-    def result(self) -> SkillResult:
-        """The ingestion step's answer: a finished, explained refusal, not a run held for a person."""
-        return SkillResult(
-            ok=False, needs_review=False, confidence=0.0, halt=True,
-            patch={"unreadable": self.as_dict()}, detail=self.message(),
-        )
-
     def message(self) -> str:
         """A plain Turkish sentence for logs, the job's error column and API consumers; the UI maps `code`."""
         found = ", ".join(self.headers[:_HEADERS_SHOWN]) or "(başlık yok)"
@@ -72,25 +63,36 @@ class Okunamayan:
 
 
 def okunamayan(raw_text: str) -> Okunamayan | None:
-    """None when the text could hold a transaction (or is not a table this check judges)."""
-    lines = [ln for ln in raw_text.lstrip("﻿").splitlines() if ln.strip()]
+    """The check over text that has passed the door's caps (`ingest.readers._read_csv`: size and line length).
+
+    Cells are cut at the header line's delimiter with `str.split`; no CSV parser runs in the parent. Uploaded
+    BYTES go through `okunamayan_satirlar(read_sheets(...))` instead, which reads them in the isolated child.
+    """
+    lines = [ln for ln in raw_text.lstrip("\ufeff").splitlines() if ln.strip()]
     if not lines:
         return None
     delimiter = max((",", ";", "\t"), key=lines[0].count)
     if lines[0].count(delimiter) == 0:
         return None  # not a table: a document the other readers (or the model) may still read
-    rows = list(csv.reader(io.StringIO("\n".join(lines[:_SCAN_LINES])), delimiter=delimiter))
-    headers = [h.strip() for h in rows[0] if h.strip()]
-    if len(lines) < 2:
+    return okunamayan_satirlar([ln.split(delimiter) for ln in lines[:_SCAN_LINES]], total=len(lines))
+
+
+def okunamayan_satirlar(rows: list[list[Any]], total: int | None = None) -> Okunamayan | None:
+    """The check over rows already read in the isolated child (`sheet_isolation.read_sheets`) or cut from capped text."""
+    rows = [[str(c).strip() if c is not None else "" for c in r] for r in rows[:_SCAN_LINES] if any(str(c).strip() for c in r if c is not None)]
+    if not rows or max(len(r) for r in rows) < 2:
+        return None
+    headers = [h for h in rows[0] if h]
+    count = total if total is not None else len(rows)
+    if count < 2:
         return Okunamayan(NO_DATA_ROWS, headers, 0)
-    cells = [c.strip() for r in rows for c in r if c.strip()]
+    cells = [c for r in rows for c in r if c]
     if any(fold(c) in _NAMES["date"] | _NAMES["amount"] for c in cells[:60]):  # a title row may precede the header
         return None
     if any(_parse_date(c) for c in cells):
         return None
-    width = max(len(r) for r in rows)
-    for col in range(width):
-        values = [r[col].strip() for r in rows[1:] if col < len(r) and r[col].strip()]
+    for col in range(max(len(r) for r in rows)):
+        values = [r[col] for r in rows[1:] if col < len(r) and r[col]]
         if values and sum(1 for v in values if _NUMBER.match(v)) * 2 >= len(values):
             return None
-    return Okunamayan(NO_DATE_AMOUNT_COLUMNS, headers, len(lines) - 1)
+    return Okunamayan(NO_DATE_AMOUNT_COLUMNS, headers, count - 1)

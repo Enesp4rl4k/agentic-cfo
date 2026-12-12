@@ -181,9 +181,16 @@ async def validate_and_upload(
     # panel, no job, nothing sent to a model. `force` does not override it: there is nothing to read.
     refused = None
     if validation_result is not None:
-        from app.services.ingest.tablo_kontrol import okunamayan
+        import asyncio
 
-        refused = okunamayan(file_bytes.decode(validation_result.encoding, errors="replace"))
+        from app.services.ingest.tablo_kontrol import okunamayan_satirlar
+        from app.services.sheet_isolation import SheetOkunamadi, read_sheets
+
+        try:  # the uploaded bytes are parsed in the isolated child, with its caps, never here
+            sheets = await asyncio.to_thread(read_sheets, file_bytes, "csv")
+        except SheetOkunamadi:
+            sheets = []  # a limit or a damaged file is the door's to answer; this check only adds a refusal
+        refused = okunamayan_satirlar(sheets[0][1]) if sheets else None
         if refused is not None:
             validation_result.health_score, validation_result.health_label = 0, "critical"
             validation_result.summary = refused.message()

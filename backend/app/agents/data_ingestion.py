@@ -20,6 +20,7 @@ import logging
 import os
 from typing import Any
 
+from app.agents.ingest_refusal import okunamadi
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
 from app.core import tdhp
@@ -523,13 +524,13 @@ async def _belgeyi_oku(
 
         # ── Strategy 2: LLM fallback ───────────────────────────────────────
         if file_type in ("csv", "xlsx", "xls") and (nothing := okunamayan(raw_text)):  # no date/amount, no rows: refused, nothing sent
-            return nothing.result()
+            return okunamadi(nothing)
         if skipped := await begin_document_extraction(state.get("org_id")):  # `off` / strict mode: nothing leaves
             return SkillResult(ok=False, detail=skipped, needs_review=True, confidence=0.4)
         raw_transactions, kismi = await parca_parca_oku(raw_text, _extract_transactions_with_llm, settings)
 
         if not raw_transactions:  # the model read nothing: an explained failure, not "approve 0 rows"
-            return Okunamayan(NO_TRANSACTIONS_READ, [], 0).result()
+            return okunamadi(Okunamayan(NO_TRANSACTIONS_READ, [], 0))
 
         # Detect currency once from the document header — avoids per-transaction guessing
         detected_currency = _detect_currency(raw_text)
