@@ -24,6 +24,8 @@ import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
+import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
+import { refetchWhilePending, useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
 import { SizeProfileCard } from "@/components/org/SizeProfileCard";
 
 type AdimDurumu = "tamam" | "sirada" | "bekliyor";
@@ -48,7 +50,10 @@ export default function BaslangicPage() {
     queryKey: ["cash-radar"],
     queryFn: getCashRadar,
     enabled: (durum?.tamamlanan_analiz ?? 0) > 0,
+    // The ledger is written some seconds after an analysis reads "completed": ask again until it is.
+    refetchInterval: (q) => refetchWhilePending(q.state.data?.ledger_update === "guncelleniyor"),
   });
+  useRefreshWhenLedgerDone(radar.data?.ledger_update === "guncelleniyor");
 
   const yukle = useCallback(async () => {
     try {
@@ -102,6 +107,7 @@ export default function BaslangicPage() {
       <PageHead title={bs.title} subtitle={bs.subtitle} />
 
       {suruyor && <Hesaplaniyor />}
+      <LedgerUpdateNotice state={radar.data?.ledger_update} />
       {durum === null ? <Yukleniyor /> : <Adimlar durum={durum} yenile={yukle} radar={radar} />}
       {durum?.firma.var && <SizeProfileCard />}
     </div>
@@ -413,6 +419,15 @@ function RadarAdimi({ durum, radar }: { durum: BaslangicDurumu; radar: RadarDuru
           </Button>
         </AlertDescription>
       </Alert>
+    );
+  }
+  if (radar.data?.ledger_update === "guncelleniyor") {
+    // The rows are seconds away: "no balance" would be untrue.
+    return (
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        {t.ledgerUpdate.updating}
+      </p>
     );
   }
   return (

@@ -20,6 +20,7 @@ import {
 } from "@/lib/api/cfo";
 import { useToast } from "@/components/ui/toast";
 import { useI18n } from "@/hooks/useI18n";
+import { refetchWhilePending, useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
 
 /** The run is still working: its dashboard does not exist yet, and asking for it only caches "no data". */
 export const isRunning = (status: string | undefined) =>
@@ -46,16 +47,24 @@ export function useDashboard(jobId: string | null) {
     isLoading: dashboard.isLoading || (!!jobId && !statusKnown) || running,
     running,
     job: job.data,
+    /** The run reads "completed" but its rows are not in the ledger yet (a missing field is false). */
+    ledgerPending: job.data?.ledger_pending === true,
+    ledgerStalled: job.data?.ledger_stalled === true,
   };
 }
 
 export function useJobStatus(jobId: string | null, enabled = true) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ["job", jobId],
     queryFn: () => getJobStatus(jobId!),
     enabled: !!jobId && enabled,
-    refetchInterval: (query) => (isRunning(query.state.data?.status) ? 2_000 : false),
+    // "completed" is not the end: the ledger is written some seconds later (`ledger_pending`).
+    refetchInterval: (q) =>
+      isRunning(q.state.data?.status) ? 2_000 : refetchWhilePending(q.state.data?.ledger_pending === true),
   });
+  // Once the ledger write is done, everything that read the ledger meanwhile is read again.
+  useRefreshWhenLedgerDone(query.data?.ledger_pending === true);
+  return query;
 }
 
 export function useStartAnalysis() {

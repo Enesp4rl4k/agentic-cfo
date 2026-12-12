@@ -226,6 +226,8 @@ class OtherCurrencyTotalOut(BaseModel):
 
 
 class CashRadarOut(BaseModel):
+    # "guncelleniyor" while an upload's ledger write is running, "takildi" when it is owed but stuck, else None.
+    ledger_update: str | None = None
     anchor_date: str
     starting_cash_cents: int | None
     starting_cash_as_of: str | None

@@ -15,6 +15,7 @@ import {
 } from "recharts";
 import { Upload, TrendingUp, TrendingDown, ChevronDown, ChevronRight, BarChart3, ChevronUp, RefreshCw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
 import { useDashboard } from "@/hooks/useCFO";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
@@ -579,7 +580,8 @@ export default function PnLPage() {
   const searchParams = useSearchParams();
   const jobId = searchParams.get("job");
 
-  const { data: dashboard, isLoading, running, job } = useDashboard(jobId);
+  const { data: dashboard, isLoading, running, job, ledgerPending, ledgerStalled } = useDashboard(jobId);
+  const ledgerUpdate = ledgerPending ? "guncelleniyor" : ledgerStalled ? "takildi" : null;
   const { t } = useI18n();
 
   if (!jobId) return <EmptyState />;
@@ -588,7 +590,12 @@ export default function PnLPage() {
     if (job?.status === "failed") return <FailedState reason={job.error} />;
     // Held before any figure was computed (every row waits for a person): say that, not "no data".
     if (job?.status === "awaiting_review") return <div className="p-5"><HeldNotice /></div>;
-    return <EmptyState />;
+    return (
+      <>
+        <div className="p-5 pb-0"><LedgerUpdateNotice state={ledgerUpdate} /></div>
+        <EmptyState />
+      </>
+    );
   }
 
   if (isLoading) {
@@ -632,6 +639,9 @@ export default function PnLPage() {
       </div>
 
       {job?.status === "awaiting_review" && <HeldNotice />}
+
+      {/* "Completed" is the analysis; the company ledger is written some seconds later. */}
+      <LedgerUpdateNotice state={ledgerUpdate} />
 
       {/* Rows from this upload that wait for a person are in none of the figures below. */}
       <HeldRowsLink jobId={jobId} />

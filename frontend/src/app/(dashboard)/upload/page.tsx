@@ -16,6 +16,8 @@ import {
 } from "@/lib/api/data_quality";
 import { MultiBatchUpload } from "@/components/upload/MultiBatchUpload";
 import { QuickDemoBanner } from "@/components/demo/QuickDemoBanner";
+import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
+import { useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
 import { POST_UPLOAD_ROUTE } from "@/lib/routes";
 import { useQuery } from "@tanstack/react-query";
 import { IngestCounts } from "@/components/held-rows/IngestCounts";
@@ -364,8 +366,11 @@ export default function UploadPage() {
     queryKey: ["job-ingest", jobId],
     queryFn: () => getJobStatus(jobId as string),
     enabled: phase === "done" && Boolean(jobId),
-    refetchInterval: (q) => (q.state.data?.ingest ? false : 2000),
+    // Polled until the rows were read and, after "completed", until the ledger holds them (`ledger_pending`).
+    refetchInterval: (q) => (q.state.data?.ingest && q.state.data?.ledger_pending !== true ? false : 2000),
   });
+
+  useRefreshWhenLedgerDone(ingestCounts.data?.ledger_pending === true);
 
   // Auto-redirect to dashboard once job is ready
   useEffect(() => {
@@ -710,6 +715,9 @@ export default function UploadPage() {
             </p>
           </div>
           <IngestCounts ingest={ingestCounts.data?.ingest} />
+          <LedgerUpdateNotice
+            state={ingestCounts.data?.ledger_pending ? "guncelleniyor" : ingestCounts.data?.ledger_stalled ? "takildi" : null}
+          />
           {/* Fallback manual button in case redirect is slow */}
           <button
             onClick={goToDashboard}
