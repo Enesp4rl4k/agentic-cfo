@@ -10,10 +10,10 @@ from typing import Any
 
 import pytest
 import yaml
-from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.preflight import FATAL, WARN, PreflightError, check_settings, enforce
 from app.core.preflight_datastores import db_role_findings, role_problems
+from tests.db_helpers import gecici_motor
 from tests.test_preflight import CLEAN_ENV, codes, production_settings
 
 REPO = Path(__file__).resolve().parents[2]
@@ -116,9 +116,12 @@ def test_any_single_excess_privilege_is_enough() -> None:
 def test_the_role_query_runs_on_a_real_connection_when_there_is_one() -> None:
     """SQLite has no pg_roles: `db_role_findings` returns before it asks. (The query itself runs in CI's stack job.)"""
     async def run() -> list[Any]:
-        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-        async with engine.connect() as conn:
-            return await db_role_findings(conn, production_settings(db_require_least_privilege=True))
+        engine = gecici_motor()
+        try:
+            async with engine.connect() as conn:
+                return await db_role_findings(conn, production_settings(db_require_least_privilege=True))
+        finally:
+            await engine.dispose()  # in the loop that opened it: no "Event loop is closed" at teardown
 
     assert asyncio.run(run()) == []
 
