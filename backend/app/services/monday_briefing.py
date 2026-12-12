@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import business_today
+from app.core.turkish import lower_first
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.decision_log import DecisionLog
 from app.services import decisions
@@ -228,7 +229,10 @@ def _generate_deterministic_sentences(
         if horizon_estimated_share > ESTIMATED_MAJORITY:
             sentence_3 += " Beklenen girişlerin çoğu tahmine dayandığı için bu kesin değildir."
         if not_included:
-            sentence_3 += f" Radara dahil değil: {', '.join(x.lower() for x in not_included)}."
+            # Only the first letter of an item is lowered (Turkish aware, acronyms kept: SGK, TRY, KDV);
+            # an item's own ": " would read as a second sentence run on, so it becomes a dash.
+            items = "; ".join(lower_first(x).replace(": ", " — ", 1) for x in not_included)
+            sentence_3 += f" Radara dahil değil: {items}."
 
     return sentence_1, sentence_2, sentence_3
 

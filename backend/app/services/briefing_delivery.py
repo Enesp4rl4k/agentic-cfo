@@ -28,13 +28,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.core.clock import business_today
+from app.core.turkish import long_date
 from app.models.decision import DecidedVia, Decision, DecisionKind
 from app.models.organization import Organization, OrgMembership
 from app.models.outbox_message import OutboxMessage
 from app.models.user import User, UserRole
-from app.services import decisions, outbox
+from app.services import decisions, mail_text, outbox
 from app.services.cash_radar import _fmt, compute_cash_radar
-from app.services.monday_briefing import MondayBriefing, _tr_date, assemble_monday_briefing
+from app.services.monday_briefing import MondayBriefing, assemble_monday_briefing
 
 SOURCE = "monday_briefing"
 RECIPIENT_ROLES = (UserRole.OWNER.value, UserRole.ADMIN.value, UserRole.CFO.value)
@@ -80,21 +81,26 @@ async def has_accountant(db: AsyncSession, org_id: str) -> bool:
 
 
 def _message(briefing: MondayBriefing, data_date: date) -> tuple[str, str]:
-    subject = f"Pazartesi bülteni — {briefing.week_start}"
+    """Subject and plain-text body. The sentences come from the briefing in Turkish, so the whole
+    e-mail is Turkish whatever the organisation's locale; only the frame (name, dates, signature) is ours."""
+    brand = mail_text.brand_name()
+    subject = f"{brand} Pazartesi bülteni — {long_date(briefing.week_start)}"
     link = f"{get_settings().frontend_url.rstrip('/')}/bulten"
     runway = [briefing.runway_line] if briefing.runway_line else []
     critical = briefing.runway_level == "critical" or briefing.runway_attention
-    body = "\n\n".join(
+    body = mail_text.finish(
+        mail_text.TR,
         [
-            f"Hafta: {briefing.week_start} – {briefing.week_end}",
+            f"Hafta: {long_date(briefing.week_start)} – {long_date(briefing.week_end)}",
             *(runway if critical else []),  # cash running out is the first thing the e-mail says
             briefing.sentence_radar,
             briefing.sentence_obligation,
             briefing.sentence_action,
             *([] if critical else runway),
-            f"{_tr_date(data_date.isoformat())} tarihli verilere göre hazırlanmıştır.",
+            f"{long_date(data_date)} tarihli verilere göre hazırlanmıştır.",
             f"Ayrıntılar ve yanıt: {link}",
-        ]
+        ],
+        "Bu e-postayı, şirketinizin haftalık nakit bülteninin alıcıları arasında olduğunuz için aldınız.",
     )
     return subject, body
 
