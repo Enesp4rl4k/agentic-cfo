@@ -30,6 +30,7 @@ from app.models.user import User
 from app.services.alert_router import AlertRouter, RawAlert
 from app.services.company_runway import company_runway
 from app.services.runway import runway_alert, runway_line
+from app.services.runway_display import runway_for_display
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -141,9 +142,11 @@ def _runway_summary(block: dict[str, Any] | None) -> dict[str, Any] | None:
     """What a page needs of the company's runway: the status, the months, the sentence and its balance."""
     if block is None:
         return None
+    # Months through the one reader (value and basis), not the bare block field: the block stands behind its own figure.
+    view = runway_for_display({"runway": block, "scenarios": {"base": block}})
     return {
         "status": block["status"],
-        "runway_months": block.get("runway_months"),
+        "runway_months": view.months,
         "level": block.get("level"),
         "line": runway_line(block),
         "message": block["message"],
