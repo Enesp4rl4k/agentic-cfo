@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
+import { APP_HOME } from "@/lib/routes";
 import { Building2, Check, ChevronDown, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getMemberships, switchOrg } from "@/lib/api/orgs";
@@ -68,7 +69,7 @@ export function OrgSwitcher() {
       // The session still carries the role of the organisation just left.
       await update();
       clearWorkspace();
-      window.location.assign("/command-center");
+      window.location.assign(APP_HOME);
     } catch (e) {
       setBusyId(null);
       setError(e instanceof Error ? e.message : s.failed);

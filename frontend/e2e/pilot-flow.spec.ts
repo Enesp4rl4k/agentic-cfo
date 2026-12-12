@@ -414,7 +414,7 @@ test.describe("Pilot flow", () => {
       await page.locator("#fullName").fill("Murat Müşavir");
       await page.locator("#password").fill(PASSWORD);
       await page.getByRole("button", { name: "Hesap oluştur ve katıl" }).click();
-      await page.waitForURL(/\/command-center/, { timeout: 60_000 });
+      await page.waitForURL(/\/(nakit-radari|baslangic)/, { timeout: 60_000 });
       noteSignIns(1);
       await acceptNoticePrompt(page, ACCOUNTANT);
     } finally {
@@ -643,7 +643,7 @@ test.describe("Pilot flow", () => {
       await expect(page.getByText(/Bu adreste bir hesabınız var/)).toBeVisible({ timeout: 60_000 });
       await page.locator("#password").fill(PASSWORD);
       await page.getByRole("button", { name: "Şirkete katıl" }).click();
-      await page.waitForURL(/\/command-center/, { timeout: 60_000 });
+      await page.waitForURL(/\/(nakit-radari|baslangic)/, { timeout: 60_000 });
       noteSignIns(1);
       await acceptNoticePrompt(page, email);
 

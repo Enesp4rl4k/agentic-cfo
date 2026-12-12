@@ -56,7 +56,7 @@ if not cfg["networks"]["internal"].get("internal"):
 fe = services["frontend"]
 if fe.get("env_file"):
     errors.append("frontend must not read env_file (it would receive backend secrets)")
-extra = set(fe.get("environment", {})) - {"NEXT_PUBLIC_API_URL", "NEXTAUTH_URL", "NEXTAUTH_SECRET", "CSP_REPORT_ONLY"}
+extra = set(fe.get("environment", {})) - {"NEXT_PUBLIC_API_URL", "NEXTAUTH_URL", "NEXTAUTH_SECRET", "CSP_REPORT_ONLY", "BACKEND_INTERNAL_URL"}
 if extra:
     errors.append(f"frontend environment has unexpected keys: {sorted(extra)}")
 

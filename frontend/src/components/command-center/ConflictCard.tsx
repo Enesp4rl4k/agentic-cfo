@@ -25,6 +25,15 @@ function claimSummary(claim: unknown): string {
   return "—";
 }
 
+/** An agent's short name, or the ledger when the second voice is the books themselves. */
+function agentLabel(t: MessageTree, raw: string | null | undefined): string {
+  const name = (raw ?? "").trim();
+  if (!name) return "?";
+  if (name === "canonical") return t.conflicts.ledgerSource;
+  const known = (t.codesAgent as Record<string, string>)[name.toUpperCase()];
+  return known ?? name.toUpperCase();
+}
+
 function recommendedAction(c: AgentConflict, t: MessageTree): string {
   const res = c.resolution;
   if (res && typeof res === "object") {
@@ -34,8 +43,8 @@ function recommendedAction(c: AgentConflict, t: MessageTree): string {
   }
   if (c.narrative) return c.narrative;
   return t.conflicts.reconcile
-    .replace("{a}", c.agent_a?.toUpperCase() ?? "?")
-    .replace("{b}", c.agent_b?.toUpperCase() ?? "?")
+    .replace("{a}", agentLabel(t, c.agent_a))
+    .replace("{b}", agentLabel(t, c.agent_b))
     .replace("{topic}", mapLabel(t, t.conflicts.topics, c.topic));
 }
 
@@ -96,26 +105,26 @@ export function ConflictCard() {
                 className={cn("rounded border px-3 py-2 space-y-2", SEVERITY_CLASS[severity] || SEVERITY_CLASS.low)}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-medium">{c.topic}</p>
+                  <p className="text-xs font-medium">{mapLabel(t, t.conflicts.topics, c.topic)}</p>
                   <span className="text-[10px] opacity-80">{codeLabel(t, "severity", severity)}</span>
                 </div>
                 {(c.agent_a || c.agent_b) && (
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
-                    <span className="rounded bg-black/10 px-1.5 py-0.5">{(c.agent_a ?? "?").toUpperCase()}</span>
+                    <span className="rounded bg-black/10 px-1.5 py-0.5">{agentLabel(t, c.agent_a)}</span>
                     <span className="opacity-60">{t.conflicts.versus}</span>
-                    <span className="rounded bg-black/10 px-1.5 py-0.5">{(c.agent_b ?? "?").toUpperCase()}</span>
+                    <span className="rounded bg-black/10 px-1.5 py-0.5">{agentLabel(t, c.agent_b)}</span>
                   </div>
                 )}
                 <div className="grid gap-1 text-[11px] opacity-90">
                   {c.claim_a != null && (
                     <p>
-                      <span className="font-medium">{c.agent_a}: </span>
+                      <span className="font-medium">{agentLabel(t, c.agent_a)}: </span>
                       {claimSummary(c.claim_a)}
                     </p>
                   )}
                   {c.claim_b != null && (
                     <p>
-                      <span className="font-medium">{c.agent_b}: </span>
+                      <span className="font-medium">{agentLabel(t, c.agent_b)}: </span>
                       {claimSummary(c.claim_b)}
                     </p>
                   )}

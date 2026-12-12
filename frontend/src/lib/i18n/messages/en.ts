@@ -3201,6 +3201,11 @@ export type MessageTree = {
     failed: string;
     dismiss: string;
   };
+  entry: {
+    sessionExpired: string;
+    loading: string;
+    continue: string;
+  };
   ccPage: {
     companyHealth: string;
     nineAgentAvg: string;
@@ -3241,7 +3246,10 @@ export type MessageTree = {
     refreshAria: string;
     refreshing: string;
     refresh: string;
-    healthApiDown: string;
+    noDataTitle: string;
+    noDataBody: string;
+    noDataUpload: string;
+    noDataGuide: string;
     agentsNeedAttention: string;
     highRisks: string;
     agentHealthStatus: string;
@@ -3332,9 +3340,12 @@ export type MessageTree = {
     consensus: string;
     resolve: string;
     reconcile: string;
+    ledgerSource: string;
     topics: {
       cash_risk: string;
       revenue_outlook: string;
+      revenue_vs_canonical_inflow: string;
+      growth_vs_cash: string;
     };
   };
   boardDeck: {
@@ -7175,6 +7186,11 @@ export const en: MessageTree = {
     failed: "Scan failed",
     dismiss: "Dismiss notification",
   },
+  entry: {
+    sessionExpired: "Your session has expired. Sign in again to continue.",
+    loading: "Loading…",
+    continue: "Continue",
+  },
   ccPage: {
     companyHealth: "Company health",
     nineAgentAvg: "9-agent average",
@@ -7207,7 +7223,7 @@ export const en: MessageTree = {
     agentsCompletedAria: "{done} of {total} agents completed",
     loadingAria: "Loading Command Center",
     analysisFailed: "Analysis failed",
-    loadFailedBody: "Could not load Command Center data. Make sure the backend is running.",
+    loadFailedBody: "Command Center could not be loaded right now. Try again in a moment.",
     retry: "Retry",
     heading: "Executive Command Center",
     agentsCount: "{n} agents",
@@ -7215,7 +7231,10 @@ export const en: MessageTree = {
     refreshAria: "Refresh Command Center",
     refreshing: "Refreshing…",
     refresh: "Refresh",
-    healthApiDown: "Agent health API unavailable — showing semantic brief from CompanyContext.",
+    noDataTitle: "No data yet",
+    noDataBody: "No data yet — upload a file first.",
+    noDataUpload: "Upload a file",
+    noDataGuide: "See the first steps",
     agentsNeedAttention: "{n} agent(s) require immediate attention",
     highRisks: "{n} high-severity cross-domain risk(s)",
     agentHealthStatus: "Agent health status",
@@ -7306,7 +7325,10 @@ export const en: MessageTree = {
     consensus: "consensus {score}",
     resolve: "Resolve",
     reconcile: "Reconcile {a} vs {b} on {topic}",
+    ledgerSource: "Ledger",
     topics: {
+      revenue_vs_canonical_inflow: "Revenue vs money actually received",
+      growth_vs_cash: "Growth spend vs cash runway",
       cash_risk: "Cash risk",
       revenue_outlook: "Revenue outlook",
     },
