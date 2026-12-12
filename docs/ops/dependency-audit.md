@@ -25,12 +25,10 @@ What to do with a finding:
 
 ## Accepted-risk list (2026-12-12)
 
-Machine-readable copy: `scripts/dep-audit-accepted.txt`. Last full run 2026-12-12: backend 7 findings, frontend production 31, frontend full 54; none unaccepted at `high`.
+Machine-readable copy: `scripts/dep-audit-accepted.txt`. Last full run 2026-12-12: backend 5 findings (after python-jose and ecdsa were replaced by PyJWT; was 7), frontend production 31, frontend full 54; none unaccepted at `high`.
 
 | Package (version) | Advisory | Severity | Why accepted | Until |
 |---|---|---|---|---|
-| python-jose 3.5.0 | PYSEC-2026-4298 / CVE-2026-85394 / GHSA-3qf3-8w2g-rqmx | critical | No fixed release. Not reachable today: only `jwt.decode(..., algorithms=["HS256"])` with a symmetric secret (`app/services/auth.py`). Replacing python-jose is a follow-up. | 2027-03-12 |
-| ecdsa 0.19.2 | PYSEC-2026-1325 / CVE-2024-23342 | high | No fixed release. Pulled in by python-jose only; nothing signs with ECDSA. | 2027-03-12 |
 | orjson 3.13.0 | PYSEC-2026-4403, -4404, -4405, -4406 (GHSA-8w9h-qcf8-jg86, GHSA-gxwc-9pfr-x84p, GHSA-xx49-6mph-j9xm, GHSA-x24x-6cph-g679) | not rated | 3.13.0 is the newest release and is affected; no fix. Transitive (langsmith/langgraph); the app imports no `orjson`. Whether the libraries pass attacker-chosen data through it: unknown (bilinmiyor). Re-check on each orjson release. | 2027-03-12 |
 | langchain-openai 1.1.9 | PYSEC-2026-76 / GHSA-r7w7-9xr2-qq2r | low | Below the threshold, so it does not need an accepted line. Fixed in 1.1.14, which needs openai 2.x (see `dependency-pinning.md`). | n/a |
 | next 14.2.35 | 28 advisories: 3 critical (GHSA-2464-fhr4-w9xw SVG image optimizer RCE, GHSA-2xp9-vwfh-vxw4 AVIF image optimizer RCE, GHSA-p293-qw3h-jr36 Windows-hosted RCE), 8 high (server components / server actions DoS, middleware bypass with i18n, SSRF via rewrites, WebSocket upgrades, ...), moderate and low | critical | Every fix is in next 15.5.x or 16.x, a major move (React 19 and App Router changes) that is not done here. Reachability: image-optimizer RCEs: `/_next/image` is switched off in `next.config.mjs` (`images.unoptimized`, the app uses no `next/image`) as a mitigation; the Windows one does not apply (Linux image); server actions: none in `src` (grep `use server`); rewrites: none configured; middleware i18n bypass: no Pages Router, no i18n routing; RSC DoS and cache issues: bilinmiyor, treat as reachable. **This is the one finding that needs an owner decision: schedule the Next 15/16 migration.** | 2027-01-12 |
