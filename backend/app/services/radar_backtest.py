@@ -47,7 +47,7 @@ async def radar_backtest(
     opening = (await proven_balances(db, org_id))["opening"]
     proven_day = date.fromisoformat(str(opening["date"])[:10]) if opening else None
     day = target or proven_day or business_today()
-    if opening is None or proven_day != day:
+    if opening is None or proven_day is None or proven_day != day:
         return _result(
             org_id, day, lookback_weeks, "NO_ACTUAL",
             "Bu tarih için bankanın kanıtladığı bir bakiye henüz yok; karşılaştırma yapılamıyor.",
