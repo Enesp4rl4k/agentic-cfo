@@ -27,8 +27,8 @@ const baslangicDurumu = vi.fn();
 vi.mock("@/lib/api/baslangic", () => ({ baslangicDurumu: () => baslangicDurumu() }));
 
 import LoginPage from "@/app/auth/login/page";
-import AnaEkranPage from "@/app/(dashboard)/ana-ekran/page";
-import { APP_HOME, homeAfterSignIn } from "@/lib/routes";
+import AnaEkranPage from "@/app/ana-ekran/page";
+import { APP_HOME, HOME_DECISION_MS, homeAfterSignIn } from "@/lib/routes";
 
 async function signInWith(result: { error?: string } | undefined) {
   vi.mocked(signIn).mockResolvedValue(result as never);
@@ -124,9 +124,53 @@ describe("APP_HOME", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith(to));
   });
 
-  it("opens the radar when the answer cannot be read", async () => {
-    baslangicDurumu.mockRejectedValue(new Error("down"));
+  it.each([
+    ["403 (a role that may not read it)", Object.assign(new Error("Forbidden"), { status: 403 })],
+    ["404", Object.assign(new Error("Not found"), { status: 404 })],
+    ["500", Object.assign(new Error("Server"), { status: 500 })],
+    ["a network error", new Error("Network Error")],
+  ])("opens the radar on %s", async (_name, failure) => {
+    baslangicDurumu.mockRejectedValue(failure);
     render(<AnaEkranPage />);
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/nakit-radari"));
+  });
+
+  it("opens the radar when the answer never comes, and offers the link meanwhile", async () => {
+    vi.useFakeTimers();
+    try {
+      baslangicDurumu.mockReturnValue(new Promise(() => {}));
+      render(<AnaEkranPage />);
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(screen.getByRole("link", { name: "Devam et" })).toHaveAttribute("href", "/nakit-radari");
+      expect(replace).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(HOME_DECISION_MS);
+      expect(replace).toHaveBeenCalledTimes(1);
+      expect(replace).toHaveBeenCalledWith("/nakit-radari");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("decides once: a late answer after the deadline changes nothing", async () => {
+    vi.useFakeTimers();
+    try {
+      let answer: (v: unknown) => void = () => {};
+      baslangicDurumu.mockReturnValue(new Promise((r) => { answer = r; }));
+      render(<AnaEkranPage />);
+      await vi.advanceTimersByTimeAsync(HOME_DECISION_MS + 100);
+      answer({ tamamlanan_analiz: 0 });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(replace).toHaveBeenCalledTimes(1);
+      expect(replace).toHaveBeenCalledWith("/nakit-radari");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is not behind the dashboard layout's notice gate", async () => {
+    const { readFileSync, existsSync } = await import("node:fs");
+    expect(existsSync("src/app/ana-ekran/page.tsx")).toBe(true);
+    expect(existsSync("src/app/(dashboard)/ana-ekran")).toBe(false);
+    expect(readFileSync("src/app/(dashboard)/layout.tsx", "utf-8")).toContain("NoticeGate");
   });
 });

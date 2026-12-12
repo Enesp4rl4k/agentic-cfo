@@ -3179,6 +3179,7 @@ export type MessageTree = {
   entry: {
     sessionExpired: string;
     loading: string;
+    continue: string;
   };
   ccPage: {
     companyHealth: string;
@@ -7137,6 +7138,7 @@ export const en: MessageTree = {
   entry: {
     sessionExpired: "Your session has expired. Sign in again to continue.",
     loading: "Loading…",
+    continue: "Continue",
   },
   ccPage: {
     companyHealth: "Company health",

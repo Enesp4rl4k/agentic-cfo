@@ -3567,6 +3567,7 @@ export const tr: MessageTree = {
   entry: {
     sessionExpired: "Oturumunuzun süresi doldu. Devam etmek için yeniden giriş yapın.",
     loading: "Yükleniyor…",
+    continue: "Devam et",
   },
   ccPage: {
     companyHealth: "Şirket sağlığı",

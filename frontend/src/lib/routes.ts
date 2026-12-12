@@ -24,6 +24,9 @@ export const FIRST_STEPS_ROUTE = "/baslangic";
 /** The customer's everyday screen once there is an analysis. */
 export const DAILY_ROUTE = "/nakit-radari";
 
+/** How long `/ana-ekran` waits for the first-steps answer before it opens the daily screen anyway. */
+export const HOME_DECISION_MS = 4000;
+
 /** Where APP_HOME sends a company with `finished` completed analyses; unknown (null) goes to the daily screen. */
 export function homeAfterSignIn(finished: number | null): string {
   return finished === 0 ? FIRST_STEPS_ROUTE : DAILY_ROUTE;

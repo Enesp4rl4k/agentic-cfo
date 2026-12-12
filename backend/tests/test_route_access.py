@@ -388,3 +388,19 @@ async def test_ceo_analysis_with_nothing_to_analyse_says_so_by_code(client) -> N
     body = resp.json()
     assert body["error_code"] == "no_input"
     assert "en az bir veri gerekli" in body["error"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("role", ["owner", "admin", "cfo", "analyst", "viewer", "smmm"])
+async def test_every_role_can_read_the_first_steps_the_post_login_home_depends_on(client, role) -> None:
+    """`/ana-ekran` (the screen's post-login router) reads this: no role may be refused it."""
+    from app.models.user import User
+
+    headers, _org, _ = await _member(client, f"{role}-bas@example.com")
+    async with client._maker() as db:
+        user = (await db.execute(select(User).where(User.email == f"{role}-bas@example.com"))).scalar_one()
+        user.role = role
+        await db.commit()
+    resp = await client.get("/api/v1/baslangic", headers=headers)
+    assert resp.status_code == 200, resp.text
+    assert "tamamlanan_analiz" in resp.json()["data"]
