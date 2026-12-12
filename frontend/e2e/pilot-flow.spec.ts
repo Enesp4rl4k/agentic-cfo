@@ -296,6 +296,10 @@ test.describe("Pilot flow", () => {
     const jobId = (await up.json()).data.job_id;
     // Bad news is shown, never a reason to wait for an approval.
     await expect.poll(async () => (await (await request.get(`${API}/analysis/${jobId}`, { headers: bearer(owner.token) })).json()).data.status, { timeout: 120_000 }).toBe("completed");
+    // "completed" is the analysis; the company ledger (what the briefing and the radar read) takes this upload a moment
+    // later. The status says when: `ledger_pending` is true until the rows are in. Asking the briefing before then
+    // reads the company without this file ("insufficient_history"), which is what an earlier run of this step caught.
+    await expect.poll(async () => (await (await request.get(`${API}/analysis/${jobId}`, { headers: bearer(owner.token) })).json()).data.ledger_pending, { timeout: 60_000 }).toBe(false);
 
     const dashboard = await (await request.get(`${API}/dashboard/${jobId}`, { headers: bearer(owner.token) })).json();
     const { runway, alerts } = dashboard.data.forecast;
