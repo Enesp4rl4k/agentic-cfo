@@ -11,8 +11,23 @@
  * `/dashboard` page to fall back to. Every route below is one that exists.
  */
 
-/** First screen of the product for a signed-in user. */
-export const APP_HOME = "/command-center";
+/**
+ * First screen of the product for a signed-in user. Not a page of content: `/ana-ekran` looks at whether the
+ * company has a finished analysis and sends it on (see `homeAfterSignIn`), so the customer path is the first
+ * thing anyone sees, not the operator-style Command Center.
+ */
+export const APP_HOME = "/ana-ekran";
+
+/** The guide for a company that has nothing analysed yet. */
+export const FIRST_STEPS_ROUTE = "/baslangic";
+
+/** The customer's everyday screen once there is an analysis. */
+export const DAILY_ROUTE = "/nakit-radari";
+
+/** Where APP_HOME sends a company with `finished` completed analyses; unknown (null) goes to the daily screen. */
+export function homeAfterSignIn(finished: number | null): string {
+  return finished === 0 ? FIRST_STEPS_ROUTE : DAILY_ROUTE;
+}
 
 /** Where an upload lands, carrying its job id. */
 export const POST_UPLOAD_ROUTE = "/pnl";

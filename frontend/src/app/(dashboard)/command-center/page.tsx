@@ -1,12 +1,17 @@
 "use client";
 
 import { type ElementType } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { useQuery } from "@tanstack/react-query";
+import { baslangicDurumu } from "@/lib/api/baslangic";
+import { hasRoleClass } from "@/lib/roles";
 import {
   Crown, DollarSign, Cpu, Megaphone, Layers, Users,
   ShieldCheck, AlertTriangle, FileSearch, Activity,
   TrendingUp, TrendingDown, Minus, Zap, Shield, RefreshCw, AlertCircle,
-  Building2, CheckCircle2, Loader2, ChevronRight,
+  Building2,
 } from "lucide-react";
 import { FileDown, Loader2 as Loader } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -15,7 +20,6 @@ import { useCommandCenter } from "@/hooks/useCFO";
 import { useI18n } from "@/hooks/useI18n";
 import type { MessageTree } from "@/lib/i18n";
 import { useContextSummary, useActiveCFOJob, useFullContext } from "@/hooks/useCompanyContext";
-import { useSystemHealth, useSystemOps } from "@/hooks/useSystemOps";
 import { apiClient } from "@/lib/api/client";
 import { CrossAgentIntelligence } from "@/components/ui/cross-agent-intelligence";
 import { DecisionBriefPanel } from "@/components/ui/decision-brief-panel";
@@ -24,11 +28,9 @@ import { ConflictCard } from "@/components/command-center/ConflictCard";
 import { LedgerCard } from "@/components/command-center/LedgerCard";
 import { CSuiteLedgerCard } from "@/components/command-center/CSuiteLedgerCard";
 import { ReviewQueueCard } from "@/components/command-center/ReviewQueueCard";
-import { AgentRunLedger } from "@/components/ops/AgentRunLedger";
 import { DecisionLogPanel } from "@/components/ui/decision-log-panel";
 import { MacroStressTestCard } from "@/components/macro/MacroStressTestCard";
 import type { AgentHealthItem, CrossRiskItem, QuickWinItem } from "@/lib/api/cfo";
-import type { ContextSummary } from "@/lib/api/context";
 import { brand } from "@/lib/branding";
 import { businessToday } from "@/lib/businessDate";
 import { codeLabel } from "@/lib/i18n/codes";
@@ -222,377 +224,6 @@ function QuickWinCard({ win }: { win: QuickWinItem }) {
   );
 }
 
-function ManagementLayerCard() {
-  const { t } = useI18n();
-  const { data: health } = useSystemHealth();
-  const { data: ops } = useSystemOps();
-  const activeCfoJobId = useActiveCFOJob();
-  const [deckBusy, setDeckBusy] = useState(false);
-  const [deckMsg, setDeckMsg] = useState<string | null>(null);
-
-  const statusBadge = health?.ok
-    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-    : "bg-amber-500/15 text-amber-400 border-amber-500/30";
-
-  const failed = ops?.jobs.recent_failed ?? [];
-  const awaitingReview = ops?.jobs.awaiting_review ?? 0;
-  const completedCount = ops?.jobs.status_counts?.completed ?? 0;
-  const failedCount = ops?.jobs.status_counts?.failed ?? 0;
-  const breaches = ops?.sla.breaches ?? [];
-  const hasEscalation = breaches.length > 0 || failedCount > 0;
-  const suggestedActions = ops?.suggested_actions ?? [];
-  const openConflicts = ops?.management?.open_conflicts ?? 0;
-
-  async function generateBoardDeck() {
-    if (!activeCfoJobId) {
-      setDeckMsg(t.commandCenter.deckNoJob);
-      return;
-    }
-    setDeckBusy(true);
-    setDeckMsg(null);
-    try {
-      const res = await apiClient.post(`/ceo/analyze-from-job/${activeCfoJobId}`, {});
-      const data = (res.data as { data?: { board_deck?: unknown }; board_deck?: unknown })?.data
-        ?? res.data;
-      if ((data as { board_deck?: unknown })?.board_deck) {
-        setDeckMsg(t.commandCenter.deckGenerated);
-      } else {
-        setDeckMsg(t.commandCenter.deckSynthesis);
-      }
-    } catch (err) {
-      setDeckMsg(err instanceof Error ? err.message : t.commandCenter.deckFailed);
-    } finally {
-      setDeckBusy(false);
-    }
-  }
-
-  return (
-    <div className="rounded-lg border border-border bg-card p-5">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
-          <h2 className="text-sm font-semibold">{t.ccPage.managementLayer}</h2>
-        </div>
-        <span className={cn("rounded border px-2 py-0.5 text-xs font-medium", statusBadge)}>
-          {health?.status ?? t.ccPage.checking}
-        </span>
-      </div>
-      {hasEscalation && (
-        <div className="mb-3 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2">
-          <p className="text-xs font-medium text-amber-300">{t.ccPage.escalationActive}</p>
-          <p className="text-[11px] text-amber-200/80">
-            {breaches.length > 0
-              ? t.ccPage.slaBreachDetected.replace("{n}", String(breaches.length))
-              : t.ccPage.recentFailuresReview}
-            {openConflicts > 0 ? ` · ${t.ccPage.openConflicts.replace("{n}", String(openConflicts))}` : ""}
-          </p>
-        </div>
-      )}
-
-      <div className="mb-4 flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={deckBusy || !activeCfoJobId}
-          onClick={() => void generateBoardDeck()}
-          className="inline-flex items-center gap-2 rounded border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/20 disabled:opacity-50"
-        >
-          {deckBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileDown className="h-3 w-3" />}
-          {t.ccPage.generateDeck}
-        </button>
-        {deckMsg && <p className="w-full text-[11px] text-muted-foreground">{deckMsg}</p>}
-      </div>
-
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded border border-border bg-muted/20 p-2">
-          <p className="text-[10px] text-muted-foreground">{t.ccPage.completedJobs}</p>
-          <p className="text-base font-semibold text-emerald-400">{completedCount}</p>
-        </div>
-        <div className="rounded border border-border bg-muted/20 p-2">
-          <p className="text-[10px] text-muted-foreground">{t.ccPage.failedJobs}</p>
-          <p className="text-base font-semibold text-red-400">{failedCount}</p>
-        </div>
-        <div className="rounded border border-border bg-muted/20 p-2">
-          <p className="text-[10px] text-muted-foreground">{t.ccPage.awaitingReview}</p>
-          <p className={cn("text-base font-semibold", awaitingReview > 0 ? "text-amber-400" : "text-muted-foreground")}>
-            {awaitingReview}
-          </p>
-        </div>
-        <div className="rounded border border-border bg-muted/20 p-2">
-          <p className="text-[10px] text-muted-foreground">{t.ccPage.queueDepth}</p>
-          <p className="text-base font-semibold text-blue-400">
-            {typeof ops?.sla.queue_depth === "number" ? ops.sla.queue_depth : t.ccPage.notAvailable}
-          </p>
-        </div>
-        <div className="rounded border border-border bg-muted/20 p-2 col-span-2 sm:col-span-4">
-          <p className="text-[10px] text-muted-foreground">{t.ccPage.slaP95}</p>
-          <p className="text-xs text-muted-foreground">
-            {t.ccPage.completion}: {ops?.sla.job_completion_p95_ms ? `${Math.round(ops.sla.job_completion_p95_ms / 1000)} sn` : t.ccPage.notAvailable} ·
-            {t.ccPage.firstResult}: {ops?.sla.time_to_first_result_p95_ms ? `${Math.round(ops.sla.time_to_first_result_p95_ms / 1000)} sn` : t.ccPage.notAvailable}
-          </p>
-        </div>
-      </div>
-
-      <div className="mb-4">
-        <p className="mb-2 text-xs font-medium text-muted-foreground">{t.ccPage.slaBreaches}</p>
-        {breaches.length === 0 ? (
-          <p className="rounded border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-            {t.ccPage.noSlaBreaches}
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {breaches.slice(0, 3).map((b) => (
-              <div key={b.job_id} className="rounded border border-amber-500/20 bg-amber-500/5 px-3 py-2">
-                <p className="text-xs font-medium text-amber-200">{b.job_id}</p>
-                <p className="text-[11px] text-amber-100/80">
-                  {t.ccPage.breachLine.replace("{status}", codeLabel(t, "jobStatus", b.status)).replace("{age}", String(b.age_minutes)).replace("{threshold}", String(b.threshold_minutes))}
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div>
-        <p className="mb-2 text-xs font-medium text-muted-foreground">{t.ccPage.recentFailures}</p>
-        {failed.length === 0 ? (
-          <p className="rounded border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-            {t.ccPage.noRecentFailures}
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {failed.slice(0, 3).map((f) => (
-              <div key={f.job_id} className="rounded border border-red-500/20 bg-red-500/5 px-3 py-2">
-                <p className="text-xs font-medium text-red-300">{f.job_id}</p>
-                <p className="text-[11px] text-red-200/80">{f.error_message || t.ccPage.unknownError}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="mt-4">
-        <p className="mb-2 text-xs font-medium text-muted-foreground">{t.ccPage.suggestedActions}</p>
-        <ul className="space-y-1">
-          {suggestedActions.map((action, idx) => (
-            <li key={`${idx}-${action}`} className="rounded border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-              {action}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
-// ── Auto-Chain Pipeline Status ────────────────────────────────────────────────
-// Shows which agents have run, are running, or are waiting based on CompanyContext
-
-interface PipelineNode {
-  key: string;
-  label: string;
-  icon: ElementType;
-  color: string;
-  triggers?: string[]; // keys of agents this one triggers
-}
-
-const PIPELINE_NODES: PipelineNode[] = [
-  { key: "cfo",        label: "CFO",          icon: DollarSign,  color: "text-foreground", triggers: ["risk", "audit"] },
-  { key: "risk",       label: "Risk",         icon: Shield,      color: "text-foreground", triggers: ["compliance"] },
-  { key: "audit",      label: "Audit",        icon: FileSearch,  color: "text-foreground" },
-  { key: "compliance", label: "Compliance",   icon: ShieldCheck, color: "text-foreground" },
-  { key: "cto",        label: "CTO",          icon: Cpu,         color: "text-foreground" },
-  { key: "cmo",        label: "CMO",          icon: Megaphone,   color: "text-foreground" },
-  { key: "coo",        label: "COO",          icon: Layers,      color: "text-foreground" },
-  { key: "chro",       label: "CHRO",         icon: Users,       color: "text-foreground" },
-  { key: "ceo",        label: "CEO Synthesis",icon: Crown,       color: "text-foreground" },
-];
-
-// Auto-chain groups: first row = CFO chain, second row = manual agents, third = synthesis
-const CHAIN_ROWS: PipelineNode[][] = [
-  [
-    PIPELINE_NODES[0], // CFO
-    PIPELINE_NODES[1], // Risk
-    PIPELINE_NODES[2], // Audit
-    PIPELINE_NODES[3], // Compliance
-  ],
-  [
-    PIPELINE_NODES[4], // CTO
-    PIPELINE_NODES[5], // CMO
-    PIPELINE_NODES[6], // COO
-    PIPELINE_NODES[7], // CHRO
-  ],
-  [
-    PIPELINE_NODES[8], // CEO Synthesis
-  ],
-];
-
-function relativeTime(iso: string, t: MessageTree): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60_000);
-  if (mins < 1) return t.commandCenter.relNow;
-  if (mins < 60) return t.commandCenter.relMins.replace("{n}", String(mins));
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return t.commandCenter.relHours.replace("{n}", String(hrs));
-  return t.commandCenter.relDays.replace("{n}", String(Math.floor(hrs / 24)));
-}
-
-function PipelineNodeCard({
-  node,
-  hasResult,
-  isActive,
-  updatedAt,
-}: {
-  node: PipelineNode;
-  hasResult: boolean;
-  isActive: boolean;
-  updatedAt?: string | undefined;
-}) {
-  const { t } = useI18n();
-  const Icon = node.icon;
-
-  const stateClass = isActive
-    ? "border-primary/50 bg-primary/5"
-    : hasResult
-    ? "border-emerald-500/30 bg-emerald-500/10"
-    : "border-border bg-card opacity-60";
-
-  const iconClass = isActive
-    ? "text-primary"
-    : hasResult
-    ? node.color
-    : "text-muted-foreground";
-
-  return (
-    <div className={cn("flex flex-col items-center gap-1.5 rounded-lg border px-3 py-2.5 text-center transition-all min-w-[80px]", stateClass)}>
-      <div className="relative">
-        <Icon className={cn("h-5 w-5", iconClass)} aria-hidden="true" />
-        {isActive && (
-          <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
-        )}
-        {hasResult && !isActive && (
-          <CheckCircle2 className="absolute -right-1.5 -top-1.5 h-3 w-3 text-emerald-400" aria-hidden="true" />
-        )}
-      </div>
-      <span className="text-[10px] font-semibold leading-tight">{node.key === "ceo" ? t.ccPage.ceoSynthesisNode : agentName(t, node.label)}</span>
-      {isActive && (
-        <span className="flex items-center gap-0.5 text-[10px] text-primary">
-          <Loader2 className="h-2.5 w-2.5 animate-spin" aria-hidden="true" />
-          {t.commandCenter.nodeRunning}
-        </span>
-      )}
-      {hasResult && !isActive && updatedAt && (
-        <span className="text-[10px] text-muted-foreground">{relativeTime(updatedAt, t)}</span>
-      )}
-      {!hasResult && !isActive && (
-        <span className="text-[10px] text-muted-foreground">{t.commandCenter.nodeWaiting}</span>
-      )}
-    </div>
-  );
-}
-
-function AgentPipelineStatus({ summary }: { summary: ContextSummary }) {
-  const { t } = useI18n();
-  const agents = summary.agents ?? {};
-  const activeJobs = summary.active_jobs ?? {};
-
-  const getNode = (key: string) => {
-    const status = agents[key];
-    const isActive = !!(activeJobs[key]);
-    return {
-      hasResult: status?.has_result ?? false,
-      isActive,
-      updatedAt: status?.updated_at,
-    };
-  };
-
-  const totalDone = Object.values(agents).filter((a) => a.has_result).length;
-  const totalActive = Object.values(activeJobs).filter(Boolean).length;
-
-  return (
-    <div className="rounded-lg border border-border bg-card p-4">
-      {/* Header */}
-      <div className="mb-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Activity className="h-4 w-4 text-primary" aria-hidden="true" />
-          <h2 className="text-sm font-semibold">{t.ccPage.autoChain}</h2>
-          {totalActive > 0 && (
-            <span className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-[color:var(--tc-ember-text)]">
-              <Loader2 className="h-2.5 w-2.5 animate-spin" aria-hidden="true" />
-              {t.commandCenter.pipelineRunning.replace("{n}", String(totalActive))}
-            </span>
-          )}
-        </div>
-        <span className="text-xs text-muted-foreground">
-          {t.commandCenter.pipelineDone
-            .replace("{done}", String(totalDone))
-            .replace("{total}", String(PIPELINE_NODES.length))}
-        </span>
-      </div>
-
-      {/* Progress bar */}
-      <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-        <div
-          className="h-full rounded-full bg-emerald-500 transition-all duration-700"
-          style={{ width: `${(totalDone / PIPELINE_NODES.length) * 100}%` }}
-          aria-label={t.ccPage.agentsCompletedAria.replace("{done}", String(totalDone)).replace("{total}", String(PIPELINE_NODES.length))}
-        />
-      </div>
-
-      {/* CFO auto-chain row */}
-      <div className="mb-3">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {t.ccPage.cfoAutoChain}
-        </p>
-        <div className="flex items-center gap-1 flex-wrap">
-          {CHAIN_ROWS[0].map((node, i) => {
-            const state = getNode(node.key);
-            return (
-              <div key={node.key} className="flex items-center gap-1">
-                <PipelineNodeCard node={node} {...state} />
-                {i < CHAIN_ROWS[0].length - 1 && (
-                  <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/40" aria-hidden="true" />
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Manual agents row */}
-      <div className="mb-3">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {t.commandCenter.domainAnalyses}
-        </p>
-        <div className="flex items-center gap-2 flex-wrap">
-          {CHAIN_ROWS[1].map((node) => {
-            const state = getNode(node.key);
-            return <PipelineNodeCard key={node.key} node={node} {...state} />;
-          })}
-        </div>
-      </div>
-
-      {/* CEO synthesis */}
-      <div>
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {t.commandCenter.ceoSynthesis}
-        </p>
-        <div className="flex items-center gap-2">
-          {CHAIN_ROWS[2].map((node) => {
-            const state = getNode(node.key);
-            return <PipelineNodeCard key={node.key} node={node} {...state} />;
-          })}
-          {getNode("ceo").hasResult && (
-            <div className="flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-950/20 px-3 py-2 text-xs text-emerald-400">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              {t.commandCenter.deckReady}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ── Skeleton ──────────────────────────────────────────────────────────────────
 
 function CommandCenterSkeleton() {
@@ -686,7 +317,13 @@ export default function CommandCenterPage() {
   // Full context — for cross-agent intelligence
   const { data: fullCtx } = useFullContext();
 
-  const { data, isLoading, isError, refetch, isFetching } = useCommandCenter(jobId);
+  const { data, isLoading, isError, error, refetch, isFetching } = useCommandCenter(jobId);
+  // Has the company any finished analysis? The page's own agent call answers 400 whenever it is sent no inputs,
+  // so it cannot tell "no data" from "has data"; the first-steps endpoint can.
+  const durum = useQuery({ queryKey: ["baslangic-durum"], queryFn: baslangicDurumu, staleTime: 60_000, retry: 1 });
+  const { data: session } = useSession();
+  const canUpload = hasRoleClass(session?.user?.role, "contributor");
+  const [briefTried, setBriefTried] = useState(false);
 
   const [brief, setBrief] = useState<DecisionBrief | null>(null);
   const [periodHistory, setPeriodHistory] = useState<SemanticPeriodSummary[]>([]);
@@ -704,6 +341,8 @@ export default function CommandCenterPage() {
       if (!selectedPeriod) setSelectedPeriod(res.period_key);
     } catch {
       setBrief(null);
+    } finally {
+      setBriefTried(true);
     }
   };
 
@@ -769,9 +408,38 @@ export default function CommandCenterPage() {
   const warningCount = agents.filter(a => a.status === "warning").length;
   const criticalRisks = crossRisks.filter(r => r.severity === "critical" || r.severity === "high").length;
 
-  if (isLoading && !brief) return <CommandCenterSkeleton />;
+  if (!brief && (isLoading || durum.isLoading || !briefTried)) return <CommandCenterSkeleton />;
 
-  if (isError && !brief) {
+  // The server's own code says "nothing to analyse"; a status alone does not (a 400 can be many things).
+  const noInput = isError && (error as { code?: string } | null)?.code === "no_input";
+  const hasNoData = durum.data ? durum.data.tamamlanan_analiz === 0 : noInput;
+
+  if (!brief && hasNoData) {
+    return (
+      <div className="flex flex-col items-center justify-center px-6 py-20 text-center" data-testid="cc-no-data">
+        <div className="mb-4 rounded-full bg-muted p-4">
+          <Activity className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
+        </div>
+        <h2 className="text-base font-semibold">{t.ccPage.noDataTitle}</h2>
+        <p className="mt-1.5 max-w-xs text-sm text-muted-foreground">{t.ccPage.noDataBody}</p>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          {canUpload && (
+            <Link
+              href="/upload"
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+            >
+              {t.ccPage.noDataUpload}
+            </Link>
+          )}
+          <Link href="/baslangic" className="text-sm font-medium text-primary hover:underline">
+            {t.ccPage.noDataGuide}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (isError && !noInput && !brief) {
     return (
       <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
         <div className="mb-4 rounded-full bg-destructive/10 p-4">
@@ -804,7 +472,7 @@ export default function CommandCenterPage() {
               {ctxSummary?.company_name
                 ? <><Building2 className="inline h-3.5 w-3.5 mr-1 opacity-60" aria-hidden="true" />{ctxSummary.company_name} · </>
                 : null}
-              {brand.name} · {t.ccPage.agentsCount.replace("{n}", String(agents.length || 9))}
+              {brand.name}
               {liveStatus?.live_sync_enabled && (
                 <span className="ml-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">
                   {t.ccPage.liveSync} · {liveStatus.baseline_source}
@@ -838,12 +506,6 @@ export default function CommandCenterPage() {
         approving={approvingBrief}
       />
 
-      {isError && (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-          {t.ccPage.healthApiDown}
-        </div>
-      )}
-
       {/* Company health summary — secondary when brief exists */}
       <div className="rounded-lg border border-border bg-card p-6">
         <div className="flex flex-wrap items-center gap-8">
@@ -852,6 +514,7 @@ export default function CommandCenterPage() {
             subtitle={brief ? t.ccPage.semanticBrief : t.ccPage.nineAgentAvg}
           />
 
+          {agents.length > 0 && (
           <div className="flex-1 grid grid-cols-2 gap-4 sm:grid-cols-4">
             <div className="text-center">
               <p className="text-2xl font-bold text-emerald-400">
@@ -878,6 +541,7 @@ export default function CommandCenterPage() {
               <p className="text-xs text-muted-foreground">{t.codes.health.critical}</p>
             </div>
           </div>
+          )}
         </div>
 
         {(criticalCount > 0 || criticalRisks > 0) && (
@@ -892,14 +556,6 @@ export default function CommandCenterPage() {
         )}
       </div>
 
-      {/* Auto-chain pipeline status */}
-      {ctxSummary && (
-        <AgentPipelineStatus summary={ctxSummary} />
-      )}
-
-      {/* Unified management visibility (ops + reliability) */}
-      <ManagementLayerCard />
-
       {/* Cross-agent conflict surface */}
       <ReviewQueueCard />
       <LedgerCard />
@@ -907,6 +563,7 @@ export default function CommandCenterPage() {
       <ConflictCard />
 
       {/* Agent grid — collapsed when semantic brief is primary */}
+      {agents.length > 0 && (
       <div>
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t.ccPage.agentHealthStatus}</h2>
@@ -933,11 +590,7 @@ export default function CommandCenterPage() {
           </p>
         )}
       </div>
-
-      {/* What the agents actually did. The run ledger and its SLO rollup
-          shipped as a completed phase and had no caller, so a run that stopped
-          halfway left a record nobody could see. */}
-      <AgentRunLedger />
+      )}
 
       {/* Karar Defteri — decided → expected → measured, newest first. */}
       <DecisionLogPanel />

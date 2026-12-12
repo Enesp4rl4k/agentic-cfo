@@ -309,7 +309,7 @@ starts without them, the pilot should not.
 | `NEXT_PUBLIC_DEMO_MODE` | frontend, **build time** | `false` in production |
 | `NEXT_PUBLIC_LEGACY_DASHBOARDS` | frontend, **build time** | `false` (default): placeholder dashboards stay hidden |
 | `NEXT_PUBLIC_BRAND_NAME`, `NEXT_PUBLIC_BRAND_DOMAIN`, `NEXT_PUBLIC_BRAND_APP_URL`, `NEXT_PUBLIC_BRAND_CONTACT_EMAIL`, `NEXT_PUBLIC_BRAND_TWITTER_URL`, `NEXT_PUBLIC_BRAND_LINKEDIN_URL` | frontend, **build time** | brand strings; a runtime value changes nothing |
-| `BACKEND_INTERNAL_URL` | frontend, runtime | server-side calls to the API inside the compose network |
+| `BACKEND_INTERNAL_URL` | frontend, runtime | server-side calls to the API inside the compose network. Sign-in uses it: `docker-compose.prod.yml` sets `http://backend:8000`, so the backend sees the frontend container as its (trusted) proxy and reads the customer's address that the frontend forwards in `X-Forwarded-For`; unset, the sign-in call goes to `NEXT_PUBLIC_API_URL` and, behind Caddy, every customer shares one login bucket (5/min). Never set it to a URL reachable from the internet |
 | `CSP_REPORT_ONLY` | frontend, **runtime** | unset/`false` (default): the Content-Security-Policy is enforced. `1`/`true`/`yes`/`on`: the same policy is sent as `Content-Security-Policy-Report-Only` (nothing is blocked; violations show in the browser console, nothing is reported to a server or third party). Roll-out: run report-only first, open the pages in a browser, fix what the console lists, then unset it. Read by `frontend/src/middleware.ts` on every request, so a container restart is enough. Both compose files pass it from `.env` to the frontend service (`CSP_REPORT_ONLY: ${CSP_REPORT_ONLY:-}`; empty enforces) and `scripts/check-prod-compose.sh` allows it |
 | `BACKEND_PORT`, `FRONTEND_PORT`, `BACKEND_IMAGE`, `FRONTEND_IMAGE`, `GITHUB_REPOSITORY` | `docker-compose.yml` | ports and image names |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | compose and Settings | database name, user, password (the compose file hands them to the postgres container too) |
@@ -331,7 +331,7 @@ third from `.env`, default `false`).
 `USE_SQLITE=false`, `SCHEDULER_PROCESS=worker`, `TRUSTED_PROXY_COUNT=1`, `ALLOW_INLINE_JOB_FALLBACK=false`,
 `GIT_SHA`, the Postgres/Redis hosts, the public URLs): a value of those in `.env` is ignored. Postgres gets
 only `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`. Caddy gets `APP_DOMAIN`, `API_DOMAIN`, `ACME_EMAIL`.
-The frontend gets exactly `NEXT_PUBLIC_API_URL`, `NEXTAUTH_URL` and `NEXTAUTH_SECRET` at runtime and no backend secret;
+The frontend gets exactly `NEXT_PUBLIC_API_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET` and `BACKEND_INTERNAL_URL` (fixed by the compose file) at runtime and no backend secret;
 `scripts/check-prod-compose.sh` fails CI if that changes.
 
 ## 4. Read by nothing

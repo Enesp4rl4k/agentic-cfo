@@ -118,7 +118,7 @@ describe("accepting", () => {
     await user.type(screen.getByLabelText("Şifre"), "Pilot-2026-pass");
     await user.click(join);
 
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("/command-center"));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/ana-ekran"));
     const [, init] = calls("/org/invite/accept")[0];
     expect(JSON.parse(init.body)).toEqual({ token: "tok123", password: "Pilot-2026-pass", full_name: "Murat Müşavir" });
     expect(init.headers.Authorization).toBeUndefined();
@@ -141,7 +141,7 @@ describe("accepting", () => {
     await user.type(screen.getByLabelText("Şifre"), "Pilot-2026-pass");
     await user.click(screen.getByRole("button", { name: "Şirkete katıl" }));
 
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("/command-center"));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/ana-ekran"));
     const [, sw] = calls("/org/switch")[0];
     expect(JSON.parse(sw.body)).toEqual({ org_id: "client" });
     expect(sw.headers.Authorization).toBe("Bearer new-token");
@@ -178,7 +178,7 @@ describe("accepting", () => {
     expect(screen.queryByLabelText("Şifre")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Şirkete katıl" }));
 
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("/command-center"));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/ana-ekran"));
     const [, init] = calls("/org/invite/accept")[0];
     expect(init.headers.Authorization).toBe("Bearer tok");
     expect(JSON.parse(init.body)).toEqual({ token: "tok123" });

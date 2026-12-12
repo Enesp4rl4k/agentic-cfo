@@ -296,6 +296,11 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: https://${API_DOMAIN}
       NEXTAUTH_URL: https://${APP_DOMAIN:?set APP_DOMAIN in .env}
+      # Sign-in is made by this container, not by the browser. Over the public API address it would go out and back
+      # in through Caddy, which sees this server for every customer: all logins share one 5-per-minute bucket. Over
+      # the private network the backend (TRUSTED_PROXY_COUNT=1) reads the customer's address that the frontend
+      # forwards (frontend/src/lib/auth.ts). No port of the frontend is published, so only Caddy can reach it.
+      BACKEND_INTERNAL_URL: http://backend:8000
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?set NEXTAUTH_SECRET in .env}
       # Empty = the CSP is enforced; 1/true/yes/on = report-only (frontend/src/lib/csp.ts).
       CSP_REPORT_ONLY: ${CSP_REPORT_ONLY:-}

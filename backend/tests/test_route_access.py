@@ -377,3 +377,14 @@ async def test_mail_webhook_refuses_a_logged_in_user_without_the_secret(client) 
     raw = b"From: a@b.c\r\nTo: x@y.z\r\nSubject: s\r\n\r\nno attachments"
     resp = await client.post("/api/v1/email/inbound", headers=h, content=raw)
     assert resp.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_ceo_analysis_with_nothing_to_analyse_says_so_by_code(client) -> None:
+    """A screen branches on `error_code`, not on the status or the wording: 400 here means "no input", not "down"."""
+    owner, _org, _ = await _member(client, "ceo-bos@example.com")
+    resp = await client.post("/api/v1/ceo/analyze", headers=owner, json={})
+    assert resp.status_code == 400
+    body = resp.json()
+    assert body["error_code"] == "no_input"
+    assert "en az bir veri gerekli" in body["error"]

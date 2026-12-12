@@ -10,8 +10,19 @@ import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { freshToken } from "@/lib/authRefresh";
 import { syncIdentity } from "@/lib/sessionIdentity";
+import { EMAIL_UNVERIFIED, LOGIN_UNAVAILABLE, loginFailureCode } from "@/lib/loginErrors";
+import { proxyClientIp } from "@/lib/loginClientIp";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+// The sign-in request is made by this server, not by the browser. Behind the reverse proxy the public API address
+// would send it out and back in through Caddy, which then sees the server's own address for every customer (one
+// shared login limit). BACKEND_INTERNAL_URL (docker-compose.prod.yml: http://backend:8000) goes straight to the backend
+// over the private network, where the client address we forward is believed (TRUSTED_PROXY_COUNT=1).
+const LOGIN_API_BASE = process.env.BACKEND_INTERNAL_URL || API_BASE;
+
+function isKnownLoginFailure(code: string): boolean {
+  return code === EMAIL_UNVERIFIED || code === LOGIN_UNAVAILABLE || code.startsWith("rate_limited");
+}
 
 export const authOptions: NextAuthOptions = {
   // Use JWT strategy — no DB adapter needed on the frontend
@@ -35,7 +46,7 @@ export const authOptions: NextAuthOptions = {
         provider:      { label: "SSO provider", type: "text" },
       },
 
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (credentials?.access_token) {
           try {
             const res = await fetch(`${API_BASE}/api/v1/auth/me`, {
@@ -64,9 +75,12 @@ export const authOptions: NextAuthOptions = {
         if (!credentials?.email || !credentials?.password) return null;
 
         try {
-          const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
+          const headers: Record<string, string> = { "Content-Type": "application/json" };
+          const clientIp = proxyClientIp(req?.headers);
+          if (clientIp) headers["X-Forwarded-For"] = clientIp;
+          const res = await fetch(`${LOGIN_API_BASE}/api/v1/auth/login`, {
             method:  "POST",
-            headers: { "Content-Type": "application/json" },
+            headers,
             body: JSON.stringify({
               email:    credentials.email,
               password: credentials.password,
@@ -76,8 +90,11 @@ export const authOptions: NextAuthOptions = {
           if (res.status === 403) {
             const refused = await res.json().catch(() => null);
             // The address is not verified yet: the login page says so and offers the link again.
-            if (refused?.data?.state === "email_unverified") throw new Error("email_unverified");
+            if (refused?.data?.state === "email_unverified") throw new Error(EMAIL_UNVERIFIED);
           }
+          // Too many tries, or the backend is down: say so. A wrong password stays one generic answer.
+          const failure = loginFailureCode(res.status, res.headers.get("Retry-After"));
+          if (failure) throw new Error(failure);
           if (!res.ok) return null;
 
           const json = await res.json();
@@ -94,8 +111,9 @@ export const authOptions: NextAuthOptions = {
             refreshToken:  data.refresh_token,
           };
         } catch (err) {
-          if (err instanceof Error && err.message === "email_unverified") throw err;
-          return null;
+          if (err instanceof Error && isKnownLoginFailure(err.message)) throw err;
+          // The backend could not be reached at all.
+          throw new Error(LOGIN_UNAVAILABLE);
         }
       },
     }),

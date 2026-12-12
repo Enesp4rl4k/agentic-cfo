@@ -1,6 +1,7 @@
 import axios from "axios";
 import { getSession, signOut } from "next-auth/react";
 import { REFRESH_FAILED } from "@/lib/authRefresh";
+import { sessionExpiredLoginUrl } from "@/lib/safeCallback";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -55,12 +56,17 @@ export function apiErrorMessage(error: unknown): string {
   return API_MESSAGES.unknown;
 }
 
+/** The login page for an expired session, carrying the page the person was on so they come back to it. */
+function expiredLoginUrl(): string {
+  return sessionExpiredLoginUrl(window.location);
+}
+
 // ── Request: attach NextAuth access_token ─────────────────────────────────────
 function sessionExpired(): never {
   void signOut({ redirect: false })
     .catch(() => null)
     .finally(() => {
-      window.location.href = "/auth/login?reason=session_expired";
+      window.location.href = expiredLoginUrl();
     });
   throw new Error(API_MESSAGES.sessionExpired);
 }
@@ -88,10 +94,10 @@ apiClient.interceptors.response.use(
     if (status === 401 && typeof window !== "undefined") {
       try {
         await signOut({ redirect: false });
-        window.location.href = "/auth/login?reason=session_expired";
+        window.location.href = expiredLoginUrl();
       } catch {
         // signOut failed — still redirect
-        window.location.href = "/auth/login?reason=session_expired";
+        window.location.href = expiredLoginUrl();
       }
       return Promise.reject(new Error(API_MESSAGES.sessionExpired));
     }
@@ -100,7 +106,9 @@ apiClient.interceptors.response.use(
     // Still an Error, but it keeps the status: a caller that must tell "not
     // allowed" (403, with a reason worth showing) from "could not reach the
     // server" can.
-    return Promise.reject(Object.assign(new Error(message), { status }));
+    // `code`: the server's machine-readable reason (`error_code`), for a caller that must branch on it.
+    const code = typeof error.response?.data?.error_code === "string" ? error.response.data.error_code : undefined;
+    return Promise.reject(Object.assign(new Error(message), { status, code }));
   }
 );
 
@@ -144,7 +152,7 @@ export async function fetchWithAuth(
   // Mirror the 401 handling from the axios interceptor
   if (res.status === 401 && typeof window !== "undefined") {
     await signOut({ redirect: false }).catch(() => null);
-    window.location.href = "/auth/login?reason=session_expired";
+    window.location.href = expiredLoginUrl();
   }
 
   return res;
