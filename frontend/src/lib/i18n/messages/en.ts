@@ -72,6 +72,13 @@ export type MessageTree = {
     monthFormatHint: string;
     monthPlaceholder: string;
   };
+  ledgerUpdate: {
+    updating: string;
+    updatingBody: string;
+    stalled: string;
+    stalledBody: string;
+    emptyUpload: string;
+  };
   cashRadar: {
     title: string;
     subtitle: string;
@@ -580,6 +587,13 @@ export type MessageTree = {
     selectPlan: string;
     redirecting: string;
     managePortal: string;
+    perMonth: string;
+    perYear: string;
+    yourPlan: string;
+    uploadsLine: string;
+    noCheckout: string;
+    contactLine: string;
+    contactAdmin: string;
   };
   periodLock: {
     title: string;
@@ -1009,6 +1023,11 @@ export type MessageTree = {
         colAssumption: string;
         months: string;
         stable: string;
+        runwayNotComputed: string;
+        companyCashTitle: string;
+        companyCashNote: string;
+        companyCashLink: string;
+        fileScope: string;
         reportsEmpty: string;
         reportsSubtitle: string;
         download: string;
@@ -1734,7 +1753,8 @@ export type MessageTree = {
     loading: string;
     error: string;
     loadError: string;
-    noJob: string;
+    pickAnalysis: string;
+    optionLabel: string;
     scorecard: {
       title: string;
       intro: string;
@@ -2046,6 +2066,7 @@ export type MessageTree = {
       heading: string;
       bodyWithData: string;
       bodyNoData: string;
+      uploadCta: string;
       cta: string;
     };
     kpi: {
@@ -2440,6 +2461,9 @@ export type MessageTree = {
     recommendations: string;
   };
   pilot: {
+    notOperatorTitle: string;
+    notOperatorBody: string;
+    notOperatorLink: string;
     title: string;
     subtitle: string;
     refresh: string;
@@ -2555,6 +2579,7 @@ export type MessageTree = {
     loading: string;
     createWorkspace: string;
     planBadge: string;
+    planUnknown: string;
     memberCount: string;
     roles: {
       owner: string;
@@ -3278,6 +3303,7 @@ export type MessageTree = {
     recentAnalyses: string;
     upgradePlan: string;
     upgradeHint: string;
+    planChip: string;
     breadcrumb: string;
     sidebarNav: string;
     mobileNav: string;
@@ -3655,6 +3681,13 @@ export const en: MessageTree = {
     monthFormatHint: "Format: YYYY-MM, e.g. 2026-03",
     monthPlaceholder: "YYYY-MM",
     futureShow: "Show with them included",
+  },
+  ledgerUpdate: {
+    updating: "Updating the ledger…",
+    updatingBody: "Your upload has been read; its rows are still being written to the company ledger. The figures below do not include it yet and will refresh by themselves.",
+    stalled: "The ledger update is taking longer than expected",
+    stalledBody: "The rows of your last upload have not reached the ledger yet. The system keeps retrying; the figures below do not include that upload. If this stays, contact support.",
+    emptyUpload: "Upload a bank statement",
   },
   cashRadar: {
     title: "Cash radar",
@@ -4170,6 +4203,13 @@ export const en: MessageTree = {
     selectPlan: "Select plan",
     redirecting: "Redirecting…",
     managePortal: "Manage subscription",
+    perMonth: "/mo",
+    perYear: "/yr",
+    yourPlan: "Your plan: {plan}",
+    uploadsLine: "File uploads per month: {n}",
+    noCheckout: "Online payment is not open at the moment. To change your plan, write to us.",
+    contactLine: "Write to us: {contact}",
+    contactAdmin: "Ask your platform administrator to change your plan.",
   },
   periodLock: {
     title: "Closed months",
@@ -4596,7 +4636,7 @@ export const en: MessageTree = {
         forecast: "12-month forecast",
         opex: "Expense breakdown",
         reports: "Reports",
-        alerts: "Critical alerts",
+        alerts: "Alerts",
         related: "Related analyses",
       },
       body: {
@@ -4626,6 +4666,11 @@ export const en: MessageTree = {
         colAssumption: "Assumption",
         months: "{months} mo",
         stable: "Stable",
+        runwayNotComputed: "Not calculated",
+        companyCashTitle: "The company's cash",
+        companyCashNote: "Read from all the bank statements you uploaded and the ledger; the same source as the Cash Radar.",
+        companyCashLink: "Open the Cash Radar",
+        fileScope: "The tables below cover only this file: {file}. For the whole company's cash, see the box above and the Cash Radar.",
         reportsEmpty: "No reports yet. Reports appear here once the analysis finishes.",
         reportsSubtitle: "Downloadable Excel / PDF reports",
         download: "Download",
@@ -5413,7 +5458,8 @@ export const en: MessageTree = {
     loading: "Loading…",
     error: "Failed to load",
     loadError: "Failed to load reports. The analysis may still be running.",
-    noJob: "No analysis selected. Open a dashboard with a job ID to see its reports.",
+    pickAnalysis: "Reports of which upload",
+    optionLabel: "{file} · {date}",
     scorecard: {
       title: "Forecast scorecard",
       intro: "The radar's earlier saved forecast is compared with the balance the ledger actually shows. If the gap grows, you see it here.",
@@ -5736,7 +5782,8 @@ export const en: MessageTree = {
     empty: {
       heading: "Risk analysis has not run yet",
       bodyWithData: "Company data is available. Click the button to start the analysis.",
-      bodyNoData: "First upload financial data, then run the risk analysis from here.",
+      bodyNoData: "There is no company data yet. First upload a bank statement or an invoice list; the risk analysis runs on it.",
+      uploadCta: "Upload documents",
       cta: "Start risk analysis",
     },
     kpi: {
@@ -6192,6 +6239,9 @@ export const en: MessageTree = {
     recommendations: "Priority steps",
   },
   pilot: {
+    notOperatorTitle: "This page is not for you",
+    notOperatorBody: "Pilot invitations and feedback are for Tiphys operators only. You can return to the home screen for your company's data.",
+    notOperatorLink: "Back to the home screen",
     title: "Pilot Program",
     subtitle: "Invite codes and user feedback",
     refresh: "Refresh",
@@ -6308,6 +6358,7 @@ export const en: MessageTree = {
     loading: "Loading…",
     createWorkspace: "Create a workspace →",
     planBadge: "{plan} plan",
+    planUnknown: "Plan could not be read",
     memberCount: "{count} / {max} members",
     roles: {
       owner: "Owner",
@@ -7253,6 +7304,7 @@ export const en: MessageTree = {
     recentAnalyses: "Recent analyses",
     upgradePlan: "Upgrade plan",
     upgradeHint: "All management views",
+    planChip: "Plan: {plan}",
     breadcrumb: "Breadcrumb",
     sidebarNav: "Sidebar navigation",
     mobileNav: "Mobile navigation",

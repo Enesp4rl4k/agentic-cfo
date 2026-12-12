@@ -62,7 +62,7 @@ async def test_the_owner_gets_one_message_with_the_three_sentences(client):
     assert msg.recipient == "owner@outbox-test.com"
     assert msg.status == "pending"
     assert msg.channel == "email"
-    assert "2025-02-03" in msg.subject
+    assert msg.subject == "Tiphys Pazartesi bülteni — 3 Şubat 2025"
     async with client._maker() as db:
         briefing = await assemble_monday_briefing(db, org_id, anchor_date=ANCHOR)
     for sentence in (briefing.sentence_radar, briefing.sentence_obligation, briefing.sentence_action):

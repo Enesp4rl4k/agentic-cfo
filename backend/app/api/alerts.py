@@ -28,6 +28,9 @@ from app.models.analysis_job import AnalysisJob, JobStatus
 from app.models.report import Report, ReportFormat
 from app.models.user import User
 from app.services.alert_router import AlertRouter, RawAlert
+from app.services.company_runway import company_runway
+from app.services.runway import runway_alert, runway_line
+from app.services.runway_display import runway_for_display
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -62,6 +65,10 @@ def _extract_raw_alerts(job: AnalysisJob, dashboard_data: dict[str, Any]) -> lis
 
     forecast = dashboard_data.get("forecast") or {}
     for a in forecast.get("alerts") or []:
+        # The runway of ONE file's own months is not the company's: the company's runway is
+        # read from the ledger (`_company_runway`), the way the radar and the briefing read it.
+        if a.get("basis") == "runway":
+            continue
         raw.append(RawAlert(
             level=a.get("level", "warning"),
             message=a.get("message", ""),
@@ -114,6 +121,39 @@ def _extract_raw_alerts(job: AnalysisJob, dashboard_data: dict[str, Any]) -> lis
             ))
 
     return raw
+
+
+async def _company_runway(
+    db: AsyncSession, org_id: str | None, job_id: str,
+) -> tuple[dict[str, Any] | None, RawAlert | None]:
+    """The company's runway block (the radar's own: `company_runway`) and the alert it says, if any."""
+    if not org_id:
+        return None, None
+    block = await company_runway(db, org_id)
+    said = runway_alert(block)
+    alert = RawAlert(
+        level=said["level"], message=said["message"], domain="cfo", source="runway",
+        job_id=job_id, org_id=org_id,
+    ) if said else None
+    return block, alert
+
+
+def _runway_summary(block: dict[str, Any] | None) -> dict[str, Any] | None:
+    """What a page needs of the company's runway: the status, the months, the sentence and its balance."""
+    if block is None:
+        return None
+    # Months through the one reader (value and basis), not the bare block field: the block stands behind its own figure.
+    view = runway_for_display({"runway": block, "scenarios": {"base": block}})
+    return {
+        "status": block["status"],
+        "runway_months": view.months,
+        "level": block.get("level"),
+        "line": runway_line(block),
+        "message": block["message"],
+        "opening_cash_cents": block.get("opening_cash_cents"),
+        "as_of": block.get("as_of"),
+        "currency": block.get("currency"),
+    }
 
 
 def _build_digest_response(
@@ -174,6 +214,9 @@ async def get_alert_digest(
     dashboard_data = report.data if report else {}
 
     raw_alerts = _extract_raw_alerts(job, dashboard_data)
+    _, company_alert = await _company_runway(db, job.org_id, job_id)
+    if company_alert is not None:
+        raw_alerts.append(company_alert)
     digest = _build_digest_response(
         job_id=job_id,
         raw_alerts=raw_alerts,
@@ -298,12 +341,16 @@ async def get_top_alerts(
     dashboard_data = report.data if report else {}
 
     raw_alerts = _extract_raw_alerts(job, dashboard_data)
+    block, company_alert = await _company_runway(db, job.org_id, job_id)
+    if company_alert is not None:
+        raw_alerts.append(company_alert)
+    runway = _runway_summary(block)
     if not raw_alerts:
-        return {"data": {"top_alerts": [], "total_raw": 0}, "error": None}
+        return {"data": {"top_alerts": [], "total_raw": 0, "company_runway": runway}, "error": None}
 
     # Score each raw alert
     _LEVEL_SCORE = {"critical": 40, "error": 35, "warning": 20, "info": 10}
-    _SOURCE_BONUS = {"anomaly": 15, "cashflow": 10, "forecast": 8, "monte_carlo": 20}
+    _SOURCE_BONUS = {"anomaly": 15, "cashflow": 10, "forecast": 8, "monte_carlo": 20, "runway": 25}
 
     scored: list[dict[str, Any]] = []
     for alert in raw_alerts:
@@ -327,6 +374,8 @@ async def get_top_alerts(
             "top_alerts": top,
             "total_raw": len(raw_alerts),
             "has_critical": any(a["level"] == "critical" for a in top),
+            # The company's runway as the radar says it (one source), whatever file this page is about.
+            "company_runway": runway,
         },
         "error": None,
     }
@@ -336,6 +385,8 @@ def _suggest_action(alert: RawAlert) -> str:
     """Generate a short actionable suggestion for an alert."""
     source = alert.source
     level = alert.level
+    if source == "runway":
+        return "Nakit Radarı sayfasında kasa ve haftalık beklentiyi inceleyin."
     if source == "cashflow" and level == "critical":
         return "Nakit çıkışlarını inceleyin ve giderleri önceliklendirin."
     if source == "cashflow":

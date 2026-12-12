@@ -69,6 +69,46 @@ def _eski_mi(zaman: str | None, now: datetime) -> bool:
     return now - t >= YENIDEN_DENEME_SURESI
 
 
+def devam_asamasi(meta: dict[str, Any] | None, now: datetime | None = None) -> str | None:
+    """"bekliyor" while the continuation is owed or running and still within its grace period, "takildi" when it
+    is owed but nothing finished it in time (a failed run goes back to "bekliyor" and keeps its old request time, so
+    it reads "takildi" at once and the reaper's retry shows "bekliyor" again), None when nothing is owed."""
+    review = (meta or {}).get("review") or {}
+    durum = review.get("devam")
+    if durum not in (BEKLIYOR, CALISIYOR):
+        return None
+    zaman = review.get("devam_basladi") if durum == CALISIYOR else (review.get("approved_at") or review.get("devam_istendi"))
+    if zaman is None:
+        return BEKLIYOR  # no request time recorded: treated as just requested
+    return "takildi" if _eski_mi(zaman, now or datetime.now(UTC)) else BEKLIYOR
+
+
+# Completed jobs older than this are not looked at for an owed continuation (the reaper's own window is 7 days).
+DEFTER_PENCERESI = timedelta(days=3)
+
+
+async def sirket_defter_durumu(db: Any, org_id: str, now: datetime | None = None) -> str | None:
+    """Company level: "guncelleniyor" while any completed job of the company has its ledger continuation owed or
+    running, "takildi" when one is owed but stuck (failed or lost; the stuck-job reaper retries it) and none is
+    running, else None. One query on the indexed org_id, status and updated_at; the JSON state is read in Python."""
+    from sqlalchemy import select
+
+    from app.models.analysis_job import AnalysisJob, JobStatus
+
+    now = now or datetime.now(UTC)
+    rows = (await db.execute(
+        select(AnalysisJob.result_metadata)
+        .where(AnalysisJob.org_id == org_id, AnalysisJob.status == JobStatus.COMPLETED,
+               AnalysisJob.updated_at >= now - DEFTER_PENCERESI)
+        .order_by(AnalysisJob.updated_at.desc())
+        .limit(100)
+    )).scalars().all()
+    asamalar = {devam_asamasi(meta, now) for meta in rows}
+    if BEKLIYOR in asamalar:
+        return "guncelleniyor"
+    return "takildi" if "takildi" in asamalar else None
+
+
 async def devam_et(job_id: str) -> dict[str, Any]:
     """Run the held continuation for an approved job, once.
 

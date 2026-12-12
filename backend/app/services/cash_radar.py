@@ -177,6 +177,9 @@ class CashRadar:
     account_questions: list[dict[str, Any]] = field(default_factory=list)
     # The measured runway (`services.runway`, the forecast's own computation) or why there is none.
     runway: dict[str, Any] | None = None
+    # "guncelleniyor" while an upload's ledger write is running, "takildi" when it is owed but stuck, else None.
+    # Set by the API (one query per request), not by the computation.
+    ledger_update: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

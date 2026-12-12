@@ -51,7 +51,7 @@ from app.services.usage_meter import (
     MeteringUnavailable,
     UsageLimitExceeded,
     check_upload_limit,
-    record_usage_event,
+    meter_upload,
 )
 
 logger = logging.getLogger(__name__)
@@ -166,7 +166,7 @@ async def _finansal_ekle(
         job.result_metadata = {**(job.result_metadata or {}), "feed": besleme}
         await db.commit()
     if sahip.org_id:
-        await record_usage_event(sahip.org_id, "upload", db=db)
+        await meter_upload(db, str(sahip.org_id), str(job.id))
 
     # The analysis is started once, after every file in this request has been
     # attached (see dosyalari_ekle). Starting it here meant three invoices

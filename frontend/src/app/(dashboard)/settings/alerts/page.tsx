@@ -5,11 +5,43 @@ import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/hooks/useI18n";
 import { DeliveryStatusCard } from "@/components/org/DeliveryStatusCard";
 
+/** The page's form: the server stores recipients as a list and "enabled" as the daily digest switch. */
 type Prefs = {
   slack_webhook_url?: string;
   email_recipients?: string;
   enabled?: boolean;
 };
+
+type StoredPrefs = {
+  slack_webhook_url?: string | null;
+  email_recipients?: string[];
+  daily_digest_enabled?: boolean;
+  channels?: string[];
+};
+
+const PREFS_PATH = "/notifications/preferences";
+
+function toForm(stored: StoredPrefs): Prefs {
+  return {
+    slack_webhook_url: stored.slack_webhook_url ?? "",
+    email_recipients: (stored.email_recipients ?? []).join(", "),
+    enabled: stored.daily_digest_enabled ?? true,
+  };
+}
+
+function toStored(prefs: Prefs): StoredPrefs {
+  const recipients = (prefs.email_recipients ?? "")
+    .split(/[,;\s]+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const slack = (prefs.slack_webhook_url ?? "").trim();
+  return {
+    slack_webhook_url: slack,
+    email_recipients: recipients,
+    daily_digest_enabled: Boolean(prefs.enabled),
+    channels: ["dashboard", ...(recipients.length ? ["email"] : []), ...(slack ? ["slack"] : [])],
+  };
+}
 
 export default function AlertsSettingsPage() {
   const { t } = useI18n();
@@ -23,11 +55,10 @@ export default function AlertsSettingsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const res = await apiClient.get("/alerts/preferences").catch(() => null);
-        const data = res?.data?.data ?? res?.data;
-        if (!cancelled && data) setPrefs(data as Prefs);
+        const res = await apiClient.get<{ data: StoredPrefs }>(PREFS_PATH);
+        if (!cancelled && res.data?.data) setPrefs(toForm(res.data.data));
       } catch {
-        /* endpoint may be optional */
+        // The form stays on its defaults; saving still says plainly if it fails.
       }
     })();
     return () => {
@@ -40,16 +71,11 @@ export default function AlertsSettingsPage() {
     setError(null);
     setMessage(null);
     try {
-      await apiClient.put("/alerts/preferences", prefs);
+      await apiClient.put(PREFS_PATH, toStored(prefs));
       setMessage(a.saved);
     } catch (e) {
-      // Fallback: store locally if API missing
-      try {
-        localStorage.setItem("alert_prefs", JSON.stringify(prefs));
-        setMessage(a.savedLocal);
-      } catch {
-        setError(e instanceof Error ? e.message : a.saveFailed);
-      }
+      // Never "saved" when it was not: a copy kept in the browser is not a delivery setting.
+      setError(e instanceof Error && e.message ? e.message : a.saveFailed);
     } finally {
       setSaving(false);
     }

@@ -2,7 +2,10 @@
 module-length ceiling). `Settings` composes this class; every field is read from the environment through it."""
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from typing import Any
+from urllib.parse import quote, urlsplit, urlunsplit
+
+from pydantic import BaseModel, Field, model_validator
 
 
 class HostAndDatabaseLimitSettings(BaseModel):
@@ -58,3 +61,32 @@ class LoginGuardSettings(BaseModel):
     login_lock_minutes: int = Field(15, ge=1)
     # Failures across the whole system inside the window that tell the operators (once per window).
     login_failure_alert_threshold: int = Field(50, ge=1)
+
+
+class DataStoreAccessSettings(BaseModel):
+    """How strictly production insists on a least-privilege Postgres role and a Redis password (docs/ops/runbook.md,
+    §7). Off by default so the Helm/k8s manifests, which have no such roles yet, keep starting;
+    `docker-compose.prod.yml` turns both on."""
+
+    # True: the preflight (`--db`) refuses a role that is a superuser or can create databases/roles, or can CREATE in the
+    # `public` schema. False: the same finding is only a WARN. The compose `migrate` job sets False: it IS the owner.
+    db_require_least_privilege: bool = False
+    # True: production refuses a REDIS_URL without a password. False: a WARN.
+    redis_require_password: bool = False
+
+    # Redis password, kept apart from REDIS_URL so a compose file never has to spell `redis://:<password>@host`. When set
+    # and REDIS_URL carries none, the settings put it into `redis_url`, which every Redis client in the app reads.
+    redis_password: str = ""
+
+    @model_validator(mode="after")
+    def _redis_password_into_url(self) -> Any:
+        url: str = getattr(self, "redis_url", "")
+        if not self.redis_password or not url:
+            return self
+        parts = urlsplit(url)
+        if parts.password or not parts.hostname:
+            return self
+        host = parts.hostname + (f":{parts.port}" if parts.port else "")
+        netloc = f":{quote(self.redis_password, safe='')}@{host}"
+        object.__setattr__(self, "redis_url", urlunsplit(parts._replace(netloc=netloc)))
+        return self

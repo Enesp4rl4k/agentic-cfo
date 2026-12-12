@@ -24,8 +24,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import business_today
+from app.core.turkish import lower_first
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.decision_log import DecisionLog
+from app.services import briefing_state as bstate
 from app.services import decisions
 from app.services.briefing_held import held_caveat, held_only_sentence
 from app.services.briefing_numbers import _date_parts, verify_narrative_numbers
@@ -35,6 +37,10 @@ from app.services.runway import runway_line
 
 class BriefingNeedsAnalysis(Exception):
     """The organisation has no completed analysis for a decision to belong to."""
+
+
+class BriefingNoAction(Exception):
+    """The briefing proposes nothing, so there is nothing for a person to answer."""
 
 
 @dataclass(frozen=True)
@@ -85,6 +91,13 @@ class MondayBriefing:
     # answer carries this back, and a briefing whose figures moved in between
     # (a new upload, a settled invoice) is not the one they answered.
     fingerprint: str = ""
+    # What the briefing can honestly say (`app.services.briefing_state`) and where to go to fix what is missing.
+    # `action_type` is "none" (no title, no amount) in every state that has nothing to answer.
+    state: str = "computed"
+    upload_path: str | None = None
+    # "guncelleniyor" while an upload's ledger write is still running, "takildi" when it is owed but stuck
+    # (failed or lost); None otherwise. Said on the screen instead of "no balance".
+    ledger_update: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -228,7 +241,10 @@ def _generate_deterministic_sentences(
         if horizon_estimated_share > ESTIMATED_MAJORITY:
             sentence_3 += " Beklenen girişlerin çoğu tahmine dayandığı için bu kesin değildir."
         if not_included:
-            sentence_3 += f" Radara dahil değil: {', '.join(x.lower() for x in not_included)}."
+            # Only the first letter of an item is lowered (Turkish aware, acronyms kept: SGK, TRY, KDV);
+            # an item's own ": " would read as a second sentence run on, so it becomes a dash.
+            items = "; ".join(lower_first(x).replace(": ", " — ", 1) for x in not_included)
+            sentence_3 += f" Radara dahil değil: {items}."
 
     return sentence_1, sentence_2, sentence_3
 
@@ -279,10 +295,7 @@ async def assemble_monday_briefing(
         action_detail = f"{_fmt(top_rec['amount_cents'], radar.currency)} tutarındaki alacağın zamanında tahsilatını teyit edin."
         action_amount = top_rec["amount_cents"]
     else:
-        action_type = "monitor"
-        action_title = "Nakit takibi"
-        action_detail = "Bu hafta nakit durumu dengeli seyrediyor."
-        action_amount = 0
+        action_type, action_title, action_detail, action_amount = bstate.NO_ACTION, "", "", 0
 
     opening = radar.opening_cash
     caveat = held_caveat(radar, week_1.outflow_cents if week_1 else 0)
@@ -318,14 +331,27 @@ async def assemble_monday_briefing(
     held_only = radar.held_documents is not None and not has_radar_data
     if held_only and radar.held_documents is not None:
         s1 = held_only_sentence(radar.held_documents, radar.currency)
-    deterministic_full_text = f"{s1} {s2} {s3}"
+    from app.services.review_continuation import sirket_defter_durumu
+
+    ledger_update = await sirket_defter_durumu(db, org_id)
+    state = bstate.classify(radar, has_radar_data=has_radar_data, held_only=held_only, ledger_update=ledger_update)
+    if state == bstate.COMPUTED and action_type == bstate.NO_ACTION:
+        # "Balanced" is said only when it was computed: a proven, fresh balance in a confirmed currency, no gap.
+        action_type, action_title = "monitor", "Nakit takibi"
+        action_detail = "Radardaki kalemlerle bu hafta nakit açığı görünmüyor."
+    empty = bstate.empty_sentences(state)  # nothing to compute from: say so, offer no action
+    if empty:
+        s1, s2, s3 = empty
+    deterministic_full_text = " ".join(x for x in (s1, s2, s3) if x)
+    if state in (bstate.STALE_BALANCE, bstate.CURRENCY_UNCONFIRMED):
+        deterministic_full_text += f" {bstate.note_for(state)}"
 
     # If candidate narrative is provided (e.g. from LLM), run the anti-hallucination gate
     verified = True
     fallback_used = False
     final_text = deterministic_full_text
 
-    if candidate_narrative and not held_only:  # a queue to answer is not narrated around
+    if candidate_narrative and not held_only and not empty:  # a queue to answer, or nothing, is not narrated around
         allowed_amounts = {
             abs(net_change),
             abs(end_balance),
@@ -354,7 +380,7 @@ async def assemble_monday_briefing(
             fallback_used = True
             final_text = deterministic_full_text
 
-    runway = radar.runway
+    runway = None if empty else radar.runway  # a company with nothing to compute from has no runway to state
     runway_text = runway_line(runway) if runway else ""
     if runway_text and runway and (runway["level"] == "critical" or runway.get("attention")):
         final_text = f"{runway_text} {final_text}"  # cash running out is the first thing said
@@ -401,6 +427,9 @@ async def assemble_monday_briefing(
         runway_cash_gone=bool(runway and runway.get("cash_gone")),
         runway_basis=runway["basis"] if runway else None,
         runway_line=runway_text,
+        state=state,
+        upload_path=None if state == bstate.COMPUTED else bstate.UPLOAD_PATH,
+        ledger_update=ledger_update,
     )
     return replace(briefing, fingerprint=briefing_fingerprint(briefing))
 
@@ -425,6 +454,13 @@ async def record_briefing_response(
     valid_responses = {"done", "deferred", "dismissed"}
     if response not in valid_responses:
         raise ValueError(f"response must be one of {valid_responses}, got: {response}")
+    if briefing.action_type == bstate.NO_ACTION or not briefing.action_title:
+        raise BriefingNoAction(
+            "Bu bültende yanıtlanacak bir eylem yok: şirketiniz için henüz yeterli veri yok. "
+            "Önce banka ekstrenizi ve faturalarınızı yükleyin."
+            if not briefing.has_data
+            else "Bu bültende yanıtlanacak bir eylem yok; bir karar kaydı açılmadı."
+        )
     if seen_fingerprint != briefing.fingerprint:
         raise BriefingChanged(
             "Bülten siz gördükten sonra değişti (yeni veri geldi). "

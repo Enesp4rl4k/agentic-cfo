@@ -263,6 +263,7 @@ async def append_job(db: AsyncSession, job_id: str) -> dict[str, int]:
         return counts
     org_id = str(job.org_id)
 
+    first_time = "ledger" not in (job.result_metadata or {})
     aliases = await load_aliases(db, org_id)
     usable, counts["no_date"] = record_ids(org_id, await job_transactions(db, job_id), aliases)
     if not usable:
@@ -356,6 +357,11 @@ async def append_job(db: AsyncSession, job_id: str) -> dict[str, int]:
 
     counts.update(await reconcile_org(db, org_id))
     await _record(db, job, counts)
+    if first_time and not counts["new"] and not counts["possible_duplicate"] and counts["already"]:
+        # The same file again: it added nothing, so it must not use up the month's upload quota.
+        from app.services.usage_meter import return_upload
+
+        await return_upload(db, org_id, job_id, job.created_at)
     return counts
 
 

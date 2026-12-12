@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { apiClient, API_MESSAGES } from "@/lib/api/client";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { usePlan } from "@/hooks/usePlan";
 import { formatCurrency } from "@/lib/dashboard-utils";
 
 // Plan prices are list prices in lira (backend `PlanConfig.price_monthly_try`), whatever currency the company reports in.
@@ -22,13 +23,6 @@ interface Plan {
   features: string[];
 }
 
-interface Subscription {
-  plan?: string | null;
-  status?: string | null;
-  subscription_plan?: string | null;
-  subscription_status?: string | null;
-}
-
 function CheckIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0 text-emerald-500">
@@ -42,24 +36,21 @@ export default function BillingPage() {
   const { locale } = useOrgSettings();
   const [interval, setInterval] = useState<"month" | "year">("month");
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [currentPlan, setCurrentPlan] = useState<string | null>(null);
+  const { info, loading: planLoading, plan: currentPlan, planName, checkoutAvailable, supportContact } = usePlan();
   const [loading, setLoading] = useState<string | null>(null);
   const [portalLoading, setPortalLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // The price list is fetched only where checkout is open: with no payment provider nothing is sold here.
+    if (!checkoutAvailable) return;
     let cancelled = false;
     (async () => {
       try {
-        const [plansRes, subRes] = await Promise.all([
-          apiClient.get("/billing/plans"),
-          apiClient.get("/billing/subscription").catch(() => null),
-        ]);
+        const plansRes = await apiClient.get("/billing/plans");
         if (cancelled) return;
         const planList = plansRes.data?.data?.plans ?? plansRes.data?.plans ?? [];
         setPlans(planList);
-        const sub = (subRes?.data?.data ?? subRes?.data) as Subscription | undefined;
-        setCurrentPlan(sub?.subscription_plan || sub?.plan || null);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : API_MESSAGES.billingLoad);
       }
@@ -67,7 +58,7 @@ export default function BillingPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [checkoutAvailable]);
 
   async function handleSelectPlan(planId: string) {
     setLoading(planId);
@@ -102,6 +93,29 @@ export default function BillingPage() {
       setError(e instanceof Error ? e.message : API_MESSAGES.portal);
       setPortalLoading(false);
     }
+  }
+
+  if (planLoading) {
+    return <main className="mx-auto max-w-screen-xl p-4 sm:p-6 lg:p-8" aria-busy="true" />;
+  }
+
+  if (!checkoutAvailable) {
+    // No payment provider: say which plan this is and who to write to; no prices, no buttons that cannot work.
+    const uploads = info?.limits?.max_uploads_per_month;
+    return (
+      <main className="mx-auto max-w-xl space-y-4 p-4 sm:p-6 lg:p-8" data-testid="billing-no-checkout">
+        <h1 className="text-2xl font-bold tracking-tight">
+          {planName ? t.billing.yourPlan.replace("{plan}", planName) : t.settingsWorkspace.planUnknown}
+        </h1>
+        {typeof uploads === "number" && (
+          <p className="text-muted-foreground">{t.billing.uploadsLine.replace("{n}", String(uploads))}</p>
+        )}
+        <p>{t.billing.noCheckout}</p>
+        <p className="font-medium">
+          {supportContact ? t.billing.contactLine.replace("{contact}", supportContact) : t.billing.contactAdmin}
+        </p>
+      </main>
+    );
   }
 
   return (
@@ -171,7 +185,7 @@ export default function BillingPage() {
               <p className="mt-2 text-3xl font-bold">
                 {formatCurrency(price, PLAN_PRICE_CURRENCY, locale)}
                 <span className="text-sm font-normal text-muted-foreground">
-                  /{interval === "month" ? "mo" : "yr"}
+                  {interval === "month" ? t.billing.perMonth : t.billing.perYear}
                 </span>
               </p>
               <ul className="mt-4 flex-1 space-y-2 text-sm text-muted-foreground">

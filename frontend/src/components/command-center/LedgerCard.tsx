@@ -32,6 +32,9 @@ import {
   resolveSettlement,
 } from "@/lib/api/ledger";
 
+import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
+import { refetchWhilePending, useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
+
 const SUMMARY_KEY = ["ledger-summary"];
 const DUPLICATES_KEY = ["ledger-duplicates"];
 const SETTLEMENTS_KEY = ["ledger-settlements"];
@@ -82,9 +85,12 @@ export function LedgerCard() {
     queryKey: [...SUMMARY_KEY, params?.start ?? "default", params?.end ?? "default"],
     queryFn: () => getLedgerSummary(params),
     enabled: resolved.state !== "invalid",
+    // An upload's rows reach the ledger some seconds after it reads "completed": ask again until they have.
+    refetchInterval: (q) => refetchWhilePending(q.state.data?.ledger_update === "guncelleniyor"),
   });
   // An invalid period has no figures: not the default's, which share the cache but answer another question.
   const summary = resolved.state === "invalid" ? undefined : loaded;
+  useRefreshWhenLedgerDone(summary?.ledger_update === "guncelleniyor");
   const { data: duplicates } = useQuery({ queryKey: DUPLICATES_KEY, queryFn: getPossibleDuplicates });
   const { data: settlements } = useQuery({ queryKey: SETTLEMENTS_KEY, queryFn: getProposedSettlements });
 
@@ -108,7 +114,7 @@ export function LedgerCard() {
 
   // With nothing in the books (default period, no data, nothing waiting) the card stays out of the way;
   // once a period was chosen it stays, or the picker would vanish under the person who used it.
-  if (isDefault && !summaryError && !summary?.rows && !duplicates?.length) return null;
+  if (isDefault && !summaryError && !summary?.rows && !duplicates?.length && !summary?.ledger_update) return null;
 
   const period = summary?.period;
   const shown = rangeLabel(period?.start, period?.end, locale);
@@ -147,6 +153,7 @@ export function LedgerCard() {
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">{copy.body}</p>
       </div>
+      <LedgerUpdateNotice state={summary?.ledger_update} />
       {failure && (
         <p role="alert" className="text-xs text-red-400">
           {failureMessage(failure, copy.actionError, t.roleGate.forbidden)}

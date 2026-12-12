@@ -152,6 +152,11 @@ class StripeService:
             self._stripe = None
             logger.info("Stripe not configured — billing disabled (set STRIPE_SECRET_KEY)")
 
+    @property
+    def enabled(self) -> bool:
+        """True when a payment provider key is configured (checkout can start). False: no customer may be sent to one."""
+        return bool(self._enabled)
+
     def _get_price_id(self, plan: str, interval: str = "month") -> str:
         """Resolve Stripe price ID from settings."""
         key = f"stripe_price_{plan}_{interval}ly"  # e.g. stripe_price_pro_monthly
@@ -450,6 +455,14 @@ async def _update_org_subscription(
             update(Organization)
             .where(Organization.id == org_id)
             .values(**update_data)
+        )
+        # The plan every reader sees is the subscription row (usage_meter.get_org_subscription): written in the
+        # same transaction, or a paying company would read "free" at the upload gate.
+        from app.services.usage_meter import set_org_subscription
+
+        await set_org_subscription(
+            db, org_id, plan, status,
+            stripe_customer_id=stripe_customer_id, stripe_subscription_id=stripe_subscription_id,
         )
         await db.commit()
     except Exception as e:

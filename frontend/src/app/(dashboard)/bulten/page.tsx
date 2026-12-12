@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BriefingRelease } from "@/components/bulten/BriefingRelease";
+import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
+import { refetchWhilePending, useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import { RadarCurve } from "@/components/radar/RadarCurve";
 import { RunwayCard } from "@/components/radar/RunwayCard";
@@ -198,16 +200,25 @@ export default function BultenPage() {
   const copy = t.bulten;
   const fmt = useCurrencyFormat();
   const { org } = useOrgSettings();
-  const { data: briefing, isLoading, isError } = useQuery({ queryKey: BRIEFING_KEY, queryFn: getMondayBriefing });
+  const { data: briefing, isLoading, isError } = useQuery({
+    queryKey: BRIEFING_KEY,
+    queryFn: getMondayBriefing,
+    // The ledger is written some seconds after an upload reads "completed": ask again until it is.
+    refetchInterval: (q) => refetchWhilePending(q.state.data?.ledger_update === "guncelleniyor"),
+  });
+  useRefreshWhenLedgerDone(briefing?.ledger_update === "guncelleniyor");
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
       {isLoading && <p className="text-sm text-muted-foreground">{copy.loading}</p>}
       {isError && <p className="text-sm text-destructive">{copy.failed}</p>}
 
+      {briefing && <LedgerUpdateNotice state={briefing.ledger_update} />}
+
       {briefing && !briefing.has_data && (
         <>
           <h1 className="tc-display m-0 text-4xl leading-[1.05]">{copy.title}</h1>
+          {briefing.ledger_update !== "guncelleniyor" && (
           <Card className="space-y-2 p-5">
             <p className="m-0 text-sm font-semibold">{copy.emptyTitle}</p>
             <p className="m-0 text-sm text-muted-foreground">{copy.emptyBody}</p>
@@ -215,6 +226,7 @@ export default function BultenPage() {
               {copy.connect}
             </Link>
           </Card>
+          )}
         </>
       )}
 
@@ -245,7 +257,8 @@ export default function BultenPage() {
             <div className="space-y-4">
               <BriefingRelease briefing={briefing} />
               <Decisions copy={copy} />
-              <Answer briefing={briefing} copy={copy} />
+              {/* Nothing proposed, nothing to answer: no buttons without an action. */}
+              {briefing.action_type !== "none" && briefing.action_title && <Answer briefing={briefing} copy={copy} />}
             </div>
           </div>
 

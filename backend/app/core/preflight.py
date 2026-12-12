@@ -12,19 +12,17 @@ is the wider list an operator needs before a company's data is on the box:
 * Mail-dependent features with no mail sender (`mail_required_no_sender`): invite-only registration and
   required e-mail verification both need a delivered e-mail; with none, nobody could ever get in. Fatal
   when APP_ENV says production or staging, a warning otherwise (the demo stack runs that way).
-* WARN (always logged): safe but degraded. No mail sender, no LLM key, no error tracking, no proxy
-  setting, no field-encryption key, nobody who can operate the platform, retention still in dry-run in production
-  (`retention_dry_run`: a warning on purpose, see `_retention_findings`), the experimental reasoning loop switched on
-  in production (`reasoning_loop_enabled`: up to 6 model calls per request).
+* WARN (always logged): safe but degraded. No mail sender, LLM key, error tracking, proxy setting or field-encryption
+  key, nobody who can operate the platform, retention still in dry-run in production (`retention_dry_run`, on
+  purpose), the experimental reasoning loop on in production (`reasoning_loop_enabled`: up to 6 model calls a request).
 
 "Production" is `USE_SQLITE=false`, or `APP_ENV` set to `production` or `staging`. Outside it a fatal
 finding is logged as a warning, so a laptop is never blocked.
 
-The schema check (`schema_state`) compares the database's Alembic revision with the head of the
-code's migrations. The API reports it on `/api/v1/ready`; `python -m app.core.preflight --db` runs
-both checks and exits non-zero, for the deploy script and the `migrate` step.
+The schema check (`schema_state`) compares the database's Alembic revision with the code's head (`/api/v1/ready`);
+`python -m app.core.preflight --db` runs both checks plus the database role check (`preflight_datastores`) and exits
+non-zero, for the deploy script and the `migrate` step.
 """
-
 from __future__ import annotations
 
 import logging
@@ -36,6 +34,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from app.core.preflight_budget import budget_findings
+from app.core.preflight_datastores import db_role_findings, redis_findings
 from app.core.preflight_hosts import host_findings
 
 if TYPE_CHECKING:
@@ -440,6 +439,7 @@ def check_settings(settings: Settings, environ: Mapping[str, str] | None = None,
         *_retention_findings(settings, env),
         *_reasoning_findings(settings, env),
         *budget_findings(settings, env),
+        *redis_findings(settings, env),
     ]
     if settings.use_sqlite and app_env(env) in _PRODUCTION_ENVS:
         findings.append(_fatal("sqlite_in_production", f"APP_ENV={app_env(env)} with USE_SQLITE=true: a development database must not hold company data."))
@@ -555,8 +555,7 @@ async def schema_state(conn: Any) -> SchemaState:
 
 
 async def _golden_warning() -> str:
-    """With DEMO_MODE on, say loudly when /demo/guest would refuse (no golden org), serve less than the full demo,
-    or serve sample statements that are going stale (the text lives in demo_nakit.golden_uyarisi)."""
+    """With DEMO_MODE on, say when /demo/guest would refuse, serve less than the full demo or serve stale samples."""
     from app.core.clock import business_today
     from app.database import engine, get_session_factory
     from app.services.demo_nakit import golden_uyarisi
@@ -575,17 +574,20 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     findings = check_settings(settings)
     production = is_production(settings)
-    for finding in findings:
-        print(f"{finding.severity.upper():5} [{finding.code}] {finding.message}")
-    failed = production and any(f.severity == FATAL for f in findings)
+    state = None
     if "--db" in args:
         from app.database import engine
 
-        async def _state() -> SchemaState:
+        async def _state() -> tuple[SchemaState, list[Finding]]:
             async with engine().connect() as conn:
-                return await schema_state(conn)
+                return await schema_state(conn), await db_role_findings(conn, settings)
 
-        state = asyncio.run(_state())
+        state, role_found = asyncio.run(_state())
+        findings = [*findings, *role_found]
+    for finding in findings:
+        print(f"{finding.severity.upper():5} [{finding.code}] {finding.message}")
+    failed = production and any(f.severity == FATAL for f in findings)
+    if state is not None:
         print(f"SCHEMA {state.status}: database={state.current} code={','.join(state.heads) or '-'}")
         failed = failed or state.status in ("behind", "ahead", "unknown")
         if settings.demo_mode:

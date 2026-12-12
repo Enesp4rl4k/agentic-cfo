@@ -32,7 +32,7 @@ from app.services.usage_meter import (
     MeteringUnavailable,
     UsageLimitExceeded,
     check_upload_limit,
-    record_usage_event,
+    meter_upload,
 )
 
 logger = logging.getLogger(__name__)
@@ -58,7 +58,7 @@ async def upload_file(
     Upload a financial document and create an analysis job.
 
     - Requires authentication (Bearer JWT or X-API-Key)
-    - Plan limit check: free=3/mo, starter=5/mo, pro=unlimited
+    - Plan limit check (usage_meter.PLAN_LIMITS; a duplicate that adds no rows is given back)
     - File is streamed to disk in 64 KB chunks — no full RAM load
     - Magic bytes validated on first chunk
     - Job scoped to the authenticated user's organization
@@ -96,7 +96,6 @@ async def upload_file(
                     "plan":     exc.plan,
                     "used":     exc.current,
                     "limit":    exc.limit,
-                    "upgrade_url": "/billing",
                 },
             ) from exc
 
@@ -117,6 +116,11 @@ async def upload_file(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+
+    # ── Record the accepted upload (before the analysis starts: an analysis that ends first must find the marker,
+    # so that a file that adds nothing can be given back, see usage_meter.return_upload) ───────────────────
+    if org_id:
+        await meter_upload(db, str(org_id), str(job.id))
 
     # Full automation: upload tamamlandığında analizi otomatik kuyruğa al.
     queued = False
@@ -157,10 +161,6 @@ async def upload_file(
     except Exception:
         # Upload path must remain resilient even if bus is unavailable.
         pass
-
-    # ── Record successful upload event ────────────────────────────────────────
-    if org_id:
-        await record_usage_event(org_id, "upload", db=db)
 
     return {
         "data": {

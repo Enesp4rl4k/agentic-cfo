@@ -782,6 +782,12 @@ async def run_cfo_analysis(
                 ),
             )
             await db.commit()
+            if not transient and fresh_err is not None and fresh_err.org_id:
+                # A file that ended `failed` (unreadable, rejected) gave the company nothing: its quota is given back
+                # (usage_meter.return_upload; a retry that is not transient is the person's own new upload).
+                from app.services.usage_meter import return_upload
+
+                await return_upload(db, str(fresh_err.org_id), job_id, fresh_err.created_at)
             # Notify SSE subscribers of failure (best-effort, non-fatal)
             try:
                 await publish_job_error(job_id, str(exc))

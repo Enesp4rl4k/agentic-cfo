@@ -13,8 +13,11 @@
 #   * The frontend does NOT read `.env` wholesale: it gets only the variables
 #     it uses, so no backend secret (database password, signing key, API keys)
 #     reaches the internet-facing Next.js container.
-#   * Redis has no password: it is reachable only on the `internal` network,
-#     which only the backend containers (holders of every secret anyway) join.
+#   * Redis requires a password (REDIS_PASSWORD) on top of the `internal` network; every backend container reads it
+#     through REDIS_URL.
+#   * Two database roles (docs/ops/runbook.md, §7): POSTGRES_USER is the OWNER (owns the schema,
+#     runs Alembic and pg_dump; used by `migrate` only), POSTGRES_APP_USER is the DML-only role every long-running
+#     service connects as (no CREATE, no superuser). deploy/postgres/10-app-role.sh creates it.
 #   * APP_ENV is set here (production by default; `APP_ENV=staging` in .env on
 #     a staging box), so the preflight's production rules are FATAL, not WARN.
 #   * Startup order: `migrate` (alembic upgrade head, then the preflight with
@@ -47,9 +50,16 @@ x-backend-env: &backend-env
   POSTGRES_HOST: postgres
   POSTGRES_PORT: "5432"
   POSTGRES_DB: ${POSTGRES_DB:-aicfo}
-  POSTGRES_USER: ${POSTGRES_USER:-aicfo}
-  # POSTGRES_PASSWORD: from .env (env_file below).
+  # The DML-only application role (the owner's credentials are given to `migrate` alone; this overrides the
+  # POSTGRES_USER / POSTGRES_PASSWORD that env_file would otherwise hand every service).
+  POSTGRES_USER: ${POSTGRES_APP_USER:-aicfo_app}
+  POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:?}
+  # The preflight (--db) refuses a role that is a superuser or can CREATE; Redis without a password is refused too.
+  DB_REQUIRE_LEAST_PRIVILEGE: "true"
+  REDIS_REQUIRE_PASSWORD: "true"
+  # The password is not part of the URL here: Settings add REDIS_PASSWORD to it (app/config_limits.py).
   REDIS_URL: redis://redis:6379/0
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?}
   # Crons live in the arq analysis worker only (backend/app/scheduler.py).
   SCHEDULER_PROCESS: worker
   # One proxy (Caddy) in front: the rightmost X-Forwarded-For entry is the real
@@ -142,9 +152,14 @@ services:
     environment:
       - POSTGRES_DB=${POSTGRES_DB:-aicfo}
       - POSTGRES_USER=${POSTGRES_USER:-aicfo}
-      - POSTGRES_PASSWORD   # value from .env, by name only
+      - POSTGRES_PASSWORD   # the OWNER's password; value from .env, by name only
+      # The DML-only role the services connect as, created by deploy/postgres/10-app-role.sh on an EMPTY volume only
+      # (upgrade of an existing volume: docs/ops/runbook.md, §7).
+      - POSTGRES_APP_USER=${POSTGRES_APP_USER:-aicfo_app}
+      - POSTGRES_APP_PASSWORD=${POSTGRES_APP_PASSWORD:?}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres/10-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
     networks:
       - internal
     shm_size: 256mb
@@ -163,14 +178,15 @@ services:
     restart: unless-stopped
     # volatile-lru, not allkeys-lru: ARQ queue/result keys carry no TTL (see
     # docker-compose.yml). appendonly: a restart must not drop queued jobs.
+    # The password comes from the environment, not from the command line (`ps` and `docker inspect` show the latter);
+    # `exec` makes redis-server PID 1. REDISCLI_AUTH lets redis-cli (health check, operators) authenticate.
     command:
-      - redis-server
-      - --maxmemory
-      - 512mb
-      - --maxmemory-policy
-      - volatile-lru
-      - --appendonly
-      - "yes"
+      - sh
+      - -c
+      - exec redis-server --maxmemory 512mb --maxmemory-policy volatile-lru --appendonly yes --requirepass "$$REDIS_PASSWORD"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
     volumes:
       - redis_data:/data
     networks:
@@ -178,7 +194,8 @@ services:
     mem_limit: 640m   # maxmemory 512mb + append-only rewrite headroom
     cpus: 0.5
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      # `ping` without the password answers NOAUTH, which is not PONG: require the exact answer.
+      test: ["CMD-SHELL", "redis-cli ping | grep -q '^PONG$$'"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -187,9 +204,16 @@ services:
   migrate:
     <<: *backend
     restart: "no"
-    # alembic first, then the preflight (configuration + schema at head): a
-    # deploy with an unsafe configuration stops here, before anything runs.
-    command: ["sh", "-c", "alembic upgrade head && python -m app.core.preflight --db"]
+    # alembic first, then the LangGraph checkpoint tables (also DDL), then the preflight (configuration + schema at
+    # head): a deploy with an unsafe configuration stops here, before anything runs. This is the only service that
+    # connects as the OWNER role: the others cannot create or alter anything.
+    command: ["sh", "-c", "alembic upgrade head && python -m app.agents.checkpoint_setup && python -m app.core.preflight --db"]
+    environment:
+      <<: *backend-env
+      POSTGRES_USER: ${POSTGRES_USER:-aicfo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      # It IS the owner: the least-privilege check applies to the services that run afterwards.
+      DB_REQUIRE_LEAST_PRIVILEGE: "false"
     networks:
       - internal
     mem_limit: 512m

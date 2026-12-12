@@ -53,13 +53,16 @@ export type NavOptions = {
   sizeProfile?: SizeProfile | null;
   /** The signed-in role. An entry that names a role class is drawn only once the role is known and is in it. */
   role?: string | null;
+  /** The signed-in person runs the platform. An entry marked `operator` is drawn only when this is true. */
+  isOperator?: boolean | null;
 };
 
-type NavItem = { href: string; trPack?: boolean; cls?: RoleClass };
+type NavItem = { href: string; trPack?: boolean; cls?: RoleClass; operator?: boolean };
 type NavGroup<T extends NavItem> = { label: string; items: T[] };
 
 /** An entry for one role class is not offered to anyone else, and not under "Daha fazla" either. */
-function roleHides(item: NavItem, { role }: NavOptions): boolean {
+function roleHides(item: NavItem, { role, isOperator }: NavOptions): boolean {
+  if (item.operator && !isOperator) return true;
   return item.cls !== undefined && !hasRoleClass(role, item.cls);
 }
 

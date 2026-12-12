@@ -6,12 +6,14 @@
 set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-shellcheck scripts/backup.sh scripts/restore-drill.sh scripts/check-prod-compose.sh
+shellcheck scripts/backup.sh scripts/restore-drill.sh scripts/check-prod-compose.sh deploy/postgres/10-app-role.sh
 
 [[ -e .env ]] && { echo "check-prod-compose: refusing to overwrite an existing .env" >&2; exit 2; }
 trap 'rm -f .env' EXIT
 cp .env.example .env
-echo "POSTGRES_PASSWORD=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')" >> .env
+for secret in POSTGRES_PASSWORD POSTGRES_APP_PASSWORD REDIS_PASSWORD; do
+  echo "${secret}=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')" >> .env
+done
 printf '%s\n' APP_DOMAIN=app.example.test API_DOMAIN=api.example.test \
   ACME_EMAIL=ops@example.test >> .env
 docker compose -f docker-compose.prod.yml config -q
@@ -72,6 +74,26 @@ for name in ("backend", "worker", "worker-maintenance"):
 for name in ("worker", "worker-maintenance"):
     if not services[name].get("healthcheck") or not services[name].get("stop_grace_period"):
         errors.append(f"{name}: needs a healthcheck and stop_grace_period")
+
+# Two database roles and a Redis password: only `migrate` connects as the owner; every long-running backend service
+# connects as the DML-only role and tells the preflight to insist on it.
+owner = services["migrate"]["environment"]
+for name in ("backend", "worker", "worker-maintenance"):
+    env = services[name]["environment"]
+    if env.get("POSTGRES_USER") == owner.get("POSTGRES_USER"):
+        errors.append(f"{name} connects as the owner role {owner.get('POSTGRES_USER')!r}")
+    if env.get("POSTGRES_PASSWORD") == owner.get("POSTGRES_PASSWORD"):
+        errors.append(f"{name} uses the owner's database password")
+    if env.get("DB_REQUIRE_LEAST_PRIVILEGE") != "true" or env.get("REDIS_REQUIRE_PASSWORD") != "true":
+        errors.append(f"{name}: DB_REQUIRE_LEAST_PRIVILEGE and REDIS_REQUIRE_PASSWORD must be 'true'")
+    if not env.get("REDIS_PASSWORD") or "@" in env.get("REDIS_URL", ""):
+        errors.append(f"{name}: REDIS_PASSWORD is not set (Settings add it to REDIS_URL)")
+if "checkpoint_setup" not in " ".join(services["migrate"].get("command") or []):
+    errors.append("migrate does not create the checkpoint tables as the owner")
+if "--requirepass" not in " ".join(services["redis"].get("command") or []):
+    errors.append("redis has no --requirepass")
+if not any("10-app-role.sh" in str(v) for v in services["postgres"].get("volumes", [])):
+    errors.append("postgres does not mount deploy/postgres/10-app-role.sh")
 
 if errors:
     print("check-prod-compose: FAIL", *errors, sep=chr(10) + "  - ", file=sys.stderr)

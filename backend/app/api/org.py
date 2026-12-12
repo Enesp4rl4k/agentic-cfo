@@ -175,12 +175,20 @@ async def _base_fields(db: AsyncSession, org: Organization) -> dict[str, Any]:
     """How this organisation's money is labelled: `base_currency` above is only the stored column (its default
     is USD), so screens format with `effective_currency` (`core/currency_totals.effective_base`)."""
     from app.services.ledger_base import effective_base_of
+    from app.services.usage_meter import MeteringUnavailable, get_org_plan
 
     eb = await effective_base_of(db, str(org.id))
+    # The plan is the resolver's answer (the subscription row), never the stale `organizations.plan` column.
+    # A plan that cannot be read is said so ("unknown"), not shown as "free".
+    try:
+        plan = await get_org_plan(str(org.id), db)
+    except MeteringUnavailable:
+        plan = "unknown"
     return {
         "base_currency_confirmed": org.base_currency_confirmed_at is not None,
         "effective_currency": eb.run_currency,
         "base_state": eb.state,
+        "plan": plan,
     }
 
 

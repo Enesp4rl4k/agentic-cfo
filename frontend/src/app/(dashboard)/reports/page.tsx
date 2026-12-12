@@ -19,7 +19,8 @@ import {
   DollarSign,
   Layers,
 } from "lucide-react";
-import { useReports } from "@/hooks/useCFO";
+import { useJobs, useReports } from "@/hooks/useCFO";
+import { pickReportJob } from "@/lib/reports-job";
 import { downloadReport } from "@/lib/api/cfo";
 import { fetchWithAuth } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
@@ -364,28 +365,58 @@ function EmptyReports() {
 
 export default function ReportsPage() {
   const searchParams = useSearchParams();
-  const jobId = searchParams.get("job");
+  const linked = searchParams.get("job");
+  const [chosen, setChosen] = useState<string | null>(null);
+
+  const { data: jobs, isLoading: jobsLoading, isError: jobsError } = useJobs();
+  const jobId = pickReportJob(jobs, chosen, linked);
+  const finished = (jobs ?? [])
+    .filter((j) => j.status === "completed")
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   const { data: reports, isLoading, isError } = useReports(jobId);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const rep = t.reports;
+  const dateTag = locale === "tr" ? "tr-TR" : "en-US";
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-8">
       <PageHead step={3} title={rep.title} subtitle={rep.subtitle} />
       <ForecastScorecard />
 
-      {!jobId && (
+      {finished.length > 1 && (
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">{rep.pickAnalysis}</span>
+          <select
+            value={jobId ?? ""}
+            onChange={(e) => setChosen(e.target.value)}
+            className="min-h-10 max-w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+          >
+            {finished.map((j) => (
+              <option key={j.job_id} value={j.job_id}>
+                {rep.optionLabel
+                  .replace("{file}", j.filename)
+                  .replace("{date}", new Date(j.created_at).toLocaleDateString(dateTag))}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {jobsError && !jobId && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-md border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground"
+          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm text-destructive"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          {rep.noJob}
+          {rep.loadError}
         </div>
       )}
 
-      {jobId && isLoading && (
+      {/* No finished upload yet is an empty state with the way forward, not an error. */}
+      {!jobId && !jobsLoading && !jobsError && <EmptyReports />}
+
+      {((jobsLoading && !jobId) || (jobId && isLoading)) && (
         <div className="space-y-3">
           {[...Array(3)].map((_, i) => (
             <div key={i} className="h-20 animate-pulse rounded-lg bg-muted" />

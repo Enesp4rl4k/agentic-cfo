@@ -21,7 +21,7 @@ const bank = bankStatement();
 const invoices = invoiceList();
 const asOf = tr(bank.asOf); // "19.11.2026": how the setup page writes the statement date
 const asOfLong = bank.asOf.toLocaleDateString("tr-TR", { day: "numeric", month: "long" }); // "19 Kasım"
-const todayLong = E2E_NOW.toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+const todayLong = E2E_NOW.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
 
 const S: {
   bankJob?: string;
@@ -296,6 +296,10 @@ test.describe("Pilot flow", () => {
     const jobId = (await up.json()).data.job_id;
     // Bad news is shown, never a reason to wait for an approval.
     await expect.poll(async () => (await (await request.get(`${API}/analysis/${jobId}`, { headers: bearer(owner.token) })).json()).data.status, { timeout: 120_000 }).toBe("completed");
+    // "completed" is the analysis; the company ledger (what the briefing and the radar read) takes this upload a moment
+    // later. The status says when: `ledger_pending` is true until the rows are in. Asking the briefing before then
+    // reads the company without this file ("insufficient_history"), which is what an earlier run of this step caught.
+    await expect.poll(async () => (await (await request.get(`${API}/analysis/${jobId}`, { headers: bearer(owner.token) })).json()).data.ledger_pending, { timeout: 60_000 }).toBe(false);
 
     const dashboard = await (await request.get(`${API}/dashboard/${jobId}`, { headers: bearer(owner.token) })).json();
     const { runway, alerts } = dashboard.data.forecast;
@@ -461,7 +465,7 @@ test.describe("Pilot flow", () => {
     });
     const [mail] = probe<OutboxRow[]>("outbox", OWNER);
     expect(mail.status).toBe("pending"); // released, waiting for the mail worker: nothing was delivered anywhere
-    expect(mail.subject).toMatch(/^Pazartesi bülteni/);
+    expect(mail.subject).toMatch(/^Tiphys Pazartesi bülteni — \d{1,2} \p{L}+ \d{4}$/u);
     expect(mail.body).toContain(`${todayLong} tarihli verilere göre`);
     expect(mail.body).toContain("₺");
     expect(mail.body).toContain("Nakit pisti yaklaşık 21,8 ay"); // the runway is in the e-mail, through the same outbox

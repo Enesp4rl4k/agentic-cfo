@@ -24,6 +24,7 @@ import logging
 import os
 from collections import deque
 from email.mime.text import MIMEText
+from email.utils import formataddr, parseaddr
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -53,6 +54,16 @@ def _record(channel: str, recipient: str, subject: str) -> str:
     return "sent:noop"
 
 
+def sender_header(configured: str, brand: str) -> str:
+    """The From header: the product's name as the display name over the configured address.
+
+    A name already written in the setting ("Ayşe <a@b.c>") is kept; a bare address gets the brand
+    name. CR/LF cannot reach the header (formataddr refuses them; we also flatten the brand)."""
+    name, address = parseaddr(configured)
+    shown = " ".join((name or brand or "").split())
+    return formataddr((shown, address)) if shown else address
+
+
 def _one_line(value: str) -> bool:
     return "\r" not in value and "\n" not in value
 
@@ -74,7 +85,9 @@ async def send_plain_email(recipient: str, subject: str, body: str) -> str:
         return "failed:aiosmtplib is not installed"
     msg = MIMEText(body, "plain", "utf-8")
     msg["Subject"] = subject
-    msg["From"] = settings.notification_from
+    from app.core.branding import get_brand
+
+    msg["From"] = sender_header(settings.notification_from, get_brand().name)
     msg["To"] = recipient
     try:
         await aiosmtplib.send(

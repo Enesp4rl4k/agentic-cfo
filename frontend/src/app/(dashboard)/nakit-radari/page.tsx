@@ -18,6 +18,8 @@ import {
 } from "@/lib/api/ledger";
 import { cn, formatCurrency } from "@/lib/utils";
 import { BaseCurrencyNotice } from "@/components/ui/other-currency-lines";
+import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
+import { refetchWhilePending, useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
 import { WhatIfRadarPanel } from "@/components/simulation/WhatIfRadarPanel";
 import { ConsolidatedRadarView } from "@/components/consolidation/ConsolidatedRadarView";
 import { getConsolidatedRadar } from "@/lib/api/consolidation";
@@ -37,10 +39,12 @@ type Copy = ReturnType<typeof useI18n>["t"]["cashRadar"];
 type Fmt = (value: number) => string;
 
 function MondayBriefingSection({ copy }: { copy: Copy }) {
+  const { t } = useI18n();
   const [recordedDecision, setRecordedDecision] = useState<string | null>(null);
   const { data: briefing, isLoading } = useQuery({
     queryKey: BRIEFING_KEY,
     queryFn: () => getMondayBriefing(),
+    refetchInterval: (q) => refetchWhilePending(q.state.data?.ledger_update === "guncelleniyor"),
   });
 
   const respondMutation = useMutation({
@@ -71,17 +75,27 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
           <Calendar className="h-5 w-5 text-primary" aria-hidden="true" />
           <h2 className="text-base font-semibold">{copy.briefingTitle}</h2>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-          {copy.briefingVerified}
-        </span>
+        {/* "Verified against the ledger" is said only for figures that exist: the server says they were
+            verified, there is data, and the balance they rest on is proven. */}
+        {briefing.verified && briefing.has_data && briefing.balance_known && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            {copy.briefingVerified}
+          </span>
+        )}
       </div>
 
       <p className="text-sm font-normal leading-relaxed text-foreground">
         {briefing.full_text}
       </p>
 
-      {briefing.action_title && (
+      {!briefing.has_data && briefing.ledger_update !== "guncelleniyor" && briefing.upload_path && (
+        <Link href={briefing.upload_path} className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary underline-offset-4 hover:underline">
+          {t.ledgerUpdate.emptyUpload}
+        </Link>
+      )}
+
+      {briefing.action_type !== "none" && briefing.action_title && (
         <div className="space-y-2 rounded-lg border border-border/60 bg-background/80 p-3 sm:p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -441,7 +455,16 @@ export default function NakitRadariPage() {
   const [viewMode, setViewMode] = useState<"individual" | "consolidated">("individual");
   const [pickedWeek, setPickedWeek] = useState<number | null>(null);
 
-  const { data: radar, isLoading, isError } = useQuery({ queryKey: RADAR_KEY, queryFn: getCashRadar });
+  const { data: radar, isLoading, isError } = useQuery({
+    queryKey: RADAR_KEY,
+    queryFn: getCashRadar,
+    // The ledger is written some seconds after an upload reads "completed": ask again until it is.
+    refetchInterval: (q) => refetchWhilePending(q.state.data?.ledger_update === "guncelleniyor"),
+  });
+  const ledgerUpdate = radar?.ledger_update ?? null;
+  useRefreshWhenLedgerDone(ledgerUpdate === "guncelleniyor");
+  // Nothing in the ledger yet and its write is running: "no balance" would be untrue, so only that is said.
+  const settling = ledgerUpdate === "guncelleniyor" && !!radar && isEmpty(radar);
   // The radar is in the same effective currency as the P&L (backend `effective_base`), not the column default.
   const fmt: Fmt = (value) => (radar?.currency ? formatCurrency(value, radar.currency, locale) : orgFmt(value));
   const { data: consolidatedRadar } = useQuery({
@@ -501,6 +524,9 @@ export default function NakitRadariPage() {
 
         {viewMode === "individual" && radar && (
           <>
+            <LedgerUpdateNotice state={ledgerUpdate} />
+            {settling ? null : (
+              <>
             {/* Cash running out is said before anything else. */}
             {(radar.runway?.level === "critical" || radar.runway?.attention) && <Runway radar={radar} copy={copy} locale={locale} />}
             {!isEmpty(radar) && <RadarAnswer radar={radar} copy={copy} fmt={fmt} locale={locale} />}
@@ -541,6 +567,8 @@ export default function NakitRadariPage() {
                   )}
                 </div>
                 <NotCounted radar={radar} copy={copy} fmt={fmt} />
+              </>
+            )}
               </>
             )}
           </>

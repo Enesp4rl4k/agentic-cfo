@@ -168,6 +168,28 @@ async def validate_and_upload(
     except UploadLimitError as exc:
         raise HTTPException(status_code=413, detail=str(exc)) from exc
 
+    # The same plan gate as POST /upload (the browser posts here, not there): refused before any work is done.
+    if user.org_id:
+        from app.services.usage_meter import (
+            MeteringUnavailable,
+            UsageLimitExceeded,
+            check_upload_limit,
+        )
+
+        try:
+            await check_upload_limit(str(user.org_id), db)
+        except MeteringUnavailable as exc:  # fail closed: a limit that cannot be counted is not "0 used"
+            raise HTTPException(
+                status_code=503,
+                detail="Kullanım sayacı şu an okunamıyor; yükleme geçici olarak durduruldu. Lütfen tekrar deneyin.",
+            ) from exc
+        except UsageLimitExceeded as exc:
+            raise HTTPException(
+                status_code=402,
+                detail={"error": "plan_limit_exceeded", "message": str(exc), "resource": exc.resource,
+                        "plan": exc.plan, "used": exc.current, "limit": exc.limit},
+            ) from exc
+
     # Phase 1: validate
     ext = get_extension(file.filename)
     validation_result = None
@@ -239,6 +261,10 @@ async def validate_and_upload(
                 smmm_client_id=client_id,
             )
             job_id = job.id
+            if user.org_id:  # counted before the analysis starts, as POST /upload does (see usage_meter.return_upload)
+                from app.services.usage_meter import meter_upload
+
+                await meter_upload(db, str(user.org_id), str(job.id))
 
             # Queue the analysis. The comment above says "same as /upload" and
             # the job creation was indeed copied — the enqueue was not, so every

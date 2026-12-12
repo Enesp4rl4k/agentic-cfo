@@ -87,6 +87,7 @@ B=/tmp/aicfo-<tarih>
 dc exec -T postgres dropdb -U aicfo aicfo
 dc exec -T postgres createdb -U aicfo aicfo
 dc exec -T postgres pg_restore -U aicfo -d aicfo --no-owner --exit-on-error < $B/db.dump
+dc exec -T postgres sh /docker-entrypoint-initdb.d/10-app-role.sh   # uygulama rolünün yetkileri (§7); dump onları taşır, ama bu rolden ÖNCE alınmış arşivde yoktur
 dc run --rm --no-deps -T --entrypoint sh backend -c 'rm -rf /app/uploads/* && tar -C /app -xzf -' < $B/uploads.tar.gz
 [ -f $B/data.tar.gz ] && dc run --rm --no-deps -T --entrypoint sh backend -c 'rm -rf /app/data/* && tar -C /app -xzf -' < $B/data.tar.gz   # boardroom hafızası; eski arşivde yoktur
 rm -rf $B
@@ -94,6 +95,7 @@ dc up -d
 ```
 
 Arşivin alembic revizyonu çalışan imajdan eskiyse `migrate` onu ileri taşır; yeniyse o revizyonun imajına geçin (§2).
+Roller veritabanı dökümünde değil kümededir (§7): `dropdb`/`createdb` rolü silmez; sıfırdan bir volume'a geri yüklüyorsanız rolü postgres konteynerinin ilk açılışı kurar.
 
 ## 6. Olay adımları
 
@@ -102,6 +104,7 @@ Arşivin alembic revizyonu çalışan imajdan eskiyse `migrate` onu ileri taşı
 | Belirti | Bakılacak | Olası çözüm |
 |---|---|---|
 | Site hiç açılmıyor / TLS hatası | `dc ps`, `dc logs caddy` | DNS IP'yi gösteriyor mu; 80/443 açık mı; `caddy_data` volume'u silinmediyse sertifika oradadır. |
+| Servisler "password authentication failed" / "permission denied" / `db_role_too_privileged` / `redis_no_password` ile başlamıyor | `dc logs backend \| head -40` | §7: uygulama rolü kurulmamış ya da parolası `.env` ile uyuşmuyor; Redis parolası boş. |
 | 502 | `dc ps backend frontend`, `dc logs --tail=200 backend` | `migrate` başarısız mı (§1); Postgres/Redis healthy mi. |
 | Analizler "analyzing"de kalıyor | `dc logs worker`, `dc exec redis redis-cli ZCARD arq:queue:analysis` | Worker çalışıyor mu; reaper 10 dakikada bir süresi geçmiş işleri kapatır. `dc restart worker`. |
 | Zamanlanmış işler çalışmıyor | `dc logs worker \| grep -i scheduler` | `CFO Scheduler started` yoksa `SCHEDULER_PROCESS`/`SCHEDULER_ENABLED`'a bakın. API'de "not started … owned by worker" satırı beklenen durumdur. |
@@ -110,3 +113,34 @@ Arşivin alembic revizyonu çalışan imajdan eskiyse `migrate` onu ileri taşı
 | **Veri sızıntısı şüphesi** | Erişim logları (`dc logs caddy`), `JobLog`/audit tabloları | Sahibi hemen arayın. KVKK: ihlal Kurul'a ve ilgili kişilere bildirilir — süre ve içerik için hukukçuya danışın; kanıtı silmeyin, konteynerleri yeniden oluşturmadan önce logları kopyalayın. |
 
 Olay kapandıktan sonra: ne oldu, neden, neyi değiştirdik — kısa bir not ve gerekiyorsa bu runbook'a bir satır.
+
+## 7. Veritabanı rolleri ve Redis parolası
+
+Uygulama Postgres'e **iki rolle** bağlanır (hazırlık tablosu 8.12). Postgres imajı `POSTGRES_USER`'ı süper kullanıcı olarak kurar; bu rol **sahip**tir ve yalnızca şemayı değiştirenler kullanır:
+
+| Rol | Env | Kim kullanır | Yetki |
+|---|---|---|---|
+| Sahip | `POSTGRES_USER` / `POSTGRES_PASSWORD` | `migrate` (alembic + LangGraph checkpoint tabloları), `backup.sh` (`pg_dump`), `restore-drill.sh`, siz (`dc exec postgres psql -U aicfo`) | şemanın sahibi, süper kullanıcı |
+| Uygulama | `POSTGRES_APP_USER` (varsayılan `aicfo_app`) / `POSTGRES_APP_PASSWORD` | `backend`, `worker`, `worker-maintenance` | `LOGIN`, veritabanına `CONNECT`, `public` şemasında `USAGE`; tüm tablolarda `SELECT/INSERT/UPDATE/DELETE`, tüm sequence'lerde `USAGE/SELECT`; sahibin sonradan yarattıkları için `ALTER DEFAULT PRIVILEGES`. **Yok:** süper kullanıcı, `CREATEDB`, `CREATEROLE`, `REPLICATION`, `BYPASSRLS`, herhangi bir şemada `CREATE`, `TRUNCATE`, sahiplik (`ALTER/DROP/CREATE INDEX` yapamaz) |
+
+Çalışma anında DDL yapan her yer ya migrasyona taşındı ya da "tablo yoksa" kolu bıraktı: `agent_memory_episodes` (migrasyon 082; kod yalnızca tablo yokken, geliştirmede yaratır), LangGraph checkpoint tabloları (`python -m app.agents.checkpoint_setup`, `migrate` içinde; uygulama yalnızca kitaplığın migrasyon tablosunu okur). `pg_advisory_*` kilitleri, `ON CONFLICT`, `SELECT ... FOR UPDATE` ve `pg_roles`/`pg_catalog` okumaları ek yetki istemez. Önyükleme betiği: [`deploy/postgres/10-app-role.sh`](../../deploy/postgres/10-app-role.sh) (idempotent).
+
+**Yeni kurulum.** `.env`'e `POSTGRES_APP_PASSWORD` ve `REDIS_PASSWORD` ekleyin (`openssl rand -hex 24`; Redis parolası URL'ye girer, bu yüzden yalnızca hex/alfanümerik olmalı), `./scripts/up-prod.sh`. Postgres boş volume'da betiği kendisi çalıştırır.
+
+**Var olan volume'u yükseltmek (bir kez, deploy'dan ÖNCE).** Postgres'in `docker-entrypoint-initdb.d` dizini yalnızca boş volume'da okunur, bu yüzden:
+
+```bash
+# 1. .env'e POSTGRES_APP_PASSWORD ve REDIS_PASSWORD ekleyin (POSTGRES_APP_USER isteğe bağlı)
+./scripts/backup.sh                                                       # önce yedek
+dc up -d postgres                                                          # yeni compose ile, betik konteynere bağlanır
+dc exec -T postgres sh /docker-entrypoint-initdb.d/10-app-role.sh        # rolü yaratır, mevcut tablolara yetki verir; tekrar çalıştırmak zararsızdır (parolayı da yeniler)
+./scripts/up-prod.sh                                                       # migrate (sahip) → servisler (uygulama rolü); Redis parolayla yeniden başlar
+```
+
+Redis `requirepass` ile yeniden başlar: kuyrukta bekleyen işler AOF'tan döner, eski parolasız istemci kalmaz (hepsi `REDIS_URL`'yi okur).
+
+**Kontrol.** `dc exec backend python -m app.core.preflight --db` → `PREFLIGHT ok (production)`, `db_role_too_privileged` ya da `redis_no_password` yok. Elle: `dc exec -T postgres psql -U aicfo -d aicfo -c "\du"` (uygulama rolünde yalnızca `Login` özniteliği olmalı) ve `dc exec redis redis-cli ping` (konteynerde `REDISCLI_AUTH` var: `PONG`).
+
+**Parola döndürme.** `.env`'de `POSTGRES_APP_PASSWORD`'ü değiştirin, betiği yeniden çalıştırın (`ALTER ROLE ... PASSWORD`), `dc up -d`. Redis için `REDIS_PASSWORD`'ü değiştirip `dc up -d redis backend worker worker-maintenance`.
+
+**Sınırlar (olduğu gibi).** Sahip rolü hâlâ süper kullanıcıdır (postgres imajının kuruluşu) ve parolası `.env`'dedir; yalnızca `migrate` konteynerine verilir, uzun süre çalışan servislere verilmez. Helm/k8s bildirimleri bu rolleri henüz kurmaz: orada `DB_REQUIRE_LEAST_PRIVILEGE` ve `REDIS_REQUIRE_PASSWORD` kapalıdır (bulgular UYARI olur). Hiçbiri gerçek bir sunucuda çalıştırılmadı; kanıt CI'daki `Production stack (compose)` işidir (`scripts/stack-ci.sh migrations`/`preflight`/`backup`/`restore`).

@@ -36,6 +36,7 @@ from typing import Any
 from app.agents.orchestration.scan_support import active_orgs, kri_alert_words, kri_key
 from app.core import degraded
 from app.services import outbox
+from app.services.mail_text import alert_body, alert_subject
 
 logger = logging.getLogger(__name__)
 
@@ -488,8 +489,7 @@ class ProactiveAlertOrchestrator:
                 org_id=alert.org_id,
                 channel="email",
                 recipient=address,
-                subject=alert.title,
-                body=alert.body,
+                subject=alert_subject(alert.title), body=alert_body(alert.body),
                 source="proactive_alert",
                 source_ref=alert.alert_id,
             )
