@@ -56,6 +56,7 @@ from app.services.ingest.rows import (
     _try_parse_csv,
     belge_metni,
 )
+from app.services.ingest.tablo_kontrol import NO_TRANSACTIONS_READ, Okunamayan, okunamayan
 from app.services.pdf_isolation import apply_pdf_notes, ingest_hata_metni
 
 logger = logging.getLogger(__name__)
@@ -521,18 +522,14 @@ async def _belgeyi_oku(
             ledger.reset()
 
         # ── Strategy 2: LLM fallback ───────────────────────────────────────
-        logger.info("job=%s — no bank or CSV parser matched, using LLM extraction", state.get("job_id"))
+        if file_type in ("csv", "xlsx", "xls") and (nothing := okunamayan(raw_text)):  # no date/amount, no rows: refused, nothing sent
+            return nothing.result()
         if skipped := await begin_document_extraction(state.get("org_id")):  # `off` / strict mode: nothing leaves
             return SkillResult(ok=False, detail=skipped, needs_review=True, confidence=0.4)
         raw_transactions, kismi = await parca_parca_oku(raw_text, _extract_transactions_with_llm, settings)
 
-        if not raw_transactions:
-            return SkillResult(
-                ok=False,
-                detail="LLM returned no transactions from the document.",
-                needs_review=True,
-                confidence=0.4,
-            )
+        if not raw_transactions:  # the model read nothing: an explained failure, not "approve 0 rows"
+            return Okunamayan(NO_TRANSACTIONS_READ, [], 0).result()
 
         # Detect currency once from the document header — avoids per-transaction guessing
         detected_currency = _detect_currency(raw_text)

@@ -145,13 +145,13 @@ async def node_data_ingestion(state: CFOState, config: RunnableConfig) -> CFOSta
     _keep_base_currency(state, patch)
 
     if not result.ok:
-        patch.update({"halted": True, "awaiting_review": True, "error": result.detail})
+        patch.update({"halted": True, "awaiting_review": not patch.get("unreadable"), "error": result.detail})  # a refused file is not held
     if result.needs_review:
         patch["awaiting_review"] = True
     # Below the auto-proceed bar the run is held for a person — but still
     # analysed, so the person reviews numbers, not a blank (plan v7 §P0).
     # (a measured 0.0 is the lowest confidence there is, not "unset")
-    if float(patch.get("min_confidence", 1.0)) < CONFIDENCE_AUTO_PROCEED_MIN:
+    if not patch.get("unreadable") and float(patch.get("min_confidence", 1.0)) < CONFIDENCE_AUTO_PROCEED_MIN:
         patch["awaiting_review"] = True
 
     # After ingestion, build routing plan for downstream agents

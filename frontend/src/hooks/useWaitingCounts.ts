@@ -60,7 +60,7 @@ export function useWaitingCounts(enabled = true): WaitingCounts {
   const accounts = useQuery({ queryKey: WAITING_KEYS.accounts, queryFn: listAccountQuestions, ...options });
 
   const counts = {
-    analyses: analyses.data?.length ?? 0,
+    analyses: analyses.data?.filter((a) => a.can_approve !== false).length ?? 0,  // an analysis with no row has nothing to decide
     rows: rows.data?.length ?? 0,
     duplicates: duplicates.data?.length ?? 0,
     settlements: settlements.data?.length ?? 0,

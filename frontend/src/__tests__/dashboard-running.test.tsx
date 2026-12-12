@@ -90,10 +90,13 @@ describe("/pnl for a run that is not a result yet", () => {
   });
 
   it("gives the reason a run failed", async () => {
-    cfo.getJobStatus.mockResolvedValue(job("failed", { error: "Tarih sütunu bulunamadı." }));
+    cfo.getJobStatus.mockResolvedValue(job("failed", { error: "Boom: KeyError", unreadable: { code: "no_date_amount_columns", headers: ["Ad", "Soyad", "Şehir"], expected: ["tarih", "tutar"] } }));
     cfo.getDashboard.mockRejectedValue(new Error("404"));
     renderWithQuery(<PnLPage />);
     expect(await screen.findByText(copy.failedTitle, {}, { timeout: 8000 })).toBeInTheDocument();
-    expect(screen.getByText("Tarih sütunu bulunamadı.")).toBeInTheDocument();
+    expect(screen.getByText(/tarih ve tutar sütunları bulunamadı/)).toBeInTheDocument();
+    expect(screen.getByText("Bulunan başlıklar: Ad, Soyad, Şehir")).toBeInTheDocument();
+    expect(screen.queryByText(/KeyError/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Onayla/ })).toBeNull();
   });
 });

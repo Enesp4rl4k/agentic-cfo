@@ -95,12 +95,15 @@ export function HeldAnalysesSection() {
           <li key={analysis.id}>
             <Card className="space-y-3 p-4">
               <p className="m-0 text-sm font-medium">{analysis.filename}</p>
-              <HeldReasons reasons={analysis.reasons} />
-              {analysis.proves_balance && <p className="m-0 text-sm">{copy.balanceProven}</p>}
+              {/* No row in it: nothing to approve, so no approve button, no balance claim and no decision packet. */}
+              <HeldReasons reasons={analysis.can_approve === false ? [{ code: "no_rows" }] : analysis.reasons} />
+              {analysis.can_approve !== false && analysis.proves_balance && <p className="m-0 text-sm">{copy.balanceProven}</p>}
               <div className="flex flex-wrap items-center gap-2">
-                <CanButton action="edit" className="min-h-[44px]" disabled={decide.isPending} onClick={() => setPending({ analysis, action: "approve" })}>
-                  {copy.approve}
-                </CanButton>
+                {analysis.can_approve !== false && (
+                  <CanButton action="edit" className="min-h-[44px]" disabled={decide.isPending} onClick={() => setPending({ analysis, action: "approve" })}>
+                    {copy.approve}
+                  </CanButton>
+                )}
                 <CanButton action="edit" variant="outline" className="min-h-[44px]" disabled={decide.isPending} onClick={() => setPending({ analysis, action: "reject" })}>
                   {copy.reject}
                 </CanButton>
@@ -108,7 +111,7 @@ export function HeldAnalysesSection() {
                   <Link href={`/pnl?job=${analysis.id}`}>{copy.viewResults}</Link>
                 </Button>
               </div>
-              <DecisionPacketPanel jobId={analysis.id} />
+              {analysis.can_approve !== false && <DecisionPacketPanel jobId={analysis.id} />}
             </Card>
           </li>
         ))}

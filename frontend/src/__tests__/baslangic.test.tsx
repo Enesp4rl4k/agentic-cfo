@@ -160,10 +160,12 @@ describe("Başlangıç", () => {
   it("shows a failed analysis with its reason and a way to retry", async () => {
     api.baslangicDurumu.mockResolvedValue(durum({
       son_analiz: { id: "job-2", durum: "failed", onay_bekliyor: false, guven: null,
-                    dosya: "ekstre.csv", hata: "Tarih sütunu bulunamadı.", olusturma: null },
+                    dosya: "ekstre.csv", hata: "Boom: KeyError 'tarih'", olusturma: null },
     }));
     renderPage();
-    expect(await screen.findByText("Tarih sütunu bulunamadı.")).toBeInTheDocument();
+    // The stored error text is internal: the customer reads a Turkish sentence, never the raw string.
+    expect(await screen.findByText(/Bu analiz tamamlanamadı\. Dosyayı kontrol edip/)).toBeInTheDocument();
+    expect(screen.queryByText(/KeyError/)).toBeNull();
     expect(screen.getByRole("link", { name: /Dosyayı yeniden bağla/ })).toHaveAttribute("href", "/baglan");
   });
 

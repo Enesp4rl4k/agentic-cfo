@@ -1,5 +1,6 @@
 "use client";
 
+import { UPLOAD_ACCEPT, UPLOAD_FORMATS_TEXT, UPLOAD_FORMATS_WORDS, UPLOAD_MAX_MB } from "@/lib/upload-formats";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -296,7 +297,7 @@ function DropZone({
           {dropzone.sources}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {dropzone.limits}
+          {dropzone.limits.replace("{size}", String(UPLOAD_MAX_MB)).replace("{formats}", UPLOAD_FORMATS_TEXT)}
         </p>
         {!can.allowed && <p className="mt-2 text-xs font-medium">{can.reason}</p>}
       </div>
@@ -304,7 +305,7 @@ function DropZone({
       <input
         ref={inputRef}
         type="file"
-        accept=".csv,.xlsx,.pdf,.xml"
+        accept={UPLOAD_ACCEPT}
         className="sr-only"
         disabled={!can.allowed}
         onChange={(e) => {
@@ -325,6 +326,12 @@ function DropZone({
 // ── Main upload page ──────────────────────────────────────────────────────────
 
 type Phase = "idle" | "validating" | "review" | "uploading" | "done" | "error";
+
+/** The sentence for a failed upload: the server's own Turkish text, or ours when all that came back is a transport message. */
+function uploadErrorText(e: unknown, fallback: string, serverError: string): string {
+  if (!(e instanceof Error) || !e.message.trim()) return fallback;
+  return /status code|network error|timeout|<html/i.test(e.message) ? serverError : e.message;
+}
 
 export default function UploadPage() {
   const router = useRouter();
@@ -408,7 +415,7 @@ export default function UploadPage() {
         setPhase("review");
       }
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : up.error.processFailed);
+      setErrorMsg(uploadErrorText(e, up.error.processFailed, up.error.serverError));
       setPhase("error");
     }
     // `clientId` is read inside: without it here, an accountant who switched
@@ -429,7 +436,7 @@ export default function UploadPage() {
         throw new Error(result.blocked_reason ?? up.error.uploadFailed);
       }
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : up.error.uploadFailed);
+      setErrorMsg(uploadErrorText(e, up.error.uploadFailed, up.error.serverError));
       setPhase("error");
     }
   }
@@ -456,7 +463,7 @@ export default function UploadPage() {
       setJobId(result.job_id);
       setPhase("done");
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : up.error.uploadFailed);
+      setErrorMsg(uploadErrorText(e, up.error.uploadFailed, up.error.serverError));
       setPhase("error");
     }
   }
@@ -537,7 +544,7 @@ export default function UploadPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">{up.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {up.subtitle}
+          {up.subtitle.replace("{formats}", UPLOAD_FORMATS_WORDS)}
         </p>
       </div>
 
@@ -572,8 +579,8 @@ export default function UploadPage() {
         >
           <p className="font-medium">{errorMsg}</p>
           <ul className="text-xs text-destructive/80 space-y-0.5 list-disc list-inside">
-            <li>{up.error.formatsLabel} <strong>.csv, .txt, .tsv</strong></li>
-            <li>{up.error.maxSizeLabel} <strong>10 MB</strong></li>
+            <li>{up.error.formatsLabel} <strong>{UPLOAD_FORMATS_TEXT}</strong></li>
+            <li>{up.error.maxSizeLabel} <strong>{UPLOAD_MAX_MB} MB</strong></li>
             <li>{up.error.supportedExports}</li>
             <li>{up.error.retryAsCsv}</li>
           </ul>

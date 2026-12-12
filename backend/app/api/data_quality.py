@@ -177,6 +177,18 @@ async def validate_and_upload(
         except Exception as e:
             logger.warning("CSV validation failed (non-fatal): %s", e)
 
+    # A table with no date or amount column, or no rows, is refused like an empty file: the same Turkish
+    # panel, no job, nothing sent to a model. `force` does not override it: there is nothing to read.
+    refused = None
+    if validation_result is not None:
+        from app.services.ingest.tablo_kontrol import okunamayan
+
+        refused = okunamayan(file_bytes.decode(validation_result.encoding, errors="replace"))
+        if refused is not None:
+            validation_result.health_score, validation_result.health_label = 0, "critical"
+            validation_result.summary = refused.message()
+            validation_result.score_breakdown = {**validation_result.score_breakdown, "unreadable_table": 100}
+
     # Phase 2: decide whether to start analysis
     job_id: str | None = None
     if client_id:
@@ -189,16 +201,18 @@ async def validate_and_upload(
     dispatch = "not_requested"
     blocked_reason: str | None = None
 
-    should_proceed = force or (
+    should_proceed = refused is None and (force or (
         validation_result is None or
         validation_result.health_score >= min_score
-    )
+    ))
 
-    if not should_proceed:
+    if refused is not None:
+        blocked_reason = refused.message()
+    elif not should_proceed:
         assert validation_result is not None  # guaranteed by should_proceed logic
         blocked_reason = (
-            f"Veri kalitesi skoru çok düşük ({validation_result.health_score}/100). "
-            f"Devam etmek için score >= {min_score} olmalı veya force=true geçin."
+            f"Dosyanın veri kalitesi çok düşük ({validation_result.health_score}/100; en az {min_score} gerekir). "
+            "Dosyayı düzeltip yeniden yükleyin ya da yine de yüklemeyi seçin."
         )
     else:
         # Create analysis job (same as /upload endpoint)
@@ -250,7 +264,7 @@ async def validate_and_upload(
             blocked_reason = str(exc)
         except Exception as exc:
             logger.error("Upload failed after validation: %s", exc)
-            blocked_reason = f"Dosya yükleme başarısız: {exc}"
+            blocked_reason = "Dosya yüklenemedi. Lütfen biraz sonra tekrar deneyin; sorun sürerse bize yazın."  # never the exception's own text
 
     return {
         "data": {

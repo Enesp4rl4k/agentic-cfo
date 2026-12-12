@@ -34,6 +34,7 @@ import { reasonText } from "@/components/held-analyses/HeldReasons";
 import { getMessages } from "@/lib/i18n";
 
 const copy = getMessages("tr").heldAnalysis;
+const steps = copy.steps;
 
 const analysis = (over: Record<string, unknown> = {}) => ({
   id: "job-1",
@@ -74,10 +75,21 @@ describe("reasons in words", () => {
     );
   });
   it("names the weakest step with its own words, and does not invent a percentage it was not given", () => {
-    expect(reasonText(r, { code: "weakest_step", step: "forecast", detail: "baz runway=1 ay", confidence: 0.83 })).toBe(
-      "En zayıf halka: forecast (%83). baz runway=1 ay",
+    // The step is named in Turkish and the backend's own detail text (English, internal) is never shown.
+    expect(reasonText(r, { code: "weakest_step", step: "forecast", detail: "baz runway=1 ay", confidence: 0.83 }, steps)).toBe(
+      "En zayıf halka: Tahmin (%83).",
     );
-    expect(reasonText(r, { code: "weakest_step", step: "forecast", detail: "x", confidence: null })).toBe("En zayıf halka: forecast. x");
+    expect(reasonText(r, { code: "weakest_step", step: "forecast", detail: "x", confidence: null }, steps)).toBe("En zayıf halka: Tahmin.");
+  });
+  it("never shows a backend string or an internal step name: a failed step is named, an unknown one is generic", () => {
+    const flagged = reasonText(r, { code: "step_flagged", step: "data_ingestion", detail: "LLM returned no transactions from the document." }, steps);
+    expect(flagged).toBe("Dosya okuma adımı tamamlanamadı.");
+    expect(flagged).not.toMatch(/LLM|transactions|data_ingestion/);
+    expect(reasonText(r, { code: "step_flagged", step: "brand_new_step", detail: "Boom: KeyError" }, steps)).toBe("Bir analiz adımı tamamlanamadı.");
+    expect(reasonText(r, { code: "weakest_step", step: "reflection:pnl", confidence: 0.5 }, steps)).toBe("En zayıf halka: Yorum kalitesi (%50).");
+  });
+  it("words an analysis with no row as nothing to approve", () => {
+    expect(reasonText(r, { code: "no_rows" }, steps)).toBe(r.noRows);
   });
   it("says every row waits, with the run's own summary", () => {
     expect(reasonText(r, { code: "rows_waiting", count: 6, all_rows: true, summary: "6 kaydın para birimi bilinmiyor." })).toBe(
@@ -105,9 +117,24 @@ describe("HeldAnalysesSection", () => {
     renderWithQuery(<HeldAnalysesSection />);
     expect(await screen.findByText("Onayınızı bekleyen 1 analiz")).toBeInTheDocument();
     expect(screen.getByText("banka-ekstresi.csv")).toBeInTheDocument();
-    expect(screen.getByText("En zayıf halka: forecast (%83). baz runway=1 ay")).toBeInTheDocument();
+    expect(screen.getByText("En zayıf halka: Tahmin (%83).")).toBeInTheDocument();
+    expect(screen.queryByText(/baz runway/)).not.toBeInTheDocument();
     expect(screen.getByText(copy.balanceProven)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: copy.viewResults })).toHaveAttribute("href", "/pnl?job=job-1");
+  });
+
+  it("offers no approval, and no decision packet, for an analysis with no row in it; rejecting stays possible", async () => {
+    held.listHeldAnalyses.mockResolvedValue([analysis({
+      rows: 0, can_approve: false, proves_balance: false,
+      reasons: [{ code: "step_flagged", step: "data_ingestion", detail: "LLM returned no transactions from the document." }],
+    })]);
+    renderWithQuery(<HeldAnalysesSection />);
+    expect(await screen.findByText("banka-ekstresi.csv")).toBeInTheDocument();
+    expect(screen.getByText(copy.reasons.noRows)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: copy.approve })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: copy.reject })).toBeInTheDocument();
+    expect(screen.queryByText(/LLM returned/)).not.toBeInTheDocument();
+    expect(packet.getDecisionPacket).not.toHaveBeenCalled();
   });
 
   it("approves only after the confirmation is accepted, and the answer is recorded by the server", async () => {

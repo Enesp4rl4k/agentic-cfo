@@ -120,6 +120,8 @@ async def baslangic(
     from app.services import held_analysis
 
     held = await held_analysis.list_held(db, org_id, current_user.id)
+    rows_held = await held_analysis.rows_by_job(db, [j.id for j in held])
+    held = [j for j in held if rows_held[j.id]]  # an analysis with no row in it has nothing to approve: not a waiting decision
 
     parasut = None
     eposta = False

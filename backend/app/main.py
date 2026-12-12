@@ -319,11 +319,17 @@ async def global_unhandled_exception_handler(request: Request, exc: Exception):
     # Runs in ServerErrorMiddleware, outside RequestIDMiddleware: re-bind the ID for the log line and add the header.
     rid = bind_request_id(request.scope)
     logger.exception("CRITICAL UNHANDLED ERROR on %s %s: %s", request.method, request.url.path, exc)
+    contact = get_settings().support_contact.strip()  # an address or URL when the operator set one; never invented
+    message = "Beklenmeyen bir hata oluştu. Lütfen biraz sonra tekrar deneyin; sorun sürerse bize yazın."
+    if contact:
+        message += f" Bize ulaşın: {contact}."
+    if rid:
+        message += f" Hata kodu: {rid}"
     return JSONResponse(
         status_code=500,
         content={
             "data": None,
-            "error": "İç sunucu hatası oluştu. Lütfen sistem yöneticisiyle iletişime geçiniz.",
+            "error": message,
             "status_code": 500,
             "request_id": rid,
         },

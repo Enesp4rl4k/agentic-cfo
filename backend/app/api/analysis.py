@@ -13,9 +13,12 @@ from app.models.analysis_job import AnalysisJob, JobStatus
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.transaction import Transaction
 from app.models.user import User
+from app.services import held_analysis
 from app.services.decisions import record_decision
 
 router = APIRouter()
+
+NO_ROWS_TEXT = "Bu dosyadan okunabilen kayıt yok; onaylanacak ya da karar verilecek bir şey yok. Dosyayı kontrol edip yeniden yükleyin."
 
 
 def _check_job_access(job: AnalysisJob, user: User) -> None:
@@ -224,10 +227,9 @@ async def list_held_analyses(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Analyses of this company waiting for a person's decision, each with why it was held."""
-    from app.services import held_analysis
-
     jobs = await held_analysis.list_held(db, current_user.org_id, current_user.id)
-    return {"data": [held_analysis.describe(j) for j in jobs], "error": None}
+    rows = await held_analysis.rows_by_job(db, [j.id for j in jobs])
+    return {"data": [held_analysis.describe(j, rows[j.id]) for j in jobs], "error": None}
 
 
 @router.get("/analysis/{job_id}")
@@ -256,6 +258,8 @@ async def get_analysis_status(
             "company_view": (job.result_metadata or {}).get("company_view"),
             "logs": job.logs or [],
             "error": job.error_message,
+            # A file nothing could be read from (code, headers found, kinds expected): the page words it in Turkish.
+            "unreadable": (job.result_metadata or {}).get("unreadable"),
             "created_at": job.created_at.isoformat(),
             "completed_at": job.completed_at.isoformat() if job.completed_at else None,
         },
@@ -287,6 +291,8 @@ async def approve_review(
     _check_job_access(job, current_user)
     if not job.awaiting_review:
         raise HTTPException(status_code=409, detail="Analiz şu anda onay beklemiyor.")
+    if not (await held_analysis.rows_by_job(db, [job.id]))[job.id]:
+        raise HTTPException(status_code=409, detail=NO_ROWS_TEXT)
     now = datetime.now(UTC)
     meta = dict(job.result_metadata or {})
     # `devam` is the durable record that the held continuation is owed; it is
@@ -350,6 +356,8 @@ async def reject_review(
     _check_job_access(job, current_user)
     if not job.awaiting_review:
         raise HTTPException(status_code=409, detail="Analiz şu anda onay beklemiyor.")
+    if not (await held_analysis.rows_by_job(db, [job.id]))[job.id]:
+        raise HTTPException(status_code=409, detail=NO_ROWS_TEXT)
     now = datetime.now(UTC)
     reason = (body.reason.strip() if body and body.reason else "") or None
     meta = dict(job.result_metadata or {})
@@ -420,6 +428,11 @@ async def get_decision_packet(
     _check_job_access(job, current_user)
 
     from app.services.decision_packet import RUNNING_STATUSES, build_decision_packet
+
+    if (job.result_metadata or {}).get("unreadable") or (
+        job.awaiting_review and not (await held_analysis.rows_by_job(db, [job.id]))[job.id]
+    ):
+        raise HTTPException(status_code=409, detail=NO_ROWS_TEXT)
 
     if str(job.status) in RUNNING_STATUSES:
         raise HTTPException(
