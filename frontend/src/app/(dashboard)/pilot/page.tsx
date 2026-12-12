@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
+import { usePlatformOperator } from "@/hooks/usePlatformOperator";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import {
   getRadarBacktest,
@@ -276,7 +277,7 @@ function DecisionMetricsSection({ data }: { data: DecisionSuccessMetrics }) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-export default function PilotAdminPage() {
+function PilotAdminContent() {
   const { data: session } = useSession();
   const accessToken = (session as any)?.accessToken as string | undefined;
   const { t, locale } = useI18n();
@@ -585,4 +586,23 @@ export default function PilotAdminPage() {
       )}
     </div>
   );
+}
+
+/** The pilot admin page is for platform operators; anyone else is told so (the API refuses them too). */
+export default function PilotAdminPage() {
+  const operator = usePlatformOperator();
+  const { t } = useI18n();
+  if (operator === null) return <div className="p-5" aria-busy="true" />;
+  if (!operator) {
+    return (
+      <div className="mx-auto max-w-md space-y-3 p-8 text-center" data-testid="pilot-not-operator">
+        <h1 className="text-lg font-semibold tracking-tight">{t.pilot.notOperatorTitle}</h1>
+        <p className="text-sm text-muted-foreground">{t.pilot.notOperatorBody}</p>
+        <a href="/" className="inline-block text-sm font-medium text-primary hover:underline">
+          {t.pilot.notOperatorLink}
+        </a>
+      </div>
+    );
+  }
+  return <PilotAdminContent />;
 }

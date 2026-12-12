@@ -10,6 +10,8 @@ vi.mock("@/lib/api/pilot", () => ({
   getDecisionSuccessMetrics: (...args: unknown[]) => getDecisionSuccessMetrics(...args),
 }));
 
+vi.mock("@/hooks/usePlatformOperator", () => ({ usePlatformOperator: () => true }));
+
 vi.mock("next-auth/react", () => ({
   useSession: () => ({
     data: { accessToken: "fake-jwt", user: { name: "Admin" } },

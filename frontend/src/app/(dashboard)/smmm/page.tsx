@@ -397,7 +397,9 @@ export default function SMMMMuhasebecPage() {
       setDashboard(dashRes.data);
       setNotRegistered(false);
     } catch (err: unknown) {
-      const status = (err as { response?: { status?: number } })?.response?.status;
+      // The API client rejects with an Error that carries `status` (it drops the raw response).
+      const e = err as { status?: number; response?: { status?: number } };
+      const status = e?.status ?? e?.response?.status;
       if (status === 404) {
         setNotRegistered(true);
       } else {
@@ -617,8 +619,13 @@ export default function SMMMMuhasebecPage() {
         )}
       </Card>
 
-      <SmmmWorkload />
-      <SmmmTakvim />
+      {/* Only for a registered accountant: their routes answer 404 to anyone else. */}
+      {profile && (
+        <>
+          <SmmmWorkload />
+          <SmmmTakvim />
+        </>
+      )}
 
       {/* Modals */}
       {showAddClient && (
