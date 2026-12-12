@@ -11,7 +11,7 @@
 #   3. `alembic current` (with the backend image) must equal the revision
 #      recorded at backup time, and be a head of the image's migrations
 #   4. per-table row counts vs the backup's manifest
-#   5. uploads archive unpacks and holds the recorded file count
+#   5. uploads archive unpacks and holds the recorded file count (and data.tar.gz, boardroom memory, when present)
 #   6. scripts/golden_path_check.py (repo structural check — it checks the code
 #      the restored data will run under, not the data itself)
 #
@@ -168,6 +168,22 @@ if [[ "$got_files" != "$want_files" ]]; then
   fail "uploads: $got_files files restored, manifest says $want_files"
 else
   log "uploads: $got_files files"
+fi
+
+# ── 5b. Boardroom memory (/app/data) ─────────────────────────────────────────
+# Archives made before data.tar.gz existed have none: that is a warning, not a failure.
+if [[ -f "$B/data.tar.gz" ]]; then
+  mkdir -p "$WORK/data-restore"
+  tar -C "$WORK/data-restore" -xzf "$B/data.tar.gz"
+  got_data="$(find "$WORK/data-restore" -type f | wc -l | tr -d ' ')"
+  want_data="$(tr -d '[:space:]' < "$B/data_file_count.txt")"
+  if [[ "$got_data" != "$want_data" ]]; then
+    fail "data: $got_data files restored, manifest says $want_data"
+  else
+    log "data (boardroom memory): $got_data files"
+  fi
+else
+  log "WARN archive has no data.tar.gz (made before the boardroom volume existed)"
 fi
 
 # ── 6. Golden path (structural) ──────────────────────────────────────────────

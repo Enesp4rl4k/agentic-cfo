@@ -344,6 +344,8 @@ phase_onboarding() {
 phase_backup() {
   # A file in the uploads volume, so the archive has something to restore.
   dc exec -T backend sh -c 'mkdir -p /app/uploads/ci && echo ci-upload > /app/uploads/ci/hello.txt'
+  # Same for the boardroom volume (/app/data).
+  dc exec -T backend sh -c 'mkdir -p /app/data/boardroom_memory && echo ci-board > /app/data/boardroom_memory/ci.json'
   # The scheduler assertion (phase `scheduler`) starts from a missing heartbeat: only the scheduler (or a mail kick)
   # writes it again.
   dc exec -T redis redis-cli DEL ops:heartbeat:outbox_pass >/dev/null
@@ -363,6 +365,7 @@ phase_restore() {
   grep -Eq '^ +organizations +[1-9][0-9]* +[1-9][0-9]* *$' "$log" || bad "restored database has no organizations"
   grep -Eq '^ +users +[1-9][0-9]* +[1-9][0-9]* *$' "$log" || bad "restored database has no users"
   grep -q 'uploads: 1 files' "$log" || bad "the uploaded file did not come back"
+  grep -q 'data (boardroom memory): 1 files' "$log" || bad "the boardroom-memory file did not come back"
   ok "restore drill OK: restored database holds the pilot company and its owner, uploads restored"
 }
 
