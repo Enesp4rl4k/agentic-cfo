@@ -158,6 +158,7 @@ describe("APP_HOME", () => {
       baslangicDurumu.mockReturnValue(new Promise((r) => { answer = r; }));
       render(<AnaEkranPage />);
       await vi.advanceTimersByTimeAsync(HOME_DECISION_MS + 100);
+      expect(replace).toHaveBeenCalledWith("/nakit-radari");
       answer({ tamamlanan_analiz: 0 });
       await vi.advanceTimersByTimeAsync(10);
       expect(replace).toHaveBeenCalledTimes(1);

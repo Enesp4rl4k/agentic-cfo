@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -21,6 +21,9 @@ import { DAILY_ROUTE, HOME_DECISION_MS, homeAfterSignIn } from "@/lib/routes";
  */
 export default function AnaEkranPage() {
   const router = useRouter();
+  // Read through a ref: the effect runs once, whatever the router object does on a re-render.
+  const routerRef = useRef(router);
+  routerRef.current = router;
   const { t } = useI18n();
   const [slow, setSlow] = useState(false);
 
@@ -29,7 +32,7 @@ export default function AnaEkranPage() {
     const go = (finished: number | null) => {
       if (done) return;
       done = true;
-      router.replace(homeAfterSignIn(finished));
+      routerRef.current.replace(homeAfterSignIn(finished));
     };
     const timer = setTimeout(() => go(null), HOME_DECISION_MS);
     const hint = setTimeout(() => setSlow(true), 2000);
@@ -42,7 +45,7 @@ export default function AnaEkranPage() {
       clearTimeout(timer);
       clearTimeout(hint);
     };
-  }, [router]);
+  }, []);
 
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-24 text-muted-foreground" role="status">
