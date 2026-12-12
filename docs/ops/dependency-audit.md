@@ -23,20 +23,21 @@ What to do with a finding:
 2. Fix needs a major bump or breaks tests: do not force it. Decide whether the vulnerable code path is reachable (read the advisory, grep the code), then either schedule the migration or add an accepted-risk line (`ID  expiry-date  reason`) and a row below. Expiry is 90 days at most; an expired line blocks again, which is the reminder.
 3. No fix exists: same as 2.
 
-## Accepted-risk list (2026-12-12)
+## Accepted-risk list (2026-12-12, updated after the Next 15 move)
 
-Machine-readable copy: `scripts/dep-audit-accepted.txt`. Last full run 2026-12-12: backend 5 findings (after python-jose and ecdsa were replaced by PyJWT; was 7), frontend production 31, frontend full 54; none unaccepted at `high`.
+Machine-readable copy: `scripts/dep-audit-accepted.txt`. Last full run 2026-12-12, after the Next 15.5.29 / React 19 move and the PyJWT swap (`sh scripts/dep-audit.sh`): backend 5 findings (was 7: python-jose and ecdsa were replaced by PyJWT), frontend production **0** (was 31), frontend full 19 (was 54; all vitest/vite/esbuild/glob/minimatch dev tooling); none unaccepted at `high`.
 
 | Package (version) | Advisory | Severity | Why accepted | Until |
 |---|---|---|---|---|
 | orjson 3.13.0 | PYSEC-2026-4403, -4404, -4405, -4406 (GHSA-8w9h-qcf8-jg86, GHSA-gxwc-9pfr-x84p, GHSA-xx49-6mph-j9xm, GHSA-x24x-6cph-g679) | not rated | 3.13.0 is the newest release and is affected; no fix. Transitive (langsmith/langgraph); the app imports no `orjson`. Whether the libraries pass attacker-chosen data through it: unknown (bilinmiyor). Re-check on each orjson release. | 2027-03-12 |
 | langchain-openai 1.1.9 | PYSEC-2026-76 / GHSA-r7w7-9xr2-qq2r | low | Below the threshold, so it does not need an accepted line. Fixed in 1.1.14, which needs openai 2.x (see `dependency-pinning.md`). | n/a |
-| next 14.2.35 | 28 advisories: 3 critical (GHSA-2464-fhr4-w9xw SVG image optimizer RCE, GHSA-2xp9-vwfh-vxw4 AVIF image optimizer RCE, GHSA-p293-qw3h-jr36 Windows-hosted RCE), 8 high (server components / server actions DoS, middleware bypass with i18n, SSRF via rewrites, WebSocket upgrades, ...), moderate and low | critical | Every fix is in next 15.5.x or 16.x, a major move (React 19 and App Router changes) that is not done here. Reachability: image-optimizer RCEs: `/_next/image` is switched off in `next.config.mjs` (`images.unoptimized`, the app uses no `next/image`) as a mitigation; the Windows one does not apply (Linux image); server actions: none in `src` (grep `use server`); rewrites: none configured; middleware i18n bypass: no Pages Router, no i18n routing; RSC DoS and cache issues: bilinmiyor, treat as reachable. **This is the one finding that needs an owner decision: schedule the Next 15/16 migration.** | 2027-01-12 |
-| postcss 8.4.31 (inside next) | GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849 (high), GHSA-fxqj-rqcc-2cmp, GHSA-qx2v-qp2m-jg93 | high | Reads `sourceMappingURL` of attacker-controlled CSS at build time; the app builds only its own CSS. Cleared by the same Next major. | 2027-01-12 |
-| playwright 1.52.0 | GHSA-7mvr-c777-76hp | high | devDependency of the e2e suite (listed in the production audit only because it is an optional peer of next); flaw is in the browser download step; not in any image. Fix is `@playwright/test` >= 1.55.1 (minor); not applied because the e2e suite cannot be run in this change. Do it with the next e2e run. | 2027-03-12 |
 | vite 5.4.21, vitest 2.1.9, @vitest/*, tinypool, glob, minimatch, esbuild 0.21.5 | 30+ advisories (full audit only, incl. 3 critical in vitest/tinypool) | critical | Dev-time test tooling, not in any image, only listed by the information-only section. Fix needs vitest 5 / vite 8 (major). | not gated |
 
-Fixed on 2026-12-12 (no major bump, tests pass): follow-redirects 1.16.0 to 1.16.3 (3 high), ws 8.21.2 to 8.23.2 and 7.5.13 to 7.5.15 (1 high), cross-spawn 7.0.6 to 7.1.2 (2 critical, 1 high; dev tree), postcss-selector-parser 6.1.4 to 6.1.6 (moderate), via `npm audit fix` (lockfile only; `package.json` unchanged).
+Fixed on 2026-12-12 by the Next major move (`next` 14.2.35 to 15.5.29, `react`/`react-dom` 18.3.1 to 19; PR "Frontend: Next 15 / React 19"): all 28 `next` advisories (3 critical: GHSA-2464-fhr4-w9xw, GHSA-2xp9-vwfh-vxw4, GHSA-p293-qw3h-jr36; 8 high) and the 4 `postcss` advisories (GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849, GHSA-fxqj-rqcc-2cmp, GHSA-qx2v-qp2m-jg93). Next 15.5.29 is the last 15.x release and has no open advisory; 16.x was not needed. Next 15 still pins `postcss` 8.4.31 inside itself, so `package.json` carries `overrides: { next: { postcss: "^8.5.35" } }` and `postcss` ^8.5.35 as a devDependency: remove the override when a Next release ships a fixed postcss. `images.unoptimized` stays in `next.config.mjs` as defence in depth.
+
+Also fixed: `@playwright/test` 1.52.0 to 1.65.1 (GHSA-7mvr-c777-76hp, high), done together with the first e2e run on the new stack (27 of 27 journey steps pass in Chromium).
+
+Fixed earlier on 2026-12-12 (no major bump, tests pass): follow-redirects 1.16.0 to 1.16.3 (3 high), ws 8.21.2 to 8.23.2 and 7.5.13 to 7.5.15 (1 high), cross-spawn 7.0.6 to 7.1.2 (2 critical, 1 high; dev tree), postcss-selector-parser 6.1.4 to 6.1.6 (moderate), via `npm audit fix` (lockfile only; `package.json` unchanged).
 
 ## Ready-to-paste workflow (NOT INSTALLED)
 

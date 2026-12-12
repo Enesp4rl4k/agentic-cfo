@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import {
   ArrowRight, Building2, Check, CircleAlert, Clock, FileSpreadsheet, Landmark, Loader2, RefreshCw, Repeat,
@@ -60,6 +60,17 @@ export default function BaslangicPage() {
   }, [bs]);
 
   useEffect(() => { void yukle(); }, [yukle]);
+
+  // The organisation's currency is read from the ledger's rows (`effective_currency`), and a page opened while the
+  // first analysis is still running fetched it before there were any: it stays unknown (money written as a bare
+  // number) until it is asked again. Ask again once an analysis has completed.
+  const { refresh: yenileOrg } = useOrgSettings();
+  const yenileOrgRef = useRef(yenileOrg);
+  yenileOrgRef.current = yenileOrg;
+  const tamamlanan = durum?.tamamlanan_analiz ?? 0;
+  useEffect(() => {
+    if (tamamlanan > 0) void yenileOrgRef.current();
+  }, [tamamlanan]);
 
   // An analysis in flight finishes without the person reloading the page.
   const suruyor = (durum?.analizler.calisan ?? 0) > 0;
