@@ -31,6 +31,8 @@ from app.services import briefing_state as bstate
 from app.services import decisions
 from app.services.briefing_held import held_caveat, held_only_sentence
 from app.services.briefing_numbers import _date_parts, verify_narrative_numbers
+from app.services.briefing_text import balance_note as _balance_note
+from app.services.briefing_text import tr_date as _tr_date
 from app.services.cash_radar import _fmt, compute_cash_radar
 from app.services.runway import runway_line
 
@@ -123,35 +125,12 @@ class BriefingChanged(Exception):
 # More than this share of the inflow resting on estimates is "mostly estimated".
 ESTIMATED_MAJORITY = 0.5
 
-_MONTHS_TR = (
-    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
-)  # fmt: skip
-
-
-def _tr_date(iso: str) -> str:
-    d = date.fromisoformat(iso[:10])
-    return f"{d.day} {_MONTHS_TR[d.month - 1]}"
-
-
 def _inflow_estimated_share(splits: list[Any]) -> float:
     """The part of the money coming in that rests on an estimate or an assumption."""
     total = sum(x.known_cents + x.estimated_cents + x.assumed_cents for x in splits)
     if total <= 0:
         return 0.0
     return sum(x.estimated_cents + x.assumed_cents for x in splits) / total
-
-
-def _balance_note(as_of: str | None, age_days: int, stale: bool) -> str:
-    """Where the balance comes from; a stale one says it may no longer be true."""
-    if as_of is None:
-        return ""
-    if stale:
-        return (
-            f"{_tr_date(as_of)} tarihli ekstreye göre, {age_days} gün önceki bakiye; "
-            "güncel kasanız farklı olabilir"
-        )
-    return f"{_tr_date(as_of)} ekstresine göre"
 
 
 def _generate_deterministic_sentences(
