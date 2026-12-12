@@ -86,8 +86,19 @@ def proves_balance(job: AnalysisJob) -> bool:
     return bool((job.result_metadata or {}).get("closing_balance"))
 
 
+def has_no_rows(job: AnalysisJob) -> bool:
+    """True when the run itself recorded that it booked nothing and holds nothing (`ingest`: processed 0, held 0).
+
+    A run whose record does not say so is not judged empty: the held list and the approval never guess.
+    """
+    ingest = (job.result_metadata or {}).get("ingest")
+    return isinstance(ingest, dict) and not int(ingest.get("processed") or 0) and not int(ingest.get("held") or 0)
+
+
 def describe(job: AnalysisJob) -> dict[str, Any]:
+    """`can_approve` is false for an analysis that recorded no row at all: there is nothing to approve."""
     return {
+        "can_approve": not has_no_rows(job),
         "id": job.id,
         "filename": job.filename,
         "min_confidence": float(job.min_confidence) if job.min_confidence is not None else None,

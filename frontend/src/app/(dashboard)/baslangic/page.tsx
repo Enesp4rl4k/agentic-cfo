@@ -546,7 +546,7 @@ function AnalizAdimi({ durum, veriTamam }: { durum: BaslangicDurumu; veriTamam: 
           <CircleAlert className="h-4 w-4" />
           <AlertTitle>{bs.analysis.failedTitle}</AlertTitle>
           <AlertDescription className="mt-1 space-y-3">
-            <p>{analiz.hata ?? bs.analysis.noReason}</p>
+            <p>{t.heldAnalysis.unreadable.generic}</p>  {/* the stored error text is internal; never shown */}
             <Button variant="outline" size="sm" asChild>
               <Link href="/baglan">{bs.analysis.reconnect}</Link>
             </Button>

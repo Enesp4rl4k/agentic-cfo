@@ -12,7 +12,6 @@
   "app/(dashboard)/notifications/page.tsx": 2,
   "app/(dashboard)/tetikler/page.tsx": 1,
   "app/(dashboard)/transactions/page.tsx": 1,
-  "app/(dashboard)/upload/page.tsx": 1,
   "app/auth/login/page.tsx": 10,
   "app/auth/register/page.tsx": 20,
   "app/auth/sso-callback/page.tsx": 1,

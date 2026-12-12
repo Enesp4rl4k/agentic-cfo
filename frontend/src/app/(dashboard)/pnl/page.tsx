@@ -28,7 +28,8 @@ import { BaseCurrencyNotice, DominantCaption, LeftOutNote, OtherCurrencyLines } 
 import { PnLCoverage } from "@/components/pnl/PnLCoverage";
 import { HeldRowsLink } from "@/components/held-rows/HeldRowsLink";
 import { SailMark } from "@/components/brand-landing/SailMark";
-import type { PnLData, ProvenanceBlock } from "@/types";
+import type { PnLData, ProvenanceBlock, Unreadable } from "@/types";
+import { UnreadableNotice } from "@/components/held-analyses/UnreadableNotice";
 
 // ── Chart style ───────────────────────────────────────────────────────────────
 
@@ -534,13 +535,13 @@ function HeldNotice() {
   );
 }
 
-function FailedState({ reason }: { reason: string | null }) {
+function FailedState({ unreadable }: { unreadable?: Unreadable | null }) {
   const { t } = useI18n();
   const copy = t.heldAnalysis.pnl;
   return (
     <div role="alert" className="m-5 space-y-1 rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm">
       <p className="m-0 font-medium">{copy.failedTitle}</p>
-      <p className="m-0 text-muted-foreground">{reason ?? copy.noReason}</p>
+      <UnreadableNotice unreadable={unreadable} />
     </div>
   );
 }
@@ -587,7 +588,7 @@ export default function PnLPage() {
   if (!jobId) return <EmptyState />;
   if (running) return <RunningState />;
   if (!isLoading && !dashboard) {
-    if (job?.status === "failed") return <FailedState reason={job.error} />;
+    if (job?.status === "failed") return <FailedState unreadable={job.unreadable} />;
     // Held before any figure was computed (every row waits for a person): say that, not "no data".
     if (job?.status === "awaiting_review") return <div className="p-5"><HeldNotice /></div>;
     return (

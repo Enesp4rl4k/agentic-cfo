@@ -221,6 +221,13 @@ export interface StepLog {
   confidence: number | null;
 }
 
+export interface Unreadable {
+  code: string;
+  headers: string[];
+  rows?: number;
+  expected?: string[];
+}
+
 export interface AnalysisJob {
   job_id: string;
   status: JobStatus;
@@ -229,6 +236,8 @@ export interface AnalysisJob {
   min_confidence: number | null;
   logs: StepLog[];
   error: string | null;
+  /** A file nothing could be read from: a code, the headers found, the kinds expected (the page words it; `error` is never shown). */
+  unreadable?: Unreadable | null;
   created_at: string;
   completed_at: string | null;
   /** Where every row of the upload went: read, saved, waiting, skipped (null until the run read it). */

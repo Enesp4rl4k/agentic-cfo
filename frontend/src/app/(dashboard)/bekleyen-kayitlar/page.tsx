@@ -105,7 +105,7 @@ export default function BekleyenKayitlarPage() {
   const fileList = files.data?.files ?? [];
   const canRemember = files.data?.canRemember ?? false;
   const waitingForCurrency = list.some((r) => r.reasons.includes("currency_unknown"));
-  const reasonText = (code: string) => (copy.reasons as Record<string, string>)[code] ?? code;
+  const reasonText = (code: string) => (copy.reasons as Record<string, string>)[code] ?? copy.reasons.unknown;  // a code with no wording is never shown raw
   const sameDocument = (row: HeldRow) =>
     row.document_id ? list.filter((o) => o.job_id === row.job_id && o.document_id === row.document_id) : [];
 

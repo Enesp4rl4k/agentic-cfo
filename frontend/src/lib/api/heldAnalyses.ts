@@ -13,6 +13,9 @@ export interface HeldAnalysis {
   reasons: HeldAnalysisReason[];
   /** The statement's running balances chain: approving it gives the cash radar its starting balance. */
   proves_balance: boolean;
+  /** Rows the analysis holds (booked or waiting). 0 = nothing to approve: `can_approve` is false and the screen offers no approval. */
+  rows?: number | null;
+  can_approve?: boolean;
   created_at: string | null;
 }
 

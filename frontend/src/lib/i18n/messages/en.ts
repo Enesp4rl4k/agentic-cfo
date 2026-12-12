@@ -678,6 +678,7 @@ export type MessageTree = {
     };
     error: {
       processFailed: string;
+      serverError: string;
       uploadFailed: string;
       formatsLabel: string;
       maxSizeLabel: string;
@@ -2987,7 +2988,32 @@ export type MessageTree = {
       weakest: string;
       weakestNoPct: string;
       step: string;
+      noRows: string;
       unspecified: string;
+    };
+    steps: {
+      data_ingestion: string;
+      pnl: string;
+      cashflow: string;
+      forecast: string;
+      anomaly: string;
+      multi_period: string;
+      tax: string;
+      budget: string;
+      reconciliation: string;
+      reflection: string;
+      unknown: string;
+    };
+    unreadable: {
+      title: string;
+      noDateAmount: string;
+      noRows: string;
+      noTransactions: string;
+      generic: string;
+      headersFound: string;
+      expected: string;
+      whatNext: string;
+      noHeaders: string;
     };
     queues: {
       title: string;
@@ -4265,7 +4291,7 @@ export const en: MessageTree = {
   },
   upload: {
     title: "Upload financial data",
-    subtitle: "CSV, XLSX, or PDF — analyzed by the CFO pipeline.",
+    subtitle: "{formats} — analyzed by the CFO pipeline.",
     sampleStatements: {
       title: "Download sample statements",
       body: "If you would rather not upload your own data, download the two bank statements of the fictitious \"Örnek Ticaret A.Ş.\" and drop them below (upload each one separately). They contain no real person or company data; some rows are deliberately incomplete (blocked-amount lines with an empty balance column, a refund of 0.00); the system reads them but keeps them out of the balance chain, holds them and asks you about them on the \"Pending items\" screen. These files are dated samples (period ends 30 Nov 2026): once that is old, the cash radar labels the balance as last known. The statements in a demo session are regenerated relative to the run date.",
@@ -4287,10 +4313,11 @@ export const en: MessageTree = {
       analyzing: "Analyzing…",
       hint: "Drag a CSV file here or click",
       sources: "Logo Tiger · Parasut · Akbank · Garanti · GIB e-Invoice XML · Generic CSV/Excel",
-      limits: "Max 10 MB · .csv, .xlsx, .pdf, .xml",
+      limits: "Max {size} MB · {formats}",
     },
     error: {
       processFailed: "The file could not be processed",
+      serverError: "An unexpected error occurred. Please try again shortly; if it keeps happening, write to us.",
       uploadFailed: "Upload failed",
       formatsLabel: "Supported formats:",
       maxSizeLabel: "Maximum size:",
@@ -6744,6 +6771,7 @@ export const en: MessageTree = {
       summary_suspect: "may be a summary line",
       balance_mismatch: "does not reconcile with the balance",
       line_unreadable: "line could not be read",
+      unknown: "needs a look",
       amount_uncertain: "amount uncertain",
       amount_zero: "amount is zero",
       malformed_row: "columns may be misaligned",
@@ -6905,10 +6933,35 @@ export const en: MessageTree = {
       rowsAll: "All {count} rows in the file wait for a person's decision. {summary}",
       rows: "{count} rows wait for a person's decision (not in the totals).",
       confidence: "Confidence {pct}%; results under {threshold}% are used only with approval.",
-      weakest: "Weakest link: {step} ({pct}%). {detail}",
-      weakestNoPct: "Weakest link: {step}. {detail}",
-      step: "The {step} step did not complete: {detail}",
+      weakest: "Weakest link: {step} ({pct}%).",
+      weakestNoPct: "Weakest link: {step}.",
+      step: "The {step} step did not complete.",
+      noRows: "No row could be read from this file, so there is nothing to approve. Check the file and upload it again.",
       unspecified: "No reason was recorded; you can look at the results and decide.",
+    },
+    steps: {
+      data_ingestion: "File reading",
+      pnl: "Income statement",
+      cashflow: "Cash flow",
+      forecast: "Forecast",
+      anomaly: "Unusual-entry scan",
+      multi_period: "Period comparison",
+      tax: "Tax",
+      budget: "Budget",
+      reconciliation: "Figure cross-check",
+      reflection: "Commentary quality",
+      unknown: "analysis",
+    },
+    unreadable: {
+      title: "This file could not be read",
+      noDateAmount: "No date and amount columns were found in this file. Check the headers, or rename the columns and upload again.",
+      noRows: "The file has a header row but no data rows under it.",
+      noTransactions: "No transaction could be read from this file. Check that it is a bank statement or an invoice list.",
+      generic: "This analysis could not be completed. Check the file and upload it again; if it keeps happening, write to us.",
+      headersFound: "Headers found: {headers}",
+      expected: "Expected kinds of column: {expected}",
+      whatNext: "What to do: fix the headers in the file (date, amount, description) and upload it again.",
+      noHeaders: "(no headers)",
     },
     queues: {
       title: "{n} decisions wait for you",

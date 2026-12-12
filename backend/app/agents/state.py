@@ -131,6 +131,7 @@ class CFOState(TypedDict, total=False):
     # not in `transactions`, so no figure in this run includes them.
     held_transactions: list[dict[str, Any]]
     # What the readers did with every row (app.services.ingest.okuma): read, booked, held, skipped and counted.
+    unreadable: dict[str, Any]       # a file nothing could be read from: code, headers found (services/ingest/tablo_kontrol)
     ingest_counts: dict[str, Any]
     # [{file, pages: [{page, state, tr, en}]}]: pages of an uploaded PDF that yielded no text (app.services.page_gap).
     pages_not_read: list[dict[str, Any]]

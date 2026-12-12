@@ -423,6 +423,11 @@ async def run_cfo_analysis(
                 opening_cash=opening_cash,
             )
 
+            if result.get("unreadable"):  # nothing could be read: failed and explained, never held for approval
+                from app.services.job_unreadable import refuse
+
+                return await refuse(db, job_id, result, dict(job.result_metadata or {}))
+
             # Publish each completed step to SSE clients
             for log in result.get("logs") or []:
                 await publish_step_event(
