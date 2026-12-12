@@ -14,7 +14,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, ReferenceLine,
 } from "recharts";
-import { useDashboard, useTopAlerts, useReports } from "@/hooks/useCFO";
+import { useDashboard, useTopAlerts, useReports, type CompanyRunway, type TopAlert } from "@/hooks/useCFO";
 import { useActiveCFOJob } from "@/hooks/useCompanyContext";
 import { useI18n } from "@/hooks/useI18n";
 import { formatPercent, cn } from "@/lib/utils";
@@ -361,7 +361,9 @@ function ForecastSection({ forecast }: { forecast: DashboardData["forecast"] }) 
                     <td className="px-4 py-3 text-right tabular text-sm text-muted-foreground">
                       {s.runway_months != null
                         ? cfo.body.months.replace("{months}", String(s.runway_months))
-                        : cfo.body.stable}
+                        : s.runway_basis === "not_burning"
+                        ? cfo.body.stable
+                        : cfo.body.runwayNotComputed}
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground max-w-[200px] hidden sm:table-cell">
                       {s.description}
@@ -447,11 +449,42 @@ function ReportsSection({ jobId }: { jobId: string }) {
 
 // ── Alerts section ────────────────────────────────────────────────────────────
 
-function AlertsSection({ jobId }: { jobId: string | null }) {
-  const { data: topAlertsData } = useTopAlerts(jobId);
+/**
+ * The company's cash and runway, from the company ledger: the same block the Cash Radar and the Monday
+ * briefing read, worded by the same function. It does not depend on which file this page is about.
+ */
+function CompanyCashSection({ runway }: { runway: CompanyRunway }) {
   const { t } = useI18n();
   const cfo = t.roleDashboards.cfo;
-  if (!topAlertsData?.top_alerts?.length) return null;
+  const tone =
+    runway.level === "critical"
+      ? "border-destructive/30 bg-destructive/8"
+      : runway.level === "warning"
+      ? "border-amber-500/25 bg-amber-500/6"
+      : "border-border bg-card";
+  return (
+    <section aria-label={cfo.body.companyCashTitle} data-testid="company-cash">
+      <SectionHeader icon={Waves} title={cfo.body.companyCashTitle} subtitle={cfo.body.companyCashNote} />
+      <div className={cn("mt-3 flex flex-wrap items-start justify-between gap-3 rounded-lg border px-4 py-3", tone)}>
+        <p className="min-w-0 max-w-prose text-sm leading-relaxed">{runway.line}</p>
+        <Link
+          href="/nakit-radari"
+          className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {cfo.body.companyCashLink}
+          <ChevronRight className="h-3 w-3" aria-hidden="true" />
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function AlertsSection({ alerts }: { alerts: TopAlert[] }) {
+  const { t } = useI18n();
+  const cfo = t.roleDashboards.cfo;
+  // The runway alert is the company's and is said in the cash box above, once.
+  const shown = alerts.filter((a) => a.source !== "runway");
+  if (!shown.length) return null;
 
   return (
     <section aria-label={cfo.sections.alerts}>
@@ -461,7 +494,7 @@ function AlertsSection({ jobId }: { jobId: string | null }) {
         subtitle={cfo.body.alertsSubtitle}
       />
       <div className="mt-3 space-y-2">
-        {topAlertsData.top_alerts.map((alert, i) => (
+        {shown.map((alert, i) => (
           <div
             key={i}
             className={cn(
@@ -556,7 +589,8 @@ export default function CFOPage() {
   const { locale, t } = useI18n();
   const cfo = t.roleDashboards.cfo;
 
-  const { data: dashboard, isLoading } = useDashboard(jobId);
+  const { data: dashboard, isLoading, job } = useDashboard(jobId);
+  const { data: topAlerts } = useTopAlerts(jobId);
 
   if (!jobId) return <CFOEmptyState />;
   if (isLoading) return <CFOSkeleton />;
@@ -603,8 +637,22 @@ export default function CFOPage() {
         </div>
       </div>
 
+      {/* The company's cash and runway: the ledger's, the radar's own sentence */}
+      {topAlerts?.company_runway && <CompanyCashSection runway={topAlerts.company_runway} />}
+
       {/* Alerts — top priority */}
-      <AlertsSection jobId={jobId} />
+      <AlertsSection alerts={topAlerts?.top_alerts ?? []} />
+
+      {/* Everything below is this one file's own calculation, and says so */}
+      {job?.filename && (
+        <p
+          role="note"
+          data-testid="cfo-file-scope"
+          className="rounded-md border border-border bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground"
+        >
+          {cfo.body.fileScope.replace("{file}", job.filename)}
+        </p>
+      )}
 
       {/* P&L Summary */}
       <PnLSummary pnl={dashboard.pnl} />

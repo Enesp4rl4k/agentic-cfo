@@ -15,7 +15,7 @@ export type MenuItemKey = keyof MessageTree["menu"]["items"];
 export const NAV_GROUPS: {
   label: MenuGroupKey;
   // `cls`: the entry is drawn only for roles of that class (the server stays the authority and answers 403 on its own).
-  items: { href: string; labelKey: MenuItemKey; icon: typeof Rocket; trPack?: boolean; cls?: RoleClass }[];
+  items: { href: string; labelKey: MenuItemKey; icon: typeof Rocket; trPack?: boolean; cls?: RoleClass; operator?: boolean }[];
 }[] = [
   {
     // The weekly loop in the order it is lived: documents, route, decision, report (#64).
@@ -106,7 +106,7 @@ export const NAV_GROUPS: {
       { href: "/billing", labelKey: "billing",                  icon: CreditCard },
       { href: "/settings/alerts", labelKey: "alerts",               icon: Zap },
       { href: "/settings/privacy", labelKey: "privacy",             icon: ShieldCheck },
-      { href: "/pilot", labelKey: "pilot",  icon: Users },
+      { href: "/pilot", labelKey: "pilot",  icon: Users, operator: true },
     ],
   },
 ];

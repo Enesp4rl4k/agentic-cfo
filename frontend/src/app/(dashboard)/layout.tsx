@@ -36,6 +36,7 @@ import { useJobs, useAnomalies } from "@/hooks/useCFO";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { hiddenNavItems, visibleNavGroups } from "@/lib/nav-focus";
 import { NAV_GROUPS } from "@/lib/nav-items";
+import { usePlatformOperator } from "@/hooks/usePlatformOperator";
 import { useI18n } from "@/hooks/useI18n";
 import { codeLabel } from "@/lib/i18n/codes";
 import { useWaitingCounts } from "@/hooks/useWaitingCounts";
@@ -178,7 +179,8 @@ function SidebarContent({
   const activeBase = pathname === "/" ? "/" : `/${pathname.split("/")[1]}`;
 
   const { data: session } = useSession();
-  const navOptions = { hasTrPack, focusMode, sizeProfile, role: session?.user?.role };
+  const isOperator = usePlatformOperator();
+  const navOptions = { hasTrPack, focusMode, sizeProfile, role: session?.user?.role, isOperator };
   const groups = visibleNavGroups(NAV_GROUPS, navOptions);
   // Focus mode hides entries from the menu, never from the product: they wait under "Daha fazla".
   const more = focusMode ? hiddenNavItems(NAV_GROUPS, navOptions) : [];

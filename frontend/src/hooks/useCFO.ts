@@ -244,10 +244,24 @@ export interface TopAlert {
   action: string;
 }
 
+/** The company's runway as the cash radar says it (one source), whatever file the page is about. */
+export interface CompanyRunway {
+  status: string;
+  runway_months: number | null;
+  level: "critical" | "warning" | null;
+  /** The sentence the radar and the briefing use: balance, date and months, or why there is no runway. */
+  line: string;
+  message: string;
+  opening_cash_cents: number | null;
+  as_of: string | null;
+  currency: string | null;
+}
+
 export interface TopAlertsData {
   top_alerts: TopAlert[];
   total_raw: number;
   has_critical: boolean;
+  company_runway?: CompanyRunway | null;
 }
 
 async function fetchTopAlerts(jobId: string, limit = 3): Promise<TopAlertsData> {

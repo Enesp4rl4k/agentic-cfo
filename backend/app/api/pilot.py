@@ -10,6 +10,8 @@ POST /api/v1/pilot/feedback          — submit feedback (auth required)
 GET  /api/v1/pilot/feedback          — operator: list all feedback
 GET  /api/v1/pilot/feedback/summary  — operator: NPS + rating aggregates
 GET  /api/v1/pilot/status            — operator view: registration mode, users, invites
+GET  /api/v1/pilot/me                — any user: whether they are a platform operator (draws the menu)
+GET  /api/v1/pilot/radar-backtest    — any member: the forecast scorecard (200 with a reason when there is nothing to compare yet)
 
 The invite is redeemed by `POST /auth/register` with its token (services/pilot_invites.py describes the
 whole flow). There is no way to read a token back: it is e-mailed once and stored only as a digest.
@@ -20,17 +22,19 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.access import require_platform_operator
+from app.api.access import is_platform_operator, require_platform_operator
 from app.api.auth import get_current_user
+from app.config import get_settings
 from app.database import get_db
 from app.models.pilot import PilotInvite, UserFeedback
 from app.models.user import User
 from app.services import mail_capability, outbox, pilot_invites, registration
+from app.services.radar_backtest import radar_backtest
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -64,6 +68,39 @@ class FeedbackRequest(BaseModel):
 
 
 # ── Pilot status (operators) ─────────────────────────────────────────────────
+
+@router.get("/pilot/me")
+async def get_pilot_me(user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """Whether the caller is a platform operator: the menu offers the pilot admin page only to them.
+
+    A fact for drawing the menu; the operator-only routes refuse everyone else on their own.
+    """
+    return {"data": {"is_platform_operator": is_platform_operator(user.email, get_settings().platform_operator_emails)},
+            "error": None}
+
+
+@router.get("/pilot/radar-backtest")
+async def get_radar_backtest(
+    anchor_date: str | None = None,
+    lookback_weeks: int = Query(default=4, ge=1, le=13),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """What the radar said `lookback_weeks` ago against the balance the bank proved.
+
+    Always 200 for a member of a company: "nothing to compare yet" is the `accuracy_tier`
+    (NO_ACTUAL, NO_FORECAST_SNAPSHOT) with a sentence, not an error.
+    """
+    if not user.org_id:
+        raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
+    target = None
+    if anchor_date:
+        try:
+            target = datetime.fromisoformat(anchor_date).date()
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Geçersiz tarih biçimi (YYYY-AA-GG bekleniyor).") from None
+    return {"data": await radar_backtest(db, user.org_id, target=target, lookback_weeks=lookback_weeks), "error": None}
+
 
 @router.get("/pilot/status", dependencies=[Depends(require_platform_operator)])
 async def pilot_status(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
