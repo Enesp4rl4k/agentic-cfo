@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { signIn } from "next-auth/react";
 
@@ -140,10 +140,10 @@ describe("APP_HOME", () => {
     try {
       baslangicDurumu.mockReturnValue(new Promise(() => {}));
       render(<AnaEkranPage />);
-      await vi.advanceTimersByTimeAsync(2100);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
       expect(screen.getByRole("link", { name: "Devam et" })).toHaveAttribute("href", "/nakit-radari");
       expect(replace).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(HOME_DECISION_MS);
+      await act(async () => { await vi.advanceTimersByTimeAsync(HOME_DECISION_MS); });
       expect(replace).toHaveBeenCalledTimes(1);
       expect(replace).toHaveBeenCalledWith("/nakit-radari");
     } finally {
@@ -157,10 +157,10 @@ describe("APP_HOME", () => {
       let answer: (v: unknown) => void = () => {};
       baslangicDurumu.mockReturnValue(new Promise((r) => { answer = r; }));
       render(<AnaEkranPage />);
-      await vi.advanceTimersByTimeAsync(HOME_DECISION_MS + 100);
+      await act(async () => { await vi.advanceTimersByTimeAsync(HOME_DECISION_MS + 100); });
       expect(replace).toHaveBeenCalledWith("/nakit-radari");
       answer({ tamamlanan_analiz: 0 });
-      await vi.advanceTimersByTimeAsync(10);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10); });
       expect(replace).toHaveBeenCalledTimes(1);
       expect(replace).toHaveBeenCalledWith("/nakit-radari");
     } finally {
