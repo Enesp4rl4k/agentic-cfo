@@ -246,3 +246,29 @@ async def test_a_held_analysis_that_does_not_record_zero_rows_is_never_judged_em
         job_id = job.id
     assert (await client.get("/api/v1/analyses/held", headers=headers)).json()["data"][0]["can_approve"] is True
     assert (await client.get(f"/api/v1/analysis/{job_id}/decision-packet", headers=headers)).status_code == 200
+
+
+async def test_a_refused_file_is_not_counted_and_a_failed_job_is_given_back_once(ortam):
+    from app.services.usage_meter import get_monthly_usage, meter_upload
+    from app.worker import run_cfo_analysis
+
+    client, tmp_path = ortam
+    headers, org_id, _ = await kullanici(client, "kota@example.com")
+
+    async def used():
+        async with client._maker() as s:
+            return await get_monthly_usage(org_id, "upload", s)
+
+    # Refused before any job exists (the upload page): nothing was counted.
+    data = await _validate_and_upload(client, headers, WRONG)
+    assert data["job_id"] is None and await used() == 0
+
+    # A job that was counted when it arrived and then ends "no financial columns": given back, once.
+    job_id = await _upload(client, tmp_path, org_id, WRONG)
+    async with client._maker() as s:
+        await meter_upload(s, org_id, job_id)
+    assert await used() == 1
+    await run_cfo_analysis({}, job_id)
+    assert await used() == 0
+    await run_cfo_analysis({}, job_id)   # a rerun of a failed job returns nothing more
+    assert await used() == 0

@@ -13,9 +13,10 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.analysis_job import JobStatus
+from app.models.analysis_job import AnalysisJob, JobStatus
 from app.services.ingest.tablo_kontrol import NO_TRANSACTIONS_READ, Okunamayan
 from app.services.job_state import fail_job
+from app.services.usage_meter import return_upload
 from app.streaming.sse import publish_job_error
 
 
@@ -36,5 +37,8 @@ async def refuse(db: AsyncSession, job_id: str, result: dict[str, Any], meta: di
         },
     )
     await db.commit()
+    job = await db.get(AnalysisJob, job_id)
+    if job is not None and job.org_id:  # it gave the company nothing: its quota goes back, once (usage_meter.return_upload)
+        await return_upload(db, str(job.org_id), job_id, job.created_at)
     await publish_job_error(job_id, message)
     return {"ok": False, "job_id": job_id, "status": str(JobStatus.FAILED), "retryable": False, "unreadable": unreadable.get("code")}
