@@ -250,6 +250,48 @@ function CommandCenterSkeleton() {
   );
 }
 
+// ── Generate Board Deck (the CEO synthesis the deck is built from) ───────────
+
+function GenerateDeckButton() {
+  const { t } = useI18n();
+  const activeCfoJobId = useActiveCFOJob();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function generateDeck() {
+    if (!activeCfoJobId) {
+      setMsg(t.commandCenter.deckNoJob);
+      return;
+    }
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await apiClient.post(`/ceo/analyze-from-job/${activeCfoJobId}`, {});
+      const data = (res.data as { data?: { board_deck?: unknown }; board_deck?: unknown })?.data ?? res.data;
+      setMsg((data as { board_deck?: unknown })?.board_deck ? t.commandCenter.deckGenerated : t.commandCenter.deckSynthesis);
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : t.commandCenter.deckFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        disabled={busy || !activeCfoJobId}
+        onClick={() => void generateDeck()}
+        className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/20 disabled:opacity-50"
+      >
+        {busy ? <Loader className="h-3 w-3 animate-spin" aria-hidden="true" /> : <FileDown className="h-3 w-3" aria-hidden="true" />}
+        {t.ccPage.generateDeck}
+      </button>
+      {msg && <p className="max-w-[220px] text-right text-[10px] text-muted-foreground">{msg}</p>}
+    </div>
+  );
+}
+
 // ── Download Board Deck Button ────────────────────────────────────────────────
 
 function DownloadBoardDeckButton() {
@@ -492,6 +534,7 @@ export default function CommandCenterPage() {
         </button>
 
         {/* Unified PDF Export */}
+        <GenerateDeckButton />
         <DownloadBoardDeckButton />
       </div>
 
