@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import {
@@ -598,9 +599,9 @@ export default function PilotAdminPage() {
       <div className="mx-auto max-w-md space-y-3 p-8 text-center" data-testid="pilot-not-operator">
         <h1 className="text-lg font-semibold tracking-tight">{t.pilot.notOperatorTitle}</h1>
         <p className="text-sm text-muted-foreground">{t.pilot.notOperatorBody}</p>
-        <a href="/" className="inline-block text-sm font-medium text-primary hover:underline">
+        <Link href="/" className="inline-block text-sm font-medium text-primary hover:underline">
           {t.pilot.notOperatorLink}
-        </a>
+        </Link>
       </div>
     );
   }
