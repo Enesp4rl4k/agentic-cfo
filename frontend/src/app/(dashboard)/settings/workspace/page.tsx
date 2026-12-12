@@ -1,6 +1,7 @@
 "use client";
 
 import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { usePlan } from "@/hooks/usePlan";
 import { useState, FormEvent } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -592,6 +593,7 @@ function SemanticModelPanel({ isAdmin }: { isAdmin: boolean }) {
 
 export default function WorkspaceSettingsPage() {
   const { t, locale } = useI18n();
+  const { planName } = usePlan();
   const ws = t.settingsWorkspace;
   const dateTag = locale === "tr" ? "tr-TR" : "en-US";
   const { data: session } = useSession();
@@ -749,7 +751,7 @@ export default function WorkspaceSettingsPage() {
               <p className="font-semibold">{org.name}</p>
               <p className="text-xs text-muted-foreground">/{org.slug}</p>
               <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
-                <span className="rounded bg-muted px-2 py-0.5 capitalize">{ws.planBadge.replace("{plan}", org.plan)}</span>
+                <span className="rounded bg-muted px-2 py-0.5">{planName ? ws.planBadge.replace("{plan}", planName) : ws.planUnknown}</span>
                 <span>{ws.memberCount.replace("{count}", String(org.member_count)).replace("{max}", String(org.max_members))}</span>
                 {org.locale && (
                   // i18n-exempt: backend data values (org locale tag + ISO currency code)

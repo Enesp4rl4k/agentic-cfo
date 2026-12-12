@@ -274,7 +274,6 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 content={
                     "error":        "İstek limitine ulaşıldı. Lütfen kısa bir süre bekleyin.",
                     "retry_after":  retry_after,
-                    "upgrade_url":  "/billing",
                     "message":      f"{retry_after} saniye sonra tekrar deneyin.",
                 },
                 headers={

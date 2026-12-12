@@ -65,7 +65,21 @@ async def list_plans() -> dict[str, Any]:
             "features": cfg.features,
         })
 
-    return {"data": {"plans": plans_out}, "error": None}
+    return {"data": {"plans": plans_out, "checkout_available": _checkout_available()}, "error": None}
+
+
+def _checkout_available() -> bool:
+    """A payment provider is configured. Without one nobody is sent to a checkout that cannot complete."""
+    return get_stripe_service().enabled
+
+
+NO_PROVIDER_MESSAGE = "Ödeme şu an açık değil; plan değişikliği için bize yazın."
+
+
+def _support_contact() -> str | None:
+    from app.config import get_settings
+
+    return get_settings().support_contact.strip() or None
 
 
 @router.get("/billing/subscription")
@@ -73,44 +87,43 @@ async def get_subscription(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Return the current organization's subscription status."""
+    """The current organisation's plan. The plan comes from the one resolver (`usage_meter.get_org_subscription`),
+    so this agrees with the upload gate, `GET /billing/usage` and `GET /org/me`."""
+    from app.services.usage_meter import MeteringUnavailable, get_org_subscription, plan_limits
+
     org_id = str(user.org_id) if user.org_id else None
-    if not org_id:
-        return {
-            "data": {
-                "plan": "free",
-                "status": "inactive",
-                "stripe_customer_id": None,
-                "stripe_subscription_id": None,
-                "period_end": None,
-                "limits": None,
-            },
-            "error": None,
-        }
+    org: Organization | None = None
+    if org_id:
+        org = (await db.execute(select(Organization).where(Organization.id == org_id))).scalar_one_or_none()
+        if not org:
+            raise HTTPException(status_code=404, detail="Şirket kaydı bulunamadı.")
+        try:
+            resolved = await get_org_subscription(org_id, db)
+        except MeteringUnavailable as exc:
+            raise HTTPException(status_code=503, detail="Plan bilgisi şu an okunamıyor; lütfen tekrar deneyin.") from exc
+    else:
+        resolved = {"plan": "free", "status": "inactive"}
 
-    result = await db.execute(select(Organization).where(Organization.id == org_id))
-    org = result.scalar_one_or_none()
-
-    if not org:
-        raise HTTPException(status_code=404, detail="Şirket kaydı bulunamadı.")
-
-    plan_id = org.subscription_plan or "free"
+    plan_id = resolved["plan"]
     plan_cfg = PLANS.get(plan_id)
-
+    limits = plan_limits(plan_id)
+    uploads = limits["uploads_per_month"]
     return {
         "data": {
             "plan": plan_id,
-            "plan_name": plan_cfg.name if plan_cfg else plan_id.title(),
-            "status": org.subscription_status or "inactive",
-            "stripe_customer_id": org.stripe_customer_id,
-            "stripe_subscription_id": org.stripe_subscription_id,
-            "period_end": org.subscription_period_end.isoformat() if org.subscription_period_end else None,
+            "plan_name": str(limits["display_name"]),
+            "status": resolved["status"],
+            "stripe_customer_id": org.stripe_customer_id if org else None,
+            "stripe_subscription_id": org.stripe_subscription_id if org else None,
+            "period_end": org.subscription_period_end.isoformat() if org and org.subscription_period_end else None,
             "limits": {
-                "max_orgs": plan_cfg.max_orgs if plan_cfg else 1,
-                "max_uploads_per_month": plan_cfg.max_uploads_per_month if plan_cfg else 5,
-                "max_users": plan_cfg.max_users if plan_cfg else 2,
-            } if plan_cfg else None,
+                "max_uploads_per_month": None if uploads == -1 else uploads,
+                "max_orgs": plan_cfg.max_orgs if plan_cfg else None,
+                "max_users": plan_cfg.max_users if plan_cfg else None,
+            },
             "features": plan_cfg.features if plan_cfg else [],
+            "checkout_available": _checkout_available(),
+            "support_contact": _support_contact(),
         },
         "error": None,
     }
@@ -125,7 +138,14 @@ async def create_checkout_session(
     """
     Create a Stripe Checkout session for the given plan.
     Returns a redirect URL — the client should redirect to this URL.
+    With no payment provider configured it refuses (503, Turkish, with the support contact when set).
     """
+    if not _checkout_available():
+        contact = _support_contact()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"{NO_PROVIDER_MESSAGE} {contact}" if contact else NO_PROVIDER_MESSAGE,
+        )
     if body.plan not in PLANS:
         raise HTTPException(
             status_code=400,
@@ -148,7 +168,7 @@ async def create_checkout_session(
     if result.get("error") and not result.get("url"):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=result["error"],
+            detail="Ödeme sayfası şu an açılamadı; lütfen daha sonra tekrar deneyin.",
         )
 
     return {"data": result, "error": None}
@@ -339,7 +359,6 @@ async def check_resource_limit(
             "used":      current,
             "limit":     max_val,
             "unlimited": max_val == -1,
-            "upgrade_url": "/billing" if not allowed else None,
         },
         "error": None,
     }

@@ -11,6 +11,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useSession } from "next-auth/react";
 
+vi.mock("@/hooks/usePlan", () => ({ usePlan: () => ({ planName: "Pilot", plan: "pilot", checkoutAvailable: false, supportContact: null, info: null, loading: false }) }));
 vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
 vi.mock("@/hooks/useNotifications", () => ({
   useNotificationPreferences: () => ({ data: undefined, isLoading: false }),
