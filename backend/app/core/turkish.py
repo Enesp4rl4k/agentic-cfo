@@ -39,3 +39,39 @@ def fold(text: str | None) -> str:
 def contains(haystack: str | None, needle: str) -> bool:
     """Does `haystack` contain `needle`, ignoring case and Turkish diacritics?"""
     return fold(needle) in fold(haystack)
+
+
+MONTHS_TR = (
+    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
+)
+MONTHS_EN = (
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)
+
+
+def lower_first(text: str) -> str:
+    """Lower-case the first letter of a sentence that continues another sentence, for display.
+
+    Turkish aware: "İ" becomes "i" and "I" becomes "ı" (plain `.lower()` makes "İ" into "i" plus a
+    combining dot). A first word that is an acronym, a currency code or a number ("SGK", "TRY",
+    "KDV", "2 kayıt") is left as it is, and only the first letter changes: the rest of the sentence
+    keeps its capitals ("Vergi ve SGK yükümlülükleri" becomes "vergi ve SGK yükümlülükleri")."""
+    if not text:
+        return text
+    words = text.split(maxsplit=1)
+    first_word = words[0] if words else ""
+    if any(ch.isdigit() for ch in first_word) or sum(ch.isupper() for ch in first_word) >= 2:
+        return text
+    head = {"I": "ı", "İ": "i"}.get(text[0]) or text[0].lower()
+    return head + text[1:]
+
+
+def long_date(value: object, locale: str = "tr") -> str:
+    """A date in words: "25 Kasım 2026" (Turkish) or "25 November 2026". Accepts a date or an ISO string."""
+    from datetime import date as _date
+
+    d = value if isinstance(value, _date) else _date.fromisoformat(str(value)[:10])
+    months = MONTHS_EN if locale == "en" else MONTHS_TR
+    return f"{d.day} {months[d.month - 1]} {d.year}"

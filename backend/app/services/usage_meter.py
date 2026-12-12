@@ -79,7 +79,7 @@ PLAN_LIMITS: dict[str, dict[str, Any]] = {
         "uploads_per_month":    3,
         "agent_runs_per_month": 0,    # no C-Suite kernels on free
         "allowed_agents": ["cfo"],    # CFO pipeline only
-        "display_name": "Free",
+        "display_name": "Ücretsiz",
     },
     "pilot": {   # a company created by a pilot invite; the upload figure is the PILOT_UPLOADS_PER_MONTH setting
         "uploads_per_month":    100,
@@ -142,6 +142,7 @@ async def record_usage_event(
     quantity: int = 1,
     db: Any = None,
     metadata: dict | None = None,
+    recorded_at: datetime | None = None,
 ) -> None:
     """
     Record a billable usage event.
@@ -173,7 +174,7 @@ async def record_usage_event(
                     "org_id":      org_id,
                     "resource":    resource,
                     "quantity":    quantity,
-                    "recorded_at": datetime.now(UTC),
+                    "recorded_at": recorded_at or datetime.now(UTC),
                 },
             )
         await db.commit()
@@ -187,35 +188,136 @@ async def record_usage_event(
             degraded.report("usage_meter.record", exc)
 
 
-# ── Plan resolution ────────────────────────────────────────────────────────────
+# ── A duplicate upload does not consume quota ─────────────────────────────────
+#
+# The gate counts an upload when the file arrives (so a flood is stopped at once; the per-request upload rate limits
+# apply on top). Whether the file adds anything is known only when its analysis has been appended to the ledger
+# (`ledger.append_job`: new 0, already N). Then the upload is given back: a compensating `upload` event of -1,
+# dated the upload's own time (so it nets inside the month it was counted in, not the month it was analysed).
+# Two zero-quantity marker rows keyed by the job make it exact and repeatable: `upload_job:<id>` says "this job was
+# metered" (jobs of the demo, accountant moves and the like never were, and are never refunded), `upload_back:<id>`
+# says "already given back". They are not counted by anything (quantity 0) and are pruned with the other events.
 
-async def get_org_plan(org_id: str, db: Any) -> str:
-    """
-    Return the current plan name for an org.
-    Falls back to "free" if no subscription found.
-    """
+_METERED = "upload_job:"
+_RETURNED = "upload_back:"
+
+
+async def meter_upload(db: Any, org_id: str, job_id: str) -> None:
+    """Count one accepted upload and remember which job it was (see above). Never raises (as `record_usage_event`)."""
+    await record_usage_event(org_id, "upload", db=db)
+    await record_usage_event(org_id, f"{_METERED}{job_id}", quantity=0, db=db)
+
+
+async def return_upload(db: Any, org_id: str, job_id: str, uploaded_at: datetime | None) -> bool:
+    """Give back the quota of an upload whose file added nothing. True when it did. Idempotent; never raises:
+    a failed refund leaves the upload counted (the safe side)."""
     if db is None:
-        return "free"
+        return False
     try:
         from sqlalchemy import text
-        # Try billing_subscriptions table
+
+        from app.services.privacy.tombstone import OrgErasedError, refuse_if_erased
+
+        async with _guard(db):
+            found = (await db.execute(
+                text("SELECT resource FROM usage_events WHERE org_id = :o AND resource IN (:m, :r)"),
+                {"o": org_id, "m": f"{_METERED}{job_id}", "r": f"{_RETURNED}{job_id}"},
+            )).scalars().all()
+        if f"{_METERED}{job_id}" not in found or f"{_RETURNED}{job_id}" in found:
+            return False
+        when = uploaded_at or datetime.now(UTC)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=UTC)
+        async with _guard(db):
+            # A raw INSERT is invisible to the session guard: the erasure check by hand (PostgreSQL only, as in
+            # `record_usage_event`). An erased company's refund is simply not written.
+            if db.get_bind().dialect.name == "postgresql":
+                await refuse_if_erased(db, org_id)
+            for resource, quantity in (("upload", -1), (f"{_RETURNED}{job_id}", 0)):
+                await db.execute(
+                    text(
+                        "INSERT INTO usage_events (id, org_id, resource, quantity, recorded_at) "
+                        "VALUES (:id, :org_id, :resource, :quantity, :recorded_at)"
+                    ),
+                    {"id": __import__("uuid").uuid4().hex, "org_id": org_id, "resource": resource,
+                     "quantity": quantity, "recorded_at": when},
+                )
+        await db.commit()
+        return True
+    except OrgErasedError:  # the company is gone: nothing to give back, and the post-analysis path goes on
+        return False
+    except Exception as exc:
+        if not _table_missing(exc):
+            from app.core import degraded
+
+            degraded.report("usage_meter.return_upload", exc)
+        return False
+
+
+# ── Plan resolution ────────────────────────────────────────────────────────────
+
+async def get_org_subscription(org_id: str, db: Any) -> dict[str, str]:
+    """THE answer to "which plan is this company on": `{"plan", "status"}`, read from the subscription row
+    (`billing_subscriptions`, the newest `active` one). Every reader (the upload gate, `GET /billing/subscription`,
+    `GET /billing/usage`, `GET /org/me`, the sidebar) goes through here; `organizations.plan` and
+    `organizations.subscription_plan` are not trusted (they were never written for a pilot invite, so a pilot company
+    read "free" on screen while the meter let it upload 100 files).
+
+    No active row, an unknown plan name, or a row in any other status (an operator cancelled the pilot grant, a
+    subscription ended): "free". A pilot row has no end date: it stays until an operator changes its status; a row
+    with `current_period_end` in the past is not read as ended here, the payment provider's webhook flips `status`.
+    A database failure raises `MeteringUnavailable`; it is never read as "free"."""
+    if db is None:
+        return {"plan": "free", "status": "inactive"}
+    try:
+        from sqlalchemy import text
         async with _guard(db):
             result = await db.execute(
                 text(
-                    "SELECT plan FROM billing_subscriptions "
-                    "WHERE org_id = :org_id AND status = 'active' "
+                    "SELECT plan, status FROM billing_subscriptions "
+                    "WHERE org_id = :org_id AND status IN ('active', 'trialing', 'past_due') "
                     "ORDER BY created_at DESC LIMIT 1"
                 ),
                 {"org_id": org_id},
             )
         row = result.fetchone()
         if row and row[0] in PLAN_LIMITS:
-            return row[0]
+            return {"plan": row[0], "status": row[1]}
     except Exception as exc:
         if not _table_missing(exc):
             raise _unavailable("plan_lookup", exc) from exc
         logger.debug("UsageMeter: billing_subscriptions not migrated yet: plan is free")
-    return "free"
+    return {"plan": "free", "status": "inactive"}
+
+
+async def get_org_plan(org_id: str, db: Any) -> str:
+    """The plan name of a company (see `get_org_subscription`)."""
+    return (await get_org_subscription(org_id, db))["plan"]
+
+
+async def set_org_subscription(
+    db: Any, org_id: str, plan: str, status: str, *,
+    stripe_customer_id: str | None = None, stripe_subscription_id: str | None = None,
+) -> None:
+    """Write a company's subscription row (insert or update; the caller commits). The one writer besides the pilot
+    grant: the payment provider's webhook goes through here, so the resolver sees what the webhook says."""
+    import uuid
+
+    from sqlalchemy import select
+
+    from app.models.usage_event import BillingSubscription
+
+    row = (await db.execute(select(BillingSubscription).where(BillingSubscription.org_id == org_id))).scalar_one_or_none()
+    if row is None:
+        row = BillingSubscription(id=str(uuid.uuid4()), org_id=org_id, plan=plan, status=status)
+        db.add(row)
+    else:
+        row.plan, row.status = plan, status
+    if stripe_customer_id is not None:
+        row.stripe_customer_id = stripe_customer_id
+    if stripe_subscription_id is not None:
+        row.stripe_subscription_id = stripe_subscription_id
+    await db.flush()
 
 
 # ── Usage counting ─────────────────────────────────────────────────────────────
@@ -250,7 +352,7 @@ async def get_monthly_usage(
                 },
             )
         row = result.fetchone()
-        return int(row[0]) if row else 0
+        return max(0, int(row[0])) if row else 0
     except Exception as exc:
         if not _table_missing(exc):
             raise _unavailable("count", exc) from exc
@@ -263,8 +365,29 @@ async def get_monthly_usage(
 _RESOURCE_TR = {"upload": "dosya yükleme", "agent_run": "ajan çalıştırma", "connector_sync": "bağlayıcı senkronizasyon"}
 
 
+_AYLAR = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+
+
+def next_reset_label() -> str:
+    """The day the monthly quota starts again (the first of next business month), e.g. "1 Ocak 2027"."""
+    from app.core.clock import business_month_start
+
+    first = business_month_start()
+    year, month = (first.year + 1, 1) if first.month == 12 else (first.year, first.month + 1)
+    return f"1 {_AYLAR[month - 1]} {year}"
+
+
+def _ask_us() -> str:
+    """Where to ask for a bigger quota: the operator's support contact, else the platform administrator."""
+    from app.config import get_settings
+
+    contact = get_settings().support_contact.strip()
+    return f"Ek kota için bize yazın: {contact}." if contact else "Ek kota için platform yöneticinizle iletişime geçin."
+
+
 class UsageLimitExceeded(Exception):
-    """Raised when an org has exceeded their plan limit for a resource."""
+    """Raised when an org has exceeded their plan limit for a resource. The message says what the limit is and when
+    it resets, and never sends anyone to a checkout (there may be no payment provider: see `/billing`)."""
     def __init__(self, resource: str, plan: str, limit: int, current: int):
         self.resource = resource
         self.plan     = plan
@@ -272,11 +395,10 @@ class UsageLimitExceeded(Exception):
         self.current  = current
         what = _RESOURCE_TR.get(resource, resource)
         name = str(PLAN_LIMITS.get(plan, {}).get("display_name", plan))
-        if plan == "pilot":
-            todo = "Ek kota için platform yöneticinizle iletişime geçin; yeni ay başında kota yenilenir."
-        else:
-            todo = "Planınızı yükseltmek için /billing sayfasını ziyaret edin; kota yeni ay başında yenilenir."
-        super().__init__(f"Aylık {what} limitiniz doldu ({current}/{limit}, paket: {name}). {todo}")
+        super().__init__(
+            f"Aylık {what} limitiniz doldu ({current}/{limit}, paket: {name}). "
+            f"Kota {next_reset_label()} tarihinde yenilenir. {_ask_us()}"
+        )
 
 
 class AgentNotAllowed(Exception):
@@ -286,7 +408,7 @@ class AgentNotAllowed(Exception):
         self.plan  = plan
         super().__init__(
             f"'{agent}' ajanına erişim için Pro plan gereklidir. "
-            f"Mevcut planınız: {plan}. Yükseltmek için /billing sayfasını ziyaret edin."
+            f"Mevcut planınız: {plan}. Erişim için platform yöneticinizle iletişime geçin."
         )
 
 

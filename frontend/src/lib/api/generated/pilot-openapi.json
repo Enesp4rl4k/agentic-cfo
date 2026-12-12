@@ -520,6 +520,17 @@
               }
             ]
           },
+          "ledger_update": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ledger Update"
+          },
           "not_included": {
             "items": {
               "type": "string"
@@ -1311,6 +1322,17 @@
               }
             ]
           },
+          "ledger_update": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ledger Update"
+          },
           "months": {
             "items": {
               "$ref": "#/components/schemas/LedgerMonthOut"
@@ -1453,6 +1475,17 @@
             "title": "Has Data",
             "type": "boolean"
           },
+          "ledger_update": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ledger Update"
+          },
           "net_change_cents": {
             "title": "Net Change Cents",
             "type": "integer"
@@ -1536,6 +1569,22 @@
               }
             ],
             "title": "Starting Cash Cents"
+          },
+          "state": {
+            "default": "computed",
+            "title": "State",
+            "type": "string"
+          },
+          "upload_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Path"
           },
           "verified": {
             "default": true,
@@ -2888,7 +2937,7 @@
             "description": "Kullanıcının organizasyonu yok veya geçersiz tarih."
           },
           "409": {
-            "description": "Şirketin tamamlanmış bir analizi yok ya da bülten görüldükten sonra değişti."
+            "description": "Bültende yanıtlanacak eylem yok, şirketin tamamlanmış bir analizi yok ya da bülten görüldükten sonra değişti."
           },
           "422": {
             "description": "Geçersiz yanıt değeri."

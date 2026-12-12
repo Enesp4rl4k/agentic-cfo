@@ -1,0 +1,95 @@
+/**
+ * /cfo says the company's cash and runway from the company ledger (the radar's own sentence), says which
+ * file its tables cover, and no longer shows a file's own "0 tam ay" runway sentence as a company alert
+ * or a forecast "Stabil" for a runway that was simply not calculated.
+ */
+import React from "react";
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+
+const { state } = vi.hoisted(() => ({ state: { alerts: {} as Record<string, unknown> } }));
+
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("job=j1") }));
+vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkModule);
+vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
+vi.mock("@/hooks/useCompanyContext", () => ({ useActiveCFOJob: () => "j1" }));
+vi.mock("@/lib/api/cfo", () => ({ downloadReport: vi.fn() }));
+vi.mock("@/hooks/useCFO", () => ({
+  useDashboard: () => ({
+    data: {
+      generated_at: "2026-11-25T10:00:00Z", transaction_count: 4,
+      pnl: {
+        revenue: 60_000, cogs: 24_000, gross_profit: 36_000, gross_margin: 0.6, ebitda: 36_000, ebitda_margin: 0.6,
+        net_income: 36_000, net_margin: 0.6, opex: {}, narrative: "",
+      },
+      cashflow: { net_change: 0, operating: 0, investing: 0, financing: 0, monthly_series: [], alerts: [] },
+      forecast: {
+        scenarios: {
+          base: { label: "Base", description: "", runway_months: null, runway_basis: "insufficient_history", twelve_month_net: 0, months: [] },
+          steady: { label: "Steady", description: "", runway_months: null, runway_basis: "not_burning", twelve_month_net: 0, months: [] },
+        },
+        narrative: "",
+      },
+    },
+    isLoading: false,
+    job: { job_id: "j1", status: "completed", filename: "faturalar.csv" },
+  }),
+  useTopAlerts: () => ({ data: state.alerts }),
+  useReports: () => ({ data: [], isLoading: false }),
+}));
+vi.mock("recharts", () => {
+  const Null = () => null;
+  const Box = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
+  return {
+    Area: Null, AreaChart: Box, Bar: Null, BarChart: Box, CartesianGrid: Null, ReferenceLine: Null,
+    ResponsiveContainer: Box, Tooltip: Null, XAxis: Null, YAxis: Null,
+  };
+});
+
+import CFOPage from "@/app/(dashboard)/cfo/page";
+
+const LINE = "Nakit pisti yaklaşık 21,8 ay (31 Mart 2026 ekstresindeki kasa ₺116.500,00).";
+
+describe("/cfo company cash", () => {
+  it("shows the radar's runway sentence for the company, not the file's", () => {
+    state.alerts = {
+      top_alerts: [],
+      total_raw: 0,
+      has_critical: false,
+      company_runway: { status: "computed", runway_months: 21.8, level: null, line: LINE, message: LINE, opening_cash_cents: 11650000, as_of: "2026-03-31", currency: "TRY" },
+    };
+    render(<CFOPage />);
+    const box = screen.getByTestId("company-cash");
+    expect(within(box).getByText(LINE)).toBeInTheDocument();
+    expect(within(box).getByRole("link", { name: /Nakit Radarı/ })).toHaveAttribute("href", "/nakit-radari");
+    expect(document.body.textContent).not.toContain("Üst üste 0 tam ay");
+  });
+
+  it("names the file its tables cover", () => {
+    state.alerts = { top_alerts: [], total_raw: 0, has_critical: false, company_runway: null };
+    render(<CFOPage />);
+    expect(screen.getByTestId("cfo-file-scope").textContent).toContain("yalnızca şu dosyayı kapsar: faturalar.csv");
+    expect(screen.queryByTestId("company-cash")).toBeNull();
+  });
+
+  it("says the company runway once: a runway alert is not listed twice", () => {
+    state.alerts = {
+      top_alerts: [
+        { level: "warning", message: "Nakit pisti yaklaşık 4,0 ay", source: "runway", domain: "cfo", score: 45, action: "Radara bakın" },
+        { level: "warning", message: "Baz senaryoda 12 aylık net nakit negatif", source: "forecast", domain: "cfo", score: 28, action: "Senaryoları gözden geçirin" },
+      ],
+      total_raw: 2, has_critical: false,
+      company_runway: { status: "computed", runway_months: 4, level: "warning", line: "Nakit pisti yaklaşık 4,0 ay", message: "x", opening_cash_cents: 1, as_of: "2026-03-31", currency: "TRY" },
+    };
+    render(<CFOPage />);
+    expect(screen.getAllByText("Nakit pisti yaklaşık 4,0 ay")).toHaveLength(1);
+    expect(screen.getByText("Baz senaryoda 12 aylık net nakit negatif")).toBeInTheDocument();
+  });
+
+  it("does not call a runway that was not calculated 'Stabil'", () => {
+    state.alerts = { top_alerts: [], total_raw: 0, has_critical: false, company_runway: null };
+    render(<CFOPage />);
+    expect(screen.getByText("Hesaplanmadı")).toBeInTheDocument();
+    expect(screen.getByText("Stabil")).toBeInTheDocument(); // only the one that is truly not burning
+  });
+});

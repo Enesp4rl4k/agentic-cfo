@@ -30,6 +30,7 @@ from app.services import briefing_delivery
 from app.services.monday_briefing import (
     BriefingChanged,
     BriefingNeedsAnalysis,
+    BriefingNoAction,
     MondayBriefing,
     assemble_monday_briefing,
     record_briefing_response,
@@ -94,7 +95,7 @@ async def get_monday_briefing(
     summary="Pazartesi bülteni aksiyon yanıtı",
     responses={
         400: {"description": "Kullanıcının organizasyonu yok veya geçersiz tarih."},
-        409: {"description": "Şirketin tamamlanmış bir analizi yok ya da bülten görüldükten sonra değişti."},
+        409: {"description": "Bültende yanıtlanacak eylem yok, şirketin tamamlanmış bir analizi yok ya da bülten görüldükten sonra değişti."},
         422: {"description": "Geçersiz yanıt değeri."},
     },
 )
@@ -126,7 +127,7 @@ async def respond_to_monday_briefing(
         await db.commit()
     except BriefingChanged as exc:
         raise HTTPException(409, str(exc)) from exc
-    except BriefingNeedsAnalysis as exc:
+    except (BriefingNeedsAnalysis, BriefingNoAction) as exc:
         raise HTTPException(409, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc

@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { KRIGauge, KRIList, RiskPostureBadge } from "@/components/risk/KRIGauge";
+import Link from "next/link";
+import { useJobs } from "@/hooks/useCFO";
 import { useRiskCascadeFromJob, useRiskCascadeFromOrg } from "@/hooks/useRisk";
 import { postureBg, postureColor } from "@/lib/api/risk";
 import { normalizeRiskCascadeReport } from "@/lib/risk-report";
@@ -184,6 +186,11 @@ export default function RiskPage() {
 
   const active = orgId ? fromOrg : fromJob;
 
+  // "Has data" is what the company actually uploaded, never the mere fact of having an account.
+  const jobs = useJobs();
+  const hasData = Boolean(activeCFOJobId) || (jobs.data ?? []).some((j) => j.status === "completed");
+  const dataKnown = Boolean(activeCFOJobId) || !jobs.isLoading;
+
   // Prefill-less degradation, demo mode only (DEMO_PLAN §D2): a labelled
   // sample fills the dashboard while no live report exists — the memo gates on
   // active.result, so real data always wins, and without
@@ -229,7 +236,7 @@ export default function RiskPage() {
             </span>
           )}
         </div>
-        <Button onClick={handleLoad} disabled={active.loading} size="sm" variant="outline">
+        <Button onClick={handleLoad} disabled={active.loading || !hasData} size="sm" variant="outline">
           <RefreshCw className={cn("h-4 w-4 mr-2", active.loading && "animate-spin")} />
           {active.loading ? t.risk.loading : t.risk.run}
         </Button>
@@ -240,15 +247,23 @@ export default function RiskPage() {
         <Card className="p-8 text-center space-y-3">
           <Shield className="h-10 w-10 text-muted-foreground mx-auto" />
           <p className="font-medium">{t.risk.empty.heading}</p>
-          <p className="text-sm text-muted-foreground">
-            {activeCFOJobId || orgId
-              ? t.risk.empty.bodyWithData
-              : t.risk.empty.bodyNoData}
-          </p>
-          {(activeCFOJobId || orgId) && (
+          {dataKnown && (
+            <p className="text-sm text-muted-foreground">
+              {hasData ? t.risk.empty.bodyWithData : t.risk.empty.bodyNoData}
+            </p>
+          )}
+          {dataKnown && hasData && (activeCFOJobId || orgId) && (
             <Button onClick={handleLoad} className="mt-2">
               {t.risk.empty.cta}
             </Button>
+          )}
+          {dataKnown && !hasData && (
+            <Link
+              href="/upload"
+              className="mt-2 inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+            >
+              {t.risk.empty.uploadCta}
+            </Link>
           )}
         </Card>
       )}

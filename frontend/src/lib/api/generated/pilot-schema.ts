@@ -391,6 +391,8 @@ export interface components {
              */
             currency: string;
             held_documents?: components["schemas"]["HeldDocumentsOut"] | null;
+            /** Ledger Update */
+            ledger_update?: string | null;
             /** Not Included */
             not_included: string[];
             opening_cash?: components["schemas"]["OpeningCashOut"] | null;
@@ -674,6 +676,8 @@ export interface components {
             /** Expense Cents */
             expense_cents: number;
             last_upload: components["schemas"]["LastUploadOut"] | null;
+            /** Ledger Update */
+            ledger_update?: string | null;
             /** Months */
             months: components["schemas"]["LedgerMonthOut"][];
             open_items: components["schemas"]["OpenItemsOut"];
@@ -741,6 +745,8 @@ export interface components {
              * @default true
              */
             has_data: boolean;
+            /** Ledger Update */
+            ledger_update?: string | null;
             /** Net Change Cents */
             net_change_cents: number;
             /** Org Id */
@@ -779,6 +785,13 @@ export interface components {
             sentence_radar: string;
             /** Starting Cash Cents */
             starting_cash_cents: number | null;
+            /**
+             * State
+             * @default computed
+             */
+            state: string;
+            /** Upload Path */
+            upload_path?: string | null;
             /**
              * Verified
              * @default true
@@ -1318,7 +1331,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Şirketin tamamlanmış bir analizi yok ya da bülten görüldükten sonra değişti. */
+            /** @description Bültende yanıtlanacak eylem yok, şirketin tamamlanmış bir analizi yok ya da bülten görüldükten sonra değişti. */
             409: {
                 headers: {
                     [name: string]: unknown;

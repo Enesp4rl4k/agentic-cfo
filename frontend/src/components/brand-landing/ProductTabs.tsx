@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type JSX, type KeyboardEvent } from "react";
 import {
   approvalAmount, curvePoint, curvePoints, formatThousands, formatTry, sampleClose, sampleTotals,
   tabOrder, week6Payments, type BrandLandingMessages, type TabId,

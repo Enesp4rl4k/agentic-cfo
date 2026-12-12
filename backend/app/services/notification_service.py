@@ -35,38 +35,31 @@ def _alert_emoji(level: str) -> str:
 
 
 def _build_email_body(decisions: list[AlertDecision], org_name: str = "") -> tuple[str, str]:
-    """Returns (subject, plain-text body)."""
+    """Returns (subject, plain-text body): Turkish, with the product name, the signature and the reason."""
+    from app.core.clock import business_today
+    from app.core.turkish import long_date
+    from app.services import mail_text
+
     actionable = [d for d in decisions if d.is_actionable]
     critical = [d for d in actionable if d.alert.level == "critical"]
-
+    brand = mail_text.brand_name()
+    who = f" — {mail_text.one_line(org_name, 80)}" if org_name else ""
     subject = (
-        f"🔴 [{org_name}] {len(critical)} Kritik Alert — C-Suite Dikkat"
+        f"{brand}: {len(critical)} kritik uyarı{who}"
         if critical
-        else f"🟡 [{org_name}] {len(actionable)} Alert — C-Suite Özet"
+        else f"{brand}: {len(actionable)} uyarı özeti{who}"
     )
 
-    lines = [
-        f"C-Suite Alert Özeti — {datetime.now(UTC).strftime('%d %b %Y %H:%M UTC')}",
-        "=" * 60,
-        "",
-    ]
-
+    paragraphs = [f"Uyarı özeti — {long_date(business_today())}"]
     for d in actionable[:15]:
-        emoji = _alert_emoji(d.alert.level)
-        lines += [
-            f"{emoji} [{d.alert.domain.upper()}] {d.alert.level.upper()}",
-            f"   {d.alert.message}",
-            f"   Kaynak: {d.alert.source} | Priority: {d.priority_score:.2f}",
-            "",
-        ]
-
-    lines += [
-        "—",
-        f"Bu e-posta {get_brand().name} platformu tarafından otomatik olarak gönderilmiştir.",
-        "Bildirim tercihlerinizi Dashboard > Settings > Notifications bölümünden yönetebilirsiniz.",
-    ]
-
-    return subject, "\n".join(lines)
+        paragraphs.append(
+            f"{_alert_emoji(d.alert.level)} [{d.alert.domain.upper()}] {d.alert.level.upper()}\n"
+            f"{d.alert.message}\n"
+            f"Kaynak: {d.alert.source}"
+        )
+    paragraphs.append("Bildirim tercihlerinizi Ayarlar > Bildirimler bölümünden yönetebilirsiniz.")
+    why = f"Bu e-postayı, şirketinizin {brand} uyarı bildirimlerinin alıcıları arasında olduğunuz için aldınız."
+    return subject, mail_text.finish(mail_text.TR, paragraphs, why)
 
 
 # ── Main service ──────────────────────────────────────────────────────────────

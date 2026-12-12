@@ -232,9 +232,16 @@ async def list_held_analyses(
 
 def _ledger_pending(job: AnalysisJob) -> bool:
     """A completed analysis whose continuation (ledger append, company view) is still owed or running."""
-    from app.services.review_continuation import BEKLIYOR, CALISIYOR, devam_durumu
+    from app.services.review_continuation import BEKLIYOR, devam_asamasi
 
-    return job.status == JobStatus.COMPLETED and devam_durumu(job.result_metadata) in (BEKLIYOR, CALISIYOR)
+    return job.status == JobStatus.COMPLETED and devam_asamasi(job.result_metadata) == BEKLIYOR
+
+
+def _ledger_stalled(job: AnalysisJob) -> bool:
+    """The continuation is owed but nothing finished it in time (failed or lost); the reaper retries it."""
+    from app.services.review_continuation import devam_asamasi
+
+    return job.status == JobStatus.COMPLETED and devam_asamasi(job.result_metadata) == "takildi"
 
 
 @router.get("/analysis/{job_id}")
@@ -260,6 +267,8 @@ async def get_analysis_status(
             # True from the moment the analysis reads "completed" until its rows are in the company ledger:
             # the radar, the runway and the Monday briefing read the ledger, so they do not count this upload yet.
             "ledger_pending": _ledger_pending(job),
+            # Owed but stuck (failed or lost): not "updating", and the screen says so instead of waiting for ever.
+            "ledger_stalled": _ledger_stalled(job),
             # "N kayıt işlendi, M kayıt incelemenizi bekliyor", the rows without a
             # readable date, the rows whose currency was assumed.
             "ingest": (job.result_metadata or {}).get("ingest"),
