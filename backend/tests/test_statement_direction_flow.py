@@ -250,7 +250,10 @@ async def test_rows_assumed_under_the_old_currency_are_listed_not_rewritten(env,
     await client.post("/api/v1/org/base-currency", headers=headers, json={"currency": "TRY"})
     job_id, _ = await _upload(client, tmp_path, monkeypatch, [], org_id, content=content, name="a.csv")
     assert {(t.currency, t.currency_assumed) for t in await _transactions(client, job_id)} == {("TRY", True)}
-    changed = await client.post("/api/v1/org/base-currency", headers=headers, json={"currency": "EUR"})
+    # Rows are already in the ledger: moving the company to EUR is a stated decision (see test_bulgu_14_15).
+    assert (await client.post("/api/v1/org/base-currency", headers=headers, json={"currency": "EUR"})).status_code == 409
+    changed = await client.post("/api/v1/org/base-currency", headers=headers,
+                                json={"currency": "EUR", "acknowledge_change": True})
     review = changed.json()["data"]["assumed_for_review"]
     assert review["count"] == 3 and review["by_currency"] == {"TRY": 3}
     assert {(t.currency, t.currency_assumed) for t in await _transactions(client, job_id)} == {("TRY", True)}

@@ -10,7 +10,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import current_user_org_matches, require_decider
@@ -31,7 +31,9 @@ class ActionApproveRequest(BaseModel):
 
 
 class ActionRejectRequest(BaseModel):
-    reason: str = "CEO tarafından uygun bulunmadı"
+    # The person's own words, or nothing: a rejection with no reason is stored as having none, never as a
+    # sentence the person did not write.
+    reason: str | None = Field(default=None, max_length=1000)
 
 
 @router.get("/actions/pending")
@@ -136,11 +138,12 @@ async def reject_action(
     action = get_boardroom_memory().get_action_by_id(action_id)
     if action is None or not current_user_org_matches(user, action.org_id):
         raise HTTPException(status_code=404, detail="Aksiyon bulunamadı.")
+    reason = (body.reason or "").strip() or None
     runner = get_action_runner()
     success = await runner.reject_action(
         action_id=action_id,
         rejected_by_user_id=getattr(user, "email", "CEO"),
-        reason=body.reason,
+        reason=reason,
     )
     if not success:
         raise HTTPException(status_code=404, detail="Aksiyon bulunamadı.")
@@ -148,8 +151,8 @@ async def reject_action(
         await record_decision(
             db, org_id=str(user.org_id), kind=DecisionKind.ACTION_DECISION, target_type="boardroom_action",
             target_id=action_id, outcome="rejected", decided_via=DecidedVia.HUMAN, decided_by=str(user.id),
-            reason=body.reason,
+            reason=reason,
             evidence_refs=[{"type": "boardroom_debate", "id": action.debate_id}] if action.debate_id else None,
         )
         await db.commit()
-    return {"status": "rejected", "action_id": action_id, "reason": body.reason}
+    return {"status": "rejected", "action_id": action_id, "reason": reason}

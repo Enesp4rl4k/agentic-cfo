@@ -53,7 +53,7 @@ const ALL_COMMANDS: Command[] = [
 
   // Settings
   { id: "integrations",   label: "Entegrasyonlar",      icon: <Settings className="h-4 w-4" />,        group: "Ayarlar",    href: "/integrations", action: (r) => r.push("/integrations"),  keywords: ["parasut", "logo", "banka"] },
-  { id: "settings",       label: "Workspace Ayarları",  icon: <Settings className="h-4 w-4" />,        group: "Ayarlar",    href: "/settings/workspace", action: (r) => r.push("/settings/workspace"), keywords: ["org", "takım"] },
+  { id: "settings",       label: "Çalışma alanı ayarları",  icon: <Settings className="h-4 w-4" />,        group: "Ayarlar",    href: "/settings/workspace", action: (r) => r.push("/settings/workspace"), keywords: ["org", "takım"] },
 ];
 
 /** The commands that open something that exists: pages of switched-off legacy dashboards are not offered. */

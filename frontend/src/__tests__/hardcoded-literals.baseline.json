@@ -16,7 +16,7 @@
   "app/auth/register/page.tsx": 20,
   "app/auth/sso-callback/page.tsx": 1,
   "app/error.tsx": 6,
-  "components/ActionCenter.tsx": 8,
+  "components/ActionCenter.tsx": 7,
   "components/analytics/BenchmarkComparisonChart.tsx": 11,
   "components/ceo/DomainDataSources.tsx": 7,
   "components/ceo/OKRScorecard.tsx": 7,
