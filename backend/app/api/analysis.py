@@ -386,7 +386,9 @@ async def reject_review(
         .values(
             awaiting_review=False,
             status=JobStatus.FAILED,
-            error_message=reason or "Sahibi tarafından reddedildi.",
+            # The person's own words, or nothing: no sentence is written in their name. The screens
+            # show a missing reason as "Gerekçe belirtilmedi" (the decision record's reason is null).
+            error_message=reason,
             updated_at=now,
             result_metadata=meta,
         )

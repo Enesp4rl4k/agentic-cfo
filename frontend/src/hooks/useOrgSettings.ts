@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
+import { usePathname } from "next/navigation";
 import { useCallback } from "react";
 import { apiClient } from "@/lib/api/client";
 import { useOperatorWithoutCompany } from "@/hooks/useOperatorWithoutCompany";
@@ -36,6 +37,17 @@ export type ProfileDefaults = {
 
 export const ORG_SETTINGS_KEY = ["org-settings"] as const;
 
+/**
+ * True on the sign-up / sign-in pages for a session that has no company yet.
+ *
+ * Registering signs the person in before the workspace exists; asking `/org/me` then can only answer
+ * 400 ("not connected to a company yet"), a console error for a state that is expected. The company is
+ * created a moment later and the session signed in again, which carries its id.
+ */
+export function noCompanyYetOnAuthPage(pathname: string | null, orgId: string | null | undefined): boolean {
+  return (pathname ?? "").startsWith("/auth") && !orgId;
+}
+
 async function fetchOrgSettings(): Promise<OrgSettings | null> {
   const res = await apiClient.get("/org/me");
   return (res.data?.data ?? res.data ?? null) as OrgSettings | null;
@@ -63,13 +75,14 @@ async function fetchOrgSettings(): Promise<OrgSettings | null> {
  */
 export function useOrgSettings() {
   const qc = useQueryClient();
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const noCompanyYet = noCompanyYetOnAuthPage(usePathname(), session?.user?.orgId);
   const operatorWithoutCompany = useOperatorWithoutCompany(); // no company to ask about on the operator's page
 
   const { data, isLoading, error } = useQuery<OrgSettings | null>({
     queryKey: ORG_SETTINGS_KEY,
     queryFn: fetchOrgSettings,
-    enabled: status === "authenticated" && !operatorWithoutCompany,
+    enabled: status === "authenticated" && !operatorWithoutCompany && !noCompanyYet,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     refetchOnWindowFocus: false,

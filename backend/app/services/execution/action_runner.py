@@ -64,7 +64,7 @@ class ActionRunner:
     async def execute_action(
         self,
         action_id: str,
-        approved_by_user_id: str = "CEO",
+        approved_by_user_id: str | None = None,
         custom_params: dict[str, Any] | None = None,
     ) -> ExecutionResult:
         """Approve an action. With no connector it records nothing and says so."""
@@ -98,7 +98,7 @@ class ActionRunner:
     async def reject_action(
         self,
         action_id: str,
-        rejected_by_user_id: str = "CEO",
+        rejected_by_user_id: str | None = None,
         reason: str | None = None,
     ) -> bool:
         """CEO tarafından aksiyonun iptal edilmesi. `reason` yalnızca kişinin yazdığı gerekçedir; yazılmadıysa None kalır."""

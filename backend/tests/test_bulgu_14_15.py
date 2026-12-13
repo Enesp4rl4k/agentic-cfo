@@ -184,9 +184,26 @@ async def test_a_rejection_keeps_the_persons_own_words_trimmed(client, memory) -
     assert action.execution_result["reason"] == "Bütçe yok" and decision.reason == "Bütçe yok"
 
 
+@pytest.mark.asyncio
+async def test_the_actor_is_never_a_guessed_role(client, memory) -> None:
+    _, action, _ = await _rejected(client, memory, {}, "kimlik@example.com")
+    assert action.execution_result["rejected_by"] == "kimlik@example.com"
+
+
+def test_the_actor_falls_back_to_a_name_then_an_id_never_a_role() -> None:
+    from types import SimpleNamespace
+
+    from app.api.actions import _actor_of
+
+    assert _actor_of(SimpleNamespace(email="", full_name=" Ayşe Y ", id="u1")) == "Ayşe Y"
+    assert _actor_of(SimpleNamespace(email=None, full_name=None, id="u1")) == "u1"
+    assert _actor_of(SimpleNamespace(email="a@b.c", full_name="X", id="u1")) == "a@b.c"
+
+
 def test_no_canned_reason_is_written_on_a_persons_behalf() -> None:
     root = Path(__file__).resolve().parents[2]
     for rel in ("backend/app/api/actions.py", "backend/app/services/execution/action_runner.py",
-                "frontend/src/lib/api/actions.ts"):
+                "frontend/src/lib/api/actions.ts", "backend/app/api/analysis.py", "backend/app/api/agent_jobs.py"):
         text = (root / rel).read_text(encoding="utf-8")
         assert "uygun bulunmadı" not in text and "tarafından reddedildi" not in text, rel
+        assert 'getattr(user, "email", "CEO")' not in text, rel
