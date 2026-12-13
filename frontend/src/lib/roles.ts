@@ -41,10 +41,9 @@ export const ROUTE_RULES: ReadonlyArray<{ prefix: string; cls: RoleClass }> = [
   // Upload is bringing data in: an analyst may (Organization: "can upload, run
   // analysis"), and so may cfo and smmm, which the old ranking left out.
   { prefix: "/upload", cls: "contributor" },
-  // Pilot administration is the platform operator's; the page cannot know who
-  // that is (an allow-list on the server), so it is hidden from everyone who
-  // is not at least a decider and the server refuses the rest.
-  { prefix: "/pilot", cls: "decider" },
+  // /pilot has no rule on purpose: who the platform operator is (an e-mail allow-list on the server) is not a role,
+  // and an operator account with no company is only an analyst. The page asks the server (`/pilot/me`) and every
+  // operator endpoint refuses anyone else, so a role gate here only locked the operator out.
 ];
 
 /**

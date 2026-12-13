@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
+import { useOperatorWithoutCompany } from "@/hooks/useOperatorWithoutCompany";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -82,7 +83,9 @@ async function testSlackApi(): Promise<{ sent: boolean }> {
 
 /** Poll every 30s — drives the bell badge count */
 export function useNotifications(unreadOnly = false) {
+  const noCompany = useOperatorWithoutCompany();
   return useQuery<NotificationsResponse>({
+    enabled: !noCompany,
     queryKey: ["notifications", { unreadOnly }],
     queryFn: () => fetchNotifications(unreadOnly),
     refetchInterval: 30_000,
@@ -92,7 +95,9 @@ export function useNotifications(unreadOnly = false) {
 
 /** Lightweight unread count — polls every 20s */
 export function useUnreadCount(): number {
+  const noCompany = useOperatorWithoutCompany();
   const { data } = useQuery<NotificationsResponse>({
+    enabled: !noCompany,
     queryKey: ["notifications", { unreadOnly: false }],
     queryFn: () => fetchNotifications(false),
     refetchInterval: 20_000,

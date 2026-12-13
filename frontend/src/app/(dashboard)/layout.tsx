@@ -41,6 +41,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { usePlan } from "@/hooks/usePlan";
 import { codeLabel } from "@/lib/i18n/codes";
 import { useWaitingCounts } from "@/hooks/useWaitingCounts";
+import { useOperatorWithoutCompany } from "@/hooks/useOperatorWithoutCompany";
 
 // Flat list for helpers
 const allNavItems = NAV_GROUPS.flatMap((g) => g.items);
@@ -168,7 +169,8 @@ function SidebarContent({
   const { data: anomalyData } = useAnomalies(jobId);
   const anomalyCritical = anomalyData?.critical ?? 0;
   // Decisions waiting for this person (held analyses, rows, matches, plan changes): one badge on the approvals entry.
-  const waiting = useWaitingCounts();
+  const noCompany = useOperatorWithoutCompany(); // the operator page for an operator with no company: nothing waits
+  const waiting = useWaitingCounts(!noCompany);
   const { hasTrPack, focusMode, sizeProfile } = useOrgSettings();
   const { planName, checkoutAvailable } = usePlan();
   const { t, locale } = useI18n();

@@ -2498,13 +2498,20 @@ export type MessageTree = {
     };
     generate: {
       heading: string;
+      emailLabel: string;
       emailPlaceholder: string;
+      companyLabel: string;
+      companyPlaceholder: string;
+      noteLabel: string;
       notePlaceholder: string;
       submit: string;
+      sent: string;
     };
     invites: {
       heading: string;
       used: string;
+      expired: string;
+      legacy: string;
       copyLink: string;
       revoke: string;
     };
@@ -2536,16 +2543,13 @@ export type MessageTree = {
     decisionMetrics: {
       heading: string;
       subheading: string;
-      totalRecommendations: string;
+      answered: string;
+      answeringCompanies: string;
       adoptionRate: string;
-      correctionRate: string;
-      responseRate: string;
-      totalImpact: string;
+      dismissalRate: string;
       adopted: string;
       deferred: string;
       dismissed: string;
-      open: string;
-      unresponded: string;
     };
   };
   csuiteLedger: {
@@ -6268,7 +6272,7 @@ export const en: MessageTree = {
     notOperatorBody: "Pilot invitations and feedback are for Tiphys operators only. You can return to the home screen for your company's data.",
     notOperatorLink: "Back to the home screen",
     title: "Pilot Program",
-    subtitle: "Invite codes and user feedback",
+    subtitle: "Invite pilot companies and read what they tell us",
     refresh: "Refresh",
     loadError: "Could not load data.",
     genericError: "Error",
@@ -6294,14 +6298,21 @@ export const en: MessageTree = {
       topGaps: "Most missed:",
     },
     generate: {
-      heading: "Create invite code",
-      emailPlaceholder: "Email (optional)",
-      notePlaceholder: "Note (e.g. company name)",
-      submit: "Create",
+      heading: "Invite a pilot company",
+      emailLabel: "Owner's e-mail address",
+      emailPlaceholder: "name@company.com",
+      companyLabel: "Company name",
+      companyPlaceholder: "e.g. Kaya Textiles Inc.",
+      noteLabel: "Note (optional, only you see it)",
+      notePlaceholder: "e.g. introduced by the accountant",
+      submit: "Send invitation",
+      sent: "Invitation sent to {email}.",
     },
     invites: {
-      heading: "Invite codes ({count})",
+      heading: "Invitations ({count})",
       used: "Used",
+      expired: "Expired",
+      legacy: "Old invitation (cannot be used)",
       copyLink: "Copy link",
       revoke: "Revoke",
     },
@@ -6311,7 +6322,7 @@ export const en: MessageTree = {
     },
     empty: {
       heading: "Pilot program has not started",
-      body: "Create an invite code above and share it.",
+      body: "Invite a pilot company with the form above.",
     },
     radarBacktest: {
       heading: "4-Week Radar Backtesting",
@@ -6331,18 +6342,15 @@ export const en: MessageTree = {
       tierZeroActual: "Percentage Undefined at Zero Balance",
     },
     decisionMetrics: {
-      heading: "Decision Log & Recommendation Adoption",
-      subheading: "Responses to cash recommendations; realized financial impact requires separate measurement",
-      totalRecommendations: "Total Recommendations",
-      adoptionRate: "Adoption Rate",
-      correctionRate: "Dismissal Rate",
-      responseRate: "Response Rate",
-      totalImpact: "Expected Amount of Adopted Actions",
-      adopted: "Adopted",
-      deferred: "Deferred",
-      dismissed: "Dismissed",
-      open: "Open",
-      unresponded: "Unanswered",
+      heading: "Answers to the Monday briefing",
+      subheading: "What company owners answered to the briefing's recommended action, all companies together. \"Done\" is the owner's own word; no bank line has confirmed it.",
+      answered: "Answered",
+      answeringCompanies: "from {count} companies",
+      adoptionRate: "Done",
+      dismissalRate: "Not needed",
+      adopted: "Done",
+      deferred: "Postponed",
+      dismissed: "Not needed",
     },
   },
   csuiteLedger: {
