@@ -504,6 +504,9 @@ export type MessageTree = {
     runwayDelta: string;
     monthsValue: string;
     noRunwayLimit: string;
+    runwayUnknown: string;
+    unavailable: string;
+    sourceUnavailable: string;
     cashTurnsNegative: string;
     monthlyIncrease: string;
     perMonth: string;
@@ -3365,7 +3368,6 @@ export type MessageTree = {
     unavailable: string;
     none: string;
     versus: string;
-    consensus: string;
     resolve: string;
     reconcile: string;
     ledgerSource: string;
@@ -4132,6 +4134,9 @@ export const en: MessageTree = {
     runwayDelta: "Runway change",
     monthsValue: "{n} mo",
     noRunwayLimit: "No limit",
+    runwayUnknown: "Not computable: your cash runway is unknown",
+    unavailable: "data unavailable",
+    sourceUnavailable: "Current exchange-rate and interest data could not be fetched from the TCMB. The simulator below uses only your own figures and the shocks you choose, not market data.",
     cashTurnsNegative: "Monthly cash flow turns negative under this shock",
     monthlyIncrease: "Extra monthly cash out (FX + interest + delay):",
     perMonth: "/ month",
@@ -4731,8 +4736,8 @@ export const en: MessageTree = {
     recommendation: "Recommendation",
     whatIf: "What-if options",
     runSimulation: "Run simulation →",
-    conflicts: "{count} open agent conflict(s) included in this brief.",
-    gateHeld: "Confidence gate held this brief for human review before auto-proceed.",
+    conflicts: "{count} pair(s) of figures in this summary do not match; see the section below.",
+    gateHeld: "Some findings are not certain enough; a person needs to review them before you decide.",
     domains: {
       finance: "Finance",
       growth: "Growth",
@@ -7300,7 +7305,7 @@ export const en: MessageTree = {
     agentsTracked: "{n} agents tracked · expand for per-agent health scores",
     crossDomainRisks: "Cross-domain risks",
     quickWins: "Quick wins — actionable now",
-    lastUpdated: "Last updated: {when} · Data synthesised from all executive agents",
+    lastUpdated: "Last updated: {when}",
     footerHint: "This dashboard synthesises data from all executive agents. Refresh to run a new analysis.",
     ceoSynthesisNode: "CEO synthesis",
   },
@@ -7372,14 +7377,13 @@ export const en: MessageTree = {
     popular: "Popular",
   },
   conflicts: {
-    title: "Agent conflicts",
+    title: "Figures that do not match",
     openCount: "{n} open",
-    run: "Run {topic}",
-    loading: "Loading conflicts…",
-    unavailable: "Conflicts unavailable (table or org scope may be missing).",
-    none: "No agent conflicts detected. Consensus is stable.",
-    versus: "vs",
-    consensus: "consensus {score}",
+    run: "Compare {topic}",
+    loading: "Loading…",
+    unavailable: "This section could not be loaded right now.",
+    none: "No figures disagree with each other.",
+    versus: "and",
     resolve: "Resolve",
     reconcile: "Reconcile {a} vs {b} on {topic}",
     ledgerSource: "Ledger",
