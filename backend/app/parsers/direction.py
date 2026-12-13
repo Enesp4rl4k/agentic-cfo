@@ -229,6 +229,10 @@ _SUMMARY_LINES = frozenset({
     "devreden bakiye", "devir bakiye", "devreden", "devir", "toplam", "ara toplam", "genel toplam",
     "donem sonu bakiye", "donem sonu bakiyesi", "acilis bakiyesi", "acilis bakiye", "kapanis bakiyesi", "kapanis bakiye",
     "opening balance", "closing balance", "balance forward", "brought forward", "total", "subtotal", "grand total",
+    # the totals a bank prints under the table: one phrase per row, the label alone (a dated row with an amount is still held)
+    "toplam giris", "toplam cikis", "toplam borc", "toplam alacak", "toplam giren", "toplam cikan",
+    "toplam gelen", "toplam giden", "donem toplami", "donem toplam", "donem sonu toplami",
+    "total debit", "total credit", "total debits", "total credits",
 })
 
 

@@ -106,6 +106,16 @@ def _eslestir(sema: S.Sema, basliklar: list[str]) -> Aday:
     return Aday(sema.tur, sema.alan, sema.etiket, eslesen, eksik, len(eslesen))
 
 
+# What to do instead, said once: a pre-accounting list is not read, the statement and the e-documents are.
+_BASKA_YOL = ("Banka ekstresini bankanızın internet şubesinden Excel (.xlsx) ya da CSV olarak, faturaları e-Fatura XML "
+              "ya da PDF olarak yükleyin.")
+# A voucher / journal listing has these columns and a trial balance never does: one row per posting, not per account.
+_FIS_SUTUNLARI = frozenset({"fis no", "fis numarasi", "fis tarihi", "fis turu", "yevmiye no", "yevmiye madde no", "madde no"})
+_FIS_ILETISI = ("Bu dosya bir muhasebe fişi / yevmiye dökümü gibi görünüyor (satır başına bir kayıt, Fiş No ya da Fiş Tarihi "
+                "sütunu var); mizan değildir, çünkü mizan hesap başına tek satırdır. Okunmadı. Mizanı Hesap Kodu, Hesap Adı, "
+                "Borç, Alacak, Borç Bakiye, Alacak Bakiye sütunlarıyla yükleyin. " + _BASKA_YOL)
+
+
 def tabloyu_tani(tablo: Tablo) -> Tanima:
     adaylar = [_eslestir(s, tablo.basliklar) for s in S.SEMALAR]
     uyan = sorted((a for a in adaylar if not a.eksik), key=lambda a: -a.aciklanan)
@@ -116,9 +126,12 @@ def tabloyu_tani(tablo: Tablo) -> Tanima:
         return Tanima(
             TANINMADI, adaylar=yakin, satir_sayisi=n, sayfa=tablo.sayfa, tablo=tablo,
             ozet=(f"Dosya tanınamadı. En yakın tür '{en.etiket}', ama şu sütunlar bulunamadı: "
-                  f"{', '.join(en.eksik)}. Sütun adlarını kontrol edin ya da türü kendiniz seçin."),
+                  f"{', '.join(en.eksik)}. Sütun adlarını kontrol edin ya da türü kendiniz seçin. "
+                  "Fatura ya da ön muhasebe listesiyse bu sürüm okumaz. " + _BASKA_YOL),
         )
     en_iyi = uyan[0]
+    if en_iyi.tur == S.MIZAN and _FIS_SUTUNLARI & {anahtar(h) for h in tablo.basliklar if h}:
+        return Tanima(TANINMADI, adaylar=[en_iyi], satir_sayisi=n, sayfa=tablo.sayfa, tablo=tablo, ozet=_FIS_ILETISI)
     esit = [a for a in uyan if a.aciklanan == en_iyi.aciklanan]
     if len(esit) > 1:
         return Tanima(
@@ -224,7 +237,8 @@ def tani(veri: bytes, dosya_adi: str) -> Tanima:
     if not sonuclar:
         return Tanima(TANINMADI, ozet=(
             "Dosyada tanıdık bir sütun başlığı bulunamadı. İlk satırlarda 'Tarih', 'Açıklama', "
-            "'Ad Soyad', 'Kampanya' gibi başlıkların olduğu bir liste yükleyin."))
+            "'Ad Soyad', 'Kampanya' gibi başlıkların olduğu bir liste yükleyin. "
+            "Fatura ya da ön muhasebe listesiyse bu sürüm okumaz. " + _BASKA_YOL))
     sira = {KESIN: 0, BELIRSIZ: 1, TANINMADI: 2}
     # A workbook: the sheet that is most clearly something, then the one with the most rows.
     return sorted(sonuclar, key=lambda t: (sira[t.durum], -t.satir_sayisi))[0]

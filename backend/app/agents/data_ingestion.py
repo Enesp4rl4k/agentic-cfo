@@ -43,6 +43,7 @@ from app.services.ingest.hold import resolve_currency, split_uncertain
 from app.services.ingest.llm_parca import kismi_okumayi_belirt, parca_parca_oku
 from app.services.ingest.okuma import ReadLedger, merge_counts, reconcile
 from app.services.ingest.readers import (
+    PDF_ONERISI,
     _pdf_embedded_xml,
     _read_csv,
     _read_excel,
@@ -501,7 +502,7 @@ async def _belgeyi_oku(
                 detail = (
                     f"[{detected_bank.bank_display_name}] Parsed {len(transactions)} transactions "
                     f"({parseable} fully parsed, confidence={overall_confidence:.2f})"
-                )
+                ) + (PDF_ONERISI if file_type == "pdf" else "")
                 if statement.parse_warnings:
                     logger.warning(
                         "job=%s — parser warnings: %s",
@@ -589,7 +590,7 @@ async def _belgeyi_oku(
             detail=(
                 f"[LLM] Extracted {len(transactions)} transactions "
                 f"({parseable} fully parsed, confidence={overall_confidence:.2f})"
-            ),
+            ) + (PDF_ONERISI if file_type == "pdf" else ""),
         ), kismi, file_path)
 
     except Exception as exc:

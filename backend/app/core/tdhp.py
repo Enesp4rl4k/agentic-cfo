@@ -51,6 +51,10 @@ KAPANIS = ("690", "692")
 # and prepaid tax (193, 368, 370, 371).
 VERGI_BILANCO = ("190", "191", "193", "360", "361", "368", "370", "371", "391", "392")
 
+# Cash and bank accounts: the account IS the cash, so its own ledger (muavin) reads the other way round from the
+# "cash side" of a listing of any other balance-sheet account: a debit here is money in, a credit money out.
+NAKIT_HESAPLARI = ("100", "101", "102", "103", "108")
+
 # Categories the income statement does not read: the cash moved, the profit did not.
 BILANCO_KATEGORILERI = frozenset({"tax_payment", "transfer"})
 
@@ -105,10 +109,14 @@ def hareket(h: Hesap, borc_kurus: int, alacak_kurus: int) -> tuple[str, int] | N
     Income and expense rows keep a correction's sign (a debit on a sales account
     reduces revenue), as the e-Defter journal reader does. A balance-sheet row
     is the cash side of a single-entry listing: a debit (a liability paid) is
-    money out, a credit money in.
+    money out, a credit money in. The one exception is a cash or bank account itself
+    (`NAKIT_HESAPLARI`): its debit is money in.
     """
     if h.rol in ("yansitma", "kapanis"):
         return None
+    if h.rol == "bilanco" and h.kod in NAKIT_HESAPLARI:
+        net = borc_kurus - alacak_kurus
+        return ("income", net) if net >= 0 else ("expense", -net)
     if h.rol in ("gelir", "gelir_indirimi"):
         return "income", alacak_kurus - borc_kurus
     if h.rol == "gider":
