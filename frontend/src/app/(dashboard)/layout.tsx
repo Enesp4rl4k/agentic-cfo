@@ -36,6 +36,7 @@ import { useJobs, useAnomalies } from "@/hooks/useCFO";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { hiddenNavItems, visibleNavGroups } from "@/lib/nav-focus";
 import { NAV_GROUPS } from "@/lib/nav-items";
+import { isReadOnlyViewer } from "@/lib/roles";
 import { usePlatformOperator } from "@/hooks/usePlatformOperator";
 import { useI18n } from "@/hooks/useI18n";
 import { usePlan } from "@/hooks/usePlan";
@@ -187,6 +188,8 @@ function SidebarContent({
   const { data: session } = useSession();
   const isOperator = usePlatformOperator();
   const navOptions = { hasTrPack, focusMode, sizeProfile, role: session?.user?.role, isOperator };
+  // A read-only member (an invited accountant) is offered no plan upgrade and no list of other analyses.
+  const readOnly = isReadOnlyViewer(session?.user?.role);
   const groups = visibleNavGroups(NAV_GROUPS, navOptions);
   // Focus mode hides entries from the menu, never from the product: they wait under "Daha fazla".
   const more = focusMode ? hiddenNavItems(NAV_GROUPS, navOptions) : [];
@@ -273,7 +276,7 @@ function SidebarContent({
         )}
 
         {/* Recent analyses */}
-        {recent.length > 0 && (
+        {!readOnly && recent.length > 0 && (
           <div className="mb-2 mt-4 px-2">
             <p className="tc-eyebrow mb-1 px-3 text-[10px] text-muted-foreground">
               {t.shell.recentAnalyses}
@@ -317,7 +320,7 @@ function SidebarContent({
 
       {/* Sidebar footer: an upgrade prompt only where an upgrade can be bought; otherwise just the plan's name. */}
       <div className="shrink-0 border-t border-border p-3">
-        {!checkoutAvailable ? (
+        {!checkoutAvailable || readOnly ? (
           planName && (
             <p className="px-1 text-[11px] text-muted-foreground" data-testid="sidebar-plan">
               {t.shell.planChip.replace("{plan}", planName)}

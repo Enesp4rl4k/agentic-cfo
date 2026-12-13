@@ -1,5 +1,5 @@
 import { isHrefAvailable } from "@/lib/legacy-dashboards";
-import { hasRoleClass, type RoleClass } from "@/lib/roles";
+import { hasRoleClass, isReadOnlyViewer, type RoleClass } from "@/lib/roles";
 
 /**
  * Which menu entries a company in focus mode sees (plan v10 §O0).
@@ -26,6 +26,12 @@ export const FOCUS_HREFS: ReadonlySet<string> = new Set([
   // Who decided what: read by owner, admin, cfo and smmm (the entry itself is role-gated, see NavItem.cls).
   "/kararlar",
 ]);
+
+/**
+ * What a read-only member (an invited accountant, role `viewer`) is offered: the screens that read and show nothing
+ * they cannot use. Every other entry leads to a writer's page or to a refusal, so it is not drawn.
+ */
+export const VIEWER_HREFS: ReadonlySet<string> = new Set(["/bu-hafta", "/nakit-radari", "/bulten"]);
 
 export type SizeProfile = "micro" | "small" | "medium";
 
@@ -64,6 +70,7 @@ type NavGroup<T extends NavItem> = { label: string; items: T[] };
 /** An entry for one role class is not offered to anyone else, and not under "Daha fazla" either. */
 function roleHides(item: NavItem, { role, isOperator }: NavOptions): boolean {
   if (item.operator && !isOperator) return true;
+  if (isReadOnlyViewer(role) && !VIEWER_HREFS.has(item.href)) return true;
   return item.cls !== undefined && !hasRoleClass(role, item.cls);
 }
 

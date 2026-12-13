@@ -682,6 +682,34 @@ export type MessageTree = {
     };
     needProposeAccountant: string;
   };
+  accountantAccess: {
+    title: string;
+    intro: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    seesTitle: string;
+    seesCash: string;
+    seesWeek: string;
+    seesMoney: string;
+    seesBulletin: string;
+    cannotTitle: string;
+    cannotChange: string;
+    cannotApprove: string;
+    cannotUpload: string;
+    removable: string;
+    confirmLabel: string;
+    send: string;
+    sending: string;
+    sent: string;
+    failed: string;
+    membersTitle: string;
+    membersEmpty: string;
+    removeAccess: string;
+    removeAria: string;
+    removeConfirm: string;
+    removeFailed: string;
+    readOnlyNotice: string;
+  };
   smmmCalendar: {
     title: string;
     subtitle: string;
@@ -4413,6 +4441,34 @@ export const en: MessageTree = {
       noRole: "Closing the month is the accountant's (or, with no accountant, the owner's, admin's or CFO's)",
     },
     needProposeAccountant: "Changing a payment date is the company's commercial decision: the accountant advises, the company proposes and the owner decides.",
+  },
+  accountantAccess: {
+    title: "Invite your accountant",
+    intro: "Let your accountant see the weekly picture, read-only. The invitation goes by e-mail and is valid for 7 days.",
+    emailLabel: "Your accountant's e-mail address",
+    emailPlaceholder: "accountant@firm.com",
+    seesTitle: "What they will see",
+    seesCash: "Your cash position",
+    seesWeek: "This week's work",
+    seesMoney: "What is payable and receivable, with the counterparty's name and amount",
+    seesBulletin: "The weekly briefing",
+    cannotTitle: "What they cannot do",
+    cannotChange: "Change anything",
+    cannotApprove: "Approve anything",
+    cannotUpload: "Upload files",
+    removable: "You can remove their access at any time.",
+    confirmLabel: "I have read the above and I agree that my accountant may see this information.",
+    send: "Send invitation",
+    sending: "Sending…",
+    sent: "A read-only invitation to {email} has been queued.",
+    failed: "The invitation could not be sent.",
+    membersTitle: "People with read-only access ({count})",
+    membersEmpty: "No one has read-only access yet.",
+    removeAccess: "Remove access",
+    removeAria: "Remove access for {name}",
+    removeConfirm: "{name} will no longer see this company's information. Remove access?",
+    removeFailed: "Access could not be removed.",
+    readOnlyNotice: "Read-only access: you can see everything here and change nothing.",
   },
   smmmCalendar: {
     title: "Upcoming deadlines",
