@@ -3652,6 +3652,9 @@ export type MessageTree = {
       exportWorking: string;
       exportReady: string;
       exportDownload: string;
+      csvIntro: string;
+      csvLedger: string;
+      csvOpenItems: string;
       exportFailed: string;
       exportFailedRequest: string;
       eraseTitle: string;
@@ -7848,6 +7851,9 @@ export const en: MessageTree = {
       exportWorking: "Preparing. You can close this page; it will show here when it is ready.",
       exportReady: "Ready. It can be downloaded until {date}.",
       exportDownload: "Download the ZIP file",
+      csvIntro: "If you only want tables (Excel-compatible, UTF-8):",
+      csvLedger: "Ledger rows (CSV)",
+      csvOpenItems: "Open items (CSV)",
       exportFailed: "The export could not be prepared. You can ask for it again.",
       exportFailedRequest: "The export could not be requested. Try again in a moment.",
       eraseTitle: "Ask for the company's data to be erased",

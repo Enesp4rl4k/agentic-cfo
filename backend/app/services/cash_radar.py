@@ -39,6 +39,7 @@ from app.models.open_item import OpenItem
 from app.services.bank_accounts import proven_balances
 from app.services.bank_balance import aged_basis, balance_age
 from app.services.briefing_held import held_line as _held_line
+from app.services.briefing_references import item_ref
 from app.services.company_runway import company_runway
 from app.services.payment_plan import effective_dates
 from app.services.radar_currency import other_currency_projections
@@ -240,6 +241,11 @@ def _weeks_from(anchor: date) -> list[tuple[date, date]]:
     ]
 
 
+def _refs(item: RadarItem, direction: str, currency: str) -> list[dict[str, Any]]:
+    """The open item an action is about; a projected rent or tax line is not an open item, so it names none."""
+    return [] if item.instrument in ("recurring", "tax") else [item_ref(asdict(item), direction, currency)]
+
+
 def _actions(
     week: int, shortfall: int, collect: list[RadarItem], pay: list[RadarItem], currency: str = DEFAULT_BASE
 ) -> list[dict[str, Any]]:
@@ -256,6 +262,7 @@ def _actions(
                     f"tarihinde bekleniyor; {week}. haftadan önce tahsil edilirse açık küçülür."
                 ),
                 "amount_cents": top.amount_cents,
+                "items": _refs(top, "receivable", currency),
             }
         )
     if pay:
@@ -269,6 +276,7 @@ def _actions(
                     "vade uzatımı için tedarikçiyle görüşülebilir."
                 ),
                 "amount_cents": top.amount_cents,
+                "items": _refs(top, "payable", currency),
             }
         )
     actions.append(

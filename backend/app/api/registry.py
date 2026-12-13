@@ -85,6 +85,7 @@ _ROUTERS = [
     ("app.api.member_erasure",          "router", "member-erasure"),             # KVKK Md.7/11: one person's erasure (pseudonymous retention)
     ("app.api.privacy",                 "router", "privacy"),                    # KVKK: the personal-data map
     ("app.api.privacy_data",            "router", "privacy-data"),               # KVKK: export, retention, notices, the settings screen
+    ("app.api.data_downloads",         "router", "privacy-data"),               # owner CSV downloads: ledger rows, open items
     ("app.api.security",                "router", "security"),                   # SOC2 + IP whitelist (SEC-4/5)
     ("app.api.analytics",               "router", "analytics"),                  # AN-1..6: TCMB, Monte Carlo, WC, Cohort
     ("app.api.integrations_extended",   "router", "integrations-ext"),           # INT-2,4,5,6: OB, Ecom, Sheets, Webhook
@@ -108,6 +109,7 @@ _ROUTERS = [
     ("app.api.plan_changes",            "router", "plan-changes"),                  # Payment plan changes: propose, a senior executive decides
     ("app.api.decision_records",        "router", "decision-records"),              # Decision record: who decided what, when, on which evidence (read-only)
     ("app.api.decisions",               "router", "decisions"),                     # Karar Defteri: record → expected → outcome
+    ("app.api.decision_outcomes",       "router", "decisions"),                     # Bülten kararlarının sonradan banka kaydında görünen sonucu (salt okunur)
     ("app.api.macro",                   "router", "macro"),                         # TCMB EVDS & Macro Stress Testing
     ("app.api.triggers",                "router", "triggers"),                      # Tetikleyici Motoru CRUD + audit (P4-4)
 ]

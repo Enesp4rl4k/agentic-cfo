@@ -16,7 +16,7 @@ Plan v10 §4 (O4) & Plan v11 Faz 3:
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -31,6 +31,7 @@ from app.services import briefing_state as bstate
 from app.services import decisions
 from app.services.briefing_held import held_caveat, held_only_sentence
 from app.services.briefing_numbers import _date_parts, verify_narrative_numbers
+from app.services.briefing_references import frozen_references, item_ref
 from app.services.briefing_text import balance_note as _balance_note
 from app.services.briefing_text import tr_date as _tr_date
 from app.services.cash_radar import _fmt, compute_cash_radar
@@ -93,6 +94,8 @@ class MondayBriefing:
     # answer carries this back, and a briefing whose figures moved in between
     # (a new upload, a settled invoice) is not the one they answered.
     fingerprint: str = ""
+    # The open items the action is about, as they stood (see briefing_references); empty when it names none.
+    action_items: list[dict[str, Any]] = field(default_factory=list)
     # What the briefing can honestly say (`app.services.briefing_state`) and where to go to fix what is missing.
     # `action_type` is "none" (no title, no amount) in every state that has nothing to answer.
     state: str = "computed"
@@ -261,18 +264,21 @@ async def assemble_monday_briefing(
         approaching_date = None
 
     # Top single action
+    action_items: list[dict[str, Any]] = []
     if radar.shortfall and radar.shortfall.actions:
         top_act = radar.shortfall.actions[0]
         action_type = top_act.get("type", "shortfall_action")
         action_title = top_act.get("title", "Nakit açığı önlemi")
         action_detail = top_act.get("detail", "")
         action_amount = top_act.get("amount_cents", radar.shortfall.shortfall_cents)
+        action_items = list(top_act.get("items") or [])
     elif week_1 and week_1.receivables:
         top_rec = max(week_1.receivables, key=lambda r: r["amount_cents"])
         action_type = "collection_followup"
         action_title = f"Tahsilat takibi: {top_rec.get('counterparty') or 'Müşteri'}"
         action_detail = f"{_fmt(top_rec['amount_cents'], radar.currency)} tutarındaki alacağın zamanında tahsilatını teyit edin."
         action_amount = top_rec["amount_cents"]
+        action_items = [] if top_rec.get("instrument") in ("recurring", "tax") else [item_ref(top_rec, "receivable", radar.currency)]
     else:
         action_type, action_title, action_detail, action_amount = bstate.NO_ACTION, "", "", 0
 
@@ -409,6 +415,7 @@ async def assemble_monday_briefing(
         state=state,
         upload_path=None if state == bstate.COMPUTED else bstate.UPLOAD_PATH,
         ledger_update=ledger_update,
+        action_items=action_items if action_type not in (bstate.NO_ACTION, "monitor") else [],
     )
     return replace(briefing, fingerprint=briefing_fingerprint(briefing))
 
@@ -510,6 +517,8 @@ async def record_briefing_response(
         "fingerprint": briefing.fingerprint,
         "shown_text": briefing.full_text,
         "briefing_created_at": datetime.now(UTC).isoformat(),
+        # What the action was about: the open items, their dates and amounts then (briefing_references).
+        **frozen_references(briefing.action_type, briefing.action_items, briefing.week_start),
     }
 
     actual = {
