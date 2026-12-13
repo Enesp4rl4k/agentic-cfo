@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHead } from "@/components/brand-app/PageHead";
 import { DecisionHistory } from "@/components/decisions/DecisionHistory";
+import { WeeklyDecisionOutcomes } from "@/components/decisions/WeeklyDecisionOutcomes";
 import { DecisionList, type MemberNames } from "@/components/decisions/DecisionList";
 import { useI18n } from "@/hooks/useI18n";
 import { apiClient } from "@/lib/api/client";
@@ -57,6 +58,8 @@ export default function DecisionLogPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHead title={d.title} subtitle={d.subtitle} />
+
+      <WeeklyDecisionOutcomes />
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs">

@@ -3256,6 +3256,35 @@ export type MessageTree = {
     kinds: Record<string, string>;
     outcomes: Record<string, string>;
   };
+  decisionOutcome: {
+    title: string;
+    subtitle: string;
+    loading: string;
+    empty: string;
+    failed: string;
+    retry: string;
+    more: string;
+    proposed: string;
+    recordedOn: string;
+    statementLabel: string;
+    statementLine: string;
+    statementNote: string;
+    expectedActual: string;
+    responses: { done: string; deferred: string; dismissed: string };
+    line: {
+      confirmed: string;
+      confirmedNoDate: string;
+      partial: string;
+      partialOn: string;
+      notYet: string;
+      unknownCurrency: string;
+    };
+    overdue: string;
+    beforeResponse: string;
+    unknown: { noItems: string; itemsMissing: string; generic: string };
+    missingItems: string;
+    deferral: { paidOnOrAfter: string; paidBefore: string; notYet: string; unknown: string; originalDue: string };
+  };
   codes: {
     unknown: string;
     category: {
@@ -7400,6 +7429,45 @@ export const en: MessageTree = {
       erasure_scheduled: "Erasure scheduled",
       erasure_cancelled: "Erasure cancelled",
       member_erased: "Member data erased",
+    },
+  },
+  decisionOutcome: {
+    title: "Weekly decisions and their results",
+    subtitle: "The step proposed in the Monday briefing, your answer, and what was matched in the bank records afterwards. The record shows matched payments only; it does not say why a result came about.",
+    loading: "Loading",
+    empty: "No answered weekly decisions yet",
+    failed: "The results of the weekly decisions could not be read.",
+    retry: "Try again",
+    more: "Show more",
+    proposed: "Proposed",
+    recordedOn: "Recorded: {date}",
+    statementLabel: "Owner's statement",
+    statementLine: "{answer} · {date}",
+    statementNote: "Note: {note}",
+    expectedActual: "Expected / Actual",
+    responses: { done: "Done", deferred: "Postpone", dismissed: "Not needed" },
+    line: {
+      confirmed: "Expected {expected} · Actual {matched} — matched with a bank record dated {date}",
+      confirmedNoDate: "Expected {expected} · Actual {matched} — matched with a bank record",
+      partial: "Expected {expected} · Actual {matched} / {expected}",
+      partialOn: "Expected {expected} · Actual {matched} / {expected} — latest match {date}",
+      notYet: "Expected {expected} · No matching payment yet",
+      unknownCurrency: "Expected {expected} · Actual —",
+    },
+    overdue: " · {n} days past its due date",
+    beforeResponse: "The payment had arrived before your answer",
+    unknown: {
+      noItems: "Unknown: this decision record has no invoice information",
+      itemsMissing: "Unknown: none of the recorded invoices exist any more",
+      generic: "Unknown",
+    },
+    missingItems: "{n} of the recorded invoices no longer exist; the lines above cover the rest.",
+    deferral: {
+      paidOnOrAfter: "Paid on or after the new date ({paid}; new date {new})",
+      paidBefore: "Paid before the new date ({paid}; new date {new})",
+      notYet: "Not paid yet (new date {new})",
+      unknown: "No new date recorded",
+      originalDue: "Previous due date: {date}",
     },
   },
   codes: {
