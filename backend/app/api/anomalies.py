@@ -343,8 +343,9 @@ async def explain_anomaly(
             yield f"data: Yapay zekâ adımı atlandı ({budget_stop.reason_tr}): bu açıklama üretilmedi.\n\n"
         except LLMDisabled:
             yield "data: Yapay zekâ adımı kapalı (LLM_DATA_MODE=off): bu açıklama üretilmedi.\n\n"
-        except Exception as exc:
-            yield f"data: Analiz başlatılamadı: {exc}\n\n"
+        except Exception:
+            logger.exception("Anomaly narrative stream failed")
+            yield "data: Analiz başlatılamadı. Biraz sonra tekrar deneyin (hata kodu: anomali_anlatisi_basarisiz).\n\n"
         finally:
             yield "data: [DONE]\n\n"
 

@@ -20,6 +20,7 @@ from app.config import get_settings
 from app.database import get_db
 from app.models.user import User
 from app.services.ingest.upload_limits import UploadLimitError
+from app.services.job_state import ENQUEUE_FAILED_MESSAGE, fail_unqueued_job
 from app.services.smmm_clients import ClientNotOwned, assert_owns_client
 from app.services.upload_service import (
     FileValidationError,
@@ -140,6 +141,9 @@ async def upload_file(
             logger.exception("Analysis enqueue failed for job=%s", job.id)
             queued = False
             dispatch = "failed"
+            # Nothing will process this job: say so now (failed + plain reason + quota back), not "pending" forever.
+            await fail_unqueued_job(db, job.id, str(org_id) if org_id else None)
+            await db.refresh(job)
 
     # Event bus signal (best-effort): downstream automation listeners can subscribe.
     try:
@@ -174,6 +178,7 @@ async def upload_file(
             "dispatch": dispatch,
             "durable": dispatch == "queued",
             "queued_at": datetime.now(UTC).isoformat() if queued else None,
+            "blocked_reason": ENQUEUE_FAILED_MESSAGE if dispatch == "failed" else None,
         },
         "error": None,
     }

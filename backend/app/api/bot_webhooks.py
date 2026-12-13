@@ -115,7 +115,7 @@ async def whatsapp_inbound(request: Request, db: AsyncSession = Depends(get_db))
     except Exception as exc:
         logger.error("WhatsApp webhook error: %s", exc, exc_info=True)
         # Always return 200 to Meta or they'll retry endlessly
-        return {"status": "error", "detail": str(exc)}
+        return {"status": "error", "error_code": "webhook_hatasi", "detail": "İleti işlenemedi."}  # the cause is in the log above
 
 
 # ── Slack Events API ──────────────────────────────────────────────────────────

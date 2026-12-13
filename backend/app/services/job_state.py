@@ -145,6 +145,49 @@ async def mark_enqueue_lease(db: AsyncSession, job_id: str) -> bool:
     return result.rowcount == 1
 
 
+# What a person reads when a run dies of an exception: one fixed sentence and a stable code. The exception itself
+# (paths, SQL, library text) goes to the log, never to the job row or the API.
+WORKER_FAILED_CODE = "analiz_basarisiz"
+WORKER_FAILED_MESSAGE = (
+    "Analiz beklenmeyen bir hatayla durdu. Dosyanızı yeniden çalıştırmayı deneyin; "
+    f"sorun sürerse destek ekibine yazın (hata kodu: {WORKER_FAILED_CODE})."
+)
+
+ENQUEUE_FAILED_MESSAGE = (
+    "Dosya yüklendi ancak analiz sırasına alınamadı: işlem kuyruğuna şu an ulaşılamıyor. "
+    "Yükleme hakkınız geri verildi; biraz sonra dosyayı yeniden yükleyin."
+)
+
+
+async def fail_unqueued_job(db: AsyncSession, job_id: str, org_id: str | None) -> bool:
+    """A job the queue refused: nothing will ever process it, so close it as failed (plain Turkish reason) and give
+    the upload back, instead of leaving it `pending` for a run that will not come. Only a still-pending, unclaimed
+    job is touched (a worker that did get it is not failed, nor refunded). Commits; True when the job was failed."""
+    now = datetime.now(UTC)
+    result = await db.execute(
+        update(AnalysisJob)
+        .where(
+            AnalysisJob.id == job_id,
+            AnalysisJob.status == JobStatus.PENDING.value,
+            AnalysisJob.locked_by.is_(None),
+        )
+        .values(
+            status=JobStatus.FAILED.value, error_message=ENQUEUE_FAILED_MESSAGE,
+            completed_at=now, lease_expires_at=None, updated_at=now,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
+    if result.rowcount != 1:
+        return False
+    if org_id:
+        from app.services.usage_meter import return_upload
+
+        job = await db.get(AnalysisJob, job_id)
+        await return_upload(db, str(org_id), job_id, job.created_at if job else None)
+    return True
+
+
 async def finish_job(
     db: AsyncSession,
     job_id: str,
