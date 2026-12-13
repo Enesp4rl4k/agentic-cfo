@@ -27,6 +27,7 @@ from app.agents.chat_money import (
     amount_tr,
     currency_lines,
     figure_currency,
+    percent,
 )
 from app.core.currency_totals import fmt_amount
 from app.core.turkish import fold
@@ -62,10 +63,10 @@ def _build_financial_context(
     lines = [
         "=== FINANCIAL SUMMARY ===",
         *currency_lines(cur),
-        f"Revenue: {fmt(pnl.get('revenue', 0))}",
-        f"Gross Profit: {fmt(pnl.get('gross_profit', 0))} ({pnl.get('gross_margin', 0)*100:.1f}%)",
-        f"EBITDA: {fmt(pnl.get('ebitda', 0))} ({pnl.get('ebitda_margin', 0)*100:.1f}%)",
-        f"Net Income: {fmt(pnl.get('net_income', 0))} ({pnl.get('net_margin', 0)*100:.1f}%)",
+        f"Revenue: {fmt(pnl.get('revenue'))}",
+        f"Gross Profit: {fmt(pnl.get('gross_profit'))} ({percent(pnl.get('gross_margin'))})",
+        f"EBITDA: {fmt(pnl.get('ebitda'))} ({percent(pnl.get('ebitda_margin'))})",
+        f"Net Income: {fmt(pnl.get('net_income'))} ({percent(pnl.get('net_margin'))})",
         "",
         "=== OPERATING EXPENSES ===",
     ]
@@ -77,10 +78,10 @@ def _build_financial_context(
     lines += [
         "",
         "=== CASH FLOW ===",
-        f"Operating: {fmt(cashflow.get('operating', 0))}",
-        f"Investing: {fmt(cashflow.get('investing', 0))}",
-        f"Financing: {fmt(cashflow.get('financing', 0))}",
-        f"Net Change: {fmt(cashflow.get('net_change', 0))}",
+        f"Operating: {fmt(cashflow.get('operating'))}",
+        f"Investing: {fmt(cashflow.get('investing'))}",
+        f"Financing: {fmt(cashflow.get('financing'))}",
+        f"Net Change: {fmt(cashflow.get('net_change'))}",
         "",
         "=== 12-MONTH FORECAST (BASE SCENARIO) ===",
     ]
@@ -88,7 +89,7 @@ def _build_financial_context(
     base = (forecast.get("scenarios") or {}).get("base", {})
     if base:
         lines += [
-            f"12-Month Net: {fmt(base.get('twelve_month_net', 0))}",
+            f"12-Month Net: {fmt(base.get('twelve_month_net'))}",
             f"Cash Runway: {_runway_line(forecast)}",
         ]
 
@@ -275,7 +276,7 @@ def _build_executive_context(
                 *currency_lines(cur),
                 f"Revenue: {amount(fin_summary.get('revenue_cents', 0)/100, cur)}",
                 f"Net Income: {amount(fin_summary.get('net_income_cents', 0)/100, cur)}"
-                f" ({fin_summary.get('net_margin', 0)*100:.1f}% margin)",
+                f" ({percent(fin_summary.get('net_margin'))} margin)",
                 f"Cash Runway: {view_from_fin(fin_summary).text()}",
                 view_from_fin(fin_summary).class_line(),
                 PROMPT_RULE,

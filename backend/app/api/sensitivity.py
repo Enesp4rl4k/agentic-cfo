@@ -81,12 +81,14 @@ async def _get_pnl_for_job(job_id: str, db: AsyncSession) -> dict[str, Any]:
             ),
         )
     pnl = report.data.get("pnl")
-    if not pnl:
+    if not pnl or pnl.get("computed") is False:
         raise HTTPException(
             status_code=422,
             detail="Analiz raporunda kâr/zarar verisi eksik.",
         )
-    return pnl
+    # A figure the report never computed is null: leave it out, the engine treats an absent key as its own default
+    # instead of doing arithmetic on None.
+    return {k: v for k, v in pnl.items() if v is not None}
 
 
 @router.get("/analysis/{job_id}/sensitivity/variables")

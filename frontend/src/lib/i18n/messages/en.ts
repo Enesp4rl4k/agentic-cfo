@@ -1110,6 +1110,8 @@ export type MessageTree = {
         runwayNotComputed: string;
         netNotComputed: string;
         forecastNotComputed: string;
+        pnlNotComputed: string;
+        cashflowNotComputed: string;
         companyCashTitle: string;
         companyCashNote: string;
         companyCashLink: string;
@@ -4864,6 +4866,8 @@ export const en: MessageTree = {
         runwayNotComputed: "Not calculated",
         netNotComputed: "Not calculated",
         forecastNotComputed: "The 12-month forecast was not calculated: no verified complete month was found. Missing data: a bank statement or at least one complete month of transactions.",
+        pnlNotComputed: "The income statement was not calculated: there are no income or expense rows in the main currency. Missing data: income and expense transactions.",
+        cashflowNotComputed: "Cash flow was not calculated: there is no cash movement (an invoice is not cash). Missing data: a bank statement or payment and collection records.",
         companyCashTitle: "The company's cash",
         companyCashNote: "Read from all the bank statements you uploaded and the ledger; the same source as the Cash Radar.",
         companyCashLink: "Open the Cash Radar",

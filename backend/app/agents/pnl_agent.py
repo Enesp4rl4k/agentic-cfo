@@ -28,6 +28,11 @@ from app.services.telemetry import trace_agent
 
 logger = logging.getLogger(__name__)
 
+PNL_NOT_COMPUTED_REASON = (
+    "Gelir tablosu hesaplanmadı: ana para biriminde gelir ya da gider satırı yok. "
+    "Eksik olan veri: gelir ve gider hareketleri (fatura, ekstre ya da defter kaydı)."
+)
+
 
 def _fmt(cents: int, currency: str | None = None) -> str:
     """Kuruş as an amount labelled with the figures' own currency; bare when none is known."""
@@ -162,6 +167,10 @@ def _compute_pnl(
         "net_margin": net_margin,
         "total_expenses": cogs + total_opex + tax + loan_payments,
         "transaction_count": len(transactions),
+        # No row to add up (only another currency, or only balance-sheet movements): the zeros above are
+        # not a result. Same convention as the forecast scenarios; the dashboard turns the figures into null.
+        "computed": bool(income_txs or expense_txs),
+        "not_computed_reason": None if (income_txs or expense_txs) else PNL_NOT_COMPUTED_REASON,
         # The figures above are in `currency` only; every other currency is its own line.
         "currency": base,
         "other_currencies": foreign,
@@ -241,7 +250,9 @@ async def run_pnl(state: CFOState, config: AgentRunConfig) -> SkillResult:
         settings = get_settings()
         pnl = _compute_pnl(
             transactions, state.get("base_currency"), state.get("foreign_totals"), state.get("base_state"))
-        narrative = await _generate_cfo_narrative(pnl, settings, state=state)
+        # Nothing was computed: the sentence says so, a model is not asked to comment on zeros.
+        narrative = pnl["not_computed_reason"] if not pnl["computed"] else await _generate_cfo_narrative(
+            pnl, settings, state=state)
         pnl["narrative"] = narrative
 
         confidence = 0.95 if pnl["revenue"] > 0 else 0.50

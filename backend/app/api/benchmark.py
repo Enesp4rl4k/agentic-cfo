@@ -146,14 +146,22 @@ async def get_metric_benchmark(
     pnl = await _get_pnl(job_id, db)
 
     # Get metric value from P&L
-    metric_value_map = {
-        "gross_margin":      pnl.get("gross_margin", 0),
-        "net_margin":        pnl.get("net_margin", 0),
-        "ebitda_margin":     pnl.get("ebitda_margin", 0),
-        "opex_to_revenue":   (pnl.get("total_opex", 0) / pnl["revenue"]) if pnl.get("revenue", 0) > 0 else 0,
+    revenue = pnl.get("revenue") or 0
+    metric_value_map: dict[str, float | None] = {
+        # None: the report did not compute it (a margin has no revenue to be a share of). Compared to a sector
+        # median it would read as a 0% margin, so it is refused below instead.
+        "gross_margin":      pnl.get("gross_margin"),
+        "net_margin":        pnl.get("net_margin"),
+        "ebitda_margin":     pnl.get("ebitda_margin"),
+        "opex_to_revenue":   (pnl.get("total_opex", 0) / revenue) if revenue > 0 else None,
         "revenue_growth_yoy": 0,  # Requires multi-period data
     }
     company_value = metric_value_map.get(metric, 0)
+    if company_value is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Bu metrik analizde hesaplanmadı (gelir yok ya da veri eksik); sektör ortalamasıyla karşılaştırılamaz.",
+        )
 
     from app.services.benchmark import get_benchmark_engine
     engine = get_benchmark_engine()

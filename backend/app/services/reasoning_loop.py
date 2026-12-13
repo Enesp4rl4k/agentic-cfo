@@ -693,7 +693,7 @@ def _execute_calculation(step: PlanStep, data: dict[str, Any]) -> str:
     if "margin" in desc or "marj" in desc:
         rev = data.get("revenue", 0)
         ebitda = data.get("ebitda", 0)
-        if rev:
+        if rev and ebitda is not None:  # a null figure (never computed) is not a zero margin
             margin = ebitda / rev * 100
             results.append(f"FAVÖK Marjı: {margin:.1f}%")
 

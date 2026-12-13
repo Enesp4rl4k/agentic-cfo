@@ -3,6 +3,7 @@
 import { createContext, createElement, useCallback, useContext, type ReactNode } from "react";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { effectiveCurrencyOf } from "@/lib/effective-currency";
+import { orMissing } from "@/lib/missing";
 import { formatCurrency } from "@/lib/utils";
 
 const Scope = createContext<{ currency: string | null } | null>(null);
@@ -33,11 +34,12 @@ function useResolved(currency: string | null | undefined): string | null {
  * `effective_base`: the confirmed currency, else the only one present), never the stored `org.base_currency`,
  * whose column default is USD. When there is none (several currencies, none confirmed) it writes the bare number.
  */
-export function useCurrencyFormat(currency?: string | null): (value: number) => string {
+export function useCurrencyFormat(currency?: string | null): (value: number | null | undefined) => string {
   const { org } = useOrgSettings();
   const code = useResolved(currency);
   const locale = org?.locale || "tr-TR";
-  return useCallback((value: number) => formatCurrency(value, code, locale), [code, locale]);
+  // A figure nobody computed (null) is "—", never "₺0"; a real 0 is formatted like any other number.
+  return useCallback((value) => orMissing(value, (n) => formatCurrency(n, code, locale)), [code, locale]);
 }
 
 /**

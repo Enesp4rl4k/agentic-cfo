@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.chat_money import amount, currency_lines, figure_currency
+from app.agents.chat_money import amount, currency_lines, figure_currency, percent
 from app.api.access import load_owned_job, owned_job
 from app.api.auth import get_current_user
 from app.api.chat_budget import StreamTurn, with_budget_notice
@@ -501,11 +501,11 @@ def _build_agent_system_prompt(
         lines += [
             "=== CFO — FİNANSAL DURUM ===",
             *currency_lines(cur),
-            f"Gelir: {amount(pnl.get('revenue', 0), cur)}",
-            f"Brüt Marj: {pnl.get('gross_margin', 0)*100:.1f}%",
-            f"Net Marj: {pnl.get('net_margin', 0)*100:.1f}%",
-            f"FAVÖK: {amount(pnl.get('ebitda', 0), cur)} ({pnl.get('ebitda_margin', 0)*100:.1f}%)",
-            f"Nakit Akışı (İşletme): {amount(cashflow.get('operating', 0), cur)}",
+            f"Gelir: {amount(pnl.get('revenue'), cur)}",
+            f"Brüt Marj: {percent(pnl.get('gross_margin'))}",
+            f"Net Marj: {percent(pnl.get('net_margin'))}",
+            f"FAVÖK: {amount(pnl.get('ebitda'), cur)} ({percent(pnl.get('ebitda_margin'))})",
+            f"Nakit Akışı (İşletme): {amount(cashflow.get('operating'), cur)}",
         ]
         view = runway_for_display(forecast)
         lines.append(f"Nakit Runway: {view.text()}")

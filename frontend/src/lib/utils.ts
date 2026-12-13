@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { orMissing } from "@/lib/missing";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -36,14 +37,17 @@ export function formatCurrency(
   return `${bare.format(value)} (${unknownLabel})`;
 }
 
-export function formatPercent(value: number): string {
-  return `${(value * 100).toFixed(1)}%`;
+/** A ratio as a percentage; one that was never computed (null) is "—", not 0%. */
+export function formatPercent(value: number | null | undefined): string {
+  return orMissing(value, (n) => `${(n * 100).toFixed(1)}%`);
 }
 
-/** A ratio as the reader's locale writes it: `%60,0` in Turkish, `60.0%` in English. */
-export function formatPercentLocale(value: number, locale: string): string {
-  const n = (value * 100).toFixed(1);
-  return locale === "tr" || locale.startsWith("tr-") ? `%${n.replace(".", ",")}` : `${n}%`;
+/** A ratio as the reader's locale writes it: `%60,0` in Turkish, `60.0%` in English; null is "—". */
+export function formatPercentLocale(value: number | null | undefined, locale: string): string {
+  return orMissing(value, (ratio) => {
+    const n = (ratio * 100).toFixed(1);
+    return locale === "tr" || locale.startsWith("tr-") ? `%${n.replace(".", ",")}` : `${n}%`;
+  });
 }
 
 export function formatMonths(value: number | null | undefined): string {

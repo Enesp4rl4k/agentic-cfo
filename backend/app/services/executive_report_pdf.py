@@ -20,7 +20,8 @@ from functools import partial
 from typing import Any
 
 from app.core.clock import business_month
-from app.core.currency_totals import fmt_compact
+from app.core.currency_totals import MISSING_MARK, fmt_compact
+from app.services.dashboard_contract import period_opex
 from app.services.pdf_escape import css_string, escape_tree
 from app.services.runway_display import runway_for_display
 
@@ -32,16 +33,19 @@ def _fmt(cents: int | float, currency: str | None = None) -> str:
     return fmt_compact(cents / 100, currency)
 
 
-def _fmt_lira(lira: int | float, currency: str | None = None) -> str:
-    """Format an already-major-unit value (Report.data scalars — report_agent._fmt boundary)."""
+def _fmt_lira(lira: int | float | None, currency: str | None = None) -> str:
+    """Format an already-major-unit value (Report.data scalars — report_agent._fmt boundary). None: "—"."""
     return fmt_compact(lira, currency)
 
 
-def _pct(v: float) -> str:
-    return f"%{v*100:.1f}"
+def _pct(v: float | None) -> str:
+    return MISSING_MARK if v is None else f"%{v*100:.1f}"
 
 
-def _sign_class(value: int | float) -> str:
+def _sign_class(value: int | float | None) -> str:
+    """No colour for a figure that was not computed: it is neither a gain nor a loss."""
+    if value is None:
+        return "neutral"
     return "positive" if value >= 0 else "negative"
 
 
@@ -128,7 +132,7 @@ def _build_html(
     scenario_rows = ""
     for key in ["pessimistic", "base", "optimistic"]:
         sc = scenarios.get(key) or {}
-        net12 = sc.get("twelve_month_net", 0)
+        net12 = sc.get("twelve_month_net")
         label = str(sc.get("label", key))
         row_class = "base-row" if key == "base" else ""
         scenario_rows += f"""
@@ -364,26 +368,26 @@ tr.base-row td {{ font-weight: 700; background: #eff6ff; }}
 <div class="kpi-strip">
   <div class="kpi-card">
     <div class="kpi-label">Ciro</div>
-    <div class="kpi-value">{fmt_lira(pnl.get('revenue', 0))}</div>
+    <div class="kpi-value">{fmt_lira(pnl.get('revenue'))}</div>
   </div>
   <div class="kpi-card">
     <div class="kpi-label">Brüt Kâr</div>
-    <div class="kpi-value">{fmt_lira(pnl.get('gross_profit', 0))}</div>
-    <div class="kpi-sub">{_pct(pnl.get('gross_margin', 0))} marj</div>
+    <div class="kpi-value">{fmt_lira(pnl.get('gross_profit'))}</div>
+    <div class="kpi-sub">{_pct(pnl.get('gross_margin'))} marj</div>
   </div>
   <div class="kpi-card">
     <div class="kpi-label">FAVÖK</div>
-    <div class="kpi-value {_sign_class(pnl.get('ebitda', 0))}">{fmt_lira(pnl.get('ebitda', 0))}</div>
-    <div class="kpi-sub">{_pct(pnl.get('ebitda_margin', 0))} marj</div>
+    <div class="kpi-value {_sign_class(pnl.get('ebitda'))}">{fmt_lira(pnl.get('ebitda'))}</div>
+    <div class="kpi-sub">{_pct(pnl.get('ebitda_margin'))} marj</div>
   </div>
   <div class="kpi-card">
     <div class="kpi-label">Net Kâr</div>
-    <div class="kpi-value {_sign_class(pnl.get('net_income', 0))}">{fmt_lira(pnl.get('net_income', 0))}</div>
-    <div class="kpi-sub">{_pct(pnl.get('net_margin', 0))} marj</div>
+    <div class="kpi-value {_sign_class(pnl.get('net_income'))}">{fmt_lira(pnl.get('net_income'))}</div>
+    <div class="kpi-sub">{_pct(pnl.get('net_margin'))} marj</div>
   </div>
   <div class="kpi-card">
     <div class="kpi-label">Net Nakit</div>
-    <div class="kpi-value {_sign_class(cashflow.get('net_change', 0))}">{fmt_lira(cashflow.get('net_change', 0))}</div>
+    <div class="kpi-value {_sign_class(cashflow.get('net_change'))}">{fmt_lira(cashflow.get('net_change'))}</div>
     <div class="kpi-sub">Nakit ömrü: {runway_view.text()}</div>
   </div>
 </div>
@@ -415,7 +419,7 @@ tr.base-row td {{ font-weight: 700; background: #eff6ff; }}
           {opex_rows or "<tr><td colspan='2' style='color:#94a3b8'>Gider verisi yok</td></tr>"}
           <tr style="font-weight:700;border-top:2px solid #e2e8f0">
             <td>Toplam Faaliyet Gideri</td>
-            <td class="opex-amt">{fmt_lira(pnl.get('total_opex', 0))}</td>
+            <td class="opex-amt">{fmt_lira(period_opex(pnl))}</td>
           </tr>
         </tbody>
       </table>

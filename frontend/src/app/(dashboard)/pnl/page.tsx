@@ -28,27 +28,11 @@ import { BaseCurrencyNotice, DominantCaption, LeftOutNote, OtherCurrencyLines } 
 import { PnLCoverage } from "@/components/pnl/PnLCoverage";
 import { HeldRowsLink } from "@/components/held-rows/HeldRowsLink";
 import { FailedNotice, RunningNotice } from "@/components/job-state/JobStateNotice";
+import { NotComputedNote } from "@/components/job-state/NotComputedNote";
+import { WaterfallChart } from "@/components/pnl/PnLWaterfall";
+import { axisStyle, titleCaseKey, tooltipStyle } from "@/components/pnl/chart-style";
+import { isKnown, negate, nonNegative } from "@/lib/missing";
 import type { PnLData, ProvenanceBlock } from "@/types";
-
-// ── Chart style ───────────────────────────────────────────────────────────────
-
-const tooltipStyle = {
-  contentStyle: {
-    background: "var(--card)",
-    border: "1px solid var(--border)",
-    borderRadius: "6px",
-    fontSize: "12px",
-    color: "var(--foreground)",
-    padding: "8px 12px",
-  },
-  cursor: { fill: "color-mix(in srgb, var(--border) 40%, transparent)" },
-};
-
-const axisStyle = {
-  tick: { fontSize: 11, fill: "var(--muted-foreground)" },
-  axisLine: { stroke: "var(--border)" },
-  tickLine: false as const,
-};
 
 // ── KPI strip ─────────────────────────────────────────────────────────────────
 
@@ -60,11 +44,6 @@ function MarginBar({ value, max = 1 }: { value: number; max?: number }) {
       <div className={cn("h-full rounded-full transition-all", color)} style={{ width: `${pct}%` }} />
     </div>
   );
-}
-
-/** Backend opex key ("other_expense") → human label when no translation exists. */
-function titleCaseKey(key: string): string {
-  return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function KPIStrip({ pnl, prov }: { pnl: PnLData; prov?: ProvenanceBlock }) {
@@ -85,21 +64,21 @@ function KPIStrip({ pnl, prov }: { pnl: PnLData; prov?: ProvenanceBlock }) {
       label: kpi.grossProfit,
       value: fmt(pnl.gross_profit),
       sub: kpi.margin.replace("{margin}", formatPercent(pnl.gross_margin)),
-      positive: pnl.gross_profit >= 0,
+      positive: nonNegative(pnl.gross_profit),
       margin: pnl.gross_margin,
     },
     {
       label: kpi.ebitda,
       value: fmt(pnl.ebitda),
       sub: kpi.margin.replace("{margin}", formatPercent(pnl.ebitda_margin)),
-      positive: pnl.ebitda >= 0,
+      positive: nonNegative(pnl.ebitda),
       margin: pnl.ebitda_margin,
     },
     {
       label: kpi.netIncome,
       value: fmt(pnl.net_income),
       sub: kpi.margin.replace("{margin}", formatPercent(pnl.net_margin)),
-      positive: pnl.net_income >= 0,
+      positive: nonNegative(pnl.net_income),
       margin: pnl.net_margin,
     },
   ];
@@ -118,7 +97,7 @@ function KPIStrip({ pnl, prov }: { pnl: PnLData; prov?: ProvenanceBlock }) {
           <p
             className={cn(
               "mt-1 text-base font-semibold tabular-nums tracking-tight",
-              item.neutral ? "text-foreground" : item.positive ? "text-emerald-400" : "text-destructive"
+              item.neutral || item.positive === undefined ? "text-foreground" : item.positive ? "text-emerald-400" : "text-destructive"
             )}
           >
             {item.value}
@@ -134,102 +113,6 @@ function KPIStrip({ pnl, prov }: { pnl: PnLData; prov?: ProvenanceBlock }) {
         <LeftOutNote items={pnl.other_currencies} />
       </div>
     </>
-  );
-}
-
-// ── Waterfall chart ───────────────────────────────────────────────────────────
-// Built with Recharts stacked bars: invisible "base" bar + colored "value" bar
-
-function WaterfallChart({ pnl }: { pnl: PnLData }) {
-  const fmt = useCurrencyFormat();
-  const symbol = useCurrencySymbol();
-  const { t } = useI18n();
-  const { waterfall, opex } = t.pnl;
-
-  const opexEntries = Object.entries(pnl.opex).filter(([, v]) => v != null && v !== 0);
-
-  // Build waterfall steps
-  const steps: { name: string; base: number; value: number; color: string }[] = [];
-
-  let running = 0;
-
-  // Revenue bar (start)
-  steps.push({
-    name: waterfall.revenue,
-    base: 0,
-    value: pnl.revenue,
-    color: "var(--success)",
-  });
-  running = pnl.revenue;
-
-  // COGS (negative)
-  if (pnl.cogs > 0) {
-    steps.push({
-      name: waterfall.cogs,
-      base: pnl.revenue - pnl.cogs,
-      value: pnl.cogs,
-      color: "color-mix(in srgb, var(--destructive) 70%, transparent)",
-    });
-    running = pnl.revenue - pnl.cogs;
-  }
-
-  // OpEx items
-  opexEntries.forEach(([key, val]) => {
-    const v = val ?? 0;
-    running -= v;
-    steps.push({
-      name: opex.labels[key] ?? titleCaseKey(key),
-      base: running,
-      value: v,
-      color: "rgb(var(--c-blue-500) / 0.7)",
-    });
-  });
-
-  // Net income (final)
-  steps.push({
-    name: waterfall.netIncome,
-    base: 0,
-    value: pnl.net_income,
-    color: pnl.net_income >= 0 ? "var(--success)" : "var(--destructive)",
-  });
-
-  const fmtK = (v: number) =>
-    `${v < 0 ? "-" : ""}${symbol}${Math.abs(v) >= 1000 ? `${(Math.abs(v) / 1000).toFixed(0)}k` : Math.round(Math.abs(v))}`;
-
-  return (
-    <div className="rounded-lg border border-border bg-card p-4">
-      <h2 className="mb-0.5 text-sm font-medium">{waterfall.heading}</h2>
-      <p className="mb-4 text-xs text-muted-foreground">
-        {waterfall.flow}
-      </p>
-      <ResponsiveContainer width="100%" height={260}>
-        <BarChart data={steps} margin={{ top: 4, right: 4, left: -4, bottom: 40 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-          <XAxis
-            dataKey="name"
-            {...axisStyle}
-            angle={-35}
-            textAnchor="end"
-            interval={0}
-          />
-          <YAxis {...axisStyle} tickFormatter={fmtK} />
-          <Tooltip
-            {...tooltipStyle}
-            formatter={(v: number, name: string) =>
-              name === "value" ? [fmt(v), waterfall.amount] : null
-            }
-          />
-          {/* Invisible base (spacer) */}
-          <Bar dataKey="base" stackId="wf" fill="transparent" />
-          {/* Visible bar */}
-          <Bar dataKey="value" stackId="wf" radius={[3, 3, 0, 0]}>
-            {steps.map((s, i) => (
-              <Cell key={i} fill={s.color} />
-            ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
   );
 }
 
@@ -432,7 +315,8 @@ function PnLStatement({ pnl }: { pnl: PnLData }) {
   const { statement, opex } = t.pnl;
 
   const opexEntries = Object.entries(pnl.opex).filter(([, v]) => v != null && v !== 0);
-  const totalOpex = opexEntries.reduce((s, [, v]) => s + (v ?? 0), 0);
+  // Nothing was computed: there is no total (a sum of nothing is not "₺0").
+  const totalOpex = pnl.computed === false ? null : opexEntries.reduce((s, [, v]) => s + (v ?? 0), 0);
 
   return (
     <div className="rounded-lg border border-border bg-card">
@@ -454,11 +338,11 @@ function PnLStatement({ pnl }: { pnl: PnLData }) {
             </tr>
           </thead>
           <tbody>
-            <PnLRow label={statement.revenue} value={pnl.revenue} bold positive={pnl.revenue >= 0} />
-            <PnLRow label={statement.cogs} value={-pnl.cogs} indent positive={pnl.cogs === 0} />
+            <PnLRow label={statement.revenue} value={pnl.revenue} bold positive={nonNegative(pnl.revenue)} />
+            <PnLRow label={statement.cogs} value={negate(pnl.cogs)} indent positive={isKnown(pnl.cogs) ? pnl.cogs === 0 : undefined} />
             <PnLRow separator />
-            <PnLRow label={statement.grossProfit} value={pnl.gross_profit} bold positive={pnl.gross_profit >= 0} />
-            <PnLRow label={statement.grossMargin} value={pnl.gross_margin} indent isPercent positive={pnl.gross_margin >= 0} />
+            <PnLRow label={statement.grossProfit} value={pnl.gross_profit} bold positive={nonNegative(pnl.gross_profit)} />
+            <PnLRow label={statement.grossMargin} value={pnl.gross_margin} indent isPercent positive={nonNegative(pnl.gross_margin)} />
             <PnLRow separator />
 
             <tr>
@@ -475,20 +359,20 @@ function PnLStatement({ pnl }: { pnl: PnLData }) {
                 indent
               />
             ))}
-            <PnLRow label={statement.totalOpex} value={-totalOpex} bold positive={totalOpex === 0} />
+            <PnLRow label={statement.totalOpex} value={negate(totalOpex)} bold positive={isKnown(totalOpex) ? totalOpex === 0 : undefined} />
             <PnLRow separator />
 
-            <PnLRow label={statement.ebitda} value={pnl.ebitda} bold positive={pnl.ebitda >= 0} />
-            <PnLRow label={statement.ebitdaMargin} value={pnl.ebitda_margin} indent isPercent positive={pnl.ebitda_margin >= 0} />
+            <PnLRow label={statement.ebitda} value={pnl.ebitda} bold positive={nonNegative(pnl.ebitda)} />
+            <PnLRow label={statement.ebitdaMargin} value={pnl.ebitda_margin} indent isPercent positive={nonNegative(pnl.ebitda_margin)} />
             <PnLRow separator />
 
-            <PnLRow label={statement.netIncome} value={pnl.net_income} bold positive={pnl.net_income >= 0} />
-            <PnLRow label={statement.netMargin} value={pnl.net_margin} indent isPercent positive={pnl.net_margin >= 0} />
+            <PnLRow label={statement.netIncome} value={pnl.net_income} bold positive={nonNegative(pnl.net_income)} />
+            <PnLRow label={statement.netMargin} value={pnl.net_margin} indent isPercent positive={nonNegative(pnl.net_margin)} />
           </tbody>
         </table>
       </div>
 
-      {pnl.narrative && (
+      {pnl.narrative && pnl.computed !== false && (
         <div className="border-t border-border/50 px-4 py-3">
           <p className="mb-1 text-xs font-medium text-primary">{statement.cfoCommentary}</p>
           <p className="text-sm leading-relaxed text-muted-foreground max-w-prose">
@@ -595,8 +479,8 @@ export default function PnLPage() {
   const ambiguous = pnl.base_state === "ambiguous";
   const dominant = {
     currency: pnl.currency ?? "",
-    revenue_cents: Math.round(pnl.revenue * 100),
-    expense_cents: Math.round((pnl.revenue - pnl.net_income) * 100),
+    revenue_cents: isKnown(pnl.revenue) ? Math.round(pnl.revenue * 100) : undefined,
+    expense_cents: isKnown(pnl.revenue) && isKnown(pnl.net_income) ? Math.round((pnl.revenue - pnl.net_income) * 100) : undefined,
   };
 
   return (
@@ -625,6 +509,7 @@ export default function PnLPage() {
           <DominantCaption currency={pnl.currency} />
         </div>
       )}
+      {pnl.computed === false && <NotComputedNote reason={pnl.not_computed_reason} fallback={t.roleDashboards.cfo.body.pnlNotComputed} />}
       <KPIStrip pnl={pnl} prov={dashboard!.provenance?.pnl} />
       <WaterfallChart pnl={pnl} />
       <OpExDrillDown pnl={pnl} />
