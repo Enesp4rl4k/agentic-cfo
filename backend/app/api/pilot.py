@@ -10,6 +10,7 @@ POST /api/v1/pilot/feedback          — submit feedback (auth required)
 GET  /api/v1/pilot/feedback          — operator: list all feedback
 GET  /api/v1/pilot/feedback/summary  — operator: NPS + rating aggregates
 GET  /api/v1/pilot/status            — operator view: registration mode, users, invites
+GET  /api/v1/pilot/decision-metrics  — operator: totals of the owners' answers to the Monday briefing (all companies, counts only)
 GET  /api/v1/pilot/me                — any user: whether they are a platform operator (draws the menu)
 GET  /api/v1/pilot/radar-backtest    — any member: the forecast scorecard (200 with a reason when there is nothing to compare yet)
 
@@ -20,10 +21,10 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,7 +34,14 @@ from app.config import get_settings
 from app.database import get_db
 from app.models.pilot import PilotInvite, UserFeedback
 from app.models.user import User
-from app.services import mail_capability, outbox, pilot_invites, registration
+from app.services import (
+    mail_capability,
+    mail_text,
+    outbox,
+    pilot_invites,
+    pilot_metrics,
+    registration,
+)
 from app.services.radar_backtest import radar_backtest
 
 router = APIRouter()
@@ -45,9 +53,15 @@ logger = logging.getLogger(__name__)
 
 class GenerateInviteRequest(BaseModel):
     email: EmailStr
-    company_name: str = Field(min_length=2, max_length=200)
-    note: str | None = Field(default=None, max_length=500)
+    # The company the invited person will own: trimmed, and not blank (two spaces are not a name).
+    company_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
+    note: str | None = Field(default=None, max_length=500)  # the operator's own remark; optional
     expire_days: int | None = Field(default=None, ge=1, le=365)
+
+    @field_validator("note")
+    @classmethod
+    def _blank_note_is_none(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
 
 
 class PreviewRequest(BaseModel):
@@ -128,6 +142,14 @@ async def pilot_status(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     }
 
 
+@router.get("/pilot/decision-metrics", dependencies=[Depends(require_platform_operator)])
+async def decision_metrics(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Operator: how the pilot owners answered the Monday briefing's action, as platform-wide totals.
+
+    Counts only (no company is named, no company's figures are returned)."""
+    return {"data": await pilot_metrics.briefing_answers(db), "error": None}
+
+
 # ── Invite management (operators) ────────────────────────────────────────────
 
 @router.post("/pilot/invite/generate", status_code=201, dependencies=[Depends(require_platform_operator)])
@@ -157,7 +179,7 @@ async def generate_invite(
             "company_name": invite.company_name,
             "expires_at": invite.expires_at.isoformat() if invite.expires_at else None,
             "email_sent": True,  # handed to the outbox; its delivery is recorded there
-            **mail_capability.fields(),
+            **mail_capability.fields(await mail_text.mail_locale(db, current_user.org_id)),
         },
         "error": None,
     }

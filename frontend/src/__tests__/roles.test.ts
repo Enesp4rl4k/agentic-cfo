@@ -70,6 +70,10 @@ describe("route rules", () => {
     expect(allowed("/settings/workspace", "cfo")).toBe(false);
     expect(allowed("/settings/workspace", "admin")).toBe(true);
   });
+
+  it("does not gate /pilot by role: the platform operator is an e-mail on the server, often a company-less analyst", () => {
+    for (const role of ["viewer", "analyst", "owner"]) expect(allowed("/pilot", role)).toBe(true);
+  });
 });
 
 /** The quoted words of the first `frozenset({...})` after `anchor` in a backend file, sorted. */

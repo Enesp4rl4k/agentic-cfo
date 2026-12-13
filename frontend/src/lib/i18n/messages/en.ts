@@ -2520,13 +2520,20 @@ export type MessageTree = {
     };
     generate: {
       heading: string;
+      emailLabel: string;
       emailPlaceholder: string;
+      companyLabel: string;
+      companyPlaceholder: string;
+      noteLabel: string;
       notePlaceholder: string;
       submit: string;
+      sent: string;
     };
     invites: {
       heading: string;
       used: string;
+      expired: string;
+      legacy: string;
       copyLink: string;
       revoke: string;
     };
@@ -2558,16 +2565,13 @@ export type MessageTree = {
     decisionMetrics: {
       heading: string;
       subheading: string;
-      totalRecommendations: string;
+      answered: string;
+      answeringCompanies: string;
       adoptionRate: string;
-      correctionRate: string;
-      responseRate: string;
-      totalImpact: string;
+      dismissalRate: string;
       adopted: string;
       deferred: string;
       dismissed: string;
-      open: string;
-      unresponded: string;
     };
   };
   csuiteLedger: {
@@ -2604,6 +2608,7 @@ export type MessageTree = {
   settingsWorkspace: {
     title: string;
     subtitle: string;
+    advanced: string;
     loading: string;
     createWorkspace: string;
     planBadge: string;
@@ -3337,6 +3342,7 @@ export type MessageTree = {
     homeAria: string;
     mainNav: string;
     recentAnalyses: string;
+    unreadableTag: string;
     upgradePlan: string;
     upgradeHint: string;
     planChip: string;
@@ -3619,7 +3625,7 @@ export type MessageTree = {
         contactWith: string; contactNone: string; reference: string;
       };
     };
-    thirdParties: { title: string; intro: string; masked: string; maskedPartly: string; notMasked: string; reaches: string };
+    thirdParties: { title: string; intro: string; masked: string; maskedPartly: string; notMasked: string; reaches: string; items: Record<string, { name: string; sends: string }> };
     /** "Yapay zekâya giden veri" (owner only): provider, mode, categories sent, 30-day counters. */
     aiEgress: {
       title: string; intro: string; provider: string; providerDefault: string; local: string; outside: string;
@@ -6312,7 +6318,7 @@ export const en: MessageTree = {
     notOperatorBody: "Pilot invitations and feedback are for Tiphys operators only. You can return to the home screen for your company's data.",
     notOperatorLink: "Back to the home screen",
     title: "Pilot Program",
-    subtitle: "Invite codes and user feedback",
+    subtitle: "Invite pilot companies and read what they tell us",
     refresh: "Refresh",
     loadError: "Could not load data.",
     genericError: "Error",
@@ -6338,14 +6344,21 @@ export const en: MessageTree = {
       topGaps: "Most missed:",
     },
     generate: {
-      heading: "Create invite code",
-      emailPlaceholder: "Email (optional)",
-      notePlaceholder: "Note (e.g. company name)",
-      submit: "Create",
+      heading: "Invite a pilot company",
+      emailLabel: "Owner's e-mail address",
+      emailPlaceholder: "name@company.com",
+      companyLabel: "Company name",
+      companyPlaceholder: "e.g. Kaya Textiles Inc.",
+      noteLabel: "Note (optional, only you see it)",
+      notePlaceholder: "e.g. introduced by the accountant",
+      submit: "Send invitation",
+      sent: "Invitation sent to {email}.",
     },
     invites: {
-      heading: "Invite codes ({count})",
+      heading: "Invitations ({count})",
       used: "Used",
+      expired: "Expired",
+      legacy: "Old invitation (cannot be used)",
       copyLink: "Copy link",
       revoke: "Revoke",
     },
@@ -6355,7 +6368,7 @@ export const en: MessageTree = {
     },
     empty: {
       heading: "Pilot program has not started",
-      body: "Create an invite code above and share it.",
+      body: "Invite a pilot company with the form above.",
     },
     radarBacktest: {
       heading: "4-Week Radar Backtesting",
@@ -6375,18 +6388,15 @@ export const en: MessageTree = {
       tierZeroActual: "Percentage Undefined at Zero Balance",
     },
     decisionMetrics: {
-      heading: "Decision Log & Recommendation Adoption",
-      subheading: "Responses to cash recommendations; realized financial impact requires separate measurement",
-      totalRecommendations: "Total Recommendations",
-      adoptionRate: "Adoption Rate",
-      correctionRate: "Dismissal Rate",
-      responseRate: "Response Rate",
-      totalImpact: "Expected Amount of Adopted Actions",
-      adopted: "Adopted",
-      deferred: "Deferred",
-      dismissed: "Dismissed",
-      open: "Open",
-      unresponded: "Unanswered",
+      heading: "Answers to the Monday briefing",
+      subheading: "What company owners answered to the briefing's recommended action, all companies together. \"Done\" is the owner's own word; no bank line has confirmed it.",
+      answered: "Answered",
+      answeringCompanies: "from {count} companies",
+      adoptionRate: "Done",
+      dismissalRate: "Not needed",
+      adopted: "Done",
+      deferred: "Postponed",
+      dismissed: "Not needed",
     },
   },
   csuiteLedger: {
@@ -6424,6 +6434,7 @@ export const en: MessageTree = {
   settingsWorkspace: {
     title: "Workspace settings",
     subtitle: "Manage your organization and its members",
+    advanced: "Advanced settings",
     loading: "Loading…",
     createWorkspace: "Create a workspace →",
     planBadge: "{plan} plan",
@@ -7379,6 +7390,7 @@ export const en: MessageTree = {
     homeAria: "{name} — home",
     mainNav: "Main navigation",
     recentAnalyses: "Recent analyses",
+    unreadableTag: "could not be read",
     upgradePlan: "Upgrade plan",
     upgradeHint: "All management views",
     planChip: "Plan: {plan}",
@@ -7755,6 +7767,36 @@ export const en: MessageTree = {
       notMasked: "Not masked before it is sent",
       maskedPartly: "Identifiers and the names we hold are replaced before sending; free text can remain (see the section below)",
       reaches: "It can come from these records",
+      items: {
+        llm_provider: {
+          name: "AI provider (default DeepSeek, an OpenAI-compatible server)",
+          sends: "Depends on the mode the company chose (default: masked). Figures, dates and currencies go as they are in the books; counterparty, vendor, company, member and accountant names, and IBAN, TCKN, VKN, card, phone and e-mail patterns, are replaced by placeholders and restored in the reply. Transaction descriptions, uploaded-document text and chat questions go with only those replacements, so free text can still hold personal data that neither the patterns nor the known names catch. \u201cAs written\u201d sends everything as it is; \u201coff\u201d sends nothing.",
+        },
+        smtp_provider: {
+          name: "E-mail provider (SMTP)",
+          sends: "Recipient address, subject and body of every e-mail sent: alerts, briefings, invitations, password-reset links.",
+        },
+        slack_webhook: {
+          name: "Slack / Teams / custom notification address (only when the company sets one)",
+          sends: "The alert text, which may name a counterparty.",
+        },
+        whatsapp_twilio: {
+          name: "WhatsApp (Meta) / Twilio (only when the company sets a number)",
+          sends: "The recipient's phone number and the alert text.",
+        },
+        stripe: {
+          name: "Stripe (billing)",
+          sends: "Company name, billing contact, customer and subscription numbers.",
+        },
+        sso_provider: {
+          name: "Sign-in with Microsoft / Google / GitHub (only when a person signs in with it)",
+          sends: "The provider authenticates the person and returns their id, e-mail and name.",
+        },
+        sentry: {
+          name: "Sentry error tracking (only when switched on at install)",
+          sends: "Error events with keys scrubbed; log lines at error level may name a counterparty.",
+        },
+      },
     },
     aiEgress: {
       title: "Data sent to the AI provider",

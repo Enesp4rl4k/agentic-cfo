@@ -802,7 +802,13 @@ export default function WorkspaceSettingsPage() {
         />
       )}
 
-      {org && loaded && !error && <SemanticModelPanel isAdmin={isAdmin} />}
+      {org && loaded && !error && (
+        // Rarely needed, and technical: kept out of the way until asked for.
+        <details className="space-y-3">
+          <summary className="cursor-pointer text-sm underline underline-offset-4">{ws.advanced}</summary>
+          <SemanticModelPanel isAdmin={isAdmin} />
+        </details>
+      )}
 
       {loaded && !error && <AlertPreferencesPanel />}
       {loaded && !error && isAdmin && <DeliveryStatusCard />}
