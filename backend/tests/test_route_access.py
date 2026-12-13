@@ -402,5 +402,8 @@ async def test_every_role_can_read_the_first_steps_the_post_login_home_depends_o
         user.role = role
         await db.commit()
     resp = await client.get("/api/v1/baslangic", headers=headers)
+    if role == "viewer":   # not on the viewer's read allowlist; `/ana-ekran` treats any failure as "unknown" and opens the week
+        assert resp.status_code == 403, resp.text
+        return
     assert resp.status_code == 200, resp.text
     assert "tamamlanan_analiz" in resp.json()["data"]

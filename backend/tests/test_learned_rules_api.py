@@ -84,7 +84,7 @@ async def test_deleting_a_rule_takes_it_out_of_force(client):
 
 @pytest.mark.asyncio
 async def test_a_role_that_may_not_decide_may_read_but_not_delete(client):
-    h, org = await _org(client, "f@x.com", role="viewer")
+    h, org = await _org(client, "f@x.com", role="analyst")
     await _teach(client, org, "Reklam gideri Meta", "760", 2)
     assert (await client.get(P, headers=h)).status_code == 200
     rid = (await client.get(P, headers=h)).json()["data"]["kurallar"][0]["id"]

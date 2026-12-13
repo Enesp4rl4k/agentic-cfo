@@ -10,11 +10,13 @@ What makes "read-only" true is on the server, so it is proved here over HTTP:
 2. a viewer of company A reads nothing of company B, by id or after a switch of the acting company.
 3. a viewer sees no other member's address, no company secret, no decision journal.
 4. the invitation, the acceptance and the removal each leave a member-change decision record.
+5. the viewer's READ surface is an allowlist (`api/viewer_scope.py`): every GET route outside it is 403, every
+   route on it answers, and the list is pinned below as a literal, so widening it is a visible diff.
 """
 from __future__ import annotations
 
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -22,14 +24,17 @@ import pytest_asyncio
 from sqlalchemy import select
 
 from app.api.access import INLINE_GUARDED, OPEN_ROUTES, PUBLIC_ROUTES
+from app.api.viewer_scope import VIEWER_READ_ROUTES
 from app.main import app
 from app.models.decision import Decision
 from app.models.decision_log import DecisionLog
+from app.models.open_item import OpenItem
 from app.models.organization import Organization, OrgMembership
 from app.models.outbox_message import OutboxMessage
 from app.models.payment_plan_change import PaymentPlanChange
 from app.models.user import User
 from tests.api_helpers import bellek_istemcisi
+from tests.radar_helpers import BURN, statement_meta, upload
 from tests.test_route_access import ROUTES, _seed
 from tests.test_route_access import _member as _owner_with_org
 from tests.test_route_authorisation import STATE_CHANGING, _company, _member, _review_row
@@ -189,7 +194,7 @@ async def test_the_refusals_with_a_real_object_are_403_too(client) -> None:
 
 @pytest.mark.asyncio
 async def test_a_viewer_of_company_a_reads_nothing_of_company_b_by_id_or_by_switching(client) -> None:
-    _, org_a, user_a = await _owner_with_org(client, "a-sahip@example.com")
+    owner_a, org_a, user_a = await _owner_with_org(client, "a-sahip@example.com")
     _, org_b, user_b = await _owner_with_org(client, "b-sahip@example.com")
     ids_b = await _seed(client, org_b, user_b)
     await _seed(client, org_a, user_a)
@@ -211,8 +216,9 @@ async def test_a_viewer_of_company_a_reads_nothing_of_company_b_by_id_or_by_swit
         r = await client.get(f"{P}{url}", headers=viewer)
         assert r.status_code in (403, 404) or (r.status_code == 200 and r.json()["data"] == []), (url, r.status_code)
         assert org_b not in r.text.replace(f"target_id={org_b}", ""), url
-    listed = (await client.get(f"{P}/jobs", headers=viewer)).json()["data"]
+    listed = (await client.get(f"{P}/jobs", headers=owner_a)).json()["data"]
     assert ids_b["job"] not in [j["job_id"] for j in listed] and listed, "A's own job only"
+    assert (await client.get(f"{P}/jobs", headers=viewer)).status_code == 403  # not on the viewer's list at all
 
     # Switching: a stranger's company is a 404 (and a made-up one the same), the viewer's own stays a viewer.
     assert (await client.post(f"{P}/org/switch", headers=viewer, json={"org_id": org_b})).status_code == 404
@@ -243,17 +249,19 @@ async def test_switching_between_companies_never_carries_a_role_across(client) -
 # ── 3. what a viewer is shown ────────────────────────────────────────────────
 
 @pytest.mark.asyncio
-async def test_a_viewer_sees_no_other_members_address_but_a_writer_does(client) -> None:
+async def test_a_viewer_reads_no_member_list_and_an_analyst_sees_no_other_members_address(client) -> None:
     _, heads = await _company(client, "acme", roles=("owner", "viewer", "analyst", "cfo"))
     seen: dict[str, dict[str, str | None]] = {}
     for role, h in heads.items():
+        if role == "viewer":   # the member list is not on the viewer's allowlist: closed, not just redacted
+            assert (await client.get(f"{P}/org/members", headers=h)).status_code == 403
+            continue
         body = (await client.get(f"{P}/org/members", headers=h)).json()["data"]
         assert body["total"] == 4
         seen[role] = {m["role"]: m["email"] for m in body["members"]}
-        if role in ("viewer", "analyst"):
+        if role == "analyst":
             assert not any(m["last_login_at"] for m in body["members"]), role
-    for role in ("viewer", "analyst"):
-        assert seen[role] == {"owner": None, "viewer": None, "analyst": None, "cfo": None} | {role: f"u-{role}@acme.com"}, role
+    assert seen["analyst"] == {"owner": None, "viewer": None, "analyst": "u-analyst@acme.com", "cfo": None}
     for role in ("owner", "cfo"):
         assert seen[role]["viewer"] == "u-viewer@acme.com" and seen[role]["owner"] == "u-owner@acme.com", role
     assert (await client.get(f"{P}/org/invites", headers=heads["viewer"])).status_code == 403
@@ -261,7 +269,7 @@ async def test_a_viewer_sees_no_other_members_address_but_a_writer_does(client) 
 
 @pytest.mark.asyncio
 async def test_a_viewer_does_not_get_the_slack_webhook_the_ingest_address_or_the_journal(client) -> None:
-    _, heads = await _company(client, "acme", roles=("owner", "viewer"))
+    _, heads = await _company(client, "acme", roles=("owner", "viewer", "analyst"))
     secret_hook = "https://hooks.slack.com/services/T000/B000/SECRETSECRET"
     r = await client.put(f"{P}/notifications/preferences", headers=heads["owner"], json={
         "slack_webhook_url": secret_hook, "email_recipients": ["bilanco@example.com"], "channels": ["slack", "email"],
@@ -269,7 +277,8 @@ async def test_a_viewer_does_not_get_the_slack_webhook_the_ingest_address_or_the
     assert r.status_code == 200, r.text
     own = (await client.get(f"{P}/notifications/preferences", headers=heads["owner"])).json()["data"]
     assert own["slack_webhook_url"] == secret_hook and own["email_recipients"] == ["bilanco@example.com"]
-    seen = await client.get(f"{P}/notifications/preferences", headers=heads["viewer"])
+    assert (await client.get(f"{P}/notifications/preferences", headers=heads["viewer"])).status_code == 403
+    seen = await client.get(f"{P}/notifications/preferences", headers=heads["analyst"])   # a reader below the writers: redacted
     assert seen.status_code == 200
     assert "SECRETSECRET" not in seen.text and "bilanco@example.com" not in seen.text
     assert seen.json()["data"]["channels"] == ["slack", "email"], "the settings themselves stay readable"
@@ -285,23 +294,137 @@ async def test_a_viewer_does_not_get_the_slack_webhook_the_ingest_address_or_the
     assert (await client.get(f"{P}/decision-records", headers=heads["viewer"])).status_code == 403
 
 
+# ── 5. the read allowlist ────────────────────────────────────────────────────
+
+# The literal list: what a viewer may read. Widening it must show up as a change to THIS list, in review.
+THE_VIEWERS_READ_ROUTES = [
+    f"{P}/auth/me",
+    f"{P}/briefing/monday",
+    f"{P}/briefing/monday/deliveries",
+    f"{P}/ledger/cash-radar",
+    f"{P}/ledger/receivable-chases",
+    f"{P}/org/me",
+    f"{P}/org/memberships",
+    f"{P}/pilot/me",
+    f"{P}/privacy/my-data",
+    f"{P}/privacy/notices",
+]
+
+# Authenticated by something other than a bearer token or key: answers 401 to a caller without its own proof,
+# so the sweep below cannot reach the viewer check. Proved with a real ticket in the test after it.
+OWN_PROOF_ROUTES = {f"{P}/stream/{{job_id}}"}
+
+
+def test_the_viewers_allowlist_is_exactly_this_list_and_every_entry_is_a_real_get_route() -> None:
+    assert sorted(VIEWER_READ_ROUTES) == THE_VIEWERS_READ_ROUTES
+    get_routes = {p for (m, p), _ in ROUTES if m == "GET"}
+    assert set(THE_VIEWERS_READ_ROUTES) <= get_routes, "a stale entry: the route no longer exists"
+    assert all(reason.strip() for reason in VIEWER_READ_ROUTES.values())
+
+
 @pytest.mark.asyncio
-async def test_what_the_pilot_journey_shows_a_viewer_is_readable(client) -> None:
-    """The screens the invitation promises (cash, this week, payables and receivables, the bulletin) read for a viewer."""
+async def test_a_viewer_is_refused_every_get_route_that_is_not_on_the_allowlist(client) -> None:
     _, heads = await _company(client, "acme", roles=("viewer",))
-    for url in ("/ledger/cash-radar", "/briefing/monday", "/ledger/open-items", "/ledger/plan-changes",
-                "/ledger/possible-duplicates", "/ledger/settlements/proposed", "/baslangic", "/auth/me",
-                "/org/me", "/org/memberships", "/jobs"):
-        r = await client.get(f"{P}{url}", headers=heads["viewer"])
+    viewer = heads["viewer"]
+    allowed_ok, refused, wrong = 0, 0, []
+    for (method, path), _route in ROUTES:
+        if method != "GET" or (method, path) in PUBLIC_ROUTES or path in OWN_PROOF_ROUTES:
+            continue
+        resp = await client.get(_fill(path), headers=viewer)
+        if path in VIEWER_READ_ROUTES:
+            allowed_ok += resp.status_code != 403
+            if resp.status_code == 403:
+                wrong.append(f"izinli rota 403 verdi: {path} {resp.text[:100]}")
+        elif resp.status_code == 403:
+            refused += 1
+        else:
+            wrong.append(f"{path} -> {resp.status_code} {resp.text[:100]}")
+    assert not wrong, "salt okunur üyeye 403 dönmeyen (izin listesinde olmayan) GET rotası:\n  " + "\n  ".join(wrong)
+    assert allowed_ok == len(THE_VIEWERS_READ_ROUTES), allowed_ok
+    assert refused > 150, refused   # the sweep really ran over the registry
+
+
+@pytest.mark.asyncio
+async def test_the_progress_stream_is_closed_to_a_viewer_even_with_a_valid_ticket(client) -> None:
+    org_id, heads = await _company(client, "acme", roles=("viewer", "owner"))
+    job = await upload(client, org_id, *BURN)
+    for role, expected in (("owner", 200), ("viewer", 403)):
+        ticket = await client.post(f"{P}/stream/{job}/ticket", headers=heads[role])
+        assert ticket.status_code == 200, (role, ticket.text)
+        data = ticket.json()
+        token = (data.get("data") or data)["ticket"]
+        async with client.stream("GET", f"{P}/stream/{job}", params={"ticket": token}) as r:
+            assert r.status_code == expected, (role, r.status_code)
+
+
+@pytest.mark.asyncio
+async def test_the_other_roles_read_what_they_read_today(client) -> None:
+    """The allowlist is for `viewer` only: an analyst and the writers still read the routes closed to a viewer."""
+    _, heads = await _company(client, "acme", roles=("owner", "cfo", "smmm", "analyst", "viewer"))
+    for role in ("owner", "cfo", "smmm", "analyst"):
+        for url in ("/jobs", "/org/members", "/ledger/open-items", "/ledger/plan-changes", "/billing/subscription"):
+            assert (await client.get(f"{P}{url}", headers=heads[role])).status_code == 200, (role, url)
+    for url in ("/jobs", "/org/members", "/ledger/open-items", "/ledger/plan-changes", "/billing/subscription",
+                "/held-rows", "/baslangic", "/notifications"):
+        assert (await client.get(f"{P}{url}", headers=heads["viewer"])).status_code == 403, url
+
+
+@pytest.mark.asyncio
+async def test_the_pages_a_viewer_is_shown_read_with_real_data(client) -> None:
+    """/nakit-radari, /bu-hafta and /bulten: the radar, the briefing, the payables and receivables (with
+    counterparty names and amounts, and the ageing), the chase marks (read only) and the shell's own calls."""
+    org_id, heads = await _company(client, "acme", roles=("viewer", "owner"))
+    await upload(client, org_id, *BURN, meta=statement_meta("2026-01-01", "2026-03-31", 100_000_00, 500_000_00))
+    today = date.today()
+    async with client._maker() as db:
+        late = OpenItem(org_id=org_id, direction="receivable", instrument="invoice", document_id="inv-late",
+                        counterparty="Geciken Musteri AS", amount_cents=77_000_00, paid_cents=0, currency="TRY",
+                        issue_date=today - timedelta(days=60), due_date=today - timedelta(days=40), status="open")
+        soon = OpenItem(org_id=org_id, direction="payable", instrument="invoice", document_id="bill-soon",
+                        counterparty="Yesil Ambalaj AS", amount_cents=12_500_00, paid_cents=0, currency="TRY",
+                        issue_date=today - timedelta(days=10), due_date=today + timedelta(days=2), status="open")
+        db.add_all([late, soon])
+        await db.commit()
+        late_id = str(late.id)
+    assert (await client.put(f"{P}/ledger/open-items/{late_id}/chase", headers=heads["owner"], json={"note": "arandi"})).status_code == 200
+
+    viewer = heads["viewer"]
+    radar = await client.get(f"{P}/ledger/cash-radar", headers=viewer)
+    assert radar.status_code == 200, radar.text
+    text = radar.text
+    assert "Geciken Musteri AS" in text and "Yesil Ambalaj AS" in text   # counterparty names, as promised
+    assert "7700000" in text and "1250000" in text                         # and the amounts
+    assert radar.json() == (await client.get(f"{P}/ledger/cash-radar", headers=heads["owner"])).json()
+
+    briefing = await client.get(f"{P}/briefing/monday", headers=viewer)
+    assert briefing.status_code == 200, briefing.text
+    assert briefing.json()["data"]["has_data"] is True
+    briefing_id = briefing.json()["data"]["briefing_id"]
+    assert (await client.get(f"{P}/briefing/monday/deliveries", params={"briefing_id": briefing_id}, headers=viewer)).status_code == 200
+
+    # The owner's own statement (a chase mark) is above a viewer's read class: none shown, none to make.
+    assert (await client.get(f"{P}/ledger/receivable-chases", headers=viewer)).json()["data"] == {"can_mark": False, "marks": []}
+    assert (await client.get(f"{P}/ledger/receivable-chases", headers=heads["owner"])).json()["data"]["can_mark"] is True
+    assert (await client.put(f"{P}/ledger/open-items/{late_id}/chase", headers=viewer, json={})).status_code == 403
+
+    for url in ("/auth/me", "/org/me", "/org/memberships", "/privacy/notices", "/privacy/my-data", "/pilot/me"):
+        r = await client.get(f"{P}{url}", headers=viewer)
         assert r.status_code == 200, (url, r.status_code, r.text[:160])
-    # The owner's own statements (a chase mark) are above a viewer's read class: none shown, none to make.
-    chases = (await client.get(f"{P}/ledger/receivable-chases", headers=heads["viewer"])).json()["data"]
-    assert chases == {"can_mark": False, "marks": []}
-    assert (await client.put(f"{P}/ledger/open-items/nope/chase", headers=heads["viewer"], json={"note": ""})).status_code == 403
     # ...and the one write on that journey is refused.
-    answer = await client.post(f"{P}/briefing/monday/respond", headers=heads["viewer"],
+    answer = await client.post(f"{P}/briefing/monday/respond", headers=viewer,
                                json={"response": "done", "week_start": "2026-12-07", "fingerprint": "x"})
     assert answer.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_the_decision_outcomes_are_a_writers_read_like_the_decision_journal(client) -> None:
+    _, heads = await _company(client, "acme", roles=("owner", "cfo", "smmm", "admin", "analyst", "viewer"))
+    for role in ("viewer", "analyst"):
+        for url in ("/decision-outcomes", "/decisions"):
+            assert (await client.get(f"{P}{url}", headers=heads[role])).status_code == 403, (role, url)
+    for role in ("owner", "admin", "cfo", "smmm"):
+        for url in ("/decision-outcomes", "/decisions"):
+            assert (await client.get(f"{P}{url}", headers=heads[role])).status_code == 200, (role, url)
 
 
 # ── 4. the member-change record ──────────────────────────────────────────────
