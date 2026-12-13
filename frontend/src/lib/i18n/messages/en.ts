@@ -325,6 +325,7 @@ export type MessageTree = {
       onay: string;
       baslangic: string;
       commandCenter: string;
+      buHafta: string;
       nakitRadari: string;
       bulten: string;
       kurumsallasma: string;
@@ -372,6 +373,44 @@ export type MessageTree = {
       kararlar: string;
       privacy: string;
     };
+  };
+  buHafta: {
+    title: string;
+    subtitle: string;
+    loading: string;
+    failed: string;
+    retry: string;
+    cashTitle: string;
+    cashOpenRadar: string;
+    cashConnect: string;
+    briefingTitle: string;
+    briefingNone: string;
+    payablesTitle: string;
+    payablesEmpty: string;
+    payablesTotal: string;
+    payablesOverdue: string;
+    proposeDate: string;
+    receivablesTitle: string;
+    receivablesEmpty: string;
+    receivablesWeek: string;
+    receivablesOverdue: string;
+    daysLate: string;
+    overdueTag: string;
+    dueOn: string;
+    noName: string;
+    waitingTitle: string;
+    waitingOpen: string;
+    notIncludedTitle: string;
+    notIncludedEmpty: string;
+    otherCurrencyTitle: string;
+    otherCurrencyNote: string;
+    otherReceivable: string;
+    otherPayable: string;
+    otherRecurring: string;
+    otherTax: string;
+    otherCount: string;
+    otherBalances: string;
+    othersWithoutAmount: string;
   };
   bulten: {
     title: string;
@@ -3977,6 +4016,7 @@ export const en: MessageTree = {
       onay: "Awaiting approval",
       baslangic: "Getting started",
       commandCenter: "Command Center",
+      buHafta: "This week",
       nakitRadari: "Cash route",
       bulten: "Logbook",
       kurumsallasma: "Institutionalisation",
@@ -4024,6 +4064,44 @@ export const en: MessageTree = {
       kararlar: "Decision log",
       privacy: "Data and privacy",
     },
+  },
+  buHafta: {
+    title: "This week",
+    subtitle: "The week's management on one screen: your cash, payments, collections and what waits for you. Everything comes from your records; missing information is shown as missing.",
+    loading: "Loading…",
+    failed: "This section could not be loaded",
+    retry: "Try again",
+    cashTitle: "Cash position",
+    cashOpenRadar: "Open the radar",
+    cashConnect: "Upload a bank statement",
+    briefingTitle: "This week's task",
+    briefingNone: "There is nothing to answer this week.",
+    payablesTitle: "Payable this week",
+    payablesEmpty: "No payments with a known date.",
+    payablesTotal: "Total",
+    payablesOverdue: "Of this, {amount} is already overdue.",
+    proposeDate: "Propose a new date",
+    receivablesTitle: "To collect this week",
+    receivablesEmpty: "No open invoices.",
+    receivablesWeek: "Expected this week",
+    receivablesOverdue: "Overdue receivables",
+    daysLate: "{n} days late",
+    overdueTag: "overdue",
+    dueOn: "Expected on",
+    noName: "Name not given",
+    waitingTitle: "Waiting for you",
+    waitingOpen: "Open approvals",
+    notIncludedTitle: "Not counted",
+    notIncludedEmpty: "Nothing is left out of the count.",
+    otherCurrencyTitle: "Items in other currencies",
+    otherCurrencyNote: "Currencies are shown separately; they are not converted or added.",
+    otherReceivable: "Receivable",
+    otherPayable: "Payable",
+    otherRecurring: "Recurring payment",
+    otherTax: "Tax",
+    otherCount: "{n} items",
+    otherBalances: "Bank balances in other currencies",
+    othersWithoutAmount: "{n} items are in other currencies; their amounts could not be read.",
   },
   bulten: {
     title: "Logbook",

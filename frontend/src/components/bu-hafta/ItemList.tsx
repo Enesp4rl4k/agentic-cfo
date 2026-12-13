@@ -1,0 +1,31 @@
+"use client";
+
+import { useI18n } from "@/hooks/useI18n";
+import type { ItemRow } from "@/lib/bu-hafta";
+import { BasisTag, formatDay } from "@/components/radar/basis";
+
+type Fmt = (value: number) => string;
+
+/** Who, how much, which day: one line per radar item. A late item says how many days past its due date, when the document has one. */
+export function ItemList({ rows, fmt, locale }: Readonly<{ rows: ItemRow[]; fmt: Fmt; locale: string }>) {
+  const { t } = useI18n();
+  const copy = t.buHafta;
+  return (
+    <ul className="m-0 list-none p-0">
+      {rows.map((row) => (
+        <li key={row.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-t border-border py-2 first:border-t-0">
+          <span className="min-w-0 break-words text-sm">
+            {row.who || row.description || copy.noName}
+            <BasisTag item={row.item} copy={t.cashRadar} fmt={fmt} locale={locale} />
+            <span className="block text-xs text-muted-foreground">
+              {copy.dueOn} {formatDay(row.date, locale)}
+              {row.daysLate !== null && <> · {copy.daysLate.replace("{n}", String(row.daysLate))}</>}
+              {row.overdue && row.daysLate === null && <> · {copy.overdueTag}</>}
+            </span>
+          </span>
+          <span className="tc-mono shrink-0 text-sm">{fmt(row.amountCents / 100)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}

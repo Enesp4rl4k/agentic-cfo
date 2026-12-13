@@ -9,6 +9,7 @@ import { hasRoleClass, type RoleClass } from "@/lib/roles";
  * the menu; its URLs still open.
  */
 export const FOCUS_HREFS: ReadonlySet<string> = new Set([
+  "/bu-hafta",
   "/baslangic",
   "/command-center",
   "/nakit-radari",
