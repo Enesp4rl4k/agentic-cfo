@@ -16,6 +16,10 @@ const listHeldRows = vi.fn();
 const listPlanChanges = vi.fn();
 const getReviewQueue = vi.fn();
 const listAccountQuestions = vi.fn();
+const getReceivableChases = vi.fn();
+const markReceivableChased = vi.fn();
+const undoReceivableChase = vi.fn();
+const respondToMondayBriefing = vi.fn();
 
 vi.mock("@/lib/api/ledger", () => ({
   getCashRadar: (...a: unknown[]) => getCashRadar(...a),
@@ -24,7 +28,12 @@ vi.mock("@/lib/api/ledger", () => ({
 }));
 vi.mock("@/lib/api/briefing", () => ({
   getMondayBriefing: (...a: unknown[]) => getMondayBriefing(...a),
-  respondToMondayBriefing: vi.fn(),
+  respondToMondayBriefing: (...a: unknown[]) => respondToMondayBriefing(...a),
+}));
+vi.mock("@/lib/api/receivable-chase", () => ({
+  getReceivableChases: (...a: unknown[]) => getReceivableChases(...a),
+  markReceivableChased: (...a: unknown[]) => markReceivableChased(...a),
+  undoReceivableChase: (...a: unknown[]) => undoReceivableChase(...a),
 }));
 vi.mock("@/lib/api/heldAnalyses", () => ({ listHeldAnalyses: (...a: unknown[]) => listHeldAnalyses(...a) }));
 vi.mock("@/lib/api/heldRows", () => ({ listHeldRows: (...a: unknown[]) => listHeldRows(...a) }));
@@ -74,6 +83,10 @@ beforeEach(() => {
   listHeldAnalyses.mockResolvedValue([]);
   listHeldRows.mockResolvedValue([]);
   getReviewQueue.mockResolvedValue([]);
+  getReceivableChases.mockReset().mockResolvedValue({ can_mark: true, marks: [] });
+  markReceivableChased.mockReset();
+  undoReceivableChase.mockReset();
+  respondToMondayBriefing.mockReset();
   listPlanChanges.mockReset().mockResolvedValue({ changes: [] });
   listAccountQuestions.mockReset().mockResolvedValue({ questions: [] });
 });
@@ -138,5 +151,108 @@ describe("Bu hafta", () => {
     const other = section("Hesaba katılmayanlar");
     expect(other.textContent).toContain("USD");
     expect(other.textContent).toContain("Alacak");
+  });
+
+  const lateItem = (id: string, who: string, due: string | null, cents = 1_000_00) => ({
+    id, counterparty: who, description: null, amount_cents: cents, due_date: due, expected_date: "2025-01-01", delay_days: 0,
+    is_overdue: true, instrument: "invoice", rescheduled: false, basis: "known", basis_reason: "document_due_date", basis_inputs: {},
+  });
+  const ageingRadar = () => radar({
+    overdue_receivables: [lateItem("r1", "Müşteri Bir", "2025-01-05"), lateItem("r2", "Müşteri İki", "2024-12-01", 2_000_00), lateItem("r3", "Müşteri Üç", "2024-09-01", 4_000_00)],
+    undated_receivables_cents: 750_00,
+  });
+
+  it("groups overdue receivables by how late, each with count, total, due date and days late; undated money is its own group", async () => {
+    getCashRadar.mockResolvedValue(ageingRadar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    show();
+    const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
+    await within(recv).findByText("Müşteri Bir");
+    const text = recv.textContent ?? "";
+    expect(text).toContain("1–30 gün gecikmiş · 1 fatura");
+    expect(text).toContain("31–60 gün gecikmiş · 1 fatura");
+    expect(text).toContain("60 günden fazla gecikmiş · 1 fatura");
+    expect(text).toContain("5 gün gecikmiş");
+    expect(text).toContain("40 gün gecikmiş");
+    expect(text).toContain("Vade 5 Ocak");
+    expect(text).toContain("Vadesi bilinmiyor");
+    expect(within(recv).getByText("Vadesi bilinmiyor").closest("div")?.textContent).toContain("750");
+    expect(within(recv).queryByText("Müşteri Dört")).toBeNull();
+  });
+
+  it("marks a receivable as chased, says it is the owner's statement, and undoes it; the radar is not asked again", async () => {
+    getCashRadar.mockResolvedValue(ageingRadar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    markReceivableChased.mockImplementation(async () => {
+      getReceivableChases.mockResolvedValue({ can_mark: true, marks: [{ open_item_id: "r1", chased_on: "2024-12-12", note: "Salı aradım" }] });
+      return { open_item_id: "r1", chased_on: "2024-12-12", note: "Salı aradım" };
+    });
+    undoReceivableChase.mockImplementation(async () => {
+      getReceivableChases.mockResolvedValue({ can_mark: true, marks: [] });
+    });
+    show();
+    const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
+    await within(recv).findByText("Müşteri Bir");
+    const radarCalls = getCashRadar.mock.calls.length;
+    const buttons = await within(recv).findAllByText("Aradım / hatırlattım");
+    expect(buttons).toHaveLength(3);
+    fireEvent.click(buttons[0]);
+    fireEvent.change(within(recv).getByLabelText("Kısa not (isteğe bağlı)"), { target: { value: "Salı aradım" } });
+    fireEvent.click(within(recv).getByText("Kaydet"));
+    expect(await within(recv).findByText("Hatırlatıldı: 12 Aralık")).toBeTruthy();
+    expect(markReceivableChased).toHaveBeenCalledWith("r1", "Salı aradım");
+    expect(recv.textContent).toContain("Salı aradım");
+    expect(recv.textContent).toContain("Sizin beyanınız; ödeme alındığı anlamına gelmez");
+    expect(getCashRadar.mock.calls.length).toBe(radarCalls);
+    fireEvent.click(within(recv).getByText("Geri al"));
+    await waitFor(() => expect(within(recv).queryByText("Hatırlatıldı: 12 Aralık")).toBeNull());
+    expect(undoReceivableChase).toHaveBeenCalledWith("r1");
+    expect(getCashRadar.mock.calls.length).toBe(radarCalls);
+  });
+
+  it("a mark that cannot be saved says so and leaves the row unmarked and the button usable", async () => {
+    getCashRadar.mockResolvedValue(ageingRadar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    markReceivableChased.mockRejectedValue(new Error("500"));
+    show();
+    const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
+    fireEvent.click((await within(recv).findAllByText("Aradım / hatırlattım"))[0]);
+    fireEvent.click(within(recv).getByText("Kaydet"));
+    expect(await within(recv).findByText("İşaret kaydedilemedi. Yeniden deneyin.")).toBeTruthy();
+    expect(recv.textContent).not.toContain("Hatırlatıldı:");
+    expect((within(recv).getByText("Kaydet") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("someone who may not mark sees no buttons; marks that cannot be loaded are said, not hidden", async () => {
+    getCashRadar.mockResolvedValue(ageingRadar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    getReceivableChases.mockResolvedValue({ can_mark: false, marks: [] });
+    const first = show();
+    const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
+    await within(recv).findByText("Müşteri Bir");
+    expect(within(recv).queryByText("Aradım / hatırlattım")).toBeNull();
+    first.unmount();
+    getReceivableChases.mockRejectedValue(new Error("boom"));
+    show();
+    expect(await screen.findByText(/Hatırlatma işaretleri yüklenemedi/)).toBeTruthy();
+  });
+
+  it("a briefing that cannot load says so with a retry; a failed answer is said beside the buttons and nothing is shown as saved", async () => {
+    getCashRadar.mockResolvedValue(radar());
+    getMondayBriefing.mockRejectedValueOnce(new Error("boom"));
+    const first = show();
+    const sect = await screen.findByRole("region", { name: "Bu haftanın işi" });
+    expect(await within(sect).findByText("Bu bölüm yüklenemedi")).toBeTruthy();
+    first.unmount();
+
+    getMondayBriefing.mockResolvedValue(briefing({ action_type: "pay", action_title: "Kira ödemesini öne al", action_detail: "x" }));
+    respondToMondayBriefing.mockRejectedValue(new Error("sunucu yanıt vermedi"));
+    show();
+    fireEvent.click(await screen.findByText("Yaptım"));
+    expect(await screen.findByText(/Yanıt kaydedilemedi/)).toBeTruthy();
+    expect(screen.queryByText("Yanıtınız kaydedildi.")).toBeNull();
+    for (const label of ["Yaptım", "Ertele", "Gerek yok"]) {
+      expect((screen.getByText(label) as HTMLButtonElement).disabled).toBe(false);
+    }
   });
 });

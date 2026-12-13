@@ -38,6 +38,8 @@ export type ItemRow = {
   overdue: boolean;
   /** Days past the document's own due date; null when there is no due date to count from. */
   daysLate: number | null;
+  /** The document's own due date (ISO); null when it gives none. */
+  dueDate: string | null;
   item: RadarItem;
 };
 
@@ -50,6 +52,7 @@ function toRow(item: RadarItem, anchorDate: string): ItemRow {
     date: item.expected_date,
     overdue: item.is_overdue,
     daysLate: item.is_overdue ? daysLate(anchorDate, item.due_date) : null,
+    dueDate: item.due_date ?? null,
     item,
   };
 }
@@ -88,6 +91,68 @@ export function receivablesThisWeek(radar: CashRadar): ReceivablesView {
     (a, b) => (b.daysLate ?? -1) - (a.daysLate ?? -1) || b.amountCents - a.amountCents,
   );
   return { weekRows, weekTotalCents: sum(weekRows), overdueRows, overdueTotalCents: sum(overdueRows) };
+}
+
+export type AgeingBucketId = "late1to30" | "late31to60" | "lateOver60";
+
+export type AgeingBucket = {
+  id: AgeingBucketId;
+  /** Most days late first. */
+  rows: ItemRow[];
+  count: number;
+  totalCents: number;
+};
+
+export type ReceivablesAgeing = {
+  /** The currency of every figure below: the radar's own. Other currencies are never in these rows. */
+  currency: string;
+  /** Always the three, in order; an empty one has count 0. */
+  buckets: AgeingBucket[];
+  /** Overdue rows whose document gives no due date to count from: never in a bucket. */
+  unknownDueRows: ItemRow[];
+  /** What the radar says it holds with no due date at all (no rows: it does not list them). */
+  undatedTotalCents: number;
+  /** `undatedTotalCents` plus the unknown-due rows: the one "vadesi bilinmiyor" figure, in the radar's currency. */
+  unknownDueTotalCents: number;
+  /** Whether there is anything to show: a late row, or a sum with no due date. */
+  hasAny: boolean;
+};
+
+/** 1-30, 31-60 and over 60 days past the due date. `days` is a whole number of days late, at least 1. */
+export function ageingBucketOf(days: number): AgeingBucketId {
+  if (days <= 30) return "late1to30";
+  return days <= 60 ? "late31to60" : "lateOver60";
+}
+
+/**
+ * The overdue receivables grouped by how late they are at the radar's anchor day. Computed here, once: the
+ * radar's rows already carry the due date, the customer and the anchor, so a second backend copy would
+ * only be the same subtraction twice. An item without a due date is not late by any count; it stays out.
+ */
+export function receivablesAgeing(radar: CashRadar): ReceivablesAgeing {
+  const rows = receivablesThisWeek(radar).overdueRows;
+  const ids: AgeingBucketId[] = ["late1to30", "late31to60", "lateOver60"];
+  const buckets = ids.map((id) => ({ id, rows: [] as ItemRow[], count: 0, totalCents: 0 }));
+  const unknownDueRows: ItemRow[] = [];
+  for (const row of rows) {
+    if (row.daysLate === null) {
+      unknownDueRows.push(row);
+      continue;
+    }
+    const bucket = buckets[ids.indexOf(ageingBucketOf(row.daysLate))];
+    bucket.rows.push(row);
+    bucket.count += 1;
+    bucket.totalCents += row.amountCents;
+  }
+  const undatedTotalCents = Math.max(0, radar.undated_receivables_cents ?? 0);
+  return {
+    currency: radar.currency,
+    buckets,
+    unknownDueRows,
+    undatedTotalCents,
+    unknownDueTotalCents: undatedTotalCents + sum(unknownDueRows),
+    hasAny: rows.length > 0 || undatedTotalCents > 0,
+  };
 }
 
 export type OtherCurrencyLine = {

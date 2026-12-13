@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import type { CashRadar, RadarItem } from "@/lib/api/ledger";
-import { cashView, daysLate, notIncluded, payablesThisWeek, receivablesThisWeek } from "@/lib/bu-hafta";
+import { ageingBucketOf, cashView, daysLate, notIncluded, payablesThisWeek, receivablesAgeing, receivablesThisWeek } from "@/lib/bu-hafta";
 
 const item = (id: string, over: Partial<RadarItem> = {}): RadarItem =>
   ({
@@ -185,5 +185,67 @@ describe("cashView", () => {
     const view = cashView(radar({ shortfall: { week: 3 } }));
     expect(view.hasShortfall).toBe(true);
     expect(view.mayClaimNoGap).toBe(false);
+  });
+});
+
+describe("receivablesAgeing", () => {
+  // Anchor 2025-01-10. Days late = anchor minus the document's due date.
+  const late = (id: string, due: string | null, cents: number) =>
+    item(id, { amount_cents: cents, is_overdue: true, due_date: due, expected_date: "2025-01-01" });
+
+  it("puts 1-30, 31-60 and over 60 days in their own buckets, with the edges where they are said to be", () => {
+    expect(ageingBucketOf(1)).toBe("late1to30");
+    expect(ageingBucketOf(30)).toBe("late1to30");
+    expect(ageingBucketOf(31)).toBe("late31to60");
+    expect(ageingBucketOf(60)).toBe("late31to60");
+    expect(ageingBucketOf(61)).toBe("lateOver60");
+  });
+
+  it("counts and totals each bucket, longest-late first, in the radar's currency", () => {
+    const view = receivablesAgeing(radar({
+      overdue_receivables: [
+        late("a", "2025-01-09", 100_00),   // 1 day
+        late("b", "2024-12-11", 200_00),   // 30 days
+        late("c", "2024-12-10", 400_00),   // 31 days
+        late("d", "2024-11-11", 800_00),   // 60 days
+        late("e", "2024-11-10", 1_600_00), // 61 days
+        late("f", "2024-06-01", 3_200_00), // long
+      ],
+    }));
+    expect(view.currency).toBe("TRY");
+    expect(view.buckets.map((b) => [b.id, b.count, b.totalCents])).toEqual([
+      ["late1to30", 2, 300_00],
+      ["late31to60", 2, 1_200_00],
+      ["lateOver60", 2, 4_800_00],
+    ]);
+    expect(view.buckets[0].rows.map((r) => [r.id, r.daysLate])).toEqual([["b", 30], ["a", 1]]);
+    expect(view.buckets[2].rows.map((r) => r.id)).toEqual(["f", "e"]);
+    expect(view.unknownDueRows).toEqual([]);
+    expect(view.hasAny).toBe(true);
+  });
+
+  it("an item with no due date is never put in a bucket; the radar's undated total is its own figure", () => {
+    const view = receivablesAgeing(radar({
+      overdue_receivables: [late("n", null, 50_00), late("x", "2025-01-05", 70_00)],
+      undated_receivables_cents: 900_00,
+    }));
+    expect(view.buckets.map((b) => b.count)).toEqual([1, 0, 0]);
+    expect(view.buckets[0].totalCents).toBe(70_00);
+    expect(view.unknownDueRows.map((r) => r.id)).toEqual(["n"]);
+    expect(view.undatedTotalCents).toBe(900_00);
+    expect(view.unknownDueTotalCents).toBe(950_00);
+  });
+
+  it("only undated money still counts as something to show; nothing at all does not", () => {
+    expect(receivablesAgeing(radar({ undated_receivables_cents: 10_00 })).hasAny).toBe(true);
+    const none = receivablesAgeing(radar());
+    expect(none.hasAny).toBe(false);
+    expect(none.buckets.every((b) => b.count === 0 && b.totalCents === 0)).toBe(true);
+  });
+
+  it("a due date that has not passed is not late, even on an overdue-marked row", () => {
+    const view = receivablesAgeing(radar({ overdue_receivables: [late("z", "2025-02-01", 10_00)] }));
+    expect(view.buckets.every((b) => b.count === 0)).toBe(true);
+    expect(view.unknownDueRows.map((r) => r.id)).toEqual(["z"]);
   });
 });

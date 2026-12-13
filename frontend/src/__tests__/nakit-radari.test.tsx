@@ -263,6 +263,38 @@ describe("Nakit Radarı", () => {
     );
   });
 
+  it("a briefing that cannot be loaded says so with a retry instead of vanishing", async () => {
+    getCashRadar.mockResolvedValue(radar());
+    getMondayBriefing.mockRejectedValueOnce(new Error("boom"));
+    show();
+    expect(await screen.findByText("Bu bölüm yüklenemedi")).toBeTruthy();
+    getMondayBriefing.mockResolvedValue({
+      briefing_id: "b", org_id: "org1", full_text: "Metin.", action_title: "", action_detail: "", action_amount_cents: 0,
+      verified: true, fallback_used: false, week_start: "2025-02-03", fingerprint: "fp", action_type: "none",
+    });
+    fireEvent.click(screen.getByText("Yeniden dene"));
+    expect(await screen.findByText("Metin.")).toBeTruthy();
+  });
+
+  it("a failed answer is said next to the buttons, the buttons stay usable and nothing reads as recorded", async () => {
+    getCashRadar.mockResolvedValue(radar());
+    getMondayBriefing.mockResolvedValue({
+      briefing_id: "brief_123", org_id: "org1", full_text: "Metin.", action_title: "Tahsilat Takibi",
+      action_detail: "", action_amount_cents: 0, verified: true, fallback_used: false, action_type: "collection_followup",
+      week_start: "2025-02-03", fingerprint: "fp-radar",
+    });
+    respondToMondayBriefing.mockRejectedValueOnce(new Error("sunucu yanıt vermedi"));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Yaptım" }));
+    expect(await screen.findByText(/Yanıt kaydedilemedi/)).toBeTruthy();
+    expect(screen.queryByText(/Karar defterine işlendi/)).toBeNull();
+    expect((screen.getByRole("button", { name: "Yaptım" }) as HTMLButtonElement).disabled).toBe(false);
+    respondToMondayBriefing.mockResolvedValueOnce({ decision_id: "d", chosen_option_label: "Yaptım" });
+    fireEvent.click(screen.getByRole("button", { name: "Yaptım" }));
+    expect(await screen.findByText(/Karar defterine işlendi/)).toBeTruthy();
+    expect(screen.queryByText(/Yanıt kaydedilemedi/)).toBeNull();
+  });
+
   it("shows the measured runway in the summary, and a critical one before the answer", async () => {
     getCashRadar.mockResolvedValue(radar({ runway: runway() }));
     const first = show();
