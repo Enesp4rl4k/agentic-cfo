@@ -2,6 +2,7 @@
 
 import { BriefingSection, WaitingSection } from "@/components/bu-hafta/DecisionSections";
 import { CashSection } from "@/components/bu-hafta/CashSection";
+import { CekSenetLine } from "@/components/bu-hafta/CekSenetLine";
 import { PayablesSection, ReceivablesSection } from "@/components/bu-hafta/MoneySections";
 import { NotIncludedSection } from "@/components/bu-hafta/NotIncludedSection";
 import { PageHead } from "@/components/brand-app/PageHead";
@@ -28,6 +29,7 @@ export default function BuHaftaPage() {
       <ReadOnlyNotice />
       <LedgerUpdateNotice state={ledgerUpdate} />
       <CashSection />
+      <CekSenetLine />
       <BriefingSection />
       <PayablesSection />
       <ReceivablesSection />

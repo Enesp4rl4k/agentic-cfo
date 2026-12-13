@@ -20,6 +20,7 @@ const getReceivableChases = vi.fn();
 const markReceivableChased = vi.fn();
 const undoReceivableChase = vi.fn();
 const respondToMondayBriefing = vi.fn();
+const getCekSenet = vi.fn();
 
 vi.mock("@/lib/api/ledger", () => ({
   getCashRadar: (...a: unknown[]) => getCashRadar(...a),
@@ -35,6 +36,7 @@ vi.mock("@/lib/api/receivable-chase", () => ({
   markReceivableChased: (...a: unknown[]) => markReceivableChased(...a),
   undoReceivableChase: (...a: unknown[]) => undoReceivableChase(...a),
 }));
+vi.mock("@/lib/api/cek-senet", () => ({ getCekSenet: (...a: unknown[]) => getCekSenet(...a) }));
 vi.mock("@/lib/api/heldAnalyses", () => ({ listHeldAnalyses: (...a: unknown[]) => listHeldAnalyses(...a) }));
 vi.mock("@/lib/api/heldRows", () => ({ listHeldRows: (...a: unknown[]) => listHeldRows(...a) }));
 vi.mock("@/lib/api/planChanges", () => ({ listPlanChanges: (...a: unknown[]) => listPlanChanges(...a) }));
@@ -87,11 +89,30 @@ beforeEach(() => {
   markReceivableChased.mockReset();
   undoReceivableChase.mockReset();
   respondToMondayBriefing.mockReset();
+  getCekSenet.mockReset().mockResolvedValue({ today: "2025-01-10", can_edit: true, items: [], totals: [] });
   listPlanChanges.mockReset().mockResolvedValue({ changes: [] });
   listAccountQuestions.mockReset().mockResolvedValue({ questions: [] });
 });
 
 describe("Bu hafta", () => {
+  it("one line counts the cheques and notes due this week, and says when it cannot", async () => {
+    getCashRadar.mockResolvedValue(radar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    getCekSenet.mockResolvedValue({
+      today: "2025-01-10", can_edit: true, totals: [],
+      items: [
+        { id: "a", group: "this_week", status: "not_due" }, { id: "b", group: "this_week", status: "due_today" },
+        { id: "c", group: "this_week", status: "matched" }, { id: "d", group: "overdue", status: "overdue_unmatched" },
+      ],
+    });
+    const first = show();
+    expect(await screen.findByText("Bu hafta vadesi gelen çek/senet: 2 adet")).toBeTruthy();
+    first.unmount();
+    getCekSenet.mockRejectedValue(new Error("boom"));
+    show();
+    expect(await screen.findByText("Çek/senet bilgisi okunamadı.")).toBeTruthy();
+  });
+
   it("empty week: each section says so in plain words and the waiting section is hidden", async () => {
     getCashRadar.mockResolvedValue(radar());
     getMondayBriefing.mockResolvedValue(briefing());

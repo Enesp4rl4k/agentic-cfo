@@ -327,6 +327,7 @@ export type MessageTree = {
       commandCenter: string;
       buHafta: string;
       nakitRadari: string;
+      cekSenet: string;
       bulten: string;
       kurumsallasma: string;
       iliskiliTaraf: string;
@@ -430,6 +431,72 @@ export type MessageTree = {
     chaseFailed: string;
     chaseUndoFailed: string;
     chasesFailed: string;
+  };
+  cekSenet: {
+    title: string;
+    subtitle: string;
+    payableTitle: string;
+    receivableTitle: string;
+    groupOverdue: string;
+    groupThisWeek: string;
+    groupNext30: string;
+    groupLater: string;
+    groupUndated: string;
+    groupMatched: string;
+    statusNotDue: string;
+    statusDueToday: string;
+    statusOverdueUnmatched: string;
+    statusMatched: string;
+    statusNoDueDate: string;
+    proposedMatch: string;
+    ownerStated: string;
+    kindCheque: string;
+    kindNote: string;
+    totalsHeading: string;
+    totalLine: string;
+    noneInDirection: string;
+    empty: string;
+    emptyReadOnly: string;
+    add: string;
+    fType: string;
+    fDirection: string;
+    dirPayable: string;
+    dirReceivable: string;
+    fCounterparty: string;
+    fAmount: string;
+    fCurrency: string;
+    fDue: string;
+    fBank: string;
+    fNumber: string;
+    fNote: string;
+    choose: string;
+    amountHint: string;
+    amountInvalid: string;
+    formStatement: string;
+    save: string;
+    saving: string;
+    dismiss: string;
+    saveFailed: string;
+    cancelAction: string;
+    cancelReason: string;
+    cancelSave: string;
+    cancelNote: string;
+    cancelFailed: string;
+    cashTitle: string;
+    radarIncluded: string;
+    radarMissing: string;
+    weekFact: string;
+    weekBalance: string;
+    weekDue: string;
+    balanceUnknown: string;
+    exceeds: string;
+    balanceNote: string;
+    noDueSoon: string;
+    radarFailed: string;
+    otherCurrencyNote: string;
+    weekLine: string;
+    weekLineLink: string;
+    weekLineFailed: string;
   };
   bulten: {
     title: string;
@@ -4115,6 +4182,7 @@ export const en: MessageTree = {
       commandCenter: "Command Center",
       buHafta: "This week",
       nakitRadari: "Cash route",
+      cekSenet: "Cheques and notes",
       bulten: "Logbook",
       kurumsallasma: "Institutionalisation",
       iliskiliTaraf: "Related parties",
@@ -4218,6 +4286,72 @@ export const en: MessageTree = {
     chaseFailed: "The mark could not be saved. Try again.",
     chaseUndoFailed: "The mark could not be undone. Try again.",
     chasesFailed: "The reminder marks could not be loaded; rows may look unmarked.",
+  },
+  cekSenet: {
+    title: "Cheques and notes",
+    subtitle: "The cheques and notes you gave and received, in due-date order. What you enter is your own statement; only confirmed bank matches are shown as matched.",
+    payableTitle: "Given by us (to pay)",
+    receivableTitle: "Received by us (to collect)",
+    groupOverdue: "Past due",
+    groupThisWeek: "This week",
+    groupNext30: "Next 30 days",
+    groupLater: "Later",
+    groupUndated: "No due date",
+    groupMatched: "Matched in the bank",
+    statusNotDue: "Not yet due",
+    statusDueToday: "Due today",
+    statusOverdueUnmatched: "Past due, no matching bank movement",
+    statusMatched: "Matched in the bank ({date})",
+    statusNoDueDate: "No due date",
+    proposedMatch: "A possible bank match was proposed and waits for your answer.",
+    ownerStated: "Your statement",
+    kindCheque: "Cheque",
+    kindNote: "Note",
+    totalsHeading: "Total (each currency on its own)",
+    totalLine: "{count} · {amount}",
+    noneInDirection: "Nothing in this direction.",
+    empty: "No cheque or note has been entered yet. With “Add cheque/note” you can enter one you gave or received, with its amount and due date; what you enter is included in the cash radar.",
+    emptyReadOnly: "No cheque or note has been entered yet. Members who may change data can add them.",
+    add: "Add cheque/note",
+    fType: "Type",
+    fDirection: "Direction",
+    dirPayable: "Given by us",
+    dirReceivable: "Received by us",
+    fCounterparty: "Counterparty",
+    fAmount: "Amount",
+    fCurrency: "Currency",
+    fDue: "Due date",
+    fBank: "Bank (optional)",
+    fNumber: "Cheque/note number (optional)",
+    fNote: "Note (optional)",
+    choose: "Choose",
+    amountHint: "E.g. 12.500,75: use a comma for the decimals.",
+    amountInvalid: "Write the amount like 12.500,75.",
+    formStatement: "This entry is kept as your own statement; it has not been checked against the bank.",
+    save: "Save",
+    saving: "Saving…",
+    dismiss: "Cancel",
+    saveFailed: "The entry could not be added. Check the fields and try again.",
+    cancelAction: "Cancel entry",
+    cancelReason: "Reason",
+    cancelSave: "Record cancellation",
+    cancelNote: "The cancellation is not erased: it stays in the decision record with its reason.",
+    cancelFailed: "It could not be cancelled; a bank match may exist for it.",
+    cashTitle: "Link to cash: the next 30 days",
+    radarIncluded: "These amounts are already in the cash radar; do not add them again.",
+    radarMissing: "{count} items are not in the cash radar (another currency, no due date, beyond the radar horizon, or an overdue receivable).",
+    weekFact: "{start} – {end}",
+    weekBalance: "Projected balance at week end",
+    weekDue: "Cheques/notes due",
+    balanceUnknown: "unknown (no bank balance)",
+    exceeds: "This week's due amount is larger than the projected balance.",
+    balanceNote: "The projected balance is the cash radar's own figure and already includes these cheques and notes; no new forecast was made.",
+    noDueSoon: "No cheque or note we gave falls due in the next 30 days.",
+    radarFailed: "The cash radar could not be read; this part cannot be shown.",
+    otherCurrencyNote: "Entries in a currency other than the radar's are not part of this comparison.",
+    weekLine: "Cheques/notes due this week: {count}",
+    weekLineLink: "Open cheques and notes",
+    weekLineFailed: "Cheque/note information could not be read.",
   },
   bulten: {
     title: "Logbook",

@@ -1,0 +1,231 @@
+/**
+ * /cek-senet: groups by due day, status words from data only, totals per currency, the cash link as two facts,
+ * the empty and error states, the entry form that guesses nothing, and words the page must never use.
+ */
+import React from "react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+const getCekSenet = vi.fn();
+const addCekSenet = vi.fn();
+const cancelCekSenet = vi.fn();
+const getCashRadar = vi.fn();
+
+vi.mock("@/lib/api/cek-senet", () => ({
+  getCekSenet: (...a: unknown[]) => getCekSenet(...a),
+  addCekSenet: (...a: unknown[]) => addCekSenet(...a),
+  cancelCekSenet: (...a: unknown[]) => cancelCekSenet(...a),
+}));
+vi.mock("@/lib/api/ledger", () => ({ getCashRadar: (...a: unknown[]) => getCashRadar(...a) }));
+vi.mock("@/hooks/useOrgSettings", () => ({
+  useOrgSettings: () => ({
+    org: { org_id: "org1", name: "Test", locale: "tr-TR", base_currency: "TRY" },
+    loading: false, error: null, refresh: () => {}, hasTrPack: true, focusMode: false, baseCurrency: "TRY", locale: "tr-TR",
+  }),
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => React.createElement("a", { href, ...rest }, children),
+}));
+
+import CekSenetPage from "@/app/(dashboard)/cek-senet/page";
+import { groupItems, notInRadar, parseAmountToCents, weekFacts } from "@/lib/cek-senet";
+import type { CekItem } from "@/lib/api/cek-senet";
+import { noBasis, openingCashFixture } from "./dashboard-mocks";
+import { tr } from "@/lib/i18n/messages/tr";
+
+const item = (over: Partial<CekItem> = {}): CekItem => ({
+  id: "i1", instrument: "cheque", direction: "payable", counterparty: "Tedarikçi AS", description: null, amount_cents: 150_000_00,
+  currency: "TRY", due_date: "2025-01-13", status: "not_due", group: "this_week", matched_on: null, has_proposed_match: false,
+  owner_stated: true, cancellable: true, ...over,
+});
+const listing = (items: CekItem[], over: Record<string, unknown> = {}) => ({
+  today: "2025-01-10", can_edit: true, items, totals: [], ...over,
+});
+const week = (n: number, start: string, end: string, over: Record<string, unknown> = {}) => ({
+  week: n, start_date: start, end_date: end, inflow_cents: 0, outflow_cents: 0, net_cents: 0, end_balance_cents: 0,
+  receivables: [], payables: [], inflow_basis: noBasis, outflow_basis: noBasis, ...over,
+});
+const radar = (over: Record<string, unknown> = {}) => ({
+  anchor_date: "2025-01-10", currency: "TRY", starting_cash_cents: 100_000_00, starting_cash_as_of: "2025-01-09", opening_cash: openingCashFixture,
+  weeks: [week(1, "2025-01-10", "2025-01-16")], shortfall: null, overdue_receivables: [], overdue_payables_cents: 0,
+  undated_receivables_cents: 0, undated_payables_cents: 0, beyond_horizon_cents: 0, other_currency_items: 0, other_currency_totals: [],
+  other_currency_balances: [], unproven_statements: [], not_included: [], runway: null, ...over,
+});
+
+function show() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><CekSenetPage /></QueryClientProvider>);
+}
+
+beforeEach(() => {
+  getCekSenet.mockReset();
+  addCekSenet.mockReset();
+  cancelCekSenet.mockReset();
+  getCashRadar.mockReset().mockResolvedValue(radar());
+});
+
+describe("lib/cek-senet", () => {
+  it("reads Turkish amounts and guesses nothing else", () => {
+    expect(parseAmountToCents("12.500,75")).toBe(1_250_075);
+    expect(parseAmountToCents("1250")).toBe(125_000);
+    expect(parseAmountToCents("1.250")).toBe(125_000);
+    expect(parseAmountToCents("10,5")).toBe(1_050);
+    for (const bad of ["12500.75", "1,2,3", "", "abc", "0", "0,00", "12.50", "-5"]) expect(parseAmountToCents(bad)).toBeNull();
+  });
+
+  it("groups in the fixed order and leaves empty groups out", () => {
+    const groups = groupItems([item({ id: "a", group: "later" }), item({ id: "b", group: "overdue" }), item({ id: "c", group: "later" })]);
+    expect(groups.map((g) => [g.group, g.items.map((i) => i.id)])).toEqual([["overdue", ["b"]], ["later", ["a", "c"]]]);
+  });
+
+  it("puts what falls due in a week beside the radar's balance, in the radar's currency only", () => {
+    const r = radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { end_balance_cents: 10_000_00 }), week(2, "2025-01-17", "2025-01-23", { end_balance_cents: 900_000_00 })] });
+    const facts = weekFacts([
+      item({ id: "a", amount_cents: 50_000_00, due_date: "2025-01-12" }),
+      item({ id: "b", amount_cents: 7_000_00, due_date: "2025-01-18" }),
+      item({ id: "usd", amount_cents: 999_00, currency: "USD", due_date: "2025-01-12" }),
+      item({ id: "rec", direction: "receivable", amount_cents: 1_00, due_date: "2025-01-12" }),
+      item({ id: "done", amount_cents: 1_00, due_date: "2025-01-12", status: "matched" }),
+    ], r);
+    expect(facts.map((f) => [f.week, f.dueCents, f.balanceCents, f.exceeds])).toEqual([[1, 50_000_00, 10_000_00, true], [2, 7_000_00, 900_000_00, false]]);
+    expect(weekFacts([item({ due_date: "2025-01-12" })], radar({ starting_cash_cents: null }))[0].balanceCents).toBeNull();
+  });
+
+  it("counts the open items the radar does not hold", () => {
+    const r = radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { payables: [{ id: "a" }] })] });
+    expect(notInRadar([item({ id: "a" }), item({ id: "z" }), item({ id: "m", status: "matched" })], r)).toBe(1);
+  });
+});
+
+describe("Çek ve senetler page", () => {
+  it("lists what we pay and what we collect apart, grouped, with status words from data", async () => {
+    getCekSenet.mockResolvedValue(listing([
+      item({ id: "p1", group: "overdue", status: "overdue_unmatched", due_date: "2025-01-02", counterparty: "Geçmiş Ltd", has_proposed_match: true }),
+      item({ id: "p2", group: "this_week", status: "due_today", due_date: "2025-01-10", counterparty: "Bugün AS" }),
+      item({ id: "p3", group: "next_30_days", status: "not_due", due_date: "2025-01-25", counterparty: "Yakın AS" }),
+      item({ id: "r1", direction: "receivable", instrument: "promissory_note", group: "matched", status: "matched", matched_on: "2025-01-08", counterparty: "Müşteri AS", cancellable: false }),
+    ], { totals: [{ direction: "payable", currency: "TRY", count: 3, amount_cents: 450_000_00 }, { direction: "payable", currency: "USD", count: 1, amount_cents: 10_00 }] }));
+    show();
+    const pay = await screen.findByRole("region", { name: "Verdiğimiz (ödenecek)" });
+    const get = screen.getByRole("region", { name: "Aldığımız (tahsil edilecek)" });
+    expect(within(pay).getByText("Geçmiş Ltd", { exact: false })).toBeTruthy();
+    expect(within(pay).queryByText("Müşteri AS", { exact: false })).toBeNull();
+    expect(within(pay).getByText(/Vadesi geçti, bankada eşleşen hareket yok/)).toBeTruthy();
+    expect(within(pay).getByText("Vadesi geçmiş")).toBeTruthy();
+    expect(within(pay).getByText("Gelecek 30 gün")).toBeTruthy();
+    expect(within(pay).getByText(/Vadesi bugün/)).toBeTruthy();
+    expect(within(pay).getByText(/Vadesi gelmedi/)).toBeTruthy();
+    expect(within(pay).getByText("Bankada olası bir eşleşme önerildi; yanıtınızı bekliyor.")).toBeTruthy();
+    expect(within(get).getByText("Bankada eşleşti")).toBeTruthy();
+    expect(within(get).getByText(/Bankada eşleşti \(8 Ocak 2025\)/)).toBeTruthy();
+    expect(within(get).getByText(/Senet/)).toBeTruthy();
+    // Totals: one line per currency, never one number for both.
+    const totals = within(pay).getAllByText(/adet ·/);
+    expect(totals).toHaveLength(2);
+    expect(totals[0].textContent).toContain("3 adet");
+    expect(totals[1].textContent).toContain("1 adet");
+    expect(within(pay).getAllByText("Sizin beyanınız").length).toBeGreaterThan(0);
+  });
+
+  it("empty: explains what to add; a reader is told who can", async () => {
+    getCekSenet.mockResolvedValue(listing([]));
+    const first = show();
+    expect(await screen.findByText(/Çek\/senet ekle” ile/)).toBeTruthy();
+    first.unmount();
+    getCekSenet.mockResolvedValue(listing([], { can_edit: false }));
+    show();
+    expect(await screen.findByText(/Kayıt ekleme yetkisi/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Çek/senet ekle" })).toBeNull();
+  });
+
+  it("failing: says so with a retry that works", async () => {
+    getCekSenet.mockRejectedValueOnce(new Error("boom")).mockResolvedValue(listing([item()]));
+    show();
+    expect(await screen.findByText("Bu bölüm yüklenemedi")).toBeTruthy();
+    fireEvent.click(screen.getByText("Yeniden dene"));
+    expect(await screen.findByText(/Tedarikçi AS/)).toBeTruthy();
+  });
+
+  it("cash link: two facts side by side, the plain sentence when due exceeds the balance, nothing else", async () => {
+    getCekSenet.mockResolvedValue(listing([item({ amount_cents: 50_000_00, due_date: "2025-01-12" })]));
+    getCashRadar.mockResolvedValue(radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { end_balance_cents: 10_000_00, payables: [{ id: "i1" }] })] }));
+    show();
+    const cash = await screen.findByRole("region", { name: "Nakit ile bağlantısı: önümüzdeki 30 gün" });
+    expect(await within(cash).findByText(/Hafta sonu öngörülen bakiye/)).toBeTruthy();
+    expect(within(cash).getByText(/Vadesi gelen çek\/senet/)).toBeTruthy();
+    expect(within(cash).getByText("Bu hafta vadesi gelen tutar, öngörülen bakiyeden büyük.")).toBeTruthy();
+    expect(within(cash).getByText("Bu tutarlar nakit radarına dahildir; ayrıca eklemeyin.")).toBeTruthy();
+  });
+
+  it("cash link: no sentence when the balance covers it; says so when the radar does not hold an item; balance unknown stays unknown", async () => {
+    getCekSenet.mockResolvedValue(listing([item({ amount_cents: 5_000_00, due_date: "2025-01-12" })]));
+    getCashRadar.mockResolvedValue(radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { end_balance_cents: 90_000_00 })] }));
+    const first = show();
+    const cash = await screen.findByRole("region", { name: "Nakit ile bağlantısı: önümüzdeki 30 gün" });
+    expect(await within(cash).findByText(/1 kalem nakit radarında yer almıyor/)).toBeTruthy();
+    expect(within(cash).queryByText(/öngörülen bakiyeden büyük/)).toBeNull();
+    first.unmount();
+    getCashRadar.mockResolvedValue(radar({ starting_cash_cents: null }));
+    show();
+    expect(await screen.findByText(/bilinmiyor \(banka bakiyesi yok\)/)).toBeTruthy();
+    expect(screen.queryByText(/öngörülen bakiyeden büyük/)).toBeNull();
+  });
+
+  it("the radar failing does not take the list down", async () => {
+    getCekSenet.mockResolvedValue(listing([item()]));
+    getCashRadar.mockRejectedValue(new Error("radar"));
+    show();
+    expect(await screen.findByText(/Tedarikçi AS/)).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Bu bölüm yüklenemedi")).toBeTruthy());
+  });
+
+  it("entry form: type, direction and currency start empty; a malformed amount is refused, not guessed", async () => {
+    getCekSenet.mockResolvedValue(listing([item()]));
+    addCekSenet.mockResolvedValue({ id: "n1" });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Çek/senet ekle" }));
+    const form = screen.getByRole("form", { name: "Çek/senet ekle" });
+    for (const name of ["Tür", "Yön", "Para birimi"]) expect((within(form).getByLabelText(name) as HTMLSelectElement).value).toBe("");
+    expect(within(form).getByText(/sizin beyanınız olarak saklanır/)).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText("Tür"), { target: { value: "cheque" } });
+    fireEvent.change(within(form).getByLabelText("Yön"), { target: { value: "receivable" } });
+    fireEvent.change(within(form).getByLabelText("Cari"), { target: { value: "Yeni Müşteri" } });
+    fireEvent.change(within(form).getByLabelText(/^Tutar/), { target: { value: "12500.75" } });
+    fireEvent.change(within(form).getByLabelText("Para birimi"), { target: { value: "TRY" } });
+    fireEvent.change(within(form).getByLabelText("Vade"), { target: { value: "2025-02-01" } });
+    fireEvent.submit(form);
+    expect(await within(form).findByText("Tutarı 12.500,75 biçiminde yazın.")).toBeTruthy();
+    expect(addCekSenet).not.toHaveBeenCalled();
+    fireEvent.change(within(form).getByLabelText(/^Tutar/), { target: { value: "12.500,75" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(addCekSenet).toHaveBeenCalledTimes(1));
+    expect(addCekSenet.mock.calls[0][0]).toMatchObject({
+      instrument: "cheque", direction: "receivable", counterparty: "Yeni Müşteri", amount_cents: 1_250_075, currency: "TRY", due_date: "2025-02-01",
+    });
+  });
+
+  it("cancel asks for a reason and sends it; a reader gets no cancel button", async () => {
+    getCekSenet.mockResolvedValue(listing([item()]));
+    cancelCekSenet.mockResolvedValue(undefined);
+    const first = show();
+    fireEvent.click(await screen.findByRole("button", { name: "İptal et" }));
+    fireEvent.change(screen.getByLabelText("İptal gerekçesi"), { target: { value: "Yanlış girildi" } });
+    fireEvent.click(screen.getByRole("button", { name: "İptali kaydet" }));
+    await waitFor(() => expect(cancelCekSenet).toHaveBeenCalledWith("i1", "Yanlış girildi"));
+    first.unmount();
+    getCekSenet.mockResolvedValue(listing([item()], { can_edit: false }));
+    show();
+    await screen.findByText(/Tedarikçi AS/);
+    expect(screen.queryByRole("button", { name: "İptal et" })).toBeNull();
+  });
+});
+
+describe("what the page may say", () => {
+  it("never predicts a bounce and never gives advice", () => {
+    const all = JSON.stringify(tr.cekSenet).toLowerCase();
+    for (const word of ["karşılıksız", "risk", "garanti", "tavsiye", "önerilir", "yetmez", "yetmeyecek", "kesin"]) {
+      expect(all.includes(word), word).toBe(false);
+    }
+  });
+});
