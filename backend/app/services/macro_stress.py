@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from app.services.runway import is_watch, level_for_months
+from app.services.runway import NOT_BURNING, is_watch, level_for_months
 from app.services.runway_display import runway_for_display
 
 # Modelling assumptions — rule-based, not measured. Returned with every result.
@@ -66,6 +66,9 @@ class StressBaseline:
     runway_months: float | None
     # What the runway rests on (`runway_display`): "known" | "assumed" | "unverified" | "unknown".
     runway_basis: str = "unknown"
+    # True only when the runway block itself says the company is not burning cash (a limit that is really absent);
+    # a runway that is merely unknown (no balance, no figure) is NOT "no limit".
+    runway_unlimited: bool = False
 
 
 def _num(value: Any) -> float | None:
@@ -118,6 +121,8 @@ def baseline_from_cfo(cfo_result: dict[str, Any] | None) -> StressBaseline | Non
 
     view = runway_for_display(forecast)
     runway = view.months
+    block = forecast.get("runway")
+    unlimited = runway is None and isinstance(block, dict) and block.get("status") == NOT_BURNING
 
     return StressBaseline(
         monthly_opex_kurus=_lira_to_kurus(opex / months),
@@ -126,6 +131,7 @@ def baseline_from_cfo(cfo_result: dict[str, Any] | None) -> StressBaseline | Non
         months_observed=months,
         runway_months=runway,
         runway_basis=view.basis,
+        runway_unlimited=unlimited,
     )
 
 
@@ -188,6 +194,10 @@ def simulate(shock: ShockInputs, baseline: StressBaseline) -> dict[str, Any]:
     return {
         "baseline_runway_months": baseline.runway_months,
         "baseline_runway_basis": baseline.runway_basis,
+        # "none": the forecast never runs out of cash; "unknown": no runway could be computed (never shown as a limit).
+        "runway_limit": "none" if baseline.runway_months is None and baseline.runway_unlimited else (
+            "unknown" if baseline.runway_months is None else "finite"
+        ),
         "stressed_runway_months": stressed_runway,
         "runway_delta_months": runway_delta,
         "monthly_cost_increase_kurus": increase,

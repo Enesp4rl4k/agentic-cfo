@@ -303,3 +303,41 @@ def test_brief_approve_clears_awaiting_review_flag() -> None:
     assert brief.awaiting_review is True
     brief.awaiting_review = False
     assert brief.awaiting_review is False
+
+
+def _brief_for(*points: MetricPoint, locale: str = "tr-TR"):
+    return build_from_snapshot(
+        CompanySemanticSnapshot(
+            org_id="org-1", period=Period(key="2026-08"), currency="TRY", locale=locale, metrics=list(points)
+        )
+    )
+
+
+def test_brief_gives_no_advice_without_a_basis_in_the_data() -> None:
+    """A comfortable runway (the radar's 21.8 months) carries no hiring freeze or fixed-threshold advice."""
+    brief = _brief_for(
+        MetricPoint("finance.runway_months", 21.8, "months", confidence=0.95),
+        MetricPoint("finance.net_margin", 0.2, "ratio", confidence=0.95),
+    )
+    assert brief.options == []
+    assert brief.recommendation is None
+    text = " ".join(f.statement for f in brief.findings)
+    assert "9 ay" not in text and "İşe alımı durdur" not in text
+
+
+def test_brief_advice_quotes_the_figure_it_rests_on() -> None:
+    brief = _brief_for(MetricPoint("finance.runway_months", 4.0, "months", confidence=0.9))
+    titles = [o.title for o in brief.options]
+    assert titles == ["Nakit koşusunu koru", "Yeni işe alımı bekletin"]
+    assert all("4,0 ay" in o.impact_summary for o in brief.options)
+    assert all("9 ay" not in o.impact_summary for o in brief.options)
+    assert brief.recommendation is not None and brief.recommendation.option_index == 0
+
+
+def test_brief_growth_option_only_when_roas_is_low() -> None:
+    low = _brief_for(MetricPoint("growth.overall_roas", 1.2, "ratio", confidence=0.9))
+    assert [o.title for o in low.options] == ["Bütçeyi yeniden dağıt"]
+    assert low.recommendation is not None and low.recommendation.option_index == 0
+    assert "1.20x" in low.options[0].impact_summary
+    fine = _brief_for(MetricPoint("growth.overall_roas", 3.0, "ratio", confidence=0.9))
+    assert fine.options == []

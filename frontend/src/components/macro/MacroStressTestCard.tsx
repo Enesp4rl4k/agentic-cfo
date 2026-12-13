@@ -106,11 +106,15 @@ export function MacroStressTestCard() {
     .map((code) => m.recs[code as RecKey])
     .filter((text): text is string => Boolean(text));
 
+  // Only a live or cached TCMB reading is shown as TCMB data. The service's fixed fallback figures (old sample
+  // values) are never printed as if they were today's market; a missing reading is said to be missing.
+  const liveMacro = macro && macroProvenance(macro.data_source) === "real" ? macro : null;
+  const live = liveMacro !== null;
   const tickers = [
-    { label: m.usdTry, icon: DollarSign, value: macro ? fmtRate(macro.usd_try) : "—" },
-    { label: m.eurTry, icon: Euro, value: macro ? fmtRate(macro.eur_try) : "—" },
-    { label: m.policyRate, icon: Percent, value: macro ? fmtPct(macro.policy_rate_pct) : "—" },
-    { label: m.inflation, icon: Percent, value: macro ? fmtPct(macro.inflation_pct) : "—" },
+    { label: m.usdTry, icon: DollarSign, value: liveMacro ? fmtRate(liveMacro.usd_try) : m.unavailable },
+    { label: m.eurTry, icon: Euro, value: liveMacro ? fmtRate(liveMacro.eur_try) : m.unavailable },
+    { label: m.policyRate, icon: Percent, value: liveMacro ? fmtPct(liveMacro.policy_rate_pct) : m.unavailable },
+    { label: m.inflation, icon: Percent, value: liveMacro ? fmtPct(liveMacro.inflation_pct) : m.unavailable },
   ];
 
   const sliders: {
@@ -154,10 +158,14 @@ export function MacroStressTestCard() {
           <div>
             <h3 className="font-semibold text-base text-foreground flex flex-wrap items-center gap-2">
               {m.title}
-              <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-secondary border border-border text-muted-foreground">
-                {m.sourceTag}
-              </span>
-              <ProvenanceBadge dataSource={macroProvenance(macro?.data_source)} />
+              {liveMacro && (
+                <>
+                  <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-secondary border border-border text-muted-foreground">
+                    {m.sourceTag}
+                  </span>
+                  <ProvenanceBadge dataSource={macroProvenance(liveMacro.data_source)} />
+                </>
+              )}
             </h3>
             <p className="text-xs text-muted-foreground">{m.subtitle}</p>
           </div>
@@ -179,10 +187,19 @@ export function MacroStressTestCard() {
             <div className="text-[11px] font-mono uppercase text-muted-foreground flex items-center gap-1.5">
               <Icon className="h-3 w-3 text-muted-foreground" /> {label}
             </div>
-            <div className="text-lg font-bold font-mono tabular-nums mt-1 text-foreground">{value}</div>
+            <div
+              className={`font-mono tabular-nums mt-1 ${live ? "text-lg font-bold text-foreground" : "text-sm text-muted-foreground"}`}
+            >
+              {value}
+            </div>
           </div>
         ))}
       </div>
+      {!loading && !live && (
+        <p className="-mt-1 mb-2 text-xs text-muted-foreground" data-testid="macro-unavailable">
+          {m.sourceUnavailable}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
         {/* Sliders */}
@@ -230,21 +247,29 @@ export function MacroStressTestCard() {
                   {m.outputTitle}
                   <ProvenanceBadge dataSource={result.data_source} basis={m.estimateBasis} />
                 </span>
-                <span
-                  className={`text-[11px] font-mono uppercase px-2 py-0.5 rounded border ${
-                    RISK_STYLES[riskKey] ?? RISK_STYLES.MODERATE
-                  }`}
-                >
-                  {riskLabel}
-                </span>
+                {(result.runway_limit !== "unknown" || result.risk_level === "CASH_NEGATIVE") && (
+                  <span
+                    className={`text-[11px] font-mono uppercase px-2 py-0.5 rounded border ${
+                      RISK_STYLES[riskKey] ?? RISK_STYLES.MODERATE
+                    }`}
+                  >
+                    {riskLabel}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-baseline justify-between pt-1">
                 <div>
                   <div className="text-xs text-muted-foreground">{m.stressedRunway}</div>
-                  <div className="text-2xl font-bold font-mono tabular-nums text-foreground mt-0.5">
+                  <div
+                    className={`font-bold font-mono tabular-nums text-foreground mt-0.5 ${
+                      result.stressed_runway_months === null && result.runway_limit !== "none" ? "text-sm" : "text-2xl"
+                    }`}
+                  >
                     {result.stressed_runway_months === null
-                      ? m.noRunwayLimit
+                      ? result.runway_limit === "none"
+                        ? m.noRunwayLimit
+                        : m.runwayUnknown
                       : m.monthsValue.replace("{n}", String(result.stressed_runway_months))}
                   </div>
                 </div>

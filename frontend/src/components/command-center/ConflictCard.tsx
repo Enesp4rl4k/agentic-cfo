@@ -15,14 +15,15 @@ const SEVERITY_CLASS: Record<string, string> = {
   low: "border-border bg-muted/20 text-muted-foreground",
 };
 
-function claimSummary(claim: unknown): string {
-  if (!claim || typeof claim !== "object") return "—";
+/** What a side says in words, or null when it says nothing a person can read (then the line is not shown at all). */
+function claimSummary(claim: unknown): string | null {
+  if (!claim || typeof claim !== "object") return null;
   const c = claim as Record<string, unknown>;
   const text = c.summary ?? c.claim ?? c.narrative ?? c.view ?? c.headline;
   if (typeof text === "string" && text.trim()) {
     return text.length > 140 ? `${text.slice(0, 140)}…` : text;
   }
-  return "—";
+  return null;
 }
 
 /** An agent's short name, or the ledger when the second voice is the books themselves. */
@@ -99,6 +100,8 @@ export function ConflictCard() {
         <div className="space-y-2">
           {conflicts.slice(0, 5).map((c) => {
             const severity = c.severity || "medium";
+            const sayA = claimSummary(c.claim_a);
+            const sayB = claimSummary(c.claim_b);
             return (
               <div
                 key={c.id}
@@ -115,23 +118,23 @@ export function ConflictCard() {
                     <span className="rounded bg-black/10 px-1.5 py-0.5">{agentLabel(t, c.agent_b)}</span>
                   </div>
                 )}
-                <div className="grid gap-1 text-[11px] opacity-90">
-                  {c.claim_a != null && (
-                    <p>
-                      <span className="font-medium">{agentLabel(t, c.agent_a)}: </span>
-                      {claimSummary(c.claim_a)}
-                    </p>
-                  )}
-                  {c.claim_b != null && (
-                    <p>
-                      <span className="font-medium">{agentLabel(t, c.agent_b)}: </span>
-                      {claimSummary(c.claim_b)}
-                    </p>
-                  )}
-                </div>
-                <p className="text-[11px] opacity-80">
-                  {t.conflicts.consensus.replace("{score}", c.consensus_score != null ? c.consensus_score.toFixed(2) : t.ccPage.notAvailable)} · {codeLabel(t, "conflictStatus", c.status)}
-                </p>
+                {(sayA || sayB) && (
+                  <div className="grid gap-1 text-[11px] opacity-90">
+                    {sayA && (
+                      <p>
+                        <span className="font-medium">{agentLabel(t, c.agent_a)}: </span>
+                        {sayA}
+                      </p>
+                    )}
+                    {sayB && (
+                      <p>
+                        <span className="font-medium">{agentLabel(t, c.agent_b)}: </span>
+                        {sayB}
+                      </p>
+                    )}
+                  </div>
+                )}
+                <p className="text-[11px] opacity-80">{codeLabel(t, "conflictStatus", c.status)}</p>
                 <p className="rounded bg-black/10 px-2 py-1 text-[11px]">
                   <span className="font-medium">→ </span>
                   {recommendedAction(c, t)}

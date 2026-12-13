@@ -16,7 +16,6 @@ import {
   listAnomalies,
   scanAnomalies,
   acknowledgeAnomaly,
-  getCommandCenterData,
 } from "@/lib/api/cfo";
 import { useToast } from "@/components/ui/toast";
 import { useI18n } from "@/hooks/useI18n";
@@ -224,23 +223,6 @@ export function useAcknowledgeAnomaly(jobId: string | null) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["anomalies", jobId] });
     },
-  });
-}
-
-/**
- * Command Center — fetches CEO pipeline result and maps it to agent health,
- * cross-domain risks and quick wins.
- *
- * Caches for 5 minutes; auto-refetches when the window regains focus.
- * Pass jobId to anchor analysis to a specific uploaded dataset.
- */
-export function useCommandCenter(jobId?: string | null) {
-  return useQuery({
-    queryKey: ["command-center", jobId ?? "global"],
-    queryFn: () => getCommandCenterData(jobId),
-    staleTime: 5 * 60 * 1000,    // 5 min
-    refetchOnWindowFocus: false,  // CEO pipeline is expensive — don't spam
-    retry: 1,
   });
 }
 
