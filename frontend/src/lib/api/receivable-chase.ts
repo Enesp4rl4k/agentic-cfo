@@ -9,12 +9,35 @@ export type ChaseMark = {
   /** The day the owner said it (ISO, the company's calendar). */
   chased_on: string;
   note: string | null;
+  /** The day the customer said they would pay (ISO), when the owner wrote one down. */
+  promised_on: string | null;
+  /** The latest confirmed bank match on or after the day it was said; null when there is none. */
+  matched_on: string | null;
+  /** Every statement about this receivable, oldest first. */
+  history: ChaseHistoryEntry[];
+};
+
+export type ChaseHistoryEntry = {
+  kind: "chased" | "chase_withdrawn";
+  on: string;
+  promised_on: string | null;
+  note: string | null;
+};
+
+/** How late a customer has paid before, from confirmed bank matches (history, not a forecast). Days may be negative. */
+export type CustomerDelay = {
+  counterparty: string;
+  closed_count: number;
+  average_delay_days: number;
+  earliest_delay_days: number;
+  latest_delay_days: number;
 };
 
 export type ReceivableChases = {
   /** Whether this person may make or take back a mark (writers); others see none. */
   can_mark: boolean;
   marks: ChaseMark[];
+  customer_delays: CustomerDelay[];
 };
 
 interface Envelope<T> {
@@ -27,9 +50,10 @@ export async function getReceivableChases(): Promise<ReceivableChases> {
   return res.data.data;
 }
 
-export async function markReceivableChased(openItemId: string, note: string): Promise<ChaseMark> {
+export async function markReceivableChased(openItemId: string, note: string, promisedOn: string | null): Promise<ChaseMark> {
   const res = await apiClient.put<Envelope<ChaseMark>>(`/ledger/open-items/${openItemId}/chase`, {
     note: note.trim() || null,
+    promised_on: promisedOn || null,
   });
   return res.data.data;
 }

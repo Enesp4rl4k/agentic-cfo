@@ -83,7 +83,7 @@ beforeEach(() => {
   listHeldAnalyses.mockResolvedValue([]);
   listHeldRows.mockResolvedValue([]);
   getReviewQueue.mockResolvedValue([]);
-  getReceivableChases.mockReset().mockResolvedValue({ can_mark: true, marks: [] });
+  getReceivableChases.mockReset().mockResolvedValue({ can_mark: true, marks: [], customer_delays: [] });
   markReceivableChased.mockReset();
   undoReceivableChase.mockReset();
   respondToMondayBriefing.mockReset();
@@ -184,11 +184,12 @@ describe("Bu hafta", () => {
     getCashRadar.mockResolvedValue(ageingRadar());
     getMondayBriefing.mockResolvedValue(briefing());
     markReceivableChased.mockImplementation(async () => {
-      getReceivableChases.mockResolvedValue({ can_mark: true, marks: [{ open_item_id: "r1", chased_on: "2024-12-12", note: "Salı aradım" }] });
-      return { open_item_id: "r1", chased_on: "2024-12-12", note: "Salı aradım" };
+      const saved = { open_item_id: "r1", chased_on: "2024-12-12", note: "Salı aradım", promised_on: null, matched_on: null, history: [] };
+      getReceivableChases.mockResolvedValue({ can_mark: true, marks: [saved], customer_delays: [] });
+      return saved;
     });
     undoReceivableChase.mockImplementation(async () => {
-      getReceivableChases.mockResolvedValue({ can_mark: true, marks: [] });
+      getReceivableChases.mockResolvedValue({ can_mark: true, marks: [], customer_delays: [] });
     });
     show();
     const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
@@ -199,15 +200,84 @@ describe("Bu hafta", () => {
     fireEvent.click(buttons[0]);
     fireEvent.change(within(recv).getByLabelText("Kısa not (isteğe bağlı)"), { target: { value: "Salı aradım" } });
     fireEvent.click(within(recv).getByText("Kaydet"));
-    expect(await within(recv).findByText("Hatırlatıldı: 12 Aralık")).toBeTruthy();
-    expect(markReceivableChased).toHaveBeenCalledWith("r1", "Salı aradım");
+    expect(await within(recv).findByText("Arandı: 12 Aralık")).toBeTruthy();
+    expect(markReceivableChased).toHaveBeenCalledWith("r1", "Salı aradım", null);
     expect(recv.textContent).toContain("Salı aradım");
     expect(recv.textContent).toContain("Sizin beyanınız; ödeme alındığı anlamına gelmez");
     expect(getCashRadar.mock.calls.length).toBe(radarCalls);
     fireEvent.click(within(recv).getByText("Geri al"));
-    await waitFor(() => expect(within(recv).queryByText("Hatırlatıldı: 12 Aralık")).toBeNull());
+    await waitFor(() => expect(within(recv).queryByText("Arandı: 12 Aralık")).toBeNull());
     expect(undoReceivableChase).toHaveBeenCalledWith("r1");
     expect(getCashRadar.mock.calls.length).toBe(radarCalls);
+  });
+
+  const stated = (over: Record<string, unknown> = {}) => ({
+    open_item_id: "r1", chased_on: "2025-01-02", note: null, promised_on: "2025-01-03", matched_on: null, history: [], ...over,
+  });
+
+  it("shows the call and the promised day on the row, and says a passed promise as a plain fact", async () => {
+    getCashRadar.mockResolvedValue(ageingRadar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    getReceivableChases.mockResolvedValue({ can_mark: true, marks: [stated()], customer_delays: [] });
+    show();
+    const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
+    await within(recv).findByText("Müşteri Bir");
+    expect(recv.textContent).toContain("Arandı: 2 Ocak · Söz: 3 Ocak");
+    expect(recv.textContent).toContain("Söz verilen tarih geçti (");
+    expect(recv.textContent).not.toContain("Ödeme eşleşti");
+  });
+
+  it("a confirmed match after the statement replaces the passed-promise line", async () => {
+    getCashRadar.mockResolvedValue(ageingRadar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    getReceivableChases.mockResolvedValue({ can_mark: true, marks: [stated({ matched_on: "2025-01-04" })], customer_delays: [] });
+    show();
+    const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
+    expect(await within(recv).findByText("Ödeme eşleşti (4 Ocak)")).toBeTruthy();
+    expect(recv.textContent).not.toContain("Söz verilen tarih geçti");
+  });
+
+  it("a promise still ahead says neither passed nor matched", async () => {
+    getCashRadar.mockResolvedValue(ageingRadar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    getReceivableChases.mockResolvedValue({ can_mark: true, marks: [stated({ promised_on: "2099-01-01" })], customer_delays: [] });
+    show();
+    const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
+    await within(recv).findByText(/Söz: 1 Ocak/);
+    expect(recv.textContent).not.toContain("Söz verilen tarih geçti");
+  });
+
+  it("the history of calls and promises expands, and the sort puts passed promises first", async () => {
+    getCashRadar.mockResolvedValue(radar({ overdue_receivables: [lateItem("r1", "Müşteri Bir", "2025-01-05"), lateItem("r4", "Müşteri Dört", "2025-01-07")] }));
+    getMondayBriefing.mockResolvedValue(briefing());
+    const history = [
+      { kind: "chased", on: "2024-12-20", promised_on: "2024-12-27", note: "ilk görüşme" },
+      { kind: "chased", on: "2025-01-02", promised_on: "2025-01-03", note: null },
+    ];
+    getReceivableChases.mockResolvedValue({ can_mark: true, marks: [stated({ open_item_id: "r4", history })], customer_delays: [] });
+    show();
+    const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
+    await within(recv).findByText("Müşteri Dört");
+    expect(within(recv).getByText("Geçmiş (2)")).toBeTruthy();
+    expect(recv.textContent).toContain("20 Aralık · Arandı · Söz: 27 Aralık · ilk görüşme");
+    const order = () => within(recv).getAllByRole("listitem").map((li) => li.textContent ?? "").filter((t) => t.startsWith("Müşteri")).map((t) => (t.startsWith("Müşteri Bir") ? "bir" : "dört"));
+    expect(order()).toEqual(["bir", "dört"]);
+    fireEvent.click(within(recv).getByText("Sözü geçenler önce"));
+    expect(within(recv).getByText("Sözü geçenler önce").getAttribute("aria-pressed")).toBe("true");
+    expect(order()).toEqual(["dört", "bir"]);
+  });
+
+  it("states a customer's payment history from data, as history, only when the ledger gives it", async () => {
+    getCashRadar.mockResolvedValue(ageingRadar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    const delays = [{ counterparty: "Müşteri Bir", closed_count: 4, average_delay_days: 12, earliest_delay_days: -2, latest_delay_days: 30 }];
+    getReceivableChases.mockResolvedValue({ can_mark: true, marks: [], customer_delays: delays });
+    show();
+    const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
+    await within(recv).findByText("Müşteri Bir");
+    expect(recv.textContent).toContain("Son 4 faturada ortalama vadeden 12 gün sonra ödedi (en erken vadeden 2 gün önce, en geç vadeden 30 gün sonra)");
+    expect(recv.textContent).not.toContain("Müşteri İki Son");
+    expect(within(recv).getAllByText(/Son 4 faturada/)).toHaveLength(1);
   });
 
   it("a mark that cannot be saved says so and leaves the row unmarked and the button usable", async () => {
@@ -219,14 +289,14 @@ describe("Bu hafta", () => {
     fireEvent.click((await within(recv).findAllByText("Aradım / hatırlattım"))[0]);
     fireEvent.click(within(recv).getByText("Kaydet"));
     expect(await within(recv).findByText("İşaret kaydedilemedi. Yeniden deneyin.")).toBeTruthy();
-    expect(recv.textContent).not.toContain("Hatırlatıldı:");
+    expect(recv.textContent).not.toContain("Arandı:");
     expect((within(recv).getByText("Kaydet") as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("someone who may not mark sees no buttons; marks that cannot be loaded are said, not hidden", async () => {
     getCashRadar.mockResolvedValue(ageingRadar());
     getMondayBriefing.mockResolvedValue(briefing());
-    getReceivableChases.mockResolvedValue({ can_mark: false, marks: [] });
+    getReceivableChases.mockResolvedValue({ can_mark: false, marks: [], customer_delays: [] });
     const first = show();
     const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
     await within(recv).findByText("Müşteri Bir");

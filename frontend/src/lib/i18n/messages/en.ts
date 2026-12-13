@@ -430,6 +430,20 @@ export type MessageTree = {
     chaseFailed: string;
     chaseUndoFailed: string;
     chasesFailed: string;
+    chasePromiseLabel: string;
+    chasePrivacyHint: string;
+    chaseAgain: string;
+    chasePromise: string;
+    promisePassed: string;
+    promiseMatched: string;
+    chaseHistory: string;
+    chaseHistoryCalled: string;
+    chaseHistoryWithdrawn: string;
+    sortPromisePassed: string;
+    customerDelay: string;
+    delayAfter: string;
+    delayBefore: string;
+    delayOnDue: string;
   };
   bulten: {
     title: string;
@@ -4212,12 +4226,26 @@ export const en: MessageTree = {
     chaseSave: "Save",
     chaseCancel: "Cancel",
     chaseSaving: "Saving…",
-    chaseDone: "Reminded: {date}",
+    chaseDone: "Called: {date}",
     chaseStatement: "Your own statement; it does not mean payment was received and does not change the amount or the expected day.",
     chaseUndo: "Undo",
     chaseFailed: "The mark could not be saved. Try again.",
     chaseUndoFailed: "The mark could not be undone. Try again.",
     chasesFailed: "The reminder marks could not be loaded; rows may look unmarked.",
+    chasePromiseLabel: "Promised date (optional)",
+    chasePrivacyHint: "Do not write a person's name; write only what is needed and no personal data.",
+    chaseAgain: "Record a new call",
+    chasePromise: "Promised: {date}",
+    promisePassed: "Promised date passed ({n} days)",
+    promiseMatched: "Payment matched ({date})",
+    chaseHistory: "History ({n})",
+    chaseHistoryCalled: "Called",
+    chaseHistoryWithdrawn: "Mark taken back",
+    sortPromisePassed: "Passed promises first",
+    customerDelay: "Over the last {n} invoices they paid on average {avg} (earliest {min}, latest {max}). This describes the past, not what comes next.",
+    delayAfter: "{n} days after the due date",
+    delayBefore: "{n} days before the due date",
+    delayOnDue: "on the due date",
   },
   bulten: {
     title: "Logbook",

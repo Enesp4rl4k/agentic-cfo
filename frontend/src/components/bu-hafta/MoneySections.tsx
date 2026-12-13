@@ -1,15 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { ChaseMark, CHASES_KEY } from "@/components/bu-hafta/ChaseMark";
+import { CustomerDelayLine } from "@/components/bu-hafta/PromiseLines";
 import { ItemList } from "@/components/bu-hafta/ItemList";
 import { Section } from "@/components/bu-hafta/Section";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/hooks/useI18n";
 import { getReceivableChases } from "@/lib/api/receivable-chase";
+import { delayFor, promisePassedFirst } from "@/lib/receivable-promise";
 import { payablesThisWeek, receivablesAgeing, receivablesThisWeek, type AgeingBucket, type ItemRow } from "@/lib/bu-hafta";
 
 function Group({ title, rows, totalCents, fmt, locale, children, showDue, extra }: Readonly<{
@@ -65,17 +67,36 @@ export function ReceivablesSection() {
   const none = view && ageing && view.weekRows.length === 0 && !ageing.hasAny;
   const bucketTitle = { late1to30: copy.ageing1, late31to60: copy.ageing2, lateOver60: copy.ageing3 };
   const countText = (b: AgeingBucket) => (b.count === 1 ? copy.ageingCountOne : copy.ageingCount.replace("{n}", String(b.count)));
-  const chaseMark = (row: ItemRow) => <ChaseMark itemId={row.id} chases={chases} locale={locale} />;
+  const anchor = query.data?.anchor_date ?? "";
+  const [passedFirst, setPassedFirst] = useState(false);
+  const marks = chases.data?.marks ?? [];
+  const sorted = (rows: ItemRow[]) => (passedFirst ? promisePassedFirst(rows, marks, anchor) : rows);
+  const chaseMark = (row: ItemRow) => (
+    <>
+      <ChaseMark itemId={row.id} chases={chases} locale={locale} anchor={anchor} />
+      <CustomerDelayLine delay={delayFor(chases.data?.customer_delays, row.who)} />
+    </>
+  );
   return (
     <Section title={copy.receivablesTitle} query={query} empty={none ? copy.receivablesEmpty : null}>
       {view && ageing && (
         <div className="space-y-3">
           {chases.isError && <p role="alert" className="m-0 text-xs text-destructive">{copy.chasesFailed}</p>}
+          {marks.some((m) => m.promised_on) && (
+            <button
+              type="button"
+              aria-pressed={passedFirst}
+              onClick={() => setPassedFirst((v) => !v)}
+              className="inline-flex min-h-[44px] items-center rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-accent aria-pressed:bg-accent"
+            >
+              {copy.sortPromisePassed}
+            </button>
+          )}
           {ageing.buckets.filter((b) => b.count > 0).map((b) => (
-            <Group key={b.id} title={`${bucketTitle[b.id]} · ${countText(b)}`} rows={b.rows} totalCents={b.totalCents} fmt={fmt} locale={locale} showDue extra={chaseMark} />
+            <Group key={b.id} title={`${bucketTitle[b.id]} · ${countText(b)}`} rows={sorted(b.rows)} totalCents={b.totalCents} fmt={fmt} locale={locale} showDue extra={chaseMark} />
           ))}
           {(ageing.unknownDueRows.length > 0 || ageing.undatedTotalCents > 0) && (
-            <Group title={copy.ageingUnknown} rows={ageing.unknownDueRows} totalCents={ageing.unknownDueTotalCents} fmt={fmt} locale={locale} extra={chaseMark}>
+            <Group title={copy.ageingUnknown} rows={sorted(ageing.unknownDueRows)} totalCents={ageing.unknownDueTotalCents} fmt={fmt} locale={locale} extra={chaseMark}>
               <p className="m-0 text-xs text-muted-foreground">{copy.ageingUnknownNote}</p>
             </Group>
           )}

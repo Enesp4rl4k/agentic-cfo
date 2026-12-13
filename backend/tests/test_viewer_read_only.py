@@ -403,7 +403,7 @@ async def test_the_pages_a_viewer_is_shown_read_with_real_data(client) -> None:
     assert (await client.get(f"{P}/briefing/monday/deliveries", params={"briefing_id": briefing_id}, headers=viewer)).status_code == 200
 
     # The owner's own statement (a chase mark) is above a viewer's read class: none shown, none to make.
-    assert (await client.get(f"{P}/ledger/receivable-chases", headers=viewer)).json()["data"] == {"can_mark": False, "marks": []}
+    assert (await client.get(f"{P}/ledger/receivable-chases", headers=viewer)).json()["data"] == {"can_mark": False, "marks": [], "customer_delays": []}
     assert (await client.get(f"{P}/ledger/receivable-chases", headers=heads["owner"])).json()["data"]["can_mark"] is True
     assert (await client.put(f"{P}/ledger/open-items/{late_id}/chase", headers=viewer, json={})).status_code == 403
 

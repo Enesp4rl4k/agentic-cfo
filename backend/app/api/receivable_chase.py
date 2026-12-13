@@ -1,7 +1,7 @@
 """The owner's "Aradım / hatırlattım" mark on an overdue receivable (Bu hafta).
 
 GET    /ledger/receivable-chases           the marks that stand now (one request for the whole page)
-PUT    /ledger/open-items/{id}/chase       the owner says they chased it (optional short note)
+PUT    /ledger/open-items/{id}/chase       the owner says they chased it (optional short note, optional promised day)
 DELETE /ledger/open-items/{id}/chase       take the mark back
 
 The mark is the owner's statement, kept in the decision record. It changes no amount and no expected date.
@@ -9,6 +9,7 @@ See `services/receivable_chase.py`.
 """
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -24,10 +25,10 @@ from app.models.decision import DecisionKind
 from app.models.open_item import OpenItem
 from app.models.user import User
 from app.services.acting_role import acting_role
+from app.services.payment_delay_history import customer_delay_history
 from app.services.receivable_chase import (
     MAX_NOTE_CHARS,
     ChaseRefused,
-    business_day,
     mark_chased,
     standing_chases,
     withdraw_chase,
@@ -38,17 +39,37 @@ router = APIRouter()
 
 class ChaseRequest(BaseModel):
     note: str | None = Field(default=None, max_length=MAX_NOTE_CHARS)
+    promised_on: date | None = None   # the day the customer said they would pay; a bare mark leaves it out
+
+
+class ChaseHistoryOut(BaseModel):
+    kind: str                  # chased | chase_withdrawn
+    on: str
+    promised_on: str | None
+    note: str | None
 
 
 class ChaseMarkOut(BaseModel):
     open_item_id: str
     chased_on: str
     note: str | None
+    promised_on: str | None
+    matched_on: str | None     # latest confirmed bank match on or after the day it was said
+    history: list[ChaseHistoryOut]
+
+
+class CustomerDelayOut(BaseModel):
+    counterparty: str
+    closed_count: int
+    average_delay_days: int
+    earliest_delay_days: int
+    latest_delay_days: int
 
 
 class ChasesOut(BaseModel):
     can_mark: bool
     marks: list[ChaseMarkOut]
+    customer_delays: list[CustomerDelayOut]
 
 
 def _org(user: User) -> str:
@@ -74,8 +95,9 @@ async def get_receivable_chases(
     org_id = _org(user)
     role = await acting_role(db, user)
     if not may_read_decision_kind(role, DecisionKind.OWNER_STATEMENT.value):
-        return {"data": {"can_mark": False, "marks": []}, "error": None}
-    return {"data": {"can_mark": True, "marks": await standing_chases(db, org_id)}, "error": None}
+        return {"data": {"can_mark": False, "marks": [], "customer_delays": []}, "error": None}
+    return {"data": {"can_mark": True, "marks": await standing_chases(db, org_id),
+                     "customer_delays": await customer_delay_history(db, org_id)}, "error": None}
 
 
 @router.put(
@@ -93,7 +115,7 @@ async def put_chase(
     _org(user)
     item = await _load_owned(db, user, item_id)
     try:
-        decision = await mark_chased(db, user_id=str(user.id), item=item, note=body.note)
+        await mark_chased(db, user_id=str(user.id), item=item, note=body.note, promised_on=body.promised_on)
         await db.commit()
     except ChaseRefused as exc:
         await db.rollback()
@@ -101,8 +123,7 @@ async def put_chase(
     except IntegrityError as exc:   # two answers at once: the second finds the line already extended
         await db.rollback()
         raise HTTPException(409, "İşaret az önce değişti; sayfayı yenileyip yeniden deneyin.") from exc
-    return {"data": {"open_item_id": item_id, "chased_on": business_day(decision),
-                     "note": decision.reason}, "error": None}
+    return {"data": (await standing_chases(db, str(item.org_id), item_id=item_id))[0], "error": None}
 
 
 @router.delete(
