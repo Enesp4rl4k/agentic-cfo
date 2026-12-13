@@ -645,6 +645,28 @@ export type MessageTree = {
     loadError: string;
     deleteError: string;
   };
+  decisionGuards: {
+    untitledCompany: string;
+    reasonNotGiven: string;
+    reject: {
+      title: string;
+      hint: string;
+      reasonLabel: string;
+      confirm: string;
+      cancel: string;
+      failed: string;
+    };
+    currencyChange: {
+      title: string;
+      body: string;
+      kept: string;
+      noRate: string;
+      undo: string;
+      confirm: string;
+      cancel: string;
+      checkFailed: string;
+    };
+  };
   orgSwitcher: {
     trigger: string;
     menuLabel: string;
@@ -4284,6 +4306,28 @@ export const en: MessageTree = {
     confirm: "Remove this learned rule? The agent will classify this description by its usual rules again.",
     loadError: "Learned rules could not be loaded.",
     deleteError: "The rule could not be removed.",
+  },
+  decisionGuards: {
+    untitledCompany: "Unnamed company",
+    reasonNotGiven: "No reason given",
+    reject: {
+      title: "Reject this action",
+      hint: "Write why if you like. If you do not, the record shows \"No reason given\"; nothing is written in your name.",
+      reasonLabel: "Reason (optional)",
+      confirm: "Yes, reject",
+      cancel: "Cancel",
+      failed: "The action could not be rejected.",
+    },
+    currencyChange: {
+      title: "You are about to change the company currency",
+      body: "If you change the currency from {from} to {to}, {rows} ledger rows fall outside the {to} totals.",
+      kept: "Those rows are not converted and their labels do not change: they are shown on their own line in their own currency.",
+      noRate: "No exchange rate is applied; the amounts stay the same, only the total they belong to changes. The radar, the briefing and the profit and loss are recalculated on this new reading.",
+      undo: "You can choose the old currency again to go back; that change is recorded as a decision too.",
+      confirm: "I understand, change it",
+      cancel: "Cancel",
+      checkFailed: "The effect of the currency change could not be checked; nothing was changed.",
+    },
   },
   orgSwitcher: {
     trigger: "Switch company",

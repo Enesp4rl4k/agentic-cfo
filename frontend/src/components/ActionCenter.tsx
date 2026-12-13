@@ -6,6 +6,7 @@ import { Check, X, Zap, AlertCircle } from "lucide-react";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/hooks/useI18n";
 import { isForbidden } from "@/lib/forbidden";
+import { ActionRejectForm } from "@/components/actions/ActionRejectForm";
 
 export function ActionCenter() {
   const { t } = useI18n();
@@ -15,6 +16,7 @@ export function ActionCenter() {
   const [actions, setActions] = useState<PendingAction[]>([]);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,14 +52,15 @@ export function ActionCenter() {
     }
   };
 
-  const handleReject = async (id: string) => {
+  const handleReject = async (id: string, reason: string) => {
     try {
       setProcessingId(id);
-      await rejectAction(id);
+      await rejectAction(id, reason);
       setActions((prev) => prev.filter((a) => a.id !== id));
+      setRejectingId(null);
     } catch (err: any) {
       if (isForbidden(err)) setNotice(refused(err));
-      else alert(`Red başarısız: ${err.message}`);
+      else setNotice(`${t.decisionGuards.reject.failed} ${err.message ?? ""}`.trim());
     } finally {
       setProcessingId(null);
     }
@@ -128,7 +131,7 @@ export function ActionCenter() {
                 )}
               </button>
               <button
-                onClick={can.allowed ? () => handleReject(action.id) : undefined}
+                onClick={can.allowed ? () => setRejectingId(action.id) : undefined}
                 disabled={processingId === action.id}
                 aria-disabled={can.allowed ? undefined : true}
                 title={can.reason ?? undefined}
@@ -138,6 +141,13 @@ export function ActionCenter() {
                 <X className="w-4 h-4" />
               </button>
             </div>
+            {rejectingId === action.id && (
+              <ActionRejectForm
+                busy={processingId === action.id}
+                onConfirm={(reason) => handleReject(action.id, reason)}
+                onCancel={() => setRejectingId(null)}
+              />
+            )}
           </div>
         ))}
       </div>

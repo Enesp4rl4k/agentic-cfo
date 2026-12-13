@@ -657,6 +657,28 @@ export const tr: MessageTree = {
     loadError: "Öğrenilmiş kurallar yüklenemedi.",
     deleteError: "Kural kaldırılamadı.",
   },
+  decisionGuards: {
+    untitledCompany: "Adsız şirket",
+    reasonNotGiven: "Gerekçe belirtilmedi",
+    reject: {
+      title: "Eylemi reddet",
+      hint: "İsterseniz nedenini yazın. Yazmazsanız kayıtta \"Gerekçe belirtilmedi\" görünür; sizin adınıza bir gerekçe yazılmaz.",
+      reasonLabel: "Gerekçe (isteğe bağlı)",
+      confirm: "Evet, reddet",
+      cancel: "Vazgeç",
+      failed: "Eylem reddedilemedi.",
+    },
+    currencyChange: {
+      title: "Şirket para birimini değiştirmek üzeresiniz",
+      body: "Para birimini {from} yerine {to} yaparsanız defterdeki {rows} kayıt {to} toplamlarının dışında kalır.",
+      kept: "Bu kayıtlar çevrilmez ve etiketleri değişmez: kendi para biriminde, ayrı bir satır olarak gösterilir.",
+      noRate: "Hiçbir kur uygulanmaz; tutarlar aynı kalır, yalnızca hangi toplama girdikleri değişir. Radar, bülten ve kâr-zarar bu yeni okumaya göre yeniden hesaplanır.",
+      undo: "Geri dönmek için para birimini yeniden seçebilirsiniz; bu değişiklik de karar kaydına yazılır.",
+      confirm: "Anladım, değiştir",
+      cancel: "Vazgeç",
+      checkFailed: "Para birimi değişikliğinin etkisi kontrol edilemedi; hiçbir şey değiştirilmedi.",
+    },
+  },
   orgSwitcher: {
     trigger: "Şirket değiştir",
     menuLabel: "Çalıştığınız şirket",

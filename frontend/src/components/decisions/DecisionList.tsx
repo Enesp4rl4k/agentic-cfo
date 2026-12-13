@@ -77,10 +77,10 @@ export function DecisionList({
             <details className="mt-1">
               <summary className="cursor-pointer text-xs text-muted-foreground">{d.detail}</summary>
               <dl className="m-0 mt-1 flex flex-col gap-1">
-                {e.reason && (
+                {(e.reason || e.outcome === "rejected") && (
                   <div>
                     <dt className="text-xs font-medium text-muted-foreground">{d.reason}</dt>
-                    <dd className="m-0 text-sm">{e.reason}</dd>
+                    <dd className="m-0 text-sm">{e.reason || t.decisionGuards.reasonNotGiven}</dd>
                   </div>
                 )}
                 <Snapshot label={d.before} data={e.before} />

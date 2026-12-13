@@ -1,6 +1,6 @@
 {
   "embedded": {
-    "components/ActionCenter.tsx": 4,
+    "components/ActionCenter.tsx": 3,
     "components/analytics/BenchmarkComparisonChart.tsx": 15,
     "components/ceo/DomainDataSources.tsx": 16,
     "components/ceo/OKRScorecard.tsx": 5,

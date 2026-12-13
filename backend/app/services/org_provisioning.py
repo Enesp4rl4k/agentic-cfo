@@ -42,11 +42,24 @@ async def unique_slug(db: AsyncSession, wanted: str) -> str:
     return slug
 
 
+class InvalidOrgName(ValueError):
+    """The company name has nothing in it."""
+
+
+def clean_org_name(value: str | None) -> str:
+    """The name as it is stored: trimmed, and never blank (a name of only spaces says nothing)."""
+    name = (value or "").strip()
+    if not name:
+        raise InvalidOrgName("Şirket adı boş bırakılamaz. Şirketinizin adını yazın.")
+    return name
+
+
 async def create_organisation(
     db: AsyncSession, *, name: str, slug: str | None = None, description: str | None = None,
     country_code: str = "TR",
 ) -> Organization:
     """Add the organisation to the caller's transaction and flush it (the caller commits)."""
+    name = clean_org_name(name)
     org = Organization(
         name=name,
         slug=await unique_slug(db, slug or slugify(name)),
