@@ -285,10 +285,10 @@ async def validate_and_upload(
                     # rather than reporting a start that did not happen.
                     logger.exception("Analysis enqueue failed for job=%s", job.id)
                     dispatch = "failed"
-                    blocked_reason = (
-                        "Dosya yüklendi ancak analiz başlatılamadı. "
-                        "Analizi panelden yeniden tetikleyebilirsiniz."
-                    )
+                    from app.services.job_state import ENQUEUE_FAILED_MESSAGE, fail_unqueued_job
+
+                    await fail_unqueued_job(db, job.id, str(user.org_id) if user.org_id else None)
+                    blocked_reason = ENQUEUE_FAILED_MESSAGE
             else:
                 blocked_reason = (
                     "Dosya yüklendi. Otomatik analiz kapalı, analizi elle başlatın."

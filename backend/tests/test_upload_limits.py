@@ -9,7 +9,7 @@ import io
 import zipfile
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from app.config import get_settings
 from app.models.analysis_job import AnalysisJob
@@ -176,3 +176,42 @@ def test_object_streams_fall_back_to_the_isolated_child_and_still_refuse():
     assert ul.pdf_page_count_cheap(pdf) is None
     with pytest.raises(UploadLimitError, match="201 sayfa"):
         check_upload_bytes("pdf", pdf)
+
+
+def _empty_xlsx() -> bytes:
+    from openpyxl import Workbook
+
+    buf = io.BytesIO()
+    Workbook().save(buf)  # one sheet, no row
+    return buf.getvalue()
+
+
+_ZERO_PAGE_PDF = (
+    b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\n"
+    b"trailer<</Root 1 0 R/Size 3>>\n%%EOF\n"
+)
+
+
+@pytest.mark.parametrize("ext,data,reason", [
+    ("xlsx", b"", "dosya boş"), ("pdf", b"", "dosya boş"),
+    ("xlsx", _empty_xlsx(), "hiç satır yok"), ("pdf", _ZERO_PAGE_PDF, "hiç sayfa yok"),
+])
+def test_an_empty_xlsx_or_pdf_is_refused_with_a_reason(ext, data, reason):
+    with pytest.raises(FileValidationError, match=reason) as exc:
+        check_upload_bytes(ext, data)
+    assert not isinstance(exc.value, UploadLimitError)  # empty is a 400, not the 413 of a limit
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ext,data", [("xlsx", _empty_xlsx()), ("pdf", _ZERO_PAGE_PDF), ("xlsx", b"")])
+async def test_upload_endpoint_refuses_an_empty_file_and_does_not_count_it(client, storage, ext, data):
+    headers, org, _uid = await kullanici(client, "bos@example.com")
+    r = await client.post("/api/v1/upload", headers=headers, files={
+        "file": (f"bos.{ext}", data, "application/octet-stream")})
+    assert r.status_code == 400, r.text
+    assert "Dosya reddedildi" in r.text
+    async with client._maker() as db:
+        assert (await db.execute(select(func.count()).select_from(AnalysisJob))).scalar_one() == 0
+        used = (await db.execute(text("SELECT COALESCE(SUM(quantity),0) FROM usage_events WHERE org_id=:o"), {"o": org})).scalar_one()
+        assert used == 0
+    assert not (storage / "uploads").exists() or not any((storage / "uploads").rglob("*"))

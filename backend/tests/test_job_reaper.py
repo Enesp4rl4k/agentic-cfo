@@ -17,7 +17,7 @@ from sqlalchemy import select
 
 from app.models.agent_run import AgentRun
 from app.models.analysis_job import AnalysisJob, JobStatus
-from app.services.job_reaper import reap_stuck_jobs
+from app.services.job_reaper import LEASE_EXPIRED_MESSAGE, LEDGER_EXPIRED_MESSAGE, reap_stuck_jobs
 from tests.db_helpers import gecici_veritabani
 
 
@@ -73,8 +73,7 @@ class TestExpiredLeases:
         job = await _get(maker)
         assert job is not None
         assert job.status == JobStatus.FAILED
-        assert "lease expired" in (job.error_message or "").lower()
-        assert "re-run" in (job.error_message or "").lower()
+        assert job.error_message == LEASE_EXPIRED_MESSAGE
         assert job.lease_expires_at is None
 
     async def test_a_live_lease_is_left_running(self, maker):
@@ -123,7 +122,7 @@ class TestStalePending:
         job = await _get(maker)
         assert job is not None
         assert job.status == JobStatus.FAILED
-        assert "no worker" in (job.error_message or "").lower()
+        assert "dakika içinde başlayamadı" in (job.error_message or "")
 
     async def test_a_recently_enqueued_job_keeps_waiting(self, maker):
         await _job(
@@ -178,7 +177,7 @@ class TestStaleLedgerRows:
             ).scalar_one()
         assert run.status == "failed"
         assert run.finished_at is not None
-        assert "expired" in (run.error or "").lower()
+        assert run.error == LEDGER_EXPIRED_MESSAGE
 
     async def test_a_running_run_young_enough_stays_running(self, maker):
         async with maker() as db:
