@@ -96,7 +96,7 @@ describe("missing-value helpers", () => {
     expect(shareOf(null, 10)).toBeNull();
     expect(shareOf(5, 10)).toBe(0.5);
     expect(negate(null)).toBeNull();
-    expect(negate(0) === 0 || Object.is(negate(0), -0)).toBe(true);
+    expect(Object.is(negate(0), 0)).toBe(true); // never -0: it would print as "-₺0"
     expect(nonNegative(null)).toBeUndefined();
     expect(nonNegative(0)).toBe(true);
     expect(isKnown(Number.NaN)).toBe(false);

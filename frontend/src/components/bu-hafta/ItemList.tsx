@@ -22,7 +22,7 @@ export function ItemList({ rows, fmt, locale, showDue, extra }: Readonly<{
   return (
     <ul className="m-0 list-none p-0">
       {rows.map((row) => (
-        <li key={row.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-t border-border py-2 first:border-t-0">
+        <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-t border-border py-2 first:border-t-0">
           <span className="min-w-0 break-words text-sm">
             {row.who || row.description || copy.noName}
             <BasisTag item={row.item} copy={t.cashRadar} fmt={fmt} locale={locale} />
@@ -35,9 +35,10 @@ export function ItemList({ rows, fmt, locale, showDue, extra }: Readonly<{
               {row.daysLate !== null && <> · {copy.daysLate.replace("{n}", String(row.daysLate))}</>}
               {row.overdue && row.daysLate === null && <> · {copy.overdueTag}</>}
             </span>
-            {extra?.(row)}
           </span>
           <span className="tc-mono shrink-0 text-sm">{fmt(row.amountCents / 100)}</span>
+          {/* Under the name and amount, full width: the reminder mark's buttons must not push the amount off the first line. */}
+          {extra && <div className="col-span-2 min-w-0" data-testid="item-extra">{extra(row)}</div>}
         </li>
       ))}
     </ul>
