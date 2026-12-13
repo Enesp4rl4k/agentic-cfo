@@ -468,7 +468,7 @@ async def list_jobs(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     limit: int = 20,
-) -> dict:
+) -> dict[str, Any]:
     """List the most recent analysis jobs for the current org."""
     q = select(AnalysisJob).order_by(desc(AnalysisJob.created_at)).limit(limit)
     # Scoped to the org — and, for a user without one, to their own jobs.
@@ -487,6 +487,8 @@ async def list_jobs(
                 "filename": j.filename,
                 "created_at": j.created_at.isoformat(),
                 "completed_at": j.completed_at.isoformat() if j.completed_at else None,
+                # Refused before any analysis (nothing could be read from the file): not an analysis to list.
+                "unreadable": bool((j.result_metadata or {}).get("unreadable")),
             }
             for j in jobs
         ],

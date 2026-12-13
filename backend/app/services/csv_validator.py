@@ -98,6 +98,9 @@ FIELD_MAP_CANDIDATES: dict[str, list[str]] = {
 }
 
 # Turkish date formats to try
+# The names a person recognises for the fields the validator keys on (never the field ids in a message).
+REQUIRED_COLUMN_LABELS_TR: dict[str, str] = {"date": "Tarih", "amount": "Tutar"}
+
 DATE_FORMATS = [
     "%Y-%m-%d",      # ISO
     "%d.%m.%Y",      # Turkish standard
@@ -435,17 +438,19 @@ class CSVValidator:
             ))
 
         # ── 6. Required fields check ──────────────────────────────────────────
-        required = {"date", "amount"}
-        missing_required = required - set(column_mapping.keys())
+        required = ("date", "amount")
+        missing_required = [f for f in required if f not in column_mapping]
         if missing_required:
             score_deductions["missing_required"] = 20
+            found = ", ".join(h.strip() for h in header if h and h.strip())
+            seen_note = f" Dosyadaki başlıklar: {found}." if found else ""
             for f in missing_required:
                 row_issues.append(RowIssue(
                     row=0, column=None, severity="error",
                     code="MISSING_REQUIRED_COLUMN",
-                    message=f"Zorunlu kolon bulunamadı: '{f}'. Lütfen tarih ve tutar kolonlarının var olduğundan emin olun."
+                    message=f"Zorunlu sütun bulunamadı: {REQUIRED_COLUMN_LABELS_TR[f]}.{seen_note}"
                 ))
-            recommendations.append("CSV'de tarih ve tutar kolonları olması zorunludur.")
+            recommendations.append("CSV'de tarih ve tutar sütunları olması zorunludur.")
 
         # ── 7. Missing values ─────────────────────────────────────────────────
         total_cells = row_count * col_count if col_count else 1

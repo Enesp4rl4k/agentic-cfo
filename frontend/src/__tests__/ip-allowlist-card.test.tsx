@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 
 async function addEntry(text: string) {
-  fireEvent.change(await screen.findByLabelText("Adres veya ağ (CIDR)"), { target: { value: text } });
+  fireEvent.change(await screen.findByLabelText("IP adresi veya ağ aralığı"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Listeye ekle" }));
 }
 
@@ -81,7 +81,7 @@ describe("role gating", () => {
     expect(screen.getByText(/yalnızca şirketin sahibi değiştirebilir/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.queryByLabelText("Adres veya ağ (CIDR)")).toBeNull();
+    expect(screen.queryByLabelText("IP adresi veya ağ aralığı")).toBeNull();
     expect(screen.queryByRole("button", { name: /listeden kaldır/ })).toBeNull();
   });
 
@@ -99,7 +99,7 @@ describe("editing", () => {
     api.getIpAllowList.mockResolvedValue(off);
     renderWithQuery(<IpAllowListCard />);
     await addEntry("10.0.0.5/8");
-    expect(await screen.findByText("Geçersiz CIDR biçimi: '10.0.0.5/8'")).toBeInTheDocument();
+    expect(await screen.findByText("Geçersiz adres ya da ağ aralığı: '10.0.0.5/8'")).toBeInTheDocument();
     await addEntry("0.0.0.0/0");
     expect(await screen.findByText(/herkese izin verir/)).toBeInTheDocument();
     await addEntry("::ffff:10.0.0.1");
@@ -175,7 +175,7 @@ describe("the lock-out confirmation", () => {
     expect(api.saveIpAllowList).toHaveBeenLastCalledWith({ cidrs: ["203.0.113.5/32"], enabled: true, confirmLockout: false });
     // the draft cannot move while the preview is open: what is confirmed is what was previewed
     expect(screen.getByRole("switch", { name: "IP izin listesini etkinleştir" })).toBeDisabled();
-    expect(screen.getByLabelText("Adres veya ağ (CIDR)")).toBeDisabled();
+    expect(screen.getByLabelText("IP adresi veya ağ aralığı")).toBeDisabled();
   });
 
   it("saves with confirm_lockout only after the explicit confirmation", async () => {

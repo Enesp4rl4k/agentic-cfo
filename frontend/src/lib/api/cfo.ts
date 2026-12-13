@@ -74,6 +74,8 @@ export interface JobSummary {
   filename: string;
   created_at: string;
   completed_at: string | null;
+  /** Refused before any analysis (nothing could be read from the file); missing on an older backend. */
+  unreadable?: boolean;
 }
 
 export async function listJobs(): Promise<JobSummary[]> {

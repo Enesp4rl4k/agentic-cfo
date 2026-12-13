@@ -27,7 +27,7 @@ def wait_for_first_api() -> None:
     deadline = time.time() + 240
     while time.time() < deadline:
         try:
-            urllib.request.urlopen("http://127.0.0.1:8000/api/v1/system/health", timeout=5)
+            urllib.request.urlopen(f"http://127.0.0.1:{os.environ.get('E2E_API_BASE_PORT', '8000')}/api/v1/system/health", timeout=5)
             return
         except Exception:
             time.sleep(2)
@@ -35,7 +35,7 @@ def wait_for_first_api() -> None:
 
 
 def main() -> None:
-    port = os.environ.get("E2E_API_PORT", "8000")
+    port = os.environ.get("E2E_API_PORT") or os.environ.get("E2E_API_BASE_PORT", "8000")
     env = os.environ
     # The second API (E2E_WITH_MODEL=1) shares the first one's database and folder: it is the same
     # product with a model behind it (the stub), used only by the step that needs one. It waits
@@ -72,7 +72,7 @@ def main() -> None:
             # No model: the product answers from its templates, as it does without a key.
             "OPENAI_API_KEY": "llm-placeholder-e2e",
             "BACKEND_SECRET_KEY": env.get("BACKEND_SECRET_KEY", "e2e-throwaway-signing-key-0123456789abcdef"),
-            "BACKEND_CORS_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000",
+            "BACKEND_CORS_ORIGINS": "http://localhost:{0},http://127.0.0.1:{0}".format(env.get("E2E_WEB_PORT", "3000")),
             # Nothing is sent anywhere: no SMTP, so the outbox keeps what would have gone out.
             "SMTP_HOST": "",
             "SMTP_USER": "",

@@ -41,6 +41,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { usePlan } from "@/hooks/usePlan";
 import { codeLabel } from "@/lib/i18n/codes";
 import { useWaitingCounts } from "@/hooks/useWaitingCounts";
+import { recentAnalyses } from "@/lib/recent-analyses";
 
 // Flat list for helpers
 const allNavItems = NAV_GROUPS.flatMap((g) => g.items);
@@ -165,6 +166,7 @@ function SidebarContent({
   onNavigate?: () => void;
 }) {
   const { data: jobs } = useJobs();
+  const recent = recentAnalyses(jobs, jobId);
   const { data: anomalyData } = useAnomalies(jobId);
   const anomalyCritical = anomalyData?.critical ?? 0;
   // Decisions waiting for this person (held analyses, rows, matches, plan changes): one badge on the approvals entry.
@@ -269,13 +271,13 @@ function SidebarContent({
         )}
 
         {/* Recent analyses */}
-        {jobs && jobs.length > 0 && (
+        {recent.length > 0 && (
           <div className="mb-2 mt-4 px-2">
             <p className="tc-eyebrow mb-1 px-3 text-[10px] text-muted-foreground">
               {t.shell.recentAnalyses}
             </p>
             <div className="space-y-0.5">
-              {jobs.slice(0, 6).map((job) => {
+              {recent.map((job) => {
                 const isActive = jobId === job.job_id;
                 return (
                   <Link
@@ -289,13 +291,20 @@ function SidebarContent({
                     )}
                     title={job.filename}
                   >
-                    <JobStatusIcon status={job.status} />
+                    {job.unreadable ? (
+                      <Clock className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    ) : (
+                      <JobStatusIcon status={job.status} />
+                    )}
                     <span className={cn(
                       "flex-1 truncate text-xs",
                       isActive ? "font-medium text-foreground" : "text-muted-foreground"
                     )}>
                       {job.filename}
                     </span>
+                    {job.unreadable && (
+                      <span className="shrink-0 text-[10px] text-muted-foreground">{t.shell.unreadableTag}</span>
+                    )}
                   </Link>
                 );
               })}
