@@ -70,6 +70,9 @@ async def test_the_reviewers_reproduction_a_viewer_cannot_read_the_ip_whitelist_
     for role in ("admin", "cfo", "smmm", "analyst", "viewer"):
         h = await _member(client, f"okuma-{role}@example.com", org_id, role)
         res = await client.get(by_object, headers=h)
+        if role == "viewer":                                        # a viewer's reads are the allowlist: no journal at all
+            assert res.status_code == 403 and "203.0.113.42" not in res.text
+            continue
         if role == "admin":
             assert len(res.json()["data"]) == 1                     # a decider may read it
             continue
@@ -90,6 +93,10 @@ async def test_matrix_role_by_kind_by_path_follows_the_table(client):
         await db.commit()
     for role in ROLES:
         h = owner if role == "owner" else await _member(client, f"matris-{role}@example.com", org_id, role)
+        if role == "viewer":   # the whole read surface is the allowlist (api/viewer_scope.py): the log is not on it
+            for url in (f"{API}?limit=200", f"{API}?target_type=thing&target_id=t-x"):
+                assert (await client.get(url, headers=h)).status_code == 403, url
+            continue
         allowed = {k.value for k in DecisionKind if may_read_decision_kind(role, k.value)}
         # path 1: the company-wide log (writers only), kind-filtered rather than all-or-nothing
         company = await client.get(f"{API}?limit=200", headers=h)

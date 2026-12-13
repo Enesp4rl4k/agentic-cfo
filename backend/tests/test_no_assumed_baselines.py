@@ -178,7 +178,7 @@ async def test_skipped_scans_are_visible_to_owner_and_admin_only():
     from tests.api_helpers import bellek_istemcisi, kullanici
 
     async with bellek_istemcisi() as client:
-        for email, role, sees in (("o@example.com", "owner", True), ("v@example.com", "viewer", False)):
+        for email, role, sees in (("o@example.com", "owner", True), ("v@example.com", "analyst", False)):
             headers, org_id, _ = await kullanici(client, email, role=role)
             async with client._maker() as session:
                 from app.services.scan_skips import record_skipped
