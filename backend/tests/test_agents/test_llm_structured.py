@@ -120,7 +120,8 @@ class TestPnLNarrativeSchema:
         )
         text = n.to_text()
         assert "Brüt marj düşük" in text
-        assert "CRITICAL" in text or "critical" in text.lower()
+        assert "Kritik: Brüt marj düşük" in text  # severity is said in Turkish, not as a raw [CRITICAL] tag
+        assert "CRITICAL" not in text and "**" not in text
 
     def test_to_text_contains_actions(self):
         n = PnLNarrative(

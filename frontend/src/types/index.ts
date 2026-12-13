@@ -105,6 +105,9 @@ export interface ForecastScenario {
   /** How the scenario's runway is known: absent on older results. */
   runway_basis?: RunwayBlock["status"];
   twelve_month_net: number;
+  /** False: nothing was projected and `twelve_month_net` is not a figure. Absent on older results (computed). */
+  computed?: boolean;
+  not_computed_reason?: string | null;
   months: MonthlyEntry[];
 }
 
