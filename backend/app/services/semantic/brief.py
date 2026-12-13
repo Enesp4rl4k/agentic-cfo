@@ -138,7 +138,7 @@ def build_from_snapshot(
     runway = _num(values.get("finance.runway_months"))
     # The snapshot carries a runway only when it is KNOWN; the class is the service's.
     runway_level = level_for_months(runway, proven=True)
-    if runway_level:
+    if runway_level and runway is not None:
         findings.append(
             BriefFinding(
                 severity="critical" if runway_level == "critical" else "high",
