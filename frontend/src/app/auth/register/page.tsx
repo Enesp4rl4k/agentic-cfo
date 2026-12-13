@@ -19,9 +19,9 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 type Step = "account" | "workspace" | "verify";
 
 const BRAND_FEATURES = [
-  { icon: TrendingUp, text: "12 AI ajan paralel çalışır"  },
-  { icon: Users,      text: "Tüm C-Suite kararlarını destekler" },
-  { icon: CheckCircle2, text: "14 gün ücretsiz, kredi kartı yok" },
+  { icon: TrendingUp, text: "Banka ekstrenizden nakit radarı" },
+  { icon: Users,      text: "Önerileri siz onaylarsınız" },
+  { icon: CheckCircle2, text: "Eksik veri eksik olarak gösterilir" },
 ];
 
 export default function RegisterPage() {
@@ -160,12 +160,12 @@ export default function RegisterPage() {
           {/* Header */}
           <div className="mb-6">
             <h1 className="text-2xl font-bold tracking-tight">
-              {step === "workspace" ? "Workspace Oluştur" : "Ücretsiz Başla"}
+              {step === "workspace" ? "Workspace Oluştur" : "Hesap Oluştur"}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {step === "workspace"
                 ? "Ekibiniz için bir isim girin"
-                : "Kayıt ol, 14 gün ücretsiz dene"}
+                : "Hesabınızı oluşturun"}
             </p>
           </div>
 
@@ -215,6 +215,9 @@ export default function RegisterPage() {
                 </label>
                 <input
                   id="fullName"
+                  // Browser extensions and automation write attributes (caret-color, autofill marks) onto form fields before React
+                  // has hydrated them; that is not a difference in our markup.
+                  suppressHydrationWarning
                   type="text"
                   autoComplete="name"
                   required
@@ -236,6 +239,7 @@ export default function RegisterPage() {
                 </label>
                 <input
                   id="email"
+                  suppressHydrationWarning
                   type="email"
                   autoComplete="email"
                   required
@@ -258,6 +262,7 @@ export default function RegisterPage() {
                 <div className="relative">
                   <input
                     id="password"
+                    suppressHydrationWarning
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
                     required

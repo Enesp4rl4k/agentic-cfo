@@ -40,7 +40,7 @@ export const API_MESSAGES = {
 export function apiErrorMessage(error: unknown): string {
   const e = error as {
     code?: string;
-    response?: { data?: { detail?: unknown; error?: unknown } };
+    response?: { data?: { detail?: unknown; details?: unknown; error?: unknown } };
   } | null;
   const data = e?.response?.data;
   const detail = data?.detail;
@@ -50,6 +50,12 @@ export function apiErrorMessage(error: unknown): string {
     if (typeof said === "string" && said.trim()) return said;
   }
   if (Array.isArray(detail)) return API_MESSAGES.invalidInput;
+  // The API's envelope carries a structured refusal (the plan limit) as `details`, with its sentence in `message`.
+  const details = data?.details;
+  if (details && typeof details === "object" && !Array.isArray(details)) {
+    const said = (details as { message?: unknown }).message;
+    if (typeof said === "string" && said.trim()) return said;
+  }
   if (typeof data?.error === "string" && data.error.trim()) return data.error;
   if (e?.code === "ECONNABORTED" || e?.code === "ETIMEDOUT") return API_MESSAGES.timeout;
   if (!e?.response) return API_MESSAGES.network;

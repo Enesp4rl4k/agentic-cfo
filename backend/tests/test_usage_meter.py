@@ -350,6 +350,8 @@ async def test_upload_at_the_limit_is_refused_with_402_and_not_counted(client):
     assert r.status_code == 402, r.text
     detail = r.json()["details"]
     assert (detail["error"], detail["used"], detail["limit"], detail["plan"]) == ("plan_limit_exceeded", 3, 3, "free")
+    # The screen shows `error`: it is the real sentence, not the generic "İstek hatası".
+    assert r.json()["error"] == detail["message"] and "limitiniz doldu (3/3" in r.json()["error"]
     assert await rows(client._maker, org) == 3
 
 

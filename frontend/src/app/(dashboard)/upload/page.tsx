@@ -1,6 +1,8 @@
 "use client";
 
-import { UPLOAD_ACCEPT, UPLOAD_FORMATS_TEXT, UPLOAD_FORMATS_WORDS, UPLOAD_MAX_MB } from "@/lib/upload-formats";
+import {
+  UPLOAD_ACCEPT, UPLOAD_FORMATS_TEXT, UPLOAD_FORMATS_WORDS, UPLOAD_MAX_MB, isAboutTheFile, isAcceptedUploadName,
+} from "@/lib/upload-formats";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -253,12 +255,23 @@ function DropZone({
   const { t } = useI18n();
   const { dropzone } = t.upload;
   const can = useCan("upload");
+  // The name of a file that was turned away for its type: said on screen, never a silent nothing.
+  const [rejected, setRejected] = useState<string | null>(null);
+
+  function accept(file: File | undefined) {
+    if (!file || !can.allowed) return;
+    if (!isAcceptedUploadName(file.name)) {
+      setRejected(file.name);
+      return;
+    }
+    setRejected(null);
+    onFile(file);
+  }
 
   function handleDrop(e: React.DragEvent) {
     e.preventDefault();
     setDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file && can.allowed) onFile(file);
+    accept(e.dataTransfer.files[0]);
   }
 
   return (
@@ -302,6 +315,11 @@ function DropZone({
           {dropzone.limits.replace("{size}", String(UPLOAD_MAX_MB)).replace("{formats}", UPLOAD_FORMATS_TEXT)}
         </p>
         {!can.allowed && <p className="mt-2 text-xs font-medium">{can.reason}</p>}
+        {rejected && (
+          <p role="alert" className="mt-3 text-sm font-medium text-destructive">
+            {dropzone.unsupported.replace("{name}", rejected).replace("{formats}", UPLOAD_FORMATS_TEXT)}
+          </p>
+        )}
       </div>
 
       <input
@@ -311,8 +329,8 @@ function DropZone({
         className="sr-only"
         disabled={!can.allowed}
         onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) onFile(file);
+          accept(e.target.files?.[0]);
+          e.target.value = ""; // the same file chosen again must fire again
         }}
       />
     </div>
@@ -367,6 +385,8 @@ export default function UploadPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // False when the refusal has nothing to do with the file (quota used up): the panel then shows the reason alone.
+  const [errorAboutFile, setErrorAboutFile] = useState(true);
 
   // Where every row of the upload went, as soon as the run has read it (polled while this screen shows).
   const ingestCounts = useQuery({
@@ -421,6 +441,7 @@ export default function UploadPage() {
       }
     } catch (e) {
       setErrorMsg(uploadErrorText(e, up.error.processFailed, up.error.serverError));
+      setErrorAboutFile(isAboutTheFile(e));
       setPhase("error");
     }
     // `clientId` is read inside: without it here, an accountant who switched
@@ -442,6 +463,7 @@ export default function UploadPage() {
       }
     } catch (e) {
       setErrorMsg(uploadErrorText(e, up.error.uploadFailed, up.error.serverError));
+      setErrorAboutFile(isAboutTheFile(e));
       setPhase("error");
     }
   }
@@ -469,6 +491,7 @@ export default function UploadPage() {
       setPhase("done");
     } catch (e) {
       setErrorMsg(uploadErrorText(e, up.error.uploadFailed, up.error.serverError));
+      setErrorAboutFile(isAboutTheFile(e));
       setPhase("error");
     }
   }
@@ -583,12 +606,14 @@ export default function UploadPage() {
           className="rounded-lg border border-destructive/20 bg-destructive/8 px-4 py-3.5 text-sm text-destructive space-y-2"
         >
           <p className="font-medium">{errorMsg}</p>
-          <ul className="text-xs text-destructive/80 space-y-0.5 list-disc list-inside">
-            <li>{up.error.formatsLabel} <strong>{UPLOAD_FORMATS_TEXT}</strong></li>
-            <li>{up.error.maxSizeLabel} <strong>{UPLOAD_MAX_MB} MB</strong></li>
-            <li>{up.error.supportedExports}</li>
-            <li>{up.error.retryAsCsv}</li>
-          </ul>
+          {errorAboutFile && (
+            <ul className="text-xs text-destructive/80 space-y-0.5 list-disc list-inside">
+              <li>{up.error.formatsLabel} <strong>{UPLOAD_FORMATS_TEXT}</strong></li>
+              <li>{up.error.maxSizeLabel} <strong>{UPLOAD_MAX_MB} MB</strong></li>
+              <li>{up.error.supportedExports}</li>
+              <li>{up.error.retryAsCsv}</li>
+            </ul>
+          )}
         </div>
       )}
 

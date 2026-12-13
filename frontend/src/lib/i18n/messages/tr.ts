@@ -694,6 +694,7 @@ export const tr: MessageTree = {
       hint: "CSV dosyasını sürükleyin veya tıklayın",
       sources: "Logo Tiger · Paraşüt · Akbank · Garanti · GİB e-Fatura XML · Genel CSV/Excel",
       limits: "Maksimum {size} MB · {formats}",
+      unsupported: "\"{name}\" yüklenmedi: bu dosya türü kabul edilmiyor. Kabul edilen biçimler: {formats}.",
     },
     error: {
       processFailed: "Dosya işlenemedi",
@@ -2531,7 +2532,7 @@ export const tr: MessageTree = {
     retry: "Tekrar dene",
     progress: {
       complete: "Kurulum tamam",
-      count: "{total} adımdan {done}'i tamam",
+      count: "Gerekli {total} adımdan {done}'i tamam (son adım isteğe bağlı)",
       aria: "Kurulum ilerlemesi",
     },
     steps: {
@@ -3737,9 +3738,13 @@ export const tr: MessageTree = {
     errorReportHint: "Geri bildiriminiz hesabınızla birlikte kaydedilir. Hata bildiriminde otomatik olarak yalnızca hatanın adı, referans kodu ve sayfa adresi eklenir.",
   },
   billingSuccess: {
-    title: "Abonelik etkinleştirildi",
-    bodyPlan: "{plan} planı ödemeniz tamamlandı. Stripe ile eşitlenmesi birkaç dakika sürebilir.",
-    body: "Ödemeniz tamamlandı. Hoş geldiniz.",
+    // What this page says comes from the company's subscription record, never from the address.
+    titlePaid: "Planınız: {plan}",
+    bodyPaid: "Şirketinizin kayıtlı planı {plan}. Bu bilgi abonelik kaydından okunur.",
+    titleNone: "Tamamlanmış bir ödeme görünmüyor",
+    bodyNone: "Şirketinizin planı {plan}; bu planda tamamlanmış bir ödeme kaydı yok. Şu an çevrimiçi ödeme açık değilse plan değişikliği için bize yazmanız gerekir.",
+    titleUnknown: "Abonelik durumu okunamadı",
+    bodyUnknown: "Şirketinizin planı şu an okunamadı. Bu sayfa bir ödemenin tamamlandığı anlamına gelmez; durumu Faturalama sayfasından görebilirsiniz.",
     back: "Faturalamaya dön",
     open: "Command Center'ı aç",
     popular: "Popüler",

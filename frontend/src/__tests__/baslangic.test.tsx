@@ -78,7 +78,7 @@ describe("Başlangıç", () => {
     api.baslangicDurumu.mockResolvedValue(durum({ firma: { var: false, ad: null }, veri: { analiz_sayisi: 0, parasut_bagli: false } }));
     api.firmaOlustur.mockResolvedValue(undefined);
     renderPage();
-    expect(await screen.findByText("4 adımdan 0'i tamam")).toBeInTheDocument();
+    expect(await screen.findByText("Gerekli 4 adımdan 0'i tamam (son adım isteğe bağlı)")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Firma adı"), { target: { value: "Yıldız Tekstil" } });
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(api.firmaOlustur).toHaveBeenCalledWith("Yıldız Tekstil"));
