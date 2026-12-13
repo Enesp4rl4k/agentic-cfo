@@ -4,7 +4,7 @@
  * `label` on a group is its stable id; focus mode (lib/nav-focus) filters by href.
  */
 import {
-  Activity, ArrowRightLeft, BarChart2, Building2, CalendarDays, ClipboardList, Cpu, CreditCard, Crown, DollarSign, Download, FileCheck, FileSearch, FileText, Filter, Layers, LayoutDashboard, Link2, Megaphone, MessageSquare, Newspaper, PieChart, Receipt, Rocket, Shield, ShieldAlert, ShieldCheck, TrendingUp, Upload, Users, Waves, Zap,
+  Activity, ArrowRightLeft, Banknote, BarChart2, Building2, CalendarDays, ClipboardList, Cpu, CreditCard, Crown, DollarSign, Download, FileCheck, FileSearch, FileText, Filter, Layers, LayoutDashboard, Link2, Megaphone, MessageSquare, Newspaper, PieChart, Receipt, Rocket, Shield, ShieldAlert, ShieldCheck, TrendingUp, Upload, Users, Waves, Zap,
 } from "lucide-react";
 import type { MessageTree } from "@/lib/i18n";
 import type { RoleClass } from "@/lib/roles";
@@ -24,6 +24,7 @@ export const NAV_GROUPS: {
       { href: "/bu-hafta", labelKey: "buHafta", icon: ClipboardList },
       { href: "/baglan", labelKey: "baglan", icon: Link2 },
       { href: "/nakit-radari", labelKey: "nakitRadari", icon: Waves },
+      { href: "/cek-senet", labelKey: "cekSenet", icon: Banknote, cls: "contributor" },
       { href: "/takvim", labelKey: "takvim", icon: CalendarDays },
       { href: "/onay", labelKey: "onay", icon: FileCheck },
       { href: "/reports", labelKey: "reports", icon: FileText },

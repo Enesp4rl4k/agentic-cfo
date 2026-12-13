@@ -20,6 +20,7 @@ const getReceivableChases = vi.fn();
 const markReceivableChased = vi.fn();
 const undoReceivableChase = vi.fn();
 const respondToMondayBriefing = vi.fn();
+const getCekSenet = vi.fn();
 
 vi.mock("@/lib/api/ledger", () => ({
   getCashRadar: (...a: unknown[]) => getCashRadar(...a),
@@ -35,6 +36,7 @@ vi.mock("@/lib/api/receivable-chase", () => ({
   markReceivableChased: (...a: unknown[]) => markReceivableChased(...a),
   undoReceivableChase: (...a: unknown[]) => undoReceivableChase(...a),
 }));
+vi.mock("@/lib/api/cek-senet", () => ({ getCekSenet: (...a: unknown[]) => getCekSenet(...a) }));
 vi.mock("@/lib/api/heldAnalyses", () => ({ listHeldAnalyses: (...a: unknown[]) => listHeldAnalyses(...a) }));
 vi.mock("@/lib/api/heldRows", () => ({ listHeldRows: (...a: unknown[]) => listHeldRows(...a) }));
 vi.mock("@/lib/api/planChanges", () => ({ listPlanChanges: (...a: unknown[]) => listPlanChanges(...a) }));
@@ -87,6 +89,7 @@ beforeEach(() => {
   markReceivableChased.mockReset();
   undoReceivableChase.mockReset();
   respondToMondayBriefing.mockReset();
+  getCekSenet.mockReset().mockResolvedValue({ today: "2025-01-10", can_edit: true, items: [], totals: [] });
   listPlanChanges.mockReset().mockResolvedValue({ changes: [] });
   listAccountQuestions.mockReset().mockResolvedValue({ questions: [] });
 });
