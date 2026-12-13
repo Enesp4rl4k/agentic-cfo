@@ -1,0 +1,36 @@
+"use client";
+
+import { BriefingSection, WaitingSection } from "@/components/bu-hafta/DecisionSections";
+import { CashSection } from "@/components/bu-hafta/CashSection";
+import { PayablesSection, ReceivablesSection } from "@/components/bu-hafta/MoneySections";
+import { NotIncludedSection } from "@/components/bu-hafta/NotIncludedSection";
+import { PageHead } from "@/components/brand-app/PageHead";
+import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
+import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
+import { useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
+import { useI18n } from "@/hooks/useI18n";
+
+/**
+ * The week's management on one screen, built only from what the app already reads: the cash radar, the Monday
+ * briefing and the approval queues. Each section loads, fails and empties on its own. The system proposes;
+ * the owner decides; whatever is not known is shown as not known.
+ */
+export default function BuHaftaPage() {
+  const { t } = useI18n();
+  const copy = t.buHafta;
+  const { query } = useBuHaftaRadar();
+  const ledgerUpdate = query.data?.ledger_update ?? null;
+  useRefreshWhenLedgerDone(ledgerUpdate === "guncelleniyor");
+  return (
+    <div className="mx-auto max-w-3xl space-y-8 p-4 sm:p-8">
+      <PageHead step={1} title={copy.title} subtitle={copy.subtitle} />
+      <LedgerUpdateNotice state={ledgerUpdate} />
+      <CashSection />
+      <BriefingSection />
+      <PayablesSection />
+      <ReceivablesSection />
+      <WaitingSection />
+      <NotIncludedSection />
+    </div>
+  );
+}

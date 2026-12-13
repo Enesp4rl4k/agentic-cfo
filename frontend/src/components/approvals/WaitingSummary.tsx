@@ -7,12 +7,12 @@ import type { WaitingCounts } from "@/hooks/useWaitingCounts";
 /**
  * Everything waiting for this person's decision, one line per kind with its count, each a link to where it
  * is answered: sections of the approvals screen, or the specialised screen (held rows). Kinds with nothing
- * waiting are not listed.
+ * waiting are not listed. From another screen, `base` ("/onay") turns the in-page anchors into links to it.
  */
-export function WaitingSummary({ counts }: Readonly<{ counts: WaitingCounts }>) {
+export function WaitingSummary({ counts, base = "" }: Readonly<{ counts: WaitingCounts; base?: string }>) {
   const { t } = useI18n();
   const copy = t.heldAnalysis.queues;
-  const kinds: { key: keyof Omit<WaitingCounts, "total" | "loading">; label: string; href: string }[] = [
+  const kinds: { key: keyof Omit<WaitingCounts, "total" | "loading" | "failed" | "retry">; label: string; href: string }[] = [
     { key: "analyses", label: copy.analyses, href: "#analizler" },
     { key: "rows", label: copy.rows, href: "/bekleyen-kayitlar" },
     { key: "duplicates", label: copy.duplicates, href: "#mukerrer" },
@@ -29,7 +29,7 @@ export function WaitingSummary({ counts }: Readonly<{ counts: WaitingCounts }>) 
         {listed.map((k) => (
           <li key={k.key}>
             <Link
-              href={k.href}
+              href={k.href.startsWith("#") ? `${base}${k.href}` : k.href}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border px-4 text-sm hover:bg-muted"
             >
               <span>{k.label}</span>
