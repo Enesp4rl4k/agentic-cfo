@@ -1,0 +1,5 @@
+Hesap Kodu;Hesap Adý;Tarih;Fiþ No;Fiþ Türü;Açýklama;Borç;Alacak;Bakiye
+102.01;ÖRNEK BANKA;03.11.2026;1;Mahsup;Havale gelen;1.250,00;0,00;11.250,00
+102.01;ÖRNEK BANKA;04.11.2026;2;Mahsup;Kira;0,00;7.500,00;3.750,00
+102.01;ÖRNEK BANKA;05.11.2026;3;Tahsil;POS tahsilat;3.480,50;0,00;7.230,50
+102.01;ÖRNEK BANKA;06.11.2026;4;Tediye;Kargo;0,00;120,50;7.110,00

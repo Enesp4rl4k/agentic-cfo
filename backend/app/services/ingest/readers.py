@@ -98,6 +98,10 @@ def _read_xml(file_path: str) -> str:
         return f.read()
 
 
+PDF_ONERISI = (" PDF'ten okunan satırlar tablo kadar doğrulanamaz; bankanızdan Excel (.xlsx) ya da CSV indirebiliyorsanız "
+               "onu yükleyin.")
+
+
 KAYNAK_ADI = "kaynak"
 KAYNAK_UZANTILARI = ("csv", "txt", "xlsx")
 
