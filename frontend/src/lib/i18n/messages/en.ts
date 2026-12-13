@@ -411,6 +411,25 @@ export type MessageTree = {
     otherCount: string;
     otherBalances: string;
     othersWithoutAmount: string;
+    ageing1: string;
+    ageing2: string;
+    ageing3: string;
+    ageingUnknown: string;
+    ageingUnknownNote: string;
+    ageingCount: string;
+    ageingCountOne: string;
+    dueDate: string;
+    chaseAction: string;
+    chaseNoteLabel: string;
+    chaseSave: string;
+    chaseCancel: string;
+    chaseSaving: string;
+    chaseDone: string;
+    chaseStatement: string;
+    chaseUndo: string;
+    chaseFailed: string;
+    chaseUndoFailed: string;
+    chasesFailed: string;
   };
   bulten: {
     title: string;
@@ -4102,6 +4121,25 @@ export const en: MessageTree = {
     otherCount: "{n} items",
     otherBalances: "Bank balances in other currencies",
     othersWithoutAmount: "{n} items are in other currencies; their amounts could not be read.",
+    ageing1: "1–30 days late",
+    ageing2: "31–60 days late",
+    ageing3: "More than 60 days late",
+    ageingUnknown: "Due date unknown",
+    ageingUnknownNote: "Invoices with no due date. Whether they are late cannot be said, so they are not placed in a day range.",
+    ageingCount: "{n} invoices",
+    ageingCountOne: "1 invoice",
+    dueDate: "Due",
+    chaseAction: "I called / reminded them",
+    chaseNoteLabel: "Short note (optional)",
+    chaseSave: "Save",
+    chaseCancel: "Cancel",
+    chaseSaving: "Saving…",
+    chaseDone: "Reminded: {date}",
+    chaseStatement: "Your own statement; it does not mean payment was received and does not change the amount or the expected day.",
+    chaseUndo: "Undo",
+    chaseFailed: "The mark could not be saved. Try again.",
+    chaseUndoFailed: "The mark could not be undone. Try again.",
+    chasesFailed: "The reminder marks could not be loaded; rows may look unmarked.",
   },
   bulten: {
     title: "Logbook",

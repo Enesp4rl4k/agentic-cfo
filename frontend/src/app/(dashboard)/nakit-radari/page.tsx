@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Calendar, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
@@ -40,8 +40,9 @@ type Fmt = (value: number) => string;
 
 function MondayBriefingSection({ copy }: { copy: Copy }) {
   const { t } = useI18n();
+  const queryClient = useQueryClient();
   const [recordedDecision, setRecordedDecision] = useState<string | null>(null);
-  const { data: briefing, isLoading } = useQuery({
+  const { data: briefing, isLoading, isError, refetch } = useQuery({
     queryKey: BRIEFING_KEY,
     queryFn: () => getMondayBriefing(),
     refetchInterval: (q) => refetchWhilePending(q.state.data?.ledger_update === "guncelleniyor"),
@@ -56,6 +57,10 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
     onSuccess: (data) => {
       setRecordedDecision(data.chosen_option_label);
     },
+    // 409: the briefing changed after it was loaded. Load the current one so the owner answers what is true now.
+    onError: (error) => {
+      if ((error as { status?: number }).status === 409) void queryClient.invalidateQueries({ queryKey: BRIEFING_KEY });
+    },
   });
 
   if (isLoading) {
@@ -66,6 +71,21 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
     );
   }
 
+  // A briefing that cannot be loaded says so and offers a retry; it does not quietly leave the page.
+  if (isError && !briefing) {
+    return (
+      <Card className="space-y-2 border-primary/20 bg-primary/5 p-4" role="alert">
+        <p className="m-0 text-sm font-medium text-destructive">{t.buHafta.failed}</p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="inline-flex min-h-[44px] items-center rounded-md border border-border bg-background px-4 text-sm font-medium hover:bg-accent"
+        >
+          {t.buHafta.retry}
+        </button>
+      </Card>
+    );
+  }
   if (!briefing) return null;
 
   return (
@@ -136,6 +156,11 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
                 >
                   {copy.briefingBtnDismiss}
                 </button>
+                {respondMutation.isError && (
+                  <p role="alert" className="m-0 basis-full text-sm text-destructive">
+                    {t.bulten.saveFailed} {respondMutation.error instanceof Error ? respondMutation.error.message : ""}
+                  </p>
+                )}
               </div>
             )}
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { ItemRow } from "@/lib/bu-hafta";
 import { BasisTag, formatDay } from "@/components/radar/basis";
@@ -7,7 +8,15 @@ import { BasisTag, formatDay } from "@/components/radar/basis";
 type Fmt = (value: number) => string;
 
 /** Who, how much, which day: one line per radar item. A late item says how many days past its due date, when the document has one. */
-export function ItemList({ rows, fmt, locale }: Readonly<{ rows: ItemRow[]; fmt: Fmt; locale: string }>) {
+export function ItemList({ rows, fmt, locale, showDue, extra }: Readonly<{
+  rows: ItemRow[];
+  fmt: Fmt;
+  locale: string;
+  /** Say the document's own due date instead of the expected day (the ageing rows). */
+  showDue?: boolean;
+  /** Something under a row, such as the owner's reminder mark. */
+  extra?: (row: ItemRow) => ReactNode;
+}>) {
   const { t } = useI18n();
   const copy = t.buHafta;
   return (
@@ -18,10 +27,15 @@ export function ItemList({ rows, fmt, locale }: Readonly<{ rows: ItemRow[]; fmt:
             {row.who || row.description || copy.noName}
             <BasisTag item={row.item} copy={t.cashRadar} fmt={fmt} locale={locale} />
             <span className="block text-xs text-muted-foreground">
-              {copy.dueOn} {formatDay(row.date, locale)}
+              {showDue && row.dueDate ? (
+                <>{copy.dueDate} {formatDay(row.dueDate, locale)}</>
+              ) : (
+                <>{copy.dueOn} {formatDay(row.date, locale)}</>
+              )}
               {row.daysLate !== null && <> · {copy.daysLate.replace("{n}", String(row.daysLate))}</>}
               {row.overdue && row.daysLate === null && <> · {copy.overdueTag}</>}
             </span>
+            {extra?.(row)}
           </span>
           <span className="tc-mono shrink-0 text-sm">{fmt(row.amountCents / 100)}</span>
         </li>

@@ -1,20 +1,25 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
+import { ChaseMark, CHASES_KEY } from "@/components/bu-hafta/ChaseMark";
 import { ItemList } from "@/components/bu-hafta/ItemList";
 import { Section } from "@/components/bu-hafta/Section";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
 import { useI18n } from "@/hooks/useI18n";
-import { payablesThisWeek, receivablesThisWeek, type ItemRow } from "@/lib/bu-hafta";
+import { getReceivableChases } from "@/lib/api/receivable-chase";
+import { payablesThisWeek, receivablesAgeing, receivablesThisWeek, type AgeingBucket, type ItemRow } from "@/lib/bu-hafta";
 
-function Group({ title, rows, totalCents, fmt, locale, children }: Readonly<{
+function Group({ title, rows, totalCents, fmt, locale, children, showDue, extra }: Readonly<{
   title: string;
   rows: ItemRow[];
   totalCents: number;
   fmt: (value: number) => string;
   locale: string;
   children?: ReactNode;
+  showDue?: boolean;
+  extra?: (row: ItemRow) => ReactNode;
 }>) {
   return (
     <Card className="space-y-1 p-4">
@@ -23,7 +28,7 @@ function Group({ title, rows, totalCents, fmt, locale, children }: Readonly<{
         <span className="tc-mono text-sm text-foreground">{fmt(totalCents / 100)}</span>
       </p>
       {children}
-      <ItemList rows={rows} fmt={fmt} locale={locale} />
+      <ItemList rows={rows} fmt={fmt} locale={locale} showDue={showDue} extra={extra} />
     </Card>
   );
 }
@@ -47,19 +52,30 @@ export function PayablesSection() {
   );
 }
 
-/** Week 1's receivables and the overdue ones the radar keeps outside the weeks. Read-only: nothing here marks a chase. */
+/** Week 1's receivables, and the overdue ones grouped by how late they are. The owner may mark one as chased; that moves no figure. */
 export function ReceivablesSection() {
   const { t } = useI18n();
   const copy = t.buHafta;
   const { query, fmt, locale } = useBuHaftaRadar();
+  const chases = useQuery({ queryKey: CHASES_KEY, queryFn: getReceivableChases });
   const view = query.data ? receivablesThisWeek(query.data) : null;
-  const none = view && view.weekRows.length === 0 && view.overdueRows.length === 0;
+  const ageing = query.data ? receivablesAgeing(query.data) : null;
+  const none = view && ageing && view.weekRows.length === 0 && !ageing.hasAny;
+  const bucketTitle = { late1to30: copy.ageing1, late31to60: copy.ageing2, lateOver60: copy.ageing3 };
+  const countText = (b: AgeingBucket) => (b.count === 1 ? copy.ageingCountOne : copy.ageingCount.replace("{n}", String(b.count)));
+  const chaseMark = (row: ItemRow) => <ChaseMark itemId={row.id} chases={chases} locale={locale} />;
   return (
     <Section title={copy.receivablesTitle} query={query} empty={none ? copy.receivablesEmpty : null}>
-      {view && (
+      {view && ageing && (
         <div className="space-y-3">
-          {view.overdueRows.length > 0 && (
-            <Group title={copy.receivablesOverdue} rows={view.overdueRows} totalCents={view.overdueTotalCents} fmt={fmt} locale={locale} />
+          {chases.isError && <p role="alert" className="m-0 text-xs text-destructive">{copy.chasesFailed}</p>}
+          {ageing.buckets.filter((b) => b.count > 0).map((b) => (
+            <Group key={b.id} title={`${bucketTitle[b.id]} · ${countText(b)}`} rows={b.rows} totalCents={b.totalCents} fmt={fmt} locale={locale} showDue extra={chaseMark} />
+          ))}
+          {(ageing.unknownDueRows.length > 0 || ageing.undatedTotalCents > 0) && (
+            <Group title={copy.ageingUnknown} rows={ageing.unknownDueRows} totalCents={ageing.unknownDueTotalCents} fmt={fmt} locale={locale} extra={chaseMark}>
+              <p className="m-0 text-xs text-muted-foreground">{copy.ageingUnknownNote}</p>
+            </Group>
           )}
           {view.weekRows.length > 0 && (
             <Group title={copy.receivablesWeek} rows={view.weekRows} totalCents={view.weekTotalCents} fmt={fmt} locale={locale} />
