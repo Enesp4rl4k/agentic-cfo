@@ -95,24 +95,6 @@ beforeEach(() => {
 });
 
 describe("Bu hafta", () => {
-  it("one line counts the cheques and notes due this week, and says when it cannot", async () => {
-    getCashRadar.mockResolvedValue(radar());
-    getMondayBriefing.mockResolvedValue(briefing());
-    getCekSenet.mockResolvedValue({
-      today: "2025-01-10", can_edit: true, totals: [],
-      items: [
-        { id: "a", group: "this_week", status: "not_due" }, { id: "b", group: "this_week", status: "due_today" },
-        { id: "c", group: "this_week", status: "matched" }, { id: "d", group: "overdue", status: "overdue_unmatched" },
-      ],
-    });
-    const first = show();
-    expect(await screen.findByText("Bu hafta vadesi gelen çek/senet: 2 adet")).toBeTruthy();
-    first.unmount();
-    getCekSenet.mockRejectedValue(new Error("boom"));
-    show();
-    expect(await screen.findByText("Çek/senet bilgisi okunamadı.")).toBeTruthy();
-  });
-
   it("empty week: each section says so in plain words and the waiting section is hidden", async () => {
     getCashRadar.mockResolvedValue(radar());
     getMondayBriefing.mockResolvedValue(briefing());

@@ -117,14 +117,21 @@ async def test_roles_and_tenants(client):
     for who in (viewer, analyst):
         assert (await client.post(URL, headers=who, json=_body())).status_code == 403
         assert (await client.post(f"{URL}/{item_id}/iptal", headers=who, json={"reason": "x"})).status_code == 403
-    # A reader sees the list but is told it cannot edit.
-    assert (await _listing(client, viewer))["can_edit"] is False
+    # A read-only member is not admitted to this list (it is not on the viewer allowlist): 403, not an empty list.
+    assert (await client.get(URL, headers=viewer)).status_code == 403
+    assert (await _listing(client, analyst))["can_edit"] is False
 
     # Another company sees nothing and cannot cancel it: 404, and nothing changes.
     assert (await _listing(client, other))["items"] == []
     assert (await client.post(f"{URL}/{item_id}/iptal", headers=other, json={"reason": "x"})).status_code == 404
     assert (await client.post(f"{URL}/yok/iptal", headers=owner, json={"reason": "x"})).status_code == 404
     assert len((await _listing(client, owner))["items"]) == 1
+
+
+def test_the_list_is_not_on_the_viewer_allowlist():
+    from app.api.viewer_scope import VIEWER_READ_ROUTES
+
+    assert not [r for r in VIEWER_READ_ROUTES if "cek-senet" in r]
 
 
 async def test_cancel_needs_a_reason_leaves_the_record_and_leaves_the_radar(client):

@@ -484,16 +484,17 @@ export type MessageTree = {
     cancelFailed: string;
     cashTitle: string;
     radarIncluded: string;
-    radarMissing: string;
     weekFact: string;
     weekBalance: string;
+    radarSource: string;
+    negative: string;
+    notInCurrency: string;
+    notInNoDate: string;
+    notInOther: string;
     weekDue: string;
     balanceUnknown: string;
-    exceeds: string;
-    balanceNote: string;
     noDueSoon: string;
     radarFailed: string;
-    otherCurrencyNote: string;
     weekLine: string;
     weekLineLink: string;
     weekLineFailed: string;
@@ -4338,17 +4339,18 @@ export const en: MessageTree = {
     cancelNote: "The cancellation is not erased: it stays in the decision record with its reason.",
     cancelFailed: "It could not be cancelled; a bank match may exist for it.",
     cashTitle: "Link to cash: the next 30 days",
-    radarIncluded: "These amounts are already in the cash radar; do not add them again.",
-    radarMissing: "{count} items are not in the cash radar (another currency, no due date, beyond the radar horizon, or an overdue receivable).",
+    radarIncluded: "The cheques and notes the cash radar holds are already in it; do not add them again.",
     weekFact: "{start} – {end}",
-    weekBalance: "Projected balance at week end",
-    weekDue: "Cheques/notes due",
+    radarSource: "(from the cash radar)",
+    negative: "The projected balance at week end goes below zero.",
+    notInCurrency: "{count} items are in another currency and are not included in this balance.",
+    notInNoDate: "{count} items have no due date and are not included in this balance.",
+    notInOther: "{count} items are beyond the radar's 13-week horizon or an overdue receivable and are not included in this balance.",
+    weekBalance: "Projected balance at week end, after these are paid",
+    weekDue: "Cheques/notes we gave that fall due this week",
     balanceUnknown: "unknown (no bank balance)",
-    exceeds: "This week's due amount is larger than the projected balance.",
-    balanceNote: "The projected balance is the cash radar's own figure and already includes these cheques and notes; no new forecast was made.",
     noDueSoon: "No cheque or note we gave falls due in the next 30 days.",
     radarFailed: "The cash radar could not be read; this part cannot be shown.",
-    otherCurrencyNote: "Entries in a currency other than the radar's are not part of this comparison.",
     weekLine: "Cheques/notes due this week: {count}",
     weekLineLink: "Open cheques and notes",
     weekLineFailed: "Cheque/note information could not be read.",

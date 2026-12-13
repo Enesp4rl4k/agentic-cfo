@@ -33,15 +33,16 @@ export type WeekFact = {
   balanceCents: number | null;
   /** Cheques and notes we give that fall due that week, in the radar's currency. */
   dueCents: number;
-  exceeds: boolean;
+  /** The radar's projected balance at that week's end is below zero. */
+  negative: boolean;
 };
 
 const DAY = 86_400_000;
 const days = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) / DAY;
 
 /**
- * The next 30 days, week by week: what the radar projects at the week's end, and what we must pay on cheques and
- * notes that week. Two facts side by side; nothing is forecast here. Only weeks with something due are returned.
+ * The next 30 days, week by week: what we must pay on cheques and notes that week, and the radar's own projected
+ * balance at the week's end (which already has them subtracted). The two are not compared; nothing is forecast here. Only weeks with something due are returned.
  * Items in another currency than the radar's, matched ones and those without a due date are not in the figure.
  */
 export function weekFacts(items: readonly CekItem[], radar: Pick<CashRadar, "weeks" | "currency" | "starting_cash_cents" | "anchor_date">): WeekFact[] {
@@ -61,18 +62,28 @@ export function weekFacts(items: readonly CekItem[], radar: Pick<CashRadar, "wee
       const balanceCents = radar.starting_cash_cents == null ? null : w.end_balance_cents;
       return {
         week: w.week, start: w.start_date, end: w.end_date, balanceCents, dueCents,
-        exceeds: balanceCents !== null && dueCents > balanceCents,
+        negative: balanceCents !== null && balanceCents < 0,
       };
     })
     .filter((f) => f.dueCents > 0);
 }
 
-/** How many open items the radar does not hold: its weeks, or its overdue receivables, name every item it counts. */
-export function notInRadar(items: readonly CekItem[], radar: Pick<CashRadar, "weeks">): number {
-  const held = new Set<string>([
-    ...radar.weeks.flatMap((w: Week) => [...w.receivables, ...w.payables].map((r) => r.id)),
-  ]);
-  return items.filter((i) => i.status !== "matched" && !held.has(i.id)).length;
+export type NotInRadar = { otherCurrency: number; noDate: number; other: number };
+
+/**
+ * The open items the radar does not hold, by why: another currency, no due date, or (a due date, its currency, yet
+ * not placed) beyond the 13-week horizon or an overdue receivable. The radar's weeks name every item it counts.
+ */
+export function notInRadar(items: readonly CekItem[], radar: Pick<CashRadar, "weeks" | "currency">): NotInRadar {
+  const held = new Set<string>(radar.weeks.flatMap((w: Week) => [...w.receivables, ...w.payables].map((r) => r.id)));
+  const out: NotInRadar = { otherCurrency: 0, noDate: 0, other: 0 };
+  for (const i of items) {
+    if (i.status === "matched" || held.has(i.id)) continue;
+    if (i.currency.toUpperCase() !== radar.currency.toUpperCase()) out.otherCurrency += 1;
+    else if (!i.due_date) out.noDate += 1;
+    else out.other += 1;
+  }
+  return out;
 }
 
 /** "12 Kasım 2026": a due day written out, so a cheque due next year cannot be misread. */

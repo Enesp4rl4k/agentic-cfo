@@ -20,15 +20,16 @@ export function CashLink({ items }: Readonly<{ items: CekItem[] }>) {
   const radar = query.data;
   const open = items.filter((i) => i.status !== "matched");
   const facts = radar ? weekFacts(items, radar) : [];
-  const missing = radar ? notInRadar(open, radar) : 0;
+  const missing = radar ? notInRadar(open, radar) : { otherCurrency: 0, noDate: 0, other: 0 };
+  const missingTotal = missing.otherCurrency + missing.noDate + missing.other;
   const money = (cents: number) => formatCurrency(cents / 100, radar?.currency ?? null, locale);
-  const foreign = radar ? open.some((i) => i.currency.toUpperCase() !== radar.currency.toUpperCase()) : false;
   return (
     <Section title={copy.cashTitle} query={query}>
       {radar && (
         <Card className="space-y-3 p-4">
-          {open.length > 0 && (
-            <p className="m-0 text-sm">{missing === 0 ? copy.radarIncluded : copy.radarMissing.replace("{count}", String(missing))}</p>
+          {open.length > 0 && missingTotal < open.length && <p className="m-0 text-sm">{copy.radarIncluded}</p>}
+          {([["notInCurrency", missing.otherCurrency], ["notInNoDate", missing.noDate], ["notInOther", missing.other]] as const).map(
+            ([key, count]) => count > 0 && <p key={key} className="m-0 text-sm">{copy[key].replace("{count}", String(count))}</p>,
           )}
           {facts.length === 0 ? (
             <p className="m-0 text-sm text-muted-foreground">{copy.noDueSoon}</p>
@@ -38,18 +39,17 @@ export function CashLink({ items }: Readonly<{ items: CekItem[] }>) {
                 <li key={f.week} className="space-y-0.5 text-sm">
                   <p className="m-0 font-medium">{copy.weekFact.replace("{start}", formatDay(f.start, locale)).replace("{end}", formatDay(f.end, locale))}</p>
                   <p className="m-0">
-                    {copy.weekBalance}: <span className="tc-mono">{f.balanceCents === null ? copy.balanceUnknown : money(f.balanceCents)}</span>
-                  </p>
-                  <p className="m-0">
                     {copy.weekDue}: <span className="tc-mono">{money(f.dueCents)}</span>
                   </p>
-                  {f.exceeds && <p className="m-0 font-medium">{copy.exceeds}</p>}
+                  <p className="m-0">
+                    {copy.weekBalance}: <span className="tc-mono">{f.balanceCents === null ? copy.balanceUnknown : money(f.balanceCents)}</span>
+                    {f.balanceCents !== null && <> {copy.radarSource}</>}
+                  </p>
+                  {f.negative && <p className="m-0 font-medium">{copy.negative}</p>}
                 </li>
               ))}
             </ul>
           )}
-          <p className="m-0 text-xs text-muted-foreground">{copy.balanceNote}</p>
-          {foreign && <p className="m-0 text-xs text-muted-foreground">{copy.otherCurrencyNote}</p>}
         </Card>
       )}
     </Section>
