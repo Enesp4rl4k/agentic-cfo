@@ -37,7 +37,8 @@ export function useDashboard(jobId: string | null) {
   const dashboard = useQuery({
     queryKey: ["dashboard", jobId],
     queryFn: () => getDashboard(jobId!),
-    enabled: !!jobId && statusKnown && !running,
+    // A failed run has no dashboard (the API answers 404): do not ask, and do not wait through retries.
+    enabled: !!jobId && statusKnown && !running && job.data?.status !== "failed",
     staleTime: 30_000,
     retry: 2,
   });

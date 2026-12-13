@@ -20,7 +20,7 @@ import { PageHead } from "@/components/brand-app/PageHead";
 import { SailMark } from "@/components/brand-landing/SailMark";
 import { StaleBalanceNotice } from "@/components/radar/basis";
 import { getCashRadar, type CashRadar } from "@/lib/api/ledger";
-import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
+import { useCentsFormat } from "@/hooks/useCurrencyFormat";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
@@ -351,7 +351,7 @@ function Adim({
 /** The proven opening balance the radar starts from, as a done-step summary. */
 function RadarOzeti({ radar }: { radar: CashRadar }) {
   const { t } = useI18n();
-  const fmt = useCurrencyFormat();
+  const fmt = useCentsFormat(); // a balance the radar does not have reads "—", not ₺0
   const { locale } = useOrgSettings();
   const tarih = radar.starting_cash_as_of
     ? new Date(`${radar.starting_cash_as_of}T00:00:00`).toLocaleDateString(locale)
@@ -359,7 +359,7 @@ function RadarOzeti({ radar }: { radar: CashRadar }) {
   return (
     <>
       {t.baslangic.steps.radar.known
-        .replace("{amount}", fmt((radar.starting_cash_cents ?? 0) / 100))
+        .replace("{amount}", fmt(radar.starting_cash_cents))
         .replace("{date}", tarih)}
     </>
   );

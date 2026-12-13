@@ -170,7 +170,7 @@ function MetricsTable({ periods }: { periods: PeriodMetrics[] }) {
                 const val = p[m.key];
                 return (
                   <td key={p.period} className="px-4 py-3 text-right font-mono text-xs">
-                    {typeof val === "number" && m.isPercent ? formatPercent(val) : fmt(Number(val ?? 0))}
+                    {typeof val !== "number" ? "—" : m.isPercent ? formatPercent(val) : fmt(val)}
                   </td>
                 );
               })}

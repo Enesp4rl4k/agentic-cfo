@@ -1,6 +1,6 @@
 import axios from "axios";
 import { getSession, signOut } from "next-auth/react";
-import { REFRESH_FAILED } from "@/lib/authRefresh";
+import { REFRESH_FAILED, REFRESH_RETRYING } from "@/lib/authRefresh";
 import { sessionExpiredLoginUrl } from "@/lib/safeCallback";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -11,6 +11,9 @@ export const apiClient = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+/** An upload carries a whole file over the person's own connection: 120 s (10 MB at 1 Mbps is about 80 s), not the 30 s of a JSON call. */
+export const UPLOAD_TIMEOUT_MS = 120_000;
+
 // ── Words the user can read ───────────────────────────────────────────────────
 // The product is Turkish: whatever this client has to say itself (the server
 // said nothing readable, or never answered) is Turkish too. They live here, not
@@ -20,6 +23,9 @@ export const API_MESSAGES = {
   network:
     "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.",
   timeout: "Sunucu zamanında yanıt vermedi. Lütfen biraz sonra yeniden deneyin.",
+  // An upload that timed out may still have been received: do not send the person into a blind second upload.
+  uploadTimeout:
+    "Dosyanın yüklenmesi beklenenden uzun sürdü. Dosya sunucuya ulaşmış olabilir: yeniden yüklemeden önce soldaki “Son analizler” listesine bakın. Orada görünmüyorsa bağlantınızı kontrol edip yeniden yükleyin.",
   invalidInput:
     "Girdiğiniz bilgilerde bir sorun var. Alanları kontrol edip yeniden deneyin.",
   unknown: "Beklenmeyen bir sorun oluştu. Lütfen yeniden deneyin.",
@@ -62,6 +68,14 @@ export function apiErrorMessage(error: unknown): string {
   return API_MESSAGES.unknown;
 }
 
+/** A timed-out upload becomes the sentence that points at the recent-analyses list; any other error is passed on as it is. */
+export function uploadTimeoutError(e: unknown): unknown {
+  if ((e as { timedOut?: boolean } | null)?.timedOut) {
+    return Object.assign(new Error(API_MESSAGES.uploadTimeout), { code: "upload_timeout", timedOut: true });
+  }
+  return e;
+}
+
 /** The login page for an expired session, carrying the page the person was on so they come back to it. */
 function expiredLoginUrl(): string {
   return sessionExpiredLoginUrl(window.location);
@@ -82,6 +96,9 @@ apiClient.interceptors.request.use(async (config) => {
   // The refresh token could not be traded for a new access token: sending the
   // old one would only earn a 401.
   if (session?.error === REFRESH_FAILED && typeof window !== "undefined") sessionExpired();
+  // The refresh could not reach the server: the session is still good, but this request has no valid token.
+  // Say so as a connection problem (no sign-out); the next request asks for the refresh again.
+  if (session?.error === REFRESH_RETRYING) throw Object.assign(new Error(API_MESSAGES.network), { status: undefined });
   const token = session?.accessToken;
   if (token) {
     config.headers = config.headers ?? {};
@@ -114,7 +131,8 @@ apiClient.interceptors.response.use(
     // server" can.
     // `code`: the server's machine-readable reason (`error_code`), for a caller that must branch on it.
     const code = typeof error.response?.data?.error_code === "string" ? error.response.data.error_code : undefined;
-    return Promise.reject(Object.assign(new Error(message), { status, code }));
+    const timedOut = error.code === "ECONNABORTED" || error.code === "ETIMEDOUT";
+    return Promise.reject(Object.assign(new Error(message), { status, code, timedOut }));
   }
 );
 

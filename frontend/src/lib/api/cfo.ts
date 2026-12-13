@@ -1,15 +1,19 @@
-import { apiClient, fetchWithAuth } from "@/lib/api/client";
+import { apiClient, fetchWithAuth, UPLOAD_TIMEOUT_MS, uploadTimeoutError } from "@/lib/api/client";
 import type { AnalysisJob, DashboardData, ReportMeta, Transaction } from "@/types";
 
 export async function uploadFile(file: File): Promise<{ job_id: string }> {
   const form = new FormData();
   form.append("file", file);
-  const res = await apiClient.post<{ data: { job_id: string }; error: null }>(
-    "/upload",
-    form,
-    { headers: { "Content-Type": "multipart/form-data" } }
-  );
-  return res.data.data;
+  try {
+    const res = await apiClient.post<{ data: { job_id: string }; error: null }>(
+      "/upload",
+      form,
+      { headers: { "Content-Type": "multipart/form-data" }, timeout: UPLOAD_TIMEOUT_MS }
+    );
+    return res.data.data;
+  } catch (e) {
+    throw uploadTimeoutError(e);
+  }
 }
 
 export async function startAnalysis(jobId: string): Promise<void> {

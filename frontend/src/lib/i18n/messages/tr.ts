@@ -3390,7 +3390,24 @@ export const tr: MessageTree = {
       failedTitle: "Bu analiz tamamlanamadı",
       noReason: "Sebep kaydedilmemiş.",
     },
-  },  transactionsPage: {
+  },
+  jobState: {
+    failedBody: "Dosyanız alındı ama analiz sonuç üretemeden durdu. Aynı dosyayla yeniden deneyebilir ya da başka bir dosya yükleyebilirsiniz.",
+    retry: "Yeniden dene",
+    retrying: "Başlatılıyor…",
+    retryFailed: "Analiz yeniden başlatılamadı. {reason}",
+    uploadOther: "Başka dosya yükle",
+    slowTitle: "Bu normalden uzun sürüyor",
+    slowBody: "Analizler genellikle birkaç dakikada biter; bu {minutes} dakikadır sürüyor. Bu sayfayı açık tutabilir ya da sonra dönebilirsiniz: sonuçlar hazır olunca burada görünür.",
+    slowHint: "Takılmışsa sistem analizi kendisi başarısız işaretler ve buradan yeniden deneyebilirsiniz. Bu arada aynı dosyayı yeniden yüklemeyin.",
+  },
+  globalError: {
+    title: "Bir şeyler ters gitti",
+    body: "Uygulama gösterilemedi. Sayfayı yeniden yükleyin; sorun sürerse bize yazın.",
+    retry: "Yeniden dene",
+    ref: "Hata kodu: {digest}",
+  },
+  transactionsPage: {
     title: "İşlemler",
     count: "{count} işlem",
     countFiltered: "{total} işlemden {shown} tanesi",

@@ -16,6 +16,7 @@ import {
 } from "recharts";
 import { AlertTriangle, Upload } from "lucide-react";
 import { useDashboard } from "@/hooks/useCFO";
+import { FailedNotice, RunningNotice } from "@/components/job-state/JobStateNotice";
 import { useI18n } from "@/hooks/useI18n";
 import { CurrencyScope, useCurrencyFormat, useCurrencySymbol } from "@/hooks/useCurrencyFormat";
 import { cn } from "@/lib/utils";
@@ -422,10 +423,12 @@ export default function CashflowPage() {
   const searchParams = useSearchParams();
   const jobId = searchParams.get("job");
 
-  const { data: dashboard, isLoading } = useDashboard(jobId);
+  const { data: dashboard, isLoading, running, job } = useDashboard(jobId);
   const fmt = useCurrencyFormat(dashboard?.cashflow?.currency);
   const { t } = useI18n();
 
+  if (running) return <RunningNotice job={job} jobId={jobId} />;
+  if (jobId && !isLoading && !dashboard && job?.status === "failed") return <FailedNotice job={job} jobId={jobId} />;
   if (!jobId || (!isLoading && !dashboard)) return <EmptyState />;
 
   if (isLoading) {
