@@ -40,6 +40,12 @@ export function formatPercent(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
+/** A ratio as the reader's locale writes it: `%60,0` in Turkish, `60.0%` in English. */
+export function formatPercentLocale(value: number, locale: string): string {
+  const n = (value * 100).toFixed(1);
+  return locale === "tr" || locale.startsWith("tr-") ? `%${n.replace(".", ",")}` : `${n}%`;
+}
+
 export function formatMonths(value: number | null | undefined): string {
   if (value == null) return "Stable";
   return `${value} mo`;

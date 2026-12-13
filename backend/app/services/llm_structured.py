@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field
 from app.core import degraded
 from app.core.currency_totals import fmt_amount
 from app.core.llm_key import is_placeholder_key as _is_placeholder_key  # one shared predicate
+from app.core.narrative_text import plain_turkish, severity_label
 from app.services.runway import watch_phrase
 from app.services.runway_display import runway_for_display
 
@@ -94,16 +95,16 @@ class PnLNarrative(BaseModel):
         """Convert structured narrative to plain text for backward compatibility."""
         parts = [self.summary]
         if self.risks:
-            parts.append("\n**Riskler:**")
+            parts.append("\nRiskler:")
             for r in self.risks:
-                parts.append(f"• [{r.severity.upper()}] {r.risk}")
+                parts.append(f"• {severity_label(r.severity)}: {r.risk}")
         if self.actions:
-            parts.append("\n**Önerilen Eylemler:**")
+            parts.append("\nÖnerilen eylemler:")
             for i, a in enumerate(self.actions, 1):
                 parts.append(f"{i}. {a.action}")
         if self.benchmark_note:
-            parts.append(f"\n*{self.benchmark_note}*")
-        return "\n".join(parts)
+            parts.append(f"\n{self.benchmark_note}")
+        return plain_turkish("\n".join(parts))
 
 
 class CashFlowNarrative(BaseModel):
@@ -134,14 +135,14 @@ class CashFlowNarrative(BaseModel):
         if self.runway_comment:
             parts.append(self.runway_comment)
         if self.risks:
-            parts.append("\n**Likidite Riskleri:**")
+            parts.append("\nLikidite riskleri:")
             for r in self.risks:
                 parts.append(f"• {r.risk}")
         if self.actions:
-            parts.append("\n**Öneriler:**")
+            parts.append("\nÖneriler:")
             for act in self.actions:
                 parts.append(f"• {act.action}")
-        return "\n".join(parts)
+        return plain_turkish("\n".join(parts))
 
 
 class ForecastNarrative(BaseModel):
@@ -171,18 +172,18 @@ class ForecastNarrative(BaseModel):
     def to_text(self) -> str:
         parts = [self.summary, self.base_scenario_comment]
         if self.key_assumptions:
-            parts.append("\n**Temel Varsayımlar:**")
+            parts.append("\nTemel varsayımlar:")
             for a in self.key_assumptions:
                 parts.append(f"• {a}")
         if self.risks:
-            parts.append("\n**Tahmin Riskleri:**")
+            parts.append("\nTahmin riskleri:")
             for r in self.risks:
                 parts.append(f"• {r.risk}")
         if self.actions:
-            parts.append("\n**Öneriler:**")
+            parts.append("\nÖneriler:")
             for act in self.actions:
                 parts.append(f"• {act.action}")
-        return "\n".join(parts)
+        return plain_turkish("\n".join(parts))
 
 
 # ── Template-based fallback (no LLM key needed) ───────────────────────────────
@@ -345,6 +346,11 @@ def _forecast_narrative_template(forecast: dict[str, Any]) -> ForecastNarrative:
     base = scenarios.get("base", {})
 
     cur = forecast.get("currency")  # the forecast states none today: bare, never assumed
+    if base.get("computed") is False:  # no projection was made: say so, no figure and no risk sentence from nothing
+        return ForecastNarrative(
+            summary=base.get("not_computed_reason") or "12 aylık tahmin hesaplanmadı: yeterli veri yok.",
+            base_scenario_comment="Bu nedenle bir nakit akışı rakamı verilmiyor.",
+        )
     base_net = base.get("twelve_month_net", 0) / 100
     base_view = runway_for_display(forecast)
     pess_view = runway_for_display(forecast, "pessimistic")
@@ -355,6 +361,9 @@ def _forecast_narrative_template(forecast: dict[str, Any]) -> ForecastNarrative:
             f"Baz senaryoda 12 aylık net nakit akışı {fmt_amount(base_net, cur)} olarak öngörülmektedir. "
             f"Mevcut trendler devam ederse şirket sağlıklı büyüme sergileyecektir."
         )
+        base_comment = "Baz senaryo mevcut operasyonel parametrelerin korunmasını varsayar."
+    elif base_net == 0:
+        summary = "Baz senaryoda 12 aylık net nakit akışı sıfır (gelir ve giderler birbirini karşılıyor)."
         base_comment = "Baz senaryo mevcut operasyonel parametrelerin korunmasını varsayar."
     else:
         summary = (
@@ -546,6 +555,7 @@ async def get_pnl_narrative(
                 "Sen deneyimli bir Türk KOBİ CFO'sunun yapay zeka asistanısın. "
                 "Verilen gelir tablosu verilerini analiz et ve Türkçe yapılandırılmış bir yönetici özeti oluştur. "
                 "Tüm metin alanlarını Türkçe yaz. "
+                "Düz metin yaz: markdown, yıldız, köşeli parantezli etiket kullanma. Sayıları Türkçe biçimle yaz (62.500; %60,5). "
                 "Somut, sayısal, eyleme dönüştürülebilir öneriler ver. "
                 "Sektör medyanı: brüt marj ~%35-40, net marj ~%5-10."
             ),
@@ -594,7 +604,8 @@ async def get_cashflow_narrative(
             schema=CashFlowNarrative,
             system_prompt=(
                 "Sen bir CFO asistanısın. Nakit akışı verilerini analiz et ve "
-                "Türkçe yapılandırılmış likidite değerlendirmesi oluştur."
+                "Türkçe yapılandırılmış likidite değerlendirmesi oluştur. "
+                "Düz metin yaz: markdown, yıldız, köşeli parantezli etiket kullanma. Sayıları Türkçe biçimle yaz (62.500; %60,5). "
             ),
             user_prompt=f"Nakit Akışı:\n{summary_text}",
             temperature=0.1,
@@ -619,6 +630,8 @@ async def get_forecast_narrative(
         return _forecast_narrative_template(forecast)
 
     try:
+        if (forecast.get("scenarios") or {}).get("base", {}).get("computed") is False:
+            return _forecast_narrative_template(forecast)  # nothing was projected: nothing for a model to comment on
         cur = forecast.get("currency")
         scenarios = forecast.get("scenarios", {})
         lines = []
@@ -635,7 +648,8 @@ async def get_forecast_narrative(
             schema=ForecastNarrative,
             system_prompt=(
                 "Sen bir CFO asistanısın. 12 aylık finansal tahmin verilerini analiz et ve "
-                "Türkçe yapılandırılmış tahmin yorumu oluştur."
+                "Türkçe yapılandırılmış tahmin yorumu oluştur. "
+                "Düz metin yaz: markdown, yıldız, köşeli parantezli etiket kullanma. Sayıları Türkçe biçimle yaz (62.500; %60,5). "
             ),
             user_prompt="Tahmin Senaryoları:\n" + "\n".join(lines),
             temperature=0.1,
