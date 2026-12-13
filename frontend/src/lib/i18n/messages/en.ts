@@ -1027,6 +1027,8 @@ export type MessageTree = {
         months: string;
         stable: string;
         runwayNotComputed: string;
+        netNotComputed: string;
+        forecastNotComputed: string;
         companyCashTitle: string;
         companyCashNote: string;
         companyCashLink: string;
@@ -4683,6 +4685,8 @@ export const en: MessageTree = {
         months: "{months} mo",
         stable: "Stable",
         runwayNotComputed: "Not calculated",
+        netNotComputed: "Not calculated",
+        forecastNotComputed: "The 12-month forecast was not calculated: no verified complete month was found. Missing data: a bank statement or at least one complete month of transactions.",
         companyCashTitle: "The company's cash",
         companyCashNote: "Read from all the bank statements you uploaded and the ledger; the same source as the Cash Radar.",
         companyCashLink: "Open the Cash Radar",

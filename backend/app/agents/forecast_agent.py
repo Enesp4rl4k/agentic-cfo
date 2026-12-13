@@ -46,6 +46,11 @@ def _fmt(cents: int, currency: str | None) -> str:
     return fmt_money(cents, currency)
 
 
+NOT_COMPUTED_REASON = (
+    "12 aylık tahmin hesaplanmadı: aylık nakit hareketi eksiksiz doğrulanmış tam ay bulunamadı. "
+    "Eksik olan veri: bir banka ekstresi ya da en az bir tam ayın hareketleri."
+)
+
 SEASONALITY_MIN_MONTHS = 24   # every calendar month observed at least twice
 
 
@@ -253,6 +258,9 @@ def _compute_scenarios(
         scenario["runway_months"] = runway_months
         scenario["runway_basis"] = runway["status"] if runway else NO_BALANCE
         scenario["twelve_month_net"] = sum(m["net"] for m in scenario["months"])
+        # No month to project from is "not computed", never a projected zero (`NOT_COMPUTED_REASON`).
+        scenario["computed"] = bool(scenario["months"])
+        scenario["not_computed_reason"] = None if scenario["computed"] else NOT_COMPUTED_REASON
 
     return scenarios
 
@@ -307,7 +315,9 @@ async def _generate_forecast_narrative(
     """
     from app.services.llm_structured import get_forecast_narrative
 
-    forecast_dict = {"scenarios": scenarios, "alerts": alerts}
+    # The figures are in the company's currency: said, so the narrative does not write bare numbers.
+    forecast_dict: dict[str, Any] = {"scenarios": scenarios, "alerts": alerts,
+                                     "currency": (state or {}).get("base_currency")}
 
     if state is not None:
         from app.services.context_builder import get_context_builder

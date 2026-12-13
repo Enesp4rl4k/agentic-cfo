@@ -17,7 +17,9 @@ import {
 import { useDashboard, useTopAlerts, useReports, type CompanyRunway, type TopAlert } from "@/hooks/useCFO";
 import { useActiveCFOJob } from "@/hooks/useCompanyContext";
 import { useI18n } from "@/hooks/useI18n";
-import { formatPercent, cn } from "@/lib/utils";
+import { formatPercentLocale, cn } from "@/lib/utils";
+import { plainNarrative } from "@/lib/narrative-text";
+import { codeLabel } from "@/lib/i18n/codes";
 import { useCurrencyFormat, useCurrencySymbol } from "@/hooks/useCurrencyFormat";
 import { downloadReport } from "@/lib/api/cfo";
 import type { DashboardData } from "@/types";
@@ -46,6 +48,21 @@ const axisStyle = {
 /** BCP47 tag for the active app locale — used by toLocale*String calls. */
 function localeTag(locale: string): string {
   return locale === "tr" ? "tr-TR" : "en-US";
+}
+
+/** An axis tick in the reader's locale: `₺60 B` in Turkish, `₺60K` in English. */
+function moneyTick(v: number, symbol: string, locale: string): string {
+  const n = new Intl.NumberFormat(localeTag(locale), { notation: "compact", maximumFractionDigits: 0 }).format(v);
+  return `${symbol}${n}`;
+}
+
+/** `2026-11` as a month name in the reader's locale (`Kas 26`), not the bare month number. */
+function monthTick(month: string, locale: string): string {
+  const [y, m] = month.split("-").map(Number);
+  if (!y || !m) return month;
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(localeTag(locale), {
+    month: "short", year: "2-digit", timeZone: "UTC",
+  });
 }
 
 // ── KPI metric card ───────────────────────────────────────────────────────────
@@ -98,11 +115,25 @@ function SectionHeader({
   );
 }
 
+/** A backend narrative as paragraphs of plain text (no markdown marks, Turkish numbers and severity words). */
+function Narrative({ text, className }: { text: string; className?: string }) {
+  const { locale } = useI18n();
+  const lines = plainNarrative(text, locale).split("\n").map((l) => l.trim()).filter(Boolean);
+  return (
+    <div className={cn("space-y-1", className)}>
+      {lines.map((line, i) => (
+        <p key={i}>{line}</p>
+      ))}
+    </div>
+  );
+}
+
 // ── P&L Summary ───────────────────────────────────────────────────────────────
 
 function PnLSummary({ pnl }: { pnl: DashboardData["pnl"] }) {
   const fmt = useCurrencyFormat();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const pct = (v: number) => formatPercentLocale(v, locale);
   const cfo = t.roleDashboards.cfo;
   const netPositive = pnl.net_income >= 0;
   const ebitdaPositive = pnl.ebitda >= 0;
@@ -119,19 +150,19 @@ function PnLSummary({ pnl }: { pnl: DashboardData["pnl"] }) {
         <KPICard
           label={cfo.body.grossProfit}
           value={fmt(pnl.gross_profit)}
-          sub={cfo.body.margin.replace("{margin}", formatPercent(pnl.gross_margin))}
+          sub={cfo.body.margin.replace("{margin}", pct(pnl.gross_margin))}
           positive={pnl.gross_profit >= 0}
         />
         <KPICard
           label={cfo.body.ebitda}
           value={fmt(pnl.ebitda)}
-          sub={cfo.body.margin.replace("{margin}", formatPercent(pnl.ebitda_margin))}
+          sub={cfo.body.margin.replace("{margin}", pct(pnl.ebitda_margin))}
           positive={ebitdaPositive}
         />
         <KPICard
           label={cfo.body.netProfit}
           value={fmt(pnl.net_income)}
-          sub={cfo.body.margin.replace("{margin}", formatPercent(pnl.net_margin))}
+          sub={cfo.body.margin.replace("{margin}", pct(pnl.net_margin))}
           positive={netPositive}
         />
         <KPICard
@@ -145,9 +176,7 @@ function PnLSummary({ pnl }: { pnl: DashboardData["pnl"] }) {
       {pnl.narrative && (
         <div className="mt-3 rounded-lg border border-primary/20 bg-primary/[0.045] px-4 py-3">
           <p className="mb-1 text-xs font-semibold text-primary">{cfo.body.cfoComment}</p>
-          <p className="text-sm leading-relaxed text-muted-foreground max-w-prose">
-            {pnl.narrative}
-          </p>
+          <Narrative text={pnl.narrative} className="text-sm leading-relaxed text-muted-foreground max-w-prose" />
         </div>
       )}
     </section>
@@ -156,14 +185,17 @@ function PnLSummary({ pnl }: { pnl: DashboardData["pnl"] }) {
 
 // ── OpEx breakdown chart ──────────────────────────────────────────────────────
 
-function OpExChart({ opex }: { opex: DashboardData["pnl"]["opex"] }) {
+function OpExChart({ opex, cogs }: { opex: DashboardData["pnl"]["opex"]; cogs: number }) {
   const fmt = useCurrencyFormat();
   const symbol = useCurrencySymbol();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const cfo = t.roleDashboards.cfo;
-  const data = Object.entries(opex)
+  // The cost of goods sold is an expense too: it is not in `opex` (that is the operating categories), so it is
+  // added here, or a file with only COGS would say "no expense data" next to a COGS figure.
+  const rows: [string, number | null | undefined][] = [["cogs", cogs], ...Object.entries(opex)];
+  const data = rows
     .filter(([, v]) => v != null && v > 0)
-    .map(([k, v]) => ({ name: k.replace(/_/g, " "), value: v ?? 0 }))
+    .map(([k, v]) => ({ name: codeLabel(t, "category", k), value: v ?? 0 }))
     .sort((a, b) => b.value - a.value)
     .slice(0, 8);
 
@@ -182,9 +214,9 @@ function OpExChart({ opex }: { opex: DashboardData["pnl"]["opex"] }) {
         <XAxis
           type="number"
           {...axisStyle}
-          tickFormatter={(v: number) => `${symbol}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
+          tickFormatter={(v: number) => moneyTick(v, symbol, locale)}
         />
-        <YAxis dataKey="name" type="category" {...axisStyle} width={90} tick={{ ...axisStyle.tick, textAnchor: "end" }} />
+        <YAxis dataKey="name" type="category" {...axisStyle} width={140} tick={{ ...axisStyle.tick, textAnchor: "end" }} />
         <Tooltip {...tooltipStyle} formatter={(v: number) => [fmt(v), cfo.body.amount]} />
         <Bar dataKey="value" fill="var(--chart-primary)" radius={[0, 3, 3, 0]} maxBarSize={16} />
       </BarChart>
@@ -194,14 +226,20 @@ function OpExChart({ opex }: { opex: DashboardData["pnl"]["opex"] }) {
 
 // ── Cash flow section ─────────────────────────────────────────────────────────
 
+/** One sentence the backend wrote (an alert, an action) as plain text in the reader's locale. */
+function Sentence({ text }: { text: string }) {
+  const { locale } = useI18n();
+  return <>{plainNarrative(text, locale)}</>;
+}
+
 function CashFlowSection({ cashflow }: { cashflow: DashboardData["cashflow"] }) {
   const fmt = useCurrencyFormat();
   const symbol = useCurrencySymbol();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const cfo = t.roleDashboards.cfo;
   const netPositive = cashflow.net_change >= 0;
   const series = cashflow.monthly_series.map((m) => ({
-    month: m.month.slice(5),
+    month: monthTick(m.month, locale),
     in: m.in / 100,
     out: m.out / 100,
     net: m.net / 100,
@@ -263,7 +301,7 @@ function CashFlowSection({ cashflow }: { cashflow: DashboardData["cashflow"] }) 
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
               <XAxis dataKey="month" {...axisStyle} />
-              <YAxis {...axisStyle} tickFormatter={(v: number) => `${symbol}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
+              <YAxis {...axisStyle} tickFormatter={(v: number) => moneyTick(v, symbol, locale)} />
               <Tooltip {...tooltipStyle} formatter={(v: number, name: string) => [fmt(v), name]} />
               <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1} />
               <Area type="monotone" dataKey="in" name={cfo.body.inflow} stroke="var(--chart-primary)" strokeWidth={2} fill="url(#cfo-gIn)" dot={false} />
@@ -288,7 +326,7 @@ function CashFlowSection({ cashflow }: { cashflow: DashboardData["cashflow"] }) 
               )}
             >
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="leading-snug">{a.message}</span>
+              <span className="leading-snug"><Sentence text={a.message} /></span>
             </div>
           ))}
         </div>
@@ -303,8 +341,12 @@ function ForecastSection({ forecast }: { forecast: DashboardData["forecast"] }) 
   const fmt = useCurrencyFormat();
   const { t } = useI18n();
   const cfo = t.roleDashboards.cfo;
-  const scenarios = Object.values(forecast.scenarios);
+  const scenarios = Object.entries(forecast.scenarios);
   if (!scenarios.length) return null;
+  // Nothing was projected (no complete month to project from): said as such, with the reason, and the
+  // narrative written around a zero is not shown (an older result may still carry one).
+  const notComputed = scenarios.every(([, s]) => s.computed === false);
+  const reason = scenarios.find(([, s]) => s.not_computed_reason)?.[1].not_computed_reason ?? cfo.body.forecastNotComputed;
 
   const columns = [
     { key: "scenario",   label: cfo.body.colScenario,   right: false },
@@ -332,12 +374,13 @@ function ForecastSection({ forecast }: { forecast: DashboardData["forecast"] }) 
               </tr>
             </thead>
             <tbody>
-              {scenarios.map((s) => {
-                const isBase = s.label === "Base";
+              {scenarios.map(([key, s]) => {
+                const isBase = key === "base";
+                const projected = s.computed !== false;
                 const netPositive = s.twelve_month_net >= 0;
                 return (
                   <tr
-                    key={s.label}
+                    key={key}
                     className={cn(
                       "border-b border-border/50 last:border-0",
                       isBase ? "bg-primary/5" : "hover:bg-muted/30"
@@ -354,9 +397,11 @@ function ForecastSection({ forecast }: { forecast: DashboardData["forecast"] }) 
                     </td>
                     <td className={cn(
                       "px-4 py-3 text-right tabular font-medium text-sm",
-                      netPositive ? "text-success" : "text-destructive"
+                      !projected ? "text-muted-foreground" : netPositive ? "text-success" : "text-destructive"
                     )}>
-                      {(s.twelve_month_net >= 0 ? "+" : "")}{fmt(s.twelve_month_net)}
+                      {projected
+                        ? `${s.twelve_month_net >= 0 ? "+" : ""}${fmt(s.twelve_month_net)}`
+                        : cfo.body.netNotComputed}
                     </td>
                     <td className="px-4 py-3 text-right tabular text-sm text-muted-foreground">
                       {s.runway_months != null
@@ -374,13 +419,15 @@ function ForecastSection({ forecast }: { forecast: DashboardData["forecast"] }) 
             </tbody>
           </table>
         </div>
-        {forecast.narrative && (
-          <div className="border-t border-border/50 px-4 py-3">
-            <p className="text-xs leading-relaxed text-muted-foreground max-w-prose">
-              {forecast.narrative}
-            </p>
+        {notComputed ? (
+          <div className="border-t border-border/50 px-4 py-3" data-testid="forecast-not-computed">
+            <p className="text-xs leading-relaxed text-muted-foreground max-w-prose">{reason}</p>
           </div>
-        )}
+        ) : forecast.narrative ? (
+          <div className="border-t border-border/50 px-4 py-3">
+            <Narrative text={forecast.narrative} className="text-xs leading-relaxed text-muted-foreground max-w-prose" />
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -517,9 +564,9 @@ function AlertsSection({ alerts }: { alerts: TopAlert[] }) {
                   "font-medium leading-snug",
                   alert.level === "critical" ? "text-destructive" : "text-amber-400"
                 )}>
-                  {alert.message}
+                  <Sentence text={alert.message} />
                 </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">→ {alert.action}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">→ <Sentence text={alert.action} /></p>
               </div>
             </div>
           </div>
@@ -661,7 +708,7 @@ export default function CFOPage() {
       <section aria-label={cfo.sections.opex}>
         <SectionHeader icon={Activity} title={cfo.sections.opex} subtitle={cfo.body.opexSubtitle} />
         <div className="mt-3 rounded-lg border border-border bg-card p-4">
-          <OpExChart opex={dashboard.pnl.opex} />
+          <OpExChart opex={dashboard.pnl.opex} cogs={dashboard.pnl.cogs} />
         </div>
       </section>
 

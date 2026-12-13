@@ -22,6 +22,7 @@ from typing import Any
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
 from app.core.container import get_report_exporter
+from app.core.narrative_text import plain_turkish
 from app.services.runway_display import runway_for_display
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,11 @@ def _currency_scope(state: CFOState) -> dict[str, Any]:
         "note": (f"{left_out} dövizli işlem dahil değil ({', '.join(str(f.get('currency')) for f in foreign)}; "
                  f"{base}'ye çevrilmedi)") if left_out else None,
     }
+
+
+def _plain_alerts(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The alert sentences as plain Turkish text (numbers, months): what the page shows is what is written here."""
+    return [{**a, "message": plain_turkish(a["message"])} if isinstance(a.get("message"), str) else a for a in alerts]
 
 
 def _build_dashboard_json(state: CFOState) -> dict[str, Any]:
@@ -114,9 +120,7 @@ def _build_dashboard_json(state: CFOState) -> dict[str, Any]:
     )[:20]
 
     # All alerts combined
-    all_alerts = (
-        cashflow.get("alerts", []) + forecast.get("alerts", [])
-    )
+    all_alerts = _plain_alerts(cashflow.get("alerts", []) + forecast.get("alerts", []))
 
     return {
         "generated_at": datetime.now(UTC).isoformat(),
@@ -131,7 +135,7 @@ def _build_dashboard_json(state: CFOState) -> dict[str, Any]:
             "net_income": _fmt(pnl.get("net_income", 0)),
             "net_margin": pnl.get("net_margin", 0),
             "opex": {k: _fmt(v) for k, v in pnl.get("opex", {}).items()},
-            "narrative": pnl.get("narrative", ""),
+            "narrative": plain_turkish(pnl.get("narrative", "")),
             # The currency these figures are in, how it was decided, and what was left out of them.
             "currency": pnl.get("currency"),
             "base_state": pnl.get("base_state"),
@@ -144,8 +148,8 @@ def _build_dashboard_json(state: CFOState) -> dict[str, Any]:
             "financing": _fmt(cashflow.get("financing", 0)),
             "net_change": _fmt(cashflow.get("net_change", 0)),
             "monthly_series": cashflow.get("monthly_series", []),
-            "narrative": cashflow.get("narrative", ""),
-            "alerts": cashflow.get("alerts", []),
+            "narrative": plain_turkish(cashflow.get("narrative", "")),
+            "alerts": _plain_alerts(cashflow.get("alerts", [])),
             "currency": cashflow.get("currency"),
             "base_state": cashflow.get("base_state"),
             "other_currencies": cashflow.get("other_currencies", []),
@@ -159,14 +163,17 @@ def _build_dashboard_json(state: CFOState) -> dict[str, Any]:
                     "runway_months": v.get("runway_months"),
                     "runway_basis": v.get("runway_basis"),
                     "twelve_month_net": _fmt(v.get("twelve_month_net", 0)),
+                    # False: nothing was projected, the 0 above is not a forecast (the page says so, with the reason)
+                    "computed": v.get("computed", True),
+                    "not_computed_reason": v.get("not_computed_reason"),
                     "months": v.get("months", []),
                 }
                 for k, v in forecast.get("scenarios", {}).items()
             },
-            "narrative": forecast.get("narrative", ""),
+            "narrative": plain_turkish(forecast.get("narrative", "")),
             # The runway with its basis (proven balance, date, burn) or why there is none.
             "runway": forecast.get("runway"),
-            "alerts": forecast.get("alerts", []),
+            "alerts": _plain_alerts(forecast.get("alerts", [])),
             "limited_history": forecast.get("limited_history"),
         },
         "anomalies": state.get("anomalies", []),
