@@ -296,7 +296,7 @@ async def test_what_the_pilot_journey_shows_a_viewer_is_readable(client) -> None
         assert r.status_code == 200, (url, r.status_code, r.text[:160])
     # The owner's own statements (a chase mark) are above a viewer's read class: none shown, none to make.
     chases = (await client.get(f"{P}/ledger/receivable-chases", headers=heads["viewer"])).json()["data"]
-    assert chases == {"can_mark": False, "marks": []}
+    assert chases == {"can_mark": False, "marks": [], "customer_delays": []}
     assert (await client.put(f"{P}/ledger/open-items/nope/chase", headers=heads["viewer"], json={"note": ""})).status_code == 403
     # ...and the one write on that journey is refused.
     answer = await client.post(f"{P}/briefing/monday/respond", headers=heads["viewer"],

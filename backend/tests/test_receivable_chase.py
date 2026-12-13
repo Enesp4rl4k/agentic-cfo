@@ -60,7 +60,7 @@ async def _member(client, email: str, org_id: str, role: str) -> dict[str, str]:
 async def test_mark_note_and_undo_leave_a_line_of_statements(client):
     owner, org_id, _ = await kullanici(client, "chase-sahip@example.com")
     item = await _item(client, org_id)
-    assert (await client.get(CHASES, headers=owner)).json()["data"] == {"can_mark": True, "marks": []}
+    assert (await client.get(CHASES, headers=owner)).json()["data"] == {"can_mark": True, "marks": [], "customer_delays": []}
 
     put = await client.put(_chase(item), headers=owner, json={"note": "  Salı günü aradım  "})
     assert put.status_code == 200 and put.json()["data"]["note"] == "Salı günü aradım"
@@ -118,7 +118,7 @@ async def test_a_reader_sees_no_marks_and_cannot_make_one(client):
     item = await _item(client, org_id)
     await client.put(_chase(item), headers=owner, json={"note": "arandı"})
     viewer = await _member(client, "chase-viewer@example.com", org_id, "viewer")
-    assert (await client.get(CHASES, headers=viewer)).json()["data"] == {"can_mark": False, "marks": []}
+    assert (await client.get(CHASES, headers=viewer)).json()["data"] == {"can_mark": False, "marks": [], "customer_delays": []}
     assert (await client.put(_chase(item), headers=viewer, json={})).status_code == 403
     assert (await client.delete(_chase(item), headers=viewer)).status_code == 403
 
