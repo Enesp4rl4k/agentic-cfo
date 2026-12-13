@@ -77,12 +77,14 @@ async def test_a_large_gap_is_graded_low_and_a_zero_balance_has_no_percentage(cl
     assert zero["accuracy_tier"] == "ZERO_ACTUAL" and zero["variance_pct"] is None
 
 
-async def test_a_bad_date_or_lookback_is_a_400_or_422_and_a_viewer_may_read(client):
+async def test_a_bad_date_or_lookback_is_a_400_or_422_and_an_analyst_may_read_a_viewer_may_not(client):
     headers, _, _ = await kullanici(client, "b6@example.com")
     assert (await client.get(URL, headers=headers, params={"anchor_date": "x"})).status_code == 400
     assert (await client.get(URL, headers=headers, params={"lookback_weeks": 99})).status_code == 422
-    viewer, _, _ = await kullanici(client, "b7@example.com", role="viewer")
-    assert (await client.get(URL, headers=viewer)).status_code == 200
+    analyst, _, _ = await kullanici(client, "b7@example.com", role="analyst")
+    assert (await client.get(URL, headers=analyst)).status_code == 200
+    viewer, _, _ = await kullanici(client, "b8@example.com", role="viewer")   # the scorecard is not on the viewer's allowlist
+    assert (await client.get(URL, headers=viewer)).status_code == 403
 
 
 async def test_pilot_me_says_whether_the_user_is_a_platform_operator(client, monkeypatch):

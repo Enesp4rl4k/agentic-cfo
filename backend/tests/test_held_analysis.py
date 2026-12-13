@@ -195,8 +195,8 @@ async def test_a_viewer_neither_approves_nor_rejects_a_held_analysis(ortam):
     viewer, _, _ = await kullanici(client, "view@x.com", attach_org=False, role="viewer")
     assert (await client.post(f"/api/v1/analysis/{job_id}/approve", json={}, headers=viewer)).status_code == 403
     assert (await client.post(f"/api/v1/analysis/{job_id}/reject", json={}, headers=viewer)).status_code == 403
-    # They may read what waits.
-    assert [h["id"] for h in (await client.get("/api/v1/analyses/held", headers=viewer)).json()["data"]] == [job_id]
+    # A viewer's reads are the allowlist (api/viewer_scope.py): what waits is not on it.
+    assert (await client.get("/api/v1/analyses/held", headers=viewer)).status_code == 403
 
 
 async def test_the_held_list_is_the_companys_own(ortam):
