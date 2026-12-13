@@ -7,7 +7,9 @@ import { Calendar, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { HeldRowsLink } from "@/components/held-rows/HeldRowsLink";
+import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/hooks/useI18n";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import {
   getCashRadar,
@@ -42,6 +44,8 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [recordedDecision, setRecordedDecision] = useState<string | null>(null);
+  const canAnswer = useCan("edit").allowed; // the answer buttons are a writer's: the server refuses a viewer
+  const canUpload = useCan("upload").allowed;
   const { data: briefing, isLoading, isError, refetch } = useQuery({
     queryKey: BRIEFING_KEY,
     queryFn: () => getMondayBriefing(),
@@ -109,7 +113,7 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
         {briefing.full_text}
       </p>
 
-      {!briefing.has_data && briefing.ledger_update !== "guncelleniyor" && briefing.upload_path && (
+      {canUpload && !briefing.has_data && briefing.ledger_update !== "guncelleniyor" && briefing.upload_path && (
         <Link href={briefing.upload_path} className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary underline-offset-4 hover:underline">
           {t.ledgerUpdate.emptyUpload}
         </Link>
@@ -126,7 +130,7 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
           <p className="text-xs text-muted-foreground">{briefing.action_detail}</p>
 
           <div className="pt-2">
-            {recordedDecision ? (
+            {!canAnswer ? null : recordedDecision ? (
               <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
                 {copy.briefingRecorded} <span className="font-semibold">{recordedDecision}</span>
               </p>
@@ -280,6 +284,7 @@ function NotCounted({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; fmt: F
   // The two queues that wait for a person are one block below, not two stray lines in this list.
   const awaiting = radar.awaiting_decision;
   const inBlock = new Set([awaiting?.rows?.text, awaiting?.documents?.text]);
+  const canAnswer = useCan("edit").allowed; // the queues are answered by a writer: a read-only member reads the sentence, gets no link
   return (
     <Card className="space-y-2 p-4">
       <p className="text-sm font-semibold">{copy.notCountedTitle}</p>
@@ -298,21 +303,23 @@ function NotCounted({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; fmt: F
             line ? (
               <p key={label} className="text-sm text-muted-foreground">
                 <span className="font-medium text-foreground">{label}:</span> {line.text}{" "}
-                <Link href={line.path} className="font-medium underline underline-offset-2">
-                  {line === awaiting.documents ? copy.heldReview : copy.awaitingOpen}
-                </Link>
+                {canAnswer && (
+                  <Link href={line.path} className="font-medium underline underline-offset-2">
+                    {line === awaiting.documents ? copy.heldReview : copy.awaitingOpen}
+                  </Link>
+                )}
               </p>
             ) : null,
           )}
         </div>
       ) : (
         <>
-          {radar.held_documents && (
+          {canAnswer && radar.held_documents && (
             <Link href={radar.held_documents.review_path} className="text-sm font-medium underline underline-offset-2">
               {copy.heldReview}
             </Link>
           )}
-          <HeldRowsLink />
+          {canAnswer && <HeldRowsLink />}
         </>
       )}
       <dl className="space-y-1 text-sm">
@@ -392,6 +399,7 @@ export default function NakitRadariPage() {
   const locale = org?.locale || "tr-TR";
   const [viewMode, setViewMode] = useState<"individual" | "consolidated">("individual");
   const [pickedWeek, setPickedWeek] = useState<number | null>(null);
+  const canUpload = useCan("upload").allowed;
 
   const { data: radar, isLoading, isError } = useQuery({
     queryKey: RADAR_KEY,
@@ -434,6 +442,7 @@ export default function NakitRadariPage() {
           {viewMode === "individual" && radar && !isEmpty(radar) && <Headline radar={radar} copy={copy} fmt={fmt} />}
         </div>
         <GuestSampleBadge />
+        <ReadOnlyNotice />
         {radar && <BaseCurrencyNotice state={radar.base_state} base={radar.currency} />}
 
         <div className="flex w-fit items-center rounded-lg border border-border bg-muted/40 p-1">
@@ -475,9 +484,11 @@ export default function NakitRadariPage() {
             {isEmpty(radar) ? (
               <Card className="space-y-2 p-4">
                 <p className="text-sm text-muted-foreground">{copy.emptyBody}</p>
-                <Link href="/baglan" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-                  {copy.connect}
-                </Link>
+                {canUpload && (
+                  <Link href="/baglan" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                    {copy.connect}
+                  </Link>
+                )}
               </Card>
             ) : (
               <>

@@ -7,6 +7,7 @@ import { ChaseMark, CHASES_KEY } from "@/components/bu-hafta/ChaseMark";
 import { ItemList } from "@/components/bu-hafta/ItemList";
 import { Section } from "@/components/bu-hafta/Section";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
+import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/hooks/useI18n";
 import { getReceivableChases } from "@/lib/api/receivable-chase";
 import { payablesThisWeek, receivablesAgeing, receivablesThisWeek, type AgeingBucket, type ItemRow } from "@/lib/bu-hafta";
@@ -38,9 +39,10 @@ export function PayablesSection() {
   const { t } = useI18n();
   const copy = t.buHafta;
   const { query, fmt, locale } = useBuHaftaRadar();
+  const canPropose = useCan("propose").allowed; // proposing a date is a company decision: not offered to a read-only member
   const view = query.data ? payablesThisWeek(query.data) : null;
   return (
-    <Section title={copy.payablesTitle} link={{ href: "/takvim", label: copy.proposeDate }} query={query} empty={view && view.rows.length === 0 ? copy.payablesEmpty : null}>
+    <Section title={copy.payablesTitle} link={canPropose ? { href: "/takvim", label: copy.proposeDate } : undefined} query={query} empty={view && view.rows.length === 0 ? copy.payablesEmpty : null}>
       {view && (
         <Group title={copy.payablesTotal} rows={view.rows} totalCents={view.totalCents} fmt={fmt} locale={locale}>
           {view.overdueCents > 0 && (

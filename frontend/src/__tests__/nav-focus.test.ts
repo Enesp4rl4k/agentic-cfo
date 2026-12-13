@@ -97,3 +97,22 @@ describe("PROFILE_NAV: the menu by company-size profile", () => {
     expect(shownAndHidden).toEqual(menu({ focusMode: false }));
   });
 });
+
+describe("a read-only member (the invited accountant) is offered only what reads", () => {
+  const options = { hasTrPack: true, focusMode: false, role: "viewer" };
+
+  it("sees the week, the cash radar and the bulletin, and nothing that leads to a writer's page or a refusal", () => {
+    expect(hrefs(visibleNavGroups(NAV_GROUPS, options)).sort()).toEqual(["/bu-hafta", "/bulten", "/nakit-radari"]);
+  });
+
+  it("is offered nothing under 'more' either, in focus mode too", () => {
+    expect(hiddenNavItems(NAV_GROUPS, { ...options, focusMode: true })).toEqual([]);
+    expect(hrefs(visibleNavGroups(NAV_GROUPS, { ...options, focusMode: true })).sort()).toEqual(["/bu-hafta", "/bulten", "/nakit-radari"]);
+  });
+
+  it("does not change what the owner or an analyst sees", () => {
+    for (const role of ["owner", "admin", "cfo", "smmm", "analyst"]) {
+      expect(hrefs(visibleNavGroups(NAV_GROUPS, { ...options, role })).length).toBeGreaterThan(3);
+    }
+  });
+});

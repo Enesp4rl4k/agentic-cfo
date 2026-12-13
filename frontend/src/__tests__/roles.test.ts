@@ -122,3 +122,13 @@ describe("what an inviter may grant mirrors the backend", () => {
     }
   });
 });
+
+describe("read-only member", () => {
+  it("is the viewer and nobody else", async () => {
+    const { isReadOnlyViewer } = await import("@/lib/roles");
+    expect(isReadOnlyViewer("viewer")).toBe(true);
+    for (const role of ["owner", "admin", "cfo", "smmm", "analyst", "", null, undefined]) {
+      expect(isReadOnlyViewer(role)).toBe(false);
+    }
+  });
+});

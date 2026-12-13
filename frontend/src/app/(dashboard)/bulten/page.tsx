@@ -11,6 +11,8 @@ import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import { RadarCurve } from "@/components/radar/RadarCurve";
 import { RunwayCard } from "@/components/radar/RunwayCard";
 import { formatDay, StaleBalanceNotice } from "@/components/radar/basis";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { useCan } from "@/hooks/useCan";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
@@ -116,9 +118,11 @@ function Route({ copy, fmt }: Readonly<{ copy: Copy; fmt: Fmt }>) {
 
 /** How many decisions wait: said only when every list loaded, so a failed list never reads as zero. */
 function Decisions({ copy }: Readonly<{ copy: Copy }>) {
+  const canAnswer = useCan("edit").allowed; // the approvals behind it are a writer's
   const settlements = useQuery({ queryKey: ["ledger-settlements"], queryFn: getProposedSettlements });
   const duplicates = useQuery({ queryKey: ["ledger-duplicates"], queryFn: getPossibleDuplicates });
   const plans = useQuery({ queryKey: ["plan-changes", "pending"], queryFn: () => listPlanChanges("pending") });
+  if (!canAnswer) return null;
   const loaded = settlements.isSuccess && duplicates.isSuccess && plans.isSuccess;
   const waiting = loaded
     ? (settlements.data?.length ?? 0) + (duplicates.data?.length ?? 0) + (plans.data?.changes.length ?? 0)
@@ -147,6 +151,7 @@ export default function BultenPage() {
   const copy = t.bulten;
   const fmt = useCurrencyFormat();
   const { org } = useOrgSettings();
+  const canUpload = useCan("upload").allowed;
   const { data: briefing, isLoading, isError } = useQuery({
     queryKey: BRIEFING_KEY,
     queryFn: getMondayBriefing,
@@ -160,6 +165,7 @@ export default function BultenPage() {
       {isLoading && <p className="text-sm text-muted-foreground">{copy.loading}</p>}
       {isError && <p className="text-sm text-destructive">{copy.failed}</p>}
 
+      <ReadOnlyNotice />
       {briefing && <LedgerUpdateNotice state={briefing.ledger_update} />}
 
       {briefing && !briefing.has_data && (
@@ -169,9 +175,11 @@ export default function BultenPage() {
           <Card className="space-y-2 p-5">
             <p className="m-0 text-sm font-semibold">{copy.emptyTitle}</p>
             <p className="m-0 text-sm text-muted-foreground">{copy.emptyBody}</p>
-            <Link href="/baglan" className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary underline-offset-4 hover:underline">
-              {copy.connect}
-            </Link>
+            {canUpload && (
+              <Link href="/baglan" className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary underline-offset-4 hover:underline">
+                {copy.connect}
+              </Link>
+            )}
           </Card>
           )}
         </>

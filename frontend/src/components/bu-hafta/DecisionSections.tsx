@@ -7,6 +7,7 @@ import { Section } from "@/components/bu-hafta/Section";
 import { WaitingSummary } from "@/components/approvals/WaitingSummary";
 import { BriefingAnswer } from "@/components/bulten/BriefingAnswer";
 import { refetchWhilePending } from "@/hooks/useLedgerRefresh";
+import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/hooks/useI18n";
 import { useWaitingCounts } from "@/hooks/useWaitingCounts";
 import { getMondayBriefing } from "@/lib/api/briefing";
@@ -17,6 +18,7 @@ const BRIEFING_KEY = ["monday-briefing"];
 export function BriefingSection() {
   const { t } = useI18n();
   const copy = t.buHafta;
+  const canUpload = useCan("upload").allowed; // a read-only member is not sent to a page they cannot use
   const query = useQuery({
     queryKey: BRIEFING_KEY,
     queryFn: getMondayBriefing,
@@ -39,7 +41,7 @@ export function BriefingSection() {
         <Card className="space-y-2 p-4">
           {/* The briefing's own sentence for this state ("upload your statement", "the ledger is updating"); else the plain "nothing to answer". */}
           <p className="m-0 text-sm text-muted-foreground">{briefing.sentence_action || copy.briefingNone}</p>
-          {briefing.upload_path && briefing.ledger_update !== "guncelleniyor" && (
+          {canUpload && briefing.upload_path && briefing.ledger_update !== "guncelleniyor" && (
             <Link href={briefing.upload_path} className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary underline-offset-4 hover:underline">
               {t.ledgerUpdate.emptyUpload}
             </Link>
@@ -55,7 +57,8 @@ export function WaitingSection() {
   const { t } = useI18n();
   const copy = t.buHafta;
   const counts = useWaitingCounts();
-  if (!counts.loading && !counts.failed && counts.total === 0) return null;
+  const canAnswer = useCan("edit").allowed; // the queues behind it are a writer's to answer
+  if (!canAnswer || (!counts.loading && !counts.failed && counts.total === 0)) return null;
   return (
     <Section
       title={copy.waitingTitle}
