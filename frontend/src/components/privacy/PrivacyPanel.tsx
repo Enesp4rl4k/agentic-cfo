@@ -51,14 +51,11 @@ export function PrivacyPanel() {
         <ul className="space-y-3">
           {data.third_parties.map((tp) => (
             <li key={tp.key} className="space-y-1 text-sm">
-              <p className="font-medium">{tp.name}</p>
-              <p>{tp.sends}</p>
+              <p className="font-medium">{p.thirdParties.items[tp.key]?.name ?? tp.name}</p>
+              <p>{p.thirdParties.items[tp.key]?.sends ?? tp.sends}</p>
               <p className={tp.masked ? "text-emerald-700" : "text-amber-700"}>
                 {tp.masked ? (tp.key === "llm_provider" ? p.thirdParties.maskedPartly : p.thirdParties.masked) : p.thirdParties.notMasked}
               </p>
-              {tp.reaches_from.length > 0 && (
-                <p className="text-xs text-muted-foreground">{p.thirdParties.reaches}: {tp.reaches_from.join(", ")}</p>
-              )}
             </li>
           ))}
         </ul>

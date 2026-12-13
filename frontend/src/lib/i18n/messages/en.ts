@@ -2582,6 +2582,7 @@ export type MessageTree = {
   settingsWorkspace: {
     title: string;
     subtitle: string;
+    advanced: string;
     loading: string;
     createWorkspace: string;
     planBadge: string;
@@ -3315,6 +3316,7 @@ export type MessageTree = {
     homeAria: string;
     mainNav: string;
     recentAnalyses: string;
+    unreadableTag: string;
     upgradePlan: string;
     upgradeHint: string;
     planChip: string;
@@ -3597,7 +3599,7 @@ export type MessageTree = {
         contactWith: string; contactNone: string; reference: string;
       };
     };
-    thirdParties: { title: string; intro: string; masked: string; maskedPartly: string; notMasked: string; reaches: string };
+    thirdParties: { title: string; intro: string; masked: string; maskedPartly: string; notMasked: string; reaches: string; items: Record<string, { name: string; sends: string }> };
     /** "Yapay zekâya giden veri" (owner only): provider, mode, categories sent, 30-day counters. */
     aiEgress: {
       title: string; intro: string; provider: string; providerDefault: string; local: string; outside: string;
@@ -6380,6 +6382,7 @@ export const en: MessageTree = {
   settingsWorkspace: {
     title: "Workspace settings",
     subtitle: "Manage your organization and its members",
+    advanced: "Advanced settings",
     loading: "Loading…",
     createWorkspace: "Create a workspace →",
     planBadge: "{plan} plan",
@@ -7335,6 +7338,7 @@ export const en: MessageTree = {
     homeAria: "{name} — home",
     mainNav: "Main navigation",
     recentAnalyses: "Recent analyses",
+    unreadableTag: "could not be read",
     upgradePlan: "Upgrade plan",
     upgradeHint: "All management views",
     planChip: "Plan: {plan}",
@@ -7711,6 +7715,36 @@ export const en: MessageTree = {
       notMasked: "Not masked before it is sent",
       maskedPartly: "Identifiers and the names we hold are replaced before sending; free text can remain (see the section below)",
       reaches: "It can come from these records",
+      items: {
+        llm_provider: {
+          name: "AI provider (default DeepSeek, an OpenAI-compatible server)",
+          sends: "Depends on the mode the company chose (default: masked). Figures, dates and currencies go as they are in the books; counterparty, vendor, company, member and accountant names, and IBAN, TCKN, VKN, card, phone and e-mail patterns, are replaced by placeholders and restored in the reply. Transaction descriptions, uploaded-document text and chat questions go with only those replacements, so free text can still hold personal data that neither the patterns nor the known names catch. \u201cAs written\u201d sends everything as it is; \u201coff\u201d sends nothing.",
+        },
+        smtp_provider: {
+          name: "E-mail provider (SMTP)",
+          sends: "Recipient address, subject and body of every e-mail sent: alerts, briefings, invitations, password-reset links.",
+        },
+        slack_webhook: {
+          name: "Slack / Teams / custom notification address (only when the company sets one)",
+          sends: "The alert text, which may name a counterparty.",
+        },
+        whatsapp_twilio: {
+          name: "WhatsApp (Meta) / Twilio (only when the company sets a number)",
+          sends: "The recipient's phone number and the alert text.",
+        },
+        stripe: {
+          name: "Stripe (billing)",
+          sends: "Company name, billing contact, customer and subscription numbers.",
+        },
+        sso_provider: {
+          name: "Sign-in with Microsoft / Google / GitHub (only when a person signs in with it)",
+          sends: "The provider authenticates the person and returns their id, e-mail and name.",
+        },
+        sentry: {
+          name: "Sentry error tracking (only when switched on at install)",
+          sends: "Error events with keys scrubbed; log lines at error level may name a counterparty.",
+        },
+      },
     },
     aiEgress: {
       title: "Data sent to the AI provider",

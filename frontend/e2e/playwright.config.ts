@@ -15,13 +15,22 @@ import { defineConfig, devices } from "@playwright/test";
 // the month end and the UTC/Istanbul midnight. Override it to replay a run on another day.
 process.env.E2E_CLOCK_INSTANT ??= "2026-11-25T10:00:00Z";
 
-const WEB = "http://localhost:3000";
-const API = "http://localhost:8000";
+// Ports default to 3000 / 8000 / 8001 / 8099; several runs on one machine pick their own with E2E_WEB_PORT,
+// E2E_API_BASE_PORT (the model-backed API takes the next one) and E2E_LLM_PORT.
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3000);
+const API_PORT = Number(process.env.E2E_API_BASE_PORT ?? 8000);
+const MODEL_API_PORT = API_PORT + 1;
+const LLM_PORT = Number(process.env.E2E_LLM_PORT ?? 8099);
+process.env.E2E_WEB_PORT = String(WEB_PORT);
+process.env.E2E_API_BASE_PORT = String(API_PORT);
+process.env.E2E_LLM_PORT = String(LLM_PORT);
+const WEB = `http://localhost:${WEB_PORT}`;
+const API = `http://localhost:${API_PORT}`;
 const reuse = process.env.E2E_REUSE === "1";
 const frontendCommand =
   process.env.E2E_FRONTEND_MODE === "start" || process.env.CI
-    ? "npx next start -p 3000"
-    : "npx next dev -p 3000";
+    ? `npx next start -p ${WEB_PORT}`
+    : `npx next dev -p ${WEB_PORT}`;
 
 export default defineConfig({
   testDir: ".",
@@ -50,7 +59,7 @@ export default defineConfig({
     {
       command: "python e2e/support/llm_stub.py",
       cwd: "..",
-      url: "http://127.0.0.1:8099",
+      url: `http://127.0.0.1:${LLM_PORT}`,
       reuseExistingServer: reuse,
       timeout: 120_000,
     },
@@ -67,10 +76,10 @@ export default defineConfig({
       // The same API with a model behind it, on its own port, for the one step that needs one.
       command: "python e2e/support/start_backend.py",
       cwd: "..",
-      url: "http://localhost:8001/api/v1/system/health",
+      url: `http://localhost:${MODEL_API_PORT}/api/v1/system/health`,
       reuseExistingServer: reuse,
       timeout: 300_000,
-      env: { E2E_WITH_MODEL: "1", E2E_API_PORT: "8001" },
+      env: { E2E_WITH_MODEL: "1", E2E_API_PORT: String(MODEL_API_PORT) },
     },
     {
       command: frontendCommand,

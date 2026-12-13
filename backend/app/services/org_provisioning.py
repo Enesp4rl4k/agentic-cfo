@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any
 
 from sqlalchemy import select
@@ -14,9 +15,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.organization import Organization
 
+# Turkish letters that have no clean Unicode decomposition (dotless i) or that must not lose their meaning
+# when the accent is stripped; everything else (ş, ğ, ü, ö, ç, accents of other languages) folds by NFKD.
+_TR_FOLD = str.maketrans({"ı": "i", "İ": "I", "ş": "s", "Ş": "S", "ğ": "g", "Ğ": "G",
+                          "ü": "u", "Ü": "U", "ö": "o", "Ö": "O", "ç": "c", "Ç": "C"})
+
+
+def ascii_fold(text: str) -> str:
+    """`Kaya Mensucat AŞ` -> `Kaya Mensucat AS`: Turkish letters to their ASCII neighbours, other accents dropped."""
+    folded = unicodedata.normalize("NFKD", text.translate(_TR_FOLD))
+    return folded.encode("ascii", "ignore").decode("ascii")
+
 
 def slugify(name: str) -> str:
-    slug = name.lower().strip()
+    slug = ascii_fold(name).lower().strip()
     slug = re.sub(r"[^\w\s-]", "", slug)
     slug = re.sub(r"[\s_-]+", "-", slug)
     slug = slug.strip("-")
@@ -32,7 +44,7 @@ def regional_defaults(country_code: str) -> dict[str, Any]:
 
 async def unique_slug(db: AsyncSession, wanted: str) -> str:
     """`wanted` or `wanted-1`, `wanted-2`, ... whichever is free. The `demo-` prefix is reserved for guests."""
-    base = wanted or "sirket"
+    base = slugify(wanted) or "sirket"  # a chosen slug is folded too: new addresses are ASCII
     if base.startswith("demo-"):
         base = f"org-{base}"
     slug, counter = base, 1
