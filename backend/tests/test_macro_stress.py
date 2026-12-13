@@ -134,3 +134,18 @@ def test_recommendations_are_codes_for_the_ui_to_word():
         "fixed_rate_loans",
         "early_payment_discount",
     ]
+
+
+def test_unknown_runway_is_not_reported_as_no_limit():
+    """No runway figure (no balance) is 'unknown'; 'none' needs the runway block to say the company is not burning."""
+    unknown = baseline_from_cfo({**CFO_12M, "forecast": {"scenarios": {"base": {"runway_months": None}}}})
+    assert unknown is not None and unknown.runway_unlimited is False
+    assert simulate(NO_SHOCK, unknown)["runway_limit"] == "unknown"
+
+    not_burning = baseline_from_cfo(
+        {**CFO_12M, "forecast": {"scenarios": {"base": {"runway_months": None}}, "runway": {"status": "not_burning"}}}
+    )
+    assert not_burning is not None and not_burning.runway_unlimited is True
+    assert simulate(NO_SHOCK, not_burning)["runway_limit"] == "none"
+
+    assert simulate(NO_SHOCK, _base())["runway_limit"] == "finite"

@@ -20,6 +20,8 @@ export interface StressResult {
   baseline_runway_months: number | null;
   /** null when the forecast has no runway limit (never goes cash-negative). */
   stressed_runway_months: number | null;
+  /** Why `stressed_runway_months` is null: "none" = the forecast never runs out; "unknown" = no runway known. */
+  runway_limit?: "none" | "unknown" | "finite";
   runway_delta_months: number | null;
   monthly_cost_increase_lira: number;
   monthly_net_after_shock_lira: number;
