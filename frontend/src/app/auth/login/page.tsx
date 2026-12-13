@@ -17,9 +17,9 @@ import { useI18n } from "@/hooks/useI18n";
 
 // ── Brand panel feature list ──────────────────────────────────────────────────
 const FEATURES = [
-  { icon: Zap,       text: "5 dakikada ilk CFO analiziniz" },
-  { icon: BarChart3, text: "12 AI ajan — CFO, CEO, CTO ve daha fazlası" },
-  { icon: Shield,    text: "Her rakam, kendi belgesine kadar izlenir" },
+  { icon: Zap,       text: "Banka ekstrenizden nakit radarı" },
+  { icon: BarChart3, text: "Önerileri siz onaylarsınız" },
+  { icon: Shield,    text: "Eksik veri eksik olarak gösterilir" },
 ];
 
 // ── SSO providers ─────────────────────────────────────────────────────────────
@@ -280,7 +280,7 @@ export default function LoginPage() {
               href="/auth/register"
               className="font-semibold text-primary transition-opacity hover:opacity-80"
             >
-              Ücretsiz kayıt olun
+              Kayıt olun
             </Link>
           </p>
         </div>

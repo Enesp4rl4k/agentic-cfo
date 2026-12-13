@@ -2548,23 +2548,6 @@ export type MessageTree = {
       unresponded: string;
     };
   };
-  csuiteLedger: {
-    title: string;
-    subtitle: string;
-    chroTitle: string;
-    chroRatio: string;
-    cooTitle: string;
-    cooTop1: string;
-    cooTop3: string;
-    ctoTitle: string;
-    ctoShare: string;
-    riskLow: string;
-    riskMedium: string;
-    riskHigh: string;
-    trendUp: string;
-    trendStable: string;
-    trendDown: string;
-  };
   settingsAlerts: {
     title: string;
     subtitle: string;
@@ -3237,6 +3220,13 @@ export type MessageTree = {
     sessionExpired: string;
     loading: string;
     continue: string;
+  };
+  ccLeftovers: {
+    crossTitle: string;
+    crossCount: string;
+    crossEmptyTitle: string;
+    crossEmptyBody: string;
+    metrics: Record<string, string>;
   };
   ccPage: {
     companyHealth: string;
@@ -6345,23 +6335,6 @@ export const en: MessageTree = {
       unresponded: "Unanswered",
     },
   },
-  csuiteLedger: {
-    title: "C-Suite Ledger Intelligence",
-    subtitle: "Executive insights derived directly from proven ledger transactions without manual CSV uploads",
-    chroTitle: "CHRO · Payroll & Workforce",
-    chroRatio: "Payroll / Revenue",
-    cooTitle: "COO · Supplier Concentration",
-    cooTop1: "Top 1 Supplier",
-    cooTop3: "Top 3 Suppliers",
-    ctoTitle: "CTO · Cloud & SaaS Footprint",
-    ctoShare: "Tech / Total Spend",
-    riskLow: "Low Concentration Risk",
-    riskMedium: "Medium Risk",
-    riskHigh: "High Dependency Risk",
-    trendUp: "Increasing",
-    trendStable: "Stable",
-    trendDown: "Decreasing",
-  },
   settingsAlerts: {
     title: "Alert settings",
     subtitle: "Route SLA breaches and critical agent alerts to Slack or email.",
@@ -7257,6 +7230,35 @@ export const en: MessageTree = {
     sessionExpired: "Your session has expired. Sign in again to continue.",
     loading: "Loading…",
     continue: "Continue",
+  },
+  ccLeftovers: {
+    crossTitle: "Signals read together",
+    crossCount: "{n} links found",
+    crossEmptyTitle: "No signals affecting each other right now.",
+    crossEmptyBody: "As more analyses finish, the links between finance and other areas are listed here.",
+    metrics: {
+      "finance.runway_months": "Cash runway",
+      "finance.revenue": "Revenue",
+      "finance.gross_margin": "Gross margin",
+      "finance.net_margin": "Net margin",
+      "finance.ebitda": "EBITDA",
+      "finance.operating_cashflow": "Operating cash flow",
+      "finance.critical_anomalies": "Critical anomalies",
+      "growth.blended_cac": "Customer acquisition cost",
+      "growth.conversions": "Customers won",
+      "growth.overall_roas": "Return on ad spend",
+      "ops.bottleneck_count": "Blocked processes",
+      "ops.sla_breach_rate": "Service-level breach rate",
+      "people.attrition_rate": "Staff attrition rate",
+      "people.headcount": "Headcount",
+      "people.turnover_rate": "Staff turnover rate",
+      "risk.critical_kri_count": "Critical risk indicators",
+      "risk.overall_score": "Overall risk score",
+      "tech.debt_score": "Technical debt score",
+      "tech.health_score": "Technology health score",
+      "tech.infra_waste_pct": "Infrastructure waste",
+      "tech.velocity_trend": "Delivery speed trend",
+    },
   },
   ccPage: {
     companyHealth: "Company health",

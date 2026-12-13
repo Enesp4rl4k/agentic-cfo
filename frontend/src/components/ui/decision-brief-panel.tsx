@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, RefreshCw, ShieldAlert } from "lucide-reac
 import { cn } from "@/lib/utils";
 import type { DecisionBrief, SemanticPeriodSummary } from "@/lib/api/semantic";
 import { metricSimulationHref } from "@/lib/api/semantic";
+import { metricChipLabel } from "@/lib/metric-label";
 import { useI18n } from "@/hooks/useI18n";
 
 function severityClass(sev: string): string {
@@ -170,7 +171,12 @@ export function DecisionBriefPanel({
       <div className="space-y-2">
         <h3 className="text-xs font-medium text-muted-foreground">{d.findings}</h3>
         <ul className="space-y-2">
-          {(brief.findings || []).map((f, i) => (
+          {(brief.findings || []).map((f, i) => {
+            const chips = f.metric_ids.flatMap((mid) => {
+              const label = metricChipLabel(t.ccLeftovers.metrics, mid);
+              return label ? [{ mid, label }] : [];
+            });
+            return (
             <li
               key={`${f.domain}-${i}`}
               className={cn("rounded-md border px-3 py-2 text-sm", severityClass(f.severity))}
@@ -178,15 +184,15 @@ export function DecisionBriefPanel({
               <span className="font-medium">{d.domains[f.domain] ?? f.domain}</span>
               <span className="mx-1.5 opacity-50">·</span>
               {f.statement}
-              {f.metric_ids.length > 0 && (
+              {chips.length > 0 && (
                 <span className="ml-2 inline-flex flex-wrap gap-1">
-                  {f.metric_ids.map((mid) => (
+                  {chips.map(({ mid, label }) => (
                     <Link
                       key={mid}
                       href={metricSimulationHref(mid)}
-                      className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-mono text-primary hover:underline"
+                      className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary hover:underline"
                     >
-                      {mid}
+                      {label}
                     </Link>
                   ))}
                 </span>
@@ -195,7 +201,8 @@ export function DecisionBriefPanel({
                 {d.confidence} {Math.round(f.confidence * 100)}%
               </span>
             </li>
-          ))}
+            );
+          })}
         </ul>
       </div>
 

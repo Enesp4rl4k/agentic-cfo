@@ -3,9 +3,14 @@
  * (`forecast.runway.level`), so a runway that is not measured, or has no class, fires none of the runway rules.
  */
 import React from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { CrossAgentIntelligence } from "@/components/ui/cross-agent-intelligence";
+
+vi.mock("@/hooks/useI18n", async () => {
+  const { tr } = await import("@/lib/i18n/messages/tr");
+  return { useI18n: () => ({ locale: "tr", t: tr }) };
+});
 
 const context = (runway: Record<string, unknown> | null) =>
   ({

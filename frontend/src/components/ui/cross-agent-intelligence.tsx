@@ -13,6 +13,8 @@
 import { useMemo } from "react";
 import { AlertTriangle, TrendingDown, Users, Cpu, Megaphone, DollarSign, Shield, Zap, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/hooks/useI18n";
+import { metricChipLabel } from "@/lib/metric-label";
 import type { ContextSummary } from "@/lib/api/context";
 import type { CompanyContext } from "@/lib/api/context";
 
@@ -243,6 +245,7 @@ export function CrossAgentIntelligence({
   onAskChat,
   className,
 }: CrossAgentIntelligenceProps) {
+  const { t } = useI18n();
   const insights = useMemo(
     () => detectCrossInsights(context, semanticMetrics),
     [context, semanticMetrics]
@@ -252,12 +255,8 @@ export function CrossAgentIntelligence({
     return (
       <div className={cn("rounded-lg border border-dashed border-border bg-muted/10 px-4 py-6 text-center", className)}>
         <Zap className="mx-auto mb-2 h-6 w-6 text-muted-foreground/30" aria-hidden="true" />
-        <p className="text-sm text-muted-foreground">
-          Cross-domain korelasyon tespit edilmedi.
-        </p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Daha fazla agent analizi tamamlandıkça burada görünür.
-        </p>
+        <p className="text-sm text-muted-foreground">{t.ccLeftovers.crossEmptyTitle}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{t.ccLeftovers.crossEmptyBody}</p>
       </div>
     );
   }
@@ -273,14 +272,14 @@ export function CrossAgentIntelligence({
           <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/15">
             <Zap className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
           </div>
-          <h3 className="text-sm font-semibold">Cross-Domain İstihbarat</h3>
+          <h3 className="text-sm font-semibold">{t.ccLeftovers.crossTitle}</h3>
           {criticalCount > 0 && (
             <span className="animate-bounce-subtle rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-semibold text-red-400">
               {criticalCount} kritik
             </span>
           )}
         </div>
-        <span className="text-xs text-muted-foreground">{insights.length} korelasyon tespit edildi</span>
+        <span className="text-xs text-muted-foreground">{t.ccLeftovers.crossCount.replace("{n}", String(insights.length))}</span>
       </div>
 
       {/* Insight cards */}
@@ -328,14 +327,19 @@ export function CrossAgentIntelligence({
                     </span>
                   );
                 })}
-                {(insight.metric_ids ?? []).map((mid) => (
-                  <span
-                    key={mid}
-                    className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[10px] text-primary"
-                  >
-                    {mid}
-                  </span>
-                ))}
+                {(insight.metric_ids ?? []).flatMap((mid) => {
+                  const label = metricChipLabel(t.ccLeftovers.metrics, mid);
+                  return label
+                    ? [
+                        <span
+                          key={mid}
+                          className="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] text-primary"
+                        >
+                          {label}
+                        </span>,
+                      ]
+                    : [];
+                })}
               </div>
 
               {/* Recommendation */}
