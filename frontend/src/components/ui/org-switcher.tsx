@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { getMemberships, switchOrg } from "@/lib/api/orgs";
 import { useCompanyContextStore } from "@/store/companyContext";
 import { useI18n } from "@/hooks/useI18n";
+import { orgDisplayName } from "@/lib/org-name";
 
 export const MEMBERSHIPS_KEY = ["org-memberships"] as const;
 
@@ -91,7 +92,7 @@ export function OrgSwitcher() {
       >
         <Building2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
         <span className="max-w-[140px] truncate font-medium text-foreground/90">
-          {active?.name ?? s.pick}
+          {active ? orgDisplayName(active.name, t.decisionGuards.untitledCompany) : s.pick}
         </span>
         <ChevronDown
           className={cn("h-3 w-3 text-muted-foreground transition-transform", open && "rotate-180")}
@@ -123,7 +124,7 @@ export function OrgSwitcher() {
                 )}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-foreground">{m.name}</span>
+                  <span className="block truncate font-medium text-foreground">{orgDisplayName(m.name, t.decisionGuards.untitledCompany)}</span>
                   <span className="block text-[11px] text-muted-foreground">
                     {s.roles[m.role] ?? m.role}
                   </span>

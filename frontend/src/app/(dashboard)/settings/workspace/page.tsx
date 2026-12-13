@@ -38,6 +38,8 @@ import { PageHead } from "@/components/brand-app/PageHead";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import type { MessageTree } from "@/lib/i18n";
 import { invitableRoles } from "@/lib/roles";
+import { orgDisplayName } from "@/lib/org-name";
+import { CurrencyChangeDialog, type CurrencyChange } from "@/components/org/CurrencyChangeDialog";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -365,21 +367,38 @@ function LocaleSettingsPanel({
   const [focus, setFocus] = useState(Boolean(org.focus_mode));
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<"ok" | "err" | null>(null);
+  const [pendingChange, setPendingChange] = useState<CurrencyChange | null>(null);
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
+    await save(false);
+  }
+
+  async function save(acknowledged: boolean) {
     if (!isAdmin) return;
     setSaving(true);
     setSaveMsg(null);
     try {
       const packs = trPack ? ["tr"] : [];
       // The company currency decides how every currency-less document is read: changing it is a decision
-      // (owner or admin, recorded), not a field of the generic update.
+      // (owner or admin, recorded), not a field of the generic update. When existing figures would leave the
+      // headline, the person is told first and says yes (the server refuses without it).
       if (currency !== (org.base_currency ?? "USD")) {
+        if (!acknowledged) {
+          const check = await fetch(`${API_BASE}/api/v1/org/base-currency?to=${encodeURIComponent(currency)}`, {
+            headers: await headers(),
+          });
+          if (!check.ok) throw new Error(t.decisionGuards.currencyChange.checkFailed);
+          const impact = (await check.json())?.data?.change;
+          if (impact?.needs_confirmation) {
+            setPendingChange({ from: impact.from, to: impact.to, rows: impact.rows_left_out });
+            return;
+          }
+        }
         const confirmed = await fetch(`${API_BASE}/api/v1/org/base-currency`, {
           method: "POST",
           headers: await headers(),
-          body: JSON.stringify({ currency }),
+          body: JSON.stringify({ currency, acknowledge_change: acknowledged }),
         });
         if (!confirmed.ok) throw new Error(ws.locale.saveFailed);
       }
@@ -424,6 +443,12 @@ function LocaleSettingsPanel({
           {ws.locale.subtitle}
         </p>
       </div>
+      <CurrencyChangeDialog
+        change={pendingChange}
+        busy={saving}
+        onCancel={() => setPendingChange(null)}
+        onConfirm={() => { setPendingChange(null); void save(true); }}
+      />
       <form onSubmit={handleSave} className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="org-locale" className="mb-1 block text-xs font-medium">{ws.locale.localeLabel}</label>
@@ -748,7 +773,7 @@ export default function WorkspaceSettingsPage() {
               <Building2 className="h-5 w-5 text-primary" aria-hidden="true" />
             </div>
             <div className="flex-1">
-              <p className="font-semibold">{org.name}</p>
+              <p className="font-semibold">{orgDisplayName(org.name, t.decisionGuards.untitledCompany)}</p>
               <p className="text-xs text-muted-foreground">/{org.slug}</p>
               <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
                 <span className="rounded bg-muted px-2 py-0.5">{planName ? ws.planBadge.replace("{plan}", planName) : ws.planUnknown}</span>

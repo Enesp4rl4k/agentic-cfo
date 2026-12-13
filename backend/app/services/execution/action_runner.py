@@ -99,9 +99,9 @@ class ActionRunner:
         self,
         action_id: str,
         rejected_by_user_id: str = "CEO",
-        reason: str = "CEO tarafından reddedildi",
+        reason: str | None = None,
     ) -> bool:
-        """CEO tarafından aksiyonun iptal edilmesi."""
+        """CEO tarafından aksiyonun iptal edilmesi. `reason` yalnızca kişinin yazdığı gerekçedir; yazılmadıysa None kalır."""
         return self.memory.update_action_status(
             action_id=action_id,
             status="rejected",

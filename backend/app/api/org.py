@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import is_platform_operator
 from app.api.auth import _bearer, get_current_user
+from app.api.org_name import org_name_or_422
 from app.config import get_settings
 from app.core.email_address import normalize_email
 from app.database import get_db
@@ -255,7 +256,7 @@ async def create_org(
     if body.slug and body.slug.lower().startswith("demo-"):
         raise HTTPException(status_code=422, detail="'demo-' öneki ayrılmıştır; başka bir kısa ad seçin.")
     org = await create_organisation(
-        db, name=body.name, slug=body.slug, description=body.description, country_code=body.country_code
+        db, name=org_name_or_422(body.name), slug=body.slug, description=body.description, country_code=body.country_code
     )
 
     # Set user as owner of the new org. `current_user` may be a cached instance
@@ -313,7 +314,7 @@ async def update_org(
     org = await _require_admin(current_user, db)
     before = identity_view(org)
     if body.name is not None:
-        org.name = body.name
+        org.name = org_name_or_422(body.name)
     if body.description is not None:
         org.description = body.description
     if body.logo_url is not None:

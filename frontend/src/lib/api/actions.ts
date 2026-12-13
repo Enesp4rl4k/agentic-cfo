@@ -25,7 +25,8 @@ export async function approveAction(actionId: string, customParams?: Record<stri
   return res.data;
 }
 
+/** A rejection carries the person's own words or none: an empty reason is sent as null, never as a sentence we wrote. */
 export async function rejectAction(actionId: string, reason?: string) {
-  const res = await apiClient.post(`/actions/${actionId}/reject`, { reason: reason || "CEO tarafından uygun bulunmadı" });
+  const res = await apiClient.post(`/actions/${actionId}/reject`, { reason: reason?.trim() || null });
   return res.data;
 }

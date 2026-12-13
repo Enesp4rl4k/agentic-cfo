@@ -44,6 +44,7 @@ from app.services import account_identity, held_direction, held_rows
 from app.services.acting_role import acting_role
 from app.services.decisions import record_decision
 from app.services.ingest.currencies import is_currency_code
+from app.services.ledger_base import rows_left_out_by_change
 
 router = APIRouter()
 
@@ -65,6 +66,9 @@ class HeldAction(BaseModel):
 
 class CurrencyConfirmation(BaseModel):
     currency: str = Field(min_length=3, max_length=3)
+    # Changing a currency the ledger is already read in moves existing figures out of the headline: a person
+    # says they know ("acknowledge_change"), the same way a decision names what it decides.
+    acknowledge_change: bool = False
 
 
 class FileDirectionAnswer(BaseModel):
@@ -246,13 +250,19 @@ async def revoke_direction_mapping(
 
 @router.get("/org/base-currency", dependencies=[Depends(require_member)])
 async def get_base_currency(
-    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+    to: str | None = None, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> dict:
     org = await db.get(Organization, _org(user))
     confirmed = org is not None and org.base_currency_confirmed_at is not None
     waiting = len(await held_rows.pending_rows(db, _org(user), reason=held_rows.CURRENCY_REASON))
+    extra: dict[str, Any] = {}
+    if to is not None and is_currency_code(to.strip().upper()):
+        # Asked only by the screen that is about to change the currency: what the change would do to the ledger.
+        was, left_out = await rows_left_out_by_change(db, _org(user), to)
+        extra["change"] = {"from": was, "to": to.strip().upper(), "rows_left_out": left_out, "needs_confirmation": left_out > 0}
     return {
         "data": {
+            **extra,
             # The stored value is only the column default until someone confirms it.
             "currency": org.base_currency if org is not None and confirmed else None,
             "confirmed": confirmed,
@@ -278,6 +288,17 @@ async def confirm_base_currency(
     org = await db.get(Organization, _org(user))
     if org is None:
         raise _not_found()
+    was, left_out = await rows_left_out_by_change(db, org.id, code)
+    if left_out and not body.acknowledge_change:
+        raise HTTPException(status_code=409, detail={
+            "message": (
+                f"Şirket para birimini {was} yerine {code} yaparsanız defterdeki {left_out} kayıt {code} toplamlarının "
+                f"dışında kalır. Bu kayıtlar çevrilmez ve etiketleri değişmez; kendi para biriminde ayrı gösterilir. "
+                "Değişikliği bilerek yapıyorsanız onaylayın."
+            ),
+            "error_code": "base_currency_change_needs_confirmation",
+            "from": was, "to": code, "rows_left_out": left_out,
+        })
     before = {"currency": org.base_currency, "confirmed": org.base_currency_confirmed_at is not None}
     org.base_currency = code
     org.base_currency_confirmed_at = datetime.now(UTC)
@@ -285,7 +306,7 @@ async def confirm_base_currency(
     await record_decision(
         db, org_id=org.id, kind=DecisionKind.BASE_CURRENCY_CONFIRMATION, target_type="organization",
         target_id=org.id, outcome=code, decided_via=DecidedVia.HUMAN, decided_by=user.id,
-        before=before, after={"currency": code, "confirmed": True},
+        before=before, after={"currency": code, "confirmed": True, **({"acknowledged_rows_left_out": left_out} if left_out else {})},
     )
     released, jobs = await held_rows.fill_currency(db, org.id, user.id, code)
     review = await held_rows.assumed_under_other_currency(db, org.id, code)

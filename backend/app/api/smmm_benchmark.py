@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import current_user_org_matches
 from app.api.auth import get_current_user
+from app.api.org_name import org_name_or_422
 from app.core.clock import business_today
 from app.database import get_db
 from app.models.user import User
@@ -204,6 +205,7 @@ async def smmm_add_client(
     """Yeni müşteri firma ekle."""
     from app.models.smmm_portal import SMMMMuhasebeci, SMMMMusteriKayit
 
+    firma_adi = org_name_or_422(req.firma_adi)
     user_id = _get_user_id(current_user)
     stmt    = select(SMMMMuhasebeci).where(SMMMMuhasebeci.user_id == user_id)
     m       = (await db.execute(stmt)).scalar_one_or_none()
@@ -229,7 +231,7 @@ async def smmm_add_client(
 
     client_org = await create_client_org(
         db,
-        name=req.firma_adi,
+        name=firma_adi,
         accountant_user_id=str(current_user.id),
         home_org_id=str(current_user.org_id) if current_user.org_id else None,
         home_role=str(current_user.role),
@@ -238,7 +240,7 @@ async def smmm_add_client(
     client = SMMMMusteriKayit(
         muhasebeci_id = m.id,
         client_org_id = client_org.id,
-        firma_adi     = req.firma_adi,
+        firma_adi     = firma_adi,
         vergi_no      = req.vergi_no,
         sektor        = req.sektor,
         buyukluk      = req.buyukluk,
@@ -275,7 +277,10 @@ async def smmm_update_client(
     if not client:
         raise HTTPException(status_code=404, detail="Müşteri bulunamadı")
 
-    for field_name, value in req.model_dump(exclude_none=True).items():
+    changes = req.model_dump(exclude_none=True)
+    if "firma_adi" in changes:
+        changes["firma_adi"] = org_name_or_422(changes["firma_adi"])
+    for field_name, value in changes.items():
         setattr(client, field_name, value)
     await db.commit()
     return {"data": {"client": client.to_dict()}, "error": None}

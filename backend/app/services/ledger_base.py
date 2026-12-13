@@ -43,3 +43,18 @@ async def effective_base_of(db: AsyncSession, org_id: str) -> EffectiveBase:
 async def base_currency_of(db: AsyncSession, org_id: str) -> str:
     """The currency a computation over this organisation's rows runs on (`EffectiveBase.run_currency`)."""
     return (await effective_base_of(db, org_id)).run_currency or DEFAULT_BASE
+
+
+async def rows_left_out_by_change(db: AsyncSession, org_id: str, code: str) -> tuple[str | None, int]:
+    """What choosing `code` as the company currency does to figures already in the ledger.
+
+    Returns the current headline currency and how many ledger rows are in another currency than `code`.
+    Nothing is converted or relabelled: those rows keep the currency they were booked in, so they leave
+    the headline and appear as their own sub-total ("çevrilmedi"). (None, 0) when there is no headline
+    to change (no data, or several currencies and nobody has chosen yet) or `code` is the headline.
+    """
+    eb = await effective_base_of(db, org_id)
+    new = normalise(code)
+    if eb.currency is None or eb.currency == new:
+        return eb.currency, 0
+    return eb.currency, sum(n for c, n in eb.present.items() if c != new)
