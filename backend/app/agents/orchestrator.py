@@ -106,12 +106,8 @@ def _is_skipped(state: CFOState, agent_name: str) -> bool:
 
 
 def _update_reflection(state: CFOState, agent: str, narrative: str, context: dict) -> dict:
-    """
-    Run ReflectionAgent on a narrative and merge the score into state.
-    Returns a patch dict with updated reflection_scores.
-    A section that computed nothing (`computed: false`) has no analysis to grade: its narrative is the reason it
-    is missing, which would score as a too-short narrative and hold the whole run for review.
-    """
+    """Grade a narrative with ReflectionAgent; return a patch with the updated reflection_scores.
+    A section with `computed: false` is not graded: its narrative is only the reason the figures are missing."""
     if context.get("computed") is False:
         return {}
     try:
