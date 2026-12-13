@@ -109,7 +109,11 @@ def _update_reflection(state: CFOState, agent: str, narrative: str, context: dic
     """
     Run ReflectionAgent on a narrative and merge the score into state.
     Returns a patch dict with updated reflection_scores.
+    A section that computed nothing (`computed: false`) has no analysis to grade: its narrative is the reason it
+    is missing, which would score as a too-short narrative and hold the whole run for review.
     """
+    if context.get("computed") is False:
+        return {}
     try:
         result = _reflector.evaluate_narrative(narrative, context)
         scores = dict(state.get("reflection_scores") or {})

@@ -209,3 +209,12 @@ def test_benchmark_and_sensitivity_refuse_a_null_instead_of_comparing_zero():
         assert err.value.status_code == 422
     finally:
         benchmark._get_pnl = orig
+
+
+def test_a_section_that_computed_nothing_is_not_graded_as_a_too_short_narrative():
+    """Its narrative is the reason it is missing; scoring that as analysis would hold every invoice-only run."""
+    from app.agents.orchestrator import _update_reflection
+
+    assert _update_reflection({}, "cashflow", "Nakit akışı hesaplanmadı.", {"computed": False}) == {}
+    scored = _update_reflection({}, "cashflow", "Nakit akışı hesaplanmadı.", {"computed": True})
+    assert "cashflow" in scored["reflection_scores"]
