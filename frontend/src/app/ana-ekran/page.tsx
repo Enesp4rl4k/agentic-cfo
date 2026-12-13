@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { Loader2 } from "lucide-react";
 import { baslangicDurumu } from "@/lib/api/baslangic";
 import { useI18n } from "@/hooks/useI18n";
@@ -25,6 +26,10 @@ export default function AnaEkranPage() {
   const routerRef = useRef(router);
   routerRef.current = router;
   const { t } = useI18n();
+  const { data: session } = useSession();
+  // Read through a ref too: a read-only member (an invited accountant) starts on the week, not on the first-steps guide.
+  const roleRef = useRef(session?.user?.role);
+  roleRef.current = session?.user?.role;
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
@@ -32,7 +37,7 @@ export default function AnaEkranPage() {
     const go = (finished: number | null) => {
       if (done) return;
       done = true;
-      routerRef.current.replace(homeAfterSignIn(finished));
+      routerRef.current.replace(homeAfterSignIn(finished, roleRef.current));
     };
     const timer = setTimeout(() => go(null), HOME_DECISION_MS);
     const hint = setTimeout(() => setSlow(true), 2000);

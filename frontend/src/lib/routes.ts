@@ -24,11 +24,16 @@ export const FIRST_STEPS_ROUTE = "/baslangic";
 /** The customer's everyday screen once there is an analysis. */
 export const DAILY_ROUTE = "/nakit-radari";
 
+/** The week on one screen: where a read-only member starts. */
+export const WEEK_ROUTE = "/bu-hafta";
+
 /** How long `/ana-ekran` waits for the first-steps answer before it opens the daily screen anyway. */
 export const HOME_DECISION_MS = 4000;
 
 /** Where APP_HOME sends a company with `finished` completed analyses; unknown (null) goes to the daily screen. */
-export function homeAfterSignIn(finished: number | null): string {
+export function homeAfterSignIn(finished: number | null, role?: string | null): string {
+  // A read-only member (an invited accountant) has no documents to bring: the first-steps guide is not theirs.
+  if (role === "viewer") return WEEK_ROUTE;
   return finished === 0 ? FIRST_STEPS_ROUTE : DAILY_ROUTE;
 }
 

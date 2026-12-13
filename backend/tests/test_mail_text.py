@@ -240,3 +240,25 @@ async def test_rows_are_written_once_per_key(db):
     )
     rows = (await db.execute(select(OutboxMessage).where(OutboxMessage.key == "org_invite:d1"))).scalars().all()
     assert len(rows) == 1
+
+
+async def test_viewer_invitation_says_who_invited_that_it_is_read_only_and_can_be_withdrawn(db):
+    tr = await outbox_immediate.enqueue_org_invite(
+        db, invite_id="v1", org_id="org-tr", email="mm@x.com", org_name="Örnek Ltd", role="viewer",
+        accept_url="https://app.example/x", expires_at=EXPIRES, inviter_name="Ayşe Yılmaz",
+    )
+    _assert_turkish(tr.body)
+    assert "Ayşe Yılmaz sizi Örnek Ltd şirketine" in tr.body and "salt okunur" in tr.body
+    assert "Hiçbir şeyi değiştiremez" in tr.body and "istediği zaman kaldırabilir" in tr.body
+    en = await outbox_immediate.enqueue_org_invite(
+        db, invite_id="v2", org_id="org-en", email="mm@x.com", org_name="Sample Ltd", role="viewer",
+        accept_url="https://app.example/x", expires_at=EXPIRES, inviter_name="Ann Lee",
+    )
+    _assert_english(en.body)
+    assert "Ann Lee has invited you" in en.body and "read-only" in en.body and "at any time" in en.body
+    # Any other role keeps the plain invitation: no read-only promise it could not keep.
+    cfo = await outbox_immediate.enqueue_org_invite(
+        db, invite_id="v3", org_id="org-tr", email="mm@x.com", org_name="Örnek Ltd", role="cfo",
+        accept_url="https://app.example/x", expires_at=EXPIRES,
+    )
+    assert "salt okunur" not in cfo.body

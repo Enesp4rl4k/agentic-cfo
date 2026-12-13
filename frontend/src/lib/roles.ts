@@ -107,6 +107,15 @@ export function invitableRoles(inviterRole: string | null | undefined): readonly
 }
 
 /**
+ * Read-only access: the `viewer` role, the one an invited accountant gets. Not "may not write" (an analyst may not
+ * either, but brings data in): the screens that show a "read-only access" line and hide the menu entries that
+ * lead to other pages ask this.
+ */
+export function isReadOnlyViewer(role: string | null | undefined): boolean {
+  return role === "viewer";
+}
+
+/**
  * The one owner of a company (one per company). Some settings are the owner's alone: an admin decides
  * under them, so an admin may read them but not move them (`materiality`, the IP allow-list).
  * Not a role class: the backend checks `role == "owner"` on those routes, there is no shared set to mirror.

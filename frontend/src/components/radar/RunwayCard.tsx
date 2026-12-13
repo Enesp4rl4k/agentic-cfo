@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
+import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/hooks/useI18n";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +41,7 @@ export function RunwayCard({
   copy: Copy;
   locale: string;
 }>) {
+  const canUpload = useCan("upload").allowed; // the way to upload is not offered to a read-only member
   const critical = level === "critical";
   const attend = attention && !critical;
   const measured = status === "computed" || status === "not_burning";
@@ -80,7 +82,7 @@ export function RunwayCard({
       <p className="m-0 text-sm text-muted-foreground" data-testid="runway-text">
         {text}
       </p>
-      {uploadHref && (
+      {uploadHref && canUpload && (
         <Link href={uploadHref} className="text-sm underline" data-testid="runway-upload">
           {copy.runwayUploadLink}
         </Link>

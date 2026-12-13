@@ -97,29 +97,44 @@ async def _write(
 
 async def enqueue_org_invite(
     db: AsyncSession, *, invite_id: str, org_id: str, email: str, org_name: str, role: str,
-    accept_url: str, expires_at: datetime,
+    accept_url: str, expires_at: datetime, inviter_name: str = "",
 ) -> OutboxMessage:
-    """The invitation e-mail, to the address invited."""
+    """The invitation e-mail, to the address invited.
+
+    A `viewer` invitation is the read-only one (an accountant looking at the weekly picture): it says who
+    invited, for which company, that nothing can be changed or approved, and that access can be withdrawn."""
     loc = await mail_text.mail_locale(db, org_id)
     name, brand = _line(org_name), mail_text.brand_name()
     label = mail_text.role_label(role, loc)  # an unknown role is left out, never shown as a code
     until = mail_text.date_text(expires_at.date(), loc)
+    by = _line(inviter_name, 80)
+    read_only = str(role).strip().lower() == "viewer"
     if loc == mail_text.EN:
         subject = f"{brand}: you have been invited to {name}"
         paragraphs = [
-            f"You have been invited to join {name} on {brand}." + (f" Your role: {label}." if label else ""),
+            (f"{by} has invited you" if by else "You have been invited")
+            + f" to join {name} on {brand}." + (f" Your role: {label}." if label else ""),
             f"Accept the invitation: {accept_url}",
             f"The link is valid until {until}.",
         ]
+        if read_only:
+            paragraphs.insert(1, "This is read-only access to the company's weekly picture: cash position, "
+                              "this week's work, payables and receivables, and the weekly briefing. You cannot change "
+                              "or approve anything or upload files, and the company can remove your access at any time.")
         why = f"You are receiving this because someone invited this address to {name} on {brand}."
     else:
         subject = f"{brand}: {name} şirketine davet edildiniz"
         paragraphs = [
-            f"{name} şirketine {brand} üzerinde katılmanız için davet edildiniz."
+            (f"{by} sizi {name} şirketine {brand} üzerinde katılmanız için davet etti." if by
+             else f"{name} şirketine {brand} üzerinde katılmanız için davet edildiniz.")
             + (f" Rolünüz: {label}." if label else ""),
             f"Daveti kabul etmek için: {accept_url}",
             f"Bağlantı {until} tarihine kadar geçerlidir.",
         ]
+        if read_only:
+            paragraphs.insert(1, "Bu, şirketin haftalık tablosuna salt okunur erişimdir: nakit durumu, bu haftanın işi, "
+                              "ödenecekler ve tahsil edilecekler ile haftalık bülten. Hiçbir şeyi değiştiremez, onay "
+                              "veremez ve dosya yükleyemezsiniz; şirket erişiminizi istediği zaman kaldırabilir.")
         why = f"Bu e-postayı, biri bu adresi {brand} üzerinde {name} şirketine davet ettiği için aldınız."
     return await _write(
         db, kind="org_invite", key=f"org_invite:{invite_id}", org_id=org_id, channel="email",

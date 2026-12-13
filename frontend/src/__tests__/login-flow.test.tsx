@@ -113,6 +113,10 @@ describe("APP_HOME", () => {
     expect(homeAfterSignIn(0)).toBe("/baslangic");
     expect(homeAfterSignIn(3)).toBe("/nakit-radari");
     expect(homeAfterSignIn(null)).toBe("/nakit-radari");
+    // A read-only member (an invited accountant) starts on the week, never on the first-steps guide.
+    expect(homeAfterSignIn(0, "viewer")).toBe("/bu-hafta");
+    expect(homeAfterSignIn(3, "viewer")).toBe("/bu-hafta");
+    expect(homeAfterSignIn(0, "owner")).toBe("/baslangic");
   });
 
   it.each([

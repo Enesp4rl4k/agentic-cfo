@@ -29,6 +29,7 @@ import {
 } from "@/hooks/useNotifications";
 import { rebuildSemantic } from "@/lib/api/semantic";
 import { useI18n } from "@/hooks/useI18n";
+import { AccountantInviteCard } from "@/components/org/AccountantInviteCard";
 import { BriefingRecipientsCard } from "@/components/org/BriefingRecipientsCard";
 import { MaterialityCard } from "@/components/org/MaterialityCard";
 import { IpAllowListCard } from "@/components/org/IpAllowListCard";
@@ -854,6 +855,10 @@ export default function WorkspaceSettingsPage() {
             )}
           </div>
         </div>
+      )}
+
+      {isAdmin && loaded && !error && (
+        <AccountantInviteCard members={members} currentUserId={session?.user.id} onChanged={() => void loadData()} />
       )}
 
       {/* Invite */}

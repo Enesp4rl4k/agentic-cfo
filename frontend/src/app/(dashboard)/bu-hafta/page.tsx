@@ -5,6 +5,7 @@ import { CashSection } from "@/components/bu-hafta/CashSection";
 import { PayablesSection, ReceivablesSection } from "@/components/bu-hafta/MoneySections";
 import { NotIncludedSection } from "@/components/bu-hafta/NotIncludedSection";
 import { PageHead } from "@/components/brand-app/PageHead";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
 import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
 import { useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
@@ -24,6 +25,7 @@ export default function BuHaftaPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-8 p-4 sm:p-8">
       <PageHead step={1} title={copy.title} subtitle={copy.subtitle} />
+      <ReadOnlyNotice />
       <LedgerUpdateNotice state={ledgerUpdate} />
       <CashSection />
       <BriefingSection />
