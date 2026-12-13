@@ -35,7 +35,7 @@ def amount(cents: int | None) -> str:
     """Integer kurus as a plain decimal string: 123450 -> 1234.50."""
     if cents is None:
         return ""
-    return str((Decimal(int(cents)) / 100).quantize(Decimal("0.01")))
+    return f"{Decimal(int(cents)) / Decimal(100):.2f}"
 
 
 def _text(value: Any) -> str:
