@@ -57,7 +57,8 @@ async function inNewContext<T>(browser: Browser, email: string, body: (page: Pag
 async function inviteOnScreen(browser: Browser, email: string, role: "smmm" | "analyst" | "viewer"): Promise<string> {
   await inNewContext(browser, OWNER, async (page) => {
     await page.goto("/settings/workspace");
-    const form = page.locator("form").filter({ has: page.locator('input[type="email"]') });
+    // The role form, not the accountant card (which has an e-mail field too, but no role to choose).
+    const form = page.locator("form").filter({ has: page.locator("select") });
     await form.locator('input[type="email"]').fill(email);
     await form.locator("select").selectOption(role);
     await form.getByRole("button").click();
