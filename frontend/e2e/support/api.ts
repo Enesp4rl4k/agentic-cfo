@@ -2,9 +2,9 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 
-export const API = "http://localhost:8000/api/v1";
+export const API = `http://localhost:${process.env.E2E_API_BASE_PORT ?? 8000}/api/v1`;
 /** The same API with a model behind it (the stub), used by the boardroom step only. */
-export const API_WITH_MODEL = "http://localhost:8001/api/v1";
+export const API_WITH_MODEL = `http://localhost:${Number(process.env.E2E_API_BASE_PORT ?? 8000) + 1}/api/v1`;
 export const PASSWORD = "Pilot-2026-pass";
 
 type Login = { token: string; userId: string; role: string; orgId: string | null };

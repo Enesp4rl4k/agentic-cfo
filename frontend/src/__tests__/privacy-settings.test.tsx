@@ -70,9 +70,11 @@ describe("Veri ve gizlilik", () => {
     serve(overview());
     render(<PrivacyPanel />);
     expect(await screen.findByText("Veri ve gizlilik")).toBeTruthy();
-    expect(screen.getByText("LLM sağlayıcısı")).toBeTruthy();
+    // A provider the page knows is worded in Turkish by its key; the server's own (English) text is only the fallback.
+    expect(screen.getByText(tr.settingsPrivacy.thirdParties.items.llm_provider.name)).toBeTruthy();
     expect(screen.getByText(tr.settingsPrivacy.thirdParties.notMasked)).toBeTruthy();
-    expect(screen.getByText(/transactions, uploads/)).toBeTruthy();
+    // The internal table names behind it are not shown to a customer.
+    expect(screen.queryByText(/transactions, uploads/)).toBeNull();
     expect(screen.getByText(tr.settingsPrivacy.retention.dryRunOn)).toBeTruthy();
   });
 

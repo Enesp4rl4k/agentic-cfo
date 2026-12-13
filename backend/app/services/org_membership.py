@@ -17,7 +17,6 @@ accepting its invitation, and an accountant adding a client.
 
 from __future__ import annotations
 
-import re
 import uuid
 
 from sqlalchemy import select
@@ -25,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.organization import Organization, OrgMembership
 from app.models.user import User, UserRole
+from app.services.org_provisioning import slugify
 
 VALID_ROLES = frozenset(r.value for r in UserRole)
 
@@ -54,8 +54,8 @@ async def ensure_membership(
 
 
 def _slug(name: str) -> str:
-    base = re.sub(r"[\s_-]+", "-", re.sub(r"[^\w\s-]", "", name.lower().strip())).strip("-")
-    return f"{base[:60] or 'musteri'}-{uuid.uuid4().hex[:6]}"
+    base = slugify(name)[:60].strip("-")
+    return f"{base or 'musteri'}-{uuid.uuid4().hex[:6]}"
 
 
 async def create_client_org(

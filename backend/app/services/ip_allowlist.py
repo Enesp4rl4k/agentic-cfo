@@ -68,7 +68,7 @@ def normalise(cidrs: list[str]) -> list[str]:
         try:
             net = ipaddress.ip_network(text, strict=True)
         except ValueError:
-            raise AllowListError(f"Geçersiz CIDR formatı: '{text[:60]}'") from None
+            raise AllowListError(f"Geçersiz adres ya da ağ aralığı: '{text[:60]}'") from None
         if net.prefixlen == 0:
             raise AllowListError("0.0.0.0/0 ve ::/0 herkese izin verir; listeyi kapatın.")
         if isinstance(net, ipaddress.IPv6Network) and net.network_address.ipv4_mapped is not None:
