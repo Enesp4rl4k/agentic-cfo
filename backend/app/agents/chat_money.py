@@ -15,7 +15,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from app.core.currency_totals import AMBIGUOUS, SINGLE_UNCONFIRMED, fmt_amount, normalise
+from app.core.currency_totals import (
+    AMBIGUOUS,
+    SINGLE_UNCONFIRMED,
+    fmt_amount,
+    fmt_percent,
+    normalise,
+)
 
 _PAIRS = (
     ("revenue_cents", "revenue"), ("expense_cents", "expense"),
@@ -53,9 +59,14 @@ def figure_currency(*sources: Mapping[str, Any] | None) -> FigureCurrency:
     return FigureCurrency(None)
 
 
-def amount(value: float, cur: FigureCurrency, decimals: int = 0) -> str:
-    """`value` in major units, labelled with the figures' currency (or bare)."""
+def amount(value: float | None, cur: FigureCurrency, decimals: int = 0) -> str:
+    """`value` in major units, labelled with the figures' currency (or bare); None (never computed) says so."""
     return fmt_amount(value, cur.code, decimals)
+
+
+def percent(ratio: float | None, decimals: int = 1) -> str:
+    """A margin as `12.3%`; one that was never computed (None) as "hesaplanmadı", not as 0%."""
+    return fmt_percent(ratio, decimals)
 
 
 def amount_tr(value: float, cur: FigureCurrency) -> str:

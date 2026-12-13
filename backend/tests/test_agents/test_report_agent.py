@@ -207,11 +207,11 @@ class TestBuildDashboardJson:
         result = _build_dashboard_json({})
         assert isinstance(result, dict)
 
-    def test_missing_pnl_key_defaults_to_zero(self):
+    def test_missing_pnl_is_missing_not_zero(self):
         state = _make_state()
         del state["pnl"]
         result = _build_dashboard_json(state)
-        assert result["pnl"]["revenue"] == 0.0
+        assert result["pnl"]["revenue"] is None
 
     def test_no_forecast_no_runway_kpi(self):
         state = _make_state()

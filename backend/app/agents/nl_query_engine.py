@@ -30,7 +30,7 @@ import re
 from typing import Any
 
 from app.agents.chat_money import figure_currency
-from app.core.currency_totals import fmt_amount
+from app.core.currency_totals import NOT_COMPUTED_TEXT, fmt_amount, fmt_percent
 from app.services.runway_display import PROMPT_RULE, runway_for_display
 
 logger = logging.getLogger(__name__)
@@ -250,16 +250,18 @@ async def generate_nl_insight(
     cur = figure_currency(pnl, cf, dashboard.get("currency_scope"))  # the stored analysis's currency; bare when none
 
     def fmt(v: Any) -> str:
+        if v is None:  # a figure nobody computed is said so, never "None" or 0
+            return NOT_COMPUTED_TEXT
         if isinstance(v, (int, float)):
             return fmt_amount(v, cur.code) if abs(v) > 100 else f"{v:.2f}"
         return str(v)
 
     compact_context = (
-        f"Gelir: {fmt(pnl.get('revenue', 0))} | "
-        f"Net Kâr: {fmt(pnl.get('net_income', 0))} ({pnl.get('net_margin', 0)*100:.1f}%) | "
-        f"Net Nakit: {fmt(cf.get('net_change', 0))} | "
+        f"Gelir: {fmt(pnl.get('revenue'))} | "
+        f"Net Kâr: {fmt(pnl.get('net_income'))} ({fmt_percent(pnl.get('net_margin'))}) | "
+        f"Net Nakit: {fmt(cf.get('net_change'))} | "
         f"Intent: {query_result['intent']} | "
-        f"Sorgu sonucu: {str(query_result['value'])[:300]}"
+        f"Sorgu sonucu: {NOT_COMPUTED_TEXT if query_result['value'] is None else str(query_result['value'])[:300]}"
     )
 
     _system = (
@@ -353,16 +355,18 @@ async def generate_nl_insight_stream(
     cur = figure_currency(pnl, cf, dashboard.get("currency_scope"))
 
     def fmt(v: Any) -> str:
+        if v is None:  # a figure nobody computed is said so, never "None" or 0
+            return NOT_COMPUTED_TEXT
         if isinstance(v, (int, float)):
             return fmt_amount(v, cur.code) if abs(v) > 100 else f"{v:.2f}"
         return str(v)
 
     compact_context = (
-        f"Gelir: {fmt(pnl.get('revenue', 0))} | "
-        f"Net Kâr: {fmt(pnl.get('net_income', 0))} ({pnl.get('net_margin', 0)*100:.1f}%) | "
-        f"Net Nakit: {fmt(cf.get('net_change', 0))} | "
+        f"Gelir: {fmt(pnl.get('revenue'))} | "
+        f"Net Kâr: {fmt(pnl.get('net_income'))} ({fmt_percent(pnl.get('net_margin'))}) | "
+        f"Net Nakit: {fmt(cf.get('net_change'))} | "
         f"Intent: {query_result['intent']} | "
-        f"Sorgu sonucu: {str(query_result['value'])[:300]}"
+        f"Sorgu sonucu: {NOT_COMPUTED_TEXT if query_result['value'] is None else str(query_result['value'])[:300]}"
     )
 
     _system = (

@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from app.core.currency_totals import fmt_amount
+from app.core.currency_totals import NOT_COMPUTED_TEXT, fmt_amount
 from app.core.financial import cents_to_amount
 from app.core.interfaces import IReportExporter
 
@@ -68,8 +68,10 @@ class ExcelReportExporter(IReportExporter):
             ("Gross Margin (%)", pnl.get("gross_margin_pct", 0.0)),
             ("Net Margin (%)", pnl.get("net_margin_pct", 0.0)),
         ]
+        if pnl.get("computed") is False:  # nothing was added up: the sheet says so instead of listing zeros
+            pnl_rows = [(label, NOT_COMPUTED_TEXT) for label, _ in pnl_rows]
         for label, value in pnl_rows:
-            if "Margin" in label:
+            if "Margin" in label and isinstance(value, (int, float)):
                 ws_pnl.append([label, round(value, 2)])
             else:
                 ws_pnl.append([label, _fmt(int(value), cur) if isinstance(value, (int, float)) else value])
@@ -106,8 +108,10 @@ class ExcelReportExporter(IReportExporter):
             ("Financing Cash Flow", cashflow.get("financing", 0)),
             ("Net Cash Change", cashflow.get("net_change", 0)),
         ]
+        if cashflow.get("computed") is False:  # no cash movement: the sheet says so instead of listing zeros
+            cf_rows = [(label, NOT_COMPUTED_TEXT) for label, _ in cf_rows]
         for label, value in cf_rows:
-            ws_cf.append([label, _fmt(int(value), cur)])
+            ws_cf.append([label, _fmt(int(value), cur) if isinstance(value, (int, float)) else value])
 
         ws_cf.append([])
         ws_cf.append(["Monthly Cash Flow"])

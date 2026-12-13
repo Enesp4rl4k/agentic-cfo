@@ -260,16 +260,30 @@ def _labelled(body: str, negative: bool, code: str) -> str:
     return f"{sign}{_LIRA}{body}" if code == "TRY" else f"{sign}{body} {code}"
 
 
-def fmt_amount(value: float, currency: str | None, decimals: int = 0) -> str:
+NOT_COMPUTED_TEXT = "hesaplanmadı"
+MISSING_MARK = "—"
+
+
+def fmt_amount(value: float | None, currency: str | None, decimals: int = 0) -> str:
     """An amount in major units for English-format text (prompts, narratives, exports): `₺1,234`,
     `1,234 USD`, or `1,234` when no currency is known. The label is the currency the figure is in
-    (`pnl["currency"]`, a row's own currency), never a default."""
+    (`pnl["currency"]`, a row's own currency), never a default.
+    A figure that was never computed (None) is written as "hesaplanmadı", never as a number."""
+    if value is None:
+        return NOT_COMPUTED_TEXT
     body = f"{abs(value):,.{decimals}f}"
     return _labelled(body, value < 0 and float(body.replace(",", "")) != 0, normalise(currency))
 
 
-def fmt_compact(value: float, currency: str | None) -> str:
-    """The same, shortened for report tiles: `₺1.2M`, `340K USD`, `5,000`."""
+def fmt_percent(ratio: float | None, decimals: int = 1) -> str:
+    """A ratio as `12.3%`; one that was never computed (None) as "hesaplanmadı", not as 0%."""
+    return NOT_COMPUTED_TEXT if ratio is None else f"{ratio * 100:.{decimals}f}%"
+
+
+def fmt_compact(value: float | None, currency: str | None) -> str:
+    """The same, shortened for report tiles: `₺1.2M`, `340K USD`, `5,000`. None (never computed): "—"."""
+    if value is None:
+        return MISSING_MARK
     v = abs(value)
     body = f"{v / 1_000_000:.1f}M" if v >= 1_000_000 else f"{v / 1_000:.0f}K" if v >= 1_000 else f"{v:,.0f}"
     return _labelled(body, value < 0, normalise(currency))

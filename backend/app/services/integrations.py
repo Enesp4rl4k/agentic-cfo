@@ -26,6 +26,7 @@ import httpx
 
 from app.core import outbound
 from app.core.clock import business_now
+from app.core.currency_totals import NOT_COMPUTED_TEXT
 from app.core.dates import istanbul
 from app.services.ingest.feed import (
     Feed,
@@ -38,6 +39,14 @@ from app.services.ingest.feed import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _sheet_cell(value: float | None, *, lira: bool = False) -> float | str:
+    """One figure of the stored dashboard as a sheet cell: kuruş as lira, a ratio as percent, and a figure that
+    was never computed (None) as the word, never as 0."""
+    if value is None:
+        return NOT_COMPUTED_TEXT
+    return value / 100 if lira else round(value * 100, 1)
 
 
 def _failed(feed: Feed, what: str, exc: Exception) -> FeedResult:
@@ -372,8 +381,8 @@ class GoogleSheetsConnector:
         pnl = cfo_result.get("pnl", {})
         rows = [
             ["Metrik", "Değer", "Güncelleme"],
-            [f"Gelir ({pnl.get('currency')})" if pnl.get("currency") else "Gelir", pnl.get("revenue", 0) / 100, business_now().strftime("%Y-%m-%d %H:%M")],
-            ["Brüt Marj %", round((pnl.get("gross_margin", 0)) * 100, 1), ""],
-            ["Net Marj %",  round((pnl.get("net_margin", 0)) * 100, 1),  ""],
+            [f"Gelir ({pnl.get('currency')})" if pnl.get("currency") else "Gelir", _sheet_cell(pnl.get("revenue"), lira=True), business_now().strftime("%Y-%m-%d %H:%M")],
+            ["Brüt Marj %", _sheet_cell(pnl.get("gross_margin")), ""],
+            ["Net Marj %",  _sheet_cell(pnl.get("net_margin")),  ""],
         ]
         await self.write_sheet(spreadsheet_id, "CFO!A1", rows)

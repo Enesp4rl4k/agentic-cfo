@@ -30,6 +30,11 @@ from app.services.telemetry import trace_agent
 
 logger = logging.getLogger(__name__)
 
+CASHFLOW_NOT_COMPUTED_REASON = (
+    "Nakit akışı hesaplanmadı: nakit hareketi yok (fatura nakit değildir). "
+    "Eksik olan veri: bir banka ekstresi ya da ödeme/tahsilat kayıtları."
+)
+
 OPERATING_CATEGORIES = {
     "revenue", "cogs", "salary", "rent", "utilities",
     "marketing", "technology", "tax", "other_expense", "other_income",
@@ -118,6 +123,10 @@ def _classify_cashflow(
         "financing": financing,
         "net_change": net_change,
         "monthly_series": monthly_series,
+        # No row to add up (an invoice is not cash; only another currency): the zeros above are not a result.
+        # Same convention as the forecast scenarios; the dashboard turns the figures into null.
+        "computed": bool(transactions),
+        "not_computed_reason": None if transactions else CASHFLOW_NOT_COMPUTED_REASON,
         "currency": base,
         "other_currencies": foreign,
         "base_state": base_state,
@@ -318,7 +327,9 @@ async def run_cashflow(state: CFOState, config: AgentRunConfig) -> SkillResult:
                             "türetildi: tahsil edilmemiş satışları ve ödenmemiş giderleri "
                             "içerebilir. Gerçek nakit için banka ekstresi yükleyin."),
             })
-        narrative = await _generate_cashflow_narrative(cashflow, alerts, settings, state=state)
+        # Nothing was computed: the sentence says so, a model is not asked to comment on zeros.
+        narrative = cashflow["not_computed_reason"] if not cashflow["computed"] else await _generate_cashflow_narrative(
+            cashflow, alerts, settings, state=state)
 
         cashflow["alerts"] = alerts
         cashflow["narrative"] = narrative

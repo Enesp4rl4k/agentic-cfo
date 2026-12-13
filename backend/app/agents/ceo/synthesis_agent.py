@@ -553,16 +553,29 @@ def _condense_financial_summary(cfo_state: dict[str, Any]) -> dict[str, Any]:
         import statistics as stats
         monthly_burn = int(stats.mean(s["out"] for s in monthly_series))
 
+    # A stored dashboard carries null for a figure nobody computed. The cross-domain rules below compare these
+    # numbers (`fin["revenue_cents"] > 0`), so the summary gives them 0 to compare with and NAMES what was null in
+    # `figures_not_computed`: a reader of this summary must not present those zeros as results.
+    not_computed = [name for name, section, key in (
+        ("revenue", pnl, "revenue"), ("net_income", pnl, "net_income"), ("net_margin", pnl, "net_margin"),
+        ("gross_margin", pnl, "gross_margin"), ("cash_flow_net", cashflow, "net_change"),
+        ("forecast_base_12m", base_scenario, "twelve_month_net"),
+    ) if section.get(key, 0) is None]
+
+    def known(section: dict[str, Any], key: str) -> Any:
+        return section.get(key) or 0
+
     return {
-        "revenue_cents":         pnl.get("revenue", 0),
-        "net_income_cents":      pnl.get("net_income", 0),
-        "net_margin":            pnl.get("net_margin", 0),
-        "gross_margin":          pnl.get("gross_margin", 0),
-        "cash_flow_net_cents":   cashflow.get("net_change", 0),
+        "figures_not_computed":  not_computed,
+        "revenue_cents":         known(pnl, "revenue"),
+        "net_income_cents":      known(pnl, "net_income"),
+        "net_margin":            known(pnl, "net_margin"),
+        "gross_margin":          known(pnl, "gross_margin"),
+        "cash_flow_net_cents":   known(cashflow, "net_change"),
         "cash_runway_months":    runway,
         **view.fin_fields(),   # basis and sentence travel with the bare number
         "monthly_burn_cents":    monthly_burn,
-        "forecast_base_12m_cents": base_scenario.get("twelve_month_net", 0),
+        "forecast_base_12m_cents": known(base_scenario, "twelve_month_net"),
         "top_alerts":            alerts[:5],
         "narrative":             pnl.get("narrative", ""),
         # What currency the figures above are in, how that was decided, and what was left out of them

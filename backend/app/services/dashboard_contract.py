@@ -39,3 +39,18 @@ def period_opex(pnl: dict[str, Any] | None) -> float | None:
 def revenue(pnl: dict[str, Any] | None) -> float | None:
     """Period revenue in lira."""
     return _num((pnl or {}).get("revenue"))
+
+
+def section_computed(section: dict[str, Any] | None) -> bool:
+    """False when the section says nothing was computed (`computed: false`, the convention the forecast scenarios
+    already use). An older payload without the flag counts as computed."""
+    return (section or {}).get("computed") is not False
+
+
+def figure(section: dict[str, Any] | None, key: str) -> float | None:
+    """One figure of a dashboard section, or None when it was not computed, is absent or is not a number.
+
+    A real zero comes back as 0.0: only a missing figure is None."""
+    if not section_computed(section):
+        return None
+    return _num((section or {}).get(key))

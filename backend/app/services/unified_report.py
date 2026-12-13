@@ -38,9 +38,9 @@ def _fmt_tl(cents: int | float, currency: str | None = None) -> str:
     return fmt_compact((cents or 0) / 100, currency)
 
 
-def _fmt_lira(lira: int | float, currency: str | None = None) -> str:
+def _fmt_lira(lira: int | float | None, currency: str | None = None) -> str:
     """Already-major-unit input (CFO scalars from Report.data / report_agent._fmt boundary)."""
-    return fmt_compact(lira or 0, currency)
+    return fmt_compact(lira, currency)  # None (never computed): "—", not 0
 
 
 def _pct(v: float | None) -> str:
@@ -70,15 +70,15 @@ def _build_cfo_section(cfo: dict[str, Any]) -> dict[str, Any]:
     return {
         "section": "CFO — Finansal Durum",
         "metrics": {
-            "revenue":         _fmt_lira(pnl.get("revenue", 0), cur),
-            "gross_profit":    _fmt_lira(pnl.get("gross_profit", 0), cur),
+            "revenue":         _fmt_lira(pnl.get("revenue"), cur),
+            "gross_profit":    _fmt_lira(pnl.get("gross_profit"), cur),
             "gross_margin":    _pct(pnl.get("gross_margin")),
-            "ebitda":          _fmt_lira(pnl.get("ebitda", 0), cur),
+            "ebitda":          _fmt_lira(pnl.get("ebitda"), cur),
             "ebitda_margin":   _pct(pnl.get("ebitda_margin")),
-            "net_income":      _fmt_lira(pnl.get("net_income", 0), cur),
+            "net_income":      _fmt_lira(pnl.get("net_income"), cur),
             "net_margin":      _pct(pnl.get("net_margin")),
             "cash_runway":     runway_for_display(forecast).text(),
-            "forecast_12m":    _fmt_lira(base.get("twelve_month_net", 0), cur),
+            "forecast_12m":    _fmt_lira(base.get("twelve_month_net"), cur),
         },
         "critical_alerts": [a for a in alerts if a.get("level") == "critical"],
         "anomaly_count":   len(anomalies),
@@ -253,7 +253,7 @@ def build_unified_report(
     # CFO headline
     if cfo:
         pnl = cfo.get("pnl") or {}
-        exec_summary["headline_revenue"]    = _fmt_lira(pnl.get("revenue", 0), pnl.get("currency"))
+        exec_summary["headline_revenue"]    = _fmt_lira(pnl.get("revenue"), pnl.get("currency"))
         exec_summary["headline_net_margin"] = _pct(pnl.get("net_margin"))
 
     # Cross-risks from CEO

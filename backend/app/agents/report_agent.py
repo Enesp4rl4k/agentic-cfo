@@ -33,6 +33,34 @@ def _fmt(cents: float) -> float | str:
     return cents / 100 if isinstance(cents, (int, float)) else cents
 
 
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _lira(section: dict[str, Any], key: str) -> float | None:
+    """A kuruş figure of an agent's result as lira, or None when it was never computed.
+
+    None is "no figure" (the section says `computed: false`, or the agent did not write the key); a real
+    zero stays 0.0. The page shows None as "—", never as ₺0.
+    """
+    value = section.get(key)
+    if section.get("computed") is False or not _is_number(value):
+        return None
+    return value / 100
+
+
+def _ratio(section: dict[str, Any], key: str) -> float | None:
+    """A margin of an agent's result, or None when it was not computed or has no revenue to be a share of."""
+    value = section.get(key)
+    if section.get("computed") is False or not _is_number(value) or not section.get("revenue"):
+        return None
+    return value
+
+
+def _percent(ratio: float | None) -> float | None:
+    return None if ratio is None else round(ratio * 100, 1)
+
+
 def _currency_scope(state: CFOState) -> dict[str, Any]:
     foreign = state.get("foreign_totals") or []
     left_out = sum(int(f.get("rows") or 0) for f in foreign)
@@ -58,30 +86,31 @@ def _build_dashboard_json(state: CFOState) -> dict[str, Any]:
     cashflow = state.get("cashflow", {})
     forecast = state.get("forecast", {})
     transactions = state.get("transactions", [])
+    opex = pnl.get("opex") or {}
 
-    # KPI cards
+    # KPI cards (a figure that was not computed is None, not 0)
     kpis = [
         {
             "label": "Revenue",
-            "value": _fmt(pnl.get("revenue", 0)),
+            "value": _lira(pnl, "revenue"),
             "format": "currency",
             "trend": None,
         },
         {
             "label": "Net Income",
-            "value": _fmt(pnl.get("net_income", 0)),
+            "value": _lira(pnl, "net_income"),
             "format": "currency",
             "trend": None,
         },
         {
             "label": "Gross Margin",
-            "value": round(pnl.get("gross_margin", 0) * 100, 1),
+            "value": _percent(_ratio(pnl, "gross_margin")),
             "format": "percent",
             "trend": None,
         },
         {
             "label": "Net Cash Flow",
-            "value": _fmt(cashflow.get("net_change", 0)),
+            "value": _lira(cashflow, "net_change"),
             "format": "currency",
             "trend": None,
         },
@@ -126,15 +155,19 @@ def _build_dashboard_json(state: CFOState) -> dict[str, Any]:
         "generated_at": datetime.now(UTC).isoformat(),
         "kpis": kpis,
         "pnl": {
-            "revenue": _fmt(pnl.get("revenue", 0)),
-            "cogs": _fmt(pnl.get("cogs", 0)),
-            "gross_profit": _fmt(pnl.get("gross_profit", 0)),
-            "gross_margin": pnl.get("gross_margin", 0),
-            "ebitda": _fmt(pnl.get("ebitda", 0)),
-            "ebitda_margin": pnl.get("ebitda_margin", 0),
-            "net_income": _fmt(pnl.get("net_income", 0)),
-            "net_margin": pnl.get("net_margin", 0),
-            "opex": {k: _fmt(v) for k, v in pnl.get("opex", {}).items()},
+            # Every figure is None where it was not computed (see `_lira`); a margin is also None with no revenue.
+            # `computed: false` + its reason is the section-wide statement (the forecast scenarios' convention).
+            "computed": pnl.get("computed", True),
+            "not_computed_reason": pnl.get("not_computed_reason"),
+            "revenue": _lira(pnl, "revenue"),
+            "cogs": _lira(pnl, "cogs"),
+            "gross_profit": _lira(pnl, "gross_profit"),
+            "gross_margin": _ratio(pnl, "gross_margin"),
+            "ebitda": _lira(pnl, "ebitda"),
+            "ebitda_margin": _ratio(pnl, "ebitda_margin"),
+            "net_income": _lira(pnl, "net_income"),
+            "net_margin": _ratio(pnl, "net_margin"),
+            "opex": {k: None if pnl.get("computed") is False else _lira(opex, k) for k in opex},
             "narrative": plain_turkish(pnl.get("narrative", "")),
             # The currency these figures are in, how it was decided, and what was left out of them.
             "currency": pnl.get("currency"),
@@ -143,10 +176,12 @@ def _build_dashboard_json(state: CFOState) -> dict[str, Any]:
             "currency_note": pnl.get("currency_note"),
         },
         "cashflow": {
-            "operating": _fmt(cashflow.get("operating", 0)),
-            "investing": _fmt(cashflow.get("investing", 0)),
-            "financing": _fmt(cashflow.get("financing", 0)),
-            "net_change": _fmt(cashflow.get("net_change", 0)),
+            "computed": cashflow.get("computed", True),
+            "not_computed_reason": cashflow.get("not_computed_reason"),
+            "operating": _lira(cashflow, "operating"),
+            "investing": _lira(cashflow, "investing"),
+            "financing": _lira(cashflow, "financing"),
+            "net_change": _lira(cashflow, "net_change"),
             "monthly_series": cashflow.get("monthly_series", []),
             "narrative": plain_turkish(cashflow.get("narrative", "")),
             "alerts": _plain_alerts(cashflow.get("alerts", [])),
@@ -162,8 +197,8 @@ def _build_dashboard_json(state: CFOState) -> dict[str, Any]:
                     "description": v.get("description"),
                     "runway_months": v.get("runway_months"),
                     "runway_basis": v.get("runway_basis"),
-                    "twelve_month_net": _fmt(v.get("twelve_month_net", 0)),
-                    # False: nothing was projected, the 0 above is not a forecast (the page says so, with the reason)
+                    "twelve_month_net": _lira(v, "twelve_month_net"),
+                    # False: nothing was projected, so the figure above is null (the page says so, with the reason)
                     "computed": v.get("computed", True),
                     "not_computed_reason": v.get("not_computed_reason"),
                     "months": v.get("months", []),

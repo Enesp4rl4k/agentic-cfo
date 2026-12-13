@@ -152,7 +152,7 @@ async def build_situation(
     from app.models.anomaly import Anomaly
 
     opex = pnl.get("opex") or {}
-    top_cat = max(opex, key=lambda k: opex[k], default=None)
+    top_cat = max((k for k in opex if opex[k] is not None), key=lambda k: opex[k], default=None)
     base = (forecast.get("scenarios") or {}).get("base") or {}
     anomaly_count = (
         await db.execute(

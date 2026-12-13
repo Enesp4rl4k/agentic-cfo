@@ -30,7 +30,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.core.currency_totals import fmt_amount
+from app.core.currency_totals import fmt_amount, fmt_percent
 from app.services.runway_display import runway_for_display
 
 logger = logging.getLogger(__name__)
@@ -131,12 +131,12 @@ def _summarise_pnl(pnl: dict[str, Any]) -> str:
         f"Revenue:      {_fmt_currency(pnl.get('revenue'), cur)}\n"
         f"COGS:         {_fmt_currency(pnl.get('cogs'), cur)}\n"
         f"Gross Profit: {_fmt_currency(pnl.get('gross_profit'), cur)} "
-        f"({pnl.get('gross_margin', 0) * 100:.1f}%)\n"
+        f"({fmt_percent(pnl.get('gross_margin'))})\n"
         f"OPEX:\n{opex_lines}\n"
         f"EBITDA:       {_fmt_currency(pnl.get('ebitda'), cur)} "
-        f"({pnl.get('ebitda_margin', 0) * 100:.1f}%)\n"
+        f"({fmt_percent(pnl.get('ebitda_margin'))})\n"
         f"Net Income:   {_fmt_currency(pnl.get('net_income'), cur)} "
-        f"({pnl.get('net_margin', 0) * 100:.1f}%)"
+        f"({fmt_percent(pnl.get('net_margin'))})"
     )
 
 

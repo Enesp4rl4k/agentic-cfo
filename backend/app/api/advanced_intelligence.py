@@ -297,12 +297,14 @@ async def temporal_auto_record(
             forecast = cfo_r.get("forecast") or {}
             base_sc  = (forecast.get("scenarios") or {}).get("base") or {}
             metrics  = {
-                "revenue":       pnl.get("revenue", 0),
-                "net_margin":    pnl.get("net_margin", 0),
-                "gross_margin":  pnl.get("gross_margin", 0),
+                "revenue":       pnl.get("revenue"),
+                "net_margin":    pnl.get("net_margin"),
+                "gross_margin":  pnl.get("gross_margin"),
                 "runway_months": base_sc.get("runway_months"),
-                "net_change":    cashflow.get("net_change", 0),
+                "net_change":    cashflow.get("net_change"),
             }
+            # A figure the analysis did not compute is not recorded as a measurement (no 0 in the history).
+            metrics = {k: v for k, v in metrics.items() if v is not None}
         else:
             metrics = {k: v for k, v in (cfo_r or {}).items() if isinstance(v, (int, float))}
 

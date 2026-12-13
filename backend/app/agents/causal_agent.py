@@ -252,8 +252,9 @@ def feature_importance_analysis(
         List of {feature, importance_pct, direction, interpretation}
     """
     opex = pnl.get("opex") or {}
-    revenue = pnl.get("revenue", 0)
-    net_income = pnl.get("net_income", 0)
+    # A stored dashboard has null for a figure nobody computed: that is "not enough data", not a zero to divide by.
+    revenue = pnl.get("revenue") or 0
+    net_income = pnl.get("net_income") or 0
 
     if not opex or revenue == 0:
         return {"error": "P&L verisi yetersiz."}
@@ -278,7 +279,7 @@ def feature_importance_analysis(
         })
 
     # Also add COGS
-    if pnl.get("cogs", 0) > 0:
+    if (pnl.get("cogs") or 0) > 0:
         cogs = pnl["cogs"]
         features.append({
             "feature":        "SMM (Satılan Mal Maliyeti)",
