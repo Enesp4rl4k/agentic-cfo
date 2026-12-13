@@ -697,6 +697,10 @@ export interface components {
             action_amount_cents: number;
             /** Action Detail */
             action_detail: string;
+            /** Action Items */
+            action_items?: {
+                [key: string]: unknown;
+            }[];
             /** Action Title */
             action_title: string;
             /** Action Type */
