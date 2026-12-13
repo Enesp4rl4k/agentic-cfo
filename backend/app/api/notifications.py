@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from sqlalchemy import desc, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.access import require_decider, require_writer
+from app.api.access import WRITER_ROLES, require_decider, require_writer
 from app.api.auth import get_current_user
 from app.database import get_db
 from app.models.alert_preference import AlertPreference
@@ -206,6 +206,9 @@ async def get_preferences(
         select(AlertPreference).where(AlertPreference.org_id == org_id)
     )
     pref = result.scalar_one_or_none()
+    # The Slack webhook URL is a secret that lets whoever holds it post into the company's channel, and the
+    # recipients are other people's addresses: a read-only member (a viewer, an analyst) gets neither.
+    writer = await acting_role(db, current_user) in WRITER_ROLES
 
     if not pref:
         # Return defaults
@@ -227,7 +230,10 @@ async def get_preferences(
             "error": None,
         }
 
-    return {"data": _pref_dict(pref), "error": None}
+    data = _pref_dict(pref)
+    if not writer:
+        data.update(slack_webhook_url=None, email_recipients=[], whatsapp_number=None)
+    return {"data": data, "error": None}
 
 
 @router.put("/notifications/preferences", dependencies=[Depends(require_writer)])

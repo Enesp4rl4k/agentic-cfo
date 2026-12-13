@@ -30,7 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.access import require_decider
+from app.api.access import require_contributor, require_decider
 from app.api.auth import get_current_user
 from app.config import get_settings
 from app.database import get_db
@@ -92,7 +92,9 @@ def _adres_yaniti(adres: EmailIngestAddress | None) -> dict[str, Any]:
     }
 
 
-@router.get("/email/ingest-address")
+# The address is a secret that lets anyone who knows it put documents into the company, and the first read
+# creates it: bringing data in is contributor work, a viewer reads neither.
+@router.get("/email/ingest-address", dependencies=[Depends(require_contributor)])
 async def get_ingest_address(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -126,7 +128,7 @@ async def renew_ingest_address(
     return {"data": _adres_yaniti(yeni), "error": None}
 
 
-@router.get("/email/history")
+@router.get("/email/history", dependencies=[Depends(require_contributor)])
 async def get_email_history(
     limit: int = 20,
     current_user: User = Depends(get_current_user),

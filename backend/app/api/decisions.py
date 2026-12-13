@@ -105,7 +105,9 @@ async def create_decision(
     return {"data": _serialize(decision), "error": None}
 
 
-@router.get("/decisions")
+# The decision journal (topic, rationale, expected and actual figures) is read like the company-wide decision log:
+# owner, admin, cfo and smmm. A viewer or analyst gets 403, as from GET /decision-records without an object.
+@router.get("/decisions", dependencies=[Depends(require_writer)])
 async def list_decisions(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -129,7 +131,7 @@ async def list_decisions(
     return {"data": [_serialize(r) for r in rows], "error": None}
 
 
-@router.get("/decisions/{decision_id}")
+@router.get("/decisions/{decision_id}", dependencies=[Depends(require_writer)])
 async def get_decision(
     decision_id: str,
     current_user: User = Depends(get_current_user),

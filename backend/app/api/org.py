@@ -24,7 +24,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.access import is_platform_operator
+from app.api.access import WRITER_ROLES, is_platform_operator
 from app.api.auth import _bearer, get_current_user
 from app.api.org_name import org_name_or_422
 from app.config import get_settings
@@ -216,14 +216,15 @@ async def _org_members(db: AsyncSession, org_id: str) -> list[tuple[User, str]]:
     return sorted(members.values(), key=lambda m: m[0].created_at)
 
 
-def _member_dict(u: User, role: str) -> dict[str, Any]:
+def _member_dict(u: User, role: str, *, contact: bool = True) -> dict[str, Any]:
+    """`contact=False`: a read-only caller sees who is on the team and in what role, not their addresses or sign-ins."""
     return {
         "user_id":      u.id,
-        "email":        u.email,
+        "email":        u.email if contact else None,
         "full_name":    u.full_name,
         "role":         role,
         "is_active":    u.is_active,
-        "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
+        "last_login_at": u.last_login_at.isoformat() if u.last_login_at and contact else None,
         "joined_at":    u.created_at.isoformat(),
     }
 
@@ -380,13 +381,15 @@ async def list_members(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """List all members of the current user's org."""
+    """List all members of the current user's org. A viewer or analyst (read-only: an invited accountant, say)
+    gets no other member's e-mail address or last sign-in, only their own."""
     org = await _require_org(current_user, db)
     members = await _org_members(db, str(org.id))
+    writer = await acting_role(db, current_user) in WRITER_ROLES
     return {
         "data": {
             "org_id":  org.id,
-            "members": [_member_dict(m, role) for m, role in members],
+            "members": [_member_dict(m, role, contact=writer or str(m.id) == str(current_user.id)) for m, role in members],
             "total":   len(members),
         },
         "error": None,
@@ -499,7 +502,7 @@ async def invite_member(
     await outbox_immediate.enqueue_org_invite(
         db, invite_id=str(invite.id), org_id=str(org.id), email=invite.email, org_name=org.name or "",
         role=invite.role, accept_url=f"{frontend}/auth/accept-invite?token={raw_token}",
-        expires_at=invite.expires_at,
+        expires_at=invite.expires_at, inviter_name=str(current_user.full_name or ""),
     )
     await record_decision(
         db, org_id=str(org.id), kind=DecisionKind.MEMBER_CHANGE, target_type="org_invite",
