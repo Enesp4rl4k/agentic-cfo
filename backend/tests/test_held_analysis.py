@@ -165,6 +165,22 @@ async def test_rejecting_a_held_analysis_keeps_it_on_record_and_out_of_the_radar
     assert (await client.post(f"/api/v1/analysis/{job_id}/reject", json={}, headers=headers)).status_code == 409
 
 
+async def test_rejecting_without_a_reason_writes_no_sentence_in_the_persons_name(ortam):
+    client, tmp_path = ortam
+    headers, org_id, _ = await kullanici(client, "noreason@x.com")
+    job_id = await upload_statement(client, tmp_path, org_id, currency_column=False)
+    await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=headers)
+
+    assert (await client.post(f"/api/v1/analysis/{job_id}/reject", json={"reason": "  "}, headers=headers)).status_code == 200
+    status = (await client.get(f"/api/v1/analysis/{job_id}", headers=headers)).json()["data"]
+    assert status["status"] == "failed" and status["error"] is None
+    async with client._maker() as db:
+        job = await db.get(AnalysisJob, job_id)
+        d = (await db.execute(select(Decision).where(Decision.kind == "held_run_release"))).scalar_one()
+    assert job.result_metadata["review"]["reason"] is None
+    assert d.outcome == "rejected" and d.reason is None
+
+
 async def test_a_viewer_neither_approves_nor_rejects_a_held_analysis(ortam):
     client, tmp_path = ortam
     _, org_id, _ = await kullanici(client, "own@x.com")

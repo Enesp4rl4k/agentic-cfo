@@ -484,7 +484,7 @@ async def reject_agent_job(
     job = await _held_job_of_org(db, job_id, user)
     if not await _close_review(
         db, job, AgentJobStatus.FAILED, {"rejected_by": str(user.id)},
-        error="Sahibi tarafından reddedildi.", decided_by=str(user.id), outcome="rejected",
+        error=None, decided_by=str(user.id), outcome="rejected",
     ):
         raise HTTPException(409, "Bu sonuç onay beklemiyor.")
     return {"data": {"job_id": job_id, "approved": False}, "error": None}

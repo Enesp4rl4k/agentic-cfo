@@ -36,6 +36,13 @@ class ActionRejectRequest(BaseModel):
     reason: str | None = Field(default=None, max_length=1000)
 
 
+def _actor_of(user: User) -> str:
+    """Who decided, as the record names them: the e-mail, else the person's own name, else their id.
+
+    Never a role: a guess such as "CEO" would read as the identity of whoever clicked."""
+    return (user.email or "").strip() or (user.full_name or "").strip() or str(user.id)
+
+
 @router.get("/actions/pending")
 async def get_pending_actions(
     user: User = Depends(get_current_user),
@@ -78,7 +85,7 @@ async def approve_action(
     params = body.custom_params if body else None
     result = await runner.execute_action(
         action_id=action_id,
-        approved_by_user_id=getattr(user, "email", "CEO"),
+        approved_by_user_id=_actor_of(user),
         custom_params=params,
     )
 
@@ -142,7 +149,7 @@ async def reject_action(
     runner = get_action_runner()
     success = await runner.reject_action(
         action_id=action_id,
-        rejected_by_user_id=getattr(user, "email", "CEO"),
+        rejected_by_user_id=_actor_of(user),
         reason=reason,
     )
     if not success:
