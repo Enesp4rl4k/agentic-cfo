@@ -3105,6 +3105,22 @@ export type MessageTree = {
       noReason: string;
     };
   };
+  jobState: {
+    failedBody: string;
+    retry: string;
+    retrying: string;
+    retryFailed: string;
+    uploadOther: string;
+    slowTitle: string;
+    slowBody: string;
+    slowHint: string;
+  };
+  globalError: {
+    title: string;
+    body: string;
+    retry: string;
+    ref: string;
+  };
   transactionsPage: {
     title: string;
     count: string;
@@ -7117,7 +7133,24 @@ export const en: MessageTree = {
       failedTitle: "This analysis did not complete",
       noReason: "No reason was recorded.",
     },
-  },  transactionsPage: {
+  },
+  jobState: {
+    failedBody: "Your file was received, but the analysis stopped before it produced results. You can try again with the same file or upload a different one.",
+    retry: "Try again",
+    retrying: "Starting…",
+    retryFailed: "The analysis could not be restarted. {reason}",
+    uploadOther: "Upload a different file",
+    slowTitle: "This is taking longer than usual",
+    slowBody: "Analyses usually finish within a few minutes; this one has been running for {minutes} minutes. You can keep this page open or come back later: the results appear here when they are ready.",
+    slowHint: "If it is stuck, the system marks it as failed by itself and you can try again from here. Please do not upload the same file again meanwhile.",
+  },
+  globalError: {
+    title: "Something went wrong",
+    body: "The application could not be shown. Reload the page; if it keeps happening, write to us.",
+    retry: "Try again",
+    ref: "Reference: {digest}",
+  },
+  transactionsPage: {
     title: "Transactions",
     count: "{count} transactions",
     countFiltered: "{shown} of {total} transactions",

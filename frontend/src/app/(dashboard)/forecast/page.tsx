@@ -18,6 +18,7 @@ import {
 } from "recharts";
 import { AlertTriangle, Upload, TrendingUp, TrendingDown, Minus, Info } from "lucide-react";
 import { useDashboard } from "@/hooks/useCFO";
+import { FailedNotice, RunningNotice } from "@/components/job-state/JobStateNotice";
 import { useI18n } from "@/hooks/useI18n";
 import { useCurrencyFormat, useCurrencySymbol } from "@/hooks/useCurrencyFormat";
 import { cn } from "@/lib/utils";
@@ -459,11 +460,13 @@ export default function ForecastPage() {
   const jobId = searchParams.get("job");
   const [activeScenario, setActiveScenario] = useState("base");
 
-  const { data: dashboard, isLoading } = useDashboard(jobId);
+  const { data: dashboard, isLoading, running, job } = useDashboard(jobId);
   const fmt = useCurrencyFormat();
   const { t } = useI18n();
   const { kpi, fan } = t.forecast;
 
+  if (running) return <RunningNotice job={job} jobId={jobId} />;
+  if (jobId && !isLoading && !dashboard && job?.status === "failed") return <FailedNotice job={job} jobId={jobId} />;
   if (!jobId || (!isLoading && !dashboard)) return <EmptyState />;
 
   if (isLoading) {

@@ -26,6 +26,7 @@ export function isAcceptedUploadName(name: string): boolean {
  * list of formats.
  */
 export function isAboutTheFile(error: unknown): boolean {
-  const status = (error as { status?: number } | null)?.status;
-  return status !== 402 && status !== 503;
+  const e = error as { status?: number; timedOut?: boolean } | null;
+  // A timeout says nothing about the file either: the connection was too slow, and the file may even have arrived.
+  return e?.status !== 402 && e?.status !== 503 && e?.timedOut !== true;
 }

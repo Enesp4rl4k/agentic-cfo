@@ -2,7 +2,7 @@
  * Data Quality API client (DQ-1, DQ-2, DQ-3)
  */
 
-import { apiClient } from "./client";
+import { apiClient, UPLOAD_TIMEOUT_MS, uploadTimeoutError } from "./client";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -83,12 +83,16 @@ export async function validateAndUpload(
   // lands unattributed and the portal cannot show whose work is waiting.
   if (options?.clientId) params.set("client_id", options.clientId);
 
-  const res = await apiClient.post<{ data: ValidateAndUploadResult }>(
-    `/data-quality/validate-and-upload?${params.toString()}`,
-    form,
-    { headers: { "Content-Type": "multipart/form-data" } }
-  );
-  return res.data.data;
+  try {
+    const res = await apiClient.post<{ data: ValidateAndUploadResult }>(
+      `/data-quality/validate-and-upload?${params.toString()}`,
+      form,
+      { headers: { "Content-Type": "multipart/form-data" }, timeout: UPLOAD_TIMEOUT_MS }
+    );
+    return res.data.data;
+  } catch (e) {
+    throw uploadTimeoutError(e);
+  }
 }
 
 export async function getFieldMappingHints(): Promise<FieldMappingHint[]> {
@@ -108,9 +112,14 @@ export async function acceptColumnMapping(params: {
    */
   client_id?: string | null;
 }): Promise<{ job_id: string; column_mapping: Record<string, string>; status: string }> {
-  const res = await apiClient.post<{ data: { job_id: string; column_mapping: Record<string, string>; status: string } }>(
-    "/data-quality/accept-mapping",
-    params
-  );
-  return res.data.data;
+  try {
+    const res = await apiClient.post<{ data: { job_id: string; column_mapping: Record<string, string>; status: string } }>(
+      "/data-quality/accept-mapping",
+      params,
+      { timeout: UPLOAD_TIMEOUT_MS }
+    );
+    return res.data.data;
+  } catch (e) {
+    throw uploadTimeoutError(e);
+  }
 }

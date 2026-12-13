@@ -435,6 +435,11 @@ export default function UploadPage() {
         // High-quality file — auto-started
         setJobId(result.job_id);
         setPhase("done");
+      } else if (result.job_id) {
+        // Stored, but the analysis did not start (queue down, auto-start off): say why, not "review".
+        setErrorMsg(result.blocked_reason ?? up.error.uploadFailed);
+        setErrorAboutFile(false);
+        setPhase("error");
       } else {
         // Needs review (low score or mapping issues)
         setPhase("review");
@@ -455,7 +460,7 @@ export default function UploadPage() {
     setPhase("uploading");
     try {
       const result = await validateAndUpload(selectedFile, { force: true, clientId });
-      if (result.job_id) {
+      if (result.job_id && result.started) {
         setJobId(result.job_id);
         setPhase("done");
       } else {

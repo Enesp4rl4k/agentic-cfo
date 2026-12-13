@@ -15,6 +15,7 @@ import {
   ResponsiveContainer, ReferenceLine,
 } from "recharts";
 import { useDashboard, useTopAlerts, useReports, type CompanyRunway, type TopAlert } from "@/hooks/useCFO";
+import { FailedNotice, RunningNotice } from "@/components/job-state/JobStateNotice";
 import { useActiveCFOJob } from "@/hooks/useCompanyContext";
 import { useI18n } from "@/hooks/useI18n";
 import { formatPercentLocale, cn } from "@/lib/utils";
@@ -636,11 +637,13 @@ export default function CFOPage() {
   const { locale, t } = useI18n();
   const cfo = t.roleDashboards.cfo;
 
-  const { data: dashboard, isLoading, job } = useDashboard(jobId);
+  const { data: dashboard, isLoading, running, job } = useDashboard(jobId);
   const { data: topAlerts } = useTopAlerts(jobId);
 
   if (!jobId) return <CFOEmptyState />;
+  if (running) return <RunningNotice job={job} jobId={jobId} />;
   if (isLoading) return <CFOSkeleton />;
+  if (!dashboard && job?.status === "failed") return <FailedNotice job={job} jobId={jobId} />;
   if (!dashboard) return <CFOEmptyState />;
 
   return (

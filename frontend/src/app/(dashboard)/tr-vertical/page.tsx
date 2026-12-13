@@ -105,18 +105,20 @@ function PnlSnapshot({ result }: { result: TrVerticalResult }) {
   const pnlSnapshot = t.trVertical.pnl;
   const pnl = result.cfo.pnl;
   if (!pnl) return null;
-  const net = (pnl.net_income ?? 0) / 100;
-  const positive = net >= 0;
+  // A figure the result does not carry is "—", not ₺0.
+  const lira = (cents: number | undefined) => (typeof cents === "number" ? cents / 100 : null);
+  const net = lira(pnl.net_income);
+  const positive = net === null || net >= 0;
   const items = [
-    { label: pnlSnapshot.revenue, value: (pnl.revenue ?? 0) / 100 },
-    { label: pnlSnapshot.grossProfit, value: (pnl.gross_profit ?? 0) / 100 },
-    { label: pnlSnapshot.ebitda, value: (pnl.ebitda ?? 0) / 100 },
+    { label: pnlSnapshot.revenue, value: lira(pnl.revenue) },
+    { label: pnlSnapshot.grossProfit, value: lira(pnl.gross_profit) },
+    { label: pnlSnapshot.ebitda, value: lira(pnl.ebitda) },
     { label: pnlSnapshot.netProfit, value: net, accent: true },
   ];
   return (
     <Card className="p-4">
       <div className="mb-3 flex items-center gap-2 text-sm font-medium">
-        {positive ? (
+        {net === null ? null : positive ? (
           <TrendingUp className="h-4 w-4 text-emerald-400" />
         ) : (
           <TrendingDown className="h-4 w-4 text-red-400" />
@@ -133,10 +135,10 @@ function PnlSnapshot({ result }: { result: TrVerticalResult }) {
             <div
               className={cn(
                 "text-lg font-semibold",
-                it.accent && (positive ? "text-emerald-400" : "text-red-400"),
+                it.accent && net !== null && (positive ? "text-emerald-400" : "text-red-400"),
               )}
             >
-              {fmt(it.value)}
+              {it.value === null ? "—" : fmt(it.value)}
             </div>
           </div>
         ))}
