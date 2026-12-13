@@ -98,7 +98,7 @@ async def create_entry(
     if amount_cents <= 0:
         raise EntryRefused("Tutar sıfırdan büyük olmalı.")
     if len(code) != 3 or not code.isalpha():
-        raise EntryRefused("Para birimi üç harfli kod olmalı (örn. TRY); sistem bir para birimi varsaymaz.")
+        raise EntryRefused("Para birimi üç harfli kod olmalı; sistem bir para birimi varsaymaz.")
     bank = _clean(bank, MAX_TEXT, "Banka")
     number = _clean(number, MAX_TEXT, "Çek/senet no")
     note = _clean(note, MAX_TEXT, "Not")
