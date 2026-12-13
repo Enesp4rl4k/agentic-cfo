@@ -47,6 +47,12 @@ def _is_turkish(locale: str | None) -> bool:
     return (locale or "").lower().startswith("tr")
 
 
+def _months(value: float, tr: bool) -> str:
+    """The runway as the radar prints it: one decimal, a comma in Turkish."""
+    text = f"{value:.1f}"
+    return text.replace(".", ",") if tr else text
+
+
 def _num(v: Any) -> float | None:
     if v is None or isinstance(v, bool):
         return None
@@ -138,9 +144,9 @@ def build_from_snapshot(
                 severity="critical" if runway_level == "critical" else "high",
                 domain="finance",
                 statement=(
-                    f"Nakit koşu süresi {runway:.1f} ay — 6 aylık güvenlik eşiğinin altında."
+                    f"Nakit koşu süresi {_months(runway, tr)} ay — 6 aylık güvenlik eşiğinin altında."
                     if tr
-                    else f"Cash runway is {runway:.1f} months — below the 6-month safety threshold."
+                    else f"Cash runway is {_months(runway, tr)} months — below the 6-month safety threshold."
                 ),
                 metric_ids=["finance.runway_months"],
                 evidence_refs=list(mmap["finance.runway_months"].evidence_refs)
@@ -248,52 +254,58 @@ def build_from_snapshot(
                 severity="info",
                 domain="general",
                 statement=(
-                    "Kritik semantik uyarı yok — koşu süresi, ROAS ve kayıp oranını izleyin."
+                    "Bu dönem için dikkat çeken bir uyarı yok."
                     if tr
-                    else "No critical semantic alerts — monitor runway, ROAS, and attrition."
+                    else "No alerts stand out for this period."
                 ),
                 metric_ids=[],
                 confidence=0.9,
             )
         )
 
-    options: list[BriefOption] = [
-        BriefOption(
-            title="Nakit koşusunu koru" if tr else "Protect runway",
-            impact_summary=(
-                "Kritik olmayan giderleri erteleyin; tahsilatları hızlandırın."
-                if tr
-                else "Defer non-critical opex; accelerate collections."
-            ),
-            linked_cf_action="cost_cut",
-        ),
-        BriefOption(
-            title="Bütçeyi yeniden dağıt" if tr else "Reallocate growth spend",
-            impact_summary=(
-                "Düşük ROAS kanallarından kanıtlanmış kohortlara bütçe kaydırın."
-                if tr
-                else "Shift budget from low-ROAS channels to proven cohorts."
-            ),
-            linked_cf_action="marketing_invest",
-        ),
-        BriefOption(
-            title="İşe alımı durdur" if tr else "Hold hiring",
-            impact_summary=(
-                "Koşu süresi 9 ayı geçene kadar yeni pozisyonları durdurun."
-                if tr
-                else "Pause net-new headcount until runway > 9 months."
-            ),
-            linked_cf_action="headcount_change",
-        ),
-    ]
-
-    rec_idx = 0
-    if runway_level:
+    # An option exists only where THIS company's own figures give a reason for it, and it says that figure. No
+    # fixed advice and no fixed threshold of ours is presented as the customer's fact: with no basis, no option.
+    options: list[BriefOption] = []
+    rec_idx: int | None = None
+    if runway_level and runway is not None:
+        months = _months(runway, tr)
         rec_idx = 0
-    elif roas is not None and roas < 1.5:
-        rec_idx = 1
-    elif attrition is not None and (attrition if attrition <= 1 else attrition / 100) > 0.2:
-        rec_idx = 2
+        options.append(
+            BriefOption(
+                title="Nakit koşusunu koru" if tr else "Protect runway",
+                impact_summary=(
+                    f"Nakit koşu süresi {months} ay. Kritik olmayan giderleri erteleyin; tahsilatları hızlandırın."
+                    if tr
+                    else f"Cash runway is {months} months. Defer non-critical opex; accelerate collections."
+                ),
+                linked_cf_action="cost_cut",
+            )
+        )
+        options.append(
+            BriefOption(
+                title="Yeni işe alımı bekletin" if tr else "Hold new hiring",
+                impact_summary=(
+                    f"Nakit koşu süresi {months} ay; yeni kadro açmadan önce bu süre uzayana kadar bekleyin."
+                    if tr
+                    else f"Cash runway is {months} months; hold net-new headcount until it lengthens."
+                ),
+                linked_cf_action="headcount_change",
+            )
+        )
+    if roas is not None and roas < 1.5:
+        if rec_idx is None:
+            rec_idx = len(options)
+        options.append(
+            BriefOption(
+                title="Bütçeyi yeniden dağıt" if tr else "Reallocate growth spend",
+                impact_summary=(
+                    f"Birleşik ROAS {roas:.2f}x. Düşük getirili kanallardan kanıtlanmış kohortlara bütçe kaydırın."
+                    if tr
+                    else f"Blended ROAS is {roas:.2f}x. Shift budget from low-ROAS channels to proven cohorts."
+                ),
+                linked_cf_action="marketing_invest",
+            )
+        )
 
     finding_confs = [f.confidence for f in findings]
     min_finding_conf = min(finding_confs) if finding_confs else 1.0
@@ -328,10 +340,14 @@ def build_from_snapshot(
         health_score=health,
         findings=findings,
         options=options,
-        recommendation=BriefRecommendation(
-            title=options[rec_idx].title,
-            rationale=options[rec_idx].impact_summary,
-            option_index=rec_idx,
+        recommendation=(
+            BriefRecommendation(
+                title=options[rec_idx].title,
+                rationale=options[rec_idx].impact_summary,
+                option_index=rec_idx,
+            )
+            if rec_idx is not None
+            else None
         ),
         conflicts=list(conflicts or []),
         awaiting_review=awaiting,

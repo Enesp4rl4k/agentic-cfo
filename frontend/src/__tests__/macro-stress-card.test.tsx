@@ -3,7 +3,7 @@
  *
  * - The EUR slider sends its own value (it used to send the USD value).
  * - No CFO analysis → an honest empty state, never numbers for a made-up company.
- * - The simulation is badged "Tahmin"; the static TCMB fallback is "Benchmark".
+ * - The simulation is badged "Tahmin"; the static TCMB fallback is never printed as TCMB data.
  * - Risk and recommendations arrive as codes and are worded from the message tree.
  */
 import React from "react";
@@ -31,15 +31,16 @@ import { MacroStressTestCard } from "@/components/macro/MacroStressTestCard";
 
 const tr = getMessages("tr");
 
-const MACRO = {
+const LIVE_MACRO = {
   usd_try: 34.12,
   eur_try: 37.05,
   policy_rate_pct: 45,
   inflation_pct: 61.8,
-  data_source: "static_fallback",
+  data_source: "tcmb_api",
 };
+const STATIC_MACRO = { ...LIVE_MACRO, usd_try: 32.5, eur_try: 35.2, inflation_pct: 65, data_source: "static_fallback" };
 
-const RESULT = {
+const RESULT: import("@/lib/api/macro").StressResult = {
   baseline_runway_months: 8,
   stressed_runway_months: 6.2,
   runway_delta_months: -1.8,
@@ -52,7 +53,7 @@ const RESULT = {
   assumptions: { fx_exposure_ratio: 0.25, working_capital_debt_months: 2 },
 };
 
-function respond(simulation: typeof RESULT | null) {
+function respond(simulation: typeof RESULT | null, MACRO = LIVE_MACRO) {
   client.get.mockResolvedValue({ data: { data: MACRO } });
   client.post.mockResolvedValue({
     data: {
@@ -98,18 +99,43 @@ describe("MacroStressTestCard", () => {
     expect(await screen.findByText(tr.macroStress.risk.HIGH)).toBeTruthy();
     expect(screen.getByText(tr.macroStress.recs.fx_hedge)).toBeTruthy();
     expect(screen.getByText(tr.provenance.estimated)).toBeTruthy();
-    // Static TCMB fallback is a fixed reference, never shown as a live reading.
-    expect(screen.getByText(tr.provenance.benchmark)).toBeTruthy();
+    // A live TCMB reading is labelled as such.
+    expect(screen.getByText(tr.provenance.real)).toBeTruthy();
+    expect(screen.getByText(tr.macroStress.sourceTag)).toBeTruthy();
+  });
+
+  it("never prints the static fallback as TCMB data: it says the data is unavailable", async () => {
+    respond(RESULT, STATIC_MACRO);
+    render(<MacroStressTestCard />);
+
+    expect(await screen.findByTestId("macro-unavailable")).toBeTruthy();
+    expect(screen.getAllByText(tr.macroStress.unavailable)).toHaveLength(4);
+    expect(screen.queryByText(tr.macroStress.sourceTag)).toBeNull();
     expect(screen.queryByText(tr.provenance.real)).toBeNull();
+    expect(screen.queryByText(/32,50/)).toBeNull();
+    expect(screen.queryByText(/%65,0/)).toBeNull();
   });
 
   it("shows 'no limit' instead of inventing a runway for a profitable forecast", async () => {
     respond({ ...RESULT, baseline_runway_months: null as unknown as number,
       stressed_runway_months: null as unknown as number,
-      runway_delta_months: null as unknown as number, risk_level: "LOW" });
+      runway_delta_months: null as unknown as number, risk_level: "LOW",
+      runway_limit: "none" as const });
     render(<MacroStressTestCard />);
 
     expect(await screen.findByText(tr.macroStress.noRunwayLimit)).toBeTruthy();
     expect(screen.queryByText(tr.macroStress.runwayDelta)).toBeNull();
+  });
+
+  it("does not say 'no limit' when the runway is merely unknown", async () => {
+    respond({ ...RESULT, baseline_runway_months: null as unknown as number,
+      stressed_runway_months: null as unknown as number,
+      runway_delta_months: null as unknown as number, risk_level: "LOW",
+      runway_limit: "unknown" as const });
+    render(<MacroStressTestCard />);
+
+    expect(await screen.findByText(tr.macroStress.runwayUnknown)).toBeTruthy();
+    expect(screen.queryByText(tr.macroStress.noRunwayLimit)).toBeNull();
+    expect(screen.queryByText(tr.macroStress.risk.LOW)).toBeNull();
   });
 });
