@@ -16,6 +16,8 @@ import {
 } from "recharts";
 import { useDashboard, useTopAlerts, useReports, type CompanyRunway, type TopAlert } from "@/hooks/useCFO";
 import { FailedNotice, RunningNotice } from "@/components/job-state/JobStateNotice";
+import { NotComputedNote } from "@/components/job-state/NotComputedNote";
+import { isKnown, nonNegative } from "@/lib/missing";
 import { useActiveCFOJob } from "@/hooks/useCompanyContext";
 import { useI18n } from "@/hooks/useI18n";
 import { formatPercentLocale, cn } from "@/lib/utils";
@@ -134,14 +136,15 @@ function Narrative({ text, className }: { text: string; className?: string }) {
 function PnLSummary({ pnl }: { pnl: DashboardData["pnl"] }) {
   const fmt = useCurrencyFormat();
   const { locale, t } = useI18n();
-  const pct = (v: number) => formatPercentLocale(v, locale);
+  const pct = (v: number | null) => formatPercentLocale(v, locale);
   const cfo = t.roleDashboards.cfo;
-  const netPositive = pnl.net_income >= 0;
-  const ebitdaPositive = pnl.ebitda >= 0;
+  const netPositive = nonNegative(pnl.net_income);
+  const ebitdaPositive = nonNegative(pnl.ebitda);
 
   return (
     <section aria-label={cfo.sections.pnlSummary}>
       <SectionHeader icon={DollarSign} title={cfo.sections.pnlSummary} subtitle={cfo.body.pnlSubtitle} />
+      {pnl.computed === false && <NotComputedNote reason={pnl.not_computed_reason} fallback={cfo.body.pnlNotComputed} />}
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <KPICard
           label={cfo.body.revenue}
@@ -152,7 +155,7 @@ function PnLSummary({ pnl }: { pnl: DashboardData["pnl"] }) {
           label={cfo.body.grossProfit}
           value={fmt(pnl.gross_profit)}
           sub={cfo.body.margin.replace("{margin}", pct(pnl.gross_margin))}
-          positive={pnl.gross_profit >= 0}
+          positive={nonNegative(pnl.gross_profit)}
         />
         <KPICard
           label={cfo.body.ebitda}
@@ -174,7 +177,7 @@ function PnLSummary({ pnl }: { pnl: DashboardData["pnl"] }) {
       </div>
 
       {/* CFO narrative */}
-      {pnl.narrative && (
+      {pnl.narrative && pnl.computed !== false && (
         <div className="mt-3 rounded-lg border border-primary/20 bg-primary/[0.045] px-4 py-3">
           <p className="mb-1 text-xs font-semibold text-primary">{cfo.body.cfoComment}</p>
           <Narrative text={pnl.narrative} className="text-sm leading-relaxed text-muted-foreground max-w-prose" />
@@ -186,13 +189,12 @@ function PnLSummary({ pnl }: { pnl: DashboardData["pnl"] }) {
 
 // ── OpEx breakdown chart ──────────────────────────────────────────────────────
 
-function OpExChart({ opex, cogs }: { opex: DashboardData["pnl"]["opex"]; cogs: number }) {
+function OpExChart({ opex, cogs }: { opex: DashboardData["pnl"]["opex"]; cogs: number | null }) {
   const fmt = useCurrencyFormat();
   const symbol = useCurrencySymbol();
   const { locale, t } = useI18n();
   const cfo = t.roleDashboards.cfo;
-  // The cost of goods sold is an expense too: it is not in `opex` (that is the operating categories), so it is
-  // added here, or a file with only COGS would say "no expense data" next to a COGS figure.
+  // COGS is an expense too but not in `opex` (the operating categories): added here, or a COGS-only file says "no expense data".
   const rows: [string, number | null | undefined][] = [["cogs", cogs], ...Object.entries(opex)];
   const data = rows
     .filter(([, v]) => v != null && v > 0)
@@ -238,7 +240,7 @@ function CashFlowSection({ cashflow }: { cashflow: DashboardData["cashflow"] }) 
   const symbol = useCurrencySymbol();
   const { locale, t } = useI18n();
   const cfo = t.roleDashboards.cfo;
-  const netPositive = cashflow.net_change >= 0;
+  const netPositive = nonNegative(cashflow.net_change);
   const series = cashflow.monthly_series.map((m) => ({
     month: monthTick(m.month, locale),
     in: m.in / 100,
@@ -249,6 +251,7 @@ function CashFlowSection({ cashflow }: { cashflow: DashboardData["cashflow"] }) 
   return (
     <section aria-label={cfo.sections.cashFlow}>
       <SectionHeader icon={Waves} title={cfo.sections.cashFlow} subtitle={cfo.body.cashFlowSubtitle} />
+      {cashflow.computed === false && <NotComputedNote reason={cashflow.not_computed_reason} fallback={cfo.body.cashflowNotComputed} />}
 
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <KPICard
@@ -259,17 +262,17 @@ function CashFlowSection({ cashflow }: { cashflow: DashboardData["cashflow"] }) 
         <KPICard
           label={cfo.body.operating}
           value={fmt(cashflow.operating)}
-          positive={cashflow.operating >= 0}
+          positive={nonNegative(cashflow.operating)}
         />
         <KPICard
           label={cfo.body.investing}
           value={fmt(cashflow.investing)}
-          positive={cashflow.investing >= 0}
+          positive={nonNegative(cashflow.investing)}
         />
         <KPICard
           label={cfo.body.financing}
           value={fmt(cashflow.financing)}
-          positive={cashflow.financing >= 0}
+          positive={nonNegative(cashflow.financing)}
         />
       </div>
 
@@ -344,8 +347,7 @@ function ForecastSection({ forecast }: { forecast: DashboardData["forecast"] }) 
   const cfo = t.roleDashboards.cfo;
   const scenarios = Object.entries(forecast.scenarios);
   if (!scenarios.length) return null;
-  // Nothing was projected (no complete month to project from): said as such, with the reason, and the
-  // narrative written around a zero is not shown (an older result may still carry one).
+  // Nothing projected: said as such, with the reason; an older result's narrative around a zero is not shown.
   const notComputed = scenarios.every(([, s]) => s.computed === false);
   const reason = scenarios.find(([, s]) => s.not_computed_reason)?.[1].not_computed_reason ?? cfo.body.forecastNotComputed;
 
@@ -377,8 +379,8 @@ function ForecastSection({ forecast }: { forecast: DashboardData["forecast"] }) 
             <tbody>
               {scenarios.map(([key, s]) => {
                 const isBase = key === "base";
-                const projected = s.computed !== false;
-                const netPositive = s.twelve_month_net >= 0;
+                const net = s.computed !== false ? s.twelve_month_net : null;
+                const netPositive = nonNegative(net);
                 return (
                   <tr
                     key={key}
@@ -398,11 +400,9 @@ function ForecastSection({ forecast }: { forecast: DashboardData["forecast"] }) 
                     </td>
                     <td className={cn(
                       "px-4 py-3 text-right tabular font-medium text-sm",
-                      !projected ? "text-muted-foreground" : netPositive ? "text-success" : "text-destructive"
+                      netPositive === undefined ? "text-muted-foreground" : netPositive ? "text-success" : "text-destructive"
                     )}>
-                      {projected
-                        ? `${s.twelve_month_net >= 0 ? "+" : ""}${fmt(s.twelve_month_net)}`
-                        : cfo.body.netNotComputed}
+                      {isKnown(net) ? `${net >= 0 ? "+" : ""}${fmt(net)}` : cfo.body.netNotComputed}
                     </td>
                     <td className="px-4 py-3 text-right tabular text-sm text-muted-foreground">
                       {s.runway_months != null

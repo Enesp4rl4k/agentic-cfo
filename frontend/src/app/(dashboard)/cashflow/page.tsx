@@ -17,6 +17,8 @@ import {
 import { AlertTriangle, Upload } from "lucide-react";
 import { useDashboard } from "@/hooks/useCFO";
 import { FailedNotice, RunningNotice } from "@/components/job-state/JobStateNotice";
+import { NotComputedNote } from "@/components/job-state/NotComputedNote";
+import { isKnown, nonNegative } from "@/lib/missing";
 import { useI18n } from "@/hooks/useI18n";
 import { CurrencyScope, useCurrencyFormat, useCurrencySymbol } from "@/hooks/useCurrencyFormat";
 import { cn } from "@/lib/utils";
@@ -449,14 +451,12 @@ export default function CashflowPage() {
   }
 
   const cf = dashboard!.cashflow;
-  const netPositive = cf.net_change >= 0;
-  const opPositive = cf.operating >= 0;
-
+  // A figure that was not computed is "—" and has no colour (neither a gain nor a loss).
   const metrics: MetricItem[] = [
-    { label: t.cashflow.metrics.operating, value: fmt(cf.operating), positive: opPositive, neutral: false },
+    { label: t.cashflow.metrics.operating, value: fmt(cf.operating), positive: nonNegative(cf.operating), neutral: !isKnown(cf.operating) },
     { label: t.cashflow.metrics.investing, value: fmt(cf.investing), neutral: true },
     { label: t.cashflow.metrics.financing, value: fmt(cf.financing), neutral: true },
-    { label: t.cashflow.metrics.netChange, value: fmt(cf.net_change), positive: netPositive, neutral: false },
+    { label: t.cashflow.metrics.netChange, value: fmt(cf.net_change), positive: nonNegative(cf.net_change), neutral: !isKnown(cf.net_change) },
   ];
 
   const ambiguous = cf.base_state === "ambiguous";
@@ -468,7 +468,8 @@ export default function CashflowPage() {
     <div className="space-y-4 p-5">
       <div>
         <h1 className="text-lg font-semibold tracking-tight">{t.cashflow.title}</h1>
-        {cf.narrative && (
+        {cf.computed === false && <NotComputedNote reason={cf.not_computed_reason} fallback={t.roleDashboards.cfo.body.cashflowNotComputed} />}
+        {cf.narrative && cf.computed !== false && (
           <p className="mt-1 text-sm text-muted-foreground max-w-prose leading-relaxed">
             {cf.narrative}
           </p>

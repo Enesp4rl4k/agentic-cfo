@@ -3,7 +3,7 @@ import type { OtherCurrency } from "@/components/ui/other-currency-lines";
 
 export interface KPI {
   label: string;
-  value: number;
+  value: number | null;
   format: "currency" | "percent" | "months" | "number" | "count";
   trend: number | null;
   // Optional anomaly-specific fields
@@ -26,7 +26,7 @@ export interface OpEx {
   marketing?: number;
   technology?: number;
   other_expense?: number;
-  [key: string]: number | undefined;
+  [key: string]: number | null | undefined;
 }
 
 // 1.3 (U7): how a number was produced — mirrors backend
@@ -38,15 +38,22 @@ export interface ProvenanceBlock {
   basis: string;
 }
 
+/**
+ * A figure the analysis never computed is `null`, not 0 (and a margin with no revenue to be a share of is null
+ * too). `computed: false` says the whole section was not computed, with `not_computed_reason`; absent on older
+ * results (computed). Show null as "—" (`lib/missing.ts`).
+ */
 export interface PnLData {
-  revenue: number;
-  cogs: number;
-  gross_profit: number;
-  gross_margin: number;
-  ebitda: number;
-  ebitda_margin: number;
-  net_income: number;
-  net_margin: number;
+  computed?: boolean;
+  not_computed_reason?: string | null;
+  revenue: number | null;
+  cogs: number | null;
+  gross_profit: number | null;
+  gross_margin: number | null;
+  ebitda: number | null;
+  ebitda_margin: number | null;
+  net_income: number | null;
+  net_margin: number | null;
   opex: OpEx;
   narrative: string;
   /** The currency the figures above are in; amounts in any other are in `other_currencies`. */
@@ -58,10 +65,12 @@ export interface PnLData {
 }
 
 export interface CashFlowData {
-  operating: number;
-  investing: number;
-  financing: number;
-  net_change: number;
+  computed?: boolean;
+  not_computed_reason?: string | null;
+  operating: number | null;
+  investing: number | null;
+  financing: number | null;
+  net_change: number | null;
   monthly_series: MonthlyEntry[];
   narrative: string;
   alerts: Alert[];
@@ -104,7 +113,8 @@ export interface ForecastScenario {
   runway_months: number | null;
   /** How the scenario's runway is known: absent on older results. */
   runway_basis?: RunwayBlock["status"];
-  twelve_month_net: number;
+  /** Null when nothing was projected (`computed: false`). */
+  twelve_month_net: number | null;
   /** False: nothing was projected and `twelve_month_net` is not a figure. Absent on older results (computed). */
   computed?: boolean;
   not_computed_reason?: string | null;

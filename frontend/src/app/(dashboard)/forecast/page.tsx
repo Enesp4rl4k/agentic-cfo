@@ -21,12 +21,12 @@ import { useDashboard } from "@/hooks/useCFO";
 import { FailedNotice, RunningNotice } from "@/components/job-state/JobStateNotice";
 import { useI18n } from "@/hooks/useI18n";
 import { useCurrencyFormat, useCurrencySymbol } from "@/hooks/useCurrencyFormat";
+import { NotComputedNote } from "@/components/job-state/NotComputedNote";
+import { ScenarioKpis } from "@/components/forecast/ScenarioKpis";
+import { runwayKnown } from "@/lib/forecast-runway";
+import { centsToLira, isKnown, nonNegative } from "@/lib/missing";
 import { cn } from "@/lib/utils";
 import type { Alert, ForecastScenario, RunwayBlock } from "@/types";
-
-/** A scenario's runway is a figure only when a proven balance and a measured burn stand behind it. */
-const runwayKnown = (basis: RunwayBlock["status"] | undefined) =>
-  basis === undefined || basis === "computed" || basis === "not_burning";
 
 /** The runway as the backend states it: the balance and its date, the burn, or why there is none. */
 function RunwayNote({ runway }: { runway: RunwayBlock }) {
@@ -104,42 +104,6 @@ function AlertStrip({ alerts }: { alerts: Alert[] }) {
   );
 }
 
-// ── KPI cards ─────────────────────────────────────────────────────────────────
-
-function KPICard({
-  label,
-  value,
-  sub,
-  positive,
-  neutral,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  positive?: boolean;
-  neutral?: boolean;
-}) {
-  const TrendIcon = neutral ? Minus : positive ? TrendingUp : TrendingDown;
-  const colorCls = neutral
-    ? "text-muted-foreground"
-    : positive
-    ? "text-emerald-400"
-    : "text-destructive";
-
-  return (
-    <div className="rounded-lg border border-border bg-card px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <div className="mt-1 flex items-end gap-1.5">
-        <p className={cn("text-lg font-semibold tabular-nums leading-none", colorCls)}>
-          {value}
-        </p>
-        <TrendIcon className={cn("mb-0.5 h-3.5 w-3.5", colorCls)} aria-hidden="true" />
-      </div>
-      {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
-    </div>
-  );
-}
-
 // ── Monte Carlo fan chart ─────────────────────────────────────────────────────
 // Shows the spread (fan) between pessimistic and optimistic as a filled band,
 // with the base scenario as a solid line through the middle.
@@ -164,14 +128,15 @@ function MonteCarloFanChart({
   }
 
   const data = base.map((_, i) => {
-    const opt  = (scenarios.optimistic?.months[i]?.net  ?? 0) / 100;
-    const bas  = (scenarios.base?.months[i]?.net        ?? 0) / 100;
-    const pes  = (scenarios.pessimistic?.months[i]?.net ?? 0) / 100;
+    // A month a scenario has no figure for is a gap in its line, never a zero.
+    const opt  = centsToLira(scenarios.optimistic?.months[i]?.net);
+    const bas  = centsToLira(scenarios.base?.months[i]?.net);
+    const pes  = centsToLira(scenarios.pessimistic?.months[i]?.net);
     const month = base[i]?.month?.slice(5) ?? `M${i + 1}`;
     return {
       month,
       // Area uses [low, high] for the band
-      band: [Math.min(opt, pes), Math.max(opt, pes)] as [number, number],
+      band: opt === null || pes === null ? null : ([Math.min(opt, pes), Math.max(opt, pes)] as [number, number]),
       base: bas,
       optimistic: opt,
       pessimistic: pes,
@@ -299,7 +264,8 @@ function ScenarioTable({
             {rows.map(([key, s]) => {
               const isActive = key === activeScenario;
               const color = SCENARIO_COLORS[key as keyof typeof SCENARIO_COLORS]?.line;
-              const netPositive = s.twelve_month_net >= 0;
+              const net = s.computed !== false ? s.twelve_month_net : null;
+              const netPositive = nonNegative(net);
               return (
                 <tr
                   key={key}
@@ -323,11 +289,11 @@ function ScenarioTable({
                   <td
                     className={cn(
                       "px-4 py-3 text-right tabular-nums text-sm font-medium",
-                      netPositive ? "text-emerald-400" : "text-destructive"
+                      netPositive === undefined ? "text-muted-foreground" : netPositive ? "text-emerald-400" : "text-destructive"
                     )}
                   >
-                    {netPositive ? "+" : ""}
-                    {fmt(s.twelve_month_net)}
+                    {isKnown(net) && net >= 0 ? "+" : ""}
+                    {fmt(net)}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-sm text-muted-foreground">
                     {s.runway_months != null
@@ -375,9 +341,9 @@ function MonthlyBreakdownChart({
 
   const data = months.map((m) => ({
     month: m.month?.slice(5) ?? "?",
-    revenue: (m.in ?? 0) / 100,
-    expenses: (m.out ?? 0) / 100,
-    net: (m.net ?? 0) / 100,
+    revenue: centsToLira(m.in),
+    expenses: centsToLira(m.out),
+    net: centsToLira(m.net),
   }));
 
   const fmtK = (v: number) =>
@@ -492,6 +458,8 @@ export default function ForecastPage() {
   const base = scenarios.base;
   const opt  = scenarios.optimistic;
   const pes  = scenarios.pessimistic;
+  // Nothing was projected (the scenarios say `computed: false`): said once, no figures, no narrative around zeros.
+  const notComputed = Object.values(scenarios).length > 0 && Object.values(scenarios).every((s) => s.computed === false);
 
   // Backend alert messages are data, filtered on their English keywords.
   const alerts = (dashboard!.alerts ?? []).filter(
@@ -508,7 +476,8 @@ export default function ForecastPage() {
       {/* Header */}
       <div>
         <h1 className="text-lg font-semibold tracking-tight">{t.forecast.title}</h1>
-        {forecast.narrative && (
+        {notComputed && <NotComputedNote reason={scenarios.base?.not_computed_reason} fallback={t.roleDashboards.cfo.body.forecastNotComputed} />}
+        {forecast.narrative && !notComputed && (
           <p className="mt-1 max-w-prose text-sm text-muted-foreground leading-relaxed">
             {forecast.narrative}
           </p>
@@ -522,52 +491,7 @@ export default function ForecastPage() {
       {alerts.length > 0 && <AlertStrip alerts={alerts} />}
 
       {/* KPI strip */}
-      {(base || opt || pes) && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {base && (
-            <KPICard
-              label={kpi.baseNet}
-              value={fmt(base.twelve_month_net)}
-              sub={
-                base.runway_months != null
-                  ? cashGoneText
-                    ? cashGoneText
-                    : base.runway_months < 1
-                    ? t.forecast.runway.underMonth
-                    : kpi.runway.replace("{count}", String(base.runway_months))
-                  : runwayKnown(forecast.runway?.status)
-                    ? kpi.runwayStable
-                    : kpi.runwayUnknown
-              }
-              positive={base.twelve_month_net >= 0}
-            />
-          )}
-          {opt && (
-            <KPICard
-              label={kpi.optimisticUpside}
-              value={
-                base
-                  ? `+${fmt(opt.twelve_month_net - base.twelve_month_net)}`
-                  : fmt(opt.twelve_month_net)
-              }
-              sub={kpi.vsBase}
-              positive
-            />
-          )}
-          {pes && (
-            <KPICard
-              label={kpi.pessimisticDownside}
-              value={
-                base
-                  ? `${fmt(pes.twelve_month_net - base.twelve_month_net)}`
-                  : fmt(pes.twelve_month_net)
-              }
-              sub={kpi.vsBase}
-              positive={false}
-            />
-          )}
-        </div>
-      )}
+      <ScenarioKpis base={base} opt={opt} pes={pes} cashGoneText={cashGoneText} runwayStatus={forecast.runway?.status} />
 
       {/* Monte Carlo fan chart */}
       <div className="rounded-lg border border-border bg-card p-4">

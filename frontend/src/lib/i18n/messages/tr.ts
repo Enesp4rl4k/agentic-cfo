@@ -1085,6 +1085,8 @@ export const tr: MessageTree = {
         runwayNotComputed: "Hesaplanmadı",
         netNotComputed: "Hesaplanmadı",
         forecastNotComputed: "12 aylık tahmin hesaplanmadı: eksiksiz doğrulanmış tam ay bulunamadı. Eksik olan veri: bir banka ekstresi ya da en az bir tam ayın hareketleri.",
+        pnlNotComputed: "Gelir tablosu hesaplanmadı: ana para biriminde gelir ya da gider satırı yok. Eksik olan veri: gelir ve gider hareketleri.",
+        cashflowNotComputed: "Nakit akışı hesaplanmadı: nakit hareketi yok (fatura nakit değildir). Eksik olan veri: bir banka ekstresi ya da ödeme ve tahsilat kayıtları.",
         companyCashTitle: "Şirketin nakit durumu",
         companyCashNote: "Yüklediğiniz tüm banka ekstrelerinden ve defterden okunur; Nakit Radarı ile aynı kaynaktır.",
         companyCashLink: "Nakit Radarı'nı aç",
