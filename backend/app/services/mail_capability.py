@@ -19,14 +19,18 @@ from app.config import get_settings
 
 MailDelivery = Literal["live", "dev_recorded", "not_configured"]
 
-DEV_NOTICE = (
-    "Geliştirme modu: e-posta gönderilmedi, yalnızca kaydedildi (OUTBOX_TRANSPORT / SMTP ayarı yok). "
-    "Development mode: the e-mail was recorded, not sent."
-)
-NOT_CONFIGURED_NOTICE = (
-    "E-posta gönderimi yapılandırılmamış; e-posta iletilemez. "
-    "Mail sending is not configured; no e-mail can be delivered."
-)
+# One language per notice, chosen the way the e-mails are (services/mail_text.py: the organisation's stored locale,
+# Turkish when there is none). Never both in one string.
+_NOTICES: dict[str, dict[str, str]] = {
+    "dev_recorded": {
+        "tr": "Geliştirme modu: e-posta gönderilmedi, yalnızca kaydedildi (OUTBOX_TRANSPORT / SMTP ayarı yok).",
+        "en": "Development mode: the e-mail was recorded, not sent (no OUTBOX_TRANSPORT / SMTP setting).",
+    },
+    "not_configured": {
+        "tr": "E-posta gönderimi yapılandırılmamış; e-posta iletilemez.",
+        "en": "Mail sending is not configured; no e-mail can be delivered.",
+    },
+}
 INVITE_NOT_SENT = "E-posta gönderimi yapılandırılmamış; davet iletilemedi. Davet oluşturulmadı."
 
 
@@ -39,12 +43,16 @@ def delivery() -> MailDelivery:
     return "live" if settings.smtp_user and settings.smtp_password else "not_configured"
 
 
-def notice(state: MailDelivery | None = None) -> str | None:
+def notice(state: MailDelivery | None = None, locale: str = "tr") -> str | None:
+    """The sentence for `state` in one language (`locale` is "tr" or "en"; anything else is Turkish)."""
     state = state or delivery()
-    return {"live": None, "dev_recorded": DEV_NOTICE, "not_configured": NOT_CONFIGURED_NOTICE}[state]
+    by_language = _NOTICES.get(state)
+    if by_language is None:  # "live": nothing to say
+        return None
+    return by_language.get(locale, by_language["tr"])
 
 
-def fields() -> dict[str, Any]:
-    """The two keys every mail-dependent answer carries (identical for every caller)."""
+def fields(locale: str = "tr") -> dict[str, Any]:
+    """The two keys every mail-dependent answer carries (the same for every caller of one language)."""
     state = delivery()
-    return {"mail_delivery": state, "mail_notice": notice(state)}
+    return {"mail_delivery": state, "mail_notice": notice(state, locale)}

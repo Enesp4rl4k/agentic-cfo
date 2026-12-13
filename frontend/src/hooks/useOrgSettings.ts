@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { useCallback } from "react";
 import { apiClient } from "@/lib/api/client";
+import { useOperatorWithoutCompany } from "@/hooks/useOperatorWithoutCompany";
 import { effectiveCurrencyOf } from "@/lib/effective-currency";
 
 export type OrgSettings = {
@@ -63,11 +64,12 @@ async function fetchOrgSettings(): Promise<OrgSettings | null> {
 export function useOrgSettings() {
   const qc = useQueryClient();
   const { status } = useSession();
+  const operatorWithoutCompany = useOperatorWithoutCompany(); // no company to ask about on the operator's page
 
   const { data, isLoading, error } = useQuery<OrgSettings | null>({
     queryKey: ORG_SETTINGS_KEY,
     queryFn: fetchOrgSettings,
-    enabled: status === "authenticated",
+    enabled: status === "authenticated" && !operatorWithoutCompany,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     refetchOnWindowFocus: false,
