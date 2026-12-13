@@ -17,7 +17,6 @@ import { DecisionBriefPanel } from "@/components/ui/decision-brief-panel";
 import { getDecisionBrief, getSemanticHistory, getLiveDataStatus, getSemanticMe, rebuildSemantic, approveDecisionBrief, type DecisionBrief, type SemanticPeriodSummary, type LiveDataStatus } from "@/lib/api/semantic";
 import { ConflictCard } from "@/components/command-center/ConflictCard";
 import { LedgerCard } from "@/components/command-center/LedgerCard";
-import { CSuiteLedgerCard } from "@/components/command-center/CSuiteLedgerCard";
 import { ReviewQueueCard } from "@/components/command-center/ReviewQueueCard";
 import { DecisionLogPanel } from "@/components/ui/decision-log-panel";
 import { MacroStressTestCard } from "@/components/macro/MacroStressTestCard";
@@ -378,7 +377,6 @@ export default function CommandCenterPage() {
       {/* Cross-agent conflict surface */}
       <ReviewQueueCard />
       <LedgerCard />
-      <CSuiteLedgerCard />
       <ConflictCard />
 
       {/* Karar Defteri — decided → expected → measured, newest first. */}

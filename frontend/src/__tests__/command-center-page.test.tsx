@@ -31,7 +31,6 @@ vi.mock("@/lib/api/semantic", () => ({
 }));
 vi.mock("@/components/command-center/ConflictCard", () => ({ ConflictCard: () => null }));
 vi.mock("@/components/command-center/LedgerCard", () => ({ LedgerCard: () => null }));
-vi.mock("@/components/command-center/CSuiteLedgerCard", () => ({ CSuiteLedgerCard: () => null }));
 vi.mock("@/components/command-center/ReviewQueueCard", () => ({ ReviewQueueCard: () => null }));
 vi.mock("@/components/ui/decision-log-panel", () => ({ DecisionLogPanel: () => null }));
 vi.mock("@/components/macro/MacroStressTestCard", () => ({ MacroStressTestCard: () => null }));
@@ -47,6 +46,7 @@ describe("Command Center page", () => {
     expect(await screen.findByText("Şirket sağlığı 80/100")).toBeTruthy();
     const urls = [...client.post.mock.calls, ...client.get.mock.calls].map((c) => String(c[0]));
     expect(urls.some((u) => u.includes("/ceo/analyze"))).toBe(false);
+    expect(urls.some((u) => u.includes("/csuite"))).toBe(false);
     expect(client.post).not.toHaveBeenCalled();
   });
 });
