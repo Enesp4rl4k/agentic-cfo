@@ -120,7 +120,7 @@ test.describe("Pilot flow", () => {
     await loginInBrowser(page, OWNER);
     await page.goto("/baslangic");
     const main = screen(page);
-    await expect(main.getByText("4 adımdan 1'i tamam")).toBeVisible({ timeout: 60_000 });
+    await expect(main.getByText("Gerekli 4 adımdan 1'i tamam (son adım isteğe bağlı)")).toBeVisible({ timeout: 60_000 });
     await expect(main.getByText("Firmanızı tanımlayın")).toBeVisible();
     await expect(main.getByText(COMPANY)).toBeVisible();
     await expect(main.getByText("Verilerinizi bağlayın")).toBeVisible();

@@ -678,6 +678,7 @@ export type MessageTree = {
       hint: string;
       sources: string;
       limits: string;
+      unsupported: string;
     };
     error: {
       processFailed: string;
@@ -3353,9 +3354,12 @@ export type MessageTree = {
     errorReportHint: string;
   };
   billingSuccess: {
-    title: string;
-    bodyPlan: string;
-    body: string;
+    titlePaid: string;
+    bodyPaid: string;
+    titleNone: string;
+    bodyNone: string;
+    titleUnknown: string;
+    bodyUnknown: string;
     back: string;
     open: string;
     popular: string;
@@ -4321,6 +4325,7 @@ export const en: MessageTree = {
       hint: "Drag a CSV file here or click",
       sources: "Logo Tiger · Parasut · Akbank · Garanti · GIB e-Invoice XML · Generic CSV/Excel",
       limits: "Max {size} MB · {formats}",
+      unsupported: "\"{name}\" was not uploaded: this file type is not accepted. Accepted formats: {formats}.",
     },
     error: {
       processFailed: "The file could not be processed",
@@ -6162,7 +6167,7 @@ export const en: MessageTree = {
     retry: "Try again",
     progress: {
       complete: "Setup complete",
-      count: "{done} of {total} steps done",
+      count: "{done} of {total} required steps done (the last step is optional)",
       aria: "Setup progress",
     },
     steps: {
@@ -7369,9 +7374,12 @@ export const en: MessageTree = {
     errorReportHint: "Your feedback is saved together with your account. An error report automatically adds only the error name, reference code and page address.",
   },
   billingSuccess: {
-    title: "Subscription activated",
-    bodyPlan: "Your {plan} plan checkout completed. It may take a moment for Stripe to sync.",
-    body: "Your checkout completed. Welcome aboard.",
+    titlePaid: "Your plan: {plan}",
+    bodyPaid: "Your company's recorded plan is {plan}. This is read from the subscription record.",
+    titleNone: "No completed payment on record",
+    bodyNone: "Your company is on the {plan} plan; there is no completed payment on record for it. If online payment is not open, write to us to change plans.",
+    titleUnknown: "Subscription status could not be read",
+    bodyUnknown: "Your company's plan could not be read right now. This page does not mean a payment went through; see the Billing page for the status.",
     back: "Back to billing",
     open: "Open Command Center",
     popular: "Popular",

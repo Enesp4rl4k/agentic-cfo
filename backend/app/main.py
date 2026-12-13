@@ -256,13 +256,25 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     )
 
 
+def _http_error_sentence(detail: object) -> str:
+    """The sentence a refusal carries: the text itself, or the `message` of a structured detail (the plan-limit
+    refusal says why in `detail["message"]`); "İstek hatası" only when the detail holds no readable sentence."""
+    if isinstance(detail, str):
+        return detail
+    if isinstance(detail, dict):
+        said = detail.get("message")
+        if isinstance(said, str) and said.strip():
+            return said
+    return "İstek hatası"
+
+
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     return JSONResponse(
         status_code=exc.status_code,
         content={
             "data": None,
-            "error": exc.detail if isinstance(exc.detail, str) else "İstek hatası",
+            "error": _http_error_sentence(exc.detail),
             "details": exc.detail if not isinstance(exc.detail, str) else None,
             "status_code": exc.status_code,
         },

@@ -13,3 +13,19 @@ export const UPLOAD_ACCEPT = UPLOAD_EXTENSIONS.join(",");
 export const UPLOAD_FORMATS_TEXT = UPLOAD_EXTENSIONS.join(", ");
 /** For a sentence: "CSV, XLSX, XLS, PDF, XML". */
 export const UPLOAD_FORMATS_WORDS = UPLOAD_EXTENSIONS.map((e) => e.slice(1).toUpperCase()).join(", ");
+
+/** True when the file's name ends in one of the accepted extensions (the server checks the content again). */
+export function isAcceptedUploadName(name: string): boolean {
+  const lower = name.toLowerCase();
+  return UPLOAD_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
+/**
+ * Whether a failed upload's reason is about the file (format, size, content). 402 (the plan's monthly quota is used up)
+ * and 503 (the usage meter cannot be read) are not: the error panel then shows the server's reason alone, without the
+ * list of formats.
+ */
+export function isAboutTheFile(error: unknown): boolean {
+  const status = (error as { status?: number } | null)?.status;
+  return status !== 402 && status !== 503;
+}
