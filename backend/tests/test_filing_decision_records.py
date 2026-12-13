@@ -167,7 +167,9 @@ async def test_the_company_wide_log_is_for_the_books_roles_and_one_objects_histo
     assert (await client.get(f"{API}/decision-records", headers=viewer)).status_code == 403
     assert (await client.get(f"{API}/decision-records?kind={FILING}", headers=viewer)).status_code == 403
     one = f"{API}/decision-records?target_type={d.target_type}&target_id={d.target_id}"
-    assert (await client.get(one, headers=viewer)).status_code == 200      # own company only: scoped by organisation
+    assert (await client.get(one, headers=viewer)).status_code == 403      # not on the viewer's read allowlist at all
+    analyst, _, _ = await kullanici(client, "log2b@example.com", role="analyst")
+    assert (await client.get(one, headers=analyst)).status_code == 200     # a member's own company only: scoped by organisation
 
 
 async def test_the_log_filters_by_who_and_by_date(client):

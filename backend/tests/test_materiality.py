@@ -265,7 +265,10 @@ async def test_who_may_read_and_who_may_change_it(client):
     smmm = await member(client, "musavir@example.com", org_id, "smmm")
     for who in (viewer, analyst, smmm, admin):
         got = await client.get(URL, headers=who)
-        assert got.status_code == 200 and got.json()["data"]["can_change"] is False and got.json()["data"]["proposal"] is None
+        if who is viewer:
+            assert got.status_code == 403
+        else:
+            assert got.status_code == 200 and got.json()["data"]["can_change"] is False and got.json()["data"]["proposal"] is None
         assert (await client.put(URL, headers=who, json={"amount_cents": 20_000 * LIRA, "reason": "deneme"})).status_code == 403
         assert (await client.post(f"{URL}/acknowledge", headers=who, json={"amount_cents": 1000})).status_code == 403
     assert (await client.get(URL, headers=admin)).json()["data"]["current"]["threshold_cents"] == m.LEGACY_CENTS  # may read

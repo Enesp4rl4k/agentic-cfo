@@ -146,9 +146,11 @@ async def test_a_future_or_malformed_month_cannot_be_closed(client, donem):
 
 @pytest.mark.asyncio
 async def test_a_role_that_does_not_decide_cannot_close_a_month(client):
-    h, *_ = await _org(client, "d9@x.com", role="viewer")
+    h, *_ = await _org(client, "d9@x.com", role="analyst")
     assert (await client.post(P, json={"donem": "2025-10"}, headers=h)).status_code == 403
     assert (await client.get(P, headers=h)).status_code == 200  # but may read
+    v, *_ = await _org(client, "d10@x.com", role="viewer")
+    assert (await client.get(P, headers=v)).status_code == 403  # a viewer's reads are the allowlist: not this
 
 
 @pytest.mark.asyncio

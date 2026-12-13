@@ -194,7 +194,8 @@ async def test_only_a_proposed_pair_can_be_answered_and_only_by_a_decider_in_the
     for role in ("viewer", "analyst"):
         h = await member(client, f"{role}@example.com", org_id, role)
         assert (await client.post("/api/v1/held-rows/transfer-proposals/answer", headers=h, json=body)).status_code == 403
-        assert (await client.get("/api/v1/held-rows/transfer-proposals", headers=h)).status_code == 200
+        # An analyst reads the proposals; a viewer's read surface is the allowlist (api/viewer_scope.py), not this.
+        assert (await client.get("/api/v1/held-rows/transfer-proposals", headers=h)).status_code == (403 if role == "viewer" else 200)
     stranger, _, _ = await kullanici(client, "tr5@example.com")
     assert (await client.post("/api/v1/held-rows/transfer-proposals/answer", headers=stranger, json=body)).status_code == 422
     assert (await client.post("/api/v1/held-rows/transfer-proposals/answer", headers=headers, json={**body, "answer": "maybe"})).status_code == 422

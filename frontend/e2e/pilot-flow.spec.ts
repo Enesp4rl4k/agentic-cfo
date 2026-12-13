@@ -472,28 +472,41 @@ test.describe("Pilot flow", () => {
     expect(mail.body).toContain("Nakit pisti yaklaşık 21,8 ay"); // the runway is in the e-mail, through the same outbox
   });
 
-  test("12. a viewer is invited from the workspace page; the viewer cannot correct a category or release the briefing", async ({ browser, request }) => {
+  test("12. a viewer is invited from the workspace page; the viewer sees only the promised pages and cannot read the transactions, correct a category or release the briefing", async ({ browser, request }) => {
     await addColleague(browser, request, VIEWER, "viewer", "İlker İzleyici");
     const viewer = await login(request, VIEWER);
     expect(viewer.role).toBe("viewer");
 
     await inNewContext(browser, VIEWER, async (page) => {
-      // Correction: the screen offers the editor; the refusal is shown and nothing changes.
-      await page.goto(`/transactions?job=${S.bankJob}`);
-      const row = page.locator("tr", { hasText: "Danışmanlık geliri - Kara Holding" });
-      await expect(row).toBeVisible({ timeout: 60_000 });
-      const trigger = row.getByTestId("category-trigger");
-      await expect(trigger).toHaveAttribute("data-category", "revenue");
-      await trigger.click();
-      await page.getByTestId("category-listbox").getByTestId("category-option-other_income").click();
-      await expect(page.getByTestId("category-update-failed-toast")).toBeVisible();
-      await expect(trigger).toHaveAttribute("data-category", "revenue");
-
-      // Briefing: the viewer has no release button, and the server refuses a direct attempt.
+      // The week and the briefing are what the invitation promises: they render, labelled read-only.
+      await page.goto("/bu-hafta");
+      await expect(page.getByText(/Salt okunur erişim/)).toBeVisible({ timeout: 60_000 });
       await page.goto("/bulten");
       await expect(page.getByText(/bu haftanın cevabı/i)).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(/Salt okunur erişim/)).toBeVisible();
+      // Briefing: the viewer has no release button, and the server refuses a direct attempt (below).
       await expect(page.getByRole("button", { name: "E-postayı serbest bırak" })).toHaveCount(0);
     });
+
+    // The transactions are not on a viewer's read allowlist: the list is refused, so the row (and its category
+    // editor) is never shown. The server is the gate, so it is asserted on the API.
+    const owner = bearer(S.ownerToken as string);
+    const listed = await request.get(`${API}/analysis/${S.bankJob}/transactions?limit=2000`, { headers: owner });
+    expect(listed.status()).toBe(200);
+    const target = (await listed.json()).data.transactions.find((t: { description?: string }) => t.description === "Danışmanlık geliri - Kara Holding");
+    expect(target, "the owner reads the transaction").toBeTruthy();
+    expect((await request.get(`${API}/analysis/${S.bankJob}/transactions`, { headers: bearer(viewer.token) })).status()).toBe(403);
+
+    // Correction: refused, and nothing changed.
+    const correction = await request.patch(`${API}/transactions/${target.id}/category`, {
+      headers: bearer(viewer.token),
+      data: { category: "other_income", apply_always: false },
+    });
+    expect(correction.status()).toBe(403);
+    const after = (await (await request.get(`${API}/analysis/${S.bankJob}/transactions?limit=2000`, { headers: owner })).json()).data.transactions;
+    expect(after.find((t: { id: string }) => t.id === target.id).category).toBe("revenue");
+
+    // Briefing release: refused as before.
     const forbidden = await request.post(`${API}/briefing/monday/release`, {
       headers: bearer(viewer.token),
       data: { briefing_id: S.briefingId },

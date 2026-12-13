@@ -29,6 +29,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.auth_guards import (
+    refuse_guest,
+    refuse_outside_allow_list,
+    refuse_viewer_read,
+    user_with_allow_list,
+)
 from app.core.email_address import normalize_email
 from app.core.tenancy import set_current_tenant
 from app.database import get_db
@@ -120,40 +126,6 @@ class RefreshRequest(BaseModel):
 
 # ── Dependency: get current user ──────────────────────────────────────────────
 
-def _refuse_outside_allow_list(request: Request, user: User, enabled: bool | None, stored: str | None) -> None:
-    """The organisation the user acts in may limit the addresses it can be acted in from.
-
-    `enabled` / `stored` ride on the query that loaded the user (an outer join to the organisation):
-    no extra round trip per request."""
-    from app.core.client_ip import client_ip
-    from app.services import ip_allowlist
-
-    if not user.org_id or not enabled or ip_allowlist.exempt(request.url.path):
-        return
-    refusal = ip_allowlist.refusal_for(stored, client_ip(request))
-    if refusal:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=refusal)
-
-
-async def _refuse_guest(request: Request, db: AsyncSession, user: User, is_guest: bool | None) -> None:
-    """A demo guest reaches only what `services.demo_guest.GUEST_ALLOWED` lists, and nothing outside its own workspace."""
-    if is_guest:
-        from app.services import demo_guest
-
-        await demo_guest.enforce(request, db, user.org_id)
-
-
-def _user_with_allow_list(*where: Any):
-    """User columns plus the acting organisation's allow-list fields, in one statement."""
-    from app.models.organization import Organization
-
-    return (
-        select(User, Organization.ip_whitelist_enabled, Organization.ip_whitelist, Organization.is_demo_guest)
-        .outerjoin(Organization, Organization.id == User.org_id)
-        .where(*where)
-    )
-
-
 async def get_current_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
@@ -191,14 +163,15 @@ async def get_current_user(
         except InvalidTokenError:
             raise credentials_exception
 
-        found = (await db.execute(_user_with_allow_list(User.id == user_id))).first()
+        found = (await db.execute(user_with_allow_list(User.id == user_id))).first()
         user = found[0] if found else None
         if not user or not user.is_active or not token_is_current(payload, user.token_version):
             raise credentials_exception
         if not email_verification.is_verified(user):
             raise unverified_exception
-        _refuse_outside_allow_list(request, user, found[1], found[2])
-        await _refuse_guest(request, db, user, found[3])
+        refuse_outside_allow_list(request, user, found[1], found[2])
+        await refuse_guest(request, db, user, found[3])
+        refuse_viewer_read(request, user, found[4])
 
         # Detached, so every caller gets the same kind of object (reads work; endpoints
         # that change the user re-load it through their own session, see `create_org`).
@@ -210,7 +183,7 @@ async def get_current_user(
     if x_api_key:
         hashed_key = hash_api_key(x_api_key)
         result = await db.execute(
-            _user_with_allow_list((User.api_key == hashed_key) | (User.api_key == x_api_key), User.is_active)
+            user_with_allow_list((User.api_key == hashed_key) | (User.api_key == x_api_key), User.is_active)
         )
         found = result.first()
         user = found[0] if found else None
@@ -218,8 +191,9 @@ async def get_current_user(
             raise credentials_exception
         if not email_verification.is_verified(user):
             raise unverified_exception
-        _refuse_outside_allow_list(request, user, found[1], found[2])
-        await _refuse_guest(request, db, user, found[3])
+        refuse_outside_allow_list(request, user, found[1], found[2])
+        await refuse_guest(request, db, user, found[3])
+        refuse_viewer_read(request, user, found[4])
         set_current_tenant(str(user.org_id) if user.org_id else None)
         return user
 
