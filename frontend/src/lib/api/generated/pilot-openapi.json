@@ -1395,6 +1395,14 @@
             "title": "Action Detail",
             "type": "string"
           },
+          "action_items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Action Items",
+            "type": "array"
+          },
           "action_title": {
             "title": "Action Title",
             "type": "string"

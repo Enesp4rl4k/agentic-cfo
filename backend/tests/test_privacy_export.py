@@ -244,3 +244,24 @@ async def test_outbox_metadata_is_the_companys_only_even_for_a_member_of_two_com
     assert {"recipient", "subject", "kind", "channel", "status", "attempts", "created_at", "sent_at"} <= set(row)
     assert manifest["datasets"]["outbox_messages"]["rows"] >= 1
     assert not {"body", "last_error", "key"} & set(manifest["datasets"]["outbox_messages"]["columns"])
+
+
+async def test_the_bundle_carries_the_briefing_answers_and_only_the_companys_own(maker, tmp_path: Path) -> None:
+    async with maker() as db:
+        a, _, _ = await _two_orgs(db)
+        T = Base.metadata.tables
+        expected = {"source": "monday_briefing", "action_type": "early_collection", "open_item_ids": ["x"]}
+        await _insert(db, T["decision_logs"], "A", org_id=a["org"], expected=expected,
+                      actual={"owner_response": "done", "verification": "owner_stated"})
+        await db.commit()
+        dest = tmp_path / "a.zip"
+        manifest = await export_bundle.build(db, a["org"], dest, tmp_path, 10_000_000)
+    with zipfile.ZipFile(dest) as zf:
+        lines = [json.loads(x) for x in zf.read("decision_log.jsonl").decode().splitlines()]
+        assert "ZZPIIB" not in zf.read("decision_log.jsonl").decode()
+        readme = zf.read("README.txt").decode()
+    answered = [r for r in lines if r["expected"].get("source") == "monday_briefing"]
+    assert answered and answered[0]["expected"]["open_item_ids"] == ["x"] and answered[0]["actual"]["owner_response"] == "done"
+    assert manifest["datasets"]["decision_log"]["file"] == "decision_log.jsonl"
+    assert {"expected", "actual"} <= set(manifest["datasets"]["decision_log"]["columns"])
+    assert "decision_log.jsonl" in readme

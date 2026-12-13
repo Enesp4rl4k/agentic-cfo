@@ -123,6 +123,14 @@ export function CompanyPrivacy({ isOwner, initialExport, coolingOffDays, support
             </button>
           </p>
         )}
+        <p className="text-sm text-muted-foreground">
+          {c.csvIntro}{" "}
+          {([["/privacy/downloads/ledger.csv", "ledger.csv", c.csvLedger], ["/privacy/downloads/open-items.csv", "open-items.csv", c.csvOpenItems]] as const).map(([path, file, label]) => (
+            <button key={path} type="button" className="mr-3 underline" onClick={() => void downloadBlob((p, cfg) => apiClient.get(p, cfg), path, file).catch(() => setMessage(c.exportFailed))}>
+              {label}
+            </button>
+          ))}
+        </p>
         {!working && exp?.status !== "ready" && (
           <button type="button" onClick={() => void requestExport()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
             {c.exportRequest}

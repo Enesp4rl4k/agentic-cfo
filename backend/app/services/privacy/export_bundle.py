@@ -3,7 +3,8 @@
     manifest.json     format, scope, time, per dataset: file, row count, columns, whether it was cut by the size bound;
                       the uploaded files included and those omitted; what is never exported
     README.txt        the same, for a person (Turkish and English)
-    ledger.jsonl, open_items.jsonl, journal_entries.jsonl, journal_lines.jsonl, decisions.jsonl,
+    ledger.jsonl, open_items.jsonl, journal_entries.jsonl, journal_lines.jsonl, decisions.jsonl, decision_log.jsonl
+                      (the weekly briefing answers: what was expected, what the owner answered),
                       outbox_messages.jsonl (metadata only: no body, key or error text), members.json, settings.json, uploads.json
     files/<job id>/<file name>   the uploaded files, in upload order, until the size bound is reached
 
@@ -135,6 +136,8 @@ async def build(db: AsyncSession, org_id: str, dest: Path, storage_root: Path, m
         datasets["journal_lines"] = await _dataset(
             db, zf, budget, "journal_lines.jsonl", jl, jl.c.entry_id.in_(select(je.c.id).where(je.c.org_id == org_id)))
         datasets["decisions"] = await _dataset(db, zf, budget, "decisions.jsonl", dc, dc.c.org_id == org_id, "decided_at")
+        dl = T["decision_logs"]  # briefing answers: `expected` (frozen) and `actual` (the owner's statement)
+        datasets["decision_log"] = await _dataset(db, zf, budget, "decision_log.jsonl", dl, dl.c.org_id == org_id, "created_at")
         ob = T["outbox_messages"]
         # Outbox: who was written to, about what, and how it went. Never the body (it can carry a security link), the
         # idempotency key, or the raw error text.
@@ -219,6 +222,8 @@ TR: Bu paket sirketinizin verisidir. manifest.json her veri setinin dosyasini, s
 siniri nedeniyle kesilip kesilmedigini ve eklenen / eklenemeyen yuklenmis dosyalari soyler. *.jsonl dosyalarinda her satir
 bir kayittir. Tutarlar kurus cinsinden tam sayidir (100'e bolun). Parola ozeti, API anahtari, token, sifreli entegrasyon
 bilgisi, webhook adresi, faturalama kimligi ve metin gomme vektorleri hicbir zaman pakete konmaz.
+decision_log.jsonl haftalik bulten yanitlaridir: beklenen (degismez kayit) ve sahibin kendi beyani.
+decision_log.jsonl haftalik bulten yanitlaridir: beklenen (sonradan degismez) ve sahibin kendi beyani.
 outbox_messages.jsonl giden iletilerin ustverisidir (alici, konu,
 durum, deneme sayisi, tarihler) - ileti metni ve hata metni yoktur. Denetim kaydi (audit log) sirket bazinda tutulmadigi
 icin guvenle ayrilamaz, pakette yoktur; isletmeciden talep uzerine verilir.
@@ -227,6 +232,7 @@ EN: This bundle is your company's data. manifest.json names each dataset's file,
 bound cut it, and the uploaded files included or omitted. In *.jsonl files each line is one record. Amounts are integer
 kurus (divide by 100). Password hashes, API keys, tokens, encrypted integration credentials, webhook URLs, billing
 identifiers and text embeddings are never included.
+decision_log.jsonl holds the weekly briefing answers: what was expected (frozen) and the owner's own statement.
 outbox_messages.jsonl is outgoing-message metadata
 (recipient, subject, status, attempts, dates) - no message body and no error text. The audit log is not stored per
 company, so it cannot be split safely and is not in the bundle; it is available on request from the operator.
