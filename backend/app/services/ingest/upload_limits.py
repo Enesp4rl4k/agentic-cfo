@@ -11,7 +11,7 @@ of pages. This module judges the file from its structure alone, before any parse
 * XML (e-Fatura / e-Defter): DTD and ENTITY declarations are refused (`app.core.xml_safety`), so no entity expands.
 * CSV / .xlsx: refused over the row limit (CSV: line count; .xlsx: each sheet's declared `<dimension>`).
 
-A refusal is `UploadLimitError` (a `FileValidationError`): a Turkish message that names the reason and the limit.
+A refusal is `UploadLimitError` (a `FileValidationError`; an EMPTY file is a plain `FileValidationError`, 400, not a limit): a Turkish message that names the reason and the limit.
 The parsers keep their own limits (`sheet_*`, `pdf_*`) as the second line; a file this guard cannot judge (a PDF whose
 pages cannot be counted, a damaged zip) is left to them rather than refused here.
 """
@@ -140,6 +140,29 @@ def check_xlsx_rows(data: bytes, max_rows: int) -> None:
         )
 
 
+_SHEET_PROBE = 65536
+
+
+def check_xlsx_not_empty(data: bytes) -> None:
+    """Refuse a workbook in which no sheet has a single row (an empty template). A file that is not a readable zip,
+    has no worksheet part, or has a sheet larger than the probe is left to the parser: only a certain "empty" is refused."""
+    sheets = 0
+    try:
+        with zipfile.ZipFile(BytesIO(data)) as zf:
+            for info in zf.infolist():
+                if not _SHEET_XML.match(info.filename):
+                    continue
+                sheets += 1
+                with zf.open(info) as member:
+                    head = member.read(_SHEET_PROBE)
+                if b"<row" in head or len(head) >= _SHEET_PROBE:
+                    return
+    except (zipfile.BadZipFile, RuntimeError, NotImplementedError, OSError, ValueError):
+        return
+    if sheets:
+        raise FileValidationError("Dosya reddedildi: Excel dosyasında hiç satır yok. Veri içeren bir dosya yükleyin.")
+
+
 def check_csv_rows(data: bytes, max_rows: int) -> None:
     rows = data.count(b"\n") + (0 if data.endswith(b"\n") or not data else 1)
     if rows > max_rows:
@@ -199,6 +222,8 @@ def pdf_page_count(data: bytes) -> int | None:
 
 def check_pdf_pages(data: bytes, max_pages: int) -> None:
     pages = pdf_page_count(data)
+    if pages == 0:
+        raise FileValidationError("Dosya reddedildi: PDF'de hiç sayfa yok. Veri içeren bir dosya yükleyin.")
     if pages is not None and pages > max_pages:
         raise UploadLimitError(f"Dosya reddedildi: PDF'de {pages} sayfa var; en fazla {max_pages} sayfaya izin verilir.")
 
@@ -207,10 +232,13 @@ def check_upload_bytes(ext: str, data: bytes) -> None:
     """THE pre-parse guard. Raises UploadLimitError / FileValidationError; returns when the file may go on."""
     ext = ext.lower().lstrip(".")
     lim = limits_from_settings()
+    if not data and ext in ("xlsx", "xlsm", "pdf"):
+        raise FileValidationError("Dosya reddedildi: dosya boş (0 bayt). Veri içeren bir dosya yükleyin.")
     if ext in ZIP_EXTENSIONS:
         check_zip(data, lim)
         if ext in ("xlsx", "xlsm"):
             check_xlsx_rows(data, lim.rows)
+            check_xlsx_not_empty(data)
     elif ext in ("csv", "txt", "tsv"):
         check_csv_rows(data, lim.rows)
     elif ext == "pdf":

@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from sqlalchemy import exc as sa_exc
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.registry import register_routers
@@ -324,6 +325,47 @@ async def pdf_render_error_handler(request: Request, exc: PDFRenderError):
         "Raporun kendisi dashboard'da ve Excel çıktısında mevcut.",
         "pdf_engine_unavailable",
     )
+
+
+# A database that is down, restarting, out of connections or too slow is a temporary condition, not a bug: 503 with
+# Retry-After and one plain sentence. Programming errors (bad SQL, a misused session, a constraint) stay 500: a handler
+# that swallowed them would hide defects behind "try again". InterfaceError is the driver's own misuse unless the
+# connection was lost (`connection_invalidated`), so only that case counts as an outage.
+DB_RETRY_AFTER_SECONDS = 10
+DB_UNAVAILABLE_MESSAGE = (
+    "Veritabanına şu an ulaşılamıyor. Bu geçici bir durum; birkaç saniye sonra tekrar deneyin. "
+    "Verileriniz etkilenmedi."
+)
+
+
+def _db_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    rid = bind_request_id(request.scope)
+    logger.error("Database unavailable on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "data": None, "error": DB_UNAVAILABLE_MESSAGE, "error_code": "database_unavailable",
+            "status_code": 503, "request_id": rid,
+        },
+        headers={"Retry-After": str(DB_RETRY_AFTER_SECONDS), **({"X-Request-ID": rid} if rid else {})},
+    )
+
+
+@app.exception_handler(sa_exc.OperationalError)
+async def db_operational_error_handler(request: Request, exc: sa_exc.OperationalError):
+    return _db_unavailable(request, exc)
+
+
+@app.exception_handler(sa_exc.TimeoutError)  # the connection pool had none to give within pool_timeout
+async def db_pool_timeout_handler(request: Request, exc: sa_exc.TimeoutError):
+    return _db_unavailable(request, exc)
+
+
+@app.exception_handler(sa_exc.InterfaceError)
+async def db_interface_error_handler(request: Request, exc: sa_exc.InterfaceError):
+    if exc.connection_invalidated:
+        return _db_unavailable(request, exc)
+    return await global_unhandled_exception_handler(request, exc)  # driver misuse: a defect, still a 500
 
 
 @app.exception_handler(Exception)

@@ -42,6 +42,10 @@ export type WaitingCounts = {
   total: number;
   /** Some kind has not answered yet: "nothing waits" is not yet known. */
   loading: boolean;
+  /** Some kind could not be read: its zero is "not known", and the screen must not say "nothing waits". */
+  failed: boolean;
+  /** Asks again for the kinds that failed. */
+  retry: () => void;
 };
 
 /**
@@ -68,6 +72,9 @@ export function useWaitingCounts(enabled = true): WaitingCounts {
     agents: agents.data?.length ?? 0,
     accounts: accounts.data?.questions.length ?? 0,
   };
+  const asked = [analyses, rows, duplicates, settlements, plans, agents, accounts];
   const loading = [analyses, rows, duplicates, settlements, plans, agents].some((q) => q.isLoading);
-  return { ...counts, total: Object.values(counts).reduce((a, b) => a + b, 0), loading };
+  const failed = asked.some((q) => q.isError);
+  const retry = () => asked.filter((q) => q.isError).forEach((q) => void q.refetch());
+  return { ...counts, total: Object.values(counts).reduce((a, b) => a + b, 0), loading, failed, retry };
 }

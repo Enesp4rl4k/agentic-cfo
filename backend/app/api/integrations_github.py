@@ -286,8 +286,8 @@ async def sync_github(
             sprint_csv=sprint_csv or None,
         )
     except Exception as exc:
-        logger.error("CTO pipeline failed after GitHub sync: %s", exc)
-        result = {"error": str(exc)}
+        logger.error("CTO pipeline failed after GitHub sync: %s", exc, exc_info=True)
+        result = {"error": "GitHub verisi alındı ancak analiz tamamlanamadı (hata kodu: github_analiz_basarisiz)."}
 
     # Persist last sync info back to DB
     config.update({

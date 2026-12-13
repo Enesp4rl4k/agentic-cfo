@@ -31,6 +31,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
+# What a person reads on a job the reaper closed: plain Turkish, no internals.
+LEASE_EXPIRED_MESSAGE = "Bu analizi çalıştıran süreç bitiremeden durdu. Dosyanızı yeniden çalıştırın."
+NEVER_CLAIMED_MESSAGE = (
+    "Analiz {minutes} dakika içinde başlayamadı. Dosyanızı yeniden çalıştırın; "
+    "sorun sürerse destek ekibine yazın."
+)
+LEDGER_EXPIRED_MESSAGE = "Bu çalıştırma kayıt altına alınmadan durdu; yeniden çalıştırın."
+
 
 async def reap_stuck_jobs(db: AsyncSession) -> dict[str, Any]:
     """Fail every non-terminal row past its lease. Commits; returns counts."""
@@ -55,10 +63,7 @@ async def reap_stuck_jobs(db: AsyncSession) -> dict[str, Any]:
         )
         .values(
             status=JobStatus.FAILED.value,
-            error_message=(
-                "Analysis lease expired — the worker running this job stopped "
-                "without finishing. Re-run the analysis."
-            ),
+            error_message=LEASE_EXPIRED_MESSAGE,
             lease_expires_at=None,
             updated_at=now,
         )
@@ -76,11 +81,7 @@ async def reap_stuck_jobs(db: AsyncSession) -> dict[str, Any]:
         )
         .values(
             status=JobStatus.FAILED.value,
-            error_message=(
-                "The job was queued but no worker picked it up "
-                f"within {settings.stale_pending_minutes} minutes. "
-                "Check the worker deployment, then re-run."
-            ),
+            error_message=NEVER_CLAIMED_MESSAGE.format(minutes=settings.stale_pending_minutes),
             lease_expires_at=None,
             updated_at=now,
         )
@@ -97,8 +98,7 @@ async def reap_stuck_jobs(db: AsyncSession) -> dict[str, Any]:
         )
         .values(
             status="failed",
-            error="Run ledger lease expired — the process executing this run "
-            "stopped without recording a terminal state.",
+            error=LEDGER_EXPIRED_MESSAGE,
             finished_at=now,
             updated_at=now,
         )
@@ -121,7 +121,7 @@ async def reap_stuck_jobs(db: AsyncSession) -> dict[str, Any]:
         ))
         .values(
             status=AgentJobStatus.FAILED,
-            error_message="Bu analizi çalıştıran süreç bitiremeden durdu. Yeniden çalıştırın.",
+            error_message=LEASE_EXPIRED_MESSAGE,
             lease_expires_at=None,
             completed_at=now,
         )
@@ -167,7 +167,7 @@ async def reap_and_notify() -> dict[str, Any]:
 
             await publish_job_error(
                 "_reaper",
-                "Analysis stopped — the worker running it is gone. Re-run it.",
+                LEASE_EXPIRED_MESSAGE,
             )
         except Exception:  # pragma: no cover - best-effort notification
             pass

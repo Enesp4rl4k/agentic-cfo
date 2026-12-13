@@ -229,13 +229,15 @@ async def run_ceo_analysis(
 
         return {"ok": True, "job_id": job_id}
 
-    except Exception as exc:
+    except Exception:
         logger.exception("ARQ worker: CEO job=%s failed", job_id)
         pool = await get_arq_pool()
         import json
+
+        from app.services.job_state import WORKER_FAILED_CODE, WORKER_FAILED_MESSAGE
         await pool.set(
             f"ceo:{job_id}",
-            json.dumps({"status": "failed", "job_id": job_id, "error": str(exc)}),
+            json.dumps({"status": "failed", "job_id": job_id, "error": WORKER_FAILED_MESSAGE, "error_code": WORKER_FAILED_CODE}),
             ex=3600,
         )
         raise
@@ -316,6 +318,8 @@ async def run_cfo_analysis(
     from app.models.report import Report, ReportFormat, ReportType
     from app.services.ingest.persist import build_transaction
     from app.services.job_state import (
+        WORKER_FAILED_CODE,
+        WORKER_FAILED_MESSAGE,
         claim_for_analysis,
         fail_job,
         finish_job,
@@ -766,7 +770,7 @@ async def run_cfo_analysis(
             meta_err["worker_failure"] = {
                 "retryable": transient,
                 "error_type": type(exc).__name__,
-                "message": str(exc),
+                "code": WORKER_FAILED_CODE,  # the exception's own text is in the log, not on the job row
                 "at": datetime.now(UTC).isoformat(),
             }
             # Guarded too: a reaper that already failed this job keeps its
@@ -774,7 +778,7 @@ async def run_cfo_analysis(
             await fail_job(
                 db,
                 job_id,
-                error=str(exc),
+                error=WORKER_FAILED_MESSAGE,
                 values=(
                     {"result_metadata": meta_err, "awaiting_review": False}
                     if fresh_err is not None
@@ -790,7 +794,7 @@ async def run_cfo_analysis(
                 await return_upload(db, str(fresh_err.org_id), job_id, fresh_err.created_at)
             # Notify SSE subscribers of failure (best-effort, non-fatal)
             try:
-                await publish_job_error(job_id, str(exc))
+                await publish_job_error(job_id, WORKER_FAILED_MESSAGE)
             except Exception:
                 pass
             if transient:
@@ -1167,7 +1171,10 @@ async def get_ceo_job_status(job_id: str) -> dict[str, Any]:
         global _pool
         _pool = None
         logger.warning("CEO job status unavailable — broker unreachable: %s", exc)
-        return {"status": "unavailable", "job_id": job_id, "error": str(exc)}
+        return {
+            "status": "unavailable", "job_id": job_id, "error_code": "kuyruk_ulasilamiyor",
+            "error": "İşlem kuyruğuna şu an ulaşılamıyor; biraz sonra tekrar deneyin.",
+        }
     if raw is None:
         return {"status": "not_found", "job_id": job_id}
     return json.loads(raw)
