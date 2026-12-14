@@ -469,6 +469,10 @@ async def compute_cash_radar(
     for code, v in (await other_currency_projections(db, org_id, cur, anchor, HORIZON_WEEKS)).items():
         foreign_items.setdefault(code, {"receivable_cents": 0, "payable_cents": 0, "count": 0}).update(v)
     not_included.extend(currency_notes(effective.state, cur, foreign_items))
+    from app.services.briefing_promises import radar_line
+
+    if promised := await radar_line(db, org_id):  # said, not counted: the radar never takes a promised day
+        not_included.append(promised)
     held = await held_documents(db, org_id, anchor, ranges, cur)
     if held is not None:
         not_included.append(_held_line(held, cur))

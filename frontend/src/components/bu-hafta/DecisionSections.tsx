@@ -12,7 +12,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useWaitingCounts } from "@/hooks/useWaitingCounts";
 import { getMondayBriefing } from "@/lib/api/briefing";
 
-const BRIEFING_KEY = ["monday-briefing"];
+export const BRIEFING_KEY = ["monday-briefing"];
 
 /** The Monday briefing's action with its own Yaptım / Ertele / Gerek yok answer. Empty is the briefing's own state: no action means nothing to answer. */
 export function BriefingSection() {

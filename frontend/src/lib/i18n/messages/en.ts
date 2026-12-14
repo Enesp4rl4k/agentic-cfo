@@ -447,6 +447,20 @@ export type MessageTree = {
     delayAfter: string;
     delayBefore: string;
     delayOnDue: string;
+    promisesTitle: string;
+    promisesEmpty: string;
+    promisesThisWeek: string;
+    promisesBroken: string;
+    promisesBrokenNote: string;
+    promisesKept: string;
+    promisesKeptNote: string;
+    promisesPromisedOn: string;
+    promisesMatchedOn: string;
+    promisesDaysSince: string;
+    promisesMoved: string;
+    promisesRecordedBy: string;
+    promisesTotal: string;
+    promisesFailed: string;
   };
   cekSenet: {
     title: string;
@@ -4318,6 +4332,20 @@ export const en: MessageTree = {
     delayAfter: "{n} days after the due date",
     delayBefore: "{n} days before the due date",
     delayOnDue: "on the due date",
+    promisesTitle: "Promised collections",
+    promisesEmpty: "There is no recorded payment promise for this week or last week.",
+    promisesThisWeek: "Collections promised for this week",
+    promisesBroken: "Promises that have passed",
+    promisesBrokenNote: "The promised date has passed and the receivable is still open.",
+    promisesKept: "Paid by their promise (last week)",
+    promisesKeptNote: "Two dates side by side: the promised date and the date of the matched bank payment.",
+    promisesPromisedOn: "Promised date: {date}",
+    promisesMatchedOn: "Matched bank payment: {date}",
+    promisesDaysSince: "{n} days since the promised date",
+    promisesMoved: "Promised date changed {n} times",
+    promisesRecordedBy: "Recorded by: {name}",
+    promisesTotal: "Total",
+    promisesFailed: "The promised collections could not be loaded; this section may look empty.",
   },
   cekSenet: {
     title: "Cheques and notes",

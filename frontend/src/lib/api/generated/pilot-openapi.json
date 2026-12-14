@@ -1502,6 +1502,18 @@
             "title": "Org Id",
             "type": "string"
           },
+          "promises": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promises"
+          },
           "runway_attention": {
             "default": false,
             "title": "Runway Attention",
