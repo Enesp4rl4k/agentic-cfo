@@ -6,6 +6,7 @@ entry uses, all or none, leaving the same record. Currency is never assumed, a f
 from __future__ import annotations
 
 import io
+from datetime import datetime
 
 import pytest
 import pytest_asyncio
@@ -62,7 +63,7 @@ def _write_body(rows: list[dict], **allow) -> dict:
 
 
 async def test_happy_path_reads_turkish_formats_and_writes_through_single_entry(client):
-    owner, org_id, _ = await kullanici(client, "toplu-sahip@example.com")
+    owner, _org_id, _ = await kullanici(client, "toplu-sahip@example.com")
     rows = await _rows(client, owner, *GOOD)
     assert [r["status"] for r in rows] == ["ok", "ok", "ok"] and all(r["selected"] for r in rows)
     assert [r["row_no"] for r in rows] == [2, 3, 4]
@@ -234,7 +235,7 @@ async def test_the_template_round_trips_and_its_example_row_is_never_imported(cl
     # Filled in (example row replaced, one real row typed as Excel would hold it), it imports.
     sheet.delete_rows(2)
     sheet.append(["Çek", "Verdiğimiz", "Delta AŞ", "4.200,00", "EUR", "15.01.2031", "Garanti", "99"])
-    sheet.append(["Senet", "Aldığımız", "Epsilon AŞ", 1500.5, "USD", __import__("datetime").datetime(2031, 2, 1), None, 7])
+    sheet.append(["Senet", "Aldığımız", "Epsilon AŞ", 1500.5, "USD", datetime(2031, 2, 1), None, 7])
     out = io.BytesIO()
     book.save(out)
     filled = await client.post(FILE_PREVIEW, headers=owner, files={"file": ("dolu.xlsx", out.getvalue(), XLSX)})
