@@ -101,9 +101,27 @@ describe("Nakit Radarı: how well each figure is known", () => {
     expect(tag.getAttribute("title")).toContain("Geçmiş 3 vergi/SGK ödemenizin ortancası");
     expect(tag.getAttribute("title")).toContain("doğrulanmadı");
     expect(screen.getAllByText(/tahmini.*25\.000/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Vergi ve SGK günleri henüz resmî takvimle doğrulanmadı/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/vade günü resmî kaynaktan doğrulanamadı/).length).toBeGreaterThan(0);
+    expect(tag.getAttribute("title")).toContain("mali müşavirinize teyit ettirin");
     fireEvent.click(tag);
     expect(tag.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("says where a verified tax due day was read and when", async () => {
+    const tax = item({
+      id: "t2", counterparty: "GİB / SGK", instrument: "tax", basis: "estimated",
+      basis_reason: "tax_historical_median",
+      basis_inputs: {
+        payments_observed: 2, median_cents: 10_000_00, tax_type: "kdv", rule_key: "kdv_aylik",
+        rule_source: "GİB beyanname verme ve ödeme süreleri tablosu", rule_checked_on: "2026-12-14",
+      },
+      rules_verified: true,
+    });
+    ledgerSpies.getCashRadar.mockResolvedValue(radar({ as_of: "2025-01-30", age_days: 2 }, [tax]));
+    renderWithQuery(<NakitRadariPage />);
+    const tag = await screen.findByRole("button", { name: /Neden tahmini/ });
+    expect(tag.getAttribute("title")).toContain("Vade günü resmî kaynaktan doğrulandı: GİB beyanname verme ve ödeme süreleri tablosu, 14 Aralık");
+    expect(screen.queryByText(/vade günü resmî kaynaktan doğrulanamadı/)).toBeNull();
   });
 
   it("puts no tag on a documented row", async () => {

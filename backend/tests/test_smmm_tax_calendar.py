@@ -6,8 +6,10 @@ that company had paid it from its bank before, so a new client had an empty
 calendar. This lists the statutory deadlines for each of the accountant's clients.
 
 What is and is not claimed:
-* dates follow `tax_calendar`'s day rules, which are **not yet checked against
-  GİB/SGK's own text** - the response says so (`kurallar_dogrulandi: False`);
+* dates follow the rule records in `tax_rules`; every row says whether its rule (and
+  the weekend shift behind its date) was verified against an official text, and from
+  which source (`kural_dogrulandi`, `kural_kaynagi`); `kurallar_dogrulandi` is true
+  only when every row is;
 * an amount appears only when *that client* has paid that tax from its bank
   before (median of its own payments); otherwise it is empty, never estimated;
 * whether a client is liable for a tax at all (employees for SGK, provisional tax)
@@ -72,7 +74,12 @@ async def test_every_client_gets_the_deadlines_nearest_first(client):
     rows = out["kalemler"]
     assert {r["musteri_id"] for r in rows} == {a, b}
     assert [r["tarih"] for r in rows] == sorted(r["tarih"] for r in rows)
+    # The list is "verified" only if every row is: 31 Jan (SGK) and 28 Feb 2026 (KDV) fall on
+    # Saturdays, and that Saturday shift is not confirmed by an official text.
     assert out["kurallar_dogrulandi"] is False
+    unverified = {r["tarih"] for r in rows if not r["kural_dogrulandi"]}
+    assert unverified == {"2026-02-02", "2026-03-02"}
+    assert all(r["uygulanabilirlik"] == "bilinmiyor" and r["kural_kaynagi"] for r in rows)
 
 
 @pytest.mark.asyncio
@@ -115,7 +122,7 @@ async def test_the_route_lists_only_this_accountants_clients(client):
     d = r.json()["data"]
     assert {x["musteri_id"] for x in d["kalemler"]} == {a}
     assert all(x["firma_adi"] == "Mine Ltd" for x in d["kalemler"])
-    assert d["kurallar_dogrulandi"] is False
+    assert d["kurallar_dogrulandi"] is False  # the Saturday-shifted row, as above
 
 
 @pytest.mark.asyncio

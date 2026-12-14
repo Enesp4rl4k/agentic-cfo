@@ -440,6 +440,11 @@ async def compute_cash_radar(
                     "payments_observed": t_proj.observed_payments,
                     "median_cents": t_proj.amount_cents,
                     "tax_type": t_proj.tax_type,
+                    # Where the due day was read, so the screen can say it (tax_rules.py).
+                    "rule_key": t_proj.rule_key,
+                    "rule_source": t_proj.rule_source_label,
+                    "rule_source_url": t_proj.rule_source_url,
+                    "rule_checked_on": t_proj.rule_checked_on,
                 },
                 rules_verified=t_proj.due_rules_verified,
             )

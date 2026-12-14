@@ -23,7 +23,9 @@ import { SmmmTakvim } from "@/components/smmm/SmmmTakvim";
 
 const kalem = (over: Record<string, unknown>) => ({
   tarih: "2026-03-02", tur: "kdv", baslik: "KDV Ödemesi (02/2026)", musteri_id: "a",
-  firma_adi: "A Ltd", client_org_id: "oa", tutar_kurus: 120_000, gecmiste_odeme_var: true, ...over,
+  firma_adi: "A Ltd", client_org_id: "oa", tutar_kurus: 120_000, gecmiste_odeme_var: true,
+  kural_anahtari: "kdv_aylik", kural_dogrulandi: true, kural_kaynagi: "GİB beyanname verme ve ödeme süreleri tablosu",
+  kural_kaynak_url: "https://example.test/gib", kural_kontrol_tarihi: "2026-12-14", uygulanabilirlik: "bilinmiyor", ...over,
 });
 const serve = (kalemler: unknown[], dogrulandi = false) =>
   get.mockResolvedValue({ data: { data: { baslangic: "2026-02-02", bitis: "2026-03-18", kalemler, kurallar_dogrulandi: dogrulandi } } });
@@ -42,17 +44,20 @@ describe("SmmmTakvim", () => {
     expect(get).toHaveBeenCalledWith("/smmm/takvim", { params: { gun: 45 } });
   });
 
-  it("says the day rules are not yet verified whenever the server says so", async () => {
-    serve([kalem({})], false);
+  it("labels an unverified row as such and asks for confirmation", async () => {
+    serve([kalem({ kural_dogrulandi: false }), kalem({ musteri_id: "b", firma_adi: "B Ltd" })], false);
     render(<SmmmTakvim />);
-    expect(await screen.findByText(/resmî GİB\/SGK metniyle henüz doğrulanmadı/)).toBeInTheDocument();
+    expect(await screen.findByText(/Bu listedeki bazı tarihler resmî kaynakta doğrulanmadı/)).toBeInTheDocument();
+    expect(screen.getAllByText("doğrulanmadı — mali müşavirinize teyit ettirin")).toHaveLength(1);
+    expect(screen.getAllByText(/resmî kaynaktan doğrulandı: GİB beyanname verme ve ödeme süreleri tablosu, 14 Aralık 2026/)).toHaveLength(1);
   });
 
-  it("drops the notice once the rules are verified", async () => {
+  it("drops the warning once every row is verified, but never claims the declaration applies", async () => {
     serve([kalem({})], true);
     render(<SmmmTakvim />);
     await screen.findByText("A Ltd");
-    expect(screen.queryByText(/henüz doğrulanmadı/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Bu listedeki bazı tarihler/)).not.toBeInTheDocument();
+    expect(screen.getByText(/uygulanıp uygulanmadığını bilmiyoruz/)).toBeInTheDocument();
   });
 
   it("says so when there is nothing ahead", async () => {

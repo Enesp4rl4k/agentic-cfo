@@ -8,10 +8,11 @@ What is projected, and from what:
   cash payments *to the tax office or SGK* (see `_classify`). Nothing is taken from
   ledger balances and no rate is applied, so no figure is invented. A tax never
   seen in the bank history is not projected, and the radar says so.
-- **Dates** follow the statutory day rules in `DUE_RULES`. Those rules are written
-  from memory of the legislation and are **not yet checked against GİB/SGK's own
-  text** (`due_rules_verified` is False). Where a due day falls on a weekend the
-  payment moves to the next working day; official holidays are not known here.
+- **Dates** follow the rule records in `app.services.tax_rules`, each with its legal
+  basis, source URL and check date, and each marked verified or not. A due day on a
+  Sunday or an official holiday (2026 and 2027 are recorded) moves to the next
+  working day; a Saturday is moved too but that shift is marked unverified.
+  Per-period deadline extensions announced by GİB circular are not known here.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.turkish import fold
 from app.models.canonical_transaction import CanonicalTransaction, money_rows
+from app.services.tax_rules import LAST_DAY, RULE_FOR_TAX_TYPE, TaxRule, next_working_day
 
 
 @dataclass(frozen=True)
@@ -35,23 +37,13 @@ class TaxObligationProjection:
     expected_date: date
     source_basis: str  # always "historical_cash_median"
     account_code: str | None = None
-    due_rules_verified: bool = False
+    due_rules_verified: bool = False  # this line's rule AND its holiday shift are verified
     observed_payments: int = 0  # past payments the median was taken over
+    rule_key: str = ""
+    rule_source_url: str = ""
+    rule_source_label: str = ""
+    rule_checked_on: str = ""  # ISO date the rule was last read against its source
 
-
-# Day-of-month rules. UNVERIFIED against the official text: see the module docstring.
-due_rules_verified = False
-KDV_DUE_DAY = 28
-MUHTASAR_DUE_DAY = 28
-SGK_DUE = "last day of the month"
-# Provisional tax: 17th of the 2nd month after the quarter ends.
-# quarter number -> (due month, due day, due year is the quarter's year + this)
-GECICI_VERGI_DUE = {
-    1: (5, 17, 0),
-    2: (8, 17, 0),
-    3: (11, 17, 0),
-    4: (2, 17, 1),
-}
 
 # A payment is a tax payment only if it names the authority it went to. A word like
 # "KDV" alone also appears in supplier payments ("KDV dahil") and "sigorta prim" in
@@ -80,13 +72,6 @@ def _last_day_of_month(year: int, month: int) -> int:
     next_m = month + 1 if month < 12 else 1
     next_y = year if month < 12 else year + 1
     return (date(next_y, next_m, 1) - timedelta(days=1)).day
-
-
-def _next_working_day(day: date) -> date:
-    """A deadline on Saturday or Sunday falls on the Monday after."""
-    while day.weekday() >= 5:
-        day += timedelta(days=1)
-    return day
 
 
 async def get_historical_tax_averages(db: AsyncSession, org_id: str, currency: str = "TRY") -> dict[str, int]:
@@ -134,56 +119,61 @@ async def get_historical_tax_stats(
 
 @dataclass(frozen=True)
 class StatutoryDeadline:
-    """One statutory deadline: what it is and the day it falls on (weekend-shifted)."""
+    """One statutory deadline: what it is and the day it falls on (holiday-shifted)."""
 
     kind: str
     label: str
     due: date
     account_code: str
     key: str
+    rule: TaxRule
+    # The rule is verified AND the weekend/holiday shift behind `due` is verified.
+    verified: bool = False
+
+
+def _due_date(rule: TaxRule, year: int, month: int) -> date:
+    last = _last_day_of_month(year, month)
+    return date(year, month, last if rule.due_day == LAST_DAY else min(rule.due_day or last, last))
 
 
 def statutory_deadlines(anchor: date, horizon_end: date) -> list[StatutoryDeadline]:
     """The statutory deadlines between `anchor` and `horizon_end`, nearest first.
 
-    Pure: no company, no amounts. The day rules are the module's (UNVERIFIED against
-    the official text). Shared by the Cash Radar (which keeps only the taxes a company
-    has paid) and the accountant's calendar (which shows them for every client).
+    Pure: no company, no amounts. The day rules are the records in `tax_rules`; each
+    deadline carries its rule and whether that rule and its shift are verified. Shared by
+    the Cash Radar (which keeps only the taxes a company has paid) and the accountant's
+    calendar (which shows them for every client).
     """
     found: dict[str, StatutoryDeadline] = {}
 
-    def add(kind: str, label: str, due: date, account: str, key: str) -> None:
-        due = _next_working_day(due)
+    def add(rule: TaxRule, label: str, raw: date, account: str, key: str) -> None:
+        due, shift_ok = next_working_day(raw)
         if anchor <= due <= horizon_end:
-            found.setdefault(key, StatutoryDeadline(kind, label, due, account, key))
+            found.setdefault(
+                key, StatutoryDeadline(rule.tax_type or "", label, due, account, key, rule, rule.verified and shift_ok)
+            )
 
+    kdv, sgk, muh = RULE_FOR_TAX_TYPE["kdv"], RULE_FOR_TAX_TYPE["sgk"], RULE_FOR_TAX_TYPE["muhtasar"]
     # Monthly obligations: the month of the deadline, a month back and a few ahead.
     months_ahead = (horizon_end.year - anchor.year) * 12 + (horizon_end.month - anchor.month) + 2
     for m_offset in range(-1, max(5, months_ahead)):
         year = anchor.year + (anchor.month - 1 + m_offset) // 12
         month = (anchor.month - 1 + m_offset) % 12 + 1
-        last = _last_day_of_month(year, month)
         tag = f"{month:02d}/{year}"
-        add("kdv", f"KDV Ödemesi ({tag})", date(year, month, min(KDV_DUE_DAY, last)), "391", f"kdv{tag}")
-        add("sgk", f"SGK Prim Ödemesi ({tag})", date(year, month, last), "361", f"sgk{tag}")
-        add(
-            "muhtasar",
-            f"Muhtasar / Stopaj Ödemesi ({tag})",
-            date(year, month, min(MUHTASAR_DUE_DAY, last)),
-            "360",
-            f"muh{tag}",
-        )
+        add(kdv, f"KDV Ödemesi ({tag})", _due_date(kdv, year, month), "391", f"kdv{tag}")
+        add(sgk, f"SGK Prim Ödemesi ({tag})", _due_date(sgk, year, month), "361", f"sgk{tag}")
+        add(muh, f"Muhtasar / Stopaj Ödemesi ({tag})", _due_date(muh, year, month), "360", f"muh{tag}")
 
-    # Provisional tax: the previous year's Q4 is due in February of this one.
+    # Provisional tax: quarter q ends in month 3q; due on the 17th, two months later.
+    # The fourth quarter exists from 2025 (Law 7566); the previous year's Q4 falls in February.
+    gec = RULE_FOR_TAX_TYPE["gecici_vergi"]
     for quarter_year in range(anchor.year - 1, horizon_end.year + 1):
-        for quarter, (due_m, due_d, plus) in GECICI_VERGI_DUE.items():
-            add(
-                "gecici_vergi",
-                f"Geçici Vergi Q{quarter} ({quarter_year})",
-                date(quarter_year + plus, due_m, due_d),
-                "193",
-                f"gec{quarter}{quarter_year}",
-            )
+        for quarter in (1, 2, 3, 4):
+            if quarter == 4 and quarter_year < 2025:
+                continue
+            due_month = 3 * quarter + gec.month_lag
+            raw = date(quarter_year + (1 if due_month > 12 else 0), (due_month - 1) % 12 + 1, gec.due_day or 17)
+            add(gec, f"Geçici Vergi Q{quarter} ({quarter_year})", raw, "193", f"gec{quarter}{quarter_year}")
 
     return sorted(found.values(), key=lambda d: (d.due, d.kind))
 
@@ -207,8 +197,12 @@ async def project_tax_obligations(
             expected_date=d.due,
             source_basis="historical_cash_median",
             account_code=d.account_code,
-            due_rules_verified=due_rules_verified,
+            due_rules_verified=d.verified,
             observed_payments=historical[d.kind][1],
+            rule_key=d.rule.key,
+            rule_source_url=d.rule.source_url,
+            rule_source_label=d.rule.source_label,
+            rule_checked_on=d.rule.checked_on.isoformat(),
         )
         for d in statutory_deadlines(anchor, horizon_end)
         if d.kind in historical
