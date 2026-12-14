@@ -109,10 +109,10 @@ describe("APP_HOME", () => {
     expect(APP_HOME).toBe("/ana-ekran");
   });
 
-  it("sends a company with no finished analysis to the first steps and any other to the radar", () => {
+  it("sends a company with no finished analysis to the first steps and any other to the week", () => {
     expect(homeAfterSignIn(0)).toBe("/baslangic");
-    expect(homeAfterSignIn(3)).toBe("/nakit-radari");
-    expect(homeAfterSignIn(null)).toBe("/nakit-radari");
+    expect(homeAfterSignIn(3)).toBe("/bu-hafta");
+    expect(homeAfterSignIn(null)).toBe("/bu-hafta");
     // A read-only member (an invited accountant) starts on the week, never on the first-steps guide.
     expect(homeAfterSignIn(0, "viewer")).toBe("/bu-hafta");
     expect(homeAfterSignIn(3, "viewer")).toBe("/bu-hafta");
@@ -121,7 +121,7 @@ describe("APP_HOME", () => {
 
   it.each([
     [{ tamamlanan_analiz: 0 }, "/baslangic"],
-    [{ tamamlanan_analiz: 2 }, "/nakit-radari"],
+    [{ tamamlanan_analiz: 2 }, "/bu-hafta"],
   ])("the page reads the first-steps answer %j and goes to %s", async (answer, to) => {
     baslangicDurumu.mockResolvedValue(answer);
     render(<AnaEkranPage />);
@@ -133,23 +133,23 @@ describe("APP_HOME", () => {
     ["404", Object.assign(new Error("Not found"), { status: 404 })],
     ["500", Object.assign(new Error("Server"), { status: 500 })],
     ["a network error", new Error("Network Error")],
-  ])("opens the radar on %s", async (_name, failure) => {
+  ])("opens the week on %s", async (_name, failure) => {
     baslangicDurumu.mockRejectedValue(failure);
     render(<AnaEkranPage />);
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/nakit-radari"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/bu-hafta"));
   });
 
-  it("opens the radar when the answer never comes, and offers the link meanwhile", async () => {
+  it("opens the week when the answer never comes, and offers the link meanwhile", async () => {
     vi.useFakeTimers();
     try {
       baslangicDurumu.mockReturnValue(new Promise(() => {}));
       render(<AnaEkranPage />);
       await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
-      expect(screen.getByRole("link", { name: "Devam et" })).toHaveAttribute("href", "/nakit-radari");
+      expect(screen.getByRole("link", { name: "Devam et" })).toHaveAttribute("href", "/bu-hafta");
       expect(replace).not.toHaveBeenCalled();
       await act(async () => { await vi.advanceTimersByTimeAsync(HOME_DECISION_MS); });
       expect(replace).toHaveBeenCalledTimes(1);
-      expect(replace).toHaveBeenCalledWith("/nakit-radari");
+      expect(replace).toHaveBeenCalledWith("/bu-hafta");
     } finally {
       vi.useRealTimers();
     }
@@ -162,11 +162,11 @@ describe("APP_HOME", () => {
       baslangicDurumu.mockReturnValue(new Promise((r) => { answer = r; }));
       render(<AnaEkranPage />);
       await act(async () => { await vi.advanceTimersByTimeAsync(HOME_DECISION_MS + 100); });
-      expect(replace).toHaveBeenCalledWith("/nakit-radari");
+      expect(replace).toHaveBeenCalledWith("/bu-hafta");
       answer({ tamamlanan_analiz: 0 });
       await act(async () => { await vi.advanceTimersByTimeAsync(10); });
       expect(replace).toHaveBeenCalledTimes(1);
-      expect(replace).toHaveBeenCalledWith("/nakit-radari");
+      expect(replace).toHaveBeenCalledWith("/bu-hafta");
     } finally {
       vi.useRealTimers();
     }
