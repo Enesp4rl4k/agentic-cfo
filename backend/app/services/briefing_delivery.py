@@ -303,8 +303,13 @@ async def release_briefing(
     return {"released": released, "refreshed": refreshed, "needs_confirmation": False, "changes": []}
 
 
-async def deliveries(db: AsyncSession, org_id: str, briefing_id: str) -> list[dict[str, object]]:
-    """What happened to this briefing's e-mails, for the screen."""
+async def deliveries(
+    db: AsyncSession, org_id: str, briefing_id: str, *, contact: bool = True
+) -> list[dict[str, object]]:
+    """What happened to this briefing's e-mails, for the screen.
+
+    `contact=False`: a read-only caller sees that each e-mail is held, sending or sent, not to whom, how often it
+    was tried or the failure text (which can carry an address): `recipient`, `reason` and `attempts` are null."""
     rows = (
         await db.execute(
             select(OutboxMessage)
@@ -318,10 +323,10 @@ async def deliveries(db: AsyncSession, org_id: str, briefing_id: str) -> list[di
     ).scalars().all()
     return [
         {
-            "recipient": r.recipient,
+            "recipient": r.recipient if contact else None,
             "status": r.status,
-            "reason": r.last_error,
-            "attempts": r.attempts,
+            "reason": r.last_error if contact else None,
+            "attempts": r.attempts if contact else None,
             "sent_at": r.sent_at.isoformat() if r.sent_at else None,
         }
         for r in rows

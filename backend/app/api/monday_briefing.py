@@ -27,6 +27,7 @@ from app.database import get_db
 from app.models.organization import OrgMembership
 from app.models.user import User, UserRole
 from app.services import briefing_delivery
+from app.services.acting_role import acting_role
 from app.services.monday_briefing import (
     BriefingChanged,
     BriefingNeedsAnalysis,
@@ -161,9 +162,10 @@ async def get_briefing_deliveries(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Sent, held or failed, and the reason: nothing about the e-mail is hidden."""
+    """Sent, held or failed, and the reason. A read-only caller (viewer) gets the status only: no recipient, attempts or failure text."""
     org_id = _org(user)
-    return {"data": await briefing_delivery.deliveries(db, org_id, briefing_id), "error": None}
+    contact = await acting_role(db, user) != UserRole.VIEWER  # a viewer sees the status, not the addresses
+    return {"data": await briefing_delivery.deliveries(db, org_id, briefing_id, contact=contact), "error": None}
 
 
 @router.post(
