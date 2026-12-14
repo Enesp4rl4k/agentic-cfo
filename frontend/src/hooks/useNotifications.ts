@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { useOperatorWithoutCompany } from "@/hooks/useOperatorWithoutCompany";
+import { useBeyondViewerScope } from "@/hooks/useBeyondViewerScope";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -84,8 +85,9 @@ async function testSlackApi(): Promise<{ sent: boolean }> {
 /** Poll every 30s — drives the bell badge count */
 export function useNotifications(unreadOnly = false) {
   const noCompany = useOperatorWithoutCompany();
+  const beyondViewer = useBeyondViewerScope(); // /notifications is not on the viewer list
   return useQuery<NotificationsResponse>({
-    enabled: !noCompany,
+    enabled: !noCompany && beyondViewer,
     queryKey: ["notifications", { unreadOnly }],
     queryFn: () => fetchNotifications(unreadOnly),
     refetchInterval: 30_000,
@@ -96,8 +98,9 @@ export function useNotifications(unreadOnly = false) {
 /** Lightweight unread count — polls every 20s */
 export function useUnreadCount(): number {
   const noCompany = useOperatorWithoutCompany();
+  const beyondViewer = useBeyondViewerScope();
   const { data } = useQuery<NotificationsResponse>({
-    enabled: !noCompany,
+    enabled: !noCompany && beyondViewer,
     queryKey: ["notifications", { unreadOnly: false }],
     queryFn: () => fetchNotifications(false),
     refetchInterval: 20_000,

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useBeyondViewerScope } from "@/hooks/useBeyondViewerScope";
 import { baslangicDurumu } from "@/lib/api/baslangic";
 import { STORAGE_PREFIX } from "@/lib/branding";
 
@@ -23,6 +24,7 @@ export function OnboardingBanner() {
   const pathname = usePathname();
   const [kalan, setKalan] = useState<number | null>(null);
   const [gizli, setGizli] = useState(true);
+  const beyondViewer = useBeyondViewerScope(); // the setup steps are the owner's: a read-only member's request is a 403
 
   useEffect(() => {
     try {
@@ -33,6 +35,7 @@ export function OnboardingBanner() {
   }, []);
 
   useEffect(() => {
+    if (!beyondViewer) return;
     let iptal = false;
     baslangicDurumu()
       .then((d) => {
@@ -46,7 +49,7 @@ export function OnboardingBanner() {
       })
       .catch(() => setKalan(null));
     return () => { iptal = true; };
-  }, [pathname]);
+  }, [pathname, beyondViewer]);
 
   if (gizli || kalan === null || kalan === 0 || pathname === "/baslangic") return null;
 

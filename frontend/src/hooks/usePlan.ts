@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { apiClient } from "@/lib/api/client";
+import { useBeyondViewerScope } from "@/hooks/useBeyondViewerScope";
 
 export type PlanInfo = {
   /** Plan id from the one resolver (backend usage_meter.get_org_subscription): free | pilot | starter | pro | enterprise. */
@@ -31,10 +32,11 @@ async function fetchPlan(): Promise<PlanInfo | null> {
  */
 export function usePlan() {
   const { status } = useSession();
+  const beyondViewer = useBeyondViewerScope(); // a read-only member is offered no plan and may not read it (403)
   const { data, isLoading } = useQuery<PlanInfo | null>({
     queryKey: PLAN_KEY,
     queryFn: fetchPlan,
-    enabled: status === "authenticated",
+    enabled: status === "authenticated" && beyondViewer,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     refetchOnWindowFocus: false,
@@ -42,7 +44,7 @@ export function usePlan() {
   });
   return {
     info: data ?? null,
-    loading: status === "loading" || (status === "authenticated" && isLoading),
+    loading: status === "loading" || (status === "authenticated" && beyondViewer && isLoading),
     plan: data?.plan ?? null,
     planName: data?.plan_name ?? null,
     checkoutAvailable: data?.checkout_available === true,
