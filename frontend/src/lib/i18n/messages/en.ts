@@ -757,6 +757,9 @@ export type MessageTree = {
     needWrite: string;
     needDecide: string;
     forbidden: string;
+    noSection: string;
+    loadFailed: string;
+    noSectionRole: string;
     accountantAct: Record<"accountant" | "ownBooks" | "accountantExists" | "noRole", string>;
     closePeriod: {
       accountant: string;
@@ -3335,6 +3338,8 @@ export type MessageTree = {
     more: string;
     proposed: string;
     recordedOn: string;
+    weekOf: string;
+    shownText: string;
     statementLabel: string;
     statementLine: string;
     statementNote: string;
@@ -4615,6 +4620,9 @@ export const en: MessageTree = {
     needWrite: "This needs editing rights (viewer and analyst are read-only)",
     needDecide: "This needs administrator rights",
     forbidden: "Your role is not allowed to do this.",
+    loadFailed: "This section could not be loaded.",
+    noSection: "You do not have permission to see this section.",
+    noSectionRole: "You do not have permission to see this section — your role: {role}",
     accountantAct: {
       accountant: "",
       ownBooks: "",
@@ -7620,6 +7628,8 @@ export const en: MessageTree = {
     more: "Show more",
     proposed: "Proposed",
     recordedOn: "Recorded: {date}",
+    weekOf: "Week of {date}",
+    shownText: "What you were shown",
     statementLabel: "Owner's statement",
     statementLine: "{answer} · {date}",
     statementNote: "Note: {note}",

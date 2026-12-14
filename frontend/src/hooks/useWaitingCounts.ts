@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useBeyondViewerScope } from "@/hooks/useBeyondViewerScope";
 import { getReviewQueue } from "@/lib/api/agentReview";
 import { listHeldAnalyses } from "@/lib/api/heldAnalyses";
 import { listAccountQuestions } from "@/lib/api/accountQuestions";
@@ -53,7 +54,8 @@ export type WaitingCounts = {
  * network error) counts as zero: this is a pointer to the approvals screen, which shows the real state.
  */
 export function useWaitingCounts(enabled = true): WaitingCounts {
-  const options = { enabled, staleTime: 30_000, retry: false, refetchOnWindowFocus: false } as const;
+  const beyondViewer = useBeyondViewerScope(); // the queues are a writer's: a read-only member's are 403
+  const options = { enabled: enabled && beyondViewer, staleTime: 30_000, retry: false, refetchOnWindowFocus: false } as const;
   const analyses = useQuery({ queryKey: WAITING_KEYS.analyses, queryFn: listHeldAnalyses, ...options });
   const rows = useQuery({ queryKey: WAITING_KEYS.rows, queryFn: () => listHeldRows(), ...options });
   const duplicates = useQuery({ queryKey: WAITING_KEYS.duplicates, queryFn: getPossibleDuplicates, ...options });

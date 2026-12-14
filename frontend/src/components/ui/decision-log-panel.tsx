@@ -7,7 +7,7 @@
  *
  * The backend refuses a second measurement; this panel simply offers the
  * button while a decision is open. Optional furniture: a failed load
- * renders the empty state, never a crashed command centre.
+ * never crashes the command centre, and says "no permission" or "failed" instead of "no decisions".
  */
 import { useCallback, useEffect, useState } from "react";
 import { BookOpen } from "lucide-react";
@@ -23,7 +23,8 @@ import {
 import { useCan } from "@/hooks/useCan";
 import { useCentsFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
-import { failureMessage } from "@/lib/forbidden";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { failureMessage, isForbidden } from "@/lib/forbidden";
 import { cn } from "@/lib/utils";
 
 // ── Formatting ────────────────────────────────────────────────────────────────
@@ -44,11 +45,19 @@ export function DecisionLogPanel({ className }: { className?: string }) {
   const [rows, setRows] = useState<DecisionRecord[] | null>(null);
   const [measuringId, setMeasuringId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A refused or failed load is not "no decisions": it gets its own line below.
+  const [loadError, setLoadError] = useState<unknown>(null);
 
   const load = useCallback(() => {
     listDecisions({ limit: 50 })
-      .then((data) => setRows(data))
-      .catch(() => setRows([]));
+      .then((data) => {
+        setLoadError(null);
+        setRows(data);
+      })
+      .catch((e) => {
+        setLoadError(e ?? new Error("load failed"));
+        setRows([]);
+      });
   }, []);
 
   useEffect(() => {
@@ -101,6 +110,14 @@ export function DecisionLogPanel({ className }: { className?: string }) {
       <CardContent>
         {rows === null ? (
           <Skeleton className="h-16 w-full" />
+        ) : loadError ? (
+          isForbidden(loadError) ? (
+            <NoPermissionNotice className="text-[11px]" />
+          ) : (
+            <p role="alert" className="text-[11px] text-destructive">
+              {t.roleGate.loadFailed}
+            </p>
+          )
         ) : rows.length === 0 ? (
           <p className="text-[11px] text-muted-foreground">
             Kayıtlı karar yok — onay bekleyen bir analizde karar paketinden bir

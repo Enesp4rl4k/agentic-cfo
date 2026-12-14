@@ -322,6 +322,15 @@ def test_the_viewers_allowlist_is_exactly_this_list_and_every_entry_is_a_real_ge
     assert all(reason.strip() for reason in VIEWER_READ_ROUTES.values())
 
 
+def test_the_browsers_copy_of_the_allowlist_is_the_backends() -> None:
+    """The app shell must not ask a viewer for routes that answer 403: it keeps its own copy of this list."""
+    from pathlib import Path
+
+    ts = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "viewer-routes.ts"
+    body = ts.read_text(encoding="utf-8").split("VIEWER_READ_ROUTES", 1)[1].split("];", 1)[0]
+    assert sorted(re.findall(r'"(/api/v1/[^"]+)"', body)) == sorted(VIEWER_READ_ROUTES)
+
+
 @pytest.mark.asyncio
 async def test_a_viewer_is_refused_every_get_route_that_is_not_on_the_allowlist(client) -> None:
     _, heads = await _company(client, "acme", roles=("viewer",))

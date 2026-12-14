@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
+import { useBeyondViewerScope } from "@/hooks/useBeyondViewerScope";
 import { useI18n } from "@/hooks/useI18n";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -16,9 +17,10 @@ export function GuestSampleBadge() {
   const { t } = useI18n();
   const { data: session } = useSession();
   const token = session?.accessToken;
+  const beyondViewer = useBeyondViewerScope(); // /demo/status is not on the viewer list; a read-only member is no guest
   const { data: guest } = useQuery({
     queryKey: ["demo-guest-status", token],
-    enabled: Boolean(token),
+    enabled: Boolean(token) && beyondViewer,
     staleTime: 5 * 60_000,
     queryFn: async () => {
       try {

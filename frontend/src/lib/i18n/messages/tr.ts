@@ -764,6 +764,9 @@ export const tr: MessageTree = {
     needWrite: "Bu işlem için düzenleme yetkisi gerekir (görüntüleyici ve analist salt okunurdur)",
     needDecide: "Bu işlem için yönetici yetkisi gerekir",
     forbidden: "Rolünüz bu işleme izin vermiyor.",
+    loadFailed: "Bu bölüm yüklenemedi.",
+    noSection: "Bu bölümü görme yetkiniz yok.",
+    noSectionRole: "Bu bölümü görme yetkiniz yok — rolünüz: {role}",
     accountantAct: {
       accountant: "",
       ownBooks: "",
@@ -3766,6 +3769,8 @@ export const tr: MessageTree = {
     more: "Daha fazla göster",
     proposed: "Önerilen",
     recordedOn: "Kayıt tarihi: {date}",
+    weekOf: "{date} haftası",
+    shownText: "Size gösterilen metin",
     statementLabel: "Sahibin beyanı",
     statementLine: "{answer} · {date}",
     statementNote: "Not: {note}",

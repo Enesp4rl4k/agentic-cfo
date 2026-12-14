@@ -7,6 +7,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/components/ui/theme-toggle";
 import { BootLocaleContext } from "@/lib/i18n/boot-locale";
 import type { AppLocale } from "@/lib/i18n";
+import { shouldRetryQuery } from "@/lib/query-retry";
 import { CompanyContextProvider, useCompanyContextStore } from "@/store/companyContext";
 
 /**
@@ -44,7 +45,7 @@ export function Providers({
         defaultOptions: {
           queries: {
             staleTime: 30_000,
-            retry: 1,
+            retry: shouldRetryQuery,
           },
         },
       })

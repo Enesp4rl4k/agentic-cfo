@@ -48,10 +48,11 @@ export async function respondToMondayBriefing(
 
 /** One e-mail of the briefing: `status` is the outbox's own (held, pending, sent, failed). */
 export interface BriefingDelivery {
-  recipient: string;
+  /** Null for a read-only member (viewer): the status is shown, not to whom. */
+  recipient: string | null;
   status: string;
   reason: string | null;
-  attempts: number;
+  attempts: number | null;
   sent_at: string | null;
 }
 

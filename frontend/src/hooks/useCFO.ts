@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { APPROVAL_AFFECTED_KEYS } from "@/hooks/useWaitingCounts";
+import { useBeyondViewerScope } from "@/hooks/useBeyondViewerScope";
 import {
   getDashboard,
   getJobStatus,
@@ -133,9 +134,11 @@ export function useUpload(onJobReady?: (jobId: string) => void) {
 
 /** Recent jobs list — used by sidebar history */
 export function useJobs() {
+  const enabled = useBeyondViewerScope(); // a read-only member's /jobs is a 403
   return useQuery({
     queryKey: ["jobs"],
     queryFn: listJobs,
+    enabled,
     staleTime: 10_000,
     refetchOnWindowFocus: true,
   });
@@ -187,10 +190,11 @@ export function useCorrectCategory(jobId: string | null) {
 
 /** List anomalies for a job */
 export function useAnomalies(jobId: string | null, severity?: string) {
+  const beyondViewer = useBeyondViewerScope();
   return useQuery({
     queryKey: ["anomalies", jobId, severity],
     queryFn: () => listAnomalies(jobId!, severity),
-    enabled: !!jobId,
+    enabled: !!jobId && beyondViewer,
     staleTime: 60_000,
   });
 }

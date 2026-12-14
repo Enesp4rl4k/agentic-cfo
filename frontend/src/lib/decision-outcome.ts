@@ -51,6 +51,10 @@ export interface DecisionOutcomeRow {
   action_type: string | null;
   briefing_id: string | null;
   expected_amount_cents: number | null;
+  /** The briefing text the owner was shown when they answered, frozen then; null on a record that did not keep it. */
+  shown_text: string | null;
+  /** First day of the week the briefing covers (YYYY-MM-DD); null on a record that did not keep it. */
+  week_start: string | null;
   owner_statement: OwnerStatement;
   outcome: OutcomeBody;
 }

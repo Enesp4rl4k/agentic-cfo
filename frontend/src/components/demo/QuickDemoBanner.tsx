@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Loader2, ArrowRight, FileSpreadsheet, Activity } from "lucide-react";
+import { useBeyondViewerScope } from "@/hooks/useBeyondViewerScope";
 import { useI18n } from "@/hooks/useI18n";
 
 export function QuickDemoBanner({ accessToken }: { accessToken?: string }) {
@@ -21,9 +22,10 @@ export function QuickDemoBanner({ accessToken }: { accessToken?: string }) {
   const token = accessToken ?? session?.accessToken;
 
   const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+  const beyondViewer = useBeyondViewerScope(); // /demo/status is not on the viewer list
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || !beyondViewer) return;
     let cancelled = false;
     fetch(`${API_BASE}/api/v1/demo/status`, { headers: { Authorization: `Bearer ${token}` } })
       .then((res) => (res.ok ? res.json() : null))
@@ -36,7 +38,7 @@ export function QuickDemoBanner({ accessToken }: { accessToken?: string }) {
     return () => {
       cancelled = true;
     };
-  }, [token, API_BASE]);
+  }, [token, API_BASE, beyondViewer]);
 
   const handleStartDemo = async () => {
     setLoading(true);

@@ -228,3 +228,36 @@ async def test_another_organisation_sees_nothing(client) -> None:
     assert theirs["data"] == [] and theirs["meta"]["total"] == 0
     assert (await client.get("/api/v1/decision-outcomes?limit=1000", headers=a_headers)).status_code == 422
     assert (await client.get("/api/v1/decision-outcomes")).status_code in (401, 403)
+
+
+async def test_the_payload_carries_the_frozen_text_and_week_and_null_for_an_old_record(client) -> None:
+    _, org_id, user_id = await kullanici(client, "o@shown.example.com")
+    await _briefing_with_receivable(client, org_id)
+    async with client._maker() as db:
+        briefing = await assemble_monday_briefing(db, org_id, anchor_date=ANCHOR)
+        log = await record_briefing_response(db, org_id=org_id, user_id=user_id, briefing=briefing, response="done",
+                                             seen_fingerprint=briefing.fingerprint)
+        # A record written before the text and week were kept: only what it has, nothing rebuilt.
+        db.add(DecisionLog(org_id=org_id, job_id=log.job_id, topic="eski", chosen_option_id="briefing_done",
+                           chosen_option_label="Yaptım", expected={"source": "monday_briefing", "action_type": "collection_followup"},
+                           actual={"owner_response": "done", "responded_at": RESPONDED}))
+        await db.commit()
+        rows, total = await briefing_outcomes(db, org_id, today=TODAY)
+    assert total == 2
+    new = next(r for r in rows if r["topic"] != "eski")
+    old = next(r for r in rows if r["topic"] == "eski")
+    assert new["shown_text"] == briefing.full_text == log.expected["shown_text"] and new["shown_text"]
+    assert new["week_start"] == briefing.week_start == ANCHOR.isoformat()
+    assert old["shown_text"] is None and old["week_start"] is None
+
+
+async def test_the_route_returns_shown_text_and_week_start(client) -> None:
+    headers, org_id, user_id = await kullanici(client, "o@route-shown.example.com")
+    await _briefing_with_receivable(client, org_id)
+    async with client._maker() as db:
+        briefing = await assemble_monday_briefing(db, org_id, anchor_date=ANCHOR)
+        await record_briefing_response(db, org_id=org_id, user_id=user_id, briefing=briefing, response="done",
+                                       seen_fingerprint=briefing.fingerprint)
+        await db.commit()
+    row = (await client.get("/api/v1/decision-outcomes", headers=headers)).json()["data"][0]
+    assert row["shown_text"] == briefing.full_text and row["week_start"] == ANCHOR.isoformat()

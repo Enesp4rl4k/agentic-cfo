@@ -128,6 +128,13 @@ def compute_outcome(
             "currencies": lines, "missing_item_count": len(items) - len(here), "deferral": deferral}
 
 
+def _frozen_text(expected: dict[str, Any], key: str) -> str | None:
+    """A string the briefing froze into `expected`, as it was; null for a record written before it was kept.
+    Never rebuilt from today's data: a text that was not stored is unknown, not reconstructed."""
+    value = expected.get(key)
+    return value if isinstance(value, str) and value.strip() else None
+
+
 def _statement(d: DecisionLog) -> dict[str, Any]:
     actual = d.actual if isinstance(d.actual, dict) else {}
     return {"label": STATEMENT_LABEL, "response": actual.get("owner_response"),
@@ -172,6 +179,9 @@ async def briefing_outcomes(
             "decision_id": d.id, "topic": d.topic, "created_at": created.isoformat(),
             "action_type": d.expected.get("action_type"), "briefing_id": d.expected.get("briefing_id"),
             "expected_amount_cents": d.expected.get("expected_amount_cents"),
+            # What the owner was shown and the week it covers, both frozen when they answered (null on older records).
+            "shown_text": _frozen_text(d.expected, "shown_text"),
+            "week_start": _frozen_text(d.expected, "week_start"),
             "owner_statement": _statement(d), "outcome": outcome,
         })
     return out, len(briefing)

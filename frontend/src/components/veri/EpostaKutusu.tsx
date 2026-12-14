@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Copy, Mail, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { useI18n } from "@/hooks/useI18n";
 import {
   epostaAdresi, epostaAdresiYenile, gelenEpostalar, type EpostaAdresi, type GelenEposta,
@@ -25,12 +26,14 @@ export function EpostaKutusu() {
   const [onay, setOnay] = useState(false);
   const [mesgul, setMesgul] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
+  // The inbox failing to load is not "no mail yet".
+  const [gelenHata, setGelenHata] = useState<unknown>(null);
 
   useEffect(() => {
     epostaAdresi()
       .then((a) => {
         setAdres(a);
-        if (a.acik) gelenEpostalar().then(setGelen).catch(() => setGelen([]));
+        if (a.acik) gelenEpostalar().then(setGelen).catch((e) => setGelenHata(e ?? new Error("inbox failed")));
       })
       .catch((e) => setHata(e instanceof Error ? e.message : email.fetchFailed));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
@@ -101,7 +104,9 @@ export function EpostaKutusu() {
 
           <div className="border-t border-border/60 pt-2">
             <p className="text-xs font-medium">{email.inboxTitle}</p>
-            {gelen.length === 0 ? (
+            {gelenHata ? (
+              <RequestFailureNotice error={gelenHata} message={t.roleGate.loadFailed} className="mt-1 text-xs" />
+            ) : gelen.length === 0 ? (
               <p className="mt-1 text-xs text-muted-foreground">{email.inboxEmpty}</p>
             ) : (
               <ul className="mt-1 space-y-2">

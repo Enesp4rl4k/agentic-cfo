@@ -23,9 +23,9 @@ export type OrgSettings = {
   focus_mode?: boolean;
   size_profile?: "micro" | "small" | "medium" | null;
   /** An active accountant (smmm) belongs to the company: screens that send to the accountant adapt to it. */
-  has_smmm?: boolean;
+  has_smmm?: boolean | null;
   /** The owner's recorded choice that the Monday briefing also goes to the accountant. */
-  briefing_to_smmm?: boolean;
+  briefing_to_smmm?: boolean | null;
   /** What the confirmed size profile sets as a starting point (null until one is confirmed). Never a lock. */
   profile_defaults?: ProfileDefaults | null;
 };

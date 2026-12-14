@@ -172,6 +172,21 @@ def _org_dict(org: Organization) -> dict[str, Any]:
     }
 
 
+# What a read-only member (`viewer`: an invited accountant) is not shown of the company: the plan and its limits,
+# the tax number and legal title, the head count, and the owner's own choices about the briefing. The screens a
+# viewer has read only the name, currency, locale, country, packs, focus mode and size profile (useOrgSettings);
+# the fields stay in the answer, as null, so its shape does not change by role.
+VIEWER_HIDDEN_ORG_FIELDS = (
+    "vkn", "legal_title", "plan", "max_members", "max_jobs_per_month", "member_count",
+    "description", "logo_url", "slug", "is_active", "created_at",
+    "has_smmm", "briefing_to_smmm", "profile_defaults",
+)
+
+
+def _for_viewer(data: dict[str, Any]) -> dict[str, Any]:
+    return {k: (None if k in VIEWER_HIDDEN_ORG_FIELDS else v) for k, v in data.items()}
+
+
 async def _base_fields(db: AsyncSession, org: Organization) -> dict[str, Any]:
     """How this organisation's money is labelled: `base_currency` above is only the stored column (its default
     is USD), so screens format with `effective_currency` (`core/currency_totals.effective_base`)."""
@@ -302,6 +317,8 @@ async def get_my_org(
     data["has_smmm"] = await has_active_smmm(db, str(org.id))
     data["briefing_to_smmm"] = bool(org.briefing_to_smmm)
     data["profile_defaults"] = profile_defaults(org.size_profile)
+    if await acting_role(db, current_user) == UserRole.VIEWER:
+        data = _for_viewer(data)
     return {"data": data, "error": None}
 
 

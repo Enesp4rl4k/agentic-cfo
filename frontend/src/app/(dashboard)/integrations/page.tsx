@@ -10,6 +10,7 @@ import { ParasutKarti } from "@/components/integrations/ParasutKarti";
 import { Button } from "@/components/ui/button";
 import { CanButton } from "@/components/ui/can-button";
 import { useCan } from "@/hooks/useCan";
+import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { useI18n } from "@/hooks/useI18n";
 import type { MessageTree } from "@/lib/i18n";
 import {
@@ -179,11 +180,12 @@ function AddIntegrationCard({
 // ── Sync logs panel ───────────────────────────────────────────────────────────
 
 function SyncLogsPanel() {
-  const { data, isLoading } = useERPSyncLogs(undefined, 8);
+  const { data, isLoading, isError, error } = useERPSyncLogs(undefined, 8);
   const { t, locale } = useI18n();
   const ig = t.integrations;
   const dateTag = locale === "tr" ? "tr-TR" : "en-US";
   if (isLoading) return <p className="text-sm text-muted-foreground">{ig.loading}</p>;
+  if (isError) return <RequestFailureNotice error={error} message={t.roleGate.loadFailed} />;
   // `data?.logs.length` guards `data` and then dereferences `logs` anyway —
   // an absent `logs` threw and took the page to the error boundary.
   if (!data?.logs?.length) return <p className="text-sm text-muted-foreground">{ig.file.empty}</p>;

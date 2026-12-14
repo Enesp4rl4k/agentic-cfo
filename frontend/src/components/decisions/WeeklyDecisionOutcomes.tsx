@@ -42,9 +42,17 @@ function OutcomeRow({ row, m, locale }: { row: DecisionOutcomeRow; m: OutcomeMes
   return (
     <li className="rounded-md border border-border p-3" data-testid="weekly-outcome">
       <p className="m-0 text-sm font-medium">{proposedText(row)}</p>
+      {/* A record written before the week and text were kept has neither: it keeps the topic and the record date. */}
+      {row.week_start && <p className="m-0 text-xs font-medium">{m.weekOf.replace("{date}", formatDay(row.week_start, locale))}</p>}
       <p className="m-0 text-xs text-muted-foreground">
         {m.recordedOn.replace("{date}", formatDay(row.created_at, locale))}
       </p>
+      {row.shown_text && (
+        <blockquote className="m-0 mt-2 border-l-2 border-border pl-3 text-sm" data-testid="weekly-outcome-shown">
+          <span className="block text-xs font-medium text-muted-foreground">{m.shownText}</span>
+          {row.shown_text}
+        </blockquote>
+      )}
       <dl className="m-0 mt-2 flex flex-col gap-1">
         <div className="flex flex-wrap gap-2 text-sm">
           <dt className="font-medium text-muted-foreground">{row.owner_statement.label || m.statementLabel}</dt>

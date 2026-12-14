@@ -119,9 +119,10 @@ function Route({ copy, fmt }: Readonly<{ copy: Copy; fmt: Fmt }>) {
 /** How many decisions wait: said only when every list loaded, so a failed list never reads as zero. */
 function Decisions({ copy }: Readonly<{ copy: Copy }>) {
   const canAnswer = useCan("edit").allowed; // the approvals behind it are a writer's
-  const settlements = useQuery({ queryKey: ["ledger-settlements"], queryFn: getProposedSettlements });
-  const duplicates = useQuery({ queryKey: ["ledger-duplicates"], queryFn: getPossibleDuplicates });
-  const plans = useQuery({ queryKey: ["plan-changes", "pending"], queryFn: () => listPlanChanges("pending") });
+  // The queues are a writer's: for anyone else the hooks stay asleep (a viewer's request would be a 403).
+  const settlements = useQuery({ queryKey: ["ledger-settlements"], queryFn: getProposedSettlements, enabled: canAnswer });
+  const duplicates = useQuery({ queryKey: ["ledger-duplicates"], queryFn: getPossibleDuplicates, enabled: canAnswer });
+  const plans = useQuery({ queryKey: ["plan-changes", "pending"], queryFn: () => listPlanChanges("pending"), enabled: canAnswer });
   if (!canAnswer) return null;
   const loaded = settlements.isSuccess && duplicates.isSuccess && plans.isSuccess;
   const waiting = loaded
