@@ -3,10 +3,9 @@
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { useI18n } from "@/hooks/useI18n";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
-import { runwayKnown } from "@/lib/forecast-runway";
 import { diffKnown, isKnown, nonNegative } from "@/lib/missing";
 import { cn } from "@/lib/utils";
-import type { ForecastScenario, RunwayBlock } from "@/types";
+import type { ForecastScenario } from "@/types";
 
 function KPICard({ label, value, sub, positive }: { label: string; value: string; sub?: string; positive?: boolean }) {
   // positive undefined: the figure is missing ("—"), neither a gain nor a loss.
@@ -25,12 +24,10 @@ function KPICard({ label, value, sub, positive }: { label: string; value: string
 }
 
 /** The three headline scenario figures. A scenario that was not projected has no figure, so no delta either. */
-export function ScenarioKpis({ base, opt, pes, cashGoneText, runwayStatus }: {
+export function ScenarioKpis({ base, opt, pes }: {
   base?: ForecastScenario;
   opt?: ForecastScenario;
   pes?: ForecastScenario;
-  cashGoneText: string | null;
-  runwayStatus?: RunwayBlock["status"];
 }) {
   const fmt = useCurrencyFormat();
   const { t } = useI18n();
@@ -40,16 +37,12 @@ export function ScenarioKpis({ base, opt, pes, cashGoneText, runwayStatus }: {
   const net = (s?: ForecastScenario) => (s && s.computed !== false ? s.twelve_month_net : null);
   // Against the base when there is one; the delta of a missing figure is missing.
   const against = (s?: ForecastScenario) => (base ? diffKnown(net(s), net(base)) : net(s));
-  const runway = (s: ForecastScenario) =>
-    s.runway_months != null
-      ? cashGoneText ?? (s.runway_months < 1 ? t.forecast.runway.underMonth : kpi.runway.replace("{count}", String(s.runway_months)))
-      : runwayKnown(runwayStatus) ? kpi.runwayStable : kpi.runwayUnknown;
   const optDelta = against(opt);
   const pesDelta = against(pes);
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {base && <KPICard label={kpi.baseNet} value={fmt(net(base))} sub={runway(base)} positive={nonNegative(net(base))} />}
+      {base && <KPICard label={kpi.baseNet} value={fmt(net(base))} positive={nonNegative(net(base))} />}
       {opt && (
         <KPICard
           label={kpi.optimisticUpside}

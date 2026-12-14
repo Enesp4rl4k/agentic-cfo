@@ -7,13 +7,17 @@ import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 
-const { state } = vi.hoisted(() => ({ state: { alerts: {} as Record<string, unknown> } }));
+const { state } = vi.hoisted(() => ({ state: { alerts: {} as Record<string, unknown>, radar: undefined as Record<string, unknown> | undefined } }));
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("job=j1") }));
 vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkModule);
 vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
 vi.mock("@/hooks/useCompanyContext", () => ({ useActiveCFOJob: () => "j1" }));
 vi.mock("@/lib/api/cfo", () => ({ downloadReport: vi.fn() }));
+vi.mock("@/hooks/useBuHaftaRadar", () => ({
+  useBuHaftaRadar: () => ({ query: { data: state.radar, isLoading: false }, fmt: (v: number) => String(v), locale: "tr-TR" }),
+}));
+vi.mock("@/hooks/useCan", () => ({ useCan: () => ({ allowed: true }) }));
 vi.mock("@/hooks/useCFO", () => ({
   useDashboard: () => ({
     data: {
@@ -48,28 +52,36 @@ vi.mock("recharts", () => {
 
 import CFOPage from "@/app/(dashboard)/cfo/page";
 
-const LINE = "Nakit pisti yaklaşık 21,8 ay (31 Mart 2026 ekstresindeki kasa ₺116.500,00).";
+const LINE = "31 Mart 2026 ekstresindeki bakiyeye göre kasa ₺116.500,00; … Bu hızla nakit yaklaşık 21,8 ay yeter.";
+const runway = (over: Record<string, unknown> = {}) => ({
+  status: "computed", message: LINE, runway_months: 21.8, level: null, basis: "known", attention: false,
+  cash_gone: false, stale: false, upload_path: "/upload", ...over,
+});
 
 describe("/cfo company cash", () => {
-  it("shows the radar's runway sentence for the company, not the file's", () => {
-    state.alerts = {
-      top_alerts: [],
-      total_raw: 0,
-      has_critical: false,
-      company_runway: { status: "computed", runway_months: 21.8, level: null, line: LINE, message: LINE, opening_cash_cents: 11650000, as_of: "2026-03-31", currency: "TRY" },
-    };
+  it("shows the radar's own runway card for the company, not the file's", () => {
+    state.alerts = { top_alerts: [], total_raw: 0, has_critical: false, company_runway: null };
+    state.radar = { runway: runway() };
     render(<CFOPage />);
     const box = screen.getByTestId("company-cash");
-    expect(within(box).getByText(LINE)).toBeInTheDocument();
+    expect(within(box).getByTestId("runway-value")).toHaveTextContent("21,8 ay");
+    expect(within(box).getByTestId("runway-text")).toHaveTextContent(LINE);
     expect(within(box).getByRole("link", { name: /Nakit Radarı/ })).toHaveAttribute("href", "/nakit-radari");
     expect(document.body.textContent).not.toContain("Üst üste 0 tam ay");
   });
 
+  it("carries the radar's assumption label where the number is", () => {
+    state.alerts = { top_alerts: [], total_raw: 0, has_critical: false, company_runway: null };
+    state.radar = { runway: runway({ basis: "assumed" }) };
+    render(<CFOPage />);
+    expect(within(screen.getByTestId("company-cash")).getByTestId("runway-assumed")).toBeInTheDocument();
+  });
+
   it("names the file its tables cover", () => {
     state.alerts = { top_alerts: [], total_raw: 0, has_critical: false, company_runway: null };
+    state.radar = { runway: runway() };
     render(<CFOPage />);
     expect(screen.getByTestId("cfo-file-scope").textContent).toContain("yalnızca şu dosyayı kapsar: faturalar.csv");
-    expect(screen.queryByTestId("company-cash")).toBeNull();
   });
 
   it("says the company runway once: a runway alert is not listed twice", () => {
@@ -78,18 +90,27 @@ describe("/cfo company cash", () => {
         { level: "warning", message: "Nakit pisti yaklaşık 4,0 ay", source: "runway", domain: "cfo", score: 45, action: "Radara bakın" },
         { level: "warning", message: "Baz senaryoda 12 aylık net nakit negatif", source: "forecast", domain: "cfo", score: 28, action: "Senaryoları gözden geçirin" },
       ],
-      total_raw: 2, has_critical: false,
-      company_runway: { status: "computed", runway_months: 4, level: "warning", line: "Nakit pisti yaklaşık 4,0 ay", message: "x", opening_cash_cents: 1, as_of: "2026-03-31", currency: "TRY" },
+      total_raw: 2, has_critical: false, company_runway: null,
     };
+    state.radar = { runway: runway({ message: "Nakit pisti yaklaşık 4,0 ay", runway_months: 4, level: "warning" }) };
     render(<CFOPage />);
     expect(screen.getAllByText("Nakit pisti yaklaşık 4,0 ay")).toHaveLength(1);
     expect(screen.getByText("Baz senaryoda 12 aylık net nakit negatif")).toBeInTheDocument();
   });
 
-  it("does not call a runway that was not calculated 'Stabil'", () => {
+  it("keeps no runway column of its own in the forecast table, and never calls an uncalculated one 'Stabil'", () => {
     state.alerts = { top_alerts: [], total_raw: 0, has_critical: false, company_runway: null };
+    state.radar = { runway: runway() };
     render(<CFOPage />);
-    expect(screen.getByText("Hesaplanmadı")).toBeInTheDocument();
-    expect(screen.getByText("Stabil")).toBeInTheDocument(); // only the one that is truly not burning
+    expect(screen.queryByText("Nakit Süresi")).toBeNull();
+    expect(screen.queryByText("Stabil")).toBeNull();
+  });
+
+  it("says 'not computed' with no figure when the radar has no runway to give", () => {
+    state.alerts = { top_alerts: [], total_raw: 0, has_critical: false, company_runway: null };
+    state.radar = { runway: null };
+    render(<CFOPage />);
+    expect(screen.getByTestId("company-runway-unavailable")).toHaveTextContent("hesaplanmadı");
+    expect(screen.queryByTestId("runway-value")).toBeNull();
   });
 });
