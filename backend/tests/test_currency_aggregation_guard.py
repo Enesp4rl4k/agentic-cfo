@@ -112,12 +112,6 @@ SAFE: dict[str, tuple[str, Callable[[], None] | None]] = {
     "agents/reconciliation_node.py::_uncategorized_expense_note": (
         "sums uncategorised expense among pipeline rows of one currency",
         _after_ingestion_split("agents/reconciliation_node.py")),
-    "agents/tax_agent.py::_compute_vat": (
-        "VAT on pipeline rows of one currency (a foreign-currency invoice's lira VAT needs a rate we do not keep)",
-        _after_ingestion_split("agents/tax_agent.py")),
-    "agents/tax_agent.py::_compute_withholding": (
-        "withholding over pipeline rows of one currency",
-        _after_ingestion_split("agents/tax_agent.py")),
     "agents/tax_agent.py::_paid_taxes": (
         "tax payments among pipeline rows of one currency",
         _after_ingestion_split("agents/tax_agent.py")),

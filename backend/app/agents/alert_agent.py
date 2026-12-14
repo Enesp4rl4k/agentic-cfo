@@ -236,7 +236,7 @@ def _check_tax(tax: dict[str, Any] | None) -> list[dict[str, Any]]:
         try:
             due = datetime.strptime(payment["due_date"], "%Y-%m-%d").date()
             days_until = (due - today).days
-            amount = payment.get("amount", 0)
+            amount = payment.get("amount")
 
             if 0 <= days_until <= THRESHOLDS["tax_payment_days_warning"]:
                 severity = "critical" if days_until <= 3 else "warning"
@@ -244,8 +244,10 @@ def _check_tax(tax: dict[str, Any] | None) -> list[dict[str, Any]]:
                     "type": "tax",
                     "severity": severity,
                     "message": (
-                        f"{payment['type']} payment of {amount/100:,.0f} due "
-                        f"in {days_until} day(s) ({payment['due_date']})."
+                        f"{payment['type']} deadline "
+                        f"{'(amount ' + format(amount / 100, ',.0f') + ') ' if isinstance(amount, (int, float)) else '(amount not computed) '}"
+                        f"in {days_until} day(s) ({payment['due_date']})"
+                        f"{'' if payment.get('verified') else ' — date not verified: confirm with your accountant'}."
                     ),
                     "threshold": THRESHOLDS["tax_payment_days_warning"],
                     "actual_value": days_until,

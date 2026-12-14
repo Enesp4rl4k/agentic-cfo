@@ -1628,6 +1628,15 @@ export const tr: MessageTree = {
   tax: {
     title: "Vergi Analizi",
     subtitle: "{month} dönemi · KDV, stopaj ve kurumlar vergisi tahmini",
+    subtitleCalendar: "{month} dönemi · vergi vadeleri ve defterde ödenenler",
+    notComputed: {
+      heading: "Vergi tutarı hesaplanmadı",
+      body: "Sabit bir oranı işlem toplamlarına uygulamak indirimleri, devreden KDV'yi, zarar mahsubunu ve istisnaları bilemez; oranların resmî kaynağı da kayıtlı değil. Tutarı beyannamenizden veya mali müşavirinizden alın. Aşağıda yalnızca vade tarihleri ve defterde ödenmiş vergi kayıtları var.",
+    },
+    legacy: {
+      banner: "Bu, eski bir analiz kaydı: tutarlar sabit oranlarla tahmin edilmişti (KDV %20, stopaj %15, SGK %22,5, kurumlar vergisi %25). Bu oranların resmî kaynağı kayıtlı değil; tahmin indirimleri, devreden KDV'yi, zarar mahsubunu ve istisnaları içermez. Kayıt değiştirilmedi. Yeni bir analizde tutar yerine \"hesaplanmadı\" yazar.",
+      dateNote: "vade günü doğrulanmadı (eski kayıt): mali müşavirinize teyit ettirin",
+    },
     kpi: {
       vatNet: "KDV (Net)",
       vatSub: "Çıktı: {output} / Girdi: {input}",
@@ -1648,6 +1657,12 @@ export const tr: MessageTree = {
       daysLeft: "{count} gün kaldı",
       today: "Bugün!",
       overdue: "Geçti",
+      subtitleCalendar: "{month} dönemine ait vergi vadeleri; tutar hesaplanmaz",
+      amountNotComputed: "tutar hesaplanmadı",
+      verified: "doğrulandı",
+      unverified: "doğrulanmadı — mali müşavirinize teyit ettirin",
+      source: "Kaynak: {source}, kontrol tarihi {date}",
+      applicability: "Şirketinize uygulanıp uygulanmadığı bilinmiyor.",
     },
     breakdown: {
       heading: "Vergi Detay Dökümü",

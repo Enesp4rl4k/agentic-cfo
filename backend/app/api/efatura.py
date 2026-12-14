@@ -5,7 +5,7 @@ POST /api/v1/efatura/sync
      e-Fatura gelen/giden listesini çek → CFO job oluştur → analiz başlat.
 
 GET  /api/v1/efatura/tax-calendar/{period}
-     Belirli bir dönem için vergi takvimi (KDV, geçici vergi) oluştur.
+     Belirli bir dönem için fatura KDV farkı ve vergi vadeleri (tax_calendar kurallarından).
 
 GET  /api/v1/efatura/invoices/{direction}
      Gelen (inbound) veya giden (outbound) fatura listesi.
@@ -152,17 +152,17 @@ async def get_tax_calendar(
     period: str,  # YYYY-MM format
 ) -> dict[str, Any]:
     """
-    Belirli bir dönem için vergi takvimi oluştur.
+    Belirli bir dönem için fatura KDV farkını ve vergi vadelerini göster.
 
     period: "2024-01" formatında yıl-ay
 
-    Hesaplanan vergiler:
-    - KDV: giden KDV - gelen KDV = ödenecek/iade edilecek
-    - Geçici Vergi: dönem kârı × %25 / 4
-    - Ödeme tarihleri otomatik hesaplanır
+    - KDV: giden fatura KDV'si eksi gelen fatura KDV'si (fatura kayıtlarına göre; beyanname farklı olabilir).
+      Dayanak `kdv_basis` alanında yazılıdır.
+    - Geçici vergi: tutar hesaplanmaz (`gecici_vergi.amount` None), yalnızca vade gösterilir.
+    - Vadeler `tax_calendar` kurallarından gelir; her biri kaynağı ve doğrulandı bilgisiyle döner.
     """
     import re
-    if not re.match(r"^\d{4}-\d{2}$", period):
+    if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", period):
         raise HTTPException(
             status_code=400,
             detail="period 'YYYY-MM' formatında olmalı (örn: '2024-01').",

@@ -90,7 +90,6 @@ _UNIMPORTED: frozenset[str] = frozenset(
         "app.services.gib_edefter_ws",
         "app.services.inflation_accounting",
         "app.services.prescriptive_recommender",
-        "app.services.regional.tax_calculator",
         "app.services.retry_harness",
         "app.services.smmm_adopt",
     }

@@ -11,6 +11,7 @@ import os
 from typing import Any
 
 from app.core.clock import business_today
+from app.services.runway_display import as_stored, runway_for_display
 
 try:
     from reportlab.lib import colors
@@ -223,7 +224,8 @@ class BoardDeckPDFExporter(IReportExporter):
         # ── Cash Flow & Runway Section ────────────────────────────────────────
         story.append(Paragraph("Nakit Akışı ve Likidite Durumu", heading_style))
         cf_net = cashflow.get("net_change", 0) or cashflow.get("operating", 0)
-        runway_months = forecast.get("runway_months", "bilinmiyor")
+        # The one reader of a stored runway (value and basis), said as this report's own figure and date.
+        runway_text = as_stored(runway_for_display(forecast).text(), kwargs.get("generated_at") or business_today().isoformat())
 
         cf_data = [
             ["Nakit Akış Kalemi", _amount_col(cur)],
@@ -231,7 +233,7 @@ class BoardDeckPDFExporter(IReportExporter):
             ["Yatırım Faaliyetlerinden Nakit Akışı", _fmt(cashflow.get("investing", 0), cur)],
             ["Finansman Faaliyetlerinden Nakit Akışı", _fmt(cashflow.get("financing", 0), cur)],
             ["Net Nakit Değişimi", _fmt(cf_net, cur)],
-            ["Tahmini Nakit Runway", f"{runway_months} Ay" if isinstance(runway_months, (int, float)) else "bilinmiyor"],
+            ["Nakit ömrü", runway_text],
         ]
         cf_tbl = Table(cf_data, colWidths=[320, 200])
         cf_tbl.setStyle(TableStyle([
@@ -437,7 +439,7 @@ class BoardDeckPDFBuilder:
                 ["Metric", "Value"],
                 ["Revenue", _fmt(pnl.get("revenue", 0), pnl.get("currency"))],
                 ["Net margin", f"{pnl.get('net_margin', 0) * 100:.1f}%"],
-                ["Runway (months)", str(cfo.get("runway_months", "-"))],
+                ["Nakit ömrü", as_stored(str(cfo.get("runway_basis") or "bilinmiyor"), cfo.get("runway_stated_on"))],
             ]
             cfo_tbl = Table(cfo_rows, colWidths=[250, 250])
             cfo_tbl.setStyle(TableStyle([

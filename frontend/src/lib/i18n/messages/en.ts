@@ -1540,6 +1540,9 @@ export type MessageTree = {
   tax: {
     title: string;
     subtitle: string;
+    subtitleCalendar: string;
+    notComputed: { heading: string; body: string };
+    legacy: { banner: string; dateNote: string };
     kpi: {
       vatNet: string;
       vatSub: string;
@@ -1560,6 +1563,12 @@ export type MessageTree = {
       daysLeft: string;
       today: string;
       overdue: string;
+      subtitleCalendar: string;
+      amountNotComputed: string;
+      verified: string;
+      unverified: string;
+      source: string;
+      applicability: string;
     };
     breakdown: {
       heading: string;
@@ -5485,6 +5494,15 @@ export const en: MessageTree = {
   tax: {
     title: "Tax analysis",
     subtitle: "{month} · VAT, withholding and corporate tax estimate",
+    subtitleCalendar: "{month} period · tax deadlines and what the books show as paid",
+    notComputed: {
+      heading: "Tax amount not computed",
+      body: "Applying a fixed rate to transaction totals cannot know deductions, carried-forward VAT, loss offsets or exemptions, and the rates have no recorded official source. Take the amount from your return or your accountant. Below are only the deadlines and the tax payments recorded in the books.",
+    },
+    legacy: {
+      banner: "This is an older stored analysis: the amounts were estimated at fixed rates (VAT 20%, withholding 15%, social security 22.5%, corporate tax 25%). Those rates have no recorded official source, and the estimate ignores deductions, carried-forward VAT, loss offsets and exemptions. The record was not changed. A new analysis shows \"not computed\" instead of an amount.",
+      dateNote: "due day not verified (older record): confirm with your accountant",
+    },
     kpi: {
       vatNet: "VAT (net)",
       vatSub: "Output: {output} / Input: {input}",
@@ -5505,6 +5523,12 @@ export const en: MessageTree = {
       daysLeft: "{count} days left",
       today: "Today!",
       overdue: "Overdue",
+      subtitleCalendar: "Tax deadlines for the {month} period; no amount is computed",
+      amountNotComputed: "amount not computed",
+      verified: "verified",
+      unverified: "not verified — confirm with your accountant",
+      source: "Source: {source}, checked {date}",
+      applicability: "Whether it applies to your company is not known.",
     },
     breakdown: {
       heading: "Tax breakdown",

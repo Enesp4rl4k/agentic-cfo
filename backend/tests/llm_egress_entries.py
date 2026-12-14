@@ -37,7 +37,6 @@ _CHAIN = ("request", "review")
 SITE_ENTRIES: dict[str, tuple[str, ...]] = {
     "agents/anomaly_agent.py::_generate_anomaly_narrative": _CFO,
     "agents/budget_agent.py::_generate_budget_narrative": _CFO,
-    "agents/tax_agent.py::_generate_tax_narrative": _CFO,
     "agents/multi_period_agent.py::_generate_multiperiod_narrative": _CFO,
     "services/llm_structured.py::_structured": _CFO,
     "agents/data_ingestion.py::_extract_transactions_with_llm": ("cfo_job",),

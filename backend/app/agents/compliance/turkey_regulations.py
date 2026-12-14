@@ -212,7 +212,7 @@ VERGI_REQUIREMENTS: list[dict[str, Any]] = [
         "penalty":     "Vergi aslının %50'si + gecikme faizi",
         "checklist": [
             "Aylık KDV beyannamesi zamanında verilmekte",
-            "KDV ödemeleri (26. gün) takip edilmekte",
+            "KDV ödemeleri vergi takvimindeki vade gününe göre takip edilmekte",
             "KDV iade süreçleri yönetilmekte",
         ],
     },

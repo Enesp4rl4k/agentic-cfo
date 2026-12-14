@@ -26,7 +26,7 @@ from typing import Any
 from app.core.branding import get_brand
 from app.core.currency_totals import fmt_compact
 from app.services.pdf_escape import escape_tree
-from app.services.runway_display import runway_for_display
+from app.services.runway_display import runway_statement
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +57,7 @@ def _score(v: float | None, scale: float = 10.0) -> str:
 
 # ── Section builders ──────────────────────────────────────────────────────────
 
-def _build_cfo_section(cfo: dict[str, Any]) -> dict[str, Any]:
+def _build_cfo_section(cfo: dict[str, Any], live_runway: dict[str, Any] | None = None) -> dict[str, Any]:
     pnl      = cfo.get("pnl")      or {}
     cfo.get("cashflow") or {}
     forecast = cfo.get("forecast") or {}
@@ -66,6 +66,7 @@ def _build_cfo_section(cfo: dict[str, Any]) -> dict[str, Any]:
 
     base = (forecast.get("scenarios") or {}).get("base") or {}
     cur = pnl.get("currency")  # the currency the P&L states; bare when it states none
+    statement = runway_statement(forecast, cfo.get("generated_at"), live_runway)
 
     return {
         "section": "CFO — Finansal Durum",
@@ -77,7 +78,7 @@ def _build_cfo_section(cfo: dict[str, Any]) -> dict[str, Any]:
             "ebitda_margin":   _pct(pnl.get("ebitda_margin")),
             "net_income":      _fmt_lira(pnl.get("net_income"), cur),
             "net_margin":      _pct(pnl.get("net_margin")),
-            "cash_runway":     runway_for_display(forecast).text(),
+            "cash_runway":     statement.headline + (f" · {statement.stored_note}" if statement.stored_note else ""),
             "forecast_12m":    _fmt_lira(base.get("twelve_month_net"), cur),
         },
         "critical_alerts": [a for a in alerts if a.get("level") == "critical"],
@@ -197,6 +198,7 @@ def build_unified_report(
     ctx_data: dict[str, Any],
     company_name: str | None = None,
     reporting_period: str | None = None,
+    live_runway: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
     Build a structured unified executive report from CompanyContext data.
@@ -205,6 +207,7 @@ def build_unified_report(
         ctx_data: CompanyContext.to_dict() output
         company_name: Optional company name override
         reporting_period: Optional period string
+        live_runway: the company's measured runway block (radar), when the caller has the database
 
     Returns:
         Structured report dict with per-agent sections + executive summary
@@ -221,7 +224,7 @@ def build_unified_report(
     agents_available = []
 
     if cfo:
-        sections.append(_build_cfo_section(cfo))
+        sections.append(_build_cfo_section(cfo, live_runway))
         agents_available.append("CFO")
     if cto:
         sections.append(_build_cto_section(cto))
@@ -400,12 +403,13 @@ def generate_unified_pdf(
     ctx_data: dict[str, Any],
     company_name: str | None = None,
     reporting_period: str | None = None,
+    live_runway: dict[str, Any] | None = None,
 ) -> bytes:
     """
     Generate a multi-section board PDF from CompanyContext data.
     Returns raw PDF bytes.
     """
-    report = build_unified_report(ctx_data, company_name, reporting_period)
+    report = build_unified_report(ctx_data, company_name, reporting_period, live_runway)
     html   = _build_unified_html(report)
 
     try:

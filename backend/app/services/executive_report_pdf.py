@@ -23,7 +23,13 @@ from app.core.clock import business_month
 from app.core.currency_totals import MISSING_MARK, fmt_compact
 from app.services.dashboard_contract import period_opex
 from app.services.pdf_escape import css_string, escape_tree
-from app.services.runway_display import runway_for_display
+from app.services.runway_display import (
+    STORED_LABEL,
+    RunwayStatement,
+    runway_for_display,
+    runway_statement,
+    stored_when,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +55,7 @@ def _sign_class(value: int | float | None) -> str:
     return "positive" if value >= 0 else "negative"
 
 
-def _scenario_runway(forecast: dict[str, Any], key: str) -> str:
+def _scenario_runway(forecast: dict[str, Any], key: str, base_text: str | None = None) -> str:
     """The runway cell of one scenario row. Scenario rows are what-ifs, never measurements.
 
     The base row is the runway as the headline shows it (value, basis, "bilinmiyor"). The other rows are derived
@@ -57,7 +63,7 @@ def _scenario_runway(forecast: dict[str, Any], key: str) -> str:
     """
     base = runway_for_display(forecast)
     if key == "base":
-        return base.text()
+        return base_text if base_text is not None else base.text()
     view = runway_for_display(forecast, key)
     if base.months is None or view.months is None:
         return "bilinmiyor (senaryo; temel nakit ömrü bilinmiyor)" if base.months is None else "bilinmiyor"
@@ -70,6 +76,7 @@ def _build_html(
     company_name: str,
     period: str,
     generated_at: str,
+    live_runway: dict[str, Any] | None = None,
 ) -> str:
     # The company name and period are typed by a person. In the page margin they sit inside a CSS string
     # (a quote or backslash would end it, `</style>` would end the sheet), in the body inside HTML.
@@ -79,6 +86,7 @@ def _build_html(
     # Cut BEFORE escaping: a cut after it can end inside an entity ("&am") and print it as text.
     narrative = escape_tree(str((dashboard.get("pnl") or {}).get("narrative") or "")[:400])
     forecast_narrative = escape_tree(str((dashboard.get("forecast") or {}).get("narrative") or "")[:300])
+    live_runway = escape_tree(live_runway) if live_runway is not None else None  # a block read from the database
     dashboard = escape_tree(dashboard)  # every string the data carries; the f-strings below interpolate it as is
     pnl      = dashboard.get("pnl") or {}
     # Every amount on the page is in the currency the P&L states, or bare when it states none.
@@ -89,9 +97,12 @@ def _build_html(
     forecast = dashboard.get("forecast") or {}
     anomalies = dashboard.get("anomalies") or []
 
-    base_scenario = (forecast.get("scenarios") or {}).get("base") or {}
-    runway_view = runway_for_display(forecast)
-    base_scenario.get("twelve_month_net", 0)
+    # The runway the page states: the radar's measured one when it is at hand (its assumption label and statement
+    # date), else this report's own figure labelled as such; a report's own figure is never passed off as current.
+    statement: RunwayStatement = runway_statement(forecast, dashboard.get("generated_at"), live_runway)
+    runway_view = statement.view
+    runway_text = statement.headline + (f" · {statement.stored_note}" if statement.stored_note else "")
+    report_day = stored_when(dashboard.get("generated_at"))
 
     cf_alerts = cashflow.get("alerts") or []
     fc_alerts = forecast.get("alerts") or []
@@ -139,7 +150,7 @@ def _build_html(
         <tr class="{row_class}">
           <td>{label} <span style="color:#64748b">(senaryo — varsayım)</span></td>
           <td class="{_sign_class(net12)}">{fmt_lira(net12)}</td>
-          <td>{_scenario_runway(forecast, key)}</td>
+          <td>{_scenario_runway(forecast, key, statement.headline)}</td>
         </tr>"""
 
     # Narrative
@@ -361,7 +372,7 @@ tr.base-row td {{ font-weight: 700; background: #eff6ff; }}
   {'<div class="alert-badge alert-critical">⚠ ' + str(critical_count) + ' Kritik Uyarı</div>' if critical_count > 0 else '<div class="alert-badge alert-ok">✓ Kritik Uyarı Yok</div>'}
   {'<div class="alert-badge alert-warning">▲ ' + str(warning_count) + ' Uyarı</div>' if warning_count > 0 else ''}
   {'<div class="alert-badge alert-anomaly">◆ ' + str(anom_critical + anom_high) + ' Yüksek Anomali</div>' if (anom_critical + anom_high) > 0 else ''}
-  {'<div class="alert-badge alert-warning">⏳ Nakit Ömrü: ' + runway_view.text() + (' — izlemede' if runway_view.watch else '') + '</div>' if runway_view.in_sight else ''}
+  {'<div class="alert-badge alert-warning">⏳ Nakit Ömrü: ' + runway_text + (' — izlemede' if runway_view.watch else '') + '</div>' if runway_view.in_sight else ''}
 </div>
 
 <!-- KPI Strip -->
@@ -388,7 +399,7 @@ tr.base-row td {{ font-weight: 700; background: #eff6ff; }}
   <div class="kpi-card">
     <div class="kpi-label">Net Nakit</div>
     <div class="kpi-value {_sign_class(cashflow.get('net_change'))}">{fmt_lira(cashflow.get('net_change'))}</div>
-    <div class="kpi-sub">Nakit ömrü: {runway_view.text()}</div>
+    <div class="kpi-sub">Nakit ömrü: {runway_text}</div>
   </div>
 </div>
 
@@ -442,6 +453,8 @@ tr.base-row td {{ font-weight: 700; background: #eff6ff; }}
 <!-- Footer -->
 <div class="footer-note">
   Bu rapor AI CFO sistemi tarafından otomatik üretilmiştir. Yatırım tavsiyesi değildir.
+  Yukarıdaki yorum metinleri raporun üretildiği çalıştırmaya aittir ({report_day}); metinlerde geçen nakit ömrü,
+  {STORED_LABEL} söylenir; güncel nakit radarındaki değer farklı olabilir.
   Lütfen kararlarınız için yetkili mali müşavirinize danışın.
 </div>
 
@@ -453,6 +466,7 @@ def generate_executive_report(
     dashboard: dict[str, Any],
     company_name: str = "Şirket",
     period: str | None = None,
+    live_runway: dict[str, Any] | None = None,
 ) -> bytes:
     """
     Generate a board-ready executive report PDF.
@@ -461,6 +475,8 @@ def generate_executive_report(
         dashboard:    Dashboard JSON data (from report_agent output)
         company_name: Company name for header
         period:       Period label e.g. "2024-Q1" (auto-detected if None)
+        live_runway:  the company's measured runway block (`company_runway`, the radar's own) when the caller has the
+                      database; the page then states that figure and says the report's own, if it differs
 
     Returns:
         PDF bytes
@@ -493,6 +509,7 @@ def generate_executive_report(
         company_name=company_name,
         period=period,
         generated_at=generated_at,
+        live_runway=live_runway,
     )
 
     try:

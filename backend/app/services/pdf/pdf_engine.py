@@ -27,7 +27,7 @@ from typing import Any
 
 from app.core.branding import get_brand
 from app.core.currency_totals import fmt_compact
-from app.services.runway_display import runway_for_display
+from app.services.runway_display import STORED_LABEL, runway_statement, stored_when
 
 logger = logging.getLogger(__name__)
 
@@ -128,6 +128,7 @@ _CFO_SUMMARY_TEMPLATE = """
   <h2>Kar & Zarar Özeti</h2>
   {% if pnl.narrative %}
   <div class="narrative">{{ pnl.narrative }}</div>
+  <div class="narrative">{{ stored_text_note }}</div>
   {% endif %}
   <table>
     <tr><th>Metrik</th><th>Değer</th><th>Değerlendirme</th></tr>
@@ -145,6 +146,7 @@ _CFO_SUMMARY_TEMPLATE = """
   <h2>Nakit Akışı Tahmini</h2>
   {% if forecast.narrative %}
   <div class="narrative">{{ forecast.narrative }}</div>
+  <div class="narrative">{{ stored_text_note }}</div>
   {% endif %}
 </div>
 {% endif %}
@@ -310,8 +312,13 @@ def build_cfo_summary_context(
     dashboard_json: dict[str, Any],
     company_name:   str = "",
     period:         str = "",
+    live_runway:    dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Build template context from CFO pipeline result dashboard JSON."""
+    """Build template context from CFO pipeline result dashboard JSON.
+
+    `live_runway` is the company's measured runway block (the radar's own). With it the page states that figure; without
+    it the page states this report's own figure, labelled with the report's date (`runway_display.runway_statement`).
+    """
     from datetime import datetime
 
     pnl      = dashboard_json.get("pnl") or {}
@@ -336,7 +343,7 @@ def build_cfo_summary_context(
         except Exception:
             return str(val)
 
-    runway_view = runway_for_display(forecast)
+    statement = runway_statement(forecast, dashboard_json.get("generated_at"), live_runway)
 
     recommendations = forecast.get("recommendations") or pnl.get("recommendations") or []
 
@@ -350,7 +357,7 @@ def build_cfo_summary_context(
         "gross_margin_str": fmt_pct(pnl.get("gross_margin")),
         "ebitda":         fmt_money(pnl.get("ebitda")),
         "cash_flow":      fmt_money(cashflow.get("operating_cash_flow")),
-        "runway":         runway_view.text(),
+        "runway":         statement.headline + (f" · {statement.stored_note}" if statement.stored_note else ""),
         "risk_level":     "Kritik" if any(a.get("level") == "critical" for a in alerts) else "Normal",
         "alerts":         alerts,
         "anomalies":      anomalies,
@@ -362,5 +369,8 @@ def build_cfo_summary_context(
             "net_income": fmt_money(pnl.get("net_income")),
         },
         "forecast":       {"narrative": forecast.get("narrative")},
+        # The comment texts are the run's own; a runway they state is that run's figure, not the radar's.
+        "stored_text_note": f"Yorum metni {stored_when(dashboard_json.get('generated_at'))} çalıştırmasına aittir; "
+                            f"içindeki nakit ömrü {STORED_LABEL} söylenir, güncel nakit radarındaki değer farklı olabilir.",
         "recommendations": recommendations if isinstance(recommendations, list) else [],
     }

@@ -131,6 +131,18 @@ class StatutoryDeadline:
     verified: bool = False
 
 
+VERIFIED_LABEL = "doğrulandı"
+UNVERIFIED_LABEL = "doğrulanmadı — mali müşavirinize teyit ettirin"
+
+_ACCOUNT = {"kdv": "391", "sgk": "361", "muhtasar": "360", "gecici_vergi": "193"}
+_TITLE = {
+    "kdv": "KDV Ödemesi",
+    "sgk": "SGK Prim Ödemesi",
+    "muhtasar": "Muhtasar / Stopaj Ödemesi",
+    "gecici_vergi": "Geçici Vergi",
+}
+
+
 def _due_date(rule: TaxRule, year: int, month: int) -> date:
     last = _last_day_of_month(year, month)
     return date(year, month, last if rule.due_day == LAST_DAY else min(rule.due_day or last, last))
@@ -160,9 +172,9 @@ def statutory_deadlines(anchor: date, horizon_end: date) -> list[StatutoryDeadli
         year = anchor.year + (anchor.month - 1 + m_offset) // 12
         month = (anchor.month - 1 + m_offset) % 12 + 1
         tag = f"{month:02d}/{year}"
-        add(kdv, f"KDV Ödemesi ({tag})", _due_date(kdv, year, month), "391", f"kdv{tag}")
-        add(sgk, f"SGK Prim Ödemesi ({tag})", _due_date(sgk, year, month), "361", f"sgk{tag}")
-        add(muh, f"Muhtasar / Stopaj Ödemesi ({tag})", _due_date(muh, year, month), "360", f"muh{tag}")
+        add(kdv, f"{_TITLE['kdv']} ({tag})", _due_date(kdv, year, month), _ACCOUNT["kdv"], f"kdv{tag}")
+        add(sgk, f"{_TITLE['sgk']} ({tag})", _due_date(sgk, year, month), _ACCOUNT["sgk"], f"sgk{tag}")
+        add(muh, f"{_TITLE['muhtasar']} ({tag})", _due_date(muh, year, month), _ACCOUNT["muhtasar"], f"muh{tag}")
 
     # Provisional tax: quarter q ends in month 3q; due on the 17th, two months later.
     # The fourth quarter exists from 2025 (Law 7566); the previous year's Q4 falls in February.
@@ -173,9 +185,52 @@ def statutory_deadlines(anchor: date, horizon_end: date) -> list[StatutoryDeadli
                 continue
             due_month = 3 * quarter + gec.month_lag
             raw = date(quarter_year + (1 if due_month > 12 else 0), (due_month - 1) % 12 + 1, gec.due_day or 17)
-            add(gec, f"Geçici Vergi Q{quarter} ({quarter_year})", raw, "193", f"gec{quarter}{quarter_year}")
+            add(gec, f"{_TITLE['gecici_vergi']} Q{quarter} ({quarter_year})", raw, _ACCOUNT["gecici_vergi"], f"gec{quarter}{quarter_year}")
 
     return sorted(found.values(), key=lambda d: (d.due, d.kind))
+
+
+def period_deadline(tax_type: str, year: int, month: int) -> StatutoryDeadline | None:
+    """The deadline of the tax for the period (`year`, `month`): the one date any consumer states for it.
+
+    A monthly tax falls due the month after the period; provisional tax (`gecici_vergi`) is for the quarter
+    that `month` belongs to and exists for the fourth quarter only from 2025. None when the rule has no
+    generated date or the period has no such return. The date is holiday-shifted; `verified` is the rule AND the shift.
+    """
+    rule = RULE_FOR_TAX_TYPE.get(tax_type)
+    if rule is None or rule.due_day is None:
+        return None
+    if tax_type == "gecici_vergi":
+        quarter = (month - 1) // 3 + 1
+        if quarter == 4 and year < 2025:
+            return None
+        due_month = 3 * quarter + rule.month_lag
+        raw = date(year + (1 if due_month > 12 else 0), (due_month - 1) % 12 + 1, rule.due_day)
+        label = f"{_TITLE[tax_type]} Q{quarter} ({year})"
+        key = f"gec{quarter}{year}"
+    else:
+        ny, nm = (year + 1, 1) if month == 12 else (year, month + 1)
+        raw = _due_date(rule, ny, nm)
+        tag = f"{month:02d}/{year}"
+        label = f"{_TITLE[tax_type]} (dönem {tag})"
+        key = f"{tax_type}{tag}"
+    due, shift_ok = next_working_day(raw)
+    return StatutoryDeadline(tax_type, label, due, _ACCOUNT[tax_type], key, rule, rule.verified and shift_ok)
+
+
+def deadline_record(d: StatutoryDeadline) -> dict[str, object]:
+    """A deadline as a consumer shows it: the date with its rule's source and whether it is verified."""
+    return {
+        "due_date": d.due.isoformat(),
+        "label": d.label,
+        "tax_type": d.kind,
+        "rule_key": d.rule.key,
+        "verified": d.verified,
+        "verification_label": VERIFIED_LABEL if d.verified else UNVERIFIED_LABEL,
+        "source_label": d.rule.source_label,
+        "source_url": d.rule.source_url,
+        "checked_on": d.rule.checked_on.isoformat(),
+    }
 
 
 async def project_tax_obligations(

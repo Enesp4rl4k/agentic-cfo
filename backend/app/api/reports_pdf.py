@@ -63,6 +63,13 @@ def _pdf_response(pdf_bytes: bytes, filename: str) -> Response:
     )
 
 
+async def _live_runway(user: User, db: AsyncSession) -> dict[str, Any] | None:
+    """The company's runway as the radar measures it today (the one the PDF states, beside the report's own)."""
+    from app.services.company_runway import company_runway
+
+    return await company_runway(db, str(user.org_id)) if getattr(user, "org_id", None) else None
+
+
 async def _load_dashboard_for_job(job_id: str, db: AsyncSession) -> dict[str, Any]:
     """Load dashboard JSON from report table."""
     try:
@@ -159,6 +166,7 @@ async def generate_cfo_summary_pdf(
         dashboard_json = dashboard,
         company_name   = company_name,
         period         = body.period,
+        live_runway    = await _live_runway(user, db),
     )
 
     engine    = PDFEngine()
@@ -206,6 +214,7 @@ async def generate_executive_brief_pdf(
     context = build_cfo_summary_context(
         dashboard_json = dashboard,
         company_name   = company_name,
+        live_runway    = await _live_runway(user, db),
     )
 
     engine    = PDFEngine()

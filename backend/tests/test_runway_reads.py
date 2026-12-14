@@ -21,8 +21,6 @@ ALLOWED: dict[str, str] = {
     "app/services/multi_period_comparison.py": "period-over-period arithmetic on stored figures",
     "app/agents/cto/orchestrator.py": "reads the CFO summary's runway_months, which the projector fills only from a KNOWN runway (runway_display)",
     "app/api/advanced_intelligence.py": "returns the raw scenario value to a caller that also receives the runway block",
-    "app/services/exporters.py": "reads a flat export payload key, not the scenario",
-    "app/services/board_deck_pdf.py": "reads the board-deck payload's flat key, filled by the CEO agents from the helper",
     "app/services/runway.py": "the runway block's own field",
     "app/services/monday_briefing.py": "reads the company_runway block, not the scenario",
     "app/services/cascade_inputs.py": "reads the company_runway block and carries its full basis",

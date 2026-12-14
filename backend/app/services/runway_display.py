@@ -39,6 +39,54 @@ PROMPT_RULE = (
 )
 
 
+STORED_LABEL = "bu raporun kendi girdilerine göre"
+NO_REPORT_DATE = "rapor tarihi kayıtlı değil"
+LIVE_LABEL = "güncel nakit radarı"
+
+
+def stored_when(generated_at: Any) -> str:
+    """The date a stored report was made, in words; or that it was not recorded (never today's date)."""
+    try:
+        return date_tr(str(generated_at)[:10])
+    except (TypeError, ValueError):
+        return NO_REPORT_DATE
+
+
+def as_stored(text: str, generated_at: Any) -> str:
+    """A runway sentence of a STORED report: that report's own figure, as of its date and inputs.
+
+    Stored text is never rewritten; what changes is how a surface that prints it says whose figure it is.
+    """
+    return f"{text} — {STORED_LABEL}, {stored_when(generated_at)}"
+
+
+@dataclass(frozen=True)
+class RunwayStatement:
+    """What a report or PDF says about the company's runway.
+
+    With the radar's measured block (`live`) the headline IS the radar's figure, with its assumption label and
+    statement date; the report's own figure is added as a dated note only when it differs. Without it (no
+    database at hand) the headline is the report's own figure, labelled as such.
+    """
+
+    view: RunwayView            # the view behind the headline (class, watch, in_sight read from it)
+    headline: str
+    stored_note: str | None = None
+
+
+def runway_statement(
+    forecast: dict[str, Any] | None, generated_at: Any = None, live: dict[str, Any] | None = None,
+) -> RunwayStatement:
+    stored = runway_for_display(forecast)
+    if live is None:
+        return RunwayStatement(stored, as_stored(stored.text(), generated_at))
+    measured = runway_for_display({"runway": live, "scenarios": {"base": {}}})
+    headline = f"{measured.text()} ({LIVE_LABEL})"
+    same = stored.months is not None and measured.months is not None and round(stored.months, 1) == round(measured.months, 1)
+    note = None if same or stored.months is None else f"{as_stored(f'Nakit ömrü {stored.text()}', generated_at)}"
+    return RunwayStatement(measured, headline, note)
+
+
 @dataclass(frozen=True)
 class RunwayView:
     months: float | None

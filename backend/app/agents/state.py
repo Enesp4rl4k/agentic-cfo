@@ -78,8 +78,8 @@ class CFOState(TypedDict, total=False):
 
     # ── Tax Agent ─────────────────────────────────────────────────────────────
     tax: dict[str, Any] | None
-    # {vat_payable, withholding_tax, corporate_tax_estimate,
-    #  payment_calendar: [{date, type, amount}], narrative}
+    # {period, paid (ledger fact), estimate_basis: "not_computed", not_computed: {reason},
+    #  payment_calendar: [{due_date, type, verified, source_label, amount: None}], narrative}
 
     # ── Multi-Period Agent ────────────────────────────────────────────────────
     multi_period: dict[str, Any] | None

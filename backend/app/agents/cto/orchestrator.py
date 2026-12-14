@@ -36,6 +36,7 @@ from app.agents.cto.state import (
 )
 from app.agents.cto.tech_debt_agent import run_tech_debt_agent
 from app.agents.cto.velocity_agent import run_velocity_agent
+from app.services.runway_claims import enforce
 from app.services.runway_display import view_from_fin
 
 logger = logging.getLogger(__name__)
@@ -231,7 +232,7 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
             if cross_context_lines else ""
         )
 
-        narrative = (await complete_text(
+        narrative_raw = (await complete_text(
             task="short_narrative",
             system_prompt=(
                 "Sen deneyimli bir CTO'sun. Aşağıdaki teknoloji sağlık verilerini analiz et ve "
@@ -250,6 +251,11 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
             ),
             max_tokens=800,
         )).strip()
+        # The only runway the prompt carried is the CFO's (known); the text may state that one and no other.
+        cfo_runway = state.get("__cfo_summary") or {}
+        views = [view_from_fin({"cash_runway_months": cfo_runway["runway_months"], "runway_basis": "known",
+                                "runway_proven": True})] if cfo_runway.get("runway_months") is not None else []
+        narrative = enforce(narrative_raw, views, measured=views[0] if views else None)
     except Exception as exc:
         logger.warning("CTO summary narrative failed: %s", exc)
         narrative = (

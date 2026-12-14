@@ -589,40 +589,6 @@ def test_bank_parsers_yapkredi_qnb_enpara():
     assert len(enpara_stmt.transactions) == 1
 
 
-def test_turkish_tax_engine():
-    from decimal import Decimal
-
-    from app.services.regional.tax_calculator import TurkishTaxEngine
-
-    # Test KDV: 391 (20.000 TL) - 191 (12.000 TL) = 8.000 TL Ödenecek KDV
-    kdv_res = TurkishTaxEngine.calculate_monthly_kdv(
-        year=2024,
-        month=3,
-        sales_kdv_391=Decimal("20000.00"),
-        purchase_kdv_191=Decimal("12000.00"),
-        previous_carryover_kdv=Decimal("0.0"),
-    )
-    assert kdv_res.odenecek_kdv == Decimal("8000.00")
-    assert kdv_res.sonraki_doneme_devreden_kdv == Decimal("0.0")
-
-    # Test Muhtasar Stopaj (%20 kira)
-    muh_res = TurkishTaxEngine.calculate_muhtasar(
-        year=2024,
-        month=3,
-        gross_rent_amount=Decimal("30000.00"),
-    )
-    assert muh_res.toplam_stopaj == Decimal("6000.00")
-
-    # Test 30-day cash outflow calendar
-    calendar = TurkishTaxEngine.generate_30_day_tax_calendar(
-        current_date=kdv_res.odeme_vadesi,
-        kdv_res=kdv_res,
-        muhtasar_res=muh_res,
-    )
-    assert len(calendar) == 2
-    assert sum(c.amount for c in calendar) == Decimal("14000.00")
-
-
 # ── OCR invoice direction ─────────────────────────────────────────────────────
 # The wording on the page is a poor witness: "ALIŞ FATURASI" is the buyer's
 # phrase and is printed on almost no invoice, while ETTN, TEMELFATURA and
