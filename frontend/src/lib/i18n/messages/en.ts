@@ -528,6 +528,38 @@ export type MessageTree = {
     weekLine: string;
     weekLineLink: string;
     weekLineFailed: string;
+    bulkOpen: string;
+    bulkTitle: string;
+    bulkIntro: string;
+    bulkPasteLabel: string;
+    bulkFileLabel: string;
+    bulkTemplateXlsx: string;
+    bulkTemplateCsv: string;
+    bulkTemplateFailed: string;
+    bulkPreview: string;
+    bulkReading: string;
+    bulkNothing: string;
+    bulkColNo: string;
+    bulkColTick: string;
+    bulkColBank: string;
+    bulkColNumber: string;
+    bulkColStatus: string;
+    bulkStatusOk: string;
+    bulkStatusMissing: string;
+    bulkStatusUnreadable: string;
+    bulkStatusDuplicate: string;
+    bulkRowTick: string;
+    bulkRecheck: string;
+    bulkRechecking: string;
+    bulkDirty: string;
+    bulkSummary: string;
+    bulkDuplicateNote: string;
+    bulkAllOrNone: string;
+    bulkConfirm: string;
+    bulkAdding: string;
+    bulkDone: string;
+    bulkBack: string;
+    bulkClose: string;
   };
   bulten: {
     title: string;
@@ -4413,6 +4445,38 @@ export const en: MessageTree = {
     weekLine: "Cheques/notes due this week: {count}",
     weekLineLink: "Open cheques and notes",
     weekLineFailed: "Cheque/note information could not be read.",
+    bulkOpen: "Add in bulk",
+    bulkTitle: "Add cheques and notes in bulk",
+    bulkIntro: "Copy from Excel and paste, or upload an .xlsx / .csv file. Columns: type, direction, counterparty, amount, currency, due date; bank / drawer and number are optional. The currency must be written on every row; the system assumes none. At most {max} rows at a time.",
+    bulkPasteLabel: "Paste from Excel (with the header row)",
+    bulkFileLabel: "or choose a file (.xlsx, .csv)",
+    bulkTemplateXlsx: "Download the empty template (Excel)",
+    bulkTemplateCsv: "Download the empty template (CSV)",
+    bulkTemplateFailed: "The template could not be downloaded. Try again.",
+    bulkPreview: "Preview",
+    bulkReading: "Reading…",
+    bulkNothing: "Paste some text or choose a file first.",
+    bulkColNo: "Row",
+    bulkColTick: "Add",
+    bulkColBank: "Bank / drawer",
+    bulkColNumber: "Number",
+    bulkColStatus: "Status",
+    bulkStatusOk: "Ready",
+    bulkStatusMissing: "Missing field",
+    bulkStatusUnreadable: "Could not be read",
+    bulkStatusDuplicate: "May be a duplicate",
+    bulkRowTick: "Add row {n}",
+    bulkRecheck: "Check the corrections again",
+    bulkRechecking: "Checking…",
+    bulkDirty: "You changed some rows; check them again before adding.",
+    bulkSummary: "{ticked} rows ticked · {problems} rows with a problem · {duplicates} rows may be duplicates",
+    bulkDuplicateNote: "Rows that may be duplicates start unticked; tick one if you still want to add it.",
+    bulkAllOrNone: "All ticked rows are added in one step; if one cannot be added, none is.",
+    bulkConfirm: "Add the {n} ticked rows",
+    bulkAdding: "Adding…",
+    bulkDone: "{n} cheques/notes added. They are kept as your own statement; none has been checked against the bank.",
+    bulkBack: "Start over",
+    bulkClose: "Close",
   },
   bulten: {
     title: "Logbook",
