@@ -46,7 +46,7 @@ vi.mock("recharts", () => {
   const Null = () => null;
   const Box = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
   return {
-    Area: Null, AreaChart: Box, Bar: Null, BarChart: Box, CartesianGrid: Null, ReferenceLine: Null,
+    Area: Null, AreaChart: Box, Bar: Null, BarChart: Box, CartesianGrid: Null, Cell: Null, ReferenceLine: Null,
     ResponsiveContainer: Box, Tooltip: Null, XAxis: Null, YAxis: Null,
   };
 });

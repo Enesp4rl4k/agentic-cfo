@@ -4,6 +4,7 @@ import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveCo
 import { useI18n } from "@/hooks/useI18n";
 import { useCurrencyFormat, useCurrencySymbol } from "@/hooks/useCurrencyFormat";
 import { isKnown } from "@/lib/missing";
+import { CategoryTick } from "@/components/pnl/CategoryTick";
 import { axisStyle, titleCaseKey, tooltipStyle } from "@/components/pnl/chart-style";
 import type { PnLData } from "@/types";
 
@@ -80,8 +81,7 @@ export function WaterfallChart({ pnl }: { pnl: PnLData }) {
           <XAxis
             dataKey="name"
             {...axisStyle}
-            angle={-35}
-            textAnchor="end"
+            tick={<CategoryTick />}
             interval={0}
           />
           <YAxis {...axisStyle} tickFormatter={fmtK} />

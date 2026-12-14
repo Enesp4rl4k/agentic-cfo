@@ -10,13 +10,14 @@ import {
   Waves, Activity, ShieldAlert,
 } from "lucide-react";
 import {
-  AreaChart, Area, BarChart, Bar,
+  AreaChart, Area, BarChart, Bar, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, ReferenceLine,
 } from "recharts";
 import { useDashboard, useTopAlerts, useReports, type TopAlert } from "@/hooks/useCFO";
 import { FailedNotice, RunningNotice } from "@/components/job-state/JobStateNotice";
 import { NotComputedNote } from "@/components/job-state/NotComputedNote";
+import { expenseColor } from "@/components/pnl/chart-style";
 import { CompanyRunway } from "@/components/radar/CompanyRunway";
 import { isKnown, nonNegative } from "@/lib/missing";
 import { useActiveCFOJob } from "@/hooks/useCompanyContext";
@@ -199,7 +200,7 @@ function OpExChart({ opex, cogs }: { opex: DashboardData["pnl"]["opex"]; cogs: n
   const rows: [string, number | null | undefined][] = [["cogs", cogs], ...Object.entries(opex)];
   const data = rows
     .filter(([, v]) => v != null && v > 0)
-    .map(([k, v]) => ({ name: codeLabel(t, "category", k), value: v ?? 0 }))
+    .map(([k, v]) => ({ name: codeLabel(t, "category", k), value: v ?? 0, color: expenseColor(k) }))
     .sort((a, b) => b.value - a.value)
     .slice(0, 8);
 
@@ -222,7 +223,11 @@ function OpExChart({ opex, cogs }: { opex: DashboardData["pnl"]["opex"]; cogs: n
         />
         <YAxis dataKey="name" type="category" {...axisStyle} width={140} tick={{ ...axisStyle.tick, textAnchor: "end" }} />
         <Tooltip {...tooltipStyle} formatter={(v: number) => [fmt(v), cfo.body.amount]} />
-        <Bar dataKey="value" fill="var(--chart-primary)" radius={[0, 3, 3, 0]} maxBarSize={16} />
+        <Bar dataKey="value" radius={[0, 3, 3, 0]} maxBarSize={16}>
+          {data.map((d) => (
+            <Cell key={d.name} fill={d.color} />
+          ))}
+        </Bar>
       </BarChart>
     </ResponsiveContainer>
   );
