@@ -23,7 +23,7 @@ from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
 from app.core.container import get_report_exporter
 from app.core.narrative_text import plain_turkish
-from app.services.runway_display import runway_for_display
+from app.services.runway_display import as_stored, runway_for_display
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +124,9 @@ def _build_dashboard_json(state: CFOState) -> dict[str, Any]:
             "value": view.months,
             "format": "months",
             "trend": None,
-            "basis": view.text(),   # known / assumed / unverified, with its date or assumption sentence
+            # known / assumed / unverified, with its date or assumption sentence; and whose figure it is (the stored
+            # report's own, as of the day it was made), so a later screen or PDF does not pass it off as the radar's.
+            "basis": as_stored(view.text(), datetime.now(UTC).isoformat()),
         })
 
     # Add anomaly summary KPI if anomalies detected

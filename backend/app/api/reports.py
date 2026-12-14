@@ -127,12 +127,17 @@ async def download_executive_report(
         )
 
     try:
+        from app.services.company_runway import company_runway
         from app.services.executive_report_pdf import generate_executive_report
+
+        # The company's runway as the radar measures it today; the report's own figure is said beside it, dated.
+        live_runway = await company_runway(db, str(job.org_id)) if job.org_id else None
         pdf_bytes = await asyncio.to_thread(
             generate_executive_report,
             dashboard=report.data,
             company_name=company_name,
             period=period,
+            live_runway=live_runway,
         )
     except PDFRenderError:
         raise  # → 503 pdf_engine_unavailable (app.main handler)
@@ -184,10 +189,13 @@ async def get_unified_report_summary(
             detail="Henüz tamamlanmış analiz yok. Önce bir veya daha fazla agent analizi çalıştırın.",
         )
 
+    from app.services.company_runway import company_runway
+
     report = build_unified_report(
         ctx_data=ctx.to_dict(),
         company_name=ctx.company_name,
         reporting_period=ctx.reporting_period,
+        live_runway=await company_runway(db, org_id) if user.org_id else None,
     )
 
     return {"data": report, "error": None}
@@ -216,12 +224,16 @@ async def download_unified_pdf(
             detail="En az bir CFO veya CEO analizi tamamlanmış olmalı.",
         )
 
+    from app.services.company_runway import company_runway
+
+    live_runway = await company_runway(db, org_id) if user.org_id else None
     try:
         pdf_bytes = await asyncio.to_thread(
             generate_unified_pdf,
             ctx_data=ctx.to_dict(),
             company_name=ctx.company_name,
             reporting_period=ctx.reporting_period,
+            live_runway=live_runway,
         )
     except RuntimeError:
         logger.exception("Birleşik PDF üretilemedi (çalışma ortamı) org=%s", org_id)

@@ -36,6 +36,7 @@ from app.core.currency_totals import fmt_amount
 from app.core.llm_key import is_placeholder_key as _is_placeholder_key  # one shared predicate
 from app.core.narrative_text import plain_turkish, severity_label
 from app.services.runway import watch_phrase
+from app.services.runway_claims import enforce_model
 from app.services.runway_display import runway_for_display
 
 logger = logging.getLogger(__name__)
@@ -548,7 +549,7 @@ async def get_pnl_narrative(
             )
             summary_text += f"\nGider Kalemleri:\n{opex_lines}"
 
-        return await _structured(
+        narrative = await _structured(
             task="short_narrative",
             schema=PnLNarrative,
             system_prompt=(
@@ -563,6 +564,7 @@ async def get_pnl_narrative(
             temperature=0.1,
             max_tokens=1024,
         )
+        return enforce_model(narrative, [])  # no runway was given to the model: any it states is its own
 
     except Exception as exc:
         # The template is the product's no-AI mode, not a stand-in for a bug: a wrong keyword argument used to
@@ -599,7 +601,7 @@ async def get_cashflow_narrative(
             alert_text = "\n".join(f"  - {a.get('message', '')}" for a in alerts[:3])
             summary_text += f"\nMevcut Uyarılar:\n{alert_text}"
 
-        return await _structured(
+        narrative = await _structured(
             task="metric_commentary",
             schema=CashFlowNarrative,
             system_prompt=(
@@ -611,6 +613,8 @@ async def get_cashflow_narrative(
             temperature=0.1,
             max_tokens=800,
         )
+        # No runway was given to the model here: any it states is its own and is removed.
+        return enforce_model(narrative, [])
 
     except Exception as exc:
         # The template is the product's no-AI mode, not a stand-in for a bug: a wrong keyword argument used to
@@ -643,7 +647,7 @@ async def get_forecast_narrative(
                 + (f", nakit pisti {runway.text()}" if runway.months is not None else "")
             )
 
-        return await _structured(
+        narrative = await _structured(
             task="multi_period",
             schema=ForecastNarrative,
             system_prompt=(
@@ -655,6 +659,10 @@ async def get_forecast_narrative(
             temperature=0.1,
             max_tokens=800,
         )
+        # The prompt carried each scenario's runway with its basis; the text may state those and no other.
+        views = [runway_for_display(forecast, name) for name in scenarios]
+        base = runway_for_display(forecast)
+        return enforce_model(narrative, views, measured=base if base.months is not None else None)
 
     except Exception as exc:
         # The template is the product's no-AI mode, not a stand-in for a bug: a wrong keyword argument used to

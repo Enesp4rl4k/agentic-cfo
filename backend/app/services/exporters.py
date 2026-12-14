@@ -24,6 +24,20 @@ def _col(title: str, currency: str | None) -> str:
     return f"{title} ({currency})" if currency else title
 
 
+def _runway_view(forecast: dict[str, Any]) -> Any:
+    from app.services.runway_display import runway_for_display
+
+    return runway_for_display(forecast)
+
+
+def _runway_text(forecast: dict[str, Any]) -> str:
+    """The runway with its basis, said as this report's own figure as of the day it is built."""
+    from app.core.clock import business_today
+    from app.services.runway_display import as_stored
+
+    return as_stored(_runway_view(forecast).text(), business_today().isoformat())
+
+
 class ExcelReportExporter(IReportExporter):
     """Generates styled Excel (.xlsx) financial workbooks."""
 
@@ -214,7 +228,8 @@ class DashboardExporter(IReportExporter):
                 "operating_cashflow_cents": cashflow.get("operating", 0),
                 "operating_cashflow_formatted": _fmt(cashflow.get("operating", 0), cashflow.get("currency") or pnl.get("currency")),
                 "burn_rate_monthly_cents": forecast.get("burn_rate_monthly", 0),
-                "runway_months": forecast.get("runway_months", "N/A"),
+                "runway_months": _runway_view(forecast).months if _runway_view(forecast).months is not None else "N/A",
+                "runway_text": _runway_text(forecast),
                 "total_alerts": len(alerts or []),
                 "critical_alerts": sum(1 for a in (alerts or []) if a.get("severity") == "critical"),
                 "total_anomalies": len(anomalies or []),
@@ -240,7 +255,8 @@ class DashboardExporter(IReportExporter):
             },
             "forecast": {
                 "burn_rate_monthly": forecast.get("burn_rate_monthly", 0),
-                "runway_months": forecast.get("runway_months", "N/A"),
+                "runway_months": _runway_view(forecast).months if _runway_view(forecast).months is not None else "N/A",
+                "runway_text": _runway_text(forecast),
                 "scenarios": {
                     "base": {
                         "label": base_scenario.get("label", "Base Case"),
