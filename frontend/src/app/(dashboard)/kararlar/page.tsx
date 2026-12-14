@@ -56,7 +56,7 @@ export default function DecisionLogPage() {
   const field = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-8">
       <PageHead title={d.title} subtitle={d.subtitle} />
 
       <WeeklyDecisionOutcomes />

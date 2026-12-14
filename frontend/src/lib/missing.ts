@@ -55,7 +55,7 @@ export function centsToLira(cents: Maybe): number | null {
   return isKnown(cents) ? cents / 100 : null;
 }
 
-/** `-value`, or null when the figure is missing (a statement shows costs as negatives). */
+/** `-value`, or null when the figure is missing (a statement shows costs as negatives; zero stays +0). */
 export function negate(value: Maybe): number | null {
-  return isKnown(value) ? -value : null;
+  return isKnown(value) ? 0 - value : null; // 0 - 0 is +0: unary minus would give -0, which prints as "-₺0"
 }
