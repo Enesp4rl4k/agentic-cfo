@@ -14,11 +14,18 @@ import type { ProvenanceBlock } from "@/types";
 interface PaymentItem {
   type: string;
   due_date: string;
-  amount: number;
+  /** Null: the amount is not computed (a stored older record carries a fixed-rate estimate). */
+  amount: number | null;
   description: string;
+  /** From the verified tax calendar; absent on stored older records. */
+  verified?: boolean;
+  source_label?: string;
+  checked_on?: string;
+  applicability?: string;
 }
 
-interface TaxData {
+/** A stored older record (`estimate_basis: "fixed_rates"`) carries the fixed-rate estimate; a new one has none. */
+interface LegacyEstimate {
   vat: { output_vat: number; input_vat: number; net_vat_payable: number };
   withholding: {
     salary_base: number;
@@ -31,8 +38,12 @@ interface TaxData {
     corporate_tax_estimate: number;
     effective_rate: number;
   };
-  payment_calendar: PaymentItem[];
   total_tax_burden: number;
+}
+
+interface TaxData extends Partial<LegacyEstimate> {
+  estimate_basis?: "not_computed" | "fixed_rates";
+  payment_calendar: PaymentItem[];
   reference_month: string;
   narrative: string;
   /** The months the totals cover; absent on analyses stored before it existed. */
@@ -50,7 +61,11 @@ function periodLabel(tax: TaxData): string {
 
 // ── Summary KPI strip ─────────────────────────────────────────────────────────
 
-function TaxKPIStrip({ tax, prov }: { tax: TaxData; prov?: ProvenanceBlock }) {
+function isLegacy(tax: TaxData): tax is TaxData & LegacyEstimate {
+  return tax.estimate_basis !== "not_computed" && !!tax.vat && !!tax.withholding && !!tax.corporate;
+}
+
+function TaxKPIStrip({ tax, prov }: { tax: TaxData & LegacyEstimate; prov?: ProvenanceBlock }) {
   const fmt = useCurrencyFormat();
   const { t } = useI18n();
   const { kpi } = t.tax;
@@ -120,6 +135,37 @@ function TaxKPIStrip({ tax, prov }: { tax: TaxData; prov?: ProvenanceBlock }) {
   );
 }
 
+// ── New records: no amount, what the books show as paid ──────────────────────
+
+function NotComputed({ tax, prov }: { tax: TaxData; prov?: ProvenanceBlock }) {
+  const fmt = useCurrencyFormat();
+  const { t } = useI18n();
+  return (
+    <>
+      {prov && (
+        <div className="mb-1.5 flex justify-end">
+          <ProvenanceBadge dataSource={prov.data_source} basis={prov.basis} />
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2">
+        <div className="bg-card px-4 py-4">
+          <p className="text-sm font-medium">{t.tax.notComputed.heading}</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t.tax.notComputed.body}</p>
+        </div>
+        {tax.paid && (
+          <div className="bg-card px-4 py-4">
+            <p className="text-xs text-muted-foreground">{t.tax.kpi.paid}</p>
+            <p className="mt-1 text-base font-semibold tabular-nums tracking-tight">{fmt(tax.paid.total / 100)}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {t.tax.kpi.paidSub.replace("{n}", String(tax.paid.row_count))}
+            </p>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
 // ── Payment calendar ──────────────────────────────────────────────────────────
 
 function PaymentCalendar({ payments }: { payments: PaymentItem[] }) {
@@ -170,9 +216,22 @@ function PaymentCalendar({ payments }: { payments: PaymentItem[] }) {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium">{p.type}</p>
               <p className="text-xs text-muted-foreground">{p.description}</p>
+              <p className={cn("text-xs", p.verified ? "text-muted-foreground" : "text-yellow-400")}>
+                {p.verified === undefined
+                  ? t.tax.legacy.dateNote
+                  : p.verified
+                  ? calendar.verified
+                  : calendar.unverified}
+                {p.source_label && p.checked_on
+                  ? ` · ${calendar.source.replace("{source}", p.source_label).replace("{date}", p.checked_on)}`
+                  : ""}
+              </p>
+              {p.applicability && <p className="text-xs text-muted-foreground">{p.applicability}</p>}
             </div>
             <div className="text-right shrink-0">
-              <p className="text-sm font-semibold tabular-nums">{fmt(p.amount / 100)}</p>
+              <p className="text-sm font-semibold tabular-nums">
+                {p.amount === null ? calendar.amountNotComputed : fmt(p.amount / 100)}
+              </p>
               <p
                 className={cn(
                   "text-xs tabular-nums",
@@ -196,7 +255,7 @@ function PaymentCalendar({ payments }: { payments: PaymentItem[] }) {
 
 // ── Breakdown table ───────────────────────────────────────────────────────────
 
-function TaxBreakdown({ tax }: { tax: TaxData }) {
+function TaxBreakdown({ tax }: { tax: TaxData & LegacyEstimate }) {
   const fmt = useCurrencyFormat();
   const { t } = useI18n();
   const { breakdown } = t.tax;
@@ -338,11 +397,20 @@ export default function TaxPage() {
       <div>
         <h1 className="text-lg font-semibold tracking-tight">{t.tax.title}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          {t.tax.subtitle.replace("{month}", periodLabel(tax))}
+          {(isLegacy(tax) ? t.tax.subtitle : t.tax.subtitleCalendar).replace("{month}", periodLabel(tax))}
         </p>
       </div>
 
-      <TaxKPIStrip tax={tax} prov={dashboard?.provenance?.tax} />
+      {isLegacy(tax) ? (
+        <>
+          <div role="note" className="rounded-lg border border-yellow-600/25 bg-yellow-950/15 px-4 py-3 text-sm text-muted-foreground">
+            {t.tax.legacy.banner}
+          </div>
+          <TaxKPIStrip tax={tax} prov={dashboard?.provenance?.tax} />
+        </>
+      ) : (
+        <NotComputed tax={tax} prov={dashboard?.provenance?.tax} />
+      )}
 
       {tax.narrative && (
         <div className="rounded-lg border border-border bg-card px-4 py-3.5">
@@ -354,13 +422,16 @@ export default function TaxPage() {
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <TaxBreakdown tax={tax} />
+        {isLegacy(tax) && <TaxBreakdown tax={tax} />}
 
         <div className="rounded-lg border border-border bg-card">
           <div className="border-b border-border px-4 py-3">
             <h2 className="text-sm font-medium">{t.tax.calendar.heading}</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {t.tax.calendar.subtitle.replace("{month}", tax.reference_month)}
+              {(isLegacy(tax) ? t.tax.calendar.subtitle : t.tax.calendar.subtitleCalendar).replace(
+                "{month}",
+                tax.reference_month,
+              )}
             </p>
           </div>
           <div className="p-4">

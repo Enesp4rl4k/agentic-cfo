@@ -151,17 +151,6 @@ async def _multiperiod_narrative(env: SiteEnv) -> None:
     await _generate_multiperiod_narrative(multi, get_settings())
 
 
-async def _tax_narrative(env: SiteEnv) -> None:
-    from app.agents.tax_agent import _generate_tax_narrative
-    from app.config import get_settings
-
-    tax = {"vat": {"net_vat_payable": 12_000_000}, "withholding": {"income_tax_withholding": 500_000,
-           "ssi_employer": 700_000}, "corporate": {"corporate_tax_estimate": 3_000_000},
-           "payment_calendar": [{"type": "KDV", "amount": 12_000_000, "due_date": "2026-04-26"}],
-           "company_name": env.canary.company}  # unused key: the prompt never formats it
-    await _generate_tax_narrative(tax, get_settings())
-
-
 async def _risk_summary(env: SiteEnv) -> None:
     from app.agents.risk.orchestrator import node_risk_summary
 
@@ -238,9 +227,5 @@ SITES: dict[str, Site] = {
     "agents/nl_query_engine.py::generate_nl_insight": Site(_nl_insight),
     "agents/nl_query_engine.py::generate_nl_insight_stream": Site(_nl_insight_stream),
     "agents/risk/orchestrator.py::node_risk_summary": Site(_risk_summary),
-    "agents/tax_agent.py::_generate_tax_narrative": Site(
-        _tax_narrative, carries=False,
-        note=_NUMBERS_ONLY + "VAT, withholding, SSI and corporate tax amounts, and a payment calendar of tax-type "
-                             "labels with amounts and due dates"),
 }
 ALIASED: dict[str, str] = {}

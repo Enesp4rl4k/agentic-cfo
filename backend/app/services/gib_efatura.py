@@ -27,7 +27,7 @@ Bu client aşağıdaki işlemleri yapar:
   1. Gelen fatura listesi çek (inbox)
   2. Giden fatura listesi çek (outbox)
   3. Fatura XML'i parse et → CFO transaction formatına dönüştür
-  4. Vergi takvimi oluştur (KDV, Stopaj, Kurumlar Vergisi)
+  4. Dönemin fatura KDV farkını ve vergi vadelerini (tax_calendar'dan) göster
 """
 from __future__ import annotations
 
@@ -46,15 +46,6 @@ logger = logging.getLogger(__name__)
 # GİB test ortamı base URL
 GIB_TEST_BASE_URL = "https://efatura.gib.gov.tr/test"
 GIB_PROD_BASE_URL = "https://efatura.gib.gov.tr"
-
-# KDV oranları (Türkiye 2024)
-KDV_RATES = {
-    "standard":  0.20,   # %20 — genel oran (2024'te %18'den artırıldı)
-    "reduced_1": 0.10,   # %10 — indirimli oran
-    "reduced_2": 0.01,   # %1  — özel indirimli
-    "exempt":    0.00,   # %0  — KDV muaf
-}
-
 
 class GIBError(Exception):
     """GİB API hatası."""
@@ -321,102 +312,71 @@ class EFaturaClient:
 
 # ── Vergi Takvimi Hesaplama ────────────────────────────────────────────────────
 
-def compute_tax_calendar(
-    invoices: list[dict[str, Any]],
-    period: str,           # YYYY-MM
-    corporate_rate: float = 0.25,   # Kurumlar Vergisi oranı %25 (2024)
-) -> dict[str, Any]:
-    """
-    e-Fatura verilerinden vergi takvimi oluştur.
+KDV_BASIS = (
+    "Fatura kayıtlarınızdaki KDV farkı: bu dönemde kestiğiniz faturaların KDV'si eksi aldığınız faturaların KDV'si. "
+    "Beyannameniz farklı olabilir: devreden KDV, kısmi muafiyet, indirim konusu yapılamayan KDV, iade ve "
+    "bu kayıtlara girmeyen işlemler dahil değildir. Faturaların para birimi okunmaz."
+)
+GECICI_NOT_COMPUTED = (
+    "Geçici vergi tutarı hesaplanmadı: dönem kârına sabit bir oran uygulamak indirimleri, geçmiş yıl zararlarını, "
+    "istisnaları ve önceki dönemlerde ödenen geçici vergiyi hesaba katmaz, ve bu oranın resmî bir kaynağı "
+    "kayıtlı değildir. Tutarı mali müşavirinizin hesabından alın."
+)
 
-    Hesaplanan vergiler:
-      - KDV ödenecek: Giden fatura KDV - Gelen fatura KDV = Net KDV
-      - Geçici Vergi: Dönem kârı × kurumlar vergisi oranı / 4
-      - Stopaj (varsa): Hizmet faturalarında %10-20
 
-    Returns:
-        {
-          "period": "2024-01",
-          "kdv_collected": float,    (giden faturalardan)
-          "kdv_paid": float,         (gelen faturalardan)
-          "kdv_net": float,          (ödenecek/iade)
-          "kdv_due_date": str,       (ertesi ayın 26'sı)
-          "estimated_corporate_tax": float,
-          "payment_calendar": [...]
-        }
+def compute_tax_calendar(invoices: list[dict[str, Any]], period: str) -> dict[str, Any]:
+    """e-Fatura kayıtlarından dönemin KDV farkını ve vergi vadelerini döndür.
+
+    Tarihler yalnızca `tax_calendar`'dan gelir (kuralı, kaynağı ve doğrulandı bilgisiyle). Tek tutar, şirketin
+    kendi faturalarındaki KDV farkıdır ve dayanağı `kdv_basis` alanında yazılıdır; geçici vergi için tutar
+    hesaplanmaz (`gecici_vergi.amount` None). Okunamayan fatura hiçbir toplama girmez.
     """
-    # KDV hesaplama
+    from app.services.tax_calendar import deadline_record, period_deadline
+
     unreadable = sum(1 for inv in invoices if inv.get("unreadable"))
     invoices = [inv for inv in invoices if not inv.get("unreadable")]
     outbound = [inv for inv in invoices if inv.get("direction") == "outbound"]
-    inbound  = [inv for inv in invoices if inv.get("direction") == "inbound"]
+    inbound = [inv for inv in invoices if inv.get("direction") == "inbound"]
 
     kdv_collected = sum(inv.get("vat_amount", 0) for inv in outbound)
-    kdv_paid      = sum(inv.get("vat_amount", 0) for inv in inbound)
-    kdv_net       = kdv_collected - kdv_paid
-
-    # Net gelir hesaplama (kurumlar vergisi için)
-    total_income  = sum(inv.get("net_amount", 0) for inv in outbound)
+    kdv_paid = sum(inv.get("vat_amount", 0) for inv in inbound)
+    kdv_net = kdv_collected - kdv_paid
+    total_income = sum(inv.get("net_amount", 0) for inv in outbound)
     total_expense = sum(inv.get("net_amount", 0) for inv in inbound)
-    net_income    = total_income - total_expense
-    geçici_vergi  = max(0, net_income * corporate_rate / 4)
 
-    # Ödeme tarihleri
-    try:
-        year, month = int(period[:4]), int(period[5:7])
-        next_month  = month + 1 if month < 12 else 1
-        next_year   = year if month < 12 else year + 1
-        kdv_due_date = f"{next_year:04d}-{next_month:02d}-26"
+    year, month = int(period[:4]), int(period[5:7])
+    kdv_deadline = period_deadline("kdv", year, month)
+    gecici_deadline = period_deadline("gecici_vergi", year, month)
+    kdv_due = deadline_record(kdv_deadline) if kdv_deadline else None
+    gecici_due = deadline_record(gecici_deadline) if gecici_deadline else None
 
-        geçici_months = {3: "05-17", 6: "08-17", 9: "11-17", 12: "02-17"}
-        gecici_due = None
-        for end_month, due in geçici_months.items():
-            if month <= end_month:
-                due_year = year if end_month >= month else year + 1
-                gecici_due = f"{due_year:04d}-{due}"
-                break
-    except Exception:
-        kdv_due_date = "N/A"
-        gecici_due   = None
-
-    payment_calendar = []
-
-    if abs(kdv_net) > 0:
+    payment_calendar: list[dict[str, Any]] = []
+    if abs(kdv_net) > 0 and kdv_due:
         payment_calendar.append({
-            "type":        "KDV Beyannamesi",
-            "amount":      round(kdv_net, 2),
-            "due_date":    kdv_due_date,
-            "direction":   "ödeme" if kdv_net > 0 else "iade",
-            "description": f"{'Ödenecek' if kdv_net > 0 else 'İade edilecek'} KDV: {abs(kdv_net):,.2f} ₺",
-        })
-
-    if geçici_vergi > 0 and gecici_due:
-        payment_calendar.append({
-            "type":        "Geçici Vergi",
-            "amount":      round(geçici_vergi, 2),
-            "due_date":    gecici_due,
-            "direction":   "ödeme",
-            "description": f"Dönem kârı üzerinden %{corporate_rate*100:.0f} geçici vergi: {geçici_vergi:,.2f} ₺",
+            "type": "KDV Beyannamesi",
+            "amount": round(kdv_net, 2),
+            "amount_basis": KDV_BASIS,
+            "direction": "ödeme" if kdv_net > 0 else "iade",
+            **kdv_due,
         })
 
     return {
-        "period":                  period,
-        "kdv_collected":           round(kdv_collected, 2),
-        "kdv_paid":                round(kdv_paid, 2),
-        "kdv_net":                 round(kdv_net, 2),
-        "kdv_due_date":            kdv_due_date,
-        "total_income":            round(total_income, 2),
-        "total_expense":           round(total_expense, 2),
-        "net_income":              round(net_income, 2),
-        "estimated_corporate_tax": round(geçici_vergi, 2),
-        "payment_calendar":        payment_calendar,
-        "invoice_count": {
-            "inbound":  len(inbound),
-            "outbound": len(outbound),
-        },
-        # Invoices the client could not read are in NO figure above: with any, the calendar is incomplete.
-        "unreadable_invoices":     unreadable,
-        "complete":                unreadable == 0,
+        "period": period,
+        "kdv_collected": round(kdv_collected, 2),
+        "kdv_paid": round(kdv_paid, 2),
+        "kdv_net": round(kdv_net, 2),
+        "kdv_basis": KDV_BASIS,
+        "kdv_due": kdv_due,
+        "total_income": round(total_income, 2),
+        "total_expense": round(total_expense, 2),
+        "net_income": round(total_income - total_expense, 2),
+        # The deadline only; the amount is not computed (see GECICI_NOT_COMPUTED).
+        "gecici_vergi": {"amount": None, "status": "hesaplanmadı", "reason": GECICI_NOT_COMPUTED, "due": gecici_due},
+        "payment_calendar": payment_calendar,
+        "invoice_count": {"inbound": len(inbound), "outbound": len(outbound)},
+        # Invoices the client could not read are in NO figure above: with any, the figures are incomplete.
+        "unreadable_invoices": unreadable,
+        "complete": unreadable == 0,
     }
 
 

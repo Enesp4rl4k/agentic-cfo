@@ -39,10 +39,7 @@ ALLOWED: dict[str, str] = {
     "app/core/financial.py": "format_currency_try / format_currency_usd helpers: the function name states the currency",
     "app/agents/accounting/kayit_kimlik.py": "journal ids minted for lira rows must never change (approvals point at them)",
     # ── Turkish statute: the amounts are lira by law, whatever the company reports in ─────────────────
-    "app/agents/tax_agent.py": "KDV, stopaj and corporate tax are computed and payable in lira",
     "app/agents/compliance/turkey_regulations.py": "Turkish regulatory thresholds are stated in lira",
-    "app/services/gib_efatura.py": "GIB e-Fatura tax lines are lira by law",
-    "app/services/regional/tax_calculator.py": "Turkish KDV and stopaj summaries are lira by law",
     "app/services/tax_calendar.py": "tax obligations are filtered to lira ledger rows",
     "app/services/recurring_obligations.py": "recurring obligations are matched on lira ledger rows",
     "app/services/edefter_xbrl.py": "e-Defter XBRL declares the iso4217:TRY unit the standard requires",

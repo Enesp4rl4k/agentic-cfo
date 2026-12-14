@@ -450,7 +450,6 @@ DEFERRED_A: dict[str, tuple[str, str]] = {
     "app/services/field_encryption.py::FieldEncryption.encrypt#1": ("privacy-dead-code P2", "key load; the module has no caller (dead code)"),
     "app/services/field_encryption.py::KeyManager._load#1": ("privacy-dead-code P2", "key load; the module has no caller (dead code)"),
     "app/services/forecasting_service.py::_generate_future_dates#1": ("numbers P2", "future date label fallback"),
-    "app/services/gib_efatura.py::compute_tax_calendar#1": ("numbers P2", "tax calendar entry None on any error"),
     "app/services/github_connector.py::GitHubConnector._fetch_prs#1": ("api-misc P3", "cosmetic / optional parse step"),
     "app/services/github_connector.py::GitHubData.to_sprint_csv#1": ("api-misc P3", "cosmetic / optional parse step"),
     "app/services/job_reaper.py::reap_and_notify#1": ("uncategorised P3", "silent (no log or DEBUG) and a default is returned / the step is skipped"),

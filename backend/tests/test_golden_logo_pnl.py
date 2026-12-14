@@ -86,9 +86,9 @@ async def test_the_tax_section_reports_what_the_books_say_was_paid():
 
 
 async def test_the_dashboard_carries_the_tax_shape_the_tax_page_reads():
-    """frontend/src/app/(dashboard)/tax/page.tsx reads tax.vat.net_vat_payable,
-    tax.corporate, tax.reference_month and tax.paid. The dashboard flattened the
-    block into other keys; it never showed because tax was always skipped."""
+    """frontend/src/app/(dashboard)/tax/page.tsx reads tax.not_computed, tax.payment_calendar,
+    tax.reference_month and tax.paid. The dashboard flattened the block into other keys; it
+    never showed because tax was always skipped."""
     from app.agents.report_agent import _build_dashboard_json
     from app.agents.state import AgentRunConfig
     from app.agents.tax_agent import run_tax
@@ -97,8 +97,9 @@ async def test_the_dashboard_carries_the_tax_shape_the_tax_page_reads():
     pnl = _compute_pnl(txs)
     tax = (await run_tax({"transactions": txs, "pnl": pnl}, AgentRunConfig())).patch["tax"]
     block = _build_dashboard_json({"transactions": txs, "pnl": pnl, "tax": tax})["tax"]
-    assert {"vat", "withholding", "corporate", "payment_calendar", "reference_month", "paid"} <= set(block)
-    assert block["vat"]["net_vat_payable"] >= 0
+    assert {"not_computed", "payment_calendar", "reference_month", "paid", "estimate_basis"} <= set(block)
+    assert not ({"vat", "withholding", "corporate", "total_tax_burden"} & set(block))  # no unsourced estimate
+    assert block["not_computed"]["status"] == "hesaplanmadı"
     assert block["paid"]["total"] == 1_156_550_00
 
 
@@ -117,13 +118,11 @@ async def test_the_tax_section_says_which_period_its_figures_cover():
 
 
 async def test_the_calendar_owes_the_last_month_not_the_whole_year():
-    from app.agents.tax_agent import _compute_vat
-
     tax = await _demo_tax()
-    aralik = [t for t in _txs() if t["transaction_date"].startswith("2024-12")]
-    kdv = next(p for p in tax["payment_calendar"] if p["type"].startswith("KDV"))
-    assert kdv["amount"] == _compute_vat(aralik)["net_vat_payable"]
-    assert kdv["amount"] < tax["vat"]["net_vat_payable"]
+    assert tax["reference_month"] == "2024-12"
+    kdv = next(p for p in tax["payment_calendar"] if p["tax_type"] == "kdv")
+    assert kdv["due_date"].startswith("2025-01")  # the December period falls due in January
+    assert kdv["amount"] is None and kdv["amount_status"] == "hesaplanmadı"
 
 
 async def test_a_past_deadline_is_not_called_upcoming():
