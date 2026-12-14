@@ -21,3 +21,19 @@ export const axisStyle = {
 export function titleCaseKey(key: string): string {
   return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
+
+/**
+ * One colour per expense category, shared by every chart that draws expenses (the P&L breakdown and the CFO view),
+ * so a category has the same colour wherever it is drawn. Tokens and mid-lightness colours that hold in both themes.
+ */
+export const EXPENSE_COLORS: Record<string, string> = {
+  cogs:          "color-mix(in srgb, var(--destructive) 70%, transparent)",
+  salary:        "var(--tc-ember)",
+  rent:          "oklch(0.65 0.18 295)",
+  utilities:     "oklch(0.65 0.17 200)",
+  marketing:     "oklch(0.65 0.20 330)",
+  technology:    "rgb(var(--c-blue-500))",
+  other_expense: "var(--muted-foreground)",
+};
+
+export const expenseColor = (key: string): string => EXPENSE_COLORS[key] ?? "var(--muted-foreground)";

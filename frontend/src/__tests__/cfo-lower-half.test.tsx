@@ -15,6 +15,9 @@ vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkMod
 vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
 vi.mock("@/hooks/useCompanyContext", () => ({ useActiveCFOJob: () => "j1" }));
 vi.mock("@/lib/api/cfo", () => ({ downloadReport: vi.fn() }));
+vi.mock("@/hooks/useBuHaftaRadar", () => ({
+  useBuHaftaRadar: () => ({ query: { data: { runway: null }, isLoading: false }, fmt: (v: number) => String(v), locale: "tr-TR" }),
+}));
 vi.mock("@/hooks/useCFO", () => ({
   useDashboard: () => ({
     data: {
@@ -43,7 +46,7 @@ vi.mock("recharts", () => {
   const Null = () => null;
   const Box = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
   return {
-    Area: Null, AreaChart: Box, Bar: Null, BarChart: Box, CartesianGrid: Null, ReferenceLine: Null,
+    Area: Null, AreaChart: Box, Bar: Null, BarChart: Box, CartesianGrid: Null, Cell: Null, ReferenceLine: Null,
     ResponsiveContainer: Box, Tooltip: Null, XAxis: Null, YAxis: Null,
   };
 });
@@ -55,7 +58,7 @@ describe("/cfo lower half", () => {
     render(<CFOPage />);
     const note = screen.getByTestId("forecast-not-computed");
     expect(note.textContent).toContain("Eksik olan veri: banka ekstresi");
-    expect(screen.getAllByText("Hesaplanmadı").length).toBeGreaterThanOrEqual(6); // net and runway, three scenarios
+    expect(screen.getAllByText("Hesaplanmadı").length).toBeGreaterThanOrEqual(3); // net, three scenarios (no runway column of its own)
     expect(document.body.textContent).not.toContain("sürdürülebilirlik riski");
     expect(document.body.textContent).not.toMatch(/\+₺0/);
   });

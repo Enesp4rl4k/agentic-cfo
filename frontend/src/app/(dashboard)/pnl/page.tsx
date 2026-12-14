@@ -30,7 +30,7 @@ import { HeldRowsLink } from "@/components/held-rows/HeldRowsLink";
 import { FailedNotice, RunningNotice } from "@/components/job-state/JobStateNotice";
 import { NotComputedNote } from "@/components/job-state/NotComputedNote";
 import { WaterfallChart } from "@/components/pnl/PnLWaterfall";
-import { axisStyle, titleCaseKey, tooltipStyle } from "@/components/pnl/chart-style";
+import { axisStyle, expenseColor, titleCaseKey, tooltipStyle } from "@/components/pnl/chart-style";
 import { isKnown, negate, nonNegative } from "@/lib/missing";
 import type { PnLData, ProvenanceBlock } from "@/types";
 
@@ -118,15 +118,6 @@ function KPIStrip({ pnl, prov }: { pnl: PnLData; prov?: ProvenanceBlock }) {
 
 // ── OpEx drill-down ───────────────────────────────────────────────────────────
 
-const OPEX_COLORS: Record<string, string> = {
-  salary:        "var(--tc-ember)",
-  rent:          "oklch(0.65 0.18 295)",
-  utilities:     "oklch(0.65 0.17 200)",
-  marketing:     "oklch(0.65 0.20 330)",
-  technology:    "rgb(var(--c-blue-500))",
-  other_expense: "var(--muted-foreground)",
-};
-
 function OpExDrillDown({ pnl }: { pnl: PnLData }) {
   const [expanded, setExpanded] = useState(true);
   const fmt = useCurrencyFormat();
@@ -146,7 +137,7 @@ function OpExDrillDown({ pnl }: { pnl: PnLData }) {
     name: opex.labels[key] ?? titleCaseKey(key),
     value: val ?? 0,
     pct: total > 0 ? ((val ?? 0) / total) * 100 : 0,
-    color: OPEX_COLORS[key] ?? "var(--muted-foreground)",
+    color: expenseColor(key),
   }));
 
   return (

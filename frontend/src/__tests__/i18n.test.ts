@@ -207,8 +207,6 @@ describe("getMessages", () => {
     // forecast scenario names exist in both locales
     expect(tr.forecast.fan.optimistic).toBe("İyimser");
     expect(en.forecast.fan.optimistic).toBe("Optimistic");
-    expect(tr.forecast.table.colRunway).toBe("Raf Ömrü");
-    expect(en.forecast.table.colRunway).toBe("Runway");
   });
 
   it("localizes the Group C feature pages (integrations, intelligence, anomalies, reports, templates, notifications)", () => {

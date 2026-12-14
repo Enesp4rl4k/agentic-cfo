@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ComposedChart,
@@ -23,35 +22,10 @@ import { useI18n } from "@/hooks/useI18n";
 import { useCurrencyFormat, useCurrencySymbol } from "@/hooks/useCurrencyFormat";
 import { NotComputedNote } from "@/components/job-state/NotComputedNote";
 import { ScenarioKpis } from "@/components/forecast/ScenarioKpis";
-import { runwayKnown } from "@/lib/forecast-runway";
+import { CompanyRunway } from "@/components/radar/CompanyRunway";
 import { centsToLira, isKnown, nonNegative } from "@/lib/missing";
 import { cn } from "@/lib/utils";
-import type { Alert, ForecastScenario, RunwayBlock } from "@/types";
-
-/** The runway as the backend states it: the balance and its date, the burn, or why there is none. */
-function RunwayNote({ runway }: { runway: RunwayBlock }) {
-  const { t } = useI18n();
-  const severe = runway.level === "critical";
-  return (
-    <section
-      aria-label={t.forecast.runway.heading}
-      className={cn(
-        "rounded-md border px-3.5 py-2.5 text-sm",
-        severe
-          ? "border-destructive/30 bg-destructive/8 text-destructive"
-          : "border-border bg-card text-foreground"
-      )}
-    >
-      <h2 className="text-xs font-medium text-muted-foreground">{t.forecast.runway.heading}</h2>
-      <p className="mt-0.5 leading-snug">{runway.message}</p>
-      {runway.stale && (
-        <Link href="/upload" className="mt-1 inline-block text-sm underline" data-testid="forecast-runway-upload">
-          {t.forecast.runway.uploadLink}
-        </Link>
-      )}
-    </section>
-  );
-}
+import type { Alert, ForecastScenario } from "@/types";
 
 // ── Chart style ───────────────────────────────────────────────────────────────
 
@@ -218,10 +192,7 @@ function ScenarioTable({
   scenarios,
   activeScenario,
   onSelect,
-  cashGoneText = null,
 }: {
-  /** Said instead of a month count when the balance is already at or below zero. */
-  cashGoneText?: string | null;
   scenarios: Record<string, ForecastScenario>;
   activeScenario: string;
   onSelect: (key: string) => void;
@@ -251,9 +222,6 @@ function ScenarioTable({
               </th>
               <th className="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">
                 {table.colNet}
-              </th>
-              <th className="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">
-                {table.colRunway}
               </th>
               <th className="hidden px-4 py-2.5 text-left text-xs font-medium text-muted-foreground sm:table-cell">
                 {table.colAssumption}
@@ -294,17 +262,6 @@ function ScenarioTable({
                   >
                     {isKnown(net) && net >= 0 ? "+" : ""}
                     {fmt(net)}
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-sm text-muted-foreground">
-                    {s.runway_months != null
-                      ? cashGoneText
-                        ? cashGoneText
-                        : s.runway_months < 1
-                        ? t.forecast.runway.underMonth
-                        : table.monthsShort.replace("{count}", String(s.runway_months))
-                      : runwayKnown(s.runway_basis)
-                        ? table.stable
-                        : table.unknown}
                   </td>
                   <td className="hidden px-4 py-3 text-xs text-muted-foreground sm:table-cell max-w-[220px]">
                     {s.description}
@@ -452,9 +409,6 @@ export default function ForecastPage() {
 
   const forecast = dashboard!.forecast;
   const scenarios = forecast.scenarios ?? {};
-  const cashGoneText = forecast.runway?.cash_gone
-    ? (forecast.runway.basis === "assumed" ? t.forecast.runway.cashGoneAssumed : t.forecast.runway.cashGone)
-    : null;
   const base = scenarios.base;
   const opt  = scenarios.optimistic;
   const pes  = scenarios.pessimistic;
@@ -484,14 +438,14 @@ export default function ForecastPage() {
         )}
       </div>
 
-      {/* The runway: balance, date and burn it rests on, or why it is not computed */}
-      {forecast.runway && <RunwayNote runway={forecast.runway} />}
+      {/* The runway: the company's, the radar's own card (one number, one label, one statement date) */}
+      <CompanyRunway />
 
       {/* Alerts */}
       {alerts.length > 0 && <AlertStrip alerts={alerts} />}
 
       {/* KPI strip */}
-      <ScenarioKpis base={base} opt={opt} pes={pes} cashGoneText={cashGoneText} runwayStatus={forecast.runway?.status} />
+      <ScenarioKpis base={base} opt={opt} pes={pes} />
 
       {/* Monte Carlo fan chart */}
       <div className="rounded-lg border border-border bg-card p-4">
@@ -515,7 +469,6 @@ export default function ForecastPage() {
         scenarios={scenarios}
         activeScenario={activeScenario}
         onSelect={setActiveScenario}
-        cashGoneText={cashGoneText}
       />
 
       {/* Monthly breakdown for selected scenario */}

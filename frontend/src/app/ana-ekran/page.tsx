@@ -11,13 +11,13 @@ import { DAILY_ROUTE, HOME_DECISION_MS, homeAfterSignIn } from "@/lib/routes";
 
 /**
  * Where everyone lands after signing in (`APP_HOME`): a company with no finished analysis goes to the first-steps
- * guide, every other to the cash radar.
+ * guide, every other to the week (`/bu-hafta`; a read-only member too).
  *
  * It lives OUTSIDE the `(dashboard)` group on purpose: that layout's privacy-notice gate renders nothing of its
  * pages until the notice is accepted, and a router that waits behind it never runs (a person who has just joined
  * through an invitation sits on a blank page). The first-steps endpoint is open to every role and does not need
  * the notice. It always resolves: any failure (403, 404, 5xx, no network) or a answer slower than
- * `HOME_DECISION_MS` opens the radar, which handles a missing answer itself; the link below is for a person
+ * `HOME_DECISION_MS` opens the week, which handles a missing answer itself; the link below is for a person
  * whose browser did not follow.
  */
 export default function AnaEkranPage() {

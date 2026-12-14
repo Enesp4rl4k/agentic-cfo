@@ -21,16 +21,19 @@ export const APP_HOME = "/ana-ekran";
 /** The guide for a company that has nothing analysed yet. */
 export const FIRST_STEPS_ROUTE = "/baslangic";
 
-/** The customer's everyday screen once there is an analysis. */
-export const DAILY_ROUTE = "/nakit-radari";
-
-/** The week on one screen: where a read-only member starts. */
+/**
+ * The week on one screen (cash, payments, collections, what waits for the owner): the first screen of the menu's
+ * weekly loop and where the owner's weekly decision lives. A read-only member starts here too.
+ */
 export const WEEK_ROUTE = "/bu-hafta";
+
+/** The customer's everyday screen once there is an analysis: the week. The cash radar is one click inside it. */
+export const DAILY_ROUTE = WEEK_ROUTE;
 
 /** How long `/ana-ekran` waits for the first-steps answer before it opens the daily screen anyway. */
 export const HOME_DECISION_MS = 4000;
 
-/** Where APP_HOME sends a company with `finished` completed analyses; unknown (null) goes to the daily screen. */
+/** Where APP_HOME sends a company with `finished` completed analyses; unknown (null) goes to the week. */
 export function homeAfterSignIn(finished: number | null, role?: string | null): string {
   // A read-only member (an invited accountant) has no documents to bring: the first-steps guide is not theirs.
   if (role === "viewer") return WEEK_ROUTE;

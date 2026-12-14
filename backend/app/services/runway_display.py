@@ -163,8 +163,14 @@ def runway_for_display(forecast: dict[str, Any] | None, scenario: str = "base") 
     forecast = forecast or {}
     base = (forecast.get("scenarios") or {}).get(scenario) or {}
     value = base.get("runway_months")
-    months = float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
     block = forecast.get("runway")
+    if scenario == "base" and isinstance(block, dict) and "runway_months" in block and block.get("status"):
+        # The company's runway is the measured one (`runway.compute_runway`, the cash radar's own formula), not the
+        # base scenario's growth-adjusted countdown: that one is None for any cash that outlasts the 12-month
+        # projection, which read as "not computed" beside a radar that said 21,8 months. A stored forecast from
+        # before the block carried its months keeps its scenario figure (the branch below).
+        value = block.get("runway_months")
+    months = float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
     if not isinstance(block, dict) or not block.get("status"):
         return RunwayView(months, "unverified" if months is not None else "unknown")
     if months is not None and block.get("status") not in (COMPUTED, NOT_BURNING):

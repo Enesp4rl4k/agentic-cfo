@@ -208,6 +208,7 @@ export type MessageTree = {
     awaitingOpen: string;
     heldReview: string;
     runwayTitle: string;
+    runwayUnavailable: string;
     runwayMonths: string;
     runwayBeyond: string;
     runwayUnknown: string;
@@ -1213,11 +1214,7 @@ export type MessageTree = {
         forecastSubtitle: string;
         colScenario: string;
         colNet12: string;
-        colRunway: string;
         colAssumption: string;
-        months: string;
-        stable: string;
-        runwayNotComputed: string;
         netNotComputed: string;
         forecastNotComputed: string;
         pnlNotComputed: string;
@@ -1744,24 +1741,17 @@ export type MessageTree = {
     };
     kpi: {
       baseNet: string;
-      runway: string;
-      runwayStable: string;
       optimisticUpside: string;
       pessimisticDownside: string;
       vsBase: string;
-      runwayUnknown: string;
     };
     table: {
       heading: string;
       hint: string;
       colScenario: string;
       colNet: string;
-      colRunway: string;
       colAssumption: string;
-      monthsShort: string;
-      stable: string;
       ariaLabel: string;
-      unknown: string;
     };
     breakdown: {
       heading: string;
@@ -1774,13 +1764,6 @@ export type MessageTree = {
       heading: string;
       body: string;
       cta: string;
-    };
-    runway: {
-      heading: string;
-      uploadLink: string;
-      underMonth: string;
-      cashGone: string;
-      cashGoneAssumed: string;
     };
   };
   integrations: {
@@ -4073,6 +4056,7 @@ export const en: MessageTree = {
     awaitingOpen: "Decide",
     heldReview: "Review the documents and decide",
     runwayTitle: "Cash runway",
+    runwayUnavailable: "Runway not computed: the company cash radar could not be read right now.",
     runwayMonths: "{n} months",
     runwayBeyond: "longer than {n} months",
     runwayUnknown: "Unknown",
@@ -5108,14 +5092,10 @@ export const en: MessageTree = {
         chartLegendAria: "Chart legend",
         inflow: "Inflow",
         outflow: "Outflow",
-        forecastSubtitle: "Scenario-based revenue projection",
+        forecastSubtitle: "Scenario-based 12-month net cash. The runway is not derived from a scenario: the company's single measurement is in the box above.",
         colScenario: "Scenario",
         colNet12: "12-month net",
-        colRunway: "Runway",
         colAssumption: "Assumption",
-        months: "{months} mo",
-        stable: "Stable",
-        runwayNotComputed: "Not calculated",
         netNotComputed: "Not calculated",
         forecastNotComputed: "The 12-month forecast was not calculated: no verified complete month was found. Missing data: a bank statement or at least one complete month of transactions.",
         pnlNotComputed: "The income statement was not calculated: there are no income or expense rows in the main currency. Missing data: income and expense transactions.",
@@ -5697,24 +5677,17 @@ export const en: MessageTree = {
     },
     kpi: {
       baseNet: "Base case 12-month net",
-      runway: "{count} months runway",
-      runwayStable: "Stable runway",
       optimisticUpside: "Optimistic upside",
       pessimisticDownside: "Pessimistic downside",
       vsBase: "vs base case",
-      runwayUnknown: "Runway not computed",
     },
     table: {
       heading: "Scenario comparison",
       hint: "Click a row to view its monthly breakdown below",
       colScenario: "Scenario",
       colNet: "12-month net",
-      colRunway: "Runway",
       colAssumption: "Assumption",
-      monthsShort: "{count} mo",
-      stable: "Stable",
       ariaLabel: "Forecast scenarios",
-      unknown: "Not computed",
     },
     breakdown: {
       heading: "{label} — monthly breakdown",
@@ -5727,13 +5700,6 @@ export const en: MessageTree = {
       heading: "No forecast data",
       body: "Upload a financial document and run an analysis to generate 12-month forecasts.",
       cta: "Upload document",
-    },
-    runway: {
-      heading: "Cash runway",
-      uploadLink: "Upload a new statement",
-      underMonth: "Under 1 month",
-      cashGone: "Cash has run out",
-      cashGoneAssumed: "Cash appears to have run out per the last statement",
     },
   },
   integrations: {

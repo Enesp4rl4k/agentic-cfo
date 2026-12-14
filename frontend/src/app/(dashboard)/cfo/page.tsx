@@ -10,13 +10,15 @@ import {
   Waves, Activity, ShieldAlert,
 } from "lucide-react";
 import {
-  AreaChart, Area, BarChart, Bar,
+  AreaChart, Area, BarChart, Bar, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, ReferenceLine,
 } from "recharts";
-import { useDashboard, useTopAlerts, useReports, type CompanyRunway, type TopAlert } from "@/hooks/useCFO";
+import { useDashboard, useTopAlerts, useReports, type TopAlert } from "@/hooks/useCFO";
 import { FailedNotice, RunningNotice } from "@/components/job-state/JobStateNotice";
 import { NotComputedNote } from "@/components/job-state/NotComputedNote";
+import { expenseColor } from "@/components/pnl/chart-style";
+import { CompanyRunway } from "@/components/radar/CompanyRunway";
 import { isKnown, nonNegative } from "@/lib/missing";
 import { useActiveCFOJob } from "@/hooks/useCompanyContext";
 import { useI18n } from "@/hooks/useI18n";
@@ -198,7 +200,7 @@ function OpExChart({ opex, cogs }: { opex: DashboardData["pnl"]["opex"]; cogs: n
   const rows: [string, number | null | undefined][] = [["cogs", cogs], ...Object.entries(opex)];
   const data = rows
     .filter(([, v]) => v != null && v > 0)
-    .map(([k, v]) => ({ name: codeLabel(t, "category", k), value: v ?? 0 }))
+    .map(([k, v]) => ({ name: codeLabel(t, "category", k), value: v ?? 0, color: expenseColor(k) }))
     .sort((a, b) => b.value - a.value)
     .slice(0, 8);
 
@@ -221,7 +223,11 @@ function OpExChart({ opex, cogs }: { opex: DashboardData["pnl"]["opex"]; cogs: n
         />
         <YAxis dataKey="name" type="category" {...axisStyle} width={140} tick={{ ...axisStyle.tick, textAnchor: "end" }} />
         <Tooltip {...tooltipStyle} formatter={(v: number) => [fmt(v), cfo.body.amount]} />
-        <Bar dataKey="value" fill="var(--chart-primary)" radius={[0, 3, 3, 0]} maxBarSize={16} />
+        <Bar dataKey="value" radius={[0, 3, 3, 0]} maxBarSize={16}>
+          {data.map((d) => (
+            <Cell key={d.name} fill={d.color} />
+          ))}
+        </Bar>
       </BarChart>
     </ResponsiveContainer>
   );
@@ -354,7 +360,6 @@ function ForecastSection({ forecast }: { forecast: DashboardData["forecast"] }) 
   const columns = [
     { key: "scenario",   label: cfo.body.colScenario,   right: false },
     { key: "net12",      label: cfo.body.colNet12,      right: true },
-    { key: "runway",     label: cfo.body.colRunway,     right: true },
     { key: "assumption", label: cfo.body.colAssumption, right: false },
   ];
 
@@ -403,13 +408,6 @@ function ForecastSection({ forecast }: { forecast: DashboardData["forecast"] }) 
                       netPositive === undefined ? "text-muted-foreground" : netPositive ? "text-success" : "text-destructive"
                     )}>
                       {isKnown(net) ? `${net >= 0 ? "+" : ""}${fmt(net)}` : cfo.body.netNotComputed}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular text-sm text-muted-foreground">
-                      {s.runway_months != null
-                        ? cfo.body.months.replace("{months}", String(s.runway_months))
-                        : s.runway_basis === "not_burning"
-                        ? cfo.body.stable
-                        : cfo.body.runwayNotComputed}
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground max-w-[200px] hidden sm:table-cell">
                       {s.description}
@@ -498,26 +496,20 @@ function ReportsSection({ jobId }: { jobId: string }) {
 // ── Alerts section ────────────────────────────────────────────────────────────
 
 /**
- * The company's cash and runway, from the company ledger: the same block the Cash Radar and the Monday
- * briefing read, worded by the same function. It does not depend on which file this page is about.
+ * The company's runway: the cash radar's own card (`CompanyRunway`), not a number this page works out. The
+ * tables below are one file's own calculation and carry no runway of their own.
  */
-function CompanyCashSection({ runway }: { runway: CompanyRunway }) {
+function CompanyCashSection() {
   const { t } = useI18n();
   const cfo = t.roleDashboards.cfo;
-  const tone =
-    runway.level === "critical"
-      ? "border-destructive/30 bg-destructive/8"
-      : runway.level === "warning"
-      ? "border-amber-500/25 bg-amber-500/6"
-      : "border-border bg-card";
   return (
     <section aria-label={cfo.body.companyCashTitle} data-testid="company-cash">
       <SectionHeader icon={Waves} title={cfo.body.companyCashTitle} subtitle={cfo.body.companyCashNote} />
-      <div className={cn("mt-3 flex flex-wrap items-start justify-between gap-3 rounded-lg border px-4 py-3", tone)}>
-        <p className="min-w-0 max-w-prose text-sm leading-relaxed">{runway.line}</p>
+      <div className="mt-3 space-y-2">
+        <CompanyRunway />
         <Link
           href="/nakit-radari"
-          className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          className="flex w-fit items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           {cfo.body.companyCashLink}
           <ChevronRight className="h-3 w-3" aria-hidden="true" />
@@ -687,8 +679,8 @@ export default function CFOPage() {
         </div>
       </div>
 
-      {/* The company's cash and runway: the ledger's, the radar's own sentence */}
-      {topAlerts?.company_runway && <CompanyCashSection runway={topAlerts.company_runway} />}
+      {/* The company's runway: the radar's own card */}
+      <CompanyCashSection />
 
       {/* Alerts — top priority */}
       <AlertsSection alerts={topAlerts?.top_alerts ?? []} />
