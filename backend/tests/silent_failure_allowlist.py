@@ -377,7 +377,6 @@ DEFERRED_A: dict[str, tuple[str, str]] = {
     "app/agents/risk/orchestrator.py::node_risk_summary#2": ("orchestration P3", "pipeline summary/enrichment step swallowed"),
     "app/agents/risk/orchestrator.py::node_risk_summary#3": ("orchestration P3", "pipeline summary/enrichment step swallowed"),
     "app/agents/risk/register_agent.py::_parse_register_csv#1": ("csv-row-skip P1", "a per-row `except Exception: pass` drops every row if the row code has a bug: the file reads as 'no controls / departures / policies / KRIs'"),
-    "app/agents/tax_agent.py::_generate_tax_narrative#1": ("narrative-fallback P3", "a bug in the AI-narrative step silently becomes the deterministic text (same shape as the ReasoningLoop incident); the figures themselves are not affected"),
     "app/api/analysis.py::_idempotency_seized#1": ("api-misc P3", "optional side step of an endpoint swallowed at DEBUG/silent"),
     "app/api/anomalies.py::explain_anomaly._generate#1": ("api-misc P3", "optional side step of an endpoint swallowed at DEBUG/silent"),
     "app/api/anomalies.py::scan_anomalies#1": ("api-misc P3", "optional side step of an endpoint swallowed at DEBUG/silent"),
