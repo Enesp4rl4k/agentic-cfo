@@ -42,7 +42,13 @@ function reasonText(item: RadarItem, copy: Copy, fmt: Fmt, locale: string): stri
         copy.reasonTax
           .replace("{count}", String(num(inputs, "payments_observed")))
           .replace("{median}", fmt(num(inputs, "median_cents") / 100)) +
-        (item.rules_verified === false ? copy.reasonTaxUnverified : "")
+        (item.rules_verified === true
+          ? copy.reasonTaxVerified
+              .replace("{source}", String(inputs?.rule_source ?? ""))
+              .replace("{date}", text(inputs, "rule_checked_on", locale))
+          : item.rules_verified === false
+            ? copy.reasonTaxUnverified
+            : "")
       );
     case "customer_average_delay":
       return copy.reasonDelay.replace("{days}", String(num(inputs, "average_delay_days")));

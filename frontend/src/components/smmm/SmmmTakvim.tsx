@@ -10,8 +10,9 @@ import { getSmmmTakvim, type SmmmTakvim as Takvim } from "@/lib/api/smmm";
 /**
  * Every client's upcoming statutory deadlines, nearest first.
  *
- * Dates come from day rules not yet checked against GİB/SGK's own text, and the
- * page says so whenever the server does. An amount is shown only when that client
+ * Every row says whether its date comes from a rule read in an official source (and
+ * which) or not; an unverified row says to have it confirmed. The page never claims a
+ * declaration applies to a client: the client profile does not say. An amount is shown only when that client
  * has paid that tax from its bank before; otherwise the cell says there is no
  * history rather than showing an estimate.
  */
@@ -37,6 +38,9 @@ export function SmmmTakvim() {
   const day = (iso: string) =>
     new Date(`${iso}T00:00:00`).toLocaleDateString(tag, { day: "2-digit", month: "short", weekday: "short" });
 
+  const checked = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString(tag, { day: "numeric", month: "long", year: "numeric" });
+
   return (
     <Card className="space-y-3 p-4">
       <div className="flex items-center gap-2">
@@ -45,7 +49,11 @@ export function SmmmTakvim() {
       </div>
       <p className="text-xs text-muted-foreground">{c.subtitle}</p>
 
-      {data && data.kurallar_dogrulandi === false && (
+      {data && data.kalemler.length > 0 && (
+        <p className="text-[11px] text-muted-foreground">{c.appliesUnknown}</p>
+      )}
+
+      {data && data.kurallar_dogrulandi === false && data.kalemler.length > 0 && (
         <p className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-400">
           {c.unverified}
         </p>
@@ -67,6 +75,16 @@ export function SmmmTakvim() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{k.firma_adi}</span>
                 <span className="block truncate text-xs text-muted-foreground">{k.baslik}</span>
+                <span
+                  className={cn(
+                    "block text-[11px]",
+                    k.kural_dogrulandi ? "text-muted-foreground" : "text-amber-400",
+                  )}
+                >
+                  {k.kural_dogrulandi
+                    ? c.ruleVerified.replace("{source}", k.kural_kaynagi).replace("{date}", checked(k.kural_kontrol_tarihi))
+                    : c.ruleUnverified}
+                </span>
               </span>
               <span
                 className={cn(

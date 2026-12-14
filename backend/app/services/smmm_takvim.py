@@ -5,13 +5,16 @@ only if that company had paid it from its bank before. An accountant needs the
 other view: across all clients, what falls due next.
 
 What is and is not claimed, so nothing reads as more certain than it is:
-* **Dates** come from `tax_calendar.statutory_deadlines`, whose day rules are not
-  yet checked against GİB/SGK's own text (`kurallar_dogrulandi` is False in every
-  response). Weekend deadlines move to Monday; official holidays are not known.
+* **Dates** come from `tax_calendar.statutory_deadlines`; every rule carries its
+  source and whether it was read in a primary official text (`kural_dogrulandi` per
+  row, `kurallar_dogrulandi` for the list as a whole). A Saturday deadline moves to
+  Monday but that move is marked unverified; 2026-2027 official holidays are known.
 * **Amounts** appear only when *that client* has paid that tax from its bank before
   (the median of its own payments). Otherwise the amount is empty, never estimated.
 * **Liability** is not known: whether a client has employees (SGK) or pays
-  provisional tax. `gecmiste_odeme_var` says which taxes it has actually paid.
+  provisional tax. No company profile field states it, so every row says
+  `uygulanabilirlik: "bilinmiyor"`; `gecmiste_odeme_var` says which taxes it has
+  actually paid.
 """
 
 from __future__ import annotations
@@ -63,11 +66,17 @@ async def musteri_takvimi(
                 "client_org_id": m.client_org_id,
                 "tutar_kurus": gecmis.get(d.kind),
                 "gecmiste_odeme_var": d.kind in gecmis,
+                "kural_anahtari": d.rule.key,
+                "kural_dogrulandi": d.verified,
+                "kural_kaynagi": d.rule.source_label,
+                "kural_kaynak_url": d.rule.source_url,
+                "kural_kontrol_tarihi": d.rule.checked_on.isoformat(),
+                "uygulanabilirlik": "bilinmiyor",
             })
     kalemler.sort(key=lambda k: (k["tarih"], k["firma_adi"] or "", k["tur"]))
     return {
         "baslangic": anchor.isoformat(),
         "bitis": son.isoformat(),
         "kalemler": kalemler,
-        "kurallar_dogrulandi": tax_calendar.due_rules_verified,
+        "kurallar_dogrulandi": bool(kalemler) and all(k["kural_dogrulandi"] for k in kalemler),
     }

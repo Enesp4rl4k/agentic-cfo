@@ -110,13 +110,21 @@ export interface SmmmTakvimKalemi {
   /** Only from that client's own past payments; null when it has none. */
   tutar_kurus: number | null;
   gecmiste_odeme_var: boolean;
+  /** Which rule the date comes from, and whether it (and its weekend shift) was read in an official source. */
+  kural_anahtari: string;
+  kural_dogrulandi: boolean;
+  kural_kaynagi: string;
+  kural_kaynak_url: string;
+  kural_kontrol_tarihi: string;
+  /** Whether the declaration applies to this client: "bilinmiyor" until the profile says. */
+  uygulanabilirlik: "bilinmiyor";
 }
 
 export interface SmmmTakvim {
   baslangic: string;
   bitis: string;
   kalemler: SmmmTakvimKalemi[];
-  /** The day rules are not yet checked against GİB/SGK's own text while false. */
+  /** True only when every row's rule is verified; each row says so itself (`kural_dogrulandi`). */
   kurallar_dogrulandi: boolean;
 }
 

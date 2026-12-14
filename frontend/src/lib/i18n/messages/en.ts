@@ -189,6 +189,7 @@ export type MessageTree = {
     reasonRecurring: string;
     reasonTax: string;
     reasonTaxUnverified: string;
+    reasonTaxVerified: string;
     reasonDelay: string;
     reasonOverdue: string;
     reasonPlan: string;
@@ -797,6 +798,9 @@ export type MessageTree = {
     title: string;
     subtitle: string;
     unverified: string;
+    appliesUnknown: string;
+    ruleVerified: string;
+    ruleUnverified: string;
     empty: string;
     noHistory: string;
     loadError: string;
@@ -4036,12 +4040,13 @@ export const en: MessageTree = {
     tagReasonLabel: "Why estimated: {reason}",
     reasonRecurring: "A similar payment was seen in each of the last {months} months; median {median}, on day {day} of the month.",
     reasonTax: "Median of your {count} past tax/social security payments: {median}.",
-    reasonTaxUnverified: " The due-day rules are not yet checked against the official text.",
+    reasonTaxUnverified: " Due day not verified: have your accountant confirm it.",
+    reasonTaxVerified: " Due day verified in an official source: {source}, {date}.",
     reasonDelay: "This customer has paid invoices {days} days late on average; the date is the due date plus that delay.",
     reasonOverdue: "A payable past its due date ({due}). The documents do not say when it will be paid; it is placed in week 1.",
     reasonPlan: "An approved payment-plan change ({planned}) is taken as the expected date. Due date on the document: {due}.",
     reasonFallback: "This date and amount come from a rule, not from a document.",
-    taxUnverifiedNote: "Tax and social security due days are not yet verified against the official calendar; the dates and amounts of these rows are estimates.",
+    taxUnverifiedNote: "For some tax and social security rows the due day could not be verified in an official source: have your accountant confirm it. Amounts are estimates from your past payments.",
     cashAsOf: "Cash according to the {date} statement",
     staleTitle: "This balance rests on a statement {days} days old",
     staleBody: "Movements since {date} are not in the balance; your real cash may differ.",
@@ -4655,7 +4660,10 @@ export const en: MessageTree = {
   smmmCalendar: {
     title: "Upcoming deadlines",
     subtitle: "Statutory deadlines of every client for the next 45 days, nearest first. An amount appears only when that client has paid the tax from its bank before.",
-    unverified: "Dates are computed from the statutory day rules, which have not yet been checked against the official GİB/SGK text. Official holidays are not taken into account.",
+    unverified: "Some dates in this list are not verified in an official source (rows marked below): have the accountant confirm them. Extensions GİB announces for a single period are not known here.",
+    appliesUnknown: "We do not know whether each declaration applies to a client: the client profile does not say. Confirm with the client.",
+    ruleVerified: "verified in an official source: {source}, {date}",
+    ruleUnverified: "not verified: have it confirmed",
     empty: "No deadlines in the next 45 days, or no clients yet.",
     noHistory: "No past payment",
     loadError: "The deadlines could not be loaded.",
