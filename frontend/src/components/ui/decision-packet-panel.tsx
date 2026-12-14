@@ -26,6 +26,7 @@ import {
 import { useCan } from "@/hooks/useCan";
 import { useCentsFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
+import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { failureMessage } from "@/lib/forbidden";
 import {
   createDecision,
@@ -330,6 +331,8 @@ function DecisionRecorder({
   const [saving, setSaving] = useState(false);
   const [measuring, setMeasuring] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Whether a decision exists is unknown when the lookup is refused or fails: say so, do not offer a blank form.
+  const [loadError, setLoadError] = useState<unknown>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -337,8 +340,8 @@ function DecisionRecorder({
       .then((rows) => {
         if (!cancelled) setDecision(rows[0] ?? null);
       })
-      .catch(() => {
-        // Furniture: a failed prefill shows the form rather than blocking it.
+      .catch((e) => {
+        if (!cancelled) setLoadError(e ?? new Error("load failed"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -387,6 +390,14 @@ function DecisionRecorder({
   };
 
   if (loading) return null;
+
+  if (loadError) {
+    return (
+      <section>
+        <RequestFailureNotice error={loadError} message={t.roleGate.loadFailed} className="text-xs" />
+      </section>
+    );
+  }
 
   if (decision) {
     const v = decision.variance;

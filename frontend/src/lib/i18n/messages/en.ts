@@ -755,6 +755,9 @@ export type MessageTree = {
     needWrite: string;
     needDecide: string;
     forbidden: string;
+    noSection: string;
+    loadFailed: string;
+    noSectionRole: string;
     accountantAct: Record<"accountant" | "ownBooks" | "accountantExists" | "noRole", string>;
     closePeriod: {
       accountant: string;
@@ -4626,6 +4629,9 @@ export const en: MessageTree = {
     needWrite: "This needs editing rights (viewer and analyst are read-only)",
     needDecide: "This needs administrator rights",
     forbidden: "Your role is not allowed to do this.",
+    loadFailed: "This section could not be loaded.",
+    noSection: "You do not have permission to see this section.",
+    noSectionRole: "You do not have permission to see this section — your role: {role}",
     accountantAct: {
       accountant: "",
       ownBooks: "",

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Bell, Trash2, CheckCheck, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { useI18n } from "@/hooks/useI18n";
 import {
   useNotifications,
@@ -262,7 +263,7 @@ export default function NotificationsPage() {
   const [tab, setTab]           = useState<"all" | "unread" | "settings">("all");
   const [levelFilter, setLevel] = useState<string>("all");
 
-  const { data, isLoading } = useNotifications(tab === "unread");
+  const { data, isLoading, isError, error } = useNotifications(tab === "unread");
   const { data: prefs }     = useNotificationPreferences();
   const markRead   = useMarkRead();
   const markAllRead = useMarkAllRead();
@@ -363,6 +364,8 @@ export default function NotificationsPage() {
                 <div key={i} className="h-20 animate-pulse rounded-lg bg-muted" />
               ))}
             </div>
+          ) : isError ? (
+            <RequestFailureNotice error={error} message={t.roleGate.loadFailed} />
           ) : notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
               <Bell className="h-10 w-10 opacity-20" />

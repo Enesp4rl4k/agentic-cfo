@@ -253,3 +253,22 @@ describe("DecisionPacketPanel — kararı deftere yaz", () => {
     expect(dec.createDecision).not.toHaveBeenCalled();
   });
 });
+
+describe("DecisionPacketPanel — the decision lookup refused or failed", () => {
+  it("403: says no permission and offers no blank form", async () => {
+    packet.getDecisionPacket.mockResolvedValue(packetFull);
+    dec.listDecisions.mockRejectedValue(Object.assign(new Error("forbidden"), { status: 403 }));
+    renderWithQuery(<DecisionPacketPanel jobId="job-1" />);
+    expect(await screen.findByTestId("no-permission")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Kararı deftere yaz" })).not.toBeInTheDocument();
+  });
+
+  it("500: says it failed and offers no blank form", async () => {
+    packet.getDecisionPacket.mockResolvedValue(packetFull);
+    dec.listDecisions.mockRejectedValue(Object.assign(new Error("boom"), { status: 500 }));
+    renderWithQuery(<DecisionPacketPanel jobId="job-1" />);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByTestId("no-permission")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Kararı deftere yaz" })).not.toBeInTheDocument();
+  });
+});

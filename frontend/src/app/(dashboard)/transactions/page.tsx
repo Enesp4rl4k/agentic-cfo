@@ -11,6 +11,7 @@ import {
   type SortDir, type SortKey,
 } from "@/components/transactions/TransactionParts";
 import { BaseCurrencyNotice, OtherCurrencyLines, type OtherCurrency } from "@/components/ui/other-currency-lines";
+import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { useI18n } from "@/hooks/useI18n";
 import { codeLabel } from "@/lib/i18n/codes";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
@@ -43,7 +44,7 @@ export default function TransactionsPage() {
   const [affectedJobs, setAffectedJobs] = useState<string[]>([]);
 
   // Fetch all transactions (up to 2000 — backend paginates beyond this)
-  const { data, isLoading } = useTransactions(jobId, 2000, 0);
+  const { data, isLoading, isError, error } = useTransactions(jobId, 2000, 0);
 
   const handleSort = useCallback((key: SortKey) => {
     setSortKey((prev) => {
@@ -54,7 +55,16 @@ export default function TransactionsPage() {
     setPage(1);
   }, []);
 
-  if (!jobId || (!isLoading && !data)) return <EmptyState />;
+  if (!jobId) return <EmptyState />;
+  // A refused or failed request is not "no analysis yet": the empty state would claim the data does not exist.
+  if (isError) {
+    return (
+      <div className="p-5">
+        <RequestFailureNotice error={error} message={t.roleGate.loadFailed} />
+      </div>
+    );
+  }
+  if (!isLoading && !data) return <EmptyState />;
 
   if (isLoading) {
     return (
