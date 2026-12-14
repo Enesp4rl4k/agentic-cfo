@@ -3351,6 +3351,8 @@ export type MessageTree = {
     more: string;
     proposed: string;
     recordedOn: string;
+    weekOf: string;
+    shownText: string;
     statementLabel: string;
     statementLine: string;
     statementNote: string;
@@ -7652,6 +7654,8 @@ export const en: MessageTree = {
     more: "Show more",
     proposed: "Proposed",
     recordedOn: "Recorded: {date}",
+    weekOf: "Week of {date}",
+    shownText: "What you were shown",
     statementLabel: "Owner's statement",
     statementLine: "{answer} · {date}",
     statementNote: "Note: {note}",

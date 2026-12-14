@@ -17,7 +17,7 @@ const cur = (c: Partial<CurrencyOutcome>): CurrencyOutcome => ({
 });
 const row = (id: string, outcome: Partial<DecisionOutcomeRow["outcome"]>, extra: Partial<DecisionOutcomeRow> = {}): DecisionOutcomeRow => ({
   decision_id: id, topic: `Pazartesi Bülteni: Karar ${id}`, created_at: "2026-12-08T08:00:00+00:00", action_type: "collection_followup",
-  briefing_id: id, expected_amount_cents: 60000_00,
+  briefing_id: id, expected_amount_cents: 60000_00, shown_text: null, week_start: null,
   owner_statement: { label: "Sahibin beyanı", response: "done", response_label: "Yaptım", responded_at: "2026-12-09T09:00:00+00:00", note: null, verified: false },
   outcome: { status: "confirmed", kind: "collection", unknown_reason: null, currencies: [cur({})], missing_item_count: 0, deferral: null, ...outcome },
   ...extra,
@@ -91,6 +91,23 @@ describe("weekly decisions and their results", () => {
     await screen.findByText("Karar a");
     expect(container.querySelector("svg")).toBeNull();
     expect(container.innerHTML).not.toMatch(/green|emerald|red-|success/);
+  });
+
+  it("shows the week and the sentence the owner was shown when the record kept them", async () => {
+    get.mockResolvedValue(reply([row("a", {}, { week_start: "2026-12-07", shown_text: "Bu hafta nakit 20.000 azalıyor. Önce tahsilatı öne çekin." })]));
+    view();
+    await screen.findByText("Karar a");
+    expect(screen.getByText("7 Aralık 2026 haftası")).toBeTruthy();
+    expect(screen.getByTestId("weekly-outcome-shown").textContent).toContain("Önce tahsilatı öne çekin.");
+  });
+
+  it("an older record without them keeps the topic and the record date, and invents nothing", async () => {
+    get.mockResolvedValue(reply([row("a", {})]));
+    view();
+    await screen.findByText("Karar a");
+    expect(screen.queryByTestId("weekly-outcome-shown")).toBeNull();
+    expect(text()).not.toContain("haftası");
+    expect(text()).toContain("Kayıt tarihi: 8 Aralık 2026");
   });
 
   it("empty", async () => {

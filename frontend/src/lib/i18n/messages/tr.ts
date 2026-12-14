@@ -3782,6 +3782,8 @@ export const tr: MessageTree = {
     more: "Daha fazla göster",
     proposed: "Önerilen",
     recordedOn: "Kayıt tarihi: {date}",
+    weekOf: "{date} haftası",
+    shownText: "Size gösterilen metin",
     statementLabel: "Sahibin beyanı",
     statementLine: "{answer} · {date}",
     statementNote: "Not: {note}",
