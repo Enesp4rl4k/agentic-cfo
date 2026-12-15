@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/hooks/useI18n";
 import { getHistoryDetail, type ChainEntry, type HistoryDetail } from "@/lib/api/decisionHistory";
-import { changeText, factText, moneyText, snapshotText, stateLabel, whoText, type MemberNames } from "@/lib/decision-history";
+import { changeText, factText, kindLabel, moneyText, outcomeLabel, snapshotText, stateLabel, whoText, type MemberNames } from "@/lib/decision-history";
 import { formatDay } from "@/lib/decision-outcome";
 
 function Chain({ chain, names, locale }: { chain: ChainEntry[]; names: MemberNames; locale: string }) {
@@ -20,15 +20,15 @@ function Chain({ chain, names, locale }: { chain: ChainEntry[]; names: MemberNam
             <p className="m-0">
               <time dateTime={c.decided_at}>{formatDay(c.decided_at, locale)}</time>
               {" · "}
-              {d.outcomes[c.outcome] ?? c.outcome}
+              {outcomeLabel(d, c.outcome)}
               {" · "}
               <span className="text-muted-foreground">{whoText(c, names, d)}</span>
               {c.current ? <span className="font-medium"> · {d.history.chainCurrent}</span> : null}
             </p>
             {c.reason && <p className="m-0 text-xs text-muted-foreground">{d.reason}: {c.reason}</p>}
-            {(c.before || c.after) && (
+            {(c.before_lines?.length || c.after_lines?.length) && (
               <p className="m-0 text-xs text-muted-foreground">
-                {snapshotText(c.before, locale) || "—"} → {snapshotText(c.after, locale) || "—"}
+                {snapshotText(c.before_lines) || "—"} → {snapshotText(c.after_lines) || "—"}
               </p>
             )}
           </li>
@@ -63,12 +63,12 @@ function Body({ row, names, locale }: { row: HistoryDetail; names: MemberNames; 
   const { t } = useI18n();
   const d = t.decisionLog;
   const h = d.history;
-  const change = changeText(row, locale);
+  const change = changeText(row);
   const s = row.subject;
   return (
     <div className="flex flex-col gap-4">
       <p className="m-0 text-sm">
-        {formatDay(row.decided_at, locale)} · {whoText(row, names, d)} · {d.outcomes[row.outcome] ?? row.outcome}
+        {formatDay(row.decided_at, locale)} · {whoText(row, names, d)} · {outcomeLabel(d, row.outcome)}
       </p>
       <p className="m-0 text-sm">
         {s.counterparty || s.title || h.subjectNone}
@@ -109,7 +109,7 @@ export function DecisionDrawer({ id, names, onClose }: { id: string | null; name
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>{d.history.drawerTitle}</SheetTitle>
-          <SheetDescription>{q.data ? d.kinds[q.data.kind] ?? q.data.kind : d.history.drawerLoading}</SheetDescription>
+          <SheetDescription>{q.data ? kindLabel(d, q.data.kind) : d.history.drawerLoading}</SheetDescription>
         </SheetHeader>
         <div className="mt-4">
           {q.isLoading && <Skeleton aria-label={d.history.drawerLoading} className="h-24 w-full" />}

@@ -76,6 +76,8 @@ class HistoryRow(BaseModel):
     subject: Subject
     before: dict[str, Any] | None
     after: dict[str, Any] | None
+    before_lines: list[str] = []  # the snapshot in plain Turkish, one "Alan: değer" per line (what the screen shows)
+    after_lines: list[str] = []
     shown_text: str | None
     shown_week_start: str | None
     state: str
@@ -93,6 +95,8 @@ class ChainEntry(BaseModel):
     reason: str | None
     before: dict[str, Any] | None
     after: dict[str, Any] | None
+    before_lines: list[str] = []
+    after_lines: list[str] = []
     current: bool
 
 

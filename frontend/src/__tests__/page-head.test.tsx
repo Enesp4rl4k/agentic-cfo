@@ -24,14 +24,14 @@ import { brand } from "@/lib/branding";
 describe("PageHead", () => {
   it("names the step of the weekly loop above the title", () => {
     render(<PageHead step={2} title="Onay Kuyruğu" subtitle="Tek tıkla onay" />);
-    expect(screen.getByText("III · DECIDE")).toBeInTheDocument();
+    expect(screen.getByText("III · Karar ver")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Onay Kuyruğu");
     expect(screen.getByText("Tek tıkla onay")).toBeInTheDocument();
   });
 
   it("shows no eyebrow for a page outside the loop", () => {
     render(<PageHead title="Ayarlar" />);
-    expect(screen.queryByText(/OBSERVE|ORIENT|DECIDE|ACT/)).toBeNull();
+    expect(screen.queryByText(/Gözle|Yönel|Karar ver|Harekete geç/)).toBeNull();
   });
 
   it("renders its own actions on the right", () => {

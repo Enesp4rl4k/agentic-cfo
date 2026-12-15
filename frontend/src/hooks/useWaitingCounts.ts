@@ -8,6 +8,7 @@ import { listAccountQuestions } from "@/lib/api/accountQuestions";
 import { listHeldRows } from "@/lib/api/heldRows";
 import { getPossibleDuplicates, getProposedSettlements } from "@/lib/api/ledger";
 import { listPlanChanges } from "@/lib/api/planChanges";
+import { followsItsRows, rowQuestions } from "@/lib/waiting-questions";
 
 // The query keys are the ones the approvals screen (/onay) and its sections use, so the screen, the
 // menu badge and the setup page share one fetch and refresh together when a decision is made.
@@ -32,7 +33,9 @@ export const APPROVAL_AFFECTED_KEYS: readonly (readonly string[])[] = [
 ];
 
 export type WaitingCounts = {
+  /** Analyses that need their own answer (one that only waits for its rows follows the rows' answer). */
   analyses: number;
+  /** Distinct QUESTIONS among the waiting rows: one currency question over 16 rows counts once. */
   rows: number;
   duplicates: number;
   settlements: number;
@@ -40,7 +43,14 @@ export type WaitingCounts = {
   agents: number;
   /** Statement pairs nobody has said are one account or two. */
   accounts: number;
+  /** Decisions waiting: the sum of the kinds above, each counted once. This is the number every screen and badge shows. */
   total: number;
+  /** How many rows the waiting row questions hold (16 rows, one currency question). */
+  rowsAffected: number;
+  /** Rows held by the currency question alone. */
+  currencyRows: number;
+  /** Role results held because a step of the system failed: a status, never a question for the person. */
+  technical: number;
   /** Some kind has not answered yet: "nothing waits" is not yet known. */
   loading: boolean;
   /** Some kind could not be read: its zero is "not known", and the screen must not say "nothing waits". */
@@ -65,18 +75,30 @@ export function useWaitingCounts(enabled = true): WaitingCounts {
 
   const accounts = useQuery({ queryKey: WAITING_KEYS.accounts, queryFn: listAccountQuestions, ...options });
 
+  const heldRows = rows.data ?? [];
+  const questions = rowQuestions(heldRows);
   const counts = {
-    analyses: analyses.data?.filter((a) => a.can_approve !== false).length ?? 0,  // an analysis with no row has nothing to decide
-    rows: rows.data?.length ?? 0,
+    analyses: analyses.data?.filter((a) => a.can_approve !== false && !followsItsRows(a)).length ?? 0,  // an analysis with no row has nothing to decide; one that only waits for its rows follows their answer
+    rows: questions.questions,
     duplicates: duplicates.data?.length ?? 0,
     settlements: settlements.data?.length ?? 0,
     plans: plans.data?.changes.length ?? 0,
-    agents: agents.data?.length ?? 0,
+    agents: agents.data?.filter((a) => !a.technical).length ?? 0,  // a failed step is the system's fault: shown as a status, not asked
     accounts: accounts.data?.questions.length ?? 0,
   };
   const asked = [analyses, rows, duplicates, settlements, plans, agents, accounts];
   const loading = [analyses, rows, duplicates, settlements, plans, agents].some((q) => q.isLoading);
   const failed = asked.some((q) => q.isError);
   const retry = () => asked.filter((q) => q.isError).forEach((q) => void q.refetch());
-  return { ...counts, total: Object.values(counts).reduce((a, b) => a + b, 0), loading, failed, retry };
+  const technical = agents.data?.filter((a) => a.technical).length ?? 0;
+  return {
+    ...counts,
+    total: Object.values(counts).reduce((a, b) => a + b, 0),
+    rowsAffected: heldRows.length,
+    currencyRows: questions.currencyRows,
+    technical,
+    loading,
+    failed,
+    retry,
+  };
 }

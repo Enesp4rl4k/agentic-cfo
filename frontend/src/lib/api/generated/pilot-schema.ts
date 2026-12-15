@@ -728,6 +728,10 @@ export interface components {
             action_title: string;
             /** Action Type */
             action_type: string;
+            /** Answer */
+            answer?: {
+                [key: string]: unknown;
+            } | null;
             /** Approaching Amount Cents */
             approaching_amount_cents: number;
             /** Approaching Date */

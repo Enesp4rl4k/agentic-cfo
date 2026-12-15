@@ -199,7 +199,7 @@ describe("the approvals screen is the one place for everything waiting", () => {
     expect(link(/Rol sonuçları/)).toHaveAttribute("href", "#rol-sonuclari");
     // The held analysis is on this screen, with its approve button; the rows link to their own screen.
     expect(await screen.findByRole("button", { name: copy.approve })).toBeInTheDocument();
-    expect(screen.getByText("İncelemenizi bekleyen 3 kayıt")).toBeInTheDocument();
+    expect(screen.getByText("Kayıtlarla ilgili sizi bekleyen 3 karar")).toBeInTheDocument();
   });
 
   it("says nothing waits only when every kind has answered and is empty", async () => {

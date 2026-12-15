@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { CustomerLink } from "@/components/musteri/CustomerLink";
 import { useI18n } from "@/hooks/useI18n";
 import type { HistoryRow } from "@/lib/api/decisionHistory";
-import { changeText, moneyText, stateLabel, whoText, type MemberNames } from "@/lib/decision-history";
+import { changeText, kindLabel, moneyText, outcomeLabel, stateLabel, whoText, type MemberNames } from "@/lib/decision-history";
 import { formatDay } from "@/lib/decision-outcome";
 
 /** The subject line: who it was about (or the briefing's title) and the amount in its own currency. */
@@ -41,13 +41,13 @@ export function DecisionHistoryRows({
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">
       {rows.map((r) => {
-        const change = changeText(r, locale);
+        const change = changeText(r);
         return (
           <li key={r.id} className="rounded-md border border-border p-3" data-testid="history-row">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <time dateTime={r.decided_at} className="text-muted-foreground">{formatDay(r.decided_at, locale)}</time>
-              <span className="font-medium">{d.kinds[r.kind] ?? r.kind}</span>
-              <Badge variant="outline">{d.outcomes[r.outcome] ?? r.outcome}</Badge>
+              <span className="font-medium">{kindLabel(d, r.kind)}</span>
+              <Badge variant="outline">{outcomeLabel(d, r.outcome)}</Badge>
               <span className="text-muted-foreground">{whoText(r, names, d)}</span>
               <button type="button" className="ml-auto text-xs underline" onClick={() => onOpen(r)}>{h.open}</button>
             </div>

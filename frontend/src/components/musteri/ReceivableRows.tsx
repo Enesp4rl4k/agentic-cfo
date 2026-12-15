@@ -11,11 +11,21 @@ type Section = Readonly<{ card: CustomerCard; locale: string }>;
 function Source({ source, locale }: Readonly<{ source: FileRef | null; locale: string }>) {
   const { t } = useI18n();
   const copy = t.customers;
+  // A row with no recorded file says nothing of its own: the section says it once (`withoutSource`).
+  if (!source) return null;
   return (
     <span className="block break-words text-xs text-muted-foreground">
-      {source ? fill(copy.source, { file: source.filename, date: formatDate(source.uploaded_on, locale) }) : copy.noSource}
+      {fill(copy.source, { file: source.filename, date: formatDate(source.uploaded_on, locale) })}
     </span>
   );
+}
+
+/** The note a section carries when some of its rows have no recorded file: once, with how many. */
+function withoutSource(rows: readonly { source: FileRef | null }[], base: string | undefined, line: string): string | undefined {
+  const n = rows.filter((r) => !r.source).length;
+  if (n === 0) return base;
+  const said = line.replace("{n}", String(n));
+  return base ? `${base} ${said}` : said;
 }
 
 function DueText({ row, locale }: Readonly<{ row: OpenRow; locale: string }>) {
@@ -56,7 +66,7 @@ export function OpenSection({ card, locale }: Section) {
   const copy = t.customers;
   const open = card.open;
   return (
-    <CardSection title={copy.sectionOpen} testId="card-open" note={open.count > 0 ? copy.sourceNote : undefined}>
+    <CardSection title={copy.sectionOpen} testId="card-open" note={withoutSource(open.rows, open.count > 0 ? copy.sourceNote : undefined, copy.noSourceNote)}>
       {open.count === 0 ? (
         <EmptyLine>{copy.openEmpty}</EmptyLine>
       ) : (
@@ -113,7 +123,7 @@ export function CollectedSection({ card, locale }: Section) {
   const copy = t.customers;
   const done = card.collected;
   return (
-    <CardSection title={copy.sectionCollected} note={copy.collectedNote} testId="card-collected">
+    <CardSection title={copy.sectionCollected} note={withoutSource(done.rows, copy.collectedNote, copy.noSourceNote)} testId="card-collected">
       {done.count === 0 ? (
         <EmptyLine>{copy.collectedEmpty}</EmptyLine>
       ) : (

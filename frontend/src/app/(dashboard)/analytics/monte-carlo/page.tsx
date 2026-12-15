@@ -172,9 +172,9 @@ export default function MonteCarloPage() {
       <div className="flex items-center gap-3">
         <TrendingUp className="h-6 w-6 text-primary" />
         <div>
-          <h1 className="text-2xl font-bold">Monte Carlo Simülasyonu</h1>
+          <h1 className="text-2xl font-bold">Olası Nakit Aralığı</h1>
           <p className="text-sm text-muted-foreground">
-            Nakit akışı için olasılıksal senaryo analizi — {form.simulations} rastgele yol
+            Nakit akışı için olasılık hesabı: {form.simulations} rastgele deneme
           </p>
         </div>
       </div>
@@ -183,8 +183,8 @@ export default function MonteCarloPage() {
       <div className="flex items-start gap-2 rounded-lg border border-blue-500/20 bg-blue-500/5 px-4 py-3 text-sm text-blue-400">
         <Info className="h-4 w-4 mt-0.5 shrink-0" />
         <p>
-          Monte Carlo simülasyonu, gelir ve giderlerdeki belirsizliği modelleyerek nakit pozisyonunuzun
-          olası dağılımını gösterir. Hayatta kalma oranı %85+ ise finansal pozisyon güçlüdür.
+          Bu hesap, gelir ve giderlerdeki belirsizliği rastgele denemelerle taklit ederek nakit durumunuzun
+          olası aralığını gösterir. Hayatta kalma oranı %85+ ise finansal pozisyon güçlüdür.
         </p>
       </div>
 

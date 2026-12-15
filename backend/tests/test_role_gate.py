@@ -144,6 +144,16 @@ async def test_a_held_result_stays_out_of_the_context_and_joins_the_queue(ortam)
     assert queue[0]["gate"]["reasons"]
 
 
+async def test_a_failed_step_is_marked_technical_and_a_weak_result_is_not(ortam):
+    """A hold caused by a failed pipeline step is a status of the system, not a question for the owner."""
+    client, _ = ortam
+    headers, org_id, _ = await kullanici(client, "teknik@example.com", role="owner")
+    await _persist(client, org_id, _ZAYIF)
+    await _persist(client, org_id, {"cmo_summary": {"x": 3}, "logs": [{"step": "verifier", "ok": False, "confidence": 0.9}]})
+    queue = (await client.get("/api/v1/agent-jobs/review-queue", headers=headers)).json()["data"]
+    assert sorted(j["technical"] for j in queue) == [False, True]
+
+
 async def test_the_owner_approves_and_only_then_the_context_and_chain_move(ortam):
     client, zincir = ortam
     headers, org_id, user_id = await kullanici(client, "patron@example.com", role="owner")

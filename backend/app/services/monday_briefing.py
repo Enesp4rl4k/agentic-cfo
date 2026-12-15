@@ -29,6 +29,7 @@ from app.models.decision import DecidedVia, DecisionKind
 from app.models.decision_log import DecisionLog
 from app.services import briefing_state as bstate
 from app.services import decisions
+from app.services.briefing_answer import existing_log, same_answer
 from app.services.briefing_held import held_caveat, held_only_sentence
 from app.services.briefing_numbers import _date_parts, verify_narrative_numbers
 from app.services.briefing_promises import frozen_promises, promise_section, shown_text
@@ -107,6 +108,9 @@ class MondayBriefing:
     ledger_update: str | None = None
     # The customers' promised days (`briefing_promises`); not in the fingerprint, which guards the action answered.
     promises: dict[str, Any] | None = None
+    # What the owner already answered for this briefing (`current_answer`); not in the fingerprint. The screen shows it
+    # instead of asking again; None until an answer is recorded.
+    answer: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -116,7 +120,7 @@ def briefing_fingerprint(briefing: MondayBriefing) -> str:
     import hashlib
     import json
 
-    shown = {k: v for k, v in asdict(briefing).items() if k not in ("fingerprint", "promises")}
+    shown = {k: v for k, v in asdict(briefing).items() if k not in ("fingerprint", "promises", "answer")}
     payload = json.dumps(shown, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
 
@@ -454,6 +458,10 @@ async def record_briefing_response(
             if not briefing.has_data
             else "Bu bültende yanıtlanacak bir eylem yok; bir karar kaydı açılmadı."
         )
+    earlier = await existing_log(db, org_id, briefing.briefing_id)
+    if earlier is not None and same_answer(earlier, response, note):
+        # The same answer again (a second click, a stale tab, a retry): what is recorded stays, nothing is added.
+        return earlier
     if seen_fingerprint != briefing.fingerprint:
         raise BriefingChanged(
             "Bülten siz gördükten sonra değişti (yeni veri geldi). "
@@ -489,29 +497,7 @@ async def record_briefing_response(
         )
     job_id = job.id
 
-    # One decision per briefing: answering again changes the answer, it does not add a row.
-    earlier = (
-        (
-            await db.execute(
-                select(DecisionLog)
-                .where(DecisionLog.org_id == org_id)
-                .order_by(DecisionLog.created_at.desc())
-                .limit(200)
-            )
-        )
-        .scalars()
-        .all()
-    )
-    existing = next(
-        (
-            d
-            for d in earlier
-            if isinstance(d.expected, dict)
-            and d.expected.get("source") == "monday_briefing"
-            and d.expected.get("briefing_id") == briefing.briefing_id
-        ),
-        None,
-    )
+    existing = earlier
 
     expected = {
         "source": "monday_briefing",

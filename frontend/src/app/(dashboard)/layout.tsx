@@ -492,8 +492,9 @@ function DashboardShell({
           </div>
         </header>
 
-        {/* Page content */}
-        <main className="flex-1 overflow-auto">
+        {/* Page content. The chat button floats over the bottom right corner: room is left under it and, on a phone,
+            beside it, so the last column of a list (the amounts) is never behind it. */}
+        <main className="flex-1 overflow-auto pb-24 pr-16 lg:pr-0">
           {isExperimentalHref(pathname) && <ExperimentalNotice />}
           {children}
         </main>

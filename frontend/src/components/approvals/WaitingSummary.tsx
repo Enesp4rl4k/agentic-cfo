@@ -12,7 +12,7 @@ import type { WaitingCounts } from "@/hooks/useWaitingCounts";
 export function WaitingSummary({ counts, base = "" }: Readonly<{ counts: WaitingCounts; base?: string }>) {
   const { t } = useI18n();
   const copy = t.heldAnalysis.queues;
-  const kinds: { key: keyof Omit<WaitingCounts, "total" | "loading" | "failed" | "retry">; label: string; href: string }[] = [
+  const kinds: { key: keyof Omit<WaitingCounts, "total" | "loading" | "failed" | "retry" | "rowsAffected" | "currencyRows" | "technical">; label: string; href: string }[] = [
     { key: "analyses", label: copy.analyses, href: "#analizler" },
     { key: "rows", label: copy.rows, href: "/bekleyen-kayitlar" },
     { key: "duplicates", label: copy.duplicates, href: "#mukerrer" },
