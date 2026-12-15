@@ -526,3 +526,57 @@ async def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(clien
         await db.commit()
     assert all(n >= 3 for n in before)  # the counter does see the queries
     assert [await run(p) for p in few] == before
+
+
+# ── Tenancy: nothing another company owns is returned, followed or revealed ─────
+
+async def test_another_companys_decision_answers_exactly_like_a_missing_one(client) -> None:
+    headers = await _login(client, "owner")
+    async with client._maker() as db:
+        theirs = await record_decision(db, **decision(org_id=OTHER_ORG))
+        await db.commit()
+    other = await client.get(f"{API}/{theirs.id}", headers=headers)
+    missing = await client.get(f"{API}/00000000-0000-0000-0000-000000000000", headers=headers)
+    assert (other.status_code, other.json()) == (missing.status_code, missing.json()) == (404, missing.json())
+
+
+async def test_a_chain_that_points_into_another_company_is_not_followed_either_way(client) -> None:
+    headers = await _login(client, "owner")
+    async with client._maker() as db:
+        foreign = await record_decision(db, **decision(org_id=OTHER_ORG, kind=DecisionKind.OWNER_STATEMENT,
+                                                       target_type="open_item", target_id="oi-x", outcome="chased"))
+        mine = await record_decision(db, **decision(org_id=client._org, kind=DecisionKind.OWNER_STATEMENT,
+                                                    target_type="open_item", target_id="oi-x", outcome="chased"))
+        later = await record_decision(db, **decision(org_id=OTHER_ORG, kind=DecisionKind.OWNER_STATEMENT,
+                                                     target_type="open_item", target_id="oi-x", outcome="chase_withdrawn"))
+        await db.commit()
+    # fixtures written around the service's own checks: mine points back at theirs, theirs points at mine
+    async with client._maker() as db:
+        await db.execute(sa.text("UPDATE decisions SET supersedes_id = :f WHERE id = :m"), {"f": foreign.id, "m": mine.id})
+        await db.execute(sa.text("UPDATE decisions SET supersedes_id = :m WHERE id = :l"), {"m": mine.id, "l": later.id})
+        await db.commit()
+    got = (await client.get(f"{API}/{mine.id}", headers=headers)).json()["data"]
+    assert [e["id"] for e in got["chain"]] == [mine.id]
+    assert got["superseded_by_id"] is None
+    listed = (await client.get(API, headers=headers)).json()["data"]
+    assert [r["id"] for r in listed] == [mine.id] and listed[0]["superseded_by_id"] is None
+
+
+async def test_later_facts_never_come_from_another_companys_rows(client) -> None:
+    headers = await _login(client, "owner")
+    async with client._maker() as db:
+        db.add(item(id="oi-1", org_id=client._org))
+        # the same open-item id, written by another company: its matches, plans and marks are not mine
+        db.add(OpenItemMatch(id="m-x", org_id=OTHER_ORG, open_item_id="oi-1", ledger_row_id="l-x", amount_cents=9_900,
+                             method="manual", status="confirmed", matched_on=date(2026, 11, 21)))
+        db.add(PaymentPlanChange(id="pc-x", org_id=OTHER_ORG, open_item_id="oi-1", from_date=date(2026, 11, 1),
+                                 to_date=date(2026, 11, 30), status="approved", requested_by="x",
+                                 requested_at=datetime(2026, 11, 3, tzinfo=UTC), decided_by="y",
+                                 decided_at=datetime(2026, 11, 4, tzinfo=UTC)))
+        await record_decision(db, **decision(org_id=OTHER_ORG, kind=DecisionKind.OWNER_STATEMENT, target_type="open_item",
+                                             target_id="oi-1", outcome="chased", decided_at=D3))
+        mine = await record_decision(db, **decision(org_id=client._org))
+        await db.commit()
+    got = (await client.get(f"{API}/{mine.id}", headers=headers)).json()["data"]
+    assert got["facts"] == [] and got["state"] == "undetermined"
+    assert got["subject"]["counterparty"] == "Kaya Tekstil"  # my own item, not theirs

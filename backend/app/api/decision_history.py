@@ -21,11 +21,17 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.access import may_read_decision_kind, readable_decision_kinds, require_contributor
+from app.api.access import (
+    ensure_tenant,
+    may_read_decision_kind,
+    readable_decision_kinds,
+    require_contributor,
+)
 from app.api.contract import Envelope
 from app.core.clock import business_month, business_today
 from app.core.http_headers import content_disposition
 from app.database import get_db
+from app.models.decision import Decision
 from app.models.user import User
 from app.services import decision_history as hist
 from app.services.acting_role import acting_role
@@ -228,6 +234,10 @@ async def history_detail(
     db: AsyncSession = Depends(get_db),
 ) -> Envelope[HistoryDetail]:
     org_id, role = await _context(user, db)
+    row = await db.get(Decision, decision_id)
+    if row is None:
+        raise HTTPException(404, "Kayıt bulunamadı.")
+    ensure_tenant(user, org_id=row.org_id)  # another company's decision answers exactly like a missing one
     found = await hist.history_detail(db, org_id, decision_id, readable_decision_kinds(role))
     if found is None:
         raise HTTPException(404, "Kayıt bulunamadı.")  # another company's, an unreadable kind and a missing id look alike
