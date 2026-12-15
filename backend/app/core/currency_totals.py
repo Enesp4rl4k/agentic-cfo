@@ -170,7 +170,7 @@ CONFIRMED = "confirmed"
 SINGLE_UNCONFIRMED = "single_unconfirmed"
 AMBIGUOUS = "ambiguous"
 NO_DATA = "no_data"
-CONFIRM_PATH = "/settings/workspace#para-birimi"  # the one control where an owner or admin confirms the company currency
+CONFIRM_PATH = "/bekleyen-kayitlar#para-birimi"  # the one control where an owner or admin confirms the company currency
 
 
 @dataclass(frozen=True)

@@ -48,7 +48,7 @@ class MorningFacts:
     currency: str | None = None
     radar_currency: str | None = None
     base_state: str = "confirmed"
-    confirm_path: str = "/settings/workspace#para-birimi"
+    confirm_path: str = "/bekleyen-kayitlar#para-birimi"
 
     @property
     def profit_cents(self) -> int | None:
