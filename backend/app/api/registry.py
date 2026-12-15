@@ -106,6 +106,7 @@ _ROUTERS = [
     ("app.api.ledger",                  "router", "ledger"),                        # Plan v9 K1: company ledger
     ("app.api.held_rows",               "router", "held-rows"),                     # Rows held for a person; confirm the company currency
     ("app.api.receivable_chase",        "router", "receivable-chase"),              # Bu hafta: the owner's "chased it" mark on an overdue receivable
+    ("app.api.reminder_drafts",         "router", "reminder-drafts"),              # Tahsilat hatırlatması taslağı: text the owner copies; nothing is sent (writers)
     ("app.api.cek_senet",               "router", "cek-senet"),                     # Çek ve senetler: the owner's entries, status from data only
     ("app.api.cek_senet_toplu",         "router", "cek-senet-toplu"),               # Çek ve senetler: bulk entry from a pasted table or a sheet, writers only
     ("app.api.musavir_paketi",          "router", "musavir-paketi"),                # Müşavir aylık paketi: the month-end workbook, preview then download (writers)

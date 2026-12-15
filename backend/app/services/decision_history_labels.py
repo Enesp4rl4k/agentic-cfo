@@ -95,6 +95,7 @@ OUTCOME_LABELS: dict[str, str] = {
     "entered": "Kaydedildi",
     "chased": "Arandı",
     "chase_withdrawn": "Arama işareti geri alındı",
+    "reminder_prepared": "Hatırlatma taslağı hazırlandı",
     "reported_done": "Yapıldı olarak bildirildi",
     "deferred": "Ertelendi",
     "dismissed": "Vazgeçildi",

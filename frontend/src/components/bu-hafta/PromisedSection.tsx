@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { ChaseMark, CHASES_KEY } from "@/components/bu-hafta/ChaseMark";
 import { BRIEFING_KEY } from "@/components/bu-hafta/DecisionSections";
+import { ReminderButton } from "@/components/bu-hafta/ReminderButton";
 import { Section } from "@/components/bu-hafta/Section";
 import { formatDay } from "@/components/radar/basis";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
@@ -59,6 +60,7 @@ export function PromisedSection() {
       {id !== "kept" && (
         <div className="col-span-2 min-w-0">
           <ChaseMark itemId={row.open_item_id} chases={chases} locale={locale} anchor={anchor} />
+          {id === "broken" && chases.data?.can_mark && <ReminderButton itemId={row.open_item_id} name={row.counterparty} />}
         </div>
       )}
     </li>
