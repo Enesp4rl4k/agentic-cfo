@@ -12,6 +12,9 @@ import { cn } from "@/lib/utils";
 import { useCompanyContextStore } from "@/store/companyContext";
 import { STORAGE_PREFIX } from "@/lib/branding";
 import { isHrefAvailable } from "@/lib/legacy-dashboards";
+import { isExperimentalHref } from "@/lib/nav-items";
+import { useI18n } from "@/hooks/useI18n";
+import { useOrgSettings } from "@/hooks/useOrgSettings";
 
 // ── Command definitions ───────────────────────────────────────────────────────
 
@@ -57,8 +60,11 @@ const ALL_COMMANDS: Command[] = [
 ];
 
 /** The commands that open something that exists: pages of switched-off legacy dashboards are not offered. */
-export function availableCommands(): Command[] {
-  return ALL_COMMANDS.filter((c) => !c.href || isHrefAvailable(c.href));
+export function availableCommands(experimentalGroup?: string): Command[] {
+  return ALL_COMMANDS
+    .filter((c) => !c.href || isHrefAvailable(c.href))
+    // A screen the menu keeps under "Deneysel" is listed under it here too, not among the pages.
+    .map((c) => (experimentalGroup && c.href && isExperimentalHref(c.href) ? { ...c, group: experimentalGroup } : c));
 }
 
 // ── Scoring / fuzzy search ────────────────────────────────────────────────────
@@ -116,7 +122,10 @@ export function CommandPalette() {
   const abortRef       = useRef<AbortController | null>(null);
 
   const { activeCFOJobId } = useCompanyContextStore();
-  const COMMANDS = useMemo(() => availableCommands(), []);
+  const { t } = useI18n();
+  const { aiEnabled } = useOrgSettings();
+  const experimentalGroup = t.menu.groups.deneysel;
+  const COMMANDS = useMemo(() => availableCommands(experimentalGroup), [experimentalGroup]);
 
   // Open with Cmd+K or Ctrl+K
   useEffect(() => {
@@ -213,7 +222,8 @@ export function CommandPalette() {
         ];
   }, [query, recentIds, COMMANDS]);
 
-  const shouldAiMode = query.trim().length > 4 && filtered.length === 0;
+  // Typing a question sends it to the language model (/query/stream): only where one runs here.
+  const shouldAiMode = aiEnabled === true && query.trim().length > 4 && filtered.length === 0;
 
   // Run a command
   const runCommand = useCallback((cmd: Command) => {

@@ -3,7 +3,7 @@ import { ThemeIconToggle } from "@/components/ui/theme-toggle";
 import { GuestDemoButton } from "@/components/demo/GuestDemoButton";
 import { brand } from "@/lib/branding";
 import { getMessages, type AppLocale } from "@/lib/i18n";
-import { Hermes, TreeOfLife, Wolf } from "./figures";
+import { TreeOfLife, Wolf } from "./figures";
 import { ProductTabs } from "./ProductTabs";
 import { SailMark } from "./SailMark";
 import { StormShip } from "./StormShip";
@@ -89,15 +89,13 @@ export function BrandLanding({ locale = "tr" }: { locale?: AppLocale }) {
           <ProductTabs copy={m} />
         </section>
 
-        {/* How it works: five stops, Hermes carries the idea. */}
+        {/* How it works: three steps. */}
         <section id="nasil" className={`${styles.wrap} ${styles.section} ${styles.reveal}`} aria-labelledby="nasil-h2">
           <div className={styles.sectionHead}>
             <div>
               <span className={styles.eyebrow}>{m.how.eyebrow}</span>
               <h2 id="nasil-h2" className={`${styles.display} ${styles.h2}`}>{m.how.title}</h2>
-              <p className={styles.sectionLead}>{m.how.hermes}</p>
             </div>
-            <Hermes className={styles.figHermes} />
           </div>
           <ol className={styles.steps}>
             {m.steps.map((s, i) => (
@@ -151,8 +149,10 @@ export function BrandLanding({ locale = "tr" }: { locale?: AppLocale }) {
             <p className={styles.closeNote}>{m.close.note}</p>
             <div className={`${styles.actions} ${styles.closeActions}`}>
               <Link className={`${styles.btn} ${styles.lift}`} href="/auth/register">{m.close.cta}</Link>
-              {/* The one-click guest demo keeps a door on the homepage. */}
-              <GuestDemoButton className={`${styles.btnGhost} ${styles.lift}`}>{m.close.demo}</GuestDemoButton>
+              {/* The guest demo exists only where the backend runs in demo mode (DEMO_MODE): a button that cannot work is not drawn. */}
+              {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
+                <GuestDemoButton className={`${styles.btnGhost} ${styles.lift}`}>{m.close.demo}</GuestDemoButton>
+              )}
             </div>
           </div>
         </section>

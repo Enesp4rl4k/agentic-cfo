@@ -20,6 +20,8 @@ URL = "/api/v1/privacy/ai-data-mode"
 @pytest.fixture(autouse=True)
 def _fresh_caches(client, monkeypatch):
     monkeypatch.setattr(database, "session_factory", lambda: client._maker)
+    # Default is off now; these tests cover the platform running with masked egress switched on.
+    monkeypatch.setattr(get_settings(), "llm_data_mode", "masked")
     policy._CHOICES.clear()
     dictionary.forget()
     yield

@@ -47,6 +47,10 @@ if not os.environ.get("DATABASE_URL_OVERRIDE"):
 # `open`, and the tests of the other modes set `registration_mode` on the settings explicitly.
 os.environ.setdefault("REGISTRATION_MODE", "open")
 
+# The product's default is `off` (no company data goes to a model); the many tests that exercise the model path run with
+# masked egress, and the tests of the default itself read the Settings field, not the environment.
+os.environ.setdefault("LLM_DATA_MODE", "masked")
+
 # Hermetic checkpoints: get_checkpointer() now derives sqlite from USE_SQLITE,
 # which would have every test writing ./langgraph_checkpoints.sqlite. Pin the
 # in-memory backend here; the durability tests switch to sqlite explicitly.

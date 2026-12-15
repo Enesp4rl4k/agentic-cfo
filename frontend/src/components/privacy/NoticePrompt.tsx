@@ -24,6 +24,7 @@ export function NoticePrompt({ pending, busy, error, onAccept, onSignOut }: Prop
   const { t } = useI18n();
   const g = t.noticeGate;
   const heading = useRef<HTMLHeadingElement>(null);
+  const blocked = pending.some(({ status }) => status.acceptable === false);
   useEffect(() => heading.current?.focus(), []);
 
   return (
@@ -50,17 +51,18 @@ export function NoticePrompt({ pending, busy, error, onAccept, onSignOut }: Prop
                   {g.open}
                 </a>
               ) : (
-                <p className="text-xs text-amber-700">{g.noLink}</p>
+                <p className="text-xs text-amber-700">{g.noLink.replace("{doc}", label)}</p>
               )}
             </li>
           ))}
         </ul>
         <p className="text-xs text-muted-foreground">{g.consequence}</p>
+        {blocked && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">{g.blocked}</p>}
         {error && <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">{error}</p>}
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || blocked}
             onClick={onAccept}
             className="min-h-[44px] flex-1 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
           >

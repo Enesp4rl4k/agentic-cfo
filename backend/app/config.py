@@ -331,9 +331,10 @@ class Settings(
     llm_base_url: str = "https://api.deepseek.com"
     # What may leave for the provider (app.platform.llm_egress; docs/kvkk/yapay-zeka-veri-akisi.md):
     #   off     no LLM and no embedding call at all (deterministic paths only)
-    #   masked  identifiers and the names the books hold are replaced by placeholders first (default)
+    #   masked  identifiers and the names the books hold are replaced by placeholders first
     #   raw     the text goes as it is: today's behaviour before masking existed. Always an explicit choice.
-    llm_data_mode: Literal["off", "masked", "raw"] = "masked"
+    # Default off: no company data leaves for a language model until an operator sets LLM_DATA_MODE=masked (or raw) on purpose.
+    llm_data_mode: Literal["off", "masked", "raw"] = "off"
     # allow: uploaded-document text goes through the mode above. never: no raw document text is sent in any
     # mode; extraction falls back to the deterministic parsers and says the AI step was skipped.
     llm_document_text: Literal["allow", "never"] = "allow"

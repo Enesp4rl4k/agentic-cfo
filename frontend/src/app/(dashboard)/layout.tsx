@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
 import { useJobs, useAnomalies } from "@/hooks/useCFO";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { hiddenNavItems, visibleNavGroups } from "@/lib/nav-focus";
-import { NAV_GROUPS } from "@/lib/nav-items";
+import { EXPERIMENTAL_GROUP, NAV_GROUPS, isExperimentalHref } from "@/lib/nav-items";
 import { isReadOnlyViewer } from "@/lib/roles";
 import { usePlatformOperator } from "@/hooks/usePlatformOperator";
 import { useI18n } from "@/hooks/useI18n";
@@ -45,6 +45,16 @@ import { useWaitingCounts } from "@/hooks/useWaitingCounts";
 import { useNoCompanyYet } from "@/hooks/useNoCompanyYet";
 import { recentAnalyses } from "@/lib/recent-analyses";
 import { WEEK_PRINT_ROUTE } from "@/lib/routes";
+
+/** One line on every experimental screen: what is read here is an assumption, not the weekly summary. */
+function ExperimentalNotice() {
+  const { t } = useI18n();
+  return (
+    <p role="note" data-testid="experimental-notice" className="border-b border-amber-300/60 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+      {t.menu.experimentalNotice}
+    </p>
+  );
+}
 
 // Flat list for helpers
 const allNavItems = NAV_GROUPS.flatMap((g) => g.items);
@@ -194,6 +204,8 @@ function SidebarContent({
   const groups = visibleNavGroups(NAV_GROUPS, navOptions);
   // Focus mode hides entries from the menu, never from the product: they wait under "Daha fazla".
   const more = focusMode ? hiddenNavItems(NAV_GROUPS, navOptions) : [];
+  const mainGroups = groups.filter((group) => group.label !== EXPERIMENTAL_GROUP);
+  const experimentalGroups = groups.filter((group) => group.label === EXPERIMENTAL_GROUP);
 
   const entry = (navItem: (typeof allNavItems)[number]) => {
     const { href, labelKey, icon: Icon } = navItem;
@@ -235,6 +247,19 @@ function SidebarContent({
     );
   };
 
+  const renderGroup = (group: (typeof groups)[number], first: boolean) => {
+    const hasCurrentPage = group.items.some(({ href }) => activeBase === href || (href !== "/" && pathname.startsWith(href)));
+    return (
+      <details key={group.label} className="group/nav mb-1" open={hasCurrentPage || first}>
+        <summary className="tc-eyebrow mx-2 flex min-h-[36px] cursor-pointer list-none items-center justify-between rounded-md px-2 text-[10px] text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <span>{t.menu.groups[group.label].toLocaleUpperCase(locale)}</span>
+          <ChevronDown className="h-3 w-3 transition-transform group-open/nav:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="space-y-0.5 px-2 pb-1">{group.items.map(entry)}</div>
+      </details>
+    );
+  };
+
   return (
     <div className="flex h-full flex-col">
       {/* Sidebar header */}
@@ -250,21 +275,7 @@ function SidebarContent({
         aria-label={t.shell.mainNav}
         style={{ scrollbarWidth: "none" }}
       >
-        {groups.map((group, index) => {
-          const hasCurrentPage = group.items.some(({ href }) => activeBase === href || (href !== "/" && pathname.startsWith(href)));
-
-          return (
-          <details key={group.label} className="group/nav mb-1" open={hasCurrentPage || index === 0}>
-            <summary className="tc-eyebrow mx-2 flex min-h-[36px] cursor-pointer list-none items-center justify-between rounded-md px-2 text-[10px] text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
-              <span>{t.menu.groups[group.label].toLocaleUpperCase(locale)}</span>
-              <ChevronDown className="h-3 w-3 transition-transform group-open/nav:rotate-180" aria-hidden="true" />
-            </summary>
-            <div className="space-y-0.5 px-2 pb-1">
-              {group.items.map(entry)}
-            </div>
-          </details>
-          );
-        })}
+        {mainGroups.map((group, index) => renderGroup(group, index === 0))}
 
         {more.length > 0 && (
           <details className="group/nav mb-1" open={more.some(({ href }) => pathname.startsWith(href))}>
@@ -275,6 +286,9 @@ function SidebarContent({
             <div className="space-y-0.5 px-2 pb-1">{more.map(entry)}</div>
           </details>
         )}
+
+        {/* The one collapsed group at the bottom: screens the weekly promise does not cover. */}
+        {experimentalGroups.map((group) => renderGroup(group, false))}
 
         {/* Recent analyses */}
         {!readOnly && recent.length > 0 && (
@@ -384,6 +398,8 @@ function DashboardShell({
   children: React.ReactNode;
 }) {
   const { t } = useI18n();
+  // The floating assistant calls a language model: it is drawn only where one runs here.
+  const { aiEnabled } = useOrgSettings();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const jobId = searchParams.get("job");
@@ -479,12 +495,13 @@ function DashboardShell({
         {/* Page content. The chat button floats over the bottom right corner: room is left under it and, on a phone,
             beside it, so the last column of a list (the amounts) is never behind it. */}
         <main className="flex-1 overflow-auto pb-24 pr-16 lg:pr-0">
+          {isExperimentalHref(pathname) && <ExperimentalNotice />}
           {children}
         </main>
 
         {/* Global overlays */}
         <CommandPalette />
-        <AgentChatPanel agentFilter="all" agentLabel={`${brand.name} AI`} />
+        {aiEnabled === true && <AgentChatPanel agentFilter="all" agentLabel={`${brand.name} AI`} />}
       </div>
     </div>
   );

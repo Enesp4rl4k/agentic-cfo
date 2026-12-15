@@ -5,6 +5,7 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { FINANCE_HREFS, FOCUS_HREFS, PROFILE_NAV, hiddenNavItems, visibleNavGroups, type SizeProfile } from "@/lib/nav-focus";
 import { NAV_GROUPS } from "@/lib/nav-items";
+import { isHrefAvailable } from "@/lib/legacy-dashboards";
 
 const GROUPS = [
   {
@@ -35,20 +36,21 @@ describe("visibleNavGroups", () => {
 
   it("keeps the pilot flow and hides the rest in focus mode", () => {
     const shown = hrefs(visibleNavGroups(GROUPS, { hasTrPack: true, focusMode: true }));
-    expect(shown).toEqual(["/baslangic", "/command-center", "/baglan", "/pnl", "/cashflow", "/settings/workspace"]);
+    expect(shown).toEqual(["/baslangic", "/baglan", "/settings/workspace"]);
   });
 
   it("leaves out the groups focus mode empties", () => {
     const labels = visibleNavGroups(GROUPS, { hasTrPack: true, focusMode: true }).map((g) => g.label);
-    expect(labels).toEqual(["General", "Finance", "Portal"]);
+    expect(labels).toEqual(["General", "Portal"]);
   });
 
   it("still asks the Turkey pack for its own entries", () => {
     expect(hrefs(visibleNavGroups(GROUPS, { hasTrPack: false, focusMode: false }))).not.toContain("/smmm");
   });
 
-  it("keeps the Monday briefing in the focus list", () => {
-    expect(FOCUS_HREFS.has("/bulten")).toBe(true);
+  it("keeps the held records in the focus list, and the experimental screens out of it", () => {
+    expect(FOCUS_HREFS.has("/bekleyen-kayitlar")).toBe(true);
+    for (const href of ["/bulten", "/command-center", "/pnl", "/cashflow"]) expect(FOCUS_HREFS.has(href)).toBe(false);
   });
 
   it("names no role screen in the focus list", () => {
@@ -59,6 +61,9 @@ describe("visibleNavGroups", () => {
 const PROFILES: SizeProfile[] = ["micro", "small", "medium"];
 // The owner sees every entry: some (the decision log) are drawn only for the roles that may read them.
 const FULL = { hasTrPack: true, focusMode: false, role: "owner" } as const;
+const EXPERIMENTAL = new Set(NAV_GROUPS.filter((g) => g.label === "deneysel").flatMap((g) => g.items.map((i) => i.href)));
+// Focus mode filters the main groups only; the experimental group is drawn as it is.
+const withExperimental = (hrefs: Iterable<string>) => new Set([...hrefs, ...EXPERIMENTAL].filter((href) => isHrefAvailable(href)));
 const menu = (opts: { focusMode: boolean; sizeProfile?: SizeProfile | null }) =>
   new Set(hrefs(visibleNavGroups(NAV_GROUPS, { hasTrPack: true, role: "owner", ...opts })));
 
@@ -70,28 +75,28 @@ describe("PROFILE_NAV: the menu by company-size profile", () => {
   it("every entry it names is a real menu entry", () => {
     const real = new Set(NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href)));
     for (const p of PROFILES) for (const href of PROFILE_NAV[p].focusHrefs) expect(real.has(href)).toBe(true);
-    const finance = NAV_GROUPS.find((g) => g.label === "finance")?.items.map((i) => i.href) ?? [];
-    for (const href of FINANCE_HREFS) expect(finance).toContain(href);
+    for (const href of FINANCE_HREFS) expect(real.has(href)).toBe(true);
   });
 
-  it("micro keeps the pilot flow, small adds the finance screens, medium keeps the pilot flow only when focus is chosen", () => {
-    expect(menu({ focusMode: true, sizeProfile: "micro" })).toEqual(new Set(FOCUS_HREFS));
-    expect(menu({ focusMode: true, sizeProfile: "small" })).toEqual(new Set([...FOCUS_HREFS, ...FINANCE_HREFS]));
-    expect(menu({ focusMode: true, sizeProfile: "medium" })).toEqual(new Set(FOCUS_HREFS));
+  it("micro keeps the pilot flow, small adds no finance screen (they are experimental now), medium keeps the pilot flow only when focus is chosen", () => {
+    expect(menu({ focusMode: true, sizeProfile: "micro" })).toEqual(withExperimental(FOCUS_HREFS));
+    expect(menu({ focusMode: true, sizeProfile: "small" })).toEqual(withExperimental([...FOCUS_HREFS, ...FINANCE_HREFS]));
+    expect(menu({ focusMode: true, sizeProfile: "medium" })).toEqual(withExperimental(FOCUS_HREFS));
   });
 
   it("without focus mode every profile shows the full menu, and no profile shows less than none", () => {
     const all = menu({ focusMode: false });
     for (const p of PROFILES) expect(menu({ focusMode: false, sizeProfile: p })).toEqual(all);
-    expect(menu({ focusMode: true })).toEqual(new Set(FOCUS_HREFS));
+    expect(menu({ focusMode: true })).toEqual(withExperimental(FOCUS_HREFS));
   });
 
   it("lists what focus mode hides, each once, so every screen stays one click away", () => {
     const hidden = hiddenNavItems(NAV_GROUPS, { ...FULL, focusMode: true, sizeProfile: "micro" }).map((i) => i.href);
     expect(new Set(hidden).size).toBe(hidden.length);
-    expect(hidden).toContain("/trends");
-    expect(hidden).toContain("/forecast");
-    expect(hiddenNavItems(NAV_GROUPS, { ...FULL, focusMode: true, sizeProfile: "small" }).map((i) => i.href)).not.toContain("/forecast");
+    expect(hidden).toContain("/billing");
+    expect(hidden).toContain("/settings/privacy");
+    // The experimental group is not "hidden": it is always drawn, collapsed, at the bottom.
+    expect(hidden).not.toContain("/forecast");
     expect(hiddenNavItems(NAV_GROUPS, FULL)).toEqual([]);
     const shownAndHidden = new Set([...menu({ focusMode: true, sizeProfile: "micro" }), ...hidden]);
     expect(shownAndHidden).toEqual(menu({ focusMode: false }));
@@ -101,13 +106,13 @@ describe("PROFILE_NAV: the menu by company-size profile", () => {
 describe("a read-only member (the invited accountant) is offered only what reads", () => {
   const options = { hasTrPack: true, focusMode: false, role: "viewer" };
 
-  it("sees the week, the cash radar and the bulletin, and nothing that leads to a writer's page or a refusal", () => {
-    expect(hrefs(visibleNavGroups(NAV_GROUPS, options)).sort()).toEqual(["/bu-hafta", "/bulten", "/nakit-radari"]);
+  it("sees the week and the cash radar, and nothing that leads to a writer's page or a refusal", () => {
+    expect(hrefs(visibleNavGroups(NAV_GROUPS, options)).sort()).toEqual(["/bu-hafta", "/nakit-radari"]);
   });
 
   it("is offered nothing under 'more' either, in focus mode too", () => {
     expect(hiddenNavItems(NAV_GROUPS, { ...options, focusMode: true })).toEqual([]);
-    expect(hrefs(visibleNavGroups(NAV_GROUPS, { ...options, focusMode: true })).sort()).toEqual(["/bu-hafta", "/bulten", "/nakit-radari"]);
+    expect(hrefs(visibleNavGroups(NAV_GROUPS, { ...options, focusMode: true })).sort()).toEqual(["/bu-hafta", "/nakit-radari"]);
   });
 
   it("does not change what the owner or an analyst sees", () => {

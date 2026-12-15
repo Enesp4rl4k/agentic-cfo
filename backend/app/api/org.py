@@ -319,6 +319,11 @@ async def get_my_org(
     data["profile_defaults"] = profile_defaults(org.size_profile)
     if await acting_role(db, current_user) == UserRole.VIEWER:
         data = _for_viewer(data)
+    # Whether any language-model feature runs here (LLM_DATA_MODE and the company's own choice): the screens that
+    # would call one say "Bu ortamda kapalı" instead of failing when it does not. Not role-gated: a plain yes/no.
+    from app.platform.llm_egress import policy as llm_policy
+
+    data["ai_enabled"] = (await llm_policy.effective_mode(str(org.id))).mode != llm_policy.DataMode.OFF
     return {"data": data, "error": None}
 
 

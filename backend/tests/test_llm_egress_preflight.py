@@ -50,7 +50,7 @@ def test_raw_outside_production_is_not_a_finding() -> None:
     assert "llm_raw_foreign" not in codes(dev, {"APP_ENV": "development"})
 
 
-def test_the_default_is_masked_and_raw_is_never_a_fallback() -> None:
-    assert Settings(_env_file=None).llm_data_mode == "masked"
+def test_the_default_is_off_and_raw_is_never_a_fallback() -> None:
+    assert Settings.model_fields["llm_data_mode"].default == "off"
     with pytest.raises(ValueError):
         Settings(_env_file=None, llm_data_mode="whatever")   # a typo is refused, not read as raw

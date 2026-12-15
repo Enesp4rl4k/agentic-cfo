@@ -106,15 +106,31 @@ describe("NoticeGate", () => {
   it("says plainly when a text has no link yet, and still offers sign-out", async () => {
     client.get.mockResolvedValue({ data: { data: { ...state(true, false), privacy_notice: doc("taslak-1", true, null) } } });
     mount();
-    expect(await screen.findByText(tr.noticeGate.noLink)).toBeTruthy();
+    expect(await screen.findByText(tr.noticeGate.noLink.replace("{doc}", tr.settingsPrivacy.notices.privacyNotice))).toBeTruthy();
     expect(screen.getByRole("button", { name: tr.noticeGate.signOut })).toBeTruthy();
+  });
+
+  it("closes the accept step when the server says the unpublished text may not be accepted here (production)", async () => {
+    client.get.mockResolvedValue({ data: { data: { ...state(true, false), privacy_notice: { ...doc("taslak-1", true, null), acceptable: false }, blocked: true } } });
+    mount();
+    expect(await screen.findByText(tr.noticeGate.blocked)).toBeTruthy();
+    expect(screen.getByRole("button", { name: tr.noticeGate.accept })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: tr.noticeGate.accept }));
+    expect(client.post).not.toHaveBeenCalled();
+  });
+
+  it("keeps the accept step open where the server allows it (a development host)", async () => {
+    client.get.mockResolvedValue({ data: { data: { ...state(true, false), privacy_notice: { ...doc("taslak-1", true, null), acceptable: true } } } });
+    mount();
+    expect(await screen.findByRole("button", { name: tr.noticeGate.accept })).not.toBeDisabled();
+    expect(screen.queryByText(tr.noticeGate.blocked)).toBeNull();
   });
 
   it("renders the link only for an http(s) URL, never javascript: or a relative value", async () => {
     for (const bad of ["javascript:alert(1)", "data:text/html,x", "/aydinlatma", "TBD"]) {
       client.get.mockResolvedValue({ data: { data: { ...state(true, false), privacy_notice: doc("taslak-1", true, bad) } } });
       const { unmount } = mount();
-      expect(await screen.findByText(tr.noticeGate.noLink)).toBeTruthy();
+      expect(await screen.findByText(tr.noticeGate.noLink.replace("{doc}", tr.settingsPrivacy.notices.privacyNotice))).toBeTruthy();
       expect(screen.queryByRole("link")).toBeNull();
       unmount();
     }

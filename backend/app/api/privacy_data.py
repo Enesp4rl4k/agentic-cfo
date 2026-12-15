@@ -229,6 +229,8 @@ async def accept_notices(body: NoticeBody, current_user: User = Depends(get_curr
         raise HTTPException(status_code=422, detail="En az bir belge sürümü gerekli.")
     try:
         recorded = await notices.accept(db, str(current_user.id), versions)
+    except notices.NoticeUnpublished as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"data": {"recorded": recorded, "notices": await notices.status(db, str(current_user.id))}, "error": None}

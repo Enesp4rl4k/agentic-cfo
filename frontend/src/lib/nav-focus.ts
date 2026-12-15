@@ -1,4 +1,5 @@
 import { isHrefAvailable } from "@/lib/legacy-dashboards";
+import { EXPERIMENTAL_GROUP } from "@/lib/nav-items";
 import { hasRoleClass, isReadOnlyViewer, type RoleClass } from "@/lib/roles";
 
 /**
@@ -11,14 +12,11 @@ import { hasRoleClass, isReadOnlyViewer, type RoleClass } from "@/lib/roles";
 export const FOCUS_HREFS: ReadonlySet<string> = new Set([
   "/bu-hafta",
   "/baslangic",
-  "/command-center",
   "/nakit-radari",
   "/cek-senet",
-  "/bulten",
   "/baglan",
   "/upload",
-  "/pnl",
-  "/cashflow",
+  "/bekleyen-kayitlar",
   "/settings/workspace",
   // The weekly loop closes with approval and the report (DESIGN.md: Observe, Orient, Decide, Act).
   "/onay",
@@ -34,12 +32,15 @@ export const FOCUS_HREFS: ReadonlySet<string> = new Set([
  * What a read-only member (an invited accountant, role `viewer`) is offered: the screens that read and show nothing
  * they cannot use. Every other entry leads to a writer's page or to a refusal, so it is not drawn.
  */
-export const VIEWER_HREFS: ReadonlySet<string> = new Set(["/bu-hafta", "/nakit-radari", "/bulten"]);
+export const VIEWER_HREFS: ReadonlySet<string> = new Set(["/bu-hafta", "/nakit-radari"]);
 
 export type SizeProfile = "micro" | "small" | "medium";
 
-/** The finance screens of the menu's "finance" group that a focus-mode company does not already see. */
-export const FINANCE_HREFS: readonly string[] = ["/forecast", "/budget", "/tax"];
+/**
+ * The finance screens a "small" profile adds in focus mode. None any more: forecast, budget and tax are experimental
+ * screens now and sit in the experimental group, which focus mode does not filter.
+ */
+export const FINANCE_HREFS: readonly string[] = [];
 
 /**
  * What a confirmed company-size profile does to the menu, in one place.
@@ -50,6 +51,7 @@ export const FINANCE_HREFS: readonly string[] = ["/forecast", "/budget", "/tax"]
  *   the finance screens; medium: the pilot flow when someone chose focus mode, otherwise the menu is full.
  *
  * Only the menu changes. Every route stays reachable by URL and nothing is permission-gated by profile.
+ * The experimental group is not part of the flow and not filtered here: it is one collapsed group at the bottom.
  */
 export const PROFILE_NAV: Record<SizeProfile, { focusDefault: boolean; focusHrefs: ReadonlySet<string> }> = {
   micro: { focusDefault: true, focusHrefs: FOCUS_HREFS },
@@ -86,20 +88,30 @@ function shown(item: NavItem, options: NavOptions): boolean {
   return (sizeProfile ? PROFILE_NAV[sizeProfile].focusHrefs : FOCUS_HREFS).has(item.href);
 }
 
+/** An experimental entry is not in the pilot flow, so focus mode does not hide it; role, Turkey pack and legacy switches still do. */
+function shownExperimental(item: NavItem, options: NavOptions): boolean {
+  if (item.trPack && !options.hasTrPack) return false;
+  return !roleHides(item, options) && isHrefAvailable(item.href);
+}
+
 /** The groups a company sees: the Turkey pack entries need the pack, and focus mode keeps only the flow its profile allows. */
 export function visibleNavGroups<T extends NavItem, G extends NavGroup<T>>(
   groups: readonly G[],
   options: NavOptions,
 ): G[] {
   return groups
-    .map((group) => ({ ...group, items: group.items.filter((item) => shown(item, options)) }))
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => (group.label === EXPERIMENTAL_GROUP ? shownExperimental(item, options) : shown(item, options))),
+    }))
     .filter((group) => group.items.length > 0);
 }
 
 /** What focus mode hides from the menu, each entry once: it is listed under "Daha fazla" and still opens. */
 export function hiddenNavItems<G extends NavGroup<NavItem>>(groups: readonly G[], options: NavOptions): G["items"][number][] {
   const seen = new Set<string>();
-  return groups.flatMap((group) => group.items).filter((item) => {
+  // The experimental group is never "hidden": it is always drawn, collapsed, at the bottom.
+  return groups.filter((group) => group.label !== EXPERIMENTAL_GROUP).flatMap((group) => group.items).filter((item) => {
     // A legacy dashboard that is switched off is not "hidden": it does not exist, so it is not offered under "Daha fazla" either.
     if ((item.trPack && !options.hasTrPack) || roleHides(item, options) || !isHrefAvailable(item.href) || shown(item, options) || seen.has(item.href)) return false;
     seen.add(item.href);

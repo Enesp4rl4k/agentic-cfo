@@ -59,6 +59,8 @@ class PlanConfig:
     max_orgs: int              # -1 = unlimited
     max_uploads_per_month: int # -1 = unlimited
     max_users: int             # -1 = unlimited
+    # Only what code enforces or delivers: today the monthly upload limit (usage_meter.check_upload_limit).
+    # max_orgs / max_users / allowed agents are NOT enforced anywhere and are not listed.
     features: list[str]
     # Stripe price IDs (populated from env vars at runtime)
     stripe_price_monthly: str = ""
@@ -75,11 +77,7 @@ PLANS: dict[str, PlanConfig] = {
         max_uploads_per_month=5,
         max_users=2,
         features=[
-            "CFO Pipeline (P&L, Nakit Akışı, Tahmin)",
-            "Anomali Tespiti",
-            "5 yükleme/ay",
-            "PDF export",
-            "E-posta desteği",
+            "Ayda 5 dosya yükleme",
         ],
     ),
     "pro": PlanConfig(
@@ -91,13 +89,7 @@ PLANS: dict[str, PlanConfig] = {
         max_uploads_per_month=-1,
         max_users=10,
         features=[
-            "Starter'ın tüm özellikleri",
-            "C-Suite Kernels (CTO/CMO/CHRO/COO)",
-            "CEO Sentezi & Board Deck",
-            "Monte Carlo & İleri Analitik",
-            "Open Banking Entegrasyonu",
-            "Sınırsız yükleme",
-            "Öncelikli destek",
+            "Ayda sınırsız dosya yükleme",
         ],
     ),
     "enterprise": PlanConfig(
@@ -109,14 +101,7 @@ PLANS: dict[str, PlanConfig] = {
         max_uploads_per_month=-1,
         max_users=-1,
         features=[
-            "Pro'nun tüm özellikleri",
-            "SSO (Microsoft Entra / Google Workspace)",
-            "SOC2 Audit Trail",
-            "KVKK/GDPR Uyumluluk",
-            "IP Whitelist",
-            "Özel Entegrasyonlar",
-            "SLA garantisi",
-            "Dedicated Customer Success",
+            "Ayda sınırsız dosya yükleme",
         ],
     ),
 }

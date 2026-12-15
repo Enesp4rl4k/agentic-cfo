@@ -19,6 +19,28 @@ from app.models.privacy_records import TermsAcceptance
 DOCUMENTS = ("privacy_notice", "terms")
 
 
+class NoticeUnpublished(ValueError):
+    """The text has no real link and this is a production host: a person must not be asked to accept it."""
+
+
+def is_published(url: str) -> bool:
+    """Whether a link to the text is configured that a person can open (absolute, a real host)."""
+    from app.config import get_settings
+    from app.core.preflight import _notice_url_problem, is_production
+
+    return _notice_url_problem(url or "", https_only=is_production(get_settings())) is None
+
+
+def acceptable(url: str) -> bool:
+    """May this text be accepted here? Always where a real link exists; without one only outside production
+    (a laptop, the test suite, the e2e journey), never on a production host: the acceptance record would be
+    evidence of a text nobody could read."""
+    from app.config import get_settings
+    from app.core.preflight import is_production
+
+    return is_published(url) or not is_production(get_settings())
+
+
 def current() -> dict[str, dict[str, str]]:
     from app.config import get_settings
 
@@ -36,10 +58,12 @@ async def status(db: AsyncSession, user_id: str) -> dict[str, Any]:
         )).scalar_one_or_none()
         accepted = last is not None and last.version == now["version"]
         out[doc] = {"version": now["version"], "url": now["url"] or None,
+                    "published": is_published(now["url"]), "acceptable": acceptable(now["url"]),
                     "accepted_version": last.version if last else None,
                     "accepted_at": (last.accepted_at if last.accepted_at.tzinfo else last.accepted_at.replace(tzinfo=UTC)).isoformat() if last else None,
                     "must_accept": not accepted}
     out["must_accept"] = any(out[d]["must_accept"] for d in DOCUMENTS)
+    out["blocked"] = any(out[d]["must_accept"] and not out[d]["acceptable"] for d in DOCUMENTS)
     return out
 
 
@@ -52,6 +76,8 @@ async def accept(db: AsyncSession, user_id: str, versions: dict[str, str], sourc
     stale = [d for d, v in versions.items() if v != now[d]["version"]]
     if stale:
         raise ValueError("Belgenin sürümü güncel değil; yeni sürümü görüp yeniden onaylayın.")
+    if [d for d in versions if not acceptable(now[d]["url"])]:
+        raise NoticeUnpublished("Aydınlatma metni ve koşullar henüz yayımlanmadı; okunamayan bir metin kabul edilemez.")
     recorded = []
     for doc, version in versions.items():
         have = (await db.execute(
@@ -74,7 +100,7 @@ async def stage_at_signup(db: AsyncSession, user_id: str, versions: dict[str, st
     now = current()
     recorded = []
     for doc, version in (versions or {}).items():
-        if doc in now and version == now[doc]["version"]:
+        if doc in now and version == now[doc]["version"] and acceptable(now[doc]["url"]):
             db.add(TermsAcceptance(user_id=user_id, document=doc, version=version, source=source, accepted_at=datetime.now(UTC)))
             recorded.append(doc)
     return recorded

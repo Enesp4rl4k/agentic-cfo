@@ -101,9 +101,9 @@ describe("sidebar", () => {
     vi.stubEnv("NEXT_PUBLIC_LEGACY_DASHBOARDS", "true");
     const shown = hrefsOf(visibleNavGroups(NAV_GROUPS, OPTIONS[0]));
     for (const href of LEGACY_DASHBOARD_HREFS) expect(shown).toContain(href);
-    // in focus mode they wait under "more", as before
-    const more = hiddenNavItems(NAV_GROUPS, OPTIONS[1]).map((i) => i.href);
-    for (const href of LEGACY_DASHBOARD_HREFS) expect(more).toContain(href);
+    // in focus mode they stay in the collapsed "Deneysel" group, never in the main menu
+    const focusShown = hrefsOf(visibleNavGroups(NAV_GROUPS, OPTIONS[1]));
+    for (const href of LEGACY_DASHBOARD_HREFS) expect(focusShown).toContain(href);
   });
 });
 
