@@ -310,8 +310,9 @@ function DosyaKarti({
     : durum === "mukerrer" ? <Copy className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
     : <AlertCircle className="h-5 w-5 text-warning" aria-hidden="true" />;
   const aday = tanima.adaylar[0];
-  // Choices: the candidates when recognition was torn, every kind when it found none.
-  const secenekler = durum === "secim_gerekli" ? tanima.adaylar : durum === "taninmadi" ? turler : [];
+  // Choices: the candidates when recognition was torn; when it found none, only the kinds of table a company owner knows
+  // (statement, invoice list, trial balance), never the technical kinds (sprint, git log, KRI) the refusal did not mention.
+  const secenekler = durum === "secim_gerekli" ? tanima.adaylar : durum === "taninmadi" ? turler.filter((x) => x.alan === "cfo") : [];
 
   return (
     <li>

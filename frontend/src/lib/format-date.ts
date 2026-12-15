@@ -45,6 +45,23 @@ export function formatDateTime(
   }).format(when);
 }
 
+/** "15 Aralık 2026 18:06 (GMT+3)": the same moment as `formatDateTime`, with the zone it is in said. */
+export function formatMoment(
+  value: string | null | undefined,
+  locale: string,
+  timeZone: string = BUSINESS_TIMEZONE,
+): string {
+  const text = formatDateTime(value, locale, timeZone);
+  if (!text || !value) return text;
+  const stamp = /(?:Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}Z`;
+  const when = new Date(stamp);
+  if (Number.isNaN(when.getTime())) return text;
+  const zone = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: "short" })
+    .formatToParts(when)
+    .find((p) => p.type === "timeZoneName")?.value;
+  return zone ? `${text} (${zone})` : text;
+}
+
 /** Server prose with its ISO days written out: "vadeli 2026-12-16" -> "vadeli 16 Aralık 2026"; a day range likewise. */
 export function proseDates(text: string, locale: string): string {
   return text.replace(ISO_IN_TEXT, (_all, a: string, b?: string) => (b ? formatDateRange(a, b, locale) : formatDate(a, locale)));

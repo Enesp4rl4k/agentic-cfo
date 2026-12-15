@@ -3,7 +3,7 @@
  * sentence, a share and an axis tick. The Turkish UI never shows `2026-12-22`, `10000.00` or `100.0%`.
  */
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateRange, formatDateTime, proseDates } from "@/lib/format-date";
+import { formatDate, formatDateRange, formatDateTime, formatMoment, proseDates } from "@/lib/format-date";
 import { formatAmountText, formatCompactTick, formatShare } from "@/lib/format-amount";
 
 describe("dates", () => {
@@ -21,6 +21,13 @@ describe("dates", () => {
   it("a value that is not a day is shown as it came, never invented", () => {
     expect(formatDate("yarın", "tr-TR")).toBe("yarın");
     expect(formatDate(null, "tr-TR")).toBe("");
+  });
+
+  it("a moment with its zone said: the report list shows the same time as the file (Istanbul, UTC+3)", () => {
+    expect(formatMoment("2026-12-15T15:06:00+00:00", "tr-TR")).toBe("15 Aralık 2026 18:06 (GMT+3)");
+    expect(formatMoment("2026-12-15T15:06:00", "tr-TR")).toBe("15 Aralık 2026 18:06 (GMT+3)");
+    expect(formatMoment(null, "tr-TR")).toBe("");
+    expect(formatMoment("dün", "tr-TR")).toBe("dün");
   });
 
   it("a moment is the company's clock (Istanbul), whatever the browser's; a stamp with no offset is UTC", () => {

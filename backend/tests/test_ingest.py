@@ -124,7 +124,10 @@ def test_equal_fits_are_asked_not_guessed():
 def test_an_unknown_table_names_what_is_missing():
     t = tani(b"Ad Soyad,Unvan,Telefon\nAli,Uzman,555\n", "rehber.csv")
     assert t.durum == TANINMADI
-    assert "department" in t.ozet
+    # The refusal says what the file has and what each readable kind needs; it never names a kind the person has not heard of.
+    assert t.ozet.startswith("Bu dosyanın türünü anlayamadım.")
+    assert "Ad Soyad, Unvan, Telefon" in t.ozet
+    assert "department" not in t.ozet and "Personel listesi" not in t.ozet
 
 
 def test_no_known_header_at_all():

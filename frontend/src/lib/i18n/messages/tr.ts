@@ -1728,6 +1728,12 @@ export const tr: MessageTree = {
         "çıkış": "Çıkış",
         "para birimi": "Para birimi",
         "hesap": "Hesap",
+        "cari": "Cari",
+        "vade": "Vade",
+        "fatura no": "Fatura no",
+        "kalan": "Kalan tutar",
+        "tür": "Tür (yön)",
+        "tip": "Tür (yön)",
       },
       "countsTitle": "Satır sayıları",
       "counts": {

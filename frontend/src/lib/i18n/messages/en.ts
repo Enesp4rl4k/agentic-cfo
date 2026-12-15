@@ -1621,6 +1621,12 @@ export type MessageTree = {
         "çıkış": string;
         "para birimi": string;
         "hesap": string;
+        "cari": string;
+        "vade": string;
+        "fatura no": string;
+        "kalan": string;
+        "tür": string;
+        "tip": string;
       };
       "countsTitle": string;
       "counts": {
@@ -6287,6 +6293,12 @@ export const en: MessageTree = {
         "çıkış": "Money out",
         "para birimi": "Currency",
         "hesap": "Account",
+        "cari": "Counterparty",
+        "vade": "Due date",
+        "fatura no": "Invoice no",
+        "kalan": "Remaining amount",
+        "tür": "Type (direction)",
+        "tip": "Type (direction)",
       },
       "countsTitle": "Row counts",
       "counts": {
