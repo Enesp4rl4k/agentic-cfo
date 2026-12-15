@@ -43,17 +43,23 @@ def clean_sections(included: list[str], hidden: list[str]) -> tuple[list[str], l
 
 async def prepare(
     db: AsyncSession, *, user: User, org_id: str, role: str, included: list[str], hidden: list[str],
+    names_hidden: bool = False,
 ) -> dict[str, Any]:
-    """Record one preparation and return what the sheet prints: the moment (UTC instant) and the day it was made."""
+    """Record one preparation and return what the sheet prints: the moment (UTC instant) and the day it was made.
+
+    `names_hidden`: the sheet was printed with customer and supplier names replaced by placeholders."""
     shown, left_out = clean_sections(included, hidden)
     today = business_today()
     row = await record_decision(
         db, org_id=org_id, kind=DecisionKind.SUMMARY_PREPARED, target_type=TARGET_TYPE, target_id=today.isoformat(),
         outcome="prepared", decided_via=DecidedVia.HUMAN, decided_by=str(user.id),
-        after={"included": shown, "hidden": left_out, "acting_role": role},
+        after={"included": shown, "hidden": left_out, "names_hidden": names_hidden, "acting_role": role},
     )
     await db.commit()
-    return {"id": row.id, "prepared_at": row.decided_at.isoformat(), "included": shown, "hidden": left_out}
+    return {
+        "id": row.id, "prepared_at": row.decided_at.isoformat(), "included": shown, "hidden": left_out,
+        "names_hidden": names_hidden,
+    }
 
 
 async def list_prepared(db: AsyncSession, org_id: str, *, limit: int = 10) -> list[dict[str, Any]]:
@@ -72,6 +78,7 @@ async def list_prepared(db: AsyncSession, org_id: str, *, limit: int = 10) -> li
             "id": r.id, "prepared_at": r.decided_at.isoformat(),
             "prepared_by": names.get(str(r.decided_by)) if r.decided_by else None,
             "included": list((r.after or {}).get("included", [])), "hidden": list((r.after or {}).get("hidden", [])),
+            "names_hidden": (r.after or {}).get("names_hidden") is True,
         }
         for r in rows
     ]
