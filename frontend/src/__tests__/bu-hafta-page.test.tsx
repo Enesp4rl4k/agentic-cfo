@@ -36,6 +36,8 @@ vi.mock("@/lib/api/receivable-chase", () => ({
   markReceivableChased: (...a: unknown[]) => markReceivableChased(...a),
   undoReceivableChase: (...a: unknown[]) => undoReceivableChase(...a),
 }));
+// The reminder-draft customers are a section of their own; without this mock the real client would call the network and fail at a random moment.
+vi.mock("@/lib/api/reminder-drafts", () => ({ getReminderCustomers: async () => [] }));
 vi.mock("@/lib/api/cek-senet", () => ({ getCekSenet: (...a: unknown[]) => getCekSenet(...a) }));
 vi.mock("@/lib/api/heldAnalyses", () => ({ listHeldAnalyses: (...a: unknown[]) => listHeldAnalyses(...a) }));
 vi.mock("@/lib/api/heldRows", () => ({ listHeldRows: (...a: unknown[]) => listHeldRows(...a) }));
