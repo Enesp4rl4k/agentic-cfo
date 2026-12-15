@@ -20,10 +20,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.access import require_writer
+from app.api.access import may_read_decision_kind, require_writer
 from app.api.auth import get_current_user
 from app.api.contract import Envelope
 from app.database import get_db
+from app.models.decision import DecisionKind
 from app.models.organization import OrgMembership
 from app.models.user import User, UserRole
 from app.services import briefing_delivery
@@ -86,7 +87,10 @@ async def get_monday_briefing(
             raise HTTPException(400, "Geçersiz tarih biçimi (YYYY-AA-GG bekleniyor).") from None
 
     briefing = await assemble_monday_briefing(db, org_id, anchor_date=parsed_anchor)
-    return {"data": briefing.to_dict(), "error": None}
+    data = briefing.to_dict()
+    if not may_read_decision_kind(await acting_role(db, user), DecisionKind.OWNER_STATEMENT.value):
+        data["promises"] = None  # the customers' promised days are the owner's statements: a read-only member is not shown them
+    return {"data": data, "error": None}
 
 
 @router.post(

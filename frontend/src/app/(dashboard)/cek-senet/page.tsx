@@ -5,6 +5,7 @@ import { PageHead } from "@/components/brand-app/PageHead";
 import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
 import { Section } from "@/components/bu-hafta/Section";
 import { AddForm } from "@/components/cek-senet/AddForm";
+import { BulkAdd } from "@/components/cek-senet/BulkAdd";
 import { CashLink } from "@/components/cek-senet/CashLink";
 import { DirectionBlock } from "@/components/cek-senet/DirectionBlock";
 import { useCekSenet } from "@/hooks/useCekSenet";
@@ -33,7 +34,12 @@ export default function CekSenetPage() {
     <div className="mx-auto max-w-3xl space-y-8 p-4 sm:p-8">
       <PageHead step={1} title={copy.title} subtitle={copy.subtitle} />
       <ReadOnlyNotice />
-      {data?.can_edit && <AddForm />}
+      {data?.can_edit && (
+        <div className="flex flex-wrap items-start gap-3">
+          <AddForm />
+          <BulkAdd />
+        </div>
+      )}
       <Section title={copy.title} query={query} empty={data && items.length === 0 ? (data.can_edit ? copy.empty : copy.emptyReadOnly) : null}>
         {data && (
           <Card className="space-y-8 p-4">

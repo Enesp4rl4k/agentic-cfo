@@ -48,7 +48,7 @@ function OutcomeRow({ row, m, locale }: { row: DecisionOutcomeRow; m: OutcomeMes
         {m.recordedOn.replace("{date}", formatDay(row.created_at, locale))}
       </p>
       {row.shown_text && (
-        <blockquote className="m-0 mt-2 border-l-2 border-border pl-3 text-sm" data-testid="weekly-outcome-shown">
+        <blockquote className="m-0 mt-2 whitespace-pre-line border-l-2 border-border pl-3 text-sm" data-testid="weekly-outcome-shown">
           <span className="block text-xs font-medium text-muted-foreground">{m.shownText}</span>
           {row.shown_text}
         </blockquote>

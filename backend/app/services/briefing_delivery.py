@@ -34,6 +34,7 @@ from app.models.organization import Organization, OrgMembership
 from app.models.outbox_message import OutboxMessage
 from app.models.user import User, UserRole
 from app.services import decisions, mail_text, outbox
+from app.services.briefing_promises import section_lines
 from app.services.cash_radar import _fmt, compute_cash_radar
 from app.services.monday_briefing import MondayBriefing, assemble_monday_briefing
 
@@ -97,6 +98,7 @@ def _message(briefing: MondayBriefing, data_date: date) -> tuple[str, str]:
             briefing.sentence_obligation,
             briefing.sentence_action,
             *([] if critical else runway),
+            *section_lines(getattr(briefing, "promises", None), get_settings().frontend_url.rstrip("/")),  # omitted when nothing qualifies
             f"{long_date(data_date)} tarihli verilere göre hazırlanmıştır.",
             f"Ayrıntılar ve yanıt: {link}",
         ],
@@ -139,6 +141,8 @@ async def collect_facts(
         "receivable_count": len(receivable_ids),
         "payable_count": len(payable_ids),
         "items_sha": _sha([receivable_ids, payable_ids]),
+        # None when the e-mail carries no promise lines, so a hold written before this existed still compares equal.
+        "promises_sha": _sha(lines) if (lines := section_lines(getattr(briefing, "promises", None))) else None,
         "runway_line": briefing.runway_line,
         "headline": briefing.full_text[:600],
         "headline_sha": _sha(briefing.full_text),
@@ -148,7 +152,7 @@ async def collect_facts(
 # The fields that make two sets of facts "the same"; the dates of reading are not among them.
 _COMPARED = (
     "opening_cash_cents", "opening_as_of", "week_start", "week_end", "inflow_cents",
-    "outflow_cents", "net_change_cents", "end_balance_cents", "items_sha", "runway_line", "headline_sha",
+    "outflow_cents", "net_change_cents", "end_balance_cents", "items_sha", "runway_line", "headline_sha", "promises_sha",
 )
 _LABELS = {
     "opening_cash_cents": "Açılış bakiyesi", "opening_as_of": "Bakiye tarihi",
@@ -156,6 +160,7 @@ _LABELS = {
     "inflow_cents": "Haftalık giriş", "outflow_cents": "Haftalık çıkış",
     "net_change_cents": "Net değişim", "end_balance_cents": "Hafta sonu bakiyesi",
     "items_sha": "Haftanın kalemleri", "runway_line": "Nakit pisti", "headline_sha": "Özet cümleler",
+    "promises_sha": "Söz verilen tahsilatlar",
 }
 
 
@@ -169,6 +174,8 @@ def _show(field: str, facts: dict[str, Any]) -> str:
         return "bilinmiyor" if value is None else _fmt(int(value), facts.get("currency"))
     if field == "items_sha":
         return f"{facts.get('receivable_count', 0)} alacak, {facts.get('payable_count', 0)} ödeme kalemi"
+    if field == "promises_sha":
+        return "yok" if facts.get(field) is None else "söz verilen tahsilat satırları var"
     if field == "headline_sha":
         return str(facts.get("headline") or "")
     value = facts.get(field)
