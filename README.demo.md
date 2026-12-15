@@ -31,6 +31,65 @@ Hepsi bu kadar. Tarayıcıda `http://localhost:3000` adresini açın.
 
 ---
 
+## 🇹🇷 Türkçe pilot demosu: Örnek Ticaret A.Ş. (tr-TR, TRY) — Docker'sız, yerel SQLite
+
+Pilot görüşmesi için ana ekranları dolu açan **tek yol** budur. Şirket kurgusaldır (ad, IBAN, müşteri ve tedarikçiler
+uydurma). Kurduğu şey, hepsi gerçek yükleme/hesap yolundan geçer (elle yazılmış sonuç yok):
+
+| Ekran | Dolduran |
+|-------|----------|
+| `/baglan` son yüklemeler, `/bekleyen-kayitlar` | `demo/ornek_sirket/` ile aynı üreticiden (`app/services/demo_ornek_ekstre.py`) iki ekstre: TL vadesiz + USD döviz; ekstre sonu = dün |
+| `/nakit-radari`, `/takvim`, `/bu-hafta` | ekstre bakiyesi + açık alacak/borç faturaları (biri vadesi geçmiş, biri USD ihracat alacağı) |
+| `/cek-senet`, `/bu-hafta` çek satırı | sahibin beyanı olarak girilmiş 3 çek/senet |
+| `/kararlar` | her çek/senet beyanının karar kaydı |
+
+`demo/seed.py` (yukarıdaki Docker yolu) farklı bir iştir: Logo Tiger CSV'sini yükleyip LLM'li analizi başlatır.
+`backend/scripts/demo_prefill.py` ise konuk demosunun golden şablonunu doldurur (`docs/ops/demo-modu.md`). Bu bölüm ikisine bağlı değildir.
+
+**1. Backend (8000) — tabloları SQLite'a kendisi kurar**
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/Scripts/activate        # Windows (Git Bash); Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt -c constraints.txt
+export USE_SQLITE=true
+uvicorn app.main:app --port 8000
+```
+
+**2. Demo şirketini kur** (ikinci bir terminal; backend çalışırken, tablolar oluştuktan sonra)
+
+```bash
+cd backend
+source .venv/Scripts/activate
+export USE_SQLITE=true
+export DEMO_SAHIP_PAROLA='en-az-12-karakterlik-bir-parola'   # yalnızca kullanıcı yoksa oluşturmak için okunur; yazdırılmaz
+python scripts/seed_demo_org.py --sahip sahip@ornek-ticaret.com
+```
+
+Betik tekrar çalıştırılabilir: bulunan kayıt çoğaltılmaz. `--sahip` zaten kayıtlı bir kullanıcıysa onu şirkete sahip olarak bağlar
+(parola gerekmez). Veritabanı `backend/aicfo_dev.db`, yüklenen dosyalar `backend/uploads/`.
+
+**3. Frontend (3000)**
+
+```bash
+cd frontend
+npm ci
+export NEXT_PUBLIC_API_URL=http://localhost:8000
+export NEXTAUTH_URL=http://localhost:3000
+export NEXTAUTH_SECRET='yerel-gelistirme-icin-rastgele-bir-metin'
+npm run dev
+```
+
+`http://localhost:3000` adresinden `--sahip` e-postası ve parolasıyla girin; ekranlar yukarıdaki tablodadır.
+Ekstreler çalıştırma gününe göre üretilir. Demoyu başka bir gün göstermeden önce 2. adımdaki komutu yeniden koşun: betik aynı şirketi bulur, hiçbir kaydı ikilemez ve bayatlamış ekstre bakiyelerini bugüne göre yeniler. Her şeyi sıfırlamak isterseniz backend durdurulup `backend/aicfo_dev.db` ve `backend/uploads/` silinir, adımlar baştan koşulur.
+
+**Doğrulama:** `cd backend && USE_SQLITE=true python -m pytest tests/test_seed_demo_org.py -q` — şirketin tr-TR/TRY olduğunu ve
+yukarıdaki ekranların API'lerinin dolu döndüğünü denetler. Müşavir aylık paketi (`POST /api/v1/musavir-paketi/indir`) bu şirket için
+de üretilebilir; ay sayfa içinde seçilir.
+
+---
+
 ## 🔑 LLM API Key (Opsiyonel ama Önerilen)
 
 API key olmadan uygulama çalışır — finansal hesaplamalar, grafikler ve anomali tespiti

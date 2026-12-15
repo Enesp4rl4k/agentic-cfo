@@ -6,6 +6,7 @@ import { CekSenetLine } from "@/components/bu-hafta/CekSenetLine";
 import { PromisedSection } from "@/components/bu-hafta/PromisedSection";
 import { WeeklyChangeSection } from "@/components/bu-hafta/WeeklyChangeSection";
 import { PayablesSection, ReceivablesSection } from "@/components/bu-hafta/MoneySections";
+import { ReminderSection } from "@/components/bu-hafta/ReminderSection";
 import { NotIncludedSection } from "@/components/bu-hafta/NotIncludedSection";
 import { PageHead } from "@/components/brand-app/PageHead";
 import { AccessDeniedNotice } from "@/components/ui/access-denied-notice";
@@ -38,6 +39,7 @@ export default function BuHaftaPage() {
       <PromisedSection />
       <PayablesSection />
       <ReceivablesSection />
+      <ReminderSection />
       <WaitingSection />
       <WeeklyChangeSection />
       <NotIncludedSection />

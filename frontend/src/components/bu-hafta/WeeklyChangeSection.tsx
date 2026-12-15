@@ -113,7 +113,7 @@ export function WeeklyChangeSection() {
   if (readOnly) return null;
   return (
     <div id="degisim" className="scroll-mt-24">
-      <Section title={copy.title} query={query} empty={empty}>
+      <Section title={copy.title} query={query} empty={empty} failedText={copy.failed}>
         {data?.rows && previous?.available && (
           <div className="space-y-3">
             <p className="m-0 text-sm text-muted-foreground">{copy.subtitle}</p>

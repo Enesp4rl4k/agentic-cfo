@@ -21,6 +21,8 @@ const markReceivableChased = vi.fn();
 const undoReceivableChase = vi.fn();
 const respondToMondayBriefing = vi.fn();
 const getCekSenet = vi.fn();
+const getWeeklyChange = vi.fn();
+const getReminderCustomers = vi.fn();
 
 vi.mock("@/lib/api/ledger", () => ({
   getCashRadar: (...a: unknown[]) => getCashRadar(...a),
@@ -36,15 +38,15 @@ vi.mock("@/lib/api/receivable-chase", () => ({
   markReceivableChased: (...a: unknown[]) => markReceivableChased(...a),
   undoReceivableChase: (...a: unknown[]) => undoReceivableChase(...a),
 }));
+// The reminder-draft customers are a section of their own; without this mock the real client would call the network and fail at a random moment.
+vi.mock("@/lib/api/reminder-drafts", () => ({ getReminderCustomers: (...a: unknown[]) => getReminderCustomers(...a) }));
 vi.mock("@/lib/api/cek-senet", () => ({ getCekSenet: (...a: unknown[]) => getCekSenet(...a) }));
 vi.mock("@/lib/api/heldAnalyses", () => ({ listHeldAnalyses: (...a: unknown[]) => listHeldAnalyses(...a) }));
 vi.mock("@/lib/api/heldRows", () => ({ listHeldRows: (...a: unknown[]) => listHeldRows(...a) }));
 vi.mock("@/lib/api/planChanges", () => ({ listPlanChanges: (...a: unknown[]) => listPlanChanges(...a) }));
 vi.mock("@/lib/api/agentReview", () => ({ getReviewQueue: (...a: unknown[]) => getReviewQueue(...a) }));
 vi.mock("@/lib/api/accountQuestions", () => ({ listAccountQuestions: (...a: unknown[]) => listAccountQuestions(...a) }));
-vi.mock("@/lib/api/weekly-change", () => ({
-  getWeeklyChange: async () => ({ week_start: "2026-12-14", as_of: "2026-12-14", previous: { available: false, sentence: "Geçen hafta için kayıtlı bir özet yok" }, rows: null }),
-}));
+vi.mock("@/lib/api/weekly-change", () => ({ getWeeklyChange: (...a: unknown[]) => getWeeklyChange(...a) }));
 vi.mock("@/hooks/useOrgSettings", () => ({
   useOrgSettings: () => ({
     org: { org_id: "org1", name: "Test", locale: "tr-TR", base_currency: "TRY" },
@@ -77,6 +79,7 @@ function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><BuHaftaPage /></QueryClientProvider>);
 }
+const NO_STORED_PICTURE = { week_start: "2026-12-14", as_of: "2026-12-14", previous: { available: false, sentence: "Geçen hafta için kayıtlı bir özet yok" }, rows: null };
 const section = (name: string) => screen.getByRole("region", { name });
 
 beforeEach(() => {
@@ -95,6 +98,8 @@ beforeEach(() => {
   getCekSenet.mockReset().mockResolvedValue({ today: "2025-01-10", can_edit: true, items: [], totals: [] });
   listPlanChanges.mockReset().mockResolvedValue({ changes: [] });
   listAccountQuestions.mockReset().mockResolvedValue({ questions: [] });
+  getReminderCustomers.mockReset().mockResolvedValue([]);
+  getWeeklyChange.mockReset().mockResolvedValue(NO_STORED_PICTURE); // a section of its own; the real client would fail at a random moment
 });
 
 describe("Bu hafta", () => {
@@ -347,5 +352,48 @@ describe("Bu hafta", () => {
     expect((await screen.findAllByText(/16 Aralık 2026 vadeli/)).length).toBeGreaterThan(0);
     const iso = (document.body.textContent ?? "").match(/.{0,40}\d{4}-\d{2}-\d{2}.{0,20}/g);
     expect(iso).toBeNull();
+  });
+  it("the reminder drafts and the weekly change both render, once each, in a fixed order", async () => {
+    getCashRadar.mockResolvedValue(radar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    getReminderCustomers.mockResolvedValue([{
+      customer: "Acme AŞ", open_item_id: "i1", item_count: 1, totals: [{ currency: "TRY", count: 1, amount_cents: 10_000_00 }],
+      max_days_overdue: 5, promise: { state: "none", dates: [], suggested: true }, last_prepared: null,
+    }]);
+    getWeeklyChange.mockResolvedValue({
+      ...NO_STORED_PICTURE,
+      previous: { available: true, anchor_date: "2026-12-07", recorded_at: "2026-12-07T05:00:00+00:00", days_apart: 7, snapshot_id: "s1" },
+      rows: {
+        balances: { rows: [{ currency: "TRY", then: { balance_cents: 100_000_00, as_of: "2026-12-06" }, now: { balance_cents: 120_000_00, as_of: "2026-12-13" }, diff_cents: 20_000_00, origin: "world", age_days: 1, stale: false, statements: [], path: "/upload" }] },
+        collected: { count: 0, is_empty: true, totals: [], origins: { world: 0, new_data: 0, undetermined: 0 }, records: [], more: 0 },
+        payables_paid: { count: 0, is_empty: true, totals: [], origins: { world: 0, new_data: 0, undetermined: 0 }, records: [], more: 0 },
+        overdue_receivables: { count: 0, is_empty: true, totals: [], origins: { world: 0, new_data: 0, undetermined: 0 }, records: [], more: 0 },
+        overdue_payables: { count: 0, is_empty: true, totals: [], origins: { world: 0, new_data: 0, undetermined: 0 }, records: [], more: 0 },
+        entered_window: { count: 0, is_empty: true, totals: [], origins: { world: 0, new_data: 0, undetermined: 0 }, records: [], more: 0 },
+        promises: { restricted: true },
+        new_data: { is_empty: true, files: { count: 0, records: [], more: 0 }, rows_added: 0, rows_without_file: 0, waiting: { now: 0, new_since: 0, resolved_since: 0, path: "/bekleyen-kayitlar" } },
+        decisions: { restricted: true },
+      },
+    });
+    const { container } = show();
+    expect(await screen.findByText("Banka bakiyesi (TRY)")).toBeTruthy();
+    expect(await screen.findByTestId("reminder-customers")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { name: "Tahsilat hatırlatması taslakları" }).length).toBe(1);
+    expect(screen.getAllByRole("heading", { name: "Geçen haftadan bu yana ne değişti" }).length).toBe(1);
+    const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const reminder = screen.getByRole("region", { name: "Tahsilat hatırlatması taslakları" });
+    const change = screen.getByRole("region", { name: "Geçen haftadan bu yana ne değişti" });
+    // The weekly change comes after the reminders and after the waiting list: first what to do, then what moved.
+    expect(reminder.compareDocumentPosition(change) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("when only the weekly change fails, it says so under its own heading and the radar sections do not", async () => {
+    getCashRadar.mockResolvedValue(radar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    getWeeklyChange.mockRejectedValue(new Error("boom"));
+    show();
+    expect(await screen.findByText("Geçen haftayla karşılaştırma yüklenemedi")).toBeTruthy();
+    expect(screen.queryAllByText("Bu bölüm yüklenemedi").length).toBe(0);
   });
 });

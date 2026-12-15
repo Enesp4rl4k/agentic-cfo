@@ -462,6 +462,92 @@ export type MessageTree = {
     promisesTotal: string;
     promisesFailed: string;
   };
+  reminder: {
+    sectionTitle: string;
+    sectionNote: string;
+    loading: string;
+    failed: string;
+    retry: string;
+    empty: string;
+    selectCustomer: string;
+    selectedCount: string;
+    openOne: string;
+    openSelected: string;
+    openFromRow: string;
+    itemCount: string;
+    maxLate: string;
+    notSuggestedShort: string;
+    lastPrepared: string;
+    dialogTitle: string;
+    dialogDescription: string;
+    step: string;
+    next: string;
+    finish: string;
+    close: string;
+    toneLabel: string;
+    tones: {
+      nazik: string;
+      ikinci: string;
+      son: string;
+    };
+    toneNote: string;
+    promiseUpcoming: string;
+    promisePassed: string;
+    promiseSeveral: string;
+    promiseNote: string;
+    showAnyway: string;
+    subjectLabel: string;
+    bodyLabel: string;
+    editedNote: string;
+    resetText: string;
+    copy: string;
+    copied: string;
+    copyFailed: string;
+    openMail: string;
+    openWhatsapp: string;
+    linksNote: string;
+    recordFailed: string;
+    fullTableTitle: string;
+    fullTableNote: string;
+    copyTable: string;
+    basisTitle: string;
+    basisNote: string;
+    basisDocument: string;
+    basisNoDocument: string;
+    basisDue: string;
+    basisIssued: string;
+    basisDays: string;
+    basisInMessage: string;
+    basisOnlyTable: string;
+    basisTruncated: string;
+    totalsTitle: string;
+    totalLine: string;
+    unknownsTitle: string;
+    unknown: {
+      document_no_missing: string;
+      no_due_date: string;
+      payment_note: string;
+      partly_paid: string;
+      promise_dates_differ: string;
+      earlier_reminder_not_recorded: string;
+      contact_not_held: string;
+      dispute_not_tracked: string;
+    };
+    noItems: string;
+    noCustomer: string;
+    draftFailed: string;
+    historyTitle: string;
+    historyEmpty: string;
+    historyLine: string;
+    historyBy: string;
+    actions: {
+      copied: string;
+      mail_opened: string;
+      whatsapp_opened: string;
+    };
+    historyNote: string;
+  };
+
   cekSenet: {
     title: string;
     subtitle: string;
@@ -990,7 +1076,9 @@ export type MessageTree = {
     };
     review: {
       regionAria: string;
-      encoding: string;
+      encodingOk: string;
+      encodingOther: string;
+      encodingTitle: string;
       delimiter: string;
       differentFile: string;
       uploadAnyway: string;
@@ -1308,6 +1396,7 @@ export type MessageTree = {
         downloadAria: string;
         showAll: string;
         alertsSubtitle: string;
+        alertsLoadFailed: string;
         loadingAria: string;
         emptyHeading: string;
         emptyBody: string;
@@ -2699,6 +2788,7 @@ export type MessageTree = {
     };
   };
   trVertical: {
+    journalCheckFailed: string;
     title: string;
     subtitle: string;
     jobLabel: string;
@@ -4713,6 +4803,92 @@ export const en: MessageTree = {
     promisesTotal: "Total",
     promisesFailed: "The promised collections could not be loaded; this section may look empty.",
   },
+  reminder: {
+    sectionTitle: "Payment reminder drafts",
+    sectionNote: "A ready text is built from your records for customers with overdue receivables. You edit it, copy it and send it yourself from your own e-mail or WhatsApp; Tiphys sends no message.",
+    loading: "Loading…",
+    failed: "The draft list could not be loaded",
+    retry: "Try again",
+    empty: "No customer has an overdue receivable; there is no draft to prepare.",
+    selectCustomer: "Select the draft for {name}",
+    selectedCount: "{n} customers selected",
+    openOne: "Open the draft",
+    openSelected: "Open the drafts one by one for the selected",
+    openFromRow: "Reminder draft",
+    itemCount: "{n} items",
+    maxLate: "up to {n} days overdue",
+    notSuggestedShort: "The promised day has not come; no reminder is suggested for now",
+    lastPrepared: "Last prepared: {date}, {tone}",
+    dialogTitle: "Payment reminder draft",
+    dialogDescription: "Edit the text, copy it or open it in your own app. Tiphys does not send it.",
+    step: "Customer {i} of {n}",
+    next: "Next customer",
+    finish: "Finish",
+    close: "Close",
+    toneLabel: "Tone",
+    tones: {
+      nazik: "Gentle reminder",
+      ikinci: "Second reminder",
+      son: "Final reminder",
+    },
+    toneNote: "All three tones are polite; none contains a threat, a legal step, interest or a penalty (we do not know the contract).",
+    promiseUpcoming: "A payment was promised for {date}; that day has not passed. A reminder is not suggested for now.",
+    promisePassed: "A payment was promised for {date}; that day has passed and the receivable is still open.",
+    promiseSeveral: "Different promised days are recorded for the items: {dates}. The text names no promised day.",
+    promiseNote: "The promise is your own recorded statement; it does not mean payment was received.",
+    showAnyway: "Show the draft anyway",
+    subjectLabel: "Subject",
+    bodyLabel: "Message text (you can edit it)",
+    editedNote: "The text that is copied and opened through the links is the current text in the box.",
+    resetText: "Rebuild the text",
+    copy: "Copy the text",
+    copied: "Copied",
+    copyFailed: "Could not copy; select the text and copy it yourself.",
+    openMail: "Open in your e-mail app",
+    openWhatsapp: "Open in WhatsApp",
+    linksNote: "These links only open your own app. The records hold no e-mail address or phone number for the customer, so none is filled in; you choose the recipient and you send it.",
+    recordFailed: "The note that it was prepared could not be saved; the text can still be used.",
+    fullTableTitle: "Table of all items ({n} items)",
+    fullTableNote: "The message lists the first {listed} items and says \"and {hidden} more\"; the whole list is in this table.",
+    copyTable: "Copy the table",
+    basisTitle: "The records the draft is based on",
+    basisNote: "Each line comes from an open receivable record; the amount is the part still unpaid.",
+    basisDocument: "Invoice no. {no}",
+    basisNoDocument: "invoice number is not on record",
+    basisDue: "Due: {date}",
+    basisIssued: "Issued: {date}",
+    basisDays: "{n} days overdue",
+    basisInMessage: "written in the message",
+    basisOnlyTable: "only in the table",
+    basisTruncated: "There are many records, so only the first are shown.",
+    totalsTitle: "Total by currency (never added together)",
+    totalLine: "{amount} ({n} items)",
+    unknownsTitle: "What the records do not say, and what to check",
+    unknown: {
+      document_no_missing: "{n} items have no invoice number on record; they are written without one.",
+      no_due_date: "{n} open receivables have no due date on record; they are not in the draft.",
+      payment_note: "{n} items carry the document's own payment-terms note; the due date may not cover the whole amount. Check before sending.",
+      partly_paid: "{n} items are partly paid; the amount written is what is left.",
+      promise_dates_differ: "Different promised days are recorded for the items; the text names none.",
+      earlier_reminder_not_recorded: "No earlier draft or \"I called / reminded them\" mark is on record for this customer; check the \"as before\" wording of this tone before sending.",
+      contact_not_held: "The customer's e-mail address and phone number are not on record; you choose the recipient.",
+      dispute_not_tracked: "Whether the receivable is disputed is not kept in the records; check it yourself before sending.",
+    },
+    noItems: "This customer has no overdue receivable; no draft was built.",
+    noCustomer: "This record has no customer name; a draft cannot be prepared.",
+    draftFailed: "The draft could not be loaded",
+    historyTitle: "Prepared reminders",
+    historyEmpty: "No draft has been prepared for this customer yet.",
+    historyLine: "{date} · {tone} · {n} items · {action}",
+    historyBy: "{name}",
+    actions: {
+      copied: "draft prepared, copied",
+      mail_opened: "draft prepared, opened in the e-mail app",
+      whatsapp_opened: "draft prepared, opened in WhatsApp",
+    },
+    historyNote: "This list only shows that you prepared a draft; Tiphys cannot know whether the message was sent.",
+  },
+
   cekSenet: {
     title: "Cheques and notes",
     subtitle: "The cheques and notes you gave and received, in due-date order. What you enter is your own statement; only confirmed bank matches are shown as matched.",
@@ -5255,7 +5431,9 @@ export const en: MessageTree = {
     },
     review: {
       regionAria: "Data quality report",
-      encoding: "Encoding",
+      encodingOk: "Letters were read without problems",
+      encodingOther: "Letters were read; saving the file as UTF-8 is safer",
+      encodingTitle: "Character encoding: {value}",
       delimiter: "Delimiter",
       differentFile: "Choose a different file",
       uploadAnyway: "Upload anyway",
@@ -5587,6 +5765,7 @@ export const en: MessageTree = {
         downloadAria: "Download {title}",
         showAll: "All",
         alertsSubtitle: "Items that need priority action",
+        alertsLoadFailed: "Alerts could not be loaded; this does not mean there are none. Reload the page and try again.",
         loadingAria: "Loading CFO data",
         emptyHeading: "Data needed for a CFO analysis",
         emptyBody:
@@ -7092,6 +7271,7 @@ export const en: MessageTree = {
     },
   },
   trVertical: {
+    journalCheckFailed: "Whether approved journal entries exist could not be checked, so the sealed packet and the e-Defter are not shown. Reload the page and try again.",
     title: "TR Accounting Autopilot (L3)",
     subtitle:
       "Processes the uploaded file in a single pass — CFO analysis → THP journal entries → board presentation — and stops at a single approval gate. No automatic approval.",
@@ -8262,6 +8442,7 @@ export const en: MessageTree = {
       entered: "Recorded",
       chased: "Called",
       chase_withdrawn: "Call mark withdrawn",
+      reminder_prepared: "Reminder draft prepared",
       reported_done: "Reported as done",
       deferred: "Deferred",
       dismissed: "Dismissed",
@@ -9132,6 +9313,6 @@ export const en: MessageTree = {
     fileStatus: "Status: {status}",
     nothingListed: "There is no difference to list between the two pictures.",
     onDate: "Date: {date}",
-    failed: "This section could not be loaded.",
+    failed: "The comparison with last week could not be loaded",
   },
 };

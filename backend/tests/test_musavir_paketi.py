@@ -8,7 +8,9 @@ import, a possible duplicate, and a counterparty named like a formula. October 2
 from __future__ import annotations
 
 import io
+import zipfile
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -258,7 +260,8 @@ async def test_formula_looking_text_is_written_as_text(client, sirket):
             for c in row:
                 assert c.data_type != "f", (ws.title, c.coordinate)
                 if isinstance(c.value, str) and c.value.startswith(("=", "+", "-", "@")):
-                    assert c.data_type == "s" and c.quotePrefix, (ws.title, c.coordinate, c.value)
+                    assert c.data_type == "s", (ws.title, c.coordinate, c.value)
+                    assert c.quotePrefix, (ws.title, c.coordinate, c.value)
                     bulundu = bulundu or c.value == FORMUL
     assert bulundu
 
@@ -351,3 +354,128 @@ def test_a_balance_is_only_stated_where_a_proven_statement_reaches_the_day():
     metin, fark = _kontrol(100_000, 130_000, 50_000, 10_000)
     assert fark == -10_000 and metin.startswith("Tutmuyor: fark -100,00")
     assert _kontrol(None, 130_000, 0, 0)[1] is None
+
+
+async def _tum_sayfalar(client, basliklar: dict[str, str], ay: str = AY):
+    res = await client.post(f"{URL}/indir", headers=basliklar, json={"ay": ay})
+    assert res.status_code == 200, res.text
+    return load_workbook(io.BytesIO(res.content))
+
+
+async def test_counts_amounts_and_dates_are_numbers_and_dates_never_text(client, sirket):
+    """Every amount, count and date cell holds a real number or date (a text '2' cannot be summed or sorted)."""
+    _, roller = sirket
+    wb = await _tum_sayfalar(client, roller["owner"])
+    sayilar = {"Hareket sayısı", "Kalem sayısı", "Gecikme (gün)", "No", "Sayı"}
+    kontrol = 0
+    for ws in wb.worksheets:
+        basliklar = {c.column: c.value for c in ws[6] if c.value}
+        for satir in ws.iter_rows(min_row=7):
+            for c in satir:
+                if c.value in (None, "", "bilinmiyor"):
+                    continue
+                if basliklar.get(c.column) in sayilar:
+                    assert isinstance(c.value, int), (ws.title, c.coordinate, c.value)
+                    kontrol += 1
+                if c.number_format == "#,##0.00":
+                    assert isinstance(c.value, (int, float, Decimal)), (ws.title, c.coordinate, c.value)
+                    kontrol += 1
+                if c.number_format == "DD.MM.YYYY":
+                    assert isinstance(c.value, (date, datetime)), (ws.title, c.coordinate, c.value)
+                    kontrol += 1
+    assert kontrol > 30
+
+
+async def test_no_number_is_wider_than_its_column(client, sirket):
+    """A number that does not fit its column shows as ####: every amount and date fits the width the sheet gives it."""
+    _, roller = sirket
+    for ws in (await _tum_sayfalar(client, roller["owner"])).worksheets:
+        for satir in ws.iter_rows(min_row=7):
+            for c in satir:
+                if c.number_format == "#,##0.00" and isinstance(c.value, (int, float, Decimal)):
+                    assert len(f"{c.value:,.2f}") + 1 <= ws.column_dimensions[c.column_letter].width, (ws.title, c.coordinate)
+                if c.number_format == "DD.MM.YYYY" and c.value is not None:
+                    assert ws.column_dimensions[c.column_letter].width >= 11, (ws.title, c.coordinate)
+
+
+async def test_a_wide_amount_widens_its_column():
+    from app.services.musavir_paketi.modeller import PARA, Kolon, Paket, Sayfa
+
+    s = Sayfa(ad="G", baslik="b", dayanak="d", tarih_araligi="t", kolonlar=[Kolon("Tutar", PARA, 10)], satirlar=[[123_456_789_012_345]])
+    ws = load_workbook(io.BytesIO(excel.yaz(Paket(ay=AY, kapak={}, sayfalar=[s], eksikler=[], olusturuldu=clock.now()))))["G"]
+    assert ws.column_dimensions["A"].width >= len("1.234.567.890.123,45") + 1   # the grouped, comma-decimal figure fits
+    assert float(ws["A7"].value) == 1234567890123.45
+
+
+async def test_long_text_wraps_and_the_title_lines_span_the_table(client, sirket):
+    _, roller = sirket
+    wb = await _tum_sayfalar(client, roller["owner"])
+    eksik = wb["Eksikler ve sorular"]
+    assert eksik["D7"].alignment.wrap_text is True   # the long explanation column wraps, nothing is cut at the cell edge
+    assert any(str(r).startswith("A1:") for r in eksik.merged_cells.ranges)  # the title line spans the whole table
+    assert wb["Yaşlandırma özeti"].row_dimensions[2].height > 15   # the long "Dayanak" sentence has the height it needs
+
+
+async def test_hostile_user_text_is_neutralised_everywhere_it_can_land(client, sirket):
+    """A description or name that starts like a formula (including the classic DDE one) is only ever text, in every sheet."""
+    org_id, roller = sirket
+    dde = "=cmd|' /C calc'!A0"
+    async with client._maker() as db:
+        db.add(CanonicalTransaction(
+            org_id=org_id, source_type="manual", source_record_id="kotu-1", transaction_date=datetime(2026, 10, 17, tzinfo=UTC),
+            amount_cents=10_00, currency="TRY", direction="expense", counterparty="@SUM(1+1)", description=dde, basis="cash"))
+        await _kalem(db, org_id, direction="payable", document_id="-2+3", counterparty="+HYPERLINK(\"x\")", amount_cents=70_00,
+                     issue_date=date(2026, 10, 4), due_date=date(2026, 11, 4), payment_note=dde)
+        job_id = (await db.execute(select(CanonicalTransaction.source_job_id).where(CanonicalTransaction.source_job_id.is_not(None)).limit(1))).scalar_one()
+        db.add(HeldTransaction(job_id=job_id, org_id=org_id, row_key="kotu-2", status="pending", payload={
+            "transaction_date": "2026-10-12", "amount_cents": 50_00, "currency": None, "type": "expense", "description": dde,
+            "hold_reasons": ["currency_unknown"]}))
+        await db.commit()
+    res = await client.post(f"{URL}/indir", headers=roller["owner"], json={"ay": AY})
+    with zipfile.ZipFile(io.BytesIO(res.content)) as z:
+        assert not any(b"<f>" in z.read(n) or b"<f " in z.read(n) for n in z.namelist() if n.startswith("xl/worksheets/"))
+    wb = load_workbook(io.BytesIO(res.content))
+    bulunan = {dde: 0, "@SUM(1+1)": 0, "-2+3": 0}
+    for ws in wb.worksheets:
+        for satir in ws.iter_rows():
+            for c in satir:
+                if isinstance(c.value, str) and c.value.startswith(("=", "+", "-", "@")):
+                    assert c.data_type == "s", (ws.title, c.coordinate, c.value)
+                    assert c.quotePrefix, (ws.title, c.coordinate, c.value)
+                    for k in bulunan:
+                        bulunan[k] += k in c.value
+    assert all(bulunan.values()), bulunan   # each hostile text really landed in a cell, as text
+
+
+async def test_every_empty_sheet_says_why_it_is_empty(client):
+    _, roller = await _company(client, "paket-bos2", roles=("owner",))
+    wb = await _tum_sayfalar(client, roller["owner"], "2026-08")
+    for ws in wb.worksheets:
+        if ws.title in ("Kapak", "Eksikler ve sorular", "Vergi takvimi"):  # the calendar has the next month's statutory dates even here
+            continue
+        neden = ws["A7"].value
+        assert isinstance(neden, str), ws.title
+        assert len(neden) > 25, ws.title   # the reason is a sentence, not a blank sheet
+        assert ws["A8"].value is None, ws.title
+
+
+async def test_a_month_not_over_is_read_as_of_today_not_as_of_its_last_day(client, sirket):
+    """On 25 Nov (pinned), a due date of 28 Nov has not passed: it is neither "gecikmiş" nor "vadesi geçmiş"."""
+    org_id, roller = sirket
+    async with client._maker() as db:
+        await _kalem(db, org_id, direction="receivable", document_id="F-AY", counterparty="Sonra Ltd", amount_cents=100_00,
+                     issue_date=date(2026, 11, 10), due_date=date(2026, 11, 28))
+        await _kalem(db, org_id, direction="payable", instrument="cheque", document_id="cek:ay", counterparty="Vade Önde",
+                     amount_cents=300_00, issue_date=date(2026, 11, 12), due_date=date(2026, 11, 28))
+        await _kalem(db, org_id, direction="receivable", document_id="F-GEC", counterparty="Geçti Ltd", amount_cents=50_00,
+                     issue_date=date(2026, 10, 1), due_date=date(2026, 11, 20))
+        await db.commit()
+    sayfalar = await _paket_al(client, roller["owner"], "2026-11")
+    alacaklar = sayfalar["Açık alacaklar"]
+    assert _bul(alacaklar, "F-AY")[9] == "Vadesi gelmemiş"
+    assert _bul(alacaklar, "F-AY")[8] == 0
+    assert _bul(alacaklar, "F-GEC")[9] == "1-30 gün gecikmiş"
+    assert _bul(alacaklar, "F-GEC")[8] == 5   # 20 → 25 Nov, not → 30 Nov
+    assert _bul(sayfalar["Çek-senet"], "Vade Önde")[8] == "Açık, vadesi gelmemiş"
+    aralik = (await _tum_sayfalar(client, roller["owner"], "2026-11"))["Yaşlandırma özeti"]["A3"].value
+    assert aralik == "Tarih aralığı: 01.11.2026 - 30.11.2026 (durum 25.11.2026 itibarıyla; ay henüz bitmedi)"

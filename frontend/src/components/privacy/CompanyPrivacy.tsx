@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/hooks/useI18n";
+import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { ErasureStates } from "./ErasureStates";
 import { downloadBlob, type ErasureRequestRow, type ExportState } from "./types";
 
@@ -20,6 +21,8 @@ export function CompanyPrivacy({ isOwner, initialExport, coolingOffDays, support
   const c = t.settingsPrivacy.company;
   const [exp, setExp] = useState<ExportState | null>(initialExport);
   const [requests, setRequests] = useState<ErasureRequestRow[]>([]);
+  // The list could not be read: an erasure request already running must not look like "none".
+  const [requestsError, setRequestsError] = useState<unknown>(null);
   const [phrase, setPhrase] = useState<{ id: string; text: string } | null>(null);
   const [typed, setTyped] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -29,8 +32,10 @@ export function CompanyPrivacy({ isOwner, initialExport, coolingOffDays, support
     try {
       const res = await apiClient.get("/privacy/erasure-requests");
       setRequests((res.data?.data?.requests ?? []) as ErasureRequestRow[]);
-    } catch {
+      setRequestsError(null);
+    } catch (e) {
       setRequests([]);
+      setRequestsError(e);
     }
   }, []);
 
@@ -141,6 +146,7 @@ export function CompanyPrivacy({ isOwner, initialExport, coolingOffDays, support
       <div className="space-y-2">
         <h3 className="font-medium">{c.eraseTitle}</h3>
         <p className="text-sm text-muted-foreground">{c.eraseIntro.replace("{days}", String(coolingOffDays))}</p>
+        {!!requestsError && <RequestFailureNotice error={requestsError} message={t.roleGate.loadFailed} />}
         {requests.length > 0 && <ErasureStates rows={requests} supportContact={supportContact} day={day} onCancel={(row) => void cancel(row)} />}
         {phrase ? (
           <div className="space-y-2">

@@ -176,6 +176,7 @@ describe("WeeklyChangeSection", () => {
   it("offers a retry when it cannot load", async () => {
     getWeeklyChange.mockRejectedValueOnce(new Error("x")).mockResolvedValue(change());
     renderWithQuery(<WeeklyChangeSection />);
+    expect(await screen.findByText("Geçen haftayla karşılaştırma yüklenemedi")).toBeTruthy(); // its own text, not the generic one the radar sections use
     fireEvent.click(await screen.findByRole("button", { name: /Yeniden dene|Tekrar dene/ }));
     await waitFor(() => expect(getWeeklyChange).toHaveBeenCalledTimes(2));
   });

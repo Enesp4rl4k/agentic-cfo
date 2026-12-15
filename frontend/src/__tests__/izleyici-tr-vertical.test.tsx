@@ -15,6 +15,7 @@ vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")
 vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkModule);
 
 import TrVerticalPage from "@/app/(dashboard)/tr-vertical/page";
+import { hasApprovedJournal } from "@/lib/api/muhasebe";
 
 const tr = getMessages("tr");
 const refused = Object.assign(new Error("forbidden"), { status: 403 });
@@ -45,6 +46,20 @@ describe("/tr-vertical", () => {
     cfo.listJobs.mockRejectedValue(broken);
     render(<TrVerticalPage />);
     expect(await screen.findByText("Sunucu hatası")).toBeTruthy();
+    expect(screen.queryByTestId("no-permission")).toBeNull();
+  });
+  it("a refused journal check (403) says no permission, never 'no journal' (the sealed-packet cards stay hidden)", async () => {
+    cfo.listJobs.mockResolvedValue([{ job_id: "j1", status: "completed", filename: "a.csv" }]);
+    vi.mocked(hasApprovedJournal).mockRejectedValueOnce(refused);
+    render(<TrVerticalPage />);
+    expect(await screen.findByTestId("no-permission")).toBeTruthy();
+    expect(screen.queryByText(tr.trVertical.journalCheckFailed)).toBeNull();
+  });
+  it("a failed journal check (500) says it could not be checked", async () => {
+    cfo.listJobs.mockResolvedValue([{ job_id: "j1", status: "completed", filename: "a.csv" }]);
+    vi.mocked(hasApprovedJournal).mockRejectedValueOnce(broken);
+    render(<TrVerticalPage />);
+    expect(await screen.findByText(tr.trVertical.journalCheckFailed)).toBeTruthy();
     expect(screen.queryByTestId("no-permission")).toBeNull();
   });
 });

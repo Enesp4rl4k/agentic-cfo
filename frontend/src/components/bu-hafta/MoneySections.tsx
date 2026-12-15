@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { ChaseMark, CHASES_KEY } from "@/components/bu-hafta/ChaseMark";
 import { CustomerDelayLine } from "@/components/bu-hafta/PromiseLines";
+import { ReminderButton } from "@/components/bu-hafta/ReminderButton";
 import { ItemList } from "@/components/bu-hafta/ItemList";
 import { Section } from "@/components/bu-hafta/Section";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
@@ -75,6 +76,7 @@ export function ReceivablesSection() {
     <>
       <ChaseMark itemId={row.id} chases={chases} locale={locale} anchor={anchor} />
       <CustomerDelayLine delay={delayFor(chases.data?.customer_delays, row.who)} />
+      {chases.data?.can_mark && <ReminderButton itemId={row.id} name={row.who} />}
     </>
   );
   return (
