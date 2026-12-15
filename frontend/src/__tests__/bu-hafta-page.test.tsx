@@ -42,6 +42,9 @@ vi.mock("@/lib/api/heldRows", () => ({ listHeldRows: (...a: unknown[]) => listHe
 vi.mock("@/lib/api/planChanges", () => ({ listPlanChanges: (...a: unknown[]) => listPlanChanges(...a) }));
 vi.mock("@/lib/api/agentReview", () => ({ getReviewQueue: (...a: unknown[]) => getReviewQueue(...a) }));
 vi.mock("@/lib/api/accountQuestions", () => ({ listAccountQuestions: (...a: unknown[]) => listAccountQuestions(...a) }));
+vi.mock("@/lib/api/weekly-change", () => ({
+  getWeeklyChange: async () => ({ week_start: "2026-12-14", as_of: "2026-12-14", previous: { available: false, sentence: "Geçen hafta için kayıtlı bir özet yok" }, rows: null }),
+}));
 vi.mock("@/hooks/useOrgSettings", () => ({
   useOrgSettings: () => ({
     org: { org_id: "org1", name: "Test", locale: "tr-TR", base_currency: "TRY" },
