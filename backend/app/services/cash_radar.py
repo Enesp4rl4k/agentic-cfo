@@ -44,6 +44,10 @@ from app.services.company_runway import company_runway
 from app.services.payment_plan import effective_dates
 from app.services.radar_currency import other_currency_projections
 from app.services.radar_held import BasisSplit, HeldDocuments, held_documents
+from app.services.radar_inflow_scope import inflow_scope
+from app.services.radar_items import ASSUMED, ESTIMATED, KNOWN, RadarItem, week_index
+from app.services.radar_obligations import projected_obligations
+from app.services.radar_runway_note import annotate_runway
 from app.services.reconciliation import payment_behaviour
 
 HORIZON_WEEKS = 13
@@ -56,37 +60,9 @@ NOT_INCLUDED_DEFAULT = (
 )
 
 
-# How an item's date and amount are known. `known`: a document with a due date.
-# `estimated`: inferred from history (recurring, tax, a customer's usual delay).
-# `assumed`: placed by a rule, not by evidence (overdue payable in week 1, an approved
-# plan change taken as the date). The radar's arithmetic is the same for all three;
-# the basis only says how far each figure can be trusted.
-KNOWN = "known"
-ESTIMATED = "estimated"
-ASSUMED = "assumed"
-
-
 def _fmt(cents: int, currency: str | None = None) -> str:
     """An amount as the Turkish text around it writes it: ₺1.234,56 for lira, 1.234,56 USD otherwise."""
     return fmt_money(cents, currency)
-
-
-@dataclass(frozen=True)
-class RadarItem:
-    id: str
-    counterparty: str | None
-    description: str | None
-    amount_cents: int
-    due_date: str | None
-    expected_date: str
-    delay_days: int  # measured lateness applied; 0 when none is known
-    is_overdue: bool
-    instrument: str = "invoice"  # invoice | cheque | promissory_note | recurring | tax
-    rescheduled: bool = False  # an approved plan change moved this payment off its document date
-    basis: str = KNOWN  # known | estimated | assumed
-    basis_reason: str = "document_due_date"  # machine-readable; see `_basis_of` and the projections
-    basis_inputs: dict[str, Any] = field(default_factory=dict)  # what the estimate was computed from
-    rules_verified: bool | None = None  # tax rows only: due-day rules checked against the official text
 
 
 def _split(items: list[RadarItem]) -> BasisSplit:
@@ -181,6 +157,8 @@ class CashRadar:
     # "guncelleniyor" while an upload's ledger write is running, "takildi" when it is owed but stuck, else None.
     # Set by the API (one query per request), not by the computation.
     ledger_update: str | None = None
+    # What the inflows are (`radar_inflow_scope`): said wherever a gap or a negative week is stated.
+    inflow_scope: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -225,13 +203,6 @@ def _basis_of(
     if delay > 0:
         return ESTIMATED, "customer_average_delay", {"average_delay_days": delay}
     return KNOWN, "document_due_date", {}
-
-
-def week_index(expected: date, anchor: date) -> int:
-    """The radar week (0-based) a day falls in: week 0 is the anchor through anchor+6, week 1 starts at anchor+7.
-
-    A payment dated before the anchor gives a negative index; callers place those (overdue) themselves."""
-    return (expected - anchor).days // 7
 
 
 def _weeks_from(anchor: date) -> list[tuple[date, date]]:
@@ -383,79 +354,15 @@ async def compute_cash_radar(
             index = week_index(expected, anchor)
             (receivables if receivable else payables)[index].append(entry)
 
-    # 1. Recurring obligations (rent, payroll, subscriptions)
-    from app.services.recurring_obligations import (
-        detect_recurring_obligations,
-        project_recurring_obligations,
-    )
-
-    recurring_obs = await detect_recurring_obligations(db, org_id, cur)
-    recurring_projections = project_recurring_obligations(recurring_obs, anchor, HORIZON_WEEKS)
-    total_recurring_cents = 0
-    for r_proj in recurring_projections:
-        idx = week_index(r_proj.expected_date, anchor)
-        if 0 <= idx < HORIZON_WEEKS:
-            entry = RadarItem(
-                id=r_proj.id,
-                counterparty=r_proj.counterparty,
-                description=r_proj.description,
-                amount_cents=r_proj.amount_cents,
-                due_date=r_proj.expected_date.isoformat(),
-                expected_date=r_proj.expected_date.isoformat(),
-                delay_days=0,
-                is_overdue=False,
-                instrument="recurring",
-                basis=ESTIMATED,
-                basis_reason="recurring_median",
-                basis_inputs={
-                    "months_observed": r_proj.evidence_count,
-                    "median_cents": r_proj.amount_cents,
-                    "day_of_month": r_proj.expected_date.day,
-                },
-            )
-            payables[idx].append(entry)
-            total_recurring_cents += r_proj.amount_cents
-
-    # 2. Statutory tax & SGK liabilities
-    from app.services.tax_calendar import project_tax_obligations
-
-    tax_projections = await project_tax_obligations(db, org_id, anchor, HORIZON_WEEKS, cur)
-    total_tax_cents = 0
-    for t_proj in tax_projections:
-        idx = week_index(t_proj.expected_date, anchor)
-        if 0 <= idx < HORIZON_WEEKS:
-            entry = RadarItem(
-                id=t_proj.id,
-                counterparty="GİB / SGK",
-                description=t_proj.title,
-                amount_cents=t_proj.amount_cents,
-                due_date=t_proj.expected_date.isoformat(),
-                expected_date=t_proj.expected_date.isoformat(),
-                delay_days=0,
-                is_overdue=False,
-                instrument="tax",
-                basis=ESTIMATED,
-                basis_reason="tax_historical_median",
-                basis_inputs={
-                    "payments_observed": t_proj.observed_payments,
-                    "median_cents": t_proj.amount_cents,
-                    "tax_type": t_proj.tax_type,
-                    # Where the due day was read, so the screen can say it (tax_rules.py).
-                    "rule_key": t_proj.rule_key,
-                    "rule_source": t_proj.rule_source_label,
-                    "rule_source_url": t_proj.rule_source_url,
-                    "rule_checked_on": t_proj.rule_checked_on,
-                },
-                rules_verified=t_proj.due_rules_verified,
-            )
-            payables[idx].append(entry)
-            total_tax_cents += t_proj.amount_cents
+    # Rent, payroll and the statutory tax calendar, one row per obligation (`radar_obligations`).
+    projected = await projected_obligations(db, org_id, anchor, cur, payables)
+    total_recurring_cents, total_tax_cents = projected.recurring_cents, projected.tax_cents
 
     # Dynamic not_included list
     not_included: list[str] = []
-    if not recurring_projections:
+    if not projected.recurring_seen:
         not_included.append("Kira, maaş gibi düzenli ödemeler")
-    if not tax_projections:
+    if not projected.tax_seen:
         not_included.append("Vergi ve SGK yükümlülükleri")
     if not has_cheques:
         not_included.append("Çek ve senetler")
@@ -544,10 +451,17 @@ async def compute_cash_radar(
         other_currency_balances=balances["other_currencies"],
         unproven_statements=balances["excluded"],
         account_questions=balances["questions"],
-        runway=await company_runway(db, org_id, anchor, balances=balances),
+        runway=annotate_runway(
+            await company_runway(db, org_id, anchor, balances=balances),
+            shortfall.week if shortfall else None,
+            date.fromisoformat(shortfall.week_start) if shortfall else None,
+            anchor,
+            not any(receivables),
+        ),
         held_documents=held,
         currency=cur,
         base_state=effective.state,
         other_currency_totals=[{"currency": c, **v} for c, v in sorted(foreign_items.items())],
         awaiting_decision=block(waiting, held, _held_line(held, cur) if held else ""),
+        inflow_scope=inflow_scope(receivables, cur),
     )

@@ -16,7 +16,7 @@ export function RadarAnswer({ radar, copy, fmt, locale }: { radar: CashRadar; co
   if (radar.starting_cash_cents === null) return null;
   const gap = radar.shortfall;
   const text = gap
-    ? copy.answerGap
+    ? (radar.inflow_scope?.none_recorded ? copy.answerGapNoReceivables : copy.answerGap)
         .replace("{week}", String(gap.week))
         .replace("{start} – {end}", formatDateRange(gap.week_start, gap.week_end, locale))
         .replace("{amount}", fmt(-gap.shortfall_cents / 100))

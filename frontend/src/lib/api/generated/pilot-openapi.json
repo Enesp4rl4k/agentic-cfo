@@ -520,6 +520,16 @@
               }
             ]
           },
+          "inflow_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InflowScopeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ledger_update": {
             "anyOf": [
               {
@@ -1094,6 +1104,61 @@
           "receivable_cents"
         ],
         "title": "HeldWeekOut",
+        "type": "object"
+      },
+      "InflowScopeOut": {
+        "description": "What the radar's inflows are: only recorded open receivables, never new sales; the count and total behind it.",
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "included_cents": {
+            "title": "Included Cents",
+            "type": "integer"
+          },
+          "included_count": {
+            "title": "Included Count",
+            "type": "integer"
+          },
+          "included_line": {
+            "title": "Included Line",
+            "type": "string"
+          },
+          "no_receivables": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Receivables"
+          },
+          "none_recorded": {
+            "title": "None Recorded",
+            "type": "boolean"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "included_count",
+          "included_cents",
+          "none_recorded",
+          "statement",
+          "included_line",
+          "text"
+        ],
+        "title": "InflowScopeOut",
         "type": "object"
       },
       "LastUploadOut": {
@@ -2184,6 +2249,17 @@
             ],
             "title": "Due Date"
           },
+          "duplicate_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Note"
+          },
           "expected_date": {
             "title": "Expected Date",
             "type": "string"
@@ -2201,6 +2277,14 @@
             "title": "Is Overdue",
             "type": "boolean"
           },
+          "possible_duplicate_of": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Possible Duplicate Of",
+            "type": "array"
+          },
           "rescheduled": {
             "default": false,
             "title": "Rescheduled",
@@ -2216,6 +2300,14 @@
               }
             ],
             "title": "Rules Verified"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
           }
         },
         "required": [
@@ -2425,6 +2517,22 @@
             ],
             "title": "Currency"
           },
+          "gap_before_runway": {
+            "default": false,
+            "title": "Gap Before Runway",
+            "type": "boolean"
+          },
+          "gap_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap Note"
+          },
           "identity_note": {
             "anyOf": [
               {
@@ -2459,6 +2567,17 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "method_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method Note"
           },
           "months": {
             "default": [],
