@@ -127,6 +127,17 @@ describe("Haftalık özet çıktısı", () => {
     expect(screen.getByTestId("print-footer").textContent).toContain("Tiphys bu özeti kayıtlardan üretir; kayıtlarda olmayan bir şeyi içermez.");
   });
 
+  it("prints a customer's name as text, not as a link to the customer card, while /bu-hafta links it", async () => {
+    const { unmount } = renderWithQuery(<BuHaftaPage />);
+    const onPage = await within(document.body).findByText("Müşteri Bir");
+    expect(onPage.closest("a")?.getAttribute("href")).toBe("/musteriler/o1");
+    unmount();
+    showPrint();
+    const onSheet = await within(sheet()).findByText("Müşteri Bir");
+    expect(onSheet.closest("a")).toBeNull();
+    expect(sheet().querySelector('a[href^="/musteriler"]')).toBeNull();
+  });
+
   it("names the sections left out on the paper and in every page footer", async () => {
     showPrint();
     await within(sheet()).findByRole("region", { name: "Nakit durumu" });

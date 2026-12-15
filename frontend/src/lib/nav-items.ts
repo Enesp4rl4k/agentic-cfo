@@ -24,6 +24,8 @@ export const NAV_GROUPS: {
       { href: "/bu-hafta", labelKey: "buHafta", icon: ClipboardList },
       { href: "/baglan", labelKey: "baglan", icon: Link2 },
       { href: "/nakit-radari", labelKey: "nakitRadari", icon: Waves },
+      // Customer cards: reminder drafts and the owner's statements live there, so the writer roles (decision_history-style gate).
+      { href: "/musteriler", labelKey: "customers", icon: Users, cls: "writer" },
       { href: "/cek-senet", labelKey: "cekSenet", icon: Banknote, cls: "contributor" },
       { href: "/takvim", labelKey: "takvim", icon: CalendarDays },
       { href: "/onay", labelKey: "onay", icon: FileCheck },

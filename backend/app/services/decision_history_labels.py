@@ -24,6 +24,7 @@ KIND_LABELS: dict[str, str] = {
     "erasure": "Silme",
     "automation_rule_change": "Otomatik kural (ilişkili taraf, tetikleyici, öğrenilmiş kural)",
     "counterparty_alias": "Karşı taraf adı eşlemesi",
+    "customer_link": "Müşteri adlarının birleştirilmesi",
     "owner_statement": "Sahibin beyanı",
     "size_profile": "Şirket ölçeği",
     "authority_policy_change": "Yetki politikası",
@@ -46,6 +47,8 @@ KIND_LABELS: dict[str, str] = {
 }
 
 OUTCOME_LABELS: dict[str, str] = {
+    "linked": "Aynı müşteri olarak işaretlendi",
+    "unlinked": "Birleştirme geri alındı",
     "confirmed": "Onaylandı",
     "rejected": "Reddedildi",
     "undone": "Geri alındı",

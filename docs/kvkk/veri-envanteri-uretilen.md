@@ -8,7 +8,7 @@
 
 ## Tables
 
-70 tables hold or may hold personal data (73 tables exist).
+72 tables hold or may hold personal data (75 tables exist).
 
 | Table | Whose | Purpose | Columns (category) | Retention class | Retention job | On organisation erasure | Third parties |
 |---|---|---|---|---|---|---|---|
@@ -33,6 +33,8 @@
 | `compliance_certifications` | member | a signed compliance certification | `certifier_name` (identity), `certifier_role` (free_text), `statements` (free_text) | books | `erasure_leftovers` (enforced) | deleted | - |
 | `connector_connections` | company | a connected external system | `config_json` (free_text), `last_error` (free_text), `secret_enc` (credential) | account | `erasure_leftovers` (enforced) | deleted | - |
 | `counterparty_aliases` | counterparty | two spellings declared one supplier | `alias_name` (identity), `alias_token` (pseudonym), `canonical_name` (identity), `canonical_token` (pseudonym), `created_by` (pseudonym), `revoked_by` (pseudonym) | account | `erasure_leftovers` (enforced) | deleted | - |
+| `customer_contacts` | counterparty | how to reach a customer, typed in by the owner | `contact_person` (identity), `display_name` (identity), `email` (contact), `note` (free_text), `party_token` (pseudonym), `phone` (contact), `updated_by` (pseudonym) | account | `erasure_leftovers` (enforced) | deleted | - |
+| `customer_links` | counterparty | two spellings the owner declared one customer | `created_by` (pseudonym), `name_a` (identity), `name_b` (identity), `revoked_by` (pseudonym), `token_a` (pseudonym), `token_b` (pseudonym) | account | `erasure_leftovers` (enforced) | deleted | - |
 | `data_exports` | anyone | a company-wide export bundle (the file holds the whole company's data) | `file_path` (free_text), `requested_by` (pseudonym) | operational | `erasure_leftovers` (enforced) | deleted | - |
 | `data_sources` | anyone | an additional uploaded file | `file_path` (free_text), `filename` (free_text), `label` (free_text) | books | `erasure_leftovers` (enforced) | deleted | - |
 | `decision_logs` | member | the decision journal | `created_by` (pseudonym), `outcome_note` (free_text), `rationale` (free_text) | operational | `erasure_leftovers` (enforced) | deleted | - |

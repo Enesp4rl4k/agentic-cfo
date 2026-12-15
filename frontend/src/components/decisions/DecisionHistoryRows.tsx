@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { CustomerLink } from "@/components/musteri/CustomerLink";
 import { useI18n } from "@/hooks/useI18n";
 import type { HistoryRow } from "@/lib/api/decisionHistory";
 import { changeText, moneyText, stateLabel, whoText, type MemberNames } from "@/lib/decision-history";
@@ -14,9 +15,10 @@ function Subject({ row, locale }: { row: HistoryRow; locale: string }) {
   const name = s.counterparty || s.title;
   if (!name && s.amount_cents === null) return <span className="text-muted-foreground">{h.subjectNone}</span>;
   const direction = ({ payable: h.directionPayable, receivable: h.directionReceivable } as Record<string, string>)[s.direction ?? ""];
+  const card = s.direction === "receivable" && s.item_id && s.counterparty ? { id: s.item_id, name: s.counterparty } : null;
   return (
     <span>
-      {name}
+      {card ? <CustomerLink itemId={card.id} name={card.name} /> : name}
       {s.amount_cents !== null && s.currency ? ` · ${moneyText(s.amount_cents, s.currency, locale)}` : null}
       {direction ? <span className="text-muted-foreground"> · {direction}</span> : null}
     </span>

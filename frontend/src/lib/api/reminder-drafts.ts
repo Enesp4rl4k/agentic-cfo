@@ -48,6 +48,17 @@ export type ReminderHistoryRow = {
   by: string | null;
 };
 
+export type ReminderContact = {
+  email: string | null;
+  /** Digits with the country code and no plus: what a wa.me link takes. */
+  phone: string | null;
+  /** The same number as "+90 532 123 45 67". */
+  phone_display?: string | null;
+  contact_person?: string | null;
+  /** The details come from the customer card. */
+  from_card?: boolean;
+};
+
 export type ReminderDraft = {
   customer: string;
   open_item_id: string;
@@ -65,8 +76,8 @@ export type ReminderDraft = {
   basis_truncated: boolean;
   promise: ReminderPromise;
   unknowns: ReminderUnknown[];
-  /** What the records hold for the customer. Today always null: nothing is pre-filled. */
-  contact: { email: string | null; phone: string | null };
+  /** What the owner typed on the customer card; all null when nothing is held (nothing is pre-filled or guessed). */
+  contact: ReminderContact;
   history: ReminderHistoryRow[];
 };
 

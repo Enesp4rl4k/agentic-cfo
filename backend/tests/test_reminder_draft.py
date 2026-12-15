@@ -144,7 +144,8 @@ async def test_the_draft_for_a_customer_lists_its_overdue_items_and_what_is_unkn
     assert data["customer"] == "Mavi AŞ" and data["item_count"] == 2
     assert [b["days_overdue"] for b in data["basis"]] == [33, 14] and [b["document_no"] for b in data["basis"]] == ["F-1", None]
     assert [t["currency"] for t in data["totals"]] == ["TRY", "USD"]
-    assert data["contact"] == {"email": None, "phone": None} and "token" not in data
+    assert data["contact"] == {"email": None, "phone": None, "phone_display": None, "contact_person": None, "from_card": False}
+    assert "token" not in data
     assert {u["code"]: u["count"] for u in data["unknowns"]} == {
         "document_no_missing": 1, "no_due_date": 1, "contact_not_held": 1, "dispute_not_tracked": 1}
     assert data["promise"] == {"state": "none", "dates": [], "suggested": True}

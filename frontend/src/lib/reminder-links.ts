@@ -1,6 +1,6 @@
 /**
  * The two links a reminder draft offers. They are plain links the person clicks: this app sends nothing.
- * A recipient is put in only when the customer's record holds one, and never guessed; today no record does.
+ * A recipient is put in only when the customer card holds one (typed in by the owner), and never guessed.
  */
 
 /** `mailto:` with the subject and the (possibly edited) text, percent-encoded. A recipient only when the record has one. */

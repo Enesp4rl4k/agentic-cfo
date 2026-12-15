@@ -9,6 +9,7 @@ import { PromisedSection } from "@/components/bu-hafta/PromisedSection";
 import { WeeklyChangeSection } from "@/components/bu-hafta/WeeklyChangeSection";
 import { ObligationsSection } from "@/components/bu-hafta/print/ObligationsSection";
 import { UnknownsSection } from "@/components/bu-hafta/print/UnknownsSection";
+import { PlainCustomerNames } from "@/components/musteri/CustomerLink";
 import { useI18n } from "@/hooks/useI18n";
 import type { PrintSectionId } from "@/lib/print-sections";
 
@@ -26,7 +27,7 @@ export function SectionBody({ id }: Readonly<{ id: PrintSectionId }>) {
     change: <WeeklyChangeSection />,
     waiting: <WaitingSection />,
   };
-  return <div data-print-section={id}>{bodies[id]}</div>;
+  return <div data-print-section={id}><PlainCustomerNames>{bodies[id]}</PlainCustomerNames></div>;
 }
 
 /** The notices that say the paper is partial: what the owner left out, and what this role is not given. */

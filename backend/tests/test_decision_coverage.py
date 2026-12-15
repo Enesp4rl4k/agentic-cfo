@@ -142,6 +142,10 @@ _PLATFORM_OPERATOR = [
 ]
 
 
+_CUSTOMER_CONTACT = [
+    ("PUT", "/api/v1/ledger/customers/{key}/contact"),
+    ("DELETE", "/api/v1/ledger/customers/{key}/contact"),
+]
 
 NOT_A_DECISION: dict[Route, str] = {}
 for _routes, _why in (
@@ -156,6 +160,7 @@ for _routes, _why in (
     (_OTHER_REGISTER, "the management-recommendation register (DecisionLog, outcome tracking): a different, older register than the decision record"),
     (_PLATFORM_OPERATOR, "platform administration or demo data, not a company's decision"),
     (_ERASURE, "only asks: nothing is decided and nothing is touched until the owner confirms (confirm, cancel and the operator's scheduling each write an `erasure` decision record; the erasure itself keeps its own hash-chained proof, `OrgErasureRecord`)"),
+    (_CUSTOMER_CONTACT, "a customer's e-mail, phone and contact person the owner types in or deletes: reference data about a third party, not a decision about money; who changed it last and when are on the row, and the values are kept OUT of the append-only decision record on purpose (it cannot be erased per person)"),
     (_WORKING_INPUTS, "removes a queued run or an input the same writer added; nothing in the books changes"),
 ):
     for _route in _routes:
