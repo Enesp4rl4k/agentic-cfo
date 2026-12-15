@@ -19,7 +19,8 @@ from openpyxl import Workbook
 
 from app.core.clock import business_tz
 from app.services.decision_history import KNOWN, NOT_TRACKED
-from app.services.decision_history_labels import FACT_LABELS, KIND_LABELS, OUTCOME_LABELS
+from app.services.decision_history_labels import fact_label, kind_label, outcome_label
+from app.services.decision_snapshot_labels import snapshot_lines, tr_amount
 
 HEADERS = (
     "Tarih", "Kim", "Tür", "Karar", "Karşı taraf / konu", "Yön", "Tutar", "Para birimi", "Önce", "Sonra",
@@ -39,28 +40,15 @@ def safe_text(value: Any) -> str:
     return "'" + text if text.startswith(_FORMULA_START) else text
 
 
-def tr_money(cents: int) -> str:
-    """`1250050` -> `12.500,50` (integer cents in, Turkish writing out)."""
-    whole, frac = divmod(abs(int(cents)), 100)
-    return f"{'-' if cents < 0 else ''}{whole:,}".replace(",", ".") + f",{frac:02d}"
-
-
 def _snapshot_text(snapshot: Mapping[str, Any] | None) -> str:
-    if not snapshot:
-        return ""
-    parts = []
-    for key, value in snapshot.items():
-        if value is None or isinstance(value, dict | list):
-            continue
-        shown = tr_money(value) if str(key).endswith(("_cents", "_kurus")) and isinstance(value, int) else value
-        parts.append(f"{key}: {shown}")
-    return "; ".join(parts)
+    """The snapshot in plain Turkish ("Eylem türü: Erken tahsilat; Durum: İnceleme bekliyor"); never a raw key."""
+    return "; ".join(snapshot_lines(snapshot))
 
 
 def _fact_text(fact: Mapping[str, Any]) -> str:
-    parts = [fact["on"], FACT_LABELS.get(fact["type"], fact["type"])]
+    parts = [fact["on"], fact_label(fact["type"])]
     if fact["amount_cents"] is not None:
-        parts.append(f"{tr_money(fact['amount_cents'])} {fact['currency'] or ''}".rstrip())
+        parts.append(tr_amount(fact["amount_cents"], fact["currency"]))
     if fact["to_date"]:
         parts.append(f"(tarih: {fact['to_date']})")
     return " ".join(parts)
@@ -86,7 +74,7 @@ def export_cells(row: Mapping[str, Any], names: Mapping[str, str]) -> list[Any]:
     cents = s["amount_cents"]
     return [
         row["decided_at"].astimezone(business_tz()).strftime("%Y-%m-%d %H:%M"), safe_text(_who(row, names)),
-        safe_text(KIND_LABELS.get(row["kind"], row["kind"])), safe_text(OUTCOME_LABELS.get(row["outcome"], row["outcome"])),
+        safe_text(kind_label(row["kind"])), safe_text(outcome_label(row["outcome"])),
         safe_text(s["counterparty"] or s["title"] or ""), _DIRECTION.get(s["direction"] or "", ""),
         None if cents is None else Decimal(cents) / 100, s["currency"] or "",
         safe_text(_snapshot_text(row["before"])), safe_text(_snapshot_text(row["after"])),

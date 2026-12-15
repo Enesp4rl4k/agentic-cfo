@@ -15,24 +15,23 @@ export function moneyText(cents: number | null | undefined, currency: string | n
   return formatCurrency(cents / 100, currency, locale);
 }
 
-const isCents = (key: string) => key.endsWith("_cents") || key.endsWith("_kurus");
-
-/** "alan: değer; alan: değer" of one frozen snapshot; money keys are written in the snapshot's own currency. */
-export function snapshotText(data: Record<string, unknown> | null, locale: string): string {
-  if (!data) return "";
-  const currency = typeof data.currency === "string" ? data.currency : null;
-  return Object.entries(data)
-    .filter(([, v]) => v !== null && v !== undefined && typeof v !== "object")
-    .map(([k, v]) => {
-      const shown = isCents(k) && typeof v === "number" ? moneyText(v, currency, locale) : String(v);
-      return `${k}: ${shown}`;
-    })
-    .join("; ");
+/** A snapshot in words: the server's own lines , never the record's raw keys. */
+export function snapshotText(lines: readonly string[] | null | undefined): string {
+  return (lines ?? []).join("; ");
 }
 
 /** Before and after side by side; either may be missing, and both missing is the empty string. */
-export function changeText(row: Pick<HistoryRow, "before" | "after">, locale: string): { before: string; after: string } {
-  return { before: snapshotText(row.before, locale), after: snapshotText(row.after, locale) };
+export function changeText(row: Pick<HistoryRow, "before_lines" | "after_lines">): { before: string; after: string } {
+  return { before: snapshotText(row.before_lines), after: snapshotText(row.after_lines) };
+}
+
+/** A decision kind or outcome in words; a code with no word is a neutral phrase, never the code itself. */
+export function kindLabel(d: Log, kind: string): string {
+  return (d.kinds as Record<string, string>)[kind] ?? d.unknownKind;
+}
+
+export function outcomeLabel(d: Log, outcome: string): string {
+  return (d.outcomes as Record<string, string>)[outcome] ?? d.unknownOutcome;
 }
 
 export function whoText(

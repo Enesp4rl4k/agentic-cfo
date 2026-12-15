@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,9 +16,15 @@ type BultenCopy = ReturnType<typeof useI18n>["t"]["bulten"];
 export function BriefingAnswer({ briefing, copy }: Readonly<{ briefing: MondayBriefing; copy: BultenCopy }>) {
   const queryClient = useQueryClient();
   const can = useCan("edit"); // the answer is a writer's (POST /briefing/monday/respond): a read-only member is not shown buttons that 403
+  const [changing, setChanging] = useState(false);
   const answer = useMutation({
     mutationFn: (response: BriefingResponse) =>
       respondToMondayBriefing(response, briefing.week_start, briefing.fingerprint),
+    // The server holds the answer: reload the briefing and it comes back with it (and stays after a reload).
+    onSuccess: () => {
+      setChanging(false);
+      void queryClient.invalidateQueries({ queryKey: BRIEFING_KEY });
+    },
     // 409: the briefing changed after it was loaded (or there is no analysis yet).
     // Load the current one so the owner answers what is true now.
     onError: (error) => {
@@ -32,6 +39,20 @@ export function BriefingAnswer({ briefing, copy }: Readonly<{ briefing: MondayBr
     ["dismissed", copy.dismissed],
   ];
   if (!can.allowed) return null;
+  const recorded = (briefing.answer as { response?: BriefingResponse } | null | undefined)?.response;
+  const recordedLabel = buttons.find(([response]) => response === recorded)?.[1];
+  if (recordedLabel && !changing) {
+    // Answered: say what is on record, once. Nothing asks again; changing it is the person's own step.
+    return (
+      <Card className="space-y-2 p-5" data-testid="briefing-recorded">
+        <p className="m-0 text-sm font-medium">{copy.recorded.replace("{answer}", recordedLabel)}</p>
+        {recorded === "done" && <p className="m-0 text-sm text-muted-foreground">{copy.savedDoneUnverified}</p>}
+        <Button type="button" variant="outline" className="min-h-[44px]" onClick={() => setChanging(true)}>
+          {copy.change}
+        </Button>
+      </Card>
+    );
+  }
   return (
     <Card className="space-y-3 p-5">
       <h2 className="tc-display m-0 text-[22px] leading-tight">{copy.answerTitle}</h2>

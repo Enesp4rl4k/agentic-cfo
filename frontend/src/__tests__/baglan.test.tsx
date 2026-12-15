@@ -323,7 +323,7 @@ describe("Verilerimi Bağla", () => {
   it("ends with the weekly loop, this being the first step", async () => {
     render(<BaglanPage />);
     const loop = await screen.findByRole("contentinfo", { name: "Haftalık döngü" });
-    expect(loop.querySelector("[aria-current='page']")?.textContent).toContain("OBSERVE");
+    expect(loop.querySelector("[aria-current='page']")?.textContent).toContain("Gözle");
     expect(within(loop).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
       "/nakit-radari", "/onay", "/reports",
     ]);

@@ -11,8 +11,8 @@ vi.mock("@/hooks/useI18n", () => ({ useI18n: () => ({ locale: "tr", t: tr }) }))
 const base: DecisionEntry = {
   id: "d1", kind: "settlement_match", target_type: "open_item_match", target_id: "m1", outcome: "confirmed",
   decided_by: "u1", decided_via: "human", rule_id: null, decided_at: "2024-02-16T10:00:00Z", reason: null,
-  evidence_refs: [{ type: "open_item", id: "abcdef123456" }], before: { amount_cents: 28500000 },
-  after: { status: "confirmed" }, supersedes_id: null, superseded_by_id: null,
+  evidence_refs: [{ type: "open_item", id: "abcdef123456" }], before: { amount_cents: 28500000 }, before_lines: ["Tutar: 285.000,00 TRY"],
+  after: { status: "confirmed" }, after_lines: ["Durum: Onaylandı"], supersedes_id: null, superseded_by_id: null,
 };
 
 describe("decision log rows", () => {

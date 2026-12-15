@@ -1,5 +1,5 @@
 /**
- * Visual-defect fixes: the decision log's outcome badges speak the user's language (unknown codes stay raw),
+ * Visual-defect fixes: the decision log's outcome badges speak the user's language (unknown codes become a neutral phrase),
  * the /kararlar page sits in the same container as its sibling pages, and a radar row's reminder mark can
  * not push the amount off the first line.
  */
@@ -36,9 +36,10 @@ describe("decision outcome badges", () => {
     expect(screen.queryByText(code)).toBeNull();
   });
 
-  it("keeps an unknown code visible as it is", () => {
+  it("says an unknown code in a neutral phrase, never as the code", () => {
     render(<DecisionList entries={[entry("brand_new_code")]} />);
-    expect(screen.getByText("brand_new_code")).toBeTruthy();
+    expect(screen.getByText("Kayda geçti")).toBeTruthy();
+    expect(screen.queryByText("brand_new_code")).toBeNull();
   });
 
   it("has every outcome label in both languages", () => {
