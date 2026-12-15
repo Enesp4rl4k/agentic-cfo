@@ -96,7 +96,7 @@ async def test_same_kind_with_two_candidates_is_not_merged_but_flagged(client):
     flagged = [r for r in _rows(radar) if r["possible_duplicate_of"]]
     assert flagged, "an undecidable pair must be shown, not hidden"
     assert {r["duplicate_note"] for r in flagged} == {DUPLICATE_NOTE}
-    assert any(r["instrument"] == "recurring" for r in flagged) and any(r["instrument"] == "tax" for r in flagged)
+    assert {r["instrument"] for r in flagged} >= {"recurring", "tax"}
     assert all(len(r["sources"]) == 1 for r in flagged)  # nothing was merged
     assert_one_obligation_one_row(radar)
 
@@ -118,7 +118,8 @@ async def test_rent_invoice_open_for_the_same_month_replaces_the_projected_rent(
     radar = await _radar(client, org_id)
 
     feb = [r for r in _rows(radar) if r["expected_date"].startswith("2025-02") and "kira" in (r["description"] or "").lower()]
-    assert len(feb) == 1 and feb[0]["instrument"] == "invoice"
+    assert len(feb) == 1
+    assert feb[0]["instrument"] == "invoice"
     assert feb[0]["sources"] == [SRC_INVOICE, SRC_STATEMENT]
     assert feb[0]["amount_cents"] == 25_000_00
     # The months with no invoice yet still carry the projected rent.
@@ -166,3 +167,16 @@ async def test_promises_and_cheques_are_not_a_second_source(client):
     assert [r["id"] for r in inflows].count(inflows[0]["id"]) == 1
     assert sum(w.inflow_cents for w in radar.weeks) == 50_000_00
     assert_one_obligation_one_row(radar)
+
+
+async def test_a_merged_tax_row_is_still_a_tax_for_the_proposals(client):
+    """Öneri türü (gap_proposals) birleştirilmiş vergi satırında da vergi: satıcıya vade uzatımı önerilmez."""
+    from app.services import gap_proposals as gp
+
+    _, org_id, _ = await kullanici(client, "cift_oneri@example.com")
+    await _upload(client, org_id, *_tax_history(), meta=_statement("2025-01-31", 900_000_00))
+    radar = await _radar(client, org_id)
+    sgk = next(r for r in _rows(radar) if r["basis_inputs"].get("tax_type") == "sgk")
+    assert sgk["sources"] == [SRC_STATEMENT, SRC_CALENDAR]
+    assert gp.payable_kind(sgk["instrument"], sgk["counterparty"], sgk["description"]) == gp.TAX
+    assert gp.institution(sgk["counterparty"], sgk["description"]) == "SGK ödemesi"

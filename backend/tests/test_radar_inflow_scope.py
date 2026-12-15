@@ -45,12 +45,16 @@ async def test_no_receivables_says_so_and_does_not_predict(client):
         radar = await compute_cash_radar(db, org_id, anchor_date=ANCHOR)
         briefing = await assemble_monday_briefing(db, org_id, anchor_date=ANCHOR)
     scope = radar.inflow_scope
-    assert scope is not None and scope["none_recorded"] and scope["included_count"] == 0
+    assert scope is not None
+    assert scope["none_recorded"]
+    assert scope["included_count"] == 0
     assert scope["no_receivables"] == "Kayıtlı alacak yok; yalnızca bilinen ödemeler düşüldü."
-    assert scope["statement"] == STATEMENT and "yeni satışlar dahil değil" in STATEMENT
+    assert scope["statement"] == STATEMENT
+    assert "yeni satışlar dahil değil" in STATEMENT
     assert radar.shortfall is not None
     # The mail / print text carries the same sentences, from the same data.
-    assert NO_RECEIVABLES in briefing.full_text and STATEMENT in briefing.full_text
+    assert NO_RECEIVABLES in briefing.full_text
+    assert STATEMENT in briefing.full_text
 
 
 async def test_with_receivables_the_count_and_total_stand_next_to_the_claim(client):
@@ -58,10 +62,13 @@ async def test_with_receivables_the_count_and_total_stand_next_to_the_claim(clie
     async with client._maker() as db:
         radar = await compute_cash_radar(db, org_id, anchor_date=ANCHOR)
     scope = radar.inflow_scope
-    assert scope is not None and not scope["none_recorded"] and scope["no_receivables"] is None
+    assert scope is not None
+    assert not scope["none_recorded"]
+    assert scope["no_receivables"] is None
     assert (scope["included_count"], scope["included_cents"], scope["currency"]) == (1, 10_000_00, "TRY")
     assert scope["included_line"] == "Dahil edilen girişler: 1 kalem, ₺10.000,00."
-    assert STATEMENT in scope["text"] and NO_RECEIVABLES not in scope["text"]
+    assert STATEMENT in scope["text"]
+    assert NO_RECEIVABLES not in scope["text"]
 
 
 async def test_runway_says_how_it_was_measured_and_points_to_the_earlier_gap(client):
@@ -70,31 +77,58 @@ async def test_runway_says_how_it_was_measured_and_points_to_the_earlier_gap(cli
     async with client._maker() as db:
         radar = await compute_cash_radar(db, org_id, anchor_date=ANCHOR)
     runway = radar.runway
-    assert runway is not None and runway["runway_months"] == 4.0
+    assert runway is not None
+    assert runway["runway_months"] == 4.0
     assert runway["method_note"] == "Son 3 ayın ortalama net çıkışına göre; tarihli ödemeleri saymaz."
-    assert radar.shortfall is not None and runway["gap_before_runway"] is True
-    assert f"{radar.shortfall.week}. haftada" in runway["gap_note"] and "daha erken" in runway["gap_note"]
+    assert radar.shortfall is not None
+    assert runway["gap_before_runway"] is True
+    assert f"{radar.shortfall.week}. haftada" in runway["gap_note"]
+    assert "daha erken" in runway["gap_note"]
     # Said to the owner in the briefing too, next to the runway figure.
     async with client._maker() as db:
         text = (await assemble_monday_briefing(db, org_id, anchor_date=ANCHOR)).runway_line
-    assert runway["method_note"] in text and runway["gap_note"] in text
+    assert runway["method_note"] in text
+    assert runway["gap_note"] in text
 
 
 def test_runway_without_a_gap_is_still_labelled_but_points_nowhere():
     out = annotate_runway({"status": "computed", "runway_months": 4.0, "months_used": 3}, None, None, ANCHOR, False)
-    assert out["method_note"] and out["gap_note"] is None and out["gap_before_runway"] is False
+    assert out["method_note"]
+    assert out["gap_note"] is None
+    assert out["gap_before_runway"] is False
 
 
 def test_a_gap_later_than_the_runway_is_not_called_earlier():
     out = annotate_runway({"status": "computed", "runway_months": 1.0, "months_used": 3}, 10, date(2026, 6, 8), ANCHOR, False)
-    assert out["gap_before_runway"] is False and "daha erken" not in out["gap_note"]
+    assert out["gap_before_runway"] is False
+    assert "daha erken" not in out["gap_note"]
 
 
 def test_a_gap_with_no_recorded_receivables_is_not_phrased_as_a_prediction():
     out = annotate_runway({"status": "computed", "runway_months": None, "months_used": 3}, 7, date(2026, 5, 18), ANCHOR, True)
-    assert "eksiye iniyor" not in out["gap_note"] and "eksi görünüyor" in out["gap_note"]
+    assert "eksiye iniyor" not in out["gap_note"]
+    assert "eksi görünüyor" in out["gap_note"]
 
 
 def test_a_runway_that_measured_nothing_gets_no_method_note():
     block = {"status": "insufficient_history", "runway_months": None}
     assert annotate_runway(block, 3, date(2026, 4, 20), ANCHOR, False) == block
+
+
+async def test_the_driver_line_does_not_predict_when_no_receivable_is_recorded(client):
+    from app.services.gap_proposals import driver_sentence
+
+    org_id = await _company(client, "g4")
+    async with client._maker() as db:
+        radar = await compute_cash_radar(db, org_id, anchor_date=ANCHOR)
+    assert radar.shortfall is not None
+    assert radar.inflow_scope["none_recorded"]
+    assert "yalnızca bilinen ödemeler düşüldüğünde bakiye eksi görünüyor" in radar.shortfall.driver
+    assert "eksiye düşüyor" not in radar.shortfall.driver
+    # With a receivable recorded the other side's sentence is unchanged.
+    assert driver_sentence(None, 3, "") == "3. haftada çıkışlar mevcut nakdi aşıyor."
+    org2 = await _company(client, "g5", receivable_cents=10_000_00)
+    async with client._maker() as db:
+        radar2 = await compute_cash_radar(db, org2, anchor_date=ANCHOR)
+    assert radar2.shortfall is not None
+    assert "3. haftada bakiye eksiye düşüyor; o haftanın en büyük çıkışı:" in radar2.shortfall.driver

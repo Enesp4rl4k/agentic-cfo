@@ -64,7 +64,7 @@ export function Runway({ radar, copy, locale }: { radar: CashRadar; copy: Copy; 
 }
 
 /** What the radar's inflows are (server `inflow_scope`), with the count and total behind it; said wherever a gap is. */
-export function InflowScopeNote({ radar }: { radar: CashRadar }) {
+export function InflowScopeNote({ radar }: Readonly<{ radar: CashRadar }>) {
   const scope = radar.inflow_scope;
   if (!scope) return null;
   return (

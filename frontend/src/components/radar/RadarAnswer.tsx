@@ -15,8 +15,9 @@ type Copy = ReturnType<typeof useI18n>["t"]["cashRadar"];
 export function RadarAnswer({ radar, copy, fmt, locale }: { radar: CashRadar; copy: Copy; fmt: (v: number) => string; locale: string }) {
   if (radar.starting_cash_cents === null) return null;
   const gap = radar.shortfall;
+  const gapTemplate = radar.inflow_scope?.none_recorded ? copy.answerGapNoReceivables : copy.answerGap;
   const text = gap
-    ? (radar.inflow_scope?.none_recorded ? copy.answerGapNoReceivables : copy.answerGap)
+    ? gapTemplate
         .replace("{week}", String(gap.week))
         .replace("{start} – {end}", formatDateRange(gap.week_start, gap.week_end, locale))
         .replace("{amount}", fmt(-gap.shortfall_cents / 100))

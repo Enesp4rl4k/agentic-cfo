@@ -407,7 +407,7 @@ async def compute_cash_radar(
         amount = -lowest[0]
         pays = payables[first_gap]
         top = max(pays, key=lambda p: p.amount_cents) if pays else None
-        driver = driver_sentence(top, first_gap + 1, _fmt(top.amount_cents, cur) if top else "")
+        driver = driver_sentence(top, first_gap + 1, _fmt(top.amount_cents, cur) if top else "", not any(receivables))
         collect = [r for week in receivables[first_gap + 1 :] for r in week]
         shortfall = Shortfall(
             week=first_gap + 1,
