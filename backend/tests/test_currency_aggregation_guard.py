@@ -87,6 +87,11 @@ def _journal_is_primary_currency() -> None:
     assert "groups_by_currency" in _read("api/muhasebe.py")
 
 
+def _statement_check_is_one_currency() -> None:
+    body = _function_source("services/ingest/mutabakat.py", "kontrol")
+    assert "birden_cok_para_birimi" in body and body.index("birden_cok_para_birimi") < body.index("secili = ")
+
+
 def _has_no_caller(name: str, module: str) -> Callable[[], None]:
     def check() -> None:
         outside = _callers(name, excluding=module)
@@ -161,6 +166,9 @@ SAFE: dict[str, tuple[str, Callable[[], None] | None]] = {
     "services/inflation_accounting.py::calculate_adjustment": (
         "no module calls the inflation adjustment", _has_no_caller("inflation_accounting", "services/inflation_accounting.py")),
     # --- domain claims that cannot be checked by reading code ---
+    "services/ingest/mutabakat.py::kontrol": (
+        "opening + movements = closing over ONE currency: several currencies without a stated one refuse, and only that currency's rows are summed",
+        _statement_check_is_one_currency),
     "services/ingest/mizan.py::mizan_oku": (
         "domain: an uploaded trial balance is one company's statutory TRY document (VUK)", None),
     "services/ingest/mizan.py::_ust_hesaplari_ayir": (

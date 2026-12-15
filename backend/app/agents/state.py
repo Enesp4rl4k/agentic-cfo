@@ -109,6 +109,9 @@ class CFOState(TypedDict, total=False):
     memory_episode_ids: list[str] | None
     # Org context for memory retrieval
     org_id: str | None
+    # A preview of an upload (ingest.onizleme): the document is read exactly as an upload would read it, except that nothing
+    # is sent to a model and nothing is stored.
+    onizleme: bool
     # The org's standing category corrections (classifier.RuleSpec as dicts),
     # loaded by the caller — nodes hold no DB session. Applied right after
     # ingestion so every downstream figure uses the user's categories.

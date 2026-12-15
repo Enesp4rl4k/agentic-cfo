@@ -113,6 +113,7 @@ _SYNCS = [
 ]
 
 _BRINGS_DATA_IN = [
+    ("POST", "/api/v1/veri/onizle"),     # reads a file and shows it back; stores nothing
     ("POST", "/api/v1/data-quality/validate-and-upload"),
     ("POST", "/api/v1/upload"),
     ("POST", "/api/v1/datasource/{job_id}/{domain}/{source_type}"),

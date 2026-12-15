@@ -1,0 +1,261 @@
+"""The preview of a bank statement: what the system understood, BEFORE anything is written.
+
+`onizle` reads each recognised statement with the very readers an upload uses (`ekle.dosyalari_tani`, `hazirla.hazirla`,
+`data_ingestion._belgeyi_al` and the hold step), on a temporary copy under the storage path that is removed at once, with
+the model switched off (`state["onizleme"]`). It writes nothing to the database. The person confirms by sending the same
+files to `POST /veri/ekle` (the write); `imza` (SHA-256 of the bytes) lets that call check that the file is the one
+previewed. Files that are not bank statements get `durum: "dogrudan"`: they have no preview and are added as before.
+
+The answer is data, not sentences: codes, counts and line numbers. The Turkish and English texts are the frontend's
+(`baglan.onizleme` in the i18n messages), so that a message is written once.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import os
+import shutil
+import uuid
+from collections import Counter
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.agents.data_ingestion import _belgeyi_al, _uncertain_rows_wait
+from app.agents.state import AgentRunConfig, CFOState, SkillResult
+from app.config import get_settings
+from app.services.ingest import schemas as S
+from app.services.ingest.ekle import (
+    MUKERRER,
+    ONIZLEME,
+    REDDEDILDI,
+    SECIM_GEREKLI,
+    TANINMADI,
+    Sahip,
+    _dosya_yaz,
+    _mizan_onizle,
+    dosyalari_tani,
+)
+from app.services.ingest.hazirla import Hazir, bicim_bilgisi, hazirla
+from app.services.ingest.mutabakat import beyanlar, kontrol
+from app.services.ingest.readers import KAYNAK_ADI
+from app.services.ingest.recognize import BELIRSIZ, KESIN, Tanima, para_sutunu_var
+from app.services.ingest.table import OkunamayanDosya
+from app.services.sheet_child import ayirici, kodlama_tani
+
+DOGRUDAN = "dogrudan"
+MAX_LISTELENEN = 25
+_ORNEK = 8
+_METIN_UZANTILARI = ("csv", "txt", "tsv", "sta", "mt940", "940")
+
+
+def _tur(uzanti: str, veri: bytes, hazir: Hazir) -> str:
+    if hazir.mt940 is not None:
+        return "mt940"
+    if uzanti == "xls":
+        return "xls" if veri.startswith(b"\xd0\xcf\x11\xe0") else "xls_metin"
+    return uzanti
+
+
+def _bicim(ad: str, veri: bytes, hazir: Hazir, tanima: Tanima) -> dict[str, Any]:
+    uzanti = ad.rsplit(".", 1)[-1].lower() if "." in ad else ""
+    tur = _tur(uzanti, veri, hazir)
+    out: dict[str, Any] = {"tur": tur, **bicim_bilgisi(hazir), "sayfa_sayisi": hazir.tablolar, "sayfalar": hazir.sayfa_adlari}
+    if hazir.mt940 is not None:
+        out.update(kodlama=hazir.mt940.kodlama, ekstre_sayisi=len(hazir.mt940.ekstreler))
+    elif uzanti in _METIN_UZANTILARI or tur == "xls_metin":
+        metin, kodlama = kodlama_tani(veri)
+        out.update(kodlama=kodlama, ayirici=ayirici(metin))
+    if hazir.tablo is not None and hazir.tablo.gizli_sayfalar:
+        out["gizli_sayfalar"] = list(hazir.tablo.gizli_sayfalar)
+    out["tur_etiketi"] = tanima.etiket
+    return out
+
+
+def _eslesme(hazir: Hazir) -> dict[str, Any]:
+    t = hazir.tablo
+    if t is None:
+        return {"eslesen": [], "tutulan": []}
+    kullanilan = set(hazir.eslesme.values())
+    return {
+        "eslesen": [{"alan": alan, "sutun": sutun} for alan, sutun in hazir.eslesme.items()],
+        "tutulan": [h for h in t.basliklar if h and h not in kullanilan],
+        "para_sutunu": para_sutunu_var(t),
+    }
+
+
+async def _oku(hazir: Hazir, org_id: str | None) -> SkillResult:
+    """The statement read as the analysis reads it, from a temporary copy that is removed before this returns."""
+    dizin = os.path.join(get_settings().storage_local_path, "uploads", "_onizleme", uuid.uuid4().hex)
+    try:
+        yol = await asyncio.to_thread(_dosya_yaz, dizin, f"document.{hazir.uzanti}", hazir.veri)
+        if hazir.kaynak is not None:
+            await asyncio.to_thread(_dosya_yaz, dizin, f"{KAYNAK_ADI}.{hazir.kaynak[0]}", hazir.kaynak[1])
+        state: CFOState = {"file_path": yol, "file_type": hazir.uzanti, "job_id": "onizleme", "org_id": org_id, "onizleme": True}
+        return _uncertain_rows_wait(await _belgeyi_al(yol, hazir.uzanti, state, AgentRunConfig()))
+    finally:
+        await asyncio.to_thread(shutil.rmtree, dizin, True)
+
+
+def _gun(row: dict[str, Any]) -> str:
+    return str(row.get("transaction_date") or "")[:10]
+
+
+def _satir_no(row: dict[str, Any], hazir: Hazir) -> int | None:
+    """The line (row number) of the file this row came from; None when the file's rows were read as several sheets."""
+    t, i = hazir.tablo, row.get("source_index")
+    if t is None or not isinstance(i, int) or not 0 <= i < len(t.kaynak_satirlari):
+        return None
+    return t.kaynak_satirlari[i]
+
+
+def _bekleyenler(bekleyen: list[dict[str, Any]], hazir: Hazir) -> dict[str, Any]:
+    nedenler: dict[str, list[int | None]] = {}
+    for r in bekleyen:
+        for kod in r.get("hold_reasons") or []:
+            nedenler.setdefault(kod, []).append(_satir_no(r, hazir))
+    return {
+        "sorunlar": [
+            {"kod": kod, "adet": len(satirlar), "satirlar": sorted({s for s in satirlar if s is not None})[:MAX_LISTELENEN]}
+            for kod, satirlar in sorted(nedenler.items(), key=lambda kv: -len(kv[1]))
+        ],
+        "satirlar": [
+            {"satir": _satir_no(r, hazir), "nedenler": list(r.get("hold_reasons") or []), "tarih": _gun(r) or None,
+             "aciklama": str(r.get("description") or "")[:80], "tutar_kurus": r.get("amount_cents"), "yon": r.get("type"),
+             "para": r.get("currency")}
+            for r in bekleyen[:MAX_LISTELENEN]
+        ],
+    }
+
+
+def _atlananlar(counts: dict[str, Any]) -> list[dict[str, Any]]:
+    neden = (("bos", "blank"), ("baslik_tekrari", "header_repeats"), ("ozet_satiri", "summary_skipped"),
+             ("gecis_kapanis_kaydi", "account_skipped"), ("baska_sayfanin_tekrari", "sheet_skipped"))
+    out = [{"neden": ad, "adet": int(counts.get(k, 0))} for ad, k in neden if counts.get(k)]
+    for o in out:
+        if o["neden"] == "ozet_satiri":
+            o["ornekler"] = [str(s.get("description", ""))[:60] for s in counts.get("summary_lines", [])[:5]]
+    return out
+
+
+def _para(kabul: list[dict[str, Any]], bekleyen: list[dict[str, Any]], taban: str | None) -> dict[str, Any]:
+    satirlar = [*kabul, *bekleyen]
+    kodlar = Counter(str(r["currency"]) for r in satirlar if r.get("currency"))
+    varsayilan = sum(1 for r in satirlar if r.get("currency_assumed"))
+    belirtilmemis = sum(1 for r in bekleyen if not r.get("currency")) + varsayilan
+    return {
+        "kodlar": dict(kodlar), "belirtilmemis_satir": belirtilmemis, "varsayilan_uygulanan": varsayilan,
+        "taban_onayli": taban, "durum": "belirtilmemis" if belirtilmemis else "karisik" if len(kodlar) > 1 else "belirtilmis",
+    }
+
+
+async def _tekrarlar(db: AsyncSession | None, org_id: str | None, kabul: list[dict[str, Any]]) -> int | None:
+    """How many accepted rows the company's ledger already holds (the same file or an overlapping one uploaded again)."""
+    if db is None or not org_id or not kabul:
+        return None
+    from app.services.ingest.persist import build_transaction
+    from app.services.ledger import record_ids
+    from app.services.ledger_documents import existing_rows, load_aliases
+
+    ids, _ = record_ids(org_id, [build_transaction("onizleme", r) for r in kabul], await load_aliases(db, org_id))
+    return len(await existing_rows(db, org_id, [i for i, _ in ids]))
+
+
+def _mutabakat(hazir: Hazir, kabul: list[dict[str, Any]], bekleyen: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if hazir.mt940 is not None:
+        return [dict(m) for m in hazir.mt940.mutabakat]
+    if hazir.tablo is None:
+        return []
+    sonuc = kontrol(beyanlar(hazir.tablo), [*kabul, *bekleyen])
+    return [sonuc] if sonuc is not None else []
+
+
+def _uyarilar(p: dict[str, Any], hazir: Hazir, counts: dict[str, Any]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = list(hazir.mt940.uyarilar) if hazir.mt940 is not None else []
+    if p["para"]["belirtilmemis_satir"]:
+        out.append({"kod": "para_birimi_belirtilmemis", "params": {"adet": p["para"]["belirtilmemis_satir"]}})
+    if any(m.get("durum") == "tutmuyor" for m in p["mutabakat"]):
+        out.append({"kod": "mutabakat_tutmuyor", "params": {}})
+    if any(s["kod"] == "date_ambiguous" for s in p["bekleyen"]["sorunlar"]):
+        out.append({"kod": "tarih_sirasi_belirsiz", "params": {}})
+    if hazir.tablolar > 1:
+        out.append({"kod": "birden_cok_sayfa", "params": {"adet": hazir.tablolar}})
+    if counts.get("reader_failed"):
+        out.append({"kod": "okuyucu_degisti", "params": {}})
+    if p["sayilar"]["hesaplanamayan"]:
+        out.append({"kod": "satir_hesaba_katilamadi", "params": {"adet": p["sayilar"]["hesaplanamayan"]}})
+    if p["sayilar"]["tekrar"] and p["sayilar"]["tekrar"] == p["sayilar"]["kabul"] and not p["sayilar"]["bekleyen"]:
+        out.append({"kod": "hepsi_zaten_kayitli", "params": {}})
+    out.extend({"kod": "okuma_notu", "params": {"metin": str(n)}} for n in counts.get("notes", []))
+    return out
+
+
+async def _ekstre_onizle(
+    db: AsyncSession | None, sahip: Sahip, veri: bytes, ad: str, tanima: Tanima,
+) -> dict[str, Any]:
+    from app.services.ledger_base import confirmed_base_of
+
+    try:
+        hazir = await asyncio.to_thread(hazirla, veri, ad, tanima)
+    except OkunamayanDosya as exc:      # a limit, a damaged or protected workbook: said as the reader says it
+        return {"durum": REDDEDILDI, "mesaj": str(exc), "imza": hashlib.sha256(veri).hexdigest()}
+    sonuc = await _oku(hazir, sahip.org_id)
+    patch = sonuc.patch or {}
+    kabul, bekleyen = list(patch.get("transactions") or []), list(patch.get("held_transactions") or [])
+    if not kabul and not bekleyen:
+        nedeni = patch.get("unreadable")
+        return {"durum": REDDEDILDI, "mesaj": sonuc.detail, "okunamayan": nedeni, "imza": hashlib.sha256(veri).hexdigest()}
+    counts = patch.get("ingest_counts") or {}
+    gunler = sorted(g for g in (_gun(r) for r in [*kabul, *bekleyen]) if g)
+    tekrar = await _tekrarlar(db, sahip.org_id, kabul)
+    taban = await confirmed_base_of(db, sahip.org_id) if db is not None and sahip.org_id else None
+    p: dict[str, Any] = {
+        "imza": hashlib.sha256(veri).hexdigest(),
+        "bicim": _bicim(ad, veri, hazir, tanima),
+        "eslesme": _eslesme(hazir),
+        "sayilar": {
+            "okunan": int(counts.get("read", 0)) or len(kabul) + len(bekleyen), "kabul": len(kabul), "bekleyen": len(bekleyen),
+            "tekrar": tekrar, "yeni": None if tekrar is None else len(kabul) - tekrar, "hesaplanamayan": int(counts.get("unaccounted", 0)),
+        },
+        "atlanan": _atlananlar(counts),
+        "bekleyen": _bekleyenler(bekleyen, hazir),
+        "para": _para(kabul, bekleyen, taban),
+        "tarih_araligi": {"ilk": gunler[0], "son": gunler[-1]} if gunler else None,
+        "bakiye_zinciri": counts.get("balance_check"),
+        "mutabakat": _mutabakat(hazir, kabul, bekleyen),
+        "ornek": [{"tarih": _gun(r) or None, "aciklama": str(r.get("description") or "")[:80], "tutar_kurus": r.get("amount_cents"),
+                   "yon": r.get("type"), "para": r.get("currency")} for r in kabul[:_ORNEK]],
+    }
+    p["uyarilar"] = _uyarilar(p, hazir, counts)
+    p["onaylanabilir"] = not p["sayilar"]["hesaplanamayan"]
+    return {"durum": ONIZLEME, "onizleme": p, "mesaj": ""}
+
+
+async def onizle(
+    db: AsyncSession | None, sahip: Sahip, gelen: list[tuple[str, bytes]], secim: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Preview every file; nothing is stored. The shape of each entry follows `ekle.dosyalari_ekle`'s, with `durum` one of
+    onizleme (a bank statement, understood), dogrudan (no preview for this kind), secim_gerekli, taninmadi, reddedildi, mukerrer."""
+    dosyalar: list[dict[str, Any]] = []
+    gorulen: set[str] = set()
+    for ad, veri, tanima, sonuc in await dosyalari_tani(gelen, secim):
+        sonuc["tanima"] = tanima.to_dict()
+        if "durum" in sonuc:
+            pass
+        elif tanima.durum == BELIRSIZ:
+            sonuc.update(durum=SECIM_GEREKLI, mesaj=tanima.ozet)
+        elif tanima.durum != KESIN or not tanima.tur or not tanima.alan:
+            sonuc.update(durum=TANINMADI, mesaj=tanima.ozet)
+        elif tanima.tur == S.MIZAN:
+            sonuc.update(await _mizan_onizle(veri, ad))
+        elif tanima.tur == S.BANKA_EKSTRESI and tanima.alan == "cfo":
+            imza = hashlib.sha256(veri).hexdigest()
+            if imza in gorulen:
+                sonuc.update(durum=MUKERRER, mesaj="Bu dosya bu gönderimde bir kez daha var; bir kez eklendi.")
+            else:
+                gorulen.add(imza)
+                sonuc.update(await _ekstre_onizle(db, sahip, veri, ad, tanima))
+        else:
+            sonuc.update(durum=DOGRUDAN, mesaj="Bu dosya türü için önizleme yok; onaylarsanız doğrudan eklenir.")
+        dosyalar.append(sonuc)
+    return {"dosyalar": dosyalar}
