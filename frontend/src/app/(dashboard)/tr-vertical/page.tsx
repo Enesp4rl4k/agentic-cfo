@@ -15,7 +15,7 @@ import { ConfidenceBreakdown } from "@/components/ui/confidence-breakdown";
 import { DefensibilityPacketCard } from "@/components/smmm/DefensibilityPacketCard";
 import { EDefterCard } from "@/components/smmm/EDefterCard";
 import { useI18n } from "@/hooks/useI18n";
-import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { NoPermissionNotice, RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { isForbidden } from "@/lib/forbidden";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import type { MessageTree } from "@/lib/i18n";
@@ -252,6 +252,8 @@ export default function TrVerticalPage() {
   // moment the user walked to the approval queue and came back. Ask the
   // server instead of relying on what this page happens to remember.
   const [journalReady, setJournalReady] = useState(false);
+  // The question could not be answered (403 = no permission): said on screen, never read as "no journal".
+  const [journalError, setJournalError] = useState<unknown>(null);
 
   const { t, locale } = useI18n();
   const tv = t.trVertical;
@@ -271,9 +273,12 @@ export default function TrVerticalPage() {
   }, []);
 
   useEffect(() => {
+    setJournalError(null);
     if (!jobId) { setJournalReady(false); return; }
     let live = true;
-    void hasApprovedJournal(jobId).then((ok) => { if (live) setJournalReady(ok); });
+    hasApprovedJournal(jobId)
+      .then((ok) => { if (live) setJournalReady(ok); })
+      .catch((e) => { if (live) { setJournalReady(false); setJournalError(e); } });
     return () => { live = false; };
   }, [jobId]);
 
@@ -380,6 +385,9 @@ export default function TrVerticalPage() {
           journal — not only while this page still remembers running it. The
           natural path is run → approve the queue → come back and seal, and that
           walk used to leave both cards behind. */}
+      {jobId && !!journalError && !journalReady && result?.stage !== "done" && (
+        <RequestFailureNotice error={journalError} message={tv.journalCheckFailed} />
+      )}
       {jobId && (journalReady || result?.stage === "done") && (
         <div className="space-y-4">
           <DefensibilityPacketCard jobId={jobId} />

@@ -7,13 +7,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { state } = vi.hoisted(() => ({ state: { fail: null as Error | null, calls: 0 } }));
+const { state } = vi.hoisted(() => ({ state: { fail: null as Error | null, calls: 0, result: {} as Record<string, unknown> } }));
 const validateAndUpload = {
-  mockReset: () => { state.fail = null; state.calls = 0; },
+  mockReset: () => { state.fail = null; state.calls = 0; state.result = {}; },
   get calls() { return state.calls; },
 };
 vi.mock("@/lib/api/data_quality", () => ({
-  validateAndUpload: async () => { state.calls += 1; if (state.fail) throw state.fail; return {}; },
+  validateAndUpload: async () => { state.calls += 1; if (state.fail) throw state.fail; return state.result; },
   acceptColumnMapping: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams("") }));
@@ -69,5 +69,34 @@ describe("upload screen", () => {
     expect(msg.textContent).toContain("notlar.txt");
     expect(msg.textContent).toContain(".csv, .xlsx, .xls, .pdf, .xml");
     expect(validateAndUpload.calls).toBe(0);
+  });
+
+  const review = (encoding: string) => ({
+    validation: {
+      health_score: 55, health_label: "fair", row_count: 3, column_count: 2, encoding, delimiter: ";", columns: [],
+      row_issues: [], column_mapping: {}, summary: "Dosya okundu", recommendations: [], score_breakdown: {},
+      error_count: 0, warning_count: 0,
+    },
+    job_id: null, started: false, blocked_reason: null,
+  });
+
+  it("the file-check report says 'Harfler sorunsuz okundu' for UTF-8 and keeps the technical encoding name in the tooltip only", async () => {
+    state.result = review("utf-8");
+    renderPage();
+    await act(async () => { fireEvent.change(fileInput(), { target: { files: [file("ekstre.csv")] } }); });
+    const region = await screen.findByRole("region", { name: "Dosya kontrol raporu" });
+    expect(region.textContent).toContain("Harfler sorunsuz okundu");
+    expect(region.textContent).not.toContain("Karakter kodlaması");
+    expect(region.textContent).not.toContain("utf-8");
+    expect(screen.getByText("Harfler sorunsuz okundu")).toHaveAttribute("title", "Karakter kodlaması: utf-8");
+  });
+
+  it("does not claim 'sorunsuz' for a file that is not UTF-8", async () => {
+    state.result = review("cp1254");
+    renderPage();
+    await act(async () => { fireEvent.change(fileInput(), { target: { files: [file("ekstre.csv")] } }); });
+    const region = await screen.findByRole("region", { name: "Dosya kontrol raporu" });
+    expect(region.textContent).toContain("Harfler okundu; dosyayı UTF-8 olarak kaydetmek daha güvenli");
+    expect(region.textContent).not.toContain("sorunsuz");
   });
 });

@@ -20,7 +20,7 @@ import { LedgerCard } from "@/components/command-center/LedgerCard";
 import { ReviewQueueCard } from "@/components/command-center/ReviewQueueCard";
 import { DecisionLogPanel } from "@/components/ui/decision-log-panel";
 import { MacroStressTestCard } from "@/components/macro/MacroStressTestCard";
-import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { NoPermissionNotice, RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { isForbidden } from "@/lib/forbidden";
 import { shouldRetryQuery } from "@/lib/query-retry";
 import { brand } from "@/lib/branding";
@@ -219,6 +219,8 @@ export default function CommandCenterPage() {
   const [refreshing, setRefreshing] = useState(false);
 
   const [brief, setBrief] = useState<DecisionBrief | null>(null);
+  // A brief that could not be read (403 or a failure) is not "no brief yet": the panel's empty text would say that.
+  const [briefError, setBriefError] = useState<unknown>(null);
   const [periodHistory, setPeriodHistory] = useState<SemanticPeriodSummary[]>([]);
   const [selectedPeriod, setSelectedPeriod] = useState<string | undefined>();
   const [rebuildingBrief, setRebuildingBrief] = useState(false);
@@ -230,9 +232,11 @@ export default function CommandCenterPage() {
     try {
       const res = await getDecisionBrief(periodKey);
       setBrief(res.brief);
+      setBriefError(null);
       if (!selectedPeriod) setSelectedPeriod(res.period_key);
-    } catch {
+    } catch (e) {
       setBrief(null);
+      setBriefError(e);
     } finally {
       setBriefTried(true);
     }
@@ -365,6 +369,9 @@ export default function CommandCenterPage() {
         <DownloadBoardDeckButton />
       </div>
 
+      {briefError && !brief ? (
+        <RequestFailureNotice error={briefError} message={t.roleGate.loadFailed} />
+      ) : (
       <DecisionBriefPanel
         brief={brief}
         periodOptions={periodHistory}
@@ -375,6 +382,7 @@ export default function CommandCenterPage() {
         onApprove={() => void handleApproveBrief()}
         approving={approvingBrief}
       />
+      )}
 
       {brief && (
         <div className="rounded-lg border border-border bg-card p-6">

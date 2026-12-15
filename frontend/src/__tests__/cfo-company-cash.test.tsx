@@ -4,10 +4,10 @@
  * or a forecast "Stabil" for a runway that was simply not calculated.
  */
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 
-const { state } = vi.hoisted(() => ({ state: { alerts: {} as Record<string, unknown>, radar: undefined as Record<string, unknown> | undefined } }));
+const { state } = vi.hoisted(() => ({ state: { alerts: {} as Record<string, unknown>, alertsError: undefined as unknown, radar: undefined as Record<string, unknown> | undefined } }));
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("job=j1") }));
 vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkModule);
@@ -38,7 +38,7 @@ vi.mock("@/hooks/useCFO", () => ({
     isLoading: false,
     job: { job_id: "j1", status: "completed", filename: "faturalar.csv" },
   }),
-  useTopAlerts: () => ({ data: state.alerts }),
+  useTopAlerts: () => ({ data: state.alerts, error: state.alertsError }),
   useReports: () => ({ data: [], isLoading: false }),
 }));
 vi.mock("recharts", () => {
@@ -59,6 +59,8 @@ const runway = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("/cfo company cash", () => {
+  afterEach(() => { state.alertsError = undefined; });
+
   it("shows the radar's own runway card for the company, not the file's", () => {
     state.alerts = { top_alerts: [], total_raw: 0, has_critical: false, company_runway: null };
     state.radar = { runway: runway() };
@@ -112,5 +114,22 @@ describe("/cfo company cash", () => {
     render(<CFOPage />);
     expect(screen.getByTestId("company-runway-unavailable")).toHaveTextContent("hesaplanmadı");
     expect(screen.queryByTestId("runway-value")).toBeNull();
+  });
+  it("says the alerts could not be loaded instead of dropping the section (a failed request is not 'no alerts')", () => {
+    state.alerts = {};
+    state.alertsError = Object.assign(new Error("boom"), { status: 500 });
+    state.radar = { runway: runway() };
+    render(<CFOPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Uyarılar yüklenemedi; bu, uyarı olmadığı anlamına gelmez.");
+    expect(screen.queryByTestId("no-permission")).toBeNull();
+  });
+
+  it("says 'no permission' for the alerts when the server refuses (403), not 'no alerts'", () => {
+    state.alerts = {};
+    state.alertsError = Object.assign(new Error("forbidden"), { status: 403 });
+    state.radar = { runway: runway() };
+    render(<CFOPage />);
+    expect(screen.getByTestId("no-permission")).toBeInTheDocument();
+    expect(screen.queryByText(/Uyarılar yüklenemedi/)).toBeNull();
   });
 });

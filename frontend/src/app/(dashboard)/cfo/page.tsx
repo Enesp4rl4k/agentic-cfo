@@ -527,9 +527,18 @@ function CompanyCashSection() {
   );
 }
 
-function AlertsSection({ alerts }: { alerts: TopAlert[] }) {
+function AlertsSection({ alerts, error }: Readonly<{ alerts: TopAlert[]; error?: unknown }>) {
   const { t } = useI18n();
   const cfo = t.roleDashboards.cfo;
+  // A failed or refused request is not "no alerts": the section says so instead of vanishing.
+  if (error) {
+    return (
+      <section aria-label={cfo.sections.alerts}>
+        <SectionHeader icon={ShieldAlert} title={cfo.sections.alerts} subtitle={cfo.body.alertsSubtitle} />
+        <RequestFailureNotice error={error} message={cfo.body.alertsLoadFailed} className="mt-3" />
+      </section>
+    );
+  }
   // The runway alert is the company's and is said in the cash box above, once.
   const shown = alerts.filter((a) => a.source !== "runway");
   if (!shown.length) return null;
@@ -542,9 +551,9 @@ function AlertsSection({ alerts }: { alerts: TopAlert[] }) {
         subtitle={cfo.body.alertsSubtitle}
       />
       <div className="mt-3 space-y-2">
-        {shown.map((alert, i) => (
+        {shown.map((alert) => (
           <div
-            key={i}
+            key={`${alert.source}|${alert.message}`}
             className={cn(
               "rounded-lg border px-3.5 py-3 text-sm",
               alert.level === "critical"
@@ -639,7 +648,7 @@ export default function CFOPage() {
   const cfo = t.roleDashboards.cfo;
 
   const { data: dashboard, isLoading, isError, error, running, job } = useDashboard(jobId);
-  const { data: topAlerts } = useTopAlerts(jobId);
+  const { data: topAlerts, error: alertsError } = useTopAlerts(jobId);
 
   if (!jobId && contextRefused) return <NoPermissionNotice className="mx-auto block max-w-4xl p-6" />;  // not "no data yet"
   if (!jobId) return <CFOEmptyState />;
@@ -698,7 +707,7 @@ export default function CFOPage() {
       <CompanyCashSection />
 
       {/* Alerts — top priority */}
-      <AlertsSection alerts={topAlerts?.top_alerts ?? []} />
+      <AlertsSection alerts={topAlerts?.top_alerts ?? []} error={alertsError} />
 
       {/* Everything below is this one file's own calculation, and says so */}
       {job?.filename && (

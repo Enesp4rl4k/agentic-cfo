@@ -19,6 +19,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import business_today
 from app.core.currency_totals import normalise
 from app.models.open_item import OpenItem
 from app.models.open_item_match import OpenItemMatch
@@ -149,8 +150,11 @@ def _detay(k: Kalem, son: date) -> list[Any]:
 
 
 async def kalem_sayfalari(db: AsyncSession, org_id: str, ay: str) -> KalemSonucu:
-    ilk, son = month_bounds(ay)
-    aralik = f"{bicim.gun(ilk)} - {bicim.gun(son)} (durum {bicim.gun(son)} itibarıyla)"
+    ilk, ay_sonu = month_bounds(ay)
+    # A month that is not over yet is read as of today: a due date still ahead is not "overdue", and a payment that
+    # has not happened yet is not counted. Its "month end" figures are the figures as of that day (the range line says so).
+    son = min(ay_sonu, business_today())
+    aralik = f"{bicim.gun(ilk)} - {bicim.gun(ay_sonu)} (durum {bicim.gun(son)} itibarıyla" + ("" if son == ay_sonu else "; ay henüz bitmedi") + ")"
     dayanak = (f"Belge tarihi {bicim.gun(son)} ve öncesi olan kalemler; ay sonundaki kalan tutar = belge tutarı - onaylı banka "
                "eşleşmeleri (ay sonuna kadar). Çek ve senetler ayrı sayfadadır. Para birimleri toplanmaz.")
     kalemler = await _oku(db, org_id, ilk, son)
@@ -220,10 +224,10 @@ def _yas_satirlari(s: KalemSonucu, toplam: dict[tuple[str, str, str], list[int]]
         for dilim in YAS_DILIMLERI:
             adet, tutar = toplam.get((yon, kod, dilim), [0, 0])
             if adet:
-                s.yas.satirlar.append(["Alacak" if yon == "alacak" else "Borç", kod or None, dilim, str(adet), tutar])
+                s.yas.satirlar.append(["Alacak" if yon == "alacak" else "Borç", kod or None, dilim, adet, tutar])
             genel[0] += adet
             genel[1] += tutar
-        s.yas.satirlar.append(["Alacak" if yon == "alacak" else "Borç", kod or None, "Toplam", str(genel[0]), genel[1]])
+        s.yas.satirlar.append(["Alacak" if yon == "alacak" else "Borç", kod or None, "Toplam", genel[0], genel[1]])
 
 
 def _kalem_eksikleri(s: KalemSonucu, kalemler: list[Kalem], son: date, vadesiz: dict[tuple[str, str], int]) -> None:

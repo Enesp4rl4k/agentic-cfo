@@ -29,6 +29,11 @@ import { apiClient } from "@/lib/api/client";
 
 // ── Health score helpers ──────────────────────────────────────────────────────
 
+/** The server detects the encoding; UTF-8 (with or without a byte-order mark) is the one that reads every Turkish letter safely. */
+function isUtf8(encoding: string): boolean {
+  return /^utf-?8(-sig)?$/i.test(encoding);
+}
+
 function healthColor(score: number): string {
   if (score >= 90) return "text-emerald-400";
   if (score >= 75) return "text-emerald-400";
@@ -638,7 +643,10 @@ export default function UploadPage() {
                 <div>
                   <p className="font-semibold">{validation.summary}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {up.review.encoding}: {validation.encoding} · {up.review.delimiter}:{" "}
+                    <span title={up.review.encodingTitle.replace("{value}", validation.encoding)}>
+                      {isUtf8(validation.encoding) ? up.review.encodingOk : up.review.encodingOther}
+                    </span>{" "}
+                    · {up.review.delimiter}:{" "}
                     {validation.delimiter === "\t" ? "TAB" : `"${validation.delimiter}"`}
                   </p>
                 </div>

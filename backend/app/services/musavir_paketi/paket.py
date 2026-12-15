@@ -65,7 +65,7 @@ def _eksik_sayfasi(ay: str, eksikler: list[Eksik]) -> Sayfa:
     )
     sirali = sorted(eksikler, key=lambda e: (_KATEGORI_SIRASI.get(e.kategori, 99), e.baslik, e.para_birimi or "", e.aciklama))
     for no, e in enumerate(sirali, start=1):
-        sayfa.satirlar.append([no, _KATEGORI_ADI.get(e.kategori, e.kategori), e.baslik, e.aciklama, e.sayi,
+        sayfa.satirlar.append([no, _KATEGORI_ADI.get(e.kategori, e.kategori), e.baslik, e.aciklama, "" if e.sayi is None else e.sayi,
                                e.para_birimi or "", e.sayfa or "", e.soru or ""])
     return sayfa
 
