@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import { useOperatorWithoutCompany } from "@/hooks/useOperatorWithoutCompany";
+import { useNoCompanyYet } from "@/hooks/useNoCompanyYet";
 import { useBeyondViewerScope } from "@/hooks/useBeyondViewerScope";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -84,7 +84,7 @@ async function testSlackApi(): Promise<{ sent: boolean }> {
 
 /** Poll every 30s — drives the bell badge count */
 export function useNotifications(unreadOnly = false) {
-  const noCompany = useOperatorWithoutCompany();
+  const noCompany = useNoCompanyYet();
   const beyondViewer = useBeyondViewerScope(); // /notifications is not on the viewer list
   return useQuery<NotificationsResponse>({
     enabled: !noCompany && beyondViewer,
@@ -97,7 +97,7 @@ export function useNotifications(unreadOnly = false) {
 
 /** Lightweight unread count — polls every 20s */
 export function useUnreadCount(): number {
-  const noCompany = useOperatorWithoutCompany();
+  const noCompany = useNoCompanyYet();
   const beyondViewer = useBeyondViewerScope();
   const { data } = useQuery<NotificationsResponse>({
     enabled: !noCompany && beyondViewer,
@@ -110,7 +110,10 @@ export function useUnreadCount(): number {
 }
 
 export function useNotificationPreferences() {
+  const beyondViewer = useBeyondViewerScope(); // the preferences are a member's: a read-only member's are a 403
+  const noCompany = useNoCompanyYet();
   return useQuery<NotificationPreferences>({
+    enabled: !noCompany && beyondViewer,
     queryKey: ["notification-preferences"],
     queryFn: fetchPreferences,
     staleTime: 5 * 60_000,

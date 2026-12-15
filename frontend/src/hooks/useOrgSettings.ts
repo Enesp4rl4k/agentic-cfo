@@ -5,7 +5,7 @@ import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import { useCallback } from "react";
 import { apiClient } from "@/lib/api/client";
-import { useOperatorWithoutCompany } from "@/hooks/useOperatorWithoutCompany";
+import { useNoCompanyYet } from "@/hooks/useNoCompanyYet";
 import { effectiveCurrencyOf } from "@/lib/effective-currency";
 
 export type OrgSettings = {
@@ -77,7 +77,7 @@ export function useOrgSettings() {
   const qc = useQueryClient();
   const { data: session, status } = useSession();
   const noCompanyYet = noCompanyYetOnAuthPage(usePathname(), session?.user?.orgId);
-  const operatorWithoutCompany = useOperatorWithoutCompany(); // no company to ask about on the operator's page
+  const operatorWithoutCompany = useNoCompanyYet(); // no company to ask about on the operator's page
 
   const { data, isLoading, error } = useQuery<OrgSettings | null>({
     queryKey: ORG_SETTINGS_KEY,

@@ -14,12 +14,11 @@ import { getJobStatus } from "@/lib/api/cfo";
 import { IngestCounts } from "@/components/held-rows/IngestCounts";
 import { DirectionMappings } from "@/components/held-rows/DirectionMappings";
 import { DecisionHistoryToggle } from "@/components/decisions/DecisionHistoryToggle";
+import { BaseCurrencyCard } from "@/components/org/BaseCurrencyCard";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { FileDirectionCard } from "@/components/held-rows/FileDirectionCard";
 import {
   answerFileDirection,
-  confirmBaseCurrency,
-  getBaseCurrency,
   listDirectionMappings,
   listFileQuestions,
   listHeldRows,
@@ -57,10 +56,8 @@ export default function BekleyenKayitlarPage() {
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<HeldCorrection>({});
-  const [currency, setCurrency] = useState("");
 
   const rows = useQuery({ queryKey: [...HELD_KEY, jobId ?? "all"], queryFn: () => listHeldRows(jobId) });
-  const base = useQuery({ queryKey: ["base-currency"], queryFn: getBaseCurrency });
   const upload = useQuery({
     queryKey: ["job-ingest", jobId],
     queryFn: () => getJobStatus(jobId as string),
@@ -93,17 +90,11 @@ export default function BekleyenKayitlarPage() {
     onSuccess: refreshed,
     onError: () => setFailed(true),
   });
-  const confirm = useMutation({
-    mutationFn: () => confirmBaseCurrency(currency.trim().toUpperCase()),
-    onSuccess: refreshed,
-    onError: () => setFailed(true),
-  });
 
   // Rows of a file waiting on its one question are answered through that question, not one by one.
   const list = (rows.data ?? []).filter((r) => !r.direction_file);
   const fileList = files.data?.files ?? [];
   const canRemember = files.data?.canRemember ?? false;
-  const waitingForCurrency = list.some((r) => r.reasons.includes("currency_unknown"));
   const reasonText = (code: string) => (copy.reasons as Record<string, string>)[code] ?? copy.reasons.unknown;  // a code with no wording is never shown raw
   const sameDocument = (row: HeldRow) =>
     row.document_id ? list.filter((o) => o.job_id === row.job_id && o.document_id === row.document_id) : [];
@@ -116,26 +107,7 @@ export default function BekleyenKayitlarPage() {
       {failed && <p role="alert" className="text-sm text-destructive">{copy.actionFailed}</p>}
       {rows.isError && <p role="alert" className="text-sm text-destructive">{copy.failed}</p>}
 
-      {waitingForCurrency && !base.data?.confirmed && (
-        <Card className="space-y-2 p-4">
-          <p className="text-sm font-semibold">{copy.currencyTitle}</p>
-          <p className="text-sm text-muted-foreground">{copy.currencyBody}</p>
-          <div className="flex gap-2">
-            <Input
-              aria-label={copy.currency}
-              value={currency}
-              maxLength={3}
-              placeholder="TRY"
-              onChange={(e) => setCurrency(e.target.value)}
-              className="w-24"
-            />
-            <Button disabled={currency.trim().length !== 3 || confirm.isPending} onClick={() => confirm.mutate()}>
-              {copy.currencyConfirm}
-            </Button>
-          </div>
-          {org && <DecisionHistoryToggle targetType="organization" targetId={org.org_id} kind="base_currency_confirmation" />}
-        </Card>
-      )}
+      <BaseCurrencyCard orgId={org?.org_id} />
 
       {fileList.map((file) => (
         <div key={`${file.job_id}-${file.file_key}`} className="space-y-2">

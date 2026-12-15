@@ -109,7 +109,7 @@ describe("registering", () => {
     await user.type(field("password"), "StrongPassword123!");
     await user.click(screen.getByRole("button", { name: /Devam Et/ }));
     await user.type(await waitFor(() => field("orgName")), "Acme");
-    await user.click(screen.getByRole("button", { name: "Şirket Oluştur" }));
+    await user.click(screen.getByRole("button", { name: "Şirketi oluştur" }));
 
     expect(await screen.findByText("E-postanızı kontrol edin")).toBeInTheDocument();
     await waitFor(() => expect(signIn).not.toHaveBeenCalled());

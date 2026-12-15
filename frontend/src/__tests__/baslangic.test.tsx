@@ -7,10 +7,14 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const { api } = vi.hoisted(() => ({
+const { api, session } = vi.hoisted(() => ({
   api: { baslangicDurumu: vi.fn(), firmaOlustur: vi.fn() },
+  session: { update: vi.fn(), orgId: null as string | null },
 }));
 vi.mock("@/lib/api/baslangic", () => api);
+vi.mock("next-auth/react", () => ({
+  useSession: () => ({ status: "authenticated", data: { user: { orgId: session.orgId, role: "owner" } }, update: session.update }),
+}));
 vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkModule);
 vi.mock("@/lib/api/ledger", async () => (await import("./dashboard-mocks")).ledgerModule);
 // The page renders through useI18n, which resolves the org locale — these assertions pin a tr-TR org's copy.
@@ -63,6 +67,10 @@ const radar = (over: Record<string, unknown> = {}) => ({
 describe("Başlangıç", () => {
   beforeEach(() => {
     Object.values(api).forEach((f) => f.mockReset());
+    session.update.mockReset();
+    session.update.mockResolvedValue(null);
+    session.orgId = null;
+    window.localStorage.clear();
     ledgerSpies.getCashRadar.mockReset();
     ledgerSpies.getCashRadar.mockResolvedValue(radar());
   });
@@ -82,6 +90,37 @@ describe("Başlangıç", () => {
     fireEvent.change(screen.getByLabelText("Firma adı"), { target: { value: "Yıldız Tekstil" } });
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(api.firmaOlustur).toHaveBeenCalledWith("Yıldız Tekstil"));
+  });
+
+  it("refreshes the session from the server right after the company is created (the cookie said analyst, no company)", async () => {
+    api.baslangicDurumu.mockResolvedValue(durum({ firma: { var: false, ad: null }, veri: { analiz_sayisi: 0, parasut_bagli: false } }));
+    api.firmaOlustur.mockResolvedValue(undefined);
+    renderPage();
+    await screen.findByLabelText("Firma adı");
+    fireEvent.change(screen.getByLabelText("Firma adı"), { target: { value: "Yıldız Tekstil" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(session.update).toHaveBeenCalledTimes(1));
+    expect(api.firmaOlustur.mock.invocationCallOrder[0]).toBeLessThan(session.update.mock.invocationCallOrder[0]);
+  });
+
+  it("starts the company field with the name typed at sign-up, editable, and forgets it once saved", async () => {
+    window.localStorage.setItem("tiphys.pending-company-name", "Yıldız Tekstil");
+    api.baslangicDurumu.mockResolvedValue(durum({ firma: { var: false, ad: null }, veri: { analiz_sayisi: 0, parasut_bagli: false } }));
+    api.firmaOlustur.mockResolvedValue(undefined);
+    renderPage();
+    const alan = (await screen.findByLabelText("Firma adı")) as HTMLInputElement;
+    await waitFor(() => expect(alan.value).toBe("Yıldız Tekstil"));
+    expect(screen.getByText("Kayıtta yazdığınız ad burada hazır; isterseniz değiştirin.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(api.firmaOlustur).toHaveBeenCalledWith("Yıldız Tekstil"));
+    await waitFor(() => expect(window.localStorage.getItem("tiphys.pending-company-name")).toBeNull());
+  });
+
+  it("heals a session that still carries no company when the server says the company exists", async () => {
+    api.baslangicDurumu.mockResolvedValue(durum());
+    renderPage();
+    await screen.findByText(/Gerekli 4 adımdan/);
+    await waitFor(() => expect(session.update).toHaveBeenCalled());
   });
 
   it("says an analysis is waiting for approval, with why, and links to the one place that decides", async () => {

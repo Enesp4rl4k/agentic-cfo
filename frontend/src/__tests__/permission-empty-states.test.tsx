@@ -26,6 +26,7 @@ vi.mock("@/hooks/useOrgSettings", () => ({
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("job=job-1") }));
 vi.mock("@/hooks/useCFO", () => ({
+  useJobs: () => ({ data: [], isLoading: false }),
   useTransactions: () => tx.result,
   useCorrectCategory: () => ({ mutate: vi.fn(), isPending: false }),
 }));

@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useSession } from "next-auth/react";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { isReadOnlyViewer } from "@/lib/roles";
 import { Shield, AlertTriangle, Zap, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
@@ -188,6 +191,8 @@ export default function RiskPage() {
 
   // "Has data" is what the company actually uploaded, never the mere fact of having an account.
   const jobs = useJobs();
+  // A read-only member cannot list analyses or run this: "no data" would be a claim about the company, not about them.
+  const viewer = isReadOnlyViewer(useSession().data?.user?.role);
   const hasData = Boolean(activeCFOJobId) || (jobs.data ?? []).some((j) => j.status === "completed");
   const dataKnown = Boolean(activeCFOJobId) || !jobs.isLoading;
 
@@ -236,14 +241,15 @@ export default function RiskPage() {
             </span>
           )}
         </div>
-        <Button onClick={handleLoad} disabled={active.loading || !hasData} size="sm" variant="outline">
+        <Button onClick={handleLoad} disabled={active.loading || !hasData || viewer} size="sm" variant="outline">
           <RefreshCw className={cn("h-4 w-4 mr-2", active.loading && "animate-spin")} />
           {active.loading ? t.risk.loading : t.risk.run}
         </Button>
       </div>
 
       {/* No data state */}
-      {!report && !active.loading && (
+      {!report && !active.loading && viewer && <NoPermissionNotice />}
+      {!report && !active.loading && !viewer && (
         <Card className="p-8 text-center space-y-3">
           <Shield className="h-10 w-10 text-muted-foreground mx-auto" />
           <p className="font-medium">{t.risk.empty.heading}</p>

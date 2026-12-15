@@ -4137,6 +4137,51 @@ export type MessageTree = {
       failed: string;
     };
   };
+  firstRun: {
+    registerSteps: {
+      account: string;
+      company: string;
+      companyTitle: string;
+      companyNameLabel: string;
+      createCompany: string;
+    };
+    registerErrors: {
+      emailInvalid: string;
+      emailTaken: string;
+      passwordShort: string;
+      passwordRejected: string;
+      nameInvalid: string;
+      general: string;
+      unreachable: string;
+      fixBelow: string;
+    };
+    companyName: {
+      carried: string;
+    };
+    currency: {
+      title: string;
+      body: string;
+      label: string;
+      placeholder: string;
+      confirm: string;
+      saving: string;
+      confirmed: string;
+      failed: string;
+      ownerOnly: string;
+    };
+    uploadAllowance: {
+      left: string;
+      none: string;
+      billingLink: string;
+      unreadable: string;
+    };
+    emptyPages: {
+      openLatest: string;
+      noResultTitle: string;
+      noResultBody: string;
+      noResultCta: string;
+    };
+  };
   emailVerification: {
     title: string;
     verifying: string;
@@ -9191,6 +9236,51 @@ export const en: MessageTree = {
       requestNew: "Request a new link",
       tooMany: "Too many attempts. Wait a little and try again.",
       failed: "The password could not be changed. Try again.",
+    },
+  },
+  firstRun: {
+    registerSteps: {
+      account: "Account",
+      company: "Company",
+      companyTitle: "Create your company",
+      companyNameLabel: "Company name",
+      createCompany: "Create company",
+    },
+    registerErrors: {
+      emailInvalid: "The e-mail address does not look valid. Example: name@company.com",
+      emailTaken: "An account with this e-mail address already exists. Sign in or reset your password.",
+      passwordShort: "The password must be at least 8 characters.",
+      passwordRejected: "This password was not accepted. Try a longer or less guessable one.",
+      nameInvalid: "The name is not valid. Enter your first and last name.",
+      general: "Sign-up did not complete. Check the details and try again.",
+      unreachable: "The server could not be reached. Check your connection and try again.",
+      fixBelow: "Nothing was created. Fix the field below; what you typed is kept, only retype the password.",
+    },
+    companyName: {
+      carried: "The name you entered at sign-up is here; change it if you like.",
+    },
+    currency: {
+      title: "Your company's currency",
+      body: "You choose the currency; Tiphys does not guess. It is used to read rows that name no currency and to label the totals. Your choice is written to the decision record.",
+      label: "Currency",
+      placeholder: "Choose a currency",
+      confirm: "Confirm the currency",
+      saving: "Saving…",
+      confirmed: "The company currency was confirmed as {code}.",
+      failed: "The currency could not be saved. Try again.",
+      ownerOnly: "Only the company's owner or an admin can confirm the company currency.",
+    },
+    uploadAllowance: {
+      left: "This plan allows {limit} files a month; you have {left} left.",
+      none: "This plan allows {limit} files a month and this month's allowance is used up. It comes back on {date}.",
+      billingLink: "See your plan on the Billing page",
+      unreadable: "This month's file allowance could not be read just now; you can still try the upload.",
+    },
+    emptyPages: {
+      openLatest: "Opening the latest analysis…",
+      noResultTitle: "This analysis has nothing to show here",
+      noResultBody: "Your file was read and the analysis finished, but it produced nothing for this page. You do not need to upload the file again; you can see your cash position on the Cash radar.",
+      noResultCta: "Go to the Cash radar",
     },
   },
   emailVerification: {

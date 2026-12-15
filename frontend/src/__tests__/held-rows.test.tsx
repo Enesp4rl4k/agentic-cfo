@@ -12,6 +12,7 @@ vi.mock("@/lib/api/heldRows", async () => (await import("./dashboard-mocks")).he
 vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
 vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkModule);
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("") }));
+vi.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated", data: { user: { role: "owner" } } }) }));
 
 import BekleyenKayitlarPage from "@/app/(dashboard)/bekleyen-kayitlar/page";
 import { HeldRowsLink } from "@/components/held-rows/HeldRowsLink";
@@ -65,13 +66,16 @@ describe("İncelemenizi bekleyen kayıtlar", () => {
     await waitFor(() => expect(rejectHeldRows).toHaveBeenCalledWith({ ids: ["h1"] }));
   });
 
-  it("asks for the company currency once, because rows wait for it", async () => {
+  it("asks for the company currency with a list and no value chosen, and confirms what the person picks", async () => {
     const user = userEvent.setup();
     renderWithQuery(<BekleyenKayitlarPage />);
-    await screen.findByText("Şirketinizin para birimi nedir?");
-    await user.type(screen.getAllByLabelText("Para birimi")[0], "try");
-    await user.click(screen.getByRole("button", { name: "Onayla" }));
-    await waitFor(() => expect(confirmBaseCurrency).toHaveBeenCalledWith("TRY"));
+    await screen.findByText("Şirketinizin para birimi");
+    const secim = screen.getByLabelText("Para birimi") as HTMLSelectElement;
+    expect(secim.value).toBe("");
+    expect(screen.getByRole("button", { name: "Para birimini onayla" })).toBeDisabled();
+    await user.selectOptions(secim, "TRY");
+    await user.click(screen.getByRole("button", { name: "Para birimini onayla" }));
+    await waitFor(() => expect(confirmBaseCurrency).toHaveBeenCalledWith("TRY", false));
   });
 
   it("says when nothing waits", async () => {

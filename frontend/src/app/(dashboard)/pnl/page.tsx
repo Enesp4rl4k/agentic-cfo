@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useAnalysisJob } from "@/hooks/useAnalysisJob";
+import { OpeningLatest } from "@/components/job-state/OpeningLatest";
+import { NoResultForJob } from "@/components/job-state/NoResultForJob";
 import {
   BarChart,
   Bar,
@@ -427,14 +429,13 @@ function EmptyState() {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function PnLPage() {
-  const searchParams = useSearchParams();
-  const jobId = searchParams.get("job");
+  const { jobId, loading: jobsLoading } = useAnalysisJob();
 
   const { data: dashboard, isLoading, running, job, ledgerPending, ledgerStalled } = useDashboard(jobId);
   const ledgerUpdate = ledgerPending ? "guncelleniyor" : ledgerStalled ? "takildi" : null;
   const { t } = useI18n();
 
-  if (!jobId) return <EmptyState />;
+  if (!jobId) return jobsLoading ? <OpeningLatest /> : <EmptyState />;
   if (running) return <RunningNotice job={job} jobId={jobId} />;
   if (!isLoading && !dashboard) {
     if (job?.status === "failed") return <FailedNotice job={job} jobId={jobId} />;
@@ -443,7 +444,7 @@ export default function PnLPage() {
     return (
       <>
         <div className="p-5 pb-0"><LedgerUpdateNotice state={ledgerUpdate} /></div>
-        <EmptyState />
+        {job?.status === "completed" ? <NoResultForJob /> : <EmptyState />}
       </>
     );
   }
