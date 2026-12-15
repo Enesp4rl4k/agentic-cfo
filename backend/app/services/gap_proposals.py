@@ -131,6 +131,16 @@ def repeats_by_nature(description: str | None) -> bool:
     return _by_words(description) is not None
 
 
+def institution(counterparty: str | None, description: str | None) -> str:
+    """"SGK ödemesi" for social security, "GİB ödemesi" for the tax office's lines, the neutral wording when the label says neither."""
+    folded = fold(f"{description or ''}")
+    if re.search(r"\bsgk", folded):
+        return "SGK ödemesi"
+    if re.search(r"\b(vergi|kdv|muhtasar|stopaj|gecici)", folded):
+        return "GİB ödemesi"
+    return PAYMENT_PROPOSALS[TAX].title
+
+
 def receivable_kind(instrument: str) -> str:
     if instrument in ("cheque", "promissory_note"):
         return CHEQUE_NOTE
@@ -155,6 +165,8 @@ def payment_action(row: Row, week: int, amount: str, date_text: str) -> dict[str
         proposal, item_name(row.instrument, row.counterparty, row.description),
         week=str(week), amount=amount, date=date_text,
     )
+    if kind == TAX:  # each tax line names its own office, never the shared "GİB / SGK" label
+        title = title.replace(proposal.title, institution(row.counterparty, row.description), 1)
     return {"type": proposal.action_type, "title": title, "detail": detail}
 
 

@@ -6,6 +6,7 @@ A sentence about whom to talk to is attached only to the kinds that table lists 
 from __future__ import annotations
 
 import re
+from itertools import pairwise
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -163,4 +164,29 @@ def test_the_runway_never_calls_a_salary_or_a_tax_a_one_off() -> None:
         assert "tek seferlik" not in note(repeating), repeating
         assert "olduğu gibi hesaba katıldı" in note(repeating)
     assert "tek seferlik olabilir" in note("Makine alımı")
+
+
+def test_each_tax_line_names_its_own_office() -> None:
+    sgk = _pay(Row("tax", "GİB / SGK", "SGK prim ödemesi (dönem 2026-11)"))
+    kdv = _pay(Row("tax", "GİB / SGK", "KDV (dönem 2026-11)"))
+    muhtasar = _pay(Row("tax", "GİB / SGK", "Muhtasar beyanname (dönem 2026-11)"))
+    assert sgk["title"].startswith("SGK ödemesi:")
+    assert kdv["title"].startswith("GİB ödemesi:") and muhtasar["title"].startswith("GİB ödemesi:")
+    assert _pay(Row("tax", "GİB / SGK", "Başka"))["title"].startswith("Vergi veya SGK ödemesi")
+
+
+async def test_no_sentence_of_the_demo_company_repeats_a_word_and_none_sends_a_salary_or_tax_to_a_supplier(ortam) -> None:  # noqa: F811
+    """What /nakit-radari, /bu-hafta and the PDF show is this API answer (`Shortfall.actions`); the other surfaces add no words."""
+    _, kimlik = await _kur(ortam, _load())
+    radar = await _veri(ortam, "/ledger/cash-radar", kimlik)
+    sentences = [radar["shortfall"]["driver"]] + [a["title"] + ". " + a["detail"] for a in radar["shortfall"]["actions"]]
+    for p in (p for w in radar["weeks"] for p in w["payables"]):  # every payable as the gap's largest outflow
+        row = Row(p["instrument"], p["counterparty"], p["description"], p["amount_cents"], p["expected_date"])
+        action = _pay(row)
+        sentences += [action["title"] + ". " + action["detail"], gp.driver_sentence(row, 3, "₺1,00")]
+        if gp.payable_kind(p["instrument"], p["counterparty"], p["description"]) in (gp.PAYROLL, gp.TAX):
+            assert "tedarik" not in (action["title"] + action["detail"]).lower().replace((p["counterparty"] or "\0").lower(), "")
+    for text in sentences:
+        words = re.findall(r"[\wçğıöşüÇĞİÖŞÜ]+", text.lower())
+        assert not [a for a, b in pairwise(words) if a == b and not a.isdigit()], text
 
