@@ -15,6 +15,8 @@ import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
 import { useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
 import { useI18n } from "@/hooks/useI18n";
+import { WEEK_PRINT_ROUTE } from "@/lib/routes";
+import Link from "next/link";
 
 /**
  * The week's management on one screen, built only from what the app already reads: the cash radar, the Monday
@@ -30,6 +32,9 @@ export default function BuHaftaPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-8 p-4 sm:p-8">
       <PageHead step={1} title={copy.title} subtitle={copy.subtitle} />
+      <Link href={WEEK_PRINT_ROUTE} className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary underline-offset-4 hover:underline">
+        {t.haftalikOzet.openLink}
+      </Link>
       <AccessDeniedNotice />
       <ReadOnlyNotice />
       <LedgerUpdateNotice state={ledgerUpdate} />

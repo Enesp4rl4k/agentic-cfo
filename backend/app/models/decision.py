@@ -107,6 +107,10 @@ class DecisionKind(StrEnum):
     # Who else receives the Monday briefing (the owner's standing choice about the accountant).
     BRIEFING_RECIPIENTS = "briefing_recipients"
 
+    # A person prepares the week's picture for paper (print or PDF): who, when, which sections were on it and
+    # which were left out. The sheet itself is never copied here, and nothing is sent anywhere.
+    SUMMARY_PREPARED = "summary_prepared"
+
 
 class ReadClass(StrEnum):
     """The least role that may READ a decision of a kind: it follows who may see the thing it is about.
@@ -151,6 +155,7 @@ DECISION_READ: dict[DecisionKind, ReadClass] = {
     _K.AUTOMATION_RULE_CHANGE: _R.WRITER,
     _K.BRIEFING_RELEASE: _R.WRITER,
     _K.OWNER_STATEMENT: _R.WRITER,
+    _K.SUMMARY_PREPARED: _R.WRITER,
     _K.SIZE_PROFILE: _R.WRITER,
     _K.AUTHORITY_POLICY_CHANGE: _R.WRITER,
     _K.MEMBER_CHANGE: _R.WRITER,

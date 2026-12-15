@@ -13,9 +13,9 @@ import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/hooks/useI18n";
 import { getReceivableChases } from "@/lib/api/receivable-chase";
 import { delayFor, promisePassedFirst } from "@/lib/receivable-promise";
-import { payablesThisWeek, receivablesAgeing, receivablesThisWeek, type AgeingBucket, type ItemRow } from "@/lib/bu-hafta";
+import { payablesThisWeek, receivablesAgeing, receivablesThisWeek, scopeReceivables, type AgeingBucket, type ItemRow, type ReceivablesPart } from "@/lib/bu-hafta";
 
-function Group({ title, rows, totalCents, fmt, locale, children, showDue, extra, customerLinks }: Readonly<{
+export function Group({ title, rows, totalCents, fmt, locale, children, showDue, extra, customerLinks }: Readonly<{
   title: string;
   rows: ItemRow[];
   totalCents: number;
@@ -59,13 +59,14 @@ export function PayablesSection() {
 }
 
 /** Week 1's receivables, and the overdue ones grouped by how late they are. The owner may mark one as chased; that moves no figure. */
-export function ReceivablesSection() {
+export function ReceivablesSection({ part = "all", title }: Readonly<{ part?: ReceivablesPart; title?: string }>) {
   const { t } = useI18n();
   const copy = t.buHafta;
   const { query, fmt, locale } = useBuHaftaRadar();
   const chases = useQuery({ queryKey: CHASES_KEY, queryFn: getReceivableChases });
-  const view = query.data ? receivablesThisWeek(query.data) : null;
-  const ageing = query.data ? receivablesAgeing(query.data) : null;
+  const scoped = query.data ? scopeReceivables(query.data, part) : null; // the print view asks for one half at a time
+  const view = scoped ? receivablesThisWeek(scoped) : null;
+  const ageing = scoped ? receivablesAgeing(scoped) : null;
   const none = view && ageing && view.weekRows.length === 0 && !ageing.hasAny;
   const bucketTitle = { late1to30: copy.ageing1, late31to60: copy.ageing2, lateOver60: copy.ageing3 };
   const countText = (b: AgeingBucket) => (b.count === 1 ? copy.ageingCountOne : copy.ageingCount.replace("{n}", String(b.count)));
@@ -81,11 +82,11 @@ export function ReceivablesSection() {
     </>
   );
   return (
-    <Section title={copy.receivablesTitle} query={query} empty={none ? copy.receivablesEmpty : null}>
+    <Section title={title ?? copy.receivablesTitle} query={query} empty={none ? copy.receivablesEmpty : null}>
       {view && ageing && (
         <div className="space-y-3">
           {chases.isError && <p role="alert" className="m-0 text-xs text-destructive">{copy.chasesFailed}</p>}
-          {marks.some((m) => m.promised_on) && (
+          {ageing.hasAny && marks.some((m) => m.promised_on) && (
             <button
               type="button"
               aria-pressed={passedFirst}

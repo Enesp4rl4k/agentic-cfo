@@ -41,6 +41,7 @@ KIND_LABELS: dict[str, str] = {
     "materiality": "Önem eşiği",
     "briefing_recipients": "Mali müşavire bülten",
     "data_export": "Şirket verisi dışa aktarımı",
+    "summary_prepared": "Haftalık özet hazırlandı",
     "retention_policy_change": "Saklama süreleri",
     "llm_data_mode_change": "Yapay zekâya giden veri",
 }
@@ -69,6 +70,7 @@ OUTCOME_LABELS: dict[str, str] = {
     "corrected": "Düzeltildi",
     "sent": "Gönderildi",
     "requested": "İstendi",
+    "prepared": "Hazırlandı",
     "scheduled": "Planlandı",
     "cancelled": "İptal edildi",
     "executed": "Yapıldı",

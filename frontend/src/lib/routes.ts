@@ -27,6 +27,9 @@ export const FIRST_STEPS_ROUTE = "/baslangic";
  */
 export const WEEK_ROUTE = "/bu-hafta";
 
+/** The week as an A4 sheet to print or save as PDF. Its layout draws no menu around it (see the dashboard layout). */
+export const WEEK_PRINT_ROUTE = "/bu-hafta/yazdir";
+
 /** The customer's everyday screen once there is an analysis: the week. The cash radar is one click inside it. */
 export const DAILY_ROUTE = WEEK_ROUTE;
 

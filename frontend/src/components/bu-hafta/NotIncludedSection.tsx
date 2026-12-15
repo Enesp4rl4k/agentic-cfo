@@ -2,6 +2,7 @@
 
 import { proseDates } from "@/lib/format-date";
 import { Card } from "@/components/ui/card";
+import { BalanceAge } from "@/components/bu-hafta/BalanceAge";
 import { Section } from "@/components/bu-hafta/Section";
 import { formatDay } from "@/components/radar/basis";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
@@ -74,6 +75,7 @@ export function NotIncludedSection() {
                 {view.otherCurrencyBalances.map((o) => (
                   <li key={o.currency}>
                     <span className="tc-mono">{money(o.balanceCents, o.currency)}</span> · {formatDay(o.asOf, locale)}
+                    <BalanceAge asOf={o.asOf} anchor={query.data?.anchor_date ?? ""} staleAfterDays={query.data?.opening_cash?.stale_after_days} />
                   </li>
                 ))}
               </ul>

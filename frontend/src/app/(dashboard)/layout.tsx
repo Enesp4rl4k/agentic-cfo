@@ -44,6 +44,7 @@ import { codeLabel } from "@/lib/i18n/codes";
 import { useWaitingCounts } from "@/hooks/useWaitingCounts";
 import { useOperatorWithoutCompany } from "@/hooks/useOperatorWithoutCompany";
 import { recentAnalyses } from "@/lib/recent-analyses";
+import { WEEK_PRINT_ROUTE } from "@/lib/routes";
 
 // Flat list for helpers
 const allNavItems = NAV_GROUPS.flatMap((g) => g.items);
@@ -366,6 +367,10 @@ function Breadcrumb({ pathname }: { pathname: string }) {
 
 // The app is not rendered at all while a current privacy-notice version is unaccepted (`NoticeGate`).
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  // The weekly summary's print view is the paper itself: no menu, top bar, chat or overlays around it.
+  if (usePathname() === WEEK_PRINT_ROUTE) {
+    return <NoticeGate><DocumentLang />{children}</NoticeGate>;
+  }
   return (
     <NoticeGate>
       <DashboardShell>{children}</DashboardShell>
