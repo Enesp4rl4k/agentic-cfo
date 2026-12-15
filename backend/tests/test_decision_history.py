@@ -481,7 +481,7 @@ async def test_the_export_and_the_screen_read_the_snapshots_in_turkish_with_one_
     cell = dict(zip(*list(csv.reader(io.StringIO(resp.content.decode("utf-8-sig"))))[:2], strict=True))
     assert cell["Önce"] == "Durum: İnceleme bekliyor"
     assert set(cell["Sonra"].split("; ")) == {
-        "Eylem: Tahsilatı öne çek", "Eylem türü: Tahsilatı öne çek", "Önerilen tutar: 7.450,00 USD",
+        "Eylem: Tahsilatı öne çek", "Eylem türü: Erken tahsilat", "Önerilen tutar: 7.450,00 USD",
         "Doğrulama: Sahibi bildirdi", "Durum: belirsiz",
     }
     assert cell["Karar"] == "Kayda geçti"  # an outcome with no word: a neutral phrase, not "never_heard_of_it"

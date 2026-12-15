@@ -85,7 +85,7 @@ def test_the_record_reads_in_words_not_in_keys():
         "signature_hash": "abc", "internal_note": "x",
     })
     assert lines == [
-        "Eylem türü: Tahsilatı öne çek", "Durum: İnceleme bekliyor", "Doğrulama: Sahibi bildirdi",
+        "Eylem türü: Erken tahsilat", "Durum: İnceleme bekliyor", "Doğrulama: Sahibi bildirdi",
         "Önerilen tutar: 7.450,00 USD", "Eylem: Mavi AŞ'den tahsilat",
     ]
     text = "; ".join(lines)

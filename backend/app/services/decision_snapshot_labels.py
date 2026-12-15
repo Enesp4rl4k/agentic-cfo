@@ -1,7 +1,7 @@
 """A decision's frozen before / after, in plain Turkish: the same words on the screen's lines and in the export file.
 
 The record keeps machine keys and codes (`action_type: early_collection`, `status: awaiting_review`). A person reads
-"Eylem türü: Tahsilatı öne çek". Three rules, each with a test (`tests/test_decision_snapshot_labels.py`):
+"Eylem türü: Erken tahsilat". Three rules, each with a test (`tests/test_decision_snapshot_labels.py`):
 
   - a key with a word here is written with it; a key without one is LEFT OUT, never written as its code;
   - a value of a coded field (status, kind of action, role...) is written with its word; a code with no word becomes
@@ -38,7 +38,7 @@ FIELD_LABELS: dict[str, str] = {
     "name_b": "Ad (2)",
     "canonical_name": "Birleştirilen ad",
     "alias_name": "Eşlenen ad",
-    "category": "Kategori",
+    "category": "Kayıt kategorisi",
     "due_date": "Vade tarihi",
     "instrument": "Belge türü",
     "number": "Numara",
@@ -90,7 +90,7 @@ FLAG_KEYS = frozenset({
 _OK = "Onaylandı"
 VALUE_LABELS: dict[str, str] = {
     # what the briefing proposes
-    "early_collection": "Tahsilatı öne çek", "collection_followup": "Alacağı takip et", "defer_payment": "Ödemeyi ertele",
+    "early_collection": "Erken tahsilat", "collection_followup": "Alacağı takip et", "defer_payment": "Ödemeyi ertele",
     "financing": "Finansman", "monitor": "Nakit takibi", "none": "Eylem yok", "shortfall_action": "Nakit açığı için eylem",
     "gap_item": "Kalem hakkında bilgi",
     # statuses
@@ -168,5 +168,5 @@ def snapshot_pairs(snapshot: Mapping[str, Any] | None) -> list[tuple[str, str]]:
 
 
 def snapshot_lines(snapshot: Mapping[str, Any] | None) -> list[str]:
-    """`["Eylem türü: Tahsilatı öne çek", "Doğrulama: Sahibi bildirdi"]`, in the snapshot's own order."""
+    """`["Eylem türü: Erken tahsilat", "Doğrulama: Sahibi bildirdi"]`, in the snapshot's own order."""
     return [f"{label}: {value}" for label, value in snapshot_pairs(snapshot)]

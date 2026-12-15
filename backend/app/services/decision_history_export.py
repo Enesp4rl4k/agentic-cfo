@@ -41,7 +41,7 @@ def safe_text(value: Any) -> str:
 
 
 def _snapshot_text(snapshot: Mapping[str, Any] | None) -> str:
-    """The snapshot in plain Turkish ("Eylem türü: Tahsilatı öne çek; Durum: İnceleme bekliyor"); never a raw key."""
+    """The snapshot in plain Turkish ("Eylem türü: Erken tahsilat; Durum: İnceleme bekliyor"); never a raw key."""
     return "; ".join(snapshot_lines(snapshot))
 
 
