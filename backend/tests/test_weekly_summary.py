@@ -58,6 +58,18 @@ async def test_preparing_records_who_when_and_which_sections(client):
     assert "sent" not in str(stored.outcome) and "shared" not in str(stored.outcome)
 
 
+async def test_the_record_says_whether_party_names_were_hidden(client):
+    owner, _, _ = await kullanici(client, "ozet-adlar@example.com")
+    plain = (await client.post(URL, headers=owner, json=_body())).json()["data"]
+    masked = (await client.post(URL, headers=owner, json={**_body(), "names_hidden": True})).json()["data"]
+    assert (plain["names_hidden"], masked["names_hidden"]) == (False, True)
+    rows = {r["id"]: r["names_hidden"] for r in (await client.get(URL, headers=owner)).json()["data"]["rows"]}
+    assert rows == {plain["id"]: False, masked["id"]: True}
+    async with client._maker() as db:
+        stored = (await db.execute(select(Decision).where(Decision.id == masked["id"]))).scalar_one()
+    assert stored.after and stored.after["names_hidden"] is True
+
+
 async def test_a_section_the_sheet_does_not_have_or_a_missing_one_is_refused(client):
     owner, _, _ = await kullanici(client, "ozet-red@example.com")
     unknown = {"included": [*SECTION_IDS[:-1], "uydurma"], "hidden": []}

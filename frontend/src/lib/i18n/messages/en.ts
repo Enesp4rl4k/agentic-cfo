@@ -4384,6 +4384,16 @@ export type MessageTree = {
     preparedRow: string;
     preparedHidden: string;
     preparedAll: string;
+    hideNames: string;
+    hideNamesHelp: string;
+    namesHiddenNotice: string;
+    footerPartialNames: string;
+    footerPartialBoth: string;
+    preparedNamesHidden: string;
+    maskCustomer: string;
+    maskSupplier: string;
+    maskPayee: string;
+    maskParty: string;
     loading: string;
     sections: Record<string, string>;
   };
@@ -9430,6 +9440,16 @@ export const en: MessageTree = {
     preparedRow: "{date} · {by}",
     preparedHidden: "Hidden: {list}",
     preparedAll: "All sections were on it",
+    hideNames: "Hide customer and supplier names",
+    hideNamesHelp: "When on, every name on the printout is replaced by a placeholder that belongs to that printout (Customer 1, Supplier 1 ...); the same party gets the same placeholder in every section. Names inside descriptions are hidden too.",
+    namesHiddenNotice: "Customer and supplier names were hidden in this printout.",
+    footerPartialNames: "Partial summary: customer and supplier names were hidden",
+    footerPartialBoth: "Partial summary: some sections and customer and supplier names were hidden",
+    preparedNamesHidden: "Customer and supplier names were hidden",
+    maskCustomer: "Customer {n}",
+    maskSupplier: "Supplier {n}",
+    maskPayee: "Payee {n}",
+    maskParty: "Party {n}",
     loading: "Loading…",
   },
 };

@@ -133,7 +133,7 @@ describe("Nakit Radarı", () => {
         driver: "3. haftada Ana Tedarikci AS 1.200,00 ödemesi bakiyeyi eksiye düşürüyor.",
         actions: [
           { type: "early_collection", title: "Tahsilatı öne çek: Sadik Musteri", detail: "Alacak bekleniyor.", amount_cents: 20_000_00 },
-          { type: "financing", title: "Finansman ihtiyacı: ₺70.000,00", detail: "Açık 3. haftada başlıyor.", amount_cents: 70_000_00 },
+          { type: "financing", title: "En düşük bakiye: eksi ₺70.000,00", detail: "Açık 3. haftada başlıyor; bakiye 3. haftanın sonunda en düşük seviyesine iniyor.", amount_cents: 70_000_00 },
         ],
       },
     }));
@@ -141,7 +141,7 @@ describe("Nakit Radarı", () => {
     expect(await screen.findByText("Nakit açığı")).toBeTruthy();
     expect(screen.getByText(/Ana Tedarikci AS/)).toBeTruthy();
     expect(screen.getByText("Tahsilatı öne çek: Sadik Musteri")).toBeTruthy();
-    expect(screen.getByText("Finansman ihtiyacı: ₺70.000,00")).toBeTruthy();
+    expect(screen.getByText("En düşük bakiye: eksi ₺70.000,00")).toBeTruthy();
   });
 
   it("lists what the radar does not count", async () => {
