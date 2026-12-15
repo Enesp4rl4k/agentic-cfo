@@ -131,6 +131,9 @@ SAFE: dict[str, tuple[str, Callable[[], None] | None]] = {
     "services/reconciliation.py::settle_from_matches": (
         "sums the matches of one open item; matches are same-currency only",
         _matches_are_same_currency),
+    "services/weekly_change_items.py::settled_since": (
+        "sums the confirmed matches of one open item as they stood at an instant; matches are same-currency only",
+        _matches_are_same_currency),
     "api/ledger.py::get_proposed_settlements": (
         "one transfer paying several invoices: the lumped matches are same-currency (reconciliation)",
         _matches_are_same_currency),

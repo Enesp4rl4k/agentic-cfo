@@ -37,6 +37,8 @@ from app.services import decisions, mail_text, outbox
 from app.services.briefing_promises import section_lines
 from app.services.cash_radar import _fmt, compute_cash_radar
 from app.services.monday_briefing import MondayBriefing, assemble_monday_briefing
+from app.services.weekly_change import compute_weekly_change
+from app.services.weekly_change_mail import change_lines
 
 SOURCE = "monday_briefing"
 RECIPIENT_ROLES = (UserRole.OWNER.value, UserRole.ADMIN.value, UserRole.CFO.value)
@@ -81,7 +83,7 @@ async def has_accountant(db: AsyncSession, org_id: str) -> bool:
     return found.scalar_one_or_none() is not None
 
 
-def _message(briefing: MondayBriefing, data_date: date) -> tuple[str, str]:
+def _message(briefing: MondayBriefing, data_date: date, change: dict[str, Any] | None = None) -> tuple[str, str]:
     """Subject and plain-text body. The sentences come from the briefing in Turkish, so the whole
     e-mail is Turkish whatever the organisation's locale; only the frame (name, dates, signature) is ours."""
     brand = mail_text.brand_name()
@@ -99,6 +101,7 @@ def _message(briefing: MondayBriefing, data_date: date) -> tuple[str, str]:
             briefing.sentence_action,
             *([] if critical else runway),
             *section_lines(getattr(briefing, "promises", None), get_settings().frontend_url.rstrip("/")),  # omitted when nothing qualifies
+            *change_lines(change, get_settings().frontend_url.rstrip("/")),  # "Geçen haftadan bu yana"; the sentence saying there is no last picture, or nothing
             f"{long_date(data_date)} tarihli verilere göre hazırlanmıştır.",
             f"Ayrıntılar ve yanıt: {link}",
         ],
@@ -231,7 +234,7 @@ async def enqueue_briefing_emails(
     again for the same week."""
     if not briefing.has_data:
         return []
-    subject, body = _message(briefing, anchor_date)
+    subject, body = _message(briefing, anchor_date, await compute_weekly_change(db, org_id, today=anchor_date))
     held = HELD_FOR_ACCOUNTANT if await has_accountant(db, org_id) else None
     rows = []
     for address in await recipients(db, org_id):
@@ -296,7 +299,7 @@ async def release_briefing(
                 "released": 0, "refreshed": False, "needs_confirmation": True,
                 "changes": diff_facts(old, new), "fingerprint": new_fp,
             }
-        subject, body = _message(current, today)
+        subject, body = _message(current, today, await compute_weekly_change(db, org_id, today=today))
         released = await outbox.release(
             db, org_id=org_id, source=SOURCE, source_ref=briefing_id, refreshed=(subject, body)
         )

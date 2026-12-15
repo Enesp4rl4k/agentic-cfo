@@ -17,6 +17,7 @@ export function Section({
   link,
   query,
   empty,
+  failedText,
   children,
 }: Readonly<{
   title: string;
@@ -24,6 +25,8 @@ export function Section({
   query: SectionQuery;
   /** The text for "nothing here"; when given and the section has nothing, it replaces the content. */
   empty?: string | null;
+  /** A heading of its own for the error card, when the generic one would be ambiguous beside other sections. */
+  failedText?: string;
   children?: ReactNode;
 }>) {
   const { t } = useI18n();
@@ -35,7 +38,7 @@ export function Section({
   } else if (query.isError) {
     body = (
       <Card className="space-y-2 p-4" role="alert">
-        <p className="m-0 text-sm font-medium text-destructive">{copy.failed}</p>
+        <p className="m-0 text-sm font-medium text-destructive">{failedText ?? copy.failed}</p>
         <button
           type="button"
           onClick={() => void query.refetch()}

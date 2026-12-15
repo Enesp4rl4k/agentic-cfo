@@ -4267,6 +4267,73 @@ export type MessageTree = {
       labels: Record<string, string>;
     };
   };
+  degisim: {
+    title: string;
+    subtitle: string;
+    noPrevious: string;
+    compared: string;
+    showRecords: string;
+    hideRecords: string;
+    moreRecords: string;
+    openList: string;
+    total: string;
+    none: string;
+    missingThen: string;
+    missingNow: string;
+    noName: string;
+    originWorld: string;
+    originNewData: string;
+    originUndetermined: string;
+    originCountWorld: string;
+    originCountNewData: string;
+    originCountUndetermined: string;
+    balanceTitle: string;
+    balanceThen: string;
+    balanceNow: string;
+    balanceDiff: string;
+    balanceFromStatement: string;
+    balanceUndetermined: string;
+    balanceStale: string;
+    collectedTitle: string;
+    collectedSummary: string;
+    withPromise: string;
+    overdueTitle: string;
+    overdueReceivables: string;
+    overduePayables: string;
+    promisesTitle: string;
+    promisesKept: string;
+    promisesPassed: string;
+    promisesNew: string;
+    promisesNote: string;
+    paidTitle: string;
+    paidSummary: string;
+    enteredTitle: string;
+    enteredSummary: string;
+    enteredWorld: string;
+    newDataTitle: string;
+    newDataFiles: string;
+    newDataRows: string;
+    newDataWaiting: string;
+    newDataWaitingLink: string;
+    newDataNote: string;
+    decisionsTitle: string;
+    decisionsSummary: string;
+    decisionsLink: string;
+    dueOn: string;
+    promisedOn: string;
+    paidOn: string;
+    daysOverdue: string;
+    stillOpen: string;
+    rowsAdded: string;
+    instrumentTax: string;
+    instrumentCheque: string;
+    instrumentNote: string;
+    instrumentRecurring: string;
+    fileStatus: string;
+    nothingListed: string;
+    onDate: string;
+    failed: string;
+  };
 };
 
 export const en: MessageTree = {
@@ -9180,5 +9247,72 @@ export const en: MessageTree = {
         audit_ip_days: "IP address (truncated) and browser string in the audit log",
       },
     },
+  },
+  degisim: {
+    title: "What changed since last week",
+    subtitle: "This week's picture beside the one you were shown last week. A difference does not always mean the business changed: it can come from newly uploaded data. Each row separates the two, and says \"cannot be told apart\" where it cannot. No judgement is made.",
+    noPrevious: "There is no saved picture for last week.",
+    compared: "Compared with the picture of {date} ({days} days ago)",
+    showRecords: "Show records ({n})",
+    hideRecords: "Hide records ({n})",
+    moreRecords: "… and {n} more records",
+    openList: "Open the list",
+    total: "Total",
+    none: "none",
+    missingThen: "Not in last picture",
+    missingNow: "Not there now",
+    noName: "Unnamed record",
+    originWorld: "Happened during the week",
+    originNewData: "Comes from newly uploaded data",
+    originUndetermined: "Cannot be told apart",
+    originCountWorld: "{n} happened during the week",
+    originCountNewData: "{n} come from newly uploaded data",
+    originCountUndetermined: "{n} cannot be told apart",
+    balanceTitle: "Bank balance ({currency})",
+    balanceThen: "Last week: {amount} (statement of {date})",
+    balanceNow: "Now: {amount} (statement of {date})",
+    balanceDiff: "Difference: {amount}",
+    balanceFromStatement: "This difference comes from a newly uploaded statement.",
+    balanceUndetermined: "Where this difference comes from cannot be told apart.",
+    balanceStale: "This week's statement is {n} days old; the comparison is not current.",
+    collectedTitle: "Collected",
+    collectedSummary: "{count} receivables that were open last week are now settled: {amount}",
+    withPromise: "{n} of them had a promised date",
+    overdueTitle: "Newly overdue",
+    overdueReceivables: "Receivables: {count} items, {amount}",
+    overduePayables: "Payments: {count} items, {amount}",
+    promisesTitle: "Promises",
+    promisesKept: "Paid on or before the promised date: {count}",
+    promisesPassed: "Promised date passed, no payment by then: {count}",
+    promisesNew: "New promises recorded this week: {count}",
+    promisesNote: "Two dates side by side; neither is presented as the reason for the other.",
+    paidTitle: "Payables paid",
+    paidSummary: "{count} payables that were open last week are now settled: {amount}",
+    enteredTitle: "Obligations that entered the next 14 days",
+    enteredSummary: "{count} items, {amount}",
+    enteredWorld: "It was further out in last week's picture; the date came closer.",
+    newDataTitle: "New data",
+    newDataFiles: "{n} files uploaded",
+    newDataRows: "{n} rows added",
+    newDataWaiting: "{n} records wait for your decision ({fresh} arrived this week)",
+    newDataWaitingLink: "Records waiting",
+    newDataNote: "If a difference above comes from these files, its own row says \"comes from newly uploaded data\".",
+    decisionsTitle: "Decisions taken",
+    decisionsSummary: "{n} decisions were recorded by people this week.",
+    decisionsLink: "Open the decision history",
+    dueOn: "Due: {date}",
+    promisedOn: "Promised date: {date}",
+    paidOn: "Payment date: {date}",
+    daysOverdue: "{n} days past due",
+    stillOpen: "The receivable is still open",
+    rowsAdded: "{n} rows added",
+    instrumentTax: "Tax",
+    instrumentCheque: "Cheque",
+    instrumentNote: "Promissory note",
+    instrumentRecurring: "Recurring payment",
+    fileStatus: "Status: {status}",
+    nothingListed: "There is no difference to list between the two pictures.",
+    onDate: "Date: {date}",
+    failed: "The comparison with last week could not be loaded",
   },
 };
