@@ -100,6 +100,10 @@ class DecisionKind(StrEnum):
 
     # The amount above which a decision needs a senior person: acknowledged as proposed, or set by the owner.
     MATERIALITY = "materiality"
+    # The owner says two spellings are ONE customer for the customer card (or takes that back). A view rule only:
+    # no record is rewritten and no upload is read differently.
+    CUSTOMER_LINK = "customer_link"
+
     # Who else receives the Monday briefing (the owner's standing choice about the accountant).
     BRIEFING_RECIPIENTS = "briefing_recipients"
 
@@ -135,6 +139,7 @@ DECISION_READ: dict[DecisionKind, ReadClass] = {
     _K.DIRECTION_MAPPING: _R.MEMBER,
     _K.PLAN_CHANGE: _R.MEMBER,
     _K.COUNTERPARTY_ALIAS: _R.MEMBER,
+    _K.CUSTOMER_LINK: _R.WRITER,
     _K.COMPANY_VIEW_ADOPTION: _R.MEMBER,
     _K.COLUMN_MAPPING_ACCEPTANCE: _R.CONTRIBUTOR,
     # the books' own people

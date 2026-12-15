@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { ChaseMark, CHASES_KEY } from "@/components/bu-hafta/ChaseMark";
 import { BRIEFING_KEY } from "@/components/bu-hafta/DecisionSections";
 import { ReminderButton } from "@/components/bu-hafta/ReminderButton";
+import { CustomerLink } from "@/components/musteri/CustomerLink";
 import { Section } from "@/components/bu-hafta/Section";
 import { formatDay } from "@/components/radar/basis";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
@@ -47,7 +48,7 @@ export function PromisedSection() {
   const line = (id: GroupId, row: PromisedItem) => (
     <li key={row.open_item_id} id={`soz-${row.open_item_id}`} className="grid scroll-mt-24 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-t border-border py-2 first:border-t-0">
       <span className="min-w-0 break-words text-sm">
-        {row.counterparty || copy.noName}
+        {row.counterparty ? <CustomerLink itemId={row.open_item_id} name={row.counterparty} /> : copy.noName}
         <span className="block text-xs text-muted-foreground">
           {copy.promisesPromisedOn.replace("{date}", formatDay(row.promised_on, locale))}
           {id === "broken" && row.days_since_promise !== null && <> · {copy.promisesDaysSince.replace("{n}", String(row.days_since_promise))}</>}

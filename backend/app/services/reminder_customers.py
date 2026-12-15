@@ -22,6 +22,8 @@ from app.models.open_item import OpenItem
 from app.models.organization import Organization
 from app.models.user import User
 from app.services import decisions
+from app.services.customer_contacts import contact_view
+from app.services.customer_groups import active_links, linked_tokens
 from app.services.receivable_chase import business_day, standing_chases
 from app.services.reminder_draft import (
     TONES,
@@ -119,6 +121,11 @@ async def _history(db: AsyncSession, org_id: str, token: str | None, limit: int)
     return out
 
 
+async def prepared_history(db: AsyncSession, org_id: str, token: str | None, limit: int) -> list[dict[str, Any]]:
+    """The drafts the owner prepared for one customer token, newest first (the customer card lists them too)."""
+    return await _history(db, org_id, token, limit)
+
+
 async def _group(db: AsyncSession, org_id: str, item_id: str) -> tuple[list[OpenItem], str] | None:
     """Every open receivable of the customer of `item_id`, and the customer's token; None when it has no name."""
     base = await db.get(OpenItem, item_id)
@@ -128,8 +135,17 @@ async def _group(db: AsyncSession, org_id: str, item_id: str) -> tuple[list[Open
     return [i for i in await _receivables(db, org_id) if _token(org_id, i) == token], token
 
 
-def _unknowns(overdue: list[OpenItem], undated: int, promise: Promise, tone: str, earlier: bool) -> list[dict[str, Any]]:
-    """What the record does not say, as codes the screen words. Always: contact details and any dispute."""
+def _contact_unknown(contact: dict[str, Any]) -> list[tuple[str, int]]:
+    """Nothing held: one code. One of the two held: the code of the one missing. Both held: none."""
+    if not contact["email"] and not contact["phone"]:
+        return [("contact_not_held", 1)]
+    return [("contact_email_not_held", 0 if contact["email"] else 1), ("contact_phone_not_held", 0 if contact["phone"] else 1)]
+
+
+def _unknowns(
+    overdue: list[OpenItem], undated: int, promise: Promise, tone: str, earlier: bool, contact: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """What the record does not say, as codes the screen words. Always: any dispute; contact details when missing."""
     codes: list[tuple[str, int]] = [
         ("document_no_missing", sum(1 for i in overdue if document_number(i.document_id) is None)),
         ("no_due_date", undated),
@@ -137,7 +153,7 @@ def _unknowns(overdue: list[OpenItem], undated: int, promise: Promise, tone: str
         ("partly_paid", sum(1 for i in overdue if i.paid_cents > 0)),
         ("promise_dates_differ", 1 if promise.state == "several" else 0),
         ("earlier_reminder_not_recorded", 1 if tone != "nazik" and not earlier else 0),
-        ("contact_not_held", 1),
+        *_contact_unknown(contact),
         ("dispute_not_tracked", 1),
     ]
     return [{"code": c, "count": n} for c, n in codes if n]
@@ -158,6 +174,7 @@ async def draft_for(db: AsyncSession, org_id: str, item_id: str, tone: str) -> d
     mine = {i.id for i in overdue}
     promise = promise_of(_promise_days(marks, mine), today)
     history = await _history(db, org_id, token, HISTORY_LIMIT)
+    contact = await contact_view(db, org_id, linked_tokens(token, await active_links(db, org_id)))
     earlier = bool(history) or any(m["open_item_id"] in mine for m in marks)
     items = [_reminder_item(i) for i in overdue]
     customer = _customer_name(group)
@@ -179,8 +196,9 @@ async def draft_for(db: AsyncSession, org_id: str, item_id: str, tone: str) -> d
         "listed": text["listed"] if text else 0, "hidden": text["hidden"] if text else 0,
         "item_count": len(items), "totals": totals(items), "basis": basis, "basis_truncated": len(items) > BASIS_LIMIT,
         "promise": {"state": promise.state, "dates": [d.isoformat() for d in promise.dates], "suggested": promise.suggested},
-        "unknowns": _unknowns(overdue, undated, promise, tone, earlier),
-        "contact": {"email": None, "phone": None},   # the records hold no contact details: nothing is pre-filled
+        "unknowns": _unknowns(overdue, undated, promise, tone, earlier, contact),
+        # What the owner typed on the customer card; both None when nothing is held (nothing is pre-filled or guessed).
+        "contact": {k: contact[k] for k in ("email", "phone", "phone_display", "contact_person")} | {"from_card": contact["held"]},
         "history": history,
     }
 

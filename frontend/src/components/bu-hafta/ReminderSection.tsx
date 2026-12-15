@@ -8,6 +8,7 @@ import { CHASES_KEY } from "@/components/bu-hafta/ChaseMark";
 import { ReminderDialog, type ReminderTarget } from "@/components/bu-hafta/ReminderDialog";
 import { REMINDER_CUSTOMERS_KEY } from "@/components/bu-hafta/ReminderDraftPanel";
 import { useMoney } from "@/components/bu-hafta/ReminderBasis";
+import { CustomerLink } from "@/components/musteri/CustomerLink";
 import { Section } from "@/components/bu-hafta/Section";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
@@ -29,7 +30,7 @@ function Row({ row, checked, onCheck, onOpen, locale }: Readonly<{ row: Reminder
         <input type="checkbox" checked={checked} onChange={onCheck} aria-label={copy.selectCustomer.replace("{name}", row.customer)} className="h-5 w-5" />
       </label>
       <div className="min-w-0 space-y-0.5">
-        <p className="m-0 break-words text-sm font-medium">{row.customer}</p>
+        <p className="m-0 break-words text-sm font-medium"><CustomerLink itemId={row.open_item_id} name={row.customer} /></p>
         <p className="m-0 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
           <span>{copy.itemCount.replace("{n}", String(row.item_count))}</span>
           <span>{copy.maxLate.replace("{n}", String(row.max_days_overdue))}</span>

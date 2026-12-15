@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { ReminderRecipient } from "@/components/bu-hafta/ReminderRecipient";
 import { ReminderBasis, ReminderHistory, ReminderPromiseBanner, ReminderUnknowns } from "@/components/bu-hafta/ReminderBasis";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
@@ -108,6 +109,7 @@ function Editor({ draft, tone, itemId, onTone }: Readonly<{ draft: ReminderDraft
         <textarea value={body} rows={14} onChange={(e) => setEdited({ ...edited, body: e.target.value })} className="rounded-md border border-border bg-background p-3 text-sm text-foreground" />
       </label>
       <p className="m-0 text-xs text-muted-foreground">{copy.editedNote}</p>
+      <ReminderRecipient contact={draft.contact} itemId={itemId} />
       <div className="flex flex-wrap gap-2">
         <button type="button" className={buttonClass} onClick={() => void copyText()}>{status === "copied" ? copy.copied : copy.copy}</button>
         <a className={buttonClass} href={mailtoLink(subject, body, draft.contact.email)} onClick={() => prepared.mutate("mail_opened")}>{copy.openMail}</a>
@@ -116,7 +118,7 @@ function Editor({ draft, tone, itemId, onTone }: Readonly<{ draft: ReminderDraft
       </div>
       {status === "copyFailed" && <p role="alert" className="m-0 text-xs text-destructive">{copy.copyFailed}</p>}
       {prepared.isError && <p role="alert" className="m-0 text-xs text-destructive">{copy.recordFailed}</p>}
-      <p className="m-0 text-xs text-muted-foreground">{copy.linksNote}</p>
+      <p className="m-0 text-xs text-muted-foreground">{draft.contact.from_card ? t.customers.recipientNote : copy.linksNote}</p>
       <FullTable draft={draft} />
     </>
   );
