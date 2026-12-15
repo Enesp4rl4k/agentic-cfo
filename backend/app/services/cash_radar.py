@@ -41,6 +41,13 @@ from app.services.bank_balance import aged_basis, balance_age
 from app.services.briefing_held import held_line as _held_line
 from app.services.briefing_references import item_ref
 from app.services.company_runway import company_runway
+from app.services.gap_proposals import (
+    collection_action,
+    collection_candidates,
+    driver_sentence,
+    financing_action,
+    payment_action,
+)
 from app.services.payment_plan import effective_dates
 from app.services.radar_currency import other_currency_projections
 from app.services.radar_held import BasisSplit, HeldDocuments, held_documents
@@ -247,20 +254,16 @@ def _refs(item: RadarItem, direction: str, currency: str) -> list[dict[str, Any]
 
 
 def _actions(
-    week: int, shortfall: int, collect: list[RadarItem], pay: list[RadarItem], currency: str = DEFAULT_BASE
+    week: int, lowest: tuple[int, int], collect: list[RadarItem], pay: list[RadarItem], currency: str = DEFAULT_BASE
 ) -> list[dict[str, Any]]:
-    """What a person could do about the gap: each names real money, none invents terms."""
+    """What can be said about the gap: real money, no invented terms, and each sentence only for the kind
+    of item it fits (`services.gap_proposals` is the table). `lowest` is (deepest balance, its week index)."""
     actions: list[dict[str, Any]] = []
-    if collect:
-        top = max(collect, key=lambda r: r.amount_cents)
+    if candidates := collection_candidates(collect):
+        top = max(candidates, key=lambda r: r.amount_cents)
         actions.append(
             {
-                "type": "early_collection",
-                "title": f"Tahsilatı öne çek: {top.counterparty or 'müşteri'}",
-                "detail": (
-                    f"{_fmt(top.amount_cents, currency)} tutarındaki alacak {top.expected_date} "
-                    f"tarihinde bekleniyor; {week}. haftadan önce tahsil edilirse açık küçülür."
-                ),
+                **collection_action(top, week, _fmt(top.amount_cents, currency)),
                 "amount_cents": top.amount_cents,
                 "items": _refs(top, "receivable", currency),
             }
@@ -269,24 +272,12 @@ def _actions(
         top = max(pay, key=lambda p: p.amount_cents)
         actions.append(
             {
-                "type": "defer_payment",
-                "title": f"Ödemeyi konuş: {top.counterparty or 'tedarikçi'}",
-                "detail": (
-                    f"{week}. haftadaki {_fmt(top.amount_cents, currency)} ödemesi açığı doğuruyor; "
-                    "vade uzatımı için tedarikçiyle görüşülebilir."
-                ),
+                **payment_action(top, week, _fmt(top.amount_cents, currency), top.expected_date),
                 "amount_cents": top.amount_cents,
                 "items": _refs(top, "payable", currency),
             }
         )
-    actions.append(
-        {
-            "type": "financing",
-            "title": f"Finansman ihtiyacı: {_fmt(shortfall, currency)}",
-            "detail": f"Açık {week}. haftada başlıyor; bu tutar için kredi limiti gerekebilir.",
-            "amount_cents": shortfall,
-        }
-    )
+    actions.append(financing_action(week, lowest[1] + 1, _fmt(-lowest[0], currency), -lowest[0]))
     return actions
 
 
@@ -509,12 +500,7 @@ async def compute_cash_radar(
         amount = -lowest[0]
         pays = payables[first_gap]
         top = max(pays, key=lambda p: p.amount_cents) if pays else None
-        driver = (
-            f"{first_gap + 1}. haftada {top.counterparty or 'bir tedarikçiye'} "
-            f"{_fmt(top.amount_cents, cur)} ödemesi bakiyeyi eksiye düşürüyor."
-            if top
-            else f"{first_gap + 1}. haftada çıkışlar mevcut nakdi aşıyor."
-        )
+        driver = driver_sentence(top, first_gap + 1, _fmt(top.amount_cents, cur) if top else "")
         collect = [r for week in receivables[first_gap + 1 :] for r in week]
         shortfall = Shortfall(
             week=first_gap + 1,
@@ -522,7 +508,7 @@ async def compute_cash_radar(
             week_end=ranges[first_gap][1].isoformat(),
             shortfall_cents=amount,
             driver=driver,
-            actions=_actions(first_gap + 1, amount, collect, pays, cur),
+            actions=_actions(first_gap + 1, lowest, collect, pays, cur),
         )
 
     return CashRadar(

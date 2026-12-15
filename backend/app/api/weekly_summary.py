@@ -30,6 +30,7 @@ router = APIRouter()
 class PrepareRequest(BaseModel):
     included: list[str] = Field(max_length=len(svc.SECTION_IDS))
     hidden: list[str] = Field(max_length=len(svc.SECTION_IDS))
+    names_hidden: bool = False  # the sheet was printed with customer and supplier names replaced by placeholders
 
 
 class PreparedOut(BaseModel):
@@ -37,6 +38,7 @@ class PreparedOut(BaseModel):
     prepared_at: str
     included: list[str]
     hidden: list[str]
+    names_hidden: bool = False
 
 
 class PreparedRow(PreparedOut):
@@ -65,7 +67,8 @@ async def prepare_summary(
     org_id = _org(user)
     role = await acting_role(db, user) or ""
     try:
-        data = await svc.prepare(db, user=user, org_id=org_id, role=role, included=body.included, hidden=body.hidden)
+        data = await svc.prepare(db, user=user, org_id=org_id, role=role, included=body.included, hidden=body.hidden,
+                               names_hidden=body.names_hidden)
     except svc.SummaryRefused as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"data": data, "error": None}

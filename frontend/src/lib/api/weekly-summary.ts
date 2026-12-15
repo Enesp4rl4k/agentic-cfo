@@ -9,14 +9,16 @@ export type PreparedSummary = {
   prepared_at: string;
   included: string[];
   hidden: string[];
+  /** True when the sheet was printed with customer and supplier names replaced by placeholders. */
+  names_hidden: boolean;
 };
 
 export type PreparedRow = PreparedSummary & { prepared_by: string | null };
 
 export type PreparedList = { can_read: boolean; rows: PreparedRow[] };
 
-export async function recordPreparedSummary(included: string[], hidden: string[]): Promise<PreparedSummary> {
-  const res = await apiClient.post<{ data: PreparedSummary }>("/weekly-summary/prepared", { included, hidden });
+export async function recordPreparedSummary(included: string[], hidden: string[], namesHidden = false): Promise<PreparedSummary> {
+  const res = await apiClient.post<{ data: PreparedSummary }>("/weekly-summary/prepared", { included, hidden, names_hidden: namesHidden });
   return res.data.data;
 }
 

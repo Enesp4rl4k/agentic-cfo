@@ -31,6 +31,7 @@ export function PreparedList({ locale, canRead }: Readonly<{ locale: string; can
             {copy.preparedRow.replace("{date}", formatDateTime(r.prepared_at, locale)).replace("{by}", r.prepared_by ?? copy.preparedByUnknown)}
             <span className="block text-muted-foreground">
               {r.hidden.length > 0 ? copy.preparedHidden.replace("{list}", names(r.hidden)) : copy.preparedAll}
+              {r.names_hidden && <span className="block">{copy.preparedNamesHidden}</span>}
             </span>
           </li>
         ))}
@@ -41,10 +42,12 @@ export function PreparedList({ locale, canRead }: Readonly<{ locale: string; can
 }
 
 /** The controls above the sheet: which sections go on the paper, the print button, the prepared list. None of it is printed. */
-export function PrintToolbar({ ticked, restricted, onToggle, onPrint, busy, locale, canReadPrepared }: Readonly<{
+export function PrintToolbar({ ticked, restricted, onToggle, hideNames, onHideNames, onPrint, busy, locale, canReadPrepared }: Readonly<{
   ticked: ReadonlySet<PrintSectionId>;
   restricted: readonly PrintSectionId[];
   onToggle: (id: PrintSectionId) => void;
+  hideNames: boolean;
+  onHideNames: () => void;
   onPrint: () => void;
   busy: boolean;
   locale: string;
@@ -74,6 +77,13 @@ export function PrintToolbar({ ticked, restricted, onToggle, onPrint, busy, loca
           })}
         </div>
       </fieldset>
+      <div className="space-y-1">
+        <label className="flex min-h-[44px] items-center gap-2 text-sm font-medium">
+          <input type="checkbox" checked={hideNames} onChange={onHideNames} />
+          <span>{copy.hideNames}</span>
+        </label>
+        <p className="m-0 text-xs text-muted-foreground">{copy.hideNamesHelp}</p>
+      </div>
       <button
         type="button"
         onClick={onPrint}

@@ -30,13 +30,14 @@ export function SectionBody({ id }: Readonly<{ id: PrintSectionId }>) {
 }
 
 /** The notices that say the paper is partial: what the owner left out, and what this role is not given. */
-export function PartialNotices({ hidden, restricted }: Readonly<{ hidden: PrintSectionId[]; restricted: PrintSectionId[] }>) {
+export function PartialNotices({ hidden, restricted, namesHidden }: Readonly<{ hidden: PrintSectionId[]; restricted: PrintSectionId[]; namesHidden: boolean }>) {
   const { t } = useI18n();
   const copy = t.haftalikOzet;
   const list = (ids: PrintSectionId[]) => ids.map((id) => copy.sections[id]).join(", ");
   return (
     <>
       {hidden.length > 0 && <p data-testid="hidden-notice" className="m-0 border-2 border-foreground p-2 text-sm font-semibold">{copy.hiddenNotice.replace("{list}", list(hidden))}</p>}
+      {namesHidden && <p data-testid="names-hidden-notice" className="m-0 border-2 border-foreground p-2 text-sm font-semibold">{copy.namesHiddenNotice}</p>}
       {restricted.length > 0 && <p data-testid="restricted-notice" className="m-0 border border-foreground p-2 text-sm">{copy.restrictedNotice.replace("{list}", list(restricted))}</p>}
     </>
   );

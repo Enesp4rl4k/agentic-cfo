@@ -1,19 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import "@/styles/print.css";
 import { PartialNotices, SheetBody } from "@/components/bu-hafta/print/PrintSheet";
 import { PrintFooter } from "@/components/bu-hafta/print/PrintFooter";
 import { PREPARED_KEY, PrintToolbar } from "@/components/bu-hafta/print/PrintToolbar";
+import { useNameMask } from "@/components/bu-hafta/print/useNameMask";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { recordPreparedSummary } from "@/lib/api/weekly-summary";
 import { formatDateRange, formatDateTime } from "@/lib/format-date";
-import { hiddenSections, includedSections, PRINT_SECTIONS, restrictedSections, type PrintSectionId } from "@/lib/print-sections";
+import { footerPartialText, hiddenSections, includedSections, PRINT_SECTIONS, restrictedSections, type PrintSectionId } from "@/lib/print-sections";
 import { hasRoleClass } from "@/lib/roles";
 
 /** How the preparation stands: not yet printed, on record, or printed without a record (and why). */
@@ -39,10 +40,13 @@ export function PrintView() {
   const [preparedAt, setPreparedAt] = useState<string | null>(null);
   const [record, setRecord] = useState<RecordState>("none");
   const [printNow, setPrintNow] = useState(false);
+  const [hideNames, setHideNames] = useState(false);
+  const sheetRef = useRef<HTMLElement>(null);
   const canRecord = hasRoleClass(role, "writer");
   const included = includedSections(ticked, restricted);
   const hidden = hiddenSections(ticked, restricted);
 
+  useNameMask(sheetRef, hideNames);
   useEffect(() => setPreparedAt(new Date().toISOString()), []); // the moment is the browser's until a record gives the server's
   useEffect(() => {
     if (!printNow) return;
@@ -59,13 +63,18 @@ export function PrintView() {
     setRecord("none"); // the paper changed: the record that stands is no longer this paper's
   }, []);
 
+  const toggleNames = useCallback(() => {
+    setHideNames((on) => !on);
+    setRecord("none");
+  }, []);
+
   const print = useCallback(async () => {
     if (!canRecord) {
       setPreparedAt(new Date().toISOString());
       setRecord("readOnly");
     } else {
       try {
-        const saved = await recordPreparedSummary(included, hidden);
+        const saved = await recordPreparedSummary(included, hidden, hideNames);
         setPreparedAt(saved.prepared_at);
         setRecord("recorded");
         await queryClient.invalidateQueries({ queryKey: PREPARED_KEY });
@@ -75,18 +84,19 @@ export function PrintView() {
       }
     }
     setPrintNow(true);
-  }, [canRecord, included, hidden, queryClient]);
+  }, [canRecord, included, hidden, hideNames, queryClient]);
 
   const week = query.data?.weeks[0];
   const weekText = week ? formatDateRange(week.start_date, week.end_date, locale) : copy.weekUnknown;
   const preparedText = preparedAt ? formatDateTime(preparedAt, locale) : "";
   const by = session?.user?.name ?? session?.user?.email ?? copy.preparedByUnknown;
+  const partial = footerPartialText(copy, hidden.length > 0, hideNames);
   const recordNote = { none: null, recorded: copy.recorded, readOnly: copy.notRecordedReadOnly, failed: copy.notRecordedFailed }[record];
   return (
     <div className="print-desk">
-      <PrintToolbar ticked={ticked} restricted={restricted} onToggle={toggle} onPrint={() => void print()} busy={printNow} locale={locale} canReadPrepared={canRecord} />
-      <PrintFooter company={org?.name ?? ""} preparedAt={preparedText} note={copy.footerNote} partial={hidden.length > 0 ? copy.footerPartial : null} pageWord={copy.footerPage} />
-      <main className="print-sheet space-y-6">
+      <PrintToolbar ticked={ticked} restricted={restricted} onToggle={toggle} hideNames={hideNames} onHideNames={toggleNames} onPrint={() => void print()} busy={printNow} locale={locale} canReadPrepared={canRecord} />
+      <PrintFooter company={org?.name ?? ""} preparedAt={preparedText} note={copy.footerNote} partial={partial} pageWord={copy.footerPage} />
+      <main key={hideNames ? "names-hidden" : "names-shown"} ref={sheetRef} className="print-sheet space-y-6">
         <header className="space-y-2 border-b-2 border-foreground pb-3">
           <h1 className="m-0 text-2xl">{copy.sheetTitle}</h1>
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-sm">
@@ -101,11 +111,11 @@ export function PrintView() {
           </dl>
           {recordNote && <p data-testid="record-note" className="m-0 text-xs text-muted-foreground">{recordNote}</p>}
         </header>
-        <PartialNotices hidden={hidden} restricted={restricted} />
+        <PartialNotices hidden={hidden} restricted={restricted} namesHidden={hideNames} />
         <SheetBody included={included} />
         {/* The footer of each printed page is drawn by the paper's margin boxes; this is how it reads on screen. */}
         <p data-testid="footer-preview" className="m-0 border-t border-border pt-2 text-xs text-muted-foreground print:hidden">
-          {[org?.name, preparedText, hidden.length > 0 ? copy.footerPartial : null].filter(Boolean).join(" · ")}<br />{copy.footerNote}
+          {[org?.name, preparedText, partial].filter(Boolean).join(" · ")}<br />{copy.footerNote}
         </p>
       </main>
     </div>
