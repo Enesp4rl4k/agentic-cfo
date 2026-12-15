@@ -32,7 +32,7 @@ function Row({ row, locale }: Readonly<{ row: CustomerListRow; locale: string }>
   return (
     <tr className="block border-t border-border py-2 sm:table-row sm:py-0" data-testid="customer-row">
       <Cell label={copy.colName}>
-        <Link href={`/musteriler/${row.key}`} className="break-words font-medium text-primary underline-offset-2 hover:underline" title={fill(copy.linkTitle, { name: row.name })}>{row.name}</Link>
+        <Link href={`/musteriler/${row.key}`} className="break-words font-medium text-primary underline-offset-2 hover:underline max-md:inline-block max-md:py-3" title={fill(copy.linkTitle, { name: row.name })}>{row.name}</Link>
         {row.spelling_count > 1 && <span className="block text-xs text-muted-foreground">{fill(copy.spellingsMerged, { n: row.spelling_count })}</span>}
         {row.contact_held && <span className="block text-xs text-muted-foreground">{copy.contactHeld}</span>}
       </Cell>

@@ -18,7 +18,7 @@ export function CustomerLink({ itemId, name }: Readonly<{ itemId: string; name: 
   const plain = useContext(PlainNames);
   if (plain) return <>{name}</>;
   return (
-    <Link href={`/musteriler/${encodeURIComponent(itemId)}`} title={fill(t.customers.linkTitle, { name })} className="text-primary underline-offset-2 hover:underline">
+    <Link href={`/musteriler/${encodeURIComponent(itemId)}`} title={fill(t.customers.linkTitle, { name })} className="text-primary underline-offset-2 hover:underline max-md:inline-block max-md:py-3">
       {name}
     </Link>
   );
