@@ -6,8 +6,8 @@ A sentence about whom to talk to is attached only to the kinds that table lists 
 from __future__ import annotations
 
 import re
-from itertools import pairwise
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
