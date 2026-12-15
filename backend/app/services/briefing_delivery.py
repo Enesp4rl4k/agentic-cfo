@@ -98,7 +98,7 @@ def _message(briefing: MondayBriefing, data_date: date) -> tuple[str, str]:
             briefing.sentence_obligation,
             briefing.sentence_action,
             *([] if critical else runway),
-            *section_lines(briefing.promises, get_settings().frontend_url.rstrip("/")),  # omitted when nothing qualifies
+            *section_lines(getattr(briefing, "promises", None), get_settings().frontend_url.rstrip("/")),  # omitted when nothing qualifies
             f"{long_date(data_date)} tarihli verilere göre hazırlanmıştır.",
             f"Ayrıntılar ve yanıt: {link}",
         ],
@@ -142,7 +142,7 @@ async def collect_facts(
         "payable_count": len(payable_ids),
         "items_sha": _sha([receivable_ids, payable_ids]),
         # None when the e-mail carries no promise lines, so a hold written before this existed still compares equal.
-        "promises_sha": _sha(section_lines(briefing.promises)) if section_lines(briefing.promises) else None,
+        "promises_sha": _sha(lines) if (lines := section_lines(getattr(briefing, "promises", None))) else None,
         "runway_line": briefing.runway_line,
         "headline": briefing.full_text[:600],
         "headline_sha": _sha(briefing.full_text),

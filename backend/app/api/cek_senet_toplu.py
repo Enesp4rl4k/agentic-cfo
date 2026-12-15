@@ -19,6 +19,7 @@ from app.api.access import require_writer
 from app.api.auth import get_current_user
 from app.api.contract import Envelope
 from app.core.clock import business_today
+from app.core.http_headers import content_disposition
 from app.database import get_db
 from app.models.user import User
 from app.services.cek_senet_bulk import (
@@ -162,5 +163,5 @@ async def get_bulk_template(fmt: Literal["xlsx", "csv"] = Query(default="xlsx", 
     """The template: header row, one clearly fake example row marked "örnek — silin", and (xlsx) a sheet of notes."""
     if fmt == "csv":
         return Response(template_csv(), media_type="text/csv; charset=utf-8",
-                        headers={"Content-Disposition": 'attachment; filename="cek-senet-sablon.csv"'})
-    return Response(template_xlsx(), media_type=_XLSX, headers={"Content-Disposition": 'attachment; filename="cek-senet-sablon.xlsx"'})
+                        headers={"Content-Disposition": content_disposition("cek-senet-sablon.csv")})
+    return Response(template_xlsx(), media_type=_XLSX, headers={"Content-Disposition": content_disposition("cek-senet-sablon.xlsx")})
