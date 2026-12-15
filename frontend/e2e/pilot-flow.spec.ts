@@ -243,9 +243,9 @@ test.describe("Pilot flow", () => {
 
     // The company currency, on the held-rows screen (which releases the rows that waited only for it).
     await page.goto("/bekleyen-kayitlar");
-    await page.getByLabel("Para birimi").first().fill("TRY");
-    await page.getByRole("button", { name: "Onayla", exact: true }).first().click();
-    await expect(page.getByText("Şirketinizin para birimi nedir?")).toHaveCount(0, { timeout: 30_000 });
+    await page.locator("#base-currency-select").selectOption("TRY");
+    await page.getByRole("button", { name: "Para birimini onayla" }).click();
+    await expect(page.locator("#base-currency-select")).toHaveCount(0, { timeout: 30_000 });
 
     // The run itself still waits for the owner, on the approvals screen.
     await page.goto("/onay");
