@@ -786,6 +786,30 @@ export type MessageTree = {
     contactLine: string;
     contactAdmin: string;
   };
+  musavirPaketi: {
+    title: string;
+    subtitle: string;
+    monthLabel: string;
+    chooseMonth: string;
+    preview: string;
+    previewing: string;
+    download: string;
+    downloading: string;
+    previewError: string;
+    downloadError: string;
+    sheetsTitle: string;
+    rowsCount: string;
+    noRows: string;
+    gapsTitle: string;
+    gapsNone: string;
+    gapsHint: string;
+    count: string;
+    askLabel: string;
+    sheetLabel: string;
+    monthClosed: string;
+    monthOpen: string;
+    notSent: string;
+  };
   periodLock: {
     title: string;
     subtitle: string;
@@ -4850,6 +4874,30 @@ export const en: MessageTree = {
     noCheckout: "Online payment is not open at the moment. To change your plan, write to us.",
     contactLine: "Write to us: {contact}",
     contactAdmin: "Ask your platform administrator to change your plan.",
+  },
+  musavirPaketi: {
+    title: "Month-end package for your accountant",
+    subtitle: "One Excel workbook of what an accountant asks for every month: bank movements, receivables and payables as of the month end, cheques and notes, the month's deadlines and, first of all, what Tiphys could not determine. Figures are as recorded in Tiphys; nothing is e-mailed from here.",
+    monthLabel: "Month",
+    chooseMonth: "Choose a month",
+    preview: "Preview the package",
+    previewing: "Preparing the preview…",
+    download: "Download the Excel workbook",
+    downloading: "Preparing the file…",
+    previewError: "The package could not be prepared.",
+    downloadError: "The file could not be downloaded.",
+    sheetsTitle: "What the workbook holds",
+    rowsCount: "{n} rows",
+    noRows: "No rows",
+    gapsTitle: "What is missing, and questions for your accountant",
+    gapsNone: "Tiphys knows of no gap for this month. That does not mean nothing is missing, only that no gap is visible to it.",
+    gapsHint: "The same list is the second sheet of the workbook.",
+    count: "Count",
+    askLabel: "To ask or do",
+    sheetLabel: "Sheet",
+    monthClosed: "This month has been closed by the accountant.",
+    monthOpen: "This month has not been closed.",
+    notSent: "The workbook is only downloaded; nothing is sent to your accountant from here.",
   },
   periodLock: {
     title: "Closed months",
