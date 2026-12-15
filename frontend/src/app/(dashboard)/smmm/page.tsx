@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/hooks/useI18n";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
 import { SmmmTakvim } from "@/components/smmm/SmmmTakvim";
 import { SmmmWorkload } from "@/components/smmm/SmmmWorkload";
 
@@ -388,6 +389,7 @@ export default function SMMMMuhasebecPage() {
   const [loading,    setLoading]    = useState(false);
   const [error,      setError]      = useState<string | null>(null);
   const [notRegistered, setNotRegistered] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
 
   const [showRegister,  setShowRegister]  = useState(false);
   const [showAddClient, setShowAddClient] = useState(false);
@@ -408,12 +410,15 @@ export default function SMMMMuhasebecPage() {
       setProfile(profileRes.data.profile);
       setDashboard(dashRes.data);
       setNotRegistered(false);
+      setForbidden(false);
     } catch (err: unknown) {
       // The API client rejects with an Error that carries `status` (it drops the raw response).
       const e = err as { status?: number; response?: { status?: number } };
       const status = e?.status ?? e?.response?.status;
       if (status === 404) {
         setNotRegistered(true);
+      } else if (status === 403) {
+        setForbidden(true);
       } else {
         setError(s.loadError);
       }
@@ -445,6 +450,9 @@ export default function SMMMMuhasebecPage() {
   function handleAnalyze(id: string) {
     router.push(`/upload?client=${id}`);
   }
+
+  // A role the server refuses (a viewer) is told so, and is not offered the accountant's actions.
+  if (forbidden) return <NoPermissionNotice className="mx-auto max-w-screen-lg p-6" />;
 
   // ── Not registered ───────────────────────────────────────────────────────────
   if (notRegistered) {

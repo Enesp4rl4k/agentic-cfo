@@ -75,6 +75,15 @@ describe("/smmm without an accountant profile", () => {
     expect(screen.queryByText("SMMM Olarak Kayıt Ol")).toBeNull();
   });
 
+  it("a role the server refuses (a viewer) is told it has no permission, and is not offered the accountant's actions", async () => {
+    get.mockRejectedValue(Object.assign(new Error("Forbidden"), { status: 403 }));
+    render(<SmmmPage />);
+    expect(await screen.findByTestId("no-permission")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("Veri yüklenemedi");
+    expect(screen.queryByText("Müşteri Ekle")).toBeNull();
+    expect(get.mock.calls.map((c) => c[0])).toEqual(["/smmm/profile"]);
+  });
+
   it("a real failure is still a failure", async () => {
     get.mockRejectedValue(Object.assign(new Error("boom"), { status: 500 }));
     render(<SmmmPage />);

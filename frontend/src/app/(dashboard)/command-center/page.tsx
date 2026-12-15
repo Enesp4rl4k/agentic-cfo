@@ -20,6 +20,9 @@ import { LedgerCard } from "@/components/command-center/LedgerCard";
 import { ReviewQueueCard } from "@/components/command-center/ReviewQueueCard";
 import { DecisionLogPanel } from "@/components/ui/decision-log-panel";
 import { MacroStressTestCard } from "@/components/macro/MacroStressTestCard";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { isForbidden } from "@/lib/forbidden";
+import { shouldRetryQuery } from "@/lib/query-retry";
 import { brand } from "@/lib/branding";
 import { businessToday } from "@/lib/businessDate";
 
@@ -175,6 +178,30 @@ function DownloadBoardDeckButton() {
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
+/** The command centre could not be read. A role the server refuses (a viewer) is told so; it is not an analysis that failed. */
+function CommandCenterYuklenemedi({ error, onRetry }: Readonly<{ error: unknown; onRetry: () => void }>) {
+  const { t } = useI18n();
+  if (isForbidden(error)) return <NoPermissionNotice className="p-6" />;
+  return (
+    <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
+      <div className="mb-4 rounded-full bg-destructive/10 p-4">
+        <AlertCircle className="h-8 w-8 text-destructive" aria-hidden="true" />
+      </div>
+      <h2 className="text-base font-semibold">{t.ccPage.analysisFailed}</h2>
+      <p className="mt-1.5 max-w-xs text-sm text-muted-foreground">
+        {t.ccPage.loadFailedBody}
+      </p>
+      <button
+        onClick={onRetry}
+        className="mt-5 flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+      >
+        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+        {t.ccPage.retry}
+      </button>
+    </div>
+  );
+}
+
 export default function CommandCenterPage() {
   const { t, locale } = useI18n();
   // Context summary — which agents have run, company name
@@ -185,7 +212,7 @@ export default function CommandCenterPage() {
 
   // Has the company any finished analysis? The first-steps endpoint says so from the company's own data; the page
   // sends no analysis request of its own (an analysis needs inputs it does not have).
-  const durum = useQuery({ queryKey: ["baslangic-durum"], queryFn: baslangicDurumu, staleTime: 60_000, retry: 1 });
+  const durum = useQuery({ queryKey: ["baslangic-durum"], queryFn: baslangicDurumu, staleTime: 60_000, retry: shouldRetryQuery });
   const { data: session } = useSession();
   const canUpload = hasRoleClass(session?.user?.role, "contributor");
   const [briefTried, setBriefTried] = useState(false);
@@ -300,26 +327,7 @@ export default function CommandCenterPage() {
     );
   }
 
-  if (durum.isError && !brief) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
-        <div className="mb-4 rounded-full bg-destructive/10 p-4">
-          <AlertCircle className="h-8 w-8 text-destructive" aria-hidden="true" />
-        </div>
-        <h2 className="text-base font-semibold">{t.ccPage.analysisFailed}</h2>
-        <p className="mt-1.5 max-w-xs text-sm text-muted-foreground">
-          {t.ccPage.loadFailedBody}
-        </p>
-        <button
-          onClick={() => void handleRefresh()}
-          className="mt-5 flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-        >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          {t.ccPage.retry}
-        </button>
-      </div>
-    );
-  }
+  if (durum.isError && !brief) return <CommandCenterYuklenemedi error={durum.error} onRetry={() => void handleRefresh()} />;
 
   return (
     <main className="mx-auto max-w-screen-2xl space-y-6 p-4 sm:p-6 lg:p-8">
