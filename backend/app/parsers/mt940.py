@@ -171,7 +171,38 @@ def _giris_tarihi(mmdd: str | None, valor: date | None) -> date | None:
     return None
 
 
-_SWIFT_BLOCK = re.compile(r"\{[1235]:(?:[^{}]|\{[^{}]*\})*\}")
+def _blok_sonu(metin: str, bas: int) -> int:
+    """Index just past the SWIFT block (`{1:...}`, one nesting level allowed) that starts at `bas`, or -1 when it is not closed.
+    One left-to-right scan that gives up at the second nesting level: no regex backtracking over uploaded text."""
+    derinlik = 0
+    for i in range(bas, len(metin)):
+        c = metin[i]
+        if c == "{":
+            derinlik += 1
+            if derinlik > 2:
+                return -1
+        elif c == "}":
+            derinlik -= 1
+            if derinlik == 0:
+                return i + 1
+    return -1
+
+
+def _swift_bloklari_sil(metin: str) -> str:
+    """The text without its `{1:..}{2:..}{3:..}{5:..}` wrapper blocks (block 4, the message, is kept)."""
+    parcalar: list[str] = []
+    konum = 0
+    bas = metin.find("{")
+    while bas >= 0:
+        son = _blok_sonu(metin, bas) if metin[bas + 1:bas + 3] in ("1:", "2:", "3:", "5:") else -1
+        if son < 0:
+            bas = metin.find("{", bas + 1)
+            continue
+        parcalar.append(metin[konum:bas])
+        konum = son
+        bas = metin.find("{", son)
+    parcalar.append(metin[konum:])
+    return "".join(parcalar)
 
 
 def alanlar(metin: str) -> list[tuple[int, str, str]]:
@@ -181,7 +212,7 @@ def alanlar(metin: str) -> list[tuple[int, str, str]]:
     are not fields: the end of a message is tag "-".
     """
     if "{" in metin:
-        metin = _SWIFT_BLOCK.sub("", metin).replace("{4:", "\n").replace("-}", "\n-\n")
+        metin = _swift_bloklari_sil(metin).replace("{4:", "\n").replace("-}", "\n-\n")
     out: list[tuple[int, str, str]] = []
     for n, line in enumerate(metin.splitlines(), start=1):
         stripped = line.strip()
@@ -245,15 +276,24 @@ def _hesap(text: str) -> str:
     return " ".join(text.split())
 
 
+def _86_isle(ekstre: Ekstre, text: str) -> None:
+    if ekstre.hareketler and not ekstre.kapanis and not ekstre.hareketler[-1].ham_86:
+        h = ekstre.hareketler[-1]
+        h.ham_86 = text
+        h.aciklama, h.alt_alanlar = _alt_alanlar(text)
+    else:
+        ekstre.bilgi.append(" ".join(text.split()))
+
+
+def _bilinmeyen_isle(ekstre: Ekstre, satir: int, tag: str, text: str, uyari: list[Uyari]) -> None:
+    satir_metni = f":{tag}:{text}".replace("\n", " ")
+    (ekstre.hareketler[-1].ek_alanlar if ekstre.hareketler and not ekstre.kapanis else ekstre.bilinmeyen).append(satir_metni)
+    uyari.append(Uyari("bilinmeyen_alan", f":{tag}: alanı tanınmadı, olduğu gibi saklandı", satir))
+
+
 def _isle(ekstre: Ekstre, satir: int, tag: str, text: str, uyari: list[Uyari]) -> None:
-    if tag == "20":
-        ekstre.referans = text.strip()
-    elif tag == "21":
-        ekstre.iliski = text.strip()
-    elif tag == "25":
-        ekstre.hesap = _hesap(text)
-    elif tag == "28C":
-        ekstre.sira = text.strip()
+    if tag in ("20", "21", "25", "28C"):
+        _kimlik_isle(ekstre, tag, text)
     elif tag in ("60F", "60M"):
         ekstre.acilis = _bakiye(tag, text, uyari, satir)
     elif tag in ("62F", "62M"):
@@ -264,16 +304,28 @@ def _isle(ekstre: Ekstre, satir: int, tag: str, text: str, uyari: list[Uyari]) -
     elif tag == "61":
         ekstre.hareketler.append(_hareket(satir, text, uyari))
     elif tag == "86":
-        if ekstre.hareketler and not ekstre.kapanis and not ekstre.hareketler[-1].ham_86:
-            h = ekstre.hareketler[-1]
-            h.ham_86 = text
-            h.aciklama, h.alt_alanlar = _alt_alanlar(text)
-        else:
-            ekstre.bilgi.append(" ".join(text.split()))
+        _86_isle(ekstre, text)
     else:
-        satir_metni = f":{tag}:{text}".replace("\n", " ")
-        (ekstre.hareketler[-1].ek_alanlar if ekstre.hareketler and not ekstre.kapanis else ekstre.bilinmeyen).append(satir_metni)
-        uyari.append(Uyari("bilinmeyen_alan", f":{tag}: alanı tanınmadı, olduğu gibi saklandı", satir))
+        _bilinmeyen_isle(ekstre, satir, tag, text, uyari)
+
+
+def _kimlik_isle(ekstre: Ekstre, tag: str, text: str) -> None:
+    if tag == "20":
+        ekstre.referans = text.strip()
+    elif tag == "21":
+        ekstre.iliski = text.strip()
+    elif tag == "25":
+        ekstre.hesap = _hesap(text)
+    else:
+        ekstre.sira = text.strip()
+
+
+def _para_birimlerini_yaz(out: Dosya) -> None:
+    for e in out.ekstreler:
+        bakiye = e.acilis or e.kapanis
+        e.para = bakiye.para if bakiye is not None else ""
+        if not e.para:
+            out.uyarilar.append(Uyari("para_birimi_yok", f"{e.referans or e.hesap or 'ekstre'}: para birimi bakiye alanlarından okunamadı"))
 
 
 def ayristir(metin: str) -> Dosya:
@@ -293,11 +345,7 @@ def ayristir(metin: str) -> Dosya:
             if tag != "20":
                 out.uyarilar.append(Uyari("baslangic_yok", ":20: alanı olmadan başlayan bölüm okundu", satir))
         _isle(ekstre, satir, tag, text, out.uyarilar)
-    for e in out.ekstreler:
-        bakiye = e.acilis or e.kapanis
-        e.para = bakiye.para if bakiye is not None else ""
-        if not e.para:
-            out.uyarilar.append(Uyari("para_birimi_yok", f"{e.referans or e.hesap or 'ekstre'}: para birimi bakiye alanlarından okunamadı"))
+    _para_birimlerini_yaz(out)
     return out
 
 

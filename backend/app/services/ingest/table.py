@@ -172,8 +172,15 @@ _TARIH_BICIMLERI = ("%d.%m.%Y", "%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d", "%Y/%m/%d", 
 def is_summary_line(text: str) -> bool:
     """A summary phrase alone or followed by its amount ("Kapanış Bakiyesi: 1.149,50 TL"): what a table's footer says in ONE
     cell. For spreadsheet cells only; a line of a PDF's text keeps the stricter `is_summary_phrase`."""
+    if len(text) > 200:                      # a summary label is short; a long cell is data (and costs nothing to skip)
+        return False
     name = norm_header(text)
-    return name in _SUMMARY_LINES or re.sub(r"(?:\s+\d+)+$", "", name) in _SUMMARY_LINES
+    if name in _SUMMARY_LINES:
+        return True
+    words = name.split()                     # trailing numbers off, one pass (no regex on uploaded text)
+    while words and words[-1].isdigit():
+        words.pop()
+    return " ".join(words) in _SUMMARY_LINES
 
 
 # Excel stores a date as the days since 1899-12-30. A NUMBER cell (not a text one) in a date column between 2000-01-01 and

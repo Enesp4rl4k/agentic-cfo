@@ -234,35 +234,43 @@ def _tur_bilgisi(tur: str) -> tuple[str, str] | None:
     return (sema.tur, sema.alan) if sema else None
 
 
+async def _kapida_kontrol(ad: str, veri: bytes) -> dict[str, Any]:
+    """The door checks of one file: type, size, structure limits, XML safety. A refusal carries `durum` and `mesaj`."""
+    sonuc: dict[str, Any] = {"dosya": ad}
+    uzanti = _uzanti(ad)
+    max_mb = get_settings().max_upload_size_mb
+    if uzanti not in _UZANTILAR:
+        sonuc.update(durum=REDDEDILDI, mesaj="Bu dosya türü desteklenmiyor. Excel, CSV, PDF ya da e-Fatura XML yükleyin.")
+    elif len(veri) > max_mb * 1024 * 1024:
+        sonuc.update(durum=REDDEDILDI, mesaj=f"Dosya {max_mb} MB'tan büyük.")
+    elif uzanti != "xml":
+        if (sinir := await _yapi_siniri(uzanti, veri)) is not None:
+            sonuc.update(durum=REDDEDILDI, mesaj=sinir)
+    else:
+        sonuc.update(_xml_kapisi(veri))
+    return sonuc
+
+
+def _xml_kapisi(veri: bytes) -> dict[str, Any]:
+    """Checked at the door, before anything parses it. A journal is read (accrual income statement); the other e-Defter
+    documents are named with what to upload instead."""
+    try:
+        validate_xml_payload(veri)
+    except FileValidationError as exc:
+        return {"durum": REDDEDILDI, "mesaj": str(exc)}
+    neden = edefter_ret_nedeni(veri)
+    return {"durum": REDDEDILDI, "mesaj": neden} if neden is not None else {}
+
+
 async def dosyalari_tani(
     gelen: list[tuple[str, bytes]], secim: dict[str, str] | None = None,
 ) -> list[tuple[str, bytes, Tanima, dict[str, Any]]]:
     """Each file checked at the door and recognised: (name, bytes, recognition, result so far). A file the door refuses
-    carries its `durum` and message already. Shared by the write (`dosyalari_ekle`) and the preview (`onizleme`)."""
+    carries its `durum` and message already. Shared by the write (`dosyalari_ekle`) and the preview (`veri_onizleme`)."""
     secim = secim or {}
-    max_bytes = get_settings().max_upload_size_mb * 1024 * 1024
     okunan: list[tuple[str, bytes, Tanima, dict[str, Any]]] = []
     for ad, veri in gelen:
-        sonuc: dict[str, Any] = {"dosya": ad}
-        if _uzanti(ad) not in _UZANTILAR:
-            sonuc.update(durum=REDDEDILDI,
-                         mesaj="Bu dosya türü desteklenmiyor. Excel, CSV, PDF ya da e-Fatura XML yükleyin.")
-        elif len(veri) > max_bytes:
-            sonuc.update(durum=REDDEDILDI, mesaj=f"Dosya {get_settings().max_upload_size_mb} MB'tan büyük.")
-        elif _uzanti(ad) != "xml" and (sinir := await _yapi_siniri(_uzanti(ad), veri)) is not None:
-            sonuc.update(durum=REDDEDILDI, mesaj=sinir)
-        elif _uzanti(ad) == "xml":
-            # Checked at the door, before anything parses it.
-            try:
-                validate_xml_payload(veri)
-            except FileValidationError as exc:
-                sonuc.update(durum=REDDEDILDI, mesaj=str(exc))
-            else:
-                # A journal is read (accrual income statement); the other
-                # e-Defter documents are named with what to upload instead.
-                neden = edefter_ret_nedeni(veri)
-                if neden is not None:
-                    sonuc.update(durum=REDDEDILDI, mesaj=neden)
+        sonuc = await _kapida_kontrol(ad, veri)
         tanima = await asyncio.to_thread(tani, veri, ad) if "durum" not in sonuc else Tanima(TANINMADI)
         secilen = secim.get(ad)
         if "durum" not in sonuc and secilen:

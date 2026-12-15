@@ -11,9 +11,9 @@ from typing import Any
 
 import pytest
 
+from app.api.veri_onizleme import onizle
 from app.config import get_settings
 from app.services.ingest.ekle import Sahip
-from app.api.veri_onizleme import onizle
 from app.services.sheet_child import ayirici, kodlama_tani
 from tests import banka_dosya_ornek as O
 
@@ -404,3 +404,58 @@ async def test_rastgele_baytlar_yapilandirilmis_cevap_verir() -> None:
         d = await on(ad, veri)
         assert d["durum"] in ("onizleme", "reddedildi", "taninmadi", "dogrudan", "secim_gerekli")
         assert "Traceback" not in str(d.get("mesaj", ""))
+
+
+# ── Sertleştirme: eksik veri eksik gösterilir, düşmanca satır hızlı biter ──────────────────────────
+
+def test_okunamayan_bakiye_tutari_hesaplanamadi_der_sifir_saymaz() -> None:
+    from app.services.ingest.mutabakat import ACILIS, KAPANIS, Beyan, kontrol
+
+    satirlar = [{"amount_cents": 100, "type": "income", "currency": "TRY"}]
+    for acilis_kurus, kapanis_kurus in ((None, 100_00), (100_00, None), (None, None)):
+        m = kontrol([Beyan(ACILIS, acilis_kurus, None, "Açılış"), Beyan(KAPANIS, kapanis_kurus, None, "Kapanış")], satirlar)
+        assert m is not None and m["durum"] == "hesaplanamadi" and m["neden"] == "bakiye_tutari_okunamadi"
+        assert "fark" not in m and "kapanis" not in m
+
+
+_DUSMAN = {
+    "rakamlar": "1" * 50_000, "rakam_bosluk": "1 " * 25_000, "rakam_nokta": "1." * 25_000, "rakam_virgul_x": ("1 ," * 20_000) + "x",
+    "etiketli": "Açılış Bakiyesi: " + "1 " * 25_000 + "x", "parantez": "(" * 50_000 + "1", "eksiler": "-" * 50_000,
+    "iki_nokta": ": " * 25_000 + "1", "toplam_sonek": "1 1 " * 12_500 + "toplam",
+}
+
+
+@pytest.mark.parametrize("ad", sorted(_DUSMAN))
+def test_dusmanca_uzun_satir_dogrusal_surede_biter(ad: str) -> None:
+    satir = _DUSMAN[ad]
+    import time
+
+    from app.services.ingest.mutabakat import _beyan
+    from app.services.ingest.table import is_summary_line
+
+    t0 = time.perf_counter()
+    _beyan(satir, ",")
+    is_summary_line(satir)
+    assert time.perf_counter() - t0 < 2.0
+
+
+def test_swift_blok_sokucu_dusmanca_metinde_hizli_ve_hatasiz() -> None:
+    import time
+
+    from app.parsers.mt940 import ayristir
+
+    t0 = time.perf_counter()
+    for metin in ("{1:" * 20_000, "{1:{x}" * 10_000, "{" * 50_000, "{1:" + "{x}" * 20_000, "{4:\n" + ":61:" * 10_000):
+        ayristir(metin)
+    assert time.perf_counter() - t0 < 5.0
+
+
+def test_tek_hucreli_bakiye_satirlari_eskisi_gibi_okunur() -> None:
+    from app.services.ingest.mutabakat import ACILIS, KAPANIS, _beyan
+
+    b = _beyan("Açılış Bakiyesi: 1.000,00 TL", ",")
+    assert (b.tur, b.kurus, b.para) == (ACILIS, 100_000, "TRY")
+    assert _beyan("Kapanış Bakiyesi = (2.500,50)", ",").kurus == -250_050
+    assert _beyan("Kapanış Bakiyesi -2.500,50", ",").kurus == -250_050
+    assert _beyan("Kapanış Bakiyesi", ",") is None and _beyan("Toplam: 5,00", ",") is None
+    assert _beyan("Closing Balance: 10,00", ",").tur == KAPANIS

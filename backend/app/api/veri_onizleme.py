@@ -143,9 +143,14 @@ def _para(kabul: list[dict[str, Any]], bekleyen: list[dict[str, Any]], taban: st
     kodlar = Counter(str(r["currency"]) for r in satirlar if r.get("currency"))
     varsayilan = sum(1 for r in satirlar if r.get("currency_assumed"))
     belirtilmemis = sum(1 for r in bekleyen if not r.get("currency")) + varsayilan
+    durum = "belirtilmis"
+    if len(kodlar) > 1:
+        durum = "karisik"
+    if belirtilmemis:
+        durum = "belirtilmemis"
     return {
         "kodlar": dict(kodlar), "belirtilmemis_satir": belirtilmemis, "varsayilan_uygulanan": varsayilan,
-        "taban_onayli": taban, "durum": "belirtilmemis" if belirtilmemis else "karisik" if len(kodlar) > 1 else "belirtilmis",
+        "taban_onayli": taban, "durum": durum,
     }
 
 
@@ -240,9 +245,10 @@ async def onizle(
     gorulen: set[str] = set()
     for ad, veri, tanima, sonuc in await dosyalari_tani(gelen, secim):
         sonuc["tanima"] = tanima.to_dict()
-        if "durum" in sonuc:
-            pass
-        elif tanima.durum == BELIRSIZ:
+        if "durum" in sonuc:      # the door already refused it: the answer stands as it is
+            dosyalar.append(sonuc)
+            continue
+        if tanima.durum == BELIRSIZ:
             sonuc.update(durum=SECIM_GEREKLI, mesaj=tanima.ozet)
         elif tanima.durum != KESIN or not tanima.tur or not tanima.alan:
             sonuc.update(durum=TANINMADI, mesaj=tanima.ozet)

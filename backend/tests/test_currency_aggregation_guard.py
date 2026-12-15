@@ -88,8 +88,9 @@ def _journal_is_primary_currency() -> None:
 
 
 def _statement_check_is_one_currency() -> None:
+    assert "birden_cok_para_birimi" in _function_source("services/ingest/mutabakat.py", "_para_secimi")
     body = _function_source("services/ingest/mutabakat.py", "kontrol")
-    assert "birden_cok_para_birimi" in body and body.index("birden_cok_para_birimi") < body.index("secili = ")
+    assert body.index("_para_secimi(") < body.index("secili = ")
 
 
 def _has_no_caller(name: str, module: str) -> Callable[[], None]:

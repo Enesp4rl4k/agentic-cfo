@@ -11,7 +11,6 @@ never "tutuyor".
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -28,7 +27,7 @@ _ETIKETLER = {
     KAPANIS: frozenset({"kapanis bakiyesi", "kapanis bakiye", "donem sonu bakiye", "donem sonu bakiyesi", "son bakiye",
                         "closing balance", "ending balance", "balance carried forward"}),
 }
-_ETIKET_VE_TUTAR = re.compile(r"^(?P<etiket>[^:=\d]*?)\s*[:=]?\s*(?P<tutar>[-+(]?\s*\d[\d.,\s]*\)?-?)\s*(?P<kalan>.*)$")
+_EN_UZUN_SATIR = 300
 _BAKIYE_SUTUNLARI = frozenset({"bakiye", "balance", "kalan bakiye", "hesap bakiyesi"})
 
 
@@ -38,6 +37,34 @@ class Beyan:
     kurus: int | None         # signed; None: the line names a balance and its amount cannot be read with certainty
     para: str | None          # a currency written next to the amount, if any
     metin: str                # the line as the file wrote it
+
+
+def _etiket_ve_tutar(metin: str) -> tuple[str, str, str] | None:
+    """(label, amount, rest) of "Açılış Bakiyesi: -1.000,00 TL": one left-to-right pass, no backtracking (the text is
+    uploaded and may be hostile). The label holds no digit, ':' or '='; the amount starts at the first digit (with its sign
+    or opening parenthesis) and runs over digits, '.', ',' and spaces, then an optional ')' and trailing '-'."""
+    if len(metin) > _EN_UZUN_SATIR:         # a balance line is short; a long one is not read (and cannot be made to cost time)
+        return None
+    ilk = next((i for i, c in enumerate(metin) if c.isdigit()), -1)
+    if ilk < 0:
+        return None
+    bas = ilk
+    while bas > 0 and metin[bas - 1].isspace():
+        bas -= 1
+    bas = bas - 1 if bas > 0 and metin[bas - 1] in "-+(" else ilk
+    etiket = metin[:bas].rstrip()
+    if etiket[-1:] in (":", "="):
+        etiket = etiket[:-1].rstrip()
+    if ":" in etiket or "=" in etiket or any(c.isdigit() for c in etiket):
+        return None
+    son = ilk
+    while son < len(metin) and (metin[son].isdigit() or metin[son] in ".,\t\n\r\f\v "):
+        son += 1
+    if son < len(metin) and metin[son] == ")":
+        son += 1
+    if son < len(metin) and metin[son] == "-":
+        son += 1
+    return etiket, metin[bas:son].strip(), metin[son:].lstrip()
 
 
 def _tur(etiket: str) -> str | None:
@@ -57,10 +84,10 @@ def _tutarli(tur: str, metin: str, hucre: Any, ondalik: str | None, yan_metin: s
 
 def _beyan(metin: str, ondalik: str | None) -> Beyan | None:
     """A line that is a label and an amount: "Açılış Bakiyesi: 1.000,00 TL"."""
-    m = _ETIKET_VE_TUTAR.match(metin.strip())
-    if not m or (tur := _tur(m.group("etiket"))) is None:
+    parca = _etiket_ve_tutar(metin.strip())
+    if parca is None or (tur := _tur(parca[0])) is None:
         return None
-    return _tutarli(tur, metin, m.group("tutar").strip(), ondalik, m.group("kalan"))
+    return _tutarli(tur, metin, parca[1], ondalik, parca[2])
 
 
 def _satir_beyani(basliklar: list[str], satir: list[Any], ondalik: str | None) -> Beyan | None:
@@ -95,6 +122,21 @@ def _dec(kurus: int) -> str:
     return str((Decimal(kurus) / 100).quantize(Decimal("0.01")))
 
 
+def _hesaplanamadi(base: dict[str, Any], neden: str, **ek: Any) -> dict[str, Any]:
+    return {**base, "durum": "hesaplanamadi", "neden": neden, **ek}
+
+
+def _para_secimi(acilis: Beyan, kapanis: Beyan, rows: list[dict[str, Any]]) -> tuple[str | None, str | None]:
+    """(currency of the check, reason it cannot be told): the statement's own currency, else the only one the rows carry."""
+    para = acilis.para or kapanis.para
+    paralar = {str(r.get("currency") or "").strip() for r in rows}
+    if para is None and len(paralar - {""}) == 1 and "" not in paralar:
+        para = next(iter(paralar))
+    if len(paralar) > 1 and para is None:
+        return None, "birden_cok_para_birimi_bakiye_hangisinde_belli_degil"
+    return para, None
+
+
 def kontrol(stated: list[Beyan], rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The reconciliation of the stated balances with the rows read; None when the file states none."""
     acilis = [b for b in stated if b.tur == ACILIS]
@@ -103,24 +145,22 @@ def kontrol(stated: list[Beyan], rows: list[dict[str, Any]]) -> dict[str, Any] |
         return None
     base: dict[str, Any] = {"kaynak": "dosya_beyani", "beyanlar": [{"tur": b.tur, "metin": b.metin} for b in stated]}
     if len(acilis) != 1 or len(kapanis) != 1:
-        return {**base, "durum": "hesaplanamadi", "neden": "acilis_ya_da_kapanis_bakiyesi_eksik_ya_da_birden_fazla"}
-    if acilis[0].kurus is None or kapanis[0].kurus is None:
-        return {**base, "durum": "hesaplanamadi", "neden": "bakiye_tutari_okunamadi"}
+        return _hesaplanamadi(base, "acilis_ya_da_kapanis_bakiyesi_eksik_ya_da_birden_fazla")
+    acilis_kurus, kapanis_kurus = acilis[0].kurus, kapanis[0].kurus
+    if acilis_kurus is None or kapanis_kurus is None:      # an amount that cannot be read is missing, never zero
+        return _hesaplanamadi(base, "bakiye_tutari_okunamadi")
     if (acilis[0].para and kapanis[0].para) and acilis[0].para != kapanis[0].para:
-        return {**base, "durum": "hesaplanamadi", "neden": "acilis_ve_kapanis_para_birimi_farkli"}
-    para = acilis[0].para or kapanis[0].para
-    paralar = {str(r.get("currency") or "").strip() for r in rows}
-    if para is None and len(paralar - {""}) == 1 and "" not in paralar:
-        para = next(iter(paralar))
-    if len(paralar) > 1 and para is None:
-        return {**base, "durum": "hesaplanamadi", "neden": "birden_cok_para_birimi_bakiye_hangisinde_belli_degil"}
+        return _hesaplanamadi(base, "acilis_ve_kapanis_para_birimi_farkli")
+    para, neden = _para_secimi(acilis[0], kapanis[0], rows)
+    if neden is not None:
+        return _hesaplanamadi(base, neden)
     secili = [r for r in rows if para is None or str(r.get("currency") or "").strip() in ("", para)]
     sorunlu = [r for r in secili if r.get("amount_cents") is None or r.get("type") not in ("income", "expense")]
     if sorunlu:
-        return {**base, "durum": "hesaplanamadi", "neden": "yonu_ya_da_tutari_belirsiz_satir_var", "belirsiz_satir": len(sorunlu)}
+        return _hesaplanamadi(base, "yonu_ya_da_tutari_belirsiz_satir_var", belirsiz_satir=len(sorunlu))
     hareket = sum((r["amount_cents"] if r["type"] == "income" else -r["amount_cents"]) for r in secili)
-    fark = kapanis[0].kurus - (acilis[0].kurus + hareket)
+    fark = kapanis_kurus - (acilis_kurus + hareket)
     return {
-        **base, "para": para, "acilis": _dec(acilis[0].kurus), "hareket_toplami": _dec(hareket), "kapanis": _dec(kapanis[0].kurus),
-        "fark": _dec(fark), "beklenen_kapanis": _dec(acilis[0].kurus + hareket), "durum": "tutuyor" if fark == 0 else "tutmuyor",
+        **base, "para": para, "acilis": _dec(acilis_kurus), "hareket_toplami": _dec(hareket), "kapanis": _dec(kapanis_kurus),
+        "fark": _dec(fark), "beklenen_kapanis": _dec(acilis_kurus + hareket), "durum": "tutuyor" if fark == 0 else "tutmuyor",
     }

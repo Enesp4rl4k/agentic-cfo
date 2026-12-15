@@ -12,11 +12,11 @@ from typing import Any
 
 import pytest
 
+from app.api.veri_onizleme import onizle
 from app.config import get_settings
 from app.parsers.mt940 import ayristir, mt940_mi
 from app.services.ingest.ekle import Sahip
 from app.services.ingest.mt940_tablo import mt940_oku
-from app.api.veri_onizleme import onizle
 from app.services.ingest.recognize import KESIN, tani
 
 TEK = """:20:STMT0001
