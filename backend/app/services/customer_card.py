@@ -159,10 +159,7 @@ async def customer_card(
     measured = behaviour.measure([behaviour.ClosedItem(i.id, i.due_date, paid[i.id].on if i.id in paid else None) for i in closed], today)
     links = [lk for lk in await active_links(db, org_id) if lk.token_a in customer.tokens and lk.token_b in customer.tokens]
     people = await _names(db, {lk.created_by for lk in links})
-    history: list[dict[str, Any]] = []
-    for token in sorted(customer.tokens):
-        history += await prepared_history(db, org_id, token, HISTORY_LIMIT)
-    history = sorted(history, key=lambda h: (h["on"], h["id"]), reverse=True)[:HISTORY_LIMIT]
+    history = await prepared_history(db, org_id, set(customer.tokens), HISTORY_LIMIT)
     docs = {i.id: document_number(i.document_id) for i in items}
     link_ids = {lk.id for lk in links}
     match_ids = {m.id: m.open_item_id for ms in matches.values() for m in ms}

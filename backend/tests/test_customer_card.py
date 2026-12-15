@@ -230,6 +230,25 @@ async def test_the_contact_follows_a_merged_customer(client):
     assert draft["contact"]["email"] == "b@mavi.com" and draft["contact"]["from_card"] is True
 
 
+async def test_the_reminder_list_and_draft_follow_the_same_customer_mark(client):
+    owner, org_id, _ = await kullanici(client, "mk-hatirlatma@example.com")
+    a, b = await _two_customers(client, org_id)
+    listing = f"{P}/reminder-drafts/customers"
+    assert len((await client.get(listing, headers=owner)).json()["data"]) == 2
+    assert (await client.post(f"{P}/open-items/{b}/reminder-draft/prepared", headers=owner, json={"tone": "nazik", "action": "copied"})).status_code == 200
+    key_b = (await _card(client, owner, b))["key"]
+    assert (await client.post(f"{P}/customers/{a}/same-as", headers=owner, json={"other_key": key_b, "confirm": True})).status_code == 200
+    rows = (await client.get(listing, headers=owner)).json()["data"]
+    assert len(rows) == 1 and rows[0]["item_count"] == 2 and rows[0]["last_prepared"]["on"] == "2026-12-15"
+    for item in (a, b):
+        draft = (await client.get(f"{P}/open-items/{item}/reminder-draft", headers=owner)).json()["data"]
+        assert draft["item_count"] == 2 and len(draft["history"]) == 1
+    assert [r["tone"] for r in (await _card(client, owner, a))["reminders"]] == ["nazik"]
+    link = (await _card(client, owner, a))["links"][0]["id"]
+    assert (await client.delete(f"{P}/customers/links/{link}", headers=owner)).status_code == 200
+    assert len((await client.get(listing, headers=owner)).json()["data"]) == 2
+
+
 # ── tenants and roles ────────────────────────────────────────────────────────
 
 async def test_another_company_gets_the_same_404_for_every_route_and_sees_nothing(client):

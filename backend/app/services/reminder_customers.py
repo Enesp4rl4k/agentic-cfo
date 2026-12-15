@@ -23,7 +23,7 @@ from app.models.organization import Organization
 from app.models.user import User
 from app.services import decisions
 from app.services.customer_contacts import contact_view
-from app.services.customer_groups import active_links, linked_tokens
+from app.services.customer_groups import active_links, build_customers, linked_tokens
 from app.services.receivable_chase import business_day, standing_chases
 from app.services.reminder_draft import (
     TONES,
@@ -102,11 +102,15 @@ def _promise_days(marks: list[dict[str, Any]], ids: set[str]) -> list[date]:
     return out
 
 
-async def _history(db: AsyncSession, org_id: str, token: str | None, limit: int) -> list[dict[str, Any]]:
+async def _history(db: AsyncSession, org_id: str, token: str | set[str] | None, limit: int) -> list[dict[str, Any]]:
+    """Prepared drafts, newest first: of one customer token, of every token the owner declared the same customer
+    (a set), or of all customers (None)."""
     rows, _ = await decisions.list_decisions(
-        db, org_id, kind=DecisionKind.OWNER_STATEMENT.value, target_type=TARGET_TYPE, target_id=token, limit=limit,
+        db, org_id, kind=DecisionKind.OWNER_STATEMENT.value, target_type=TARGET_TYPE,
+        target_id=token if isinstance(token, str) else None, limit=limit if not isinstance(token, set) else _ALL_LIMIT,
     )
-    rows = [r for r in rows if r.outcome == PREPARED]
+    rows = [r for r in rows if r.outcome == PREPARED and (not isinstance(token, set) or r.target_id in token)]
+    rows = rows[:limit]
     people = dict((await db.execute(
         select(User.id, User.full_name).where(User.id.in_({r.decided_by for r in rows if r.decided_by}))
     )).all()) if rows else {}
@@ -121,7 +125,7 @@ async def _history(db: AsyncSession, org_id: str, token: str | None, limit: int)
     return out
 
 
-async def prepared_history(db: AsyncSession, org_id: str, token: str | None, limit: int) -> list[dict[str, Any]]:
+async def prepared_history(db: AsyncSession, org_id: str, token: str | set[str] | None, limit: int) -> list[dict[str, Any]]:
     """The drafts the owner prepared for one customer token, newest first (the customer card lists them too)."""
     return await _history(db, org_id, token, limit)
 
@@ -132,7 +136,8 @@ async def _group(db: AsyncSession, org_id: str, item_id: str) -> tuple[list[Open
     token = _token(org_id, base) if base is not None else None
     if token is None:
         return None
-    return [i for i in await _receivables(db, org_id) if _token(org_id, i) == token], token
+    same = linked_tokens(token, await active_links(db, org_id))   # spellings the owner declared one customer
+    return [i for i in await _receivables(db, org_id) if _token(org_id, i) in same], token
 
 
 def _contact_unknown(contact: dict[str, Any]) -> list[tuple[str, int]]:
@@ -173,8 +178,9 @@ async def draft_for(db: AsyncSession, org_id: str, item_id: str, tone: str) -> d
     marks = await standing_chases(db, org_id)
     mine = {i.id for i in overdue}
     promise = promise_of(_promise_days(marks, mine), today)
-    history = await _history(db, org_id, token, HISTORY_LIMIT)
-    contact = await contact_view(db, org_id, linked_tokens(token, await active_links(db, org_id)))
+    same = linked_tokens(token, await active_links(db, org_id))
+    history = await _history(db, org_id, same, HISTORY_LIMIT)
+    contact = await contact_view(db, org_id, same)
     earlier = bool(history) or any(m["open_item_id"] in mine for m in marks)
     items = [_reminder_item(i) for i in overdue]
     customer = _customer_name(group)
@@ -208,24 +214,20 @@ async def customers(db: AsyncSession, org_id: str) -> list[dict[str, Any]]:
     state and the last time a draft was prepared. A customer whose promised day has not come is listed, not hidden,
     but marked not suggested and put last."""
     today = business_today()
-    by_token: dict[str, list[OpenItem]] = {}
-    for item in await _receivables(db, org_id):
-        token = _token(org_id, item)
-        if token is not None:
-            by_token.setdefault(token, []).append(item)
+    # One row per customer: spellings the owner declared the same customer are one row, as on the customer card.
+    merged = build_customers(org_id, await _receivables(db, org_id), await active_links(db, org_id))
     marks = await standing_chases(db, org_id)
-    last: dict[str, dict[str, Any]] = {}
-    for entry in await _history(db, org_id, None, _ALL_LIMIT):
-        last.setdefault(entry["target_id"], entry)   # newest first: the first one seen is the latest
+    newest = await _history(db, org_id, None, _ALL_LIMIT)   # newest first
     out = []
-    for token, group in by_token.items():
+    for customer in merged.values():
+        group = customer.items
         overdue = _overdue(group, today)
         if not overdue:
             continue
         items = [_reminder_item(i) for i in overdue]
         promise = promise_of(_promise_days(marks, {i.id for i in overdue}), today)
         oldest = ordered(items)[0]
-        entry = last.get(token)
+        entry = next((e for e in newest if e["target_id"] in customer.tokens), None)
         out.append({
             "customer": _customer_name(group), "open_item_id": oldest.id, "item_count": len(items),
             "totals": totals(items), "max_days_overdue": oldest.days_overdue(today),
