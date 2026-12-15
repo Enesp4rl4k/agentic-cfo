@@ -1,0 +1,71 @@
+"use client";
+
+import { Badge } from "@/components/ui/badge";
+import { useI18n } from "@/hooks/useI18n";
+import type { HistoryRow } from "@/lib/api/decisionHistory";
+import { changeText, moneyText, stateLabel, whoText, type MemberNames } from "@/lib/decision-history";
+import { formatDay } from "@/lib/decision-outcome";
+
+/** The subject line: who it was about (or the briefing's title) and the amount in its own currency. */
+function Subject({ row, locale }: { row: HistoryRow; locale: string }) {
+  const { t } = useI18n();
+  const h = t.decisionLog.history;
+  const s = row.subject;
+  const name = s.counterparty || s.title;
+  if (!name && s.amount_cents === null) return <span className="text-muted-foreground">{h.subjectNone}</span>;
+  const direction = ({ payable: h.directionPayable, receivable: h.directionReceivable } as Record<string, string>)[s.direction ?? ""];
+  return (
+    <span>
+      {name}
+      {s.amount_cents !== null && s.currency ? ` · ${moneyText(s.amount_cents, s.currency, locale)}` : null}
+      {direction ? <span className="text-muted-foreground"> · {direction}</span> : null}
+    </span>
+  );
+}
+
+/** Newest first. A row says what was decided (before → after), what was shown then, and whether a later fact exists. */
+export function DecisionHistoryRows({
+  rows,
+  names,
+  onOpen,
+}: {
+  rows: HistoryRow[];
+  names: MemberNames;
+  onOpen: (row: HistoryRow) => void;
+}) {
+  const { t, locale } = useI18n();
+  const d = t.decisionLog;
+  const h = d.history;
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      {rows.map((r) => {
+        const change = changeText(r, locale);
+        return (
+          <li key={r.id} className="rounded-md border border-border p-3" data-testid="history-row">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <time dateTime={r.decided_at} className="text-muted-foreground">{formatDay(r.decided_at, locale)}</time>
+              <span className="font-medium">{d.kinds[r.kind] ?? r.kind}</span>
+              <Badge variant="outline">{d.outcomes[r.outcome] ?? r.outcome}</Badge>
+              <span className="text-muted-foreground">{whoText(r, names, d)}</span>
+              <button type="button" className="ml-auto text-xs underline" onClick={() => onOpen(r)}>{h.open}</button>
+            </div>
+            <p className="m-0 mt-1 text-sm" data-testid="history-subject"><Subject row={r} locale={locale} /></p>
+            {(change.before || change.after) && (
+              <p className="m-0 mt-1 text-xs text-muted-foreground" data-testid="history-change">
+                {change.before || "—"} → {change.after || "—"}
+              </p>
+            )}
+            <p className="m-0 mt-1 text-xs" data-testid="history-shown">
+              <span className="font-medium text-muted-foreground">{h.colShown}: </span>
+              {r.shown_text ? <span className="line-clamp-2 whitespace-pre-line">{r.shown_text}</span> : <span className="text-muted-foreground">{h.shownNone}</span>}
+            </p>
+            <p className="m-0 mt-1 text-xs text-muted-foreground" data-testid="history-state">
+              {stateLabel(r.state, d)}
+              {r.facts.length > 0 ? ` · ${h.laterCount.replace("{n}", String(r.facts.length))}` : null}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

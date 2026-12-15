@@ -3553,6 +3553,59 @@ export type MessageTree = {
     page: string;
     kinds: Record<string, string>;
     outcomes: Record<string, string>;
+    history: {
+      digestTitle: string;
+      digestTotal: string;
+      digestKnown: string;
+      digestByKind: string;
+      digestAmounts: string;
+      digestNoAmounts: string;
+      digestEmpty: string;
+      digestTruncated: string;
+      notAMeasure: string;
+      directionReceivable: string;
+      directionPayable: string;
+      monthLabel: string;
+      search: string;
+      searchPlaceholder: string;
+      filterCurrency: string;
+      allCurrencies: string;
+      filterState: string;
+      stateAny: string;
+      stateKnown: string;
+      stateUndetermined: string;
+      exportLabel: string;
+      exportFailed: string;
+      colSubject: string;
+      colDecision: string;
+      colShown: string;
+      colLater: string;
+      shownNone: string;
+      subjectNone: string;
+      amountNone: string;
+      badgeKnown: string;
+      badgeUndetermined: string;
+      badgeNotTracked: string;
+      open: string;
+      drawerTitle: string;
+      drawerFailed: string;
+      drawerLoading: string;
+      changeLabel: string;
+      chainTitle: string;
+      chainCurrent: string;
+      laterTitle: string;
+      laterNote: string;
+      laterNone: string;
+      laterNotTracked: string;
+      promisedOn: string;
+      newDate: string;
+      laterCount: string;
+      truncated: string;
+      emptyAll: string;
+      weekOf: string;
+      who: string;
+    };
+    facts: Record<string, string>;
   };
   decisionOutcome: {
     title: string;
@@ -4461,7 +4514,7 @@ export const en: MessageTree = {
       alerts: "Alerts",
       workspace: "Settings",
       pilot: "Pilot Program",
-      kararlar: "Decision log",
+      kararlar: "Decision history",
       privacy: "Data and privacy",
     },
   },
@@ -7928,11 +7981,11 @@ export const en: MessageTree = {
     applyToVendor: "Apply to all from vendor",
   },
   decisionLog: {
-    title: "Decision log",
-    subtitle: "Every decision taken in the company: who, in which role, on what basis, when. The system proposes; the record shows a person's answer or a built-in rule's decision.",
+    title: "Decision history",
+    subtitle: "Every decision taken through Tiphys: who decided, what was shown at the time, what happened afterwards. The system proposes, a person decides; the record only puts dates side by side and never says why something happened.",
     empty: "No decision records match the current filters.",
-    failed: "The decision log could not be read.",
-    forbidden: "The company-wide decision log is open to owner, admin, cfo and accountant roles.",
+    failed: "The decision history could not be read.",
+    forbidden: "The decision history is open to the owner, admin, CFO, analyst and accountant roles.",
     loading: "Loading",
     filterKind: "Decision type",
     filterWho: "Who",
@@ -8074,6 +8127,68 @@ export const en: MessageTree = {
       accept_a: "View A accepted",
       accept_b: "View B accepted",
       custom: "Custom decision",
+    },
+    history: {
+      digestTitle: "This month's decisions",
+      digestTotal: "{n} decision records",
+      digestKnown: "{n} of them have a fact recorded afterwards",
+      digestByKind: "By kind",
+      digestAmounts: "Amounts the decisions were about (each item once; currency and direction kept apart)",
+      digestNoAmounts: "No decision this month is tied to a receivable or payable item.",
+      digestEmpty: "No decision records this month.",
+      digestTruncated: "The month holds many records; only the newest {n} were counted.",
+      notAMeasure: "These numbers are not a measure of success.",
+      directionReceivable: "receivable",
+      directionPayable: "payable",
+      monthLabel: "Month",
+      search: "Search customer / supplier",
+      searchPlaceholder: "Type a name",
+      filterCurrency: "Currency",
+      allCurrencies: "All",
+      filterState: "Result",
+      stateAny: "All",
+      stateKnown: "Result known",
+      stateUndetermined: "Not yet known",
+      exportLabel: "Export",
+      exportFailed: "The file could not be prepared.",
+      colSubject: "Subject",
+      colDecision: "Decision",
+      colShown: "Shown at the time",
+      colLater: "What happened after",
+      shownNone: "no record",
+      subjectNone: "No subject recorded",
+      amountNone: "no amount recorded",
+      badgeKnown: "A later fact is recorded",
+      badgeUndetermined: "Not yet known",
+      badgeNotTracked: "Nothing is followed for this kind",
+      open: "Details",
+      drawerTitle: "Decision details",
+      drawerFailed: "The decision details could not be read.",
+      drawerLoading: "Loading details",
+      changeLabel: "Before → after",
+      chainTitle: "This decision's chain",
+      chainCurrent: "This decision",
+      laterTitle: "What happened after",
+      laterNote: "Facts recorded from the day of the decision on, with their dates. It does not say why anything happened.",
+      laterNone: "Not yet known: no later fact is recorded.",
+      laterNotTracked: "Later facts are not followed for this kind of decision.",
+      promisedOn: "promised day: {date}",
+      newDate: "date: {date}",
+      laterCount: "{n} facts",
+      truncated: "The search is limited to the newest {n} decisions; narrow the filters.",
+      emptyAll: "No decision records yet. A decision shows up here once it is made.",
+      weekOf: "week of {date}",
+      who: "Decided by",
+    },
+    facts: {
+      payment_matched: "Bank movement matched",
+      plan_change_requested: "Payment date change requested",
+      plan_change_approved: "Payment date change approved",
+      plan_change_rejected: "Payment date change rejected",
+      plan_change_withdrawn: "Payment date change withdrawn",
+      chase_marked: "Reminder marked as done",
+      chase_withdrawn: "Reminder mark taken back",
+      entry_cancelled: "Cheque/note entry cancelled",
     },
   },
   decisionOutcome: {

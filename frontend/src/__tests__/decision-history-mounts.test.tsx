@@ -96,12 +96,12 @@ describe("the decision log in the menu", () => {
   const menu = (role: string | null | undefined, focusMode: boolean) =>
     visibleNavGroups(NAV_GROUPS, { hasTrPack: true, focusMode, role });
 
-  it.each(["owner", "admin", "cfo", "smmm"])("is offered to %s, also while focus mode keeps only the pilot flow", (role) => {
+  it.each(["owner", "admin", "cfo", "smmm", "analyst"])("is offered to %s, also while focus mode keeps only the pilot flow", (role) => {
     expect(hrefs(menu(role, false))).toContain("/kararlar");
     expect(hrefs(menu(role, true))).toContain("/kararlar");
   });
 
-  it.each(["analyst", "viewer", "nonsense", null, undefined])("is hidden from %s, in the menu and under Daha fazla", (role) => {
+  it.each(["viewer", "nonsense", null, undefined])("is hidden from %s, in the menu and under Daha fazla", (role) => {
     expect(hrefs(menu(role, false))).not.toContain("/kararlar");
     expect(hrefs(menu(role, true))).not.toContain("/kararlar");
     const more = hiddenNavItems(NAV_GROUPS, { hasTrPack: true, focusMode: true, role }).map((i) => i.href);

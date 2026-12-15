@@ -5,28 +5,34 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHead } from "@/components/brand-app/PageHead";
-import { DecisionHistory } from "@/components/decisions/DecisionHistory";
+import { DecisionDigest } from "@/components/decisions/DecisionDigest";
+import { DecisionDrawer } from "@/components/decisions/DecisionDrawer";
+import { DecisionHistoryRows } from "@/components/decisions/DecisionHistoryRows";
 import { WeeklyDecisionOutcomes } from "@/components/decisions/WeeklyDecisionOutcomes";
-import { DecisionList, type MemberNames } from "@/components/decisions/DecisionList";
 import { useI18n } from "@/hooks/useI18n";
 import { apiClient } from "@/lib/api/client";
 import {
-  DECISIONS_PAGE_SIZE,
-  listDecisionEntries,
-  type DecisionEntry,
-  type DecisionFilters,
-} from "@/lib/api/decisionRecords";
+  downloadHistory,
+  HISTORY_PAGE_SIZE,
+  listHistory,
+  SCAN_LIMIT,
+  type HistoryFilters,
+} from "@/lib/api/decisionHistory";
 import { isForbidden } from "@/lib/forbidden";
 
 type Member = { user_id: string; full_name?: string | null; email: string };
 
-/** Company-wide decision log: who, type, date. The server refuses roles below owner/admin/cfo/smmm (403). */
-export default function DecisionLogPage() {
+const FIELD = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
+
+/** "Karar geçmişi": every decision taken through Tiphys, what was shown then, and the facts recorded since. */
+export default function DecisionHistoryPage() {
   const { t } = useI18n();
   const d = t.decisionLog;
-  const [filters, setFilters] = useState<DecisionFilters>({});
+  const h = d.history;
+  const [filters, setFilters] = useState<HistoryFilters>({});
   const [page, setPage] = useState(0);
-  const [object, setObject] = useState<DecisionEntry | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [exportFailed, setExportFailed] = useState(false);
 
   const members = useQuery({
     queryKey: ["org-members-names"],
@@ -37,34 +43,46 @@ export default function DecisionLogPage() {
       return res.data.data.members;
     },
   });
-  const names: MemberNames = Object.fromEntries(
-    (members.data ?? []).map((m) => [m.user_id, m.full_name || m.email]),
-  );
+  const names = Object.fromEntries((members.data ?? []).map((m) => [m.user_id, m.full_name || m.email]));
 
-  const log = useQuery({
-    queryKey: ["decision-log", filters, page],
-    queryFn: () => listDecisionEntries(filters, page),
-    retry: false,
-  });
+  const log = useQuery({ queryKey: ["decision-history", filters, page], queryFn: () => listHistory(filters, page), retry: false });
   const total = log.data?.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / DECISIONS_PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
 
-  const change = (patch: Partial<DecisionFilters>) => {
+  const change = (patch: Partial<HistoryFilters>) => {
     setFilters((f) => ({ ...f, ...patch }));
     setPage(0);
   };
-  const field = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
+  const save = async (format: "csv" | "xlsx") => {
+    setExportFailed(false);
+    try {
+      await downloadHistory(filters, format);
+    } catch {
+      setExportFailed(true);
+    }
+  };
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-8">
       <PageHead title={d.title} subtitle={d.subtitle} />
 
-      <WeeklyDecisionOutcomes />
+      <DecisionDigest />
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs">
+          {h.search}
+          <input
+            type="search"
+            className={FIELD}
+            maxLength={80}
+            placeholder={h.searchPlaceholder}
+            value={filters.q ?? ""}
+            onChange={(e) => change({ q: e.target.value || undefined })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-xs">
           {d.filterKind}
-          <select className={field} value={filters.kind ?? ""} onChange={(e) => change({ kind: e.target.value || undefined })}>
+          <select className={FIELD} value={filters.kind ?? ""} onChange={(e) => change({ kind: e.target.value || undefined })}>
             <option value="">{d.allKinds}</option>
             {Object.entries(d.kinds).map(([k, label]) => (
               <option key={k} value={k}>{label}</option>
@@ -73,7 +91,7 @@ export default function DecisionLogPage() {
         </label>
         <label className="flex flex-col gap-1 text-xs">
           {d.filterWho}
-          <select className={field} value={filters.decidedBy ?? ""} onChange={(e) => change({ decidedBy: e.target.value || undefined })}>
+          <select className={FIELD} value={filters.decidedBy ?? ""} onChange={(e) => change({ decidedBy: e.target.value || undefined })}>
             <option value="">{d.everyone}</option>
             {Object.entries(names).map(([id, name]) => (
               <option key={id} value={id}>{name}</option>
@@ -81,47 +99,60 @@ export default function DecisionLogPage() {
           </select>
         </label>
         <label className="flex flex-col gap-1 text-xs">
+          {h.filterCurrency}
+          <input
+            className={`${FIELD} w-24 uppercase`}
+            maxLength={3}
+            value={filters.currency ?? ""}
+            onChange={(e) => change({ currency: /^[A-Za-z]{3}$/.test(e.target.value) ? e.target.value.toUpperCase() : undefined })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-xs">
+          {h.filterState}
+          <select className={FIELD} value={filters.state ?? ""} onChange={(e) => change({ state: (e.target.value || undefined) as HistoryFilters["state"] })}>
+            <option value="">{h.stateAny}</option>
+            <option value="known">{h.stateKnown}</option>
+            <option value="undetermined">{h.stateUndetermined}</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs">
           {d.filterFrom}
-          <input type="date" className={field} value={filters.since ?? ""} onChange={(e) => change({ since: e.target.value || undefined })} />
+          <input type="date" className={FIELD} value={filters.since ?? ""} onChange={(e) => change({ since: e.target.value || undefined })} />
         </label>
         <label className="flex flex-col gap-1 text-xs">
           {d.filterTo}
-          <input type="date" className={field} value={filters.until ?? ""} onChange={(e) => change({ until: e.target.value || undefined })} />
+          <input type="date" className={FIELD} value={filters.until ?? ""} onChange={(e) => change({ until: e.target.value || undefined })} />
         </label>
-        <Button variant="outline" size="sm" onClick={() => { setFilters({}); setPage(0); setObject(null); }}>
-          {d.clear}
-        </Button>
+        <Button variant="outline" size="sm" onClick={() => { setFilters({}); setPage(0); }}>{d.clear}</Button>
+        <span className="ml-auto flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">{h.exportLabel}</span>
+          <Button variant="outline" size="sm" onClick={() => void save("csv")}>CSV</Button>
+          <Button variant="outline" size="sm" onClick={() => void save("xlsx")}>Excel</Button>
+        </span>
       </div>
+      {exportFailed && <p role="alert" className="m-0 text-sm text-destructive">{h.exportFailed}</p>}
 
-      {object ? (
-        <div className="flex flex-col gap-3">
-          <p className="m-0 flex items-center gap-3 text-sm text-muted-foreground">
-            {d.historyShowing}
-            <Button variant="outline" size="sm" onClick={() => setObject(null)}>{d.showAll}</Button>
-          </p>
-          <DecisionHistory targetType={object.target_type} targetId={object.target_id} names={names} />
-        </div>
-      ) : (
+      {log.isLoading && <Skeleton aria-label={d.loading} className="h-24 w-full" />}
+      {log.isError && (
+        <p role="alert" className="m-0 text-sm text-destructive">{isForbidden(log.error) ? d.forbidden : d.failed}</p>
+      )}
+      {log.data && log.data.rows.length === 0 && (
+        <p className="m-0 text-sm text-muted-foreground">{Object.keys(filters).length > 0 ? d.empty : h.emptyAll}</p>
+      )}
+      {log.data?.truncated && <p className="m-0 text-xs text-muted-foreground">{h.truncated.replace("{n}", String(SCAN_LIMIT))}</p>}
+      {log.data && log.data.rows.length > 0 && (
         <>
-          {log.isLoading && <Skeleton aria-label={d.loading} className="h-24 w-full" />}
-          {log.isError && (
-            <p role="alert" className="m-0 text-sm text-destructive">
-              {isForbidden(log.error) ? d.forbidden : d.failed}
-            </p>
-          )}
-          {log.data && log.data.entries.length === 0 && <p className="m-0 text-sm text-muted-foreground">{d.empty}</p>}
-          {log.data && log.data.entries.length > 0 && (
-            <>
-              <DecisionList entries={log.data.entries} names={names} onOpenHistory={setObject} />
-              <nav className="flex items-center gap-3 text-sm" aria-label={d.page.replace("{n}", String(page + 1))}>
-                <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>{d.prev}</Button>
-                <span>{d.page.replace("{n}", `${page + 1} / ${pages}`)}</span>
-                <Button variant="outline" size="sm" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>{d.next}</Button>
-              </nav>
-            </>
-          )}
+          <DecisionHistoryRows rows={log.data.rows} names={names} onOpen={(r) => setOpenId(r.id)} />
+          <nav className="flex items-center gap-3 text-sm" aria-label={d.page.replace("{n}", String(page + 1))}>
+            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>{d.prev}</Button>
+            <span>{d.page.replace("{n}", `${page + 1} / ${pages}`)}</span>
+            <Button variant="outline" size="sm" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>{d.next}</Button>
+          </nav>
         </>
       )}
+
+      <WeeklyDecisionOutcomes />
+      <DecisionDrawer id={openId} names={names} onClose={() => setOpenId(null)} />
     </div>
   );
 }

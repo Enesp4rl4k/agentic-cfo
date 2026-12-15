@@ -24,7 +24,7 @@ export const FOCUS_HREFS: ReadonlySet<string> = new Set([
   "/onay",
   "/takvim",
   "/reports",
-  // Who decided what: read by owner, admin, cfo and smmm (the entry itself is role-gated, see NavItem.cls).
+  // Who decided what: read by owner, admin, cfo, smmm and analyst (the entry itself is role-gated, see NavItem.cls).
   "/kararlar",
 ]);
 
