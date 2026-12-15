@@ -22,6 +22,8 @@ vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkMod
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("") }));
 vi.mock("@/lib/api/decisionRecords", () => ({ listDecisionEntries: async () => ({ entries: [], total: 0 }) }));
 
+vi.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated", data: { user: { role: "owner" } } }) }));
+
 import BekleyenKayitlarPage from "@/app/(dashboard)/bekleyen-kayitlar/page";
 
 const { listHeldRows, listFileQuestions, answerFileDirection, listDirectionMappings, revokeDirectionMapping, getBaseCurrency } =

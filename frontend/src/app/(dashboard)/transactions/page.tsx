@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { useSearchParams } from "next/navigation";
+import { useAnalysisJob } from "@/hooks/useAnalysisJob";
+import { OpeningLatest } from "@/components/job-state/OpeningLatest";
 import { Search, X, Download, ChevronLeft, ChevronRight } from "lucide-react";
 import { useTransactions } from "@/hooks/useCFO";
 import { RuleRerunBanner, UserRuleBadge } from "@/components/transactions/RuleFeedback";
@@ -23,8 +24,7 @@ const PAGE_SIZE = 50;
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function TransactionsPage() {
-  const searchParams = useSearchParams();
-  const jobId = searchParams.get("job");
+  const { jobId, loading: jobsLoading } = useAnalysisJob();
   const { org } = useOrgSettings();
   const { t } = useI18n();
   const tp = t.transactionsPage;
@@ -55,7 +55,7 @@ export default function TransactionsPage() {
     setPage(1);
   }, []);
 
-  if (!jobId) return <EmptyState />;
+  if (!jobId) return jobsLoading ? <OpeningLatest /> : <EmptyState />;
   // A refused or failed request is not "no analysis yet": the empty state would claim the data does not exist.
   if (isError) {
     return (

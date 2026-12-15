@@ -26,6 +26,7 @@ from app.api.veri_onizleme import onizle
 from app.database import get_db
 from app.models.user import User
 from app.services.ingest.ekle import _MAX_DOSYA, Sahip, dosyalari_ekle, secilebilir_turler
+from app.services.usage_meter import MeteringUnavailable, UsageLimitExceeded, check_upload_limit
 
 router = APIRouter()
 
@@ -47,6 +48,25 @@ async def _istek(files: list[UploadFile], secimler: str | None) -> tuple[list[tu
     return [(f.filename or "dosya", await f.read()) for f in files], secim
 
 
+async def _kota_acik_mi(db: AsyncSession, user: User) -> None:
+    """The monthly file limit, asked BEFORE a file is read for a preview: a company whose allowance is used up is told
+    at once, not after the statement was read and shown back (nothing is counted here; `POST /veri/ekle` counts)."""
+    if not user.org_id:
+        return
+    try:
+        await check_upload_limit(str(user.org_id), db)
+    except MeteringUnavailable as exc:  # fail closed, as the upload gate does
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Kullanım sayacı şu an okunamıyor; yükleme geçici olarak durduruldu. Lütfen tekrar deneyin.",
+        ) from exc
+    except UsageLimitExceeded as exc:
+        raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail={
+            "error": "plan_limit_exceeded", "message": str(exc), "resource": exc.resource,
+            "plan": exc.plan, "used": exc.current, "limit": exc.limit,
+        }) from exc
+
+
 @router.post("/veri/onizle", dependencies=[Depends(require_writer)])
 async def veri_onizle(
     files: list[UploadFile] = File(..., description="Bir ya da daha fazla dosya"),
@@ -58,6 +78,7 @@ async def veri_onizle(
 
     The write is `POST /veri/ekle` with the same files (and `imzalar`, the `imza` of each preview, so a file changed in
     between is refused). A file that is not a bank statement answers `dogrudan`: no preview, it is added as before."""
+    await _kota_acik_mi(db, current_user)
     okunan, secim = await _istek(files, secimler)
     return {"data": await onizle(db, Sahip.kullanici(current_user), okunan, secim), "error": None}
 

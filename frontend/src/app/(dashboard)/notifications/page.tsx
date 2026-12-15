@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { Bell, Trash2, CheckCheck, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
+import { NoPermissionNotice, RequestFailureNotice } from "@/components/ui/no-permission-notice";
+import { useSession } from "next-auth/react";
+import { isReadOnlyViewer } from "@/lib/roles";
 import { useI18n } from "@/hooks/useI18n";
 import {
   useNotifications,
@@ -270,6 +272,8 @@ export default function NotificationsPage() {
   const deleteNotif = useDeleteNotification();
   const { t } = useI18n();
   const notif = t.notifications;
+  // A read-only member has no notifications to read (the server refuses them): that is a permission, not an empty list.
+  const viewer = isReadOnlyViewer(useSession().data?.user?.role);
 
   const notifications = (data?.notifications ?? []).filter(
     (n) => levelFilter === "all" || n.level === levelFilter
@@ -358,7 +362,9 @@ export default function NotificationsPage() {
           </div>
 
           {/* List */}
-          {isLoading ? (
+          {viewer ? (
+            <NoPermissionNotice />
+          ) : isLoading ? (
             <div className="space-y-2">
               {[...Array(4)].map((_, i) => (
                 <div key={i} className="h-20 animate-pulse rounded-lg bg-muted" />

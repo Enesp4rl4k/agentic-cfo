@@ -378,11 +378,16 @@ def next_reset_label() -> str:
 
 
 def _ask_us() -> str:
-    """Where to ask for a bigger quota: the operator's support contact, else the platform administrator."""
+    """What to do about a limit that is reached: the operator's support contact when there is one; otherwise only what
+    is true everywhere, where the plan and this month's use are shown (`/billing`). No administrator is named (the
+    owner of a company has none above them) and no way to buy more is promised, since there may be none."""
     from app.config import get_settings
 
     contact = get_settings().support_contact.strip()
-    return f"Ek kota için bize yazın: {contact}." if contact else "Ek kota için platform yöneticinizle iletişime geçin."
+    return (
+        f"Ek kota için bize yazın: {contact}." if contact
+        else "Planınızı ve bu ayki kullanımınızı Faturalama sayfasında görebilirsiniz."
+    )
 
 
 class UsageLimitExceeded(Exception):
@@ -408,7 +413,7 @@ class AgentNotAllowed(Exception):
         self.plan  = plan
         super().__init__(
             f"'{agent}' ajanına erişim için Pro plan gereklidir. "
-            f"Mevcut planınız: {plan}. Erişim için platform yöneticinizle iletişime geçin."
+            f"Mevcut planınız: {plan}. {_ask_us()}"
         )
 
 
@@ -487,6 +492,7 @@ async def get_usage_summary(org_id: str, db: Any) -> dict[str, Any]:
         "plan":         plan_name,
         "plan_display": limits["display_name"],
         "period":       business_month(),
+        "resets_on":    next_reset_label(),
         "resources":    usage_data,
         "allowed_agents": limits["allowed_agents"],
     }

@@ -30,6 +30,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams("job=job-1"),
 }));
 vi.mock("@/hooks/useCFO", () => ({
+  useJobs: () => ({ data: [], isLoading: false }),
   useTransactions: () => ({
     data: { total: transactions.current.length, limit: 100, offset: 0, base: transactions.base, transactions: transactions.current },
     isLoading: false,

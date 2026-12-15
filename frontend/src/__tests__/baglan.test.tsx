@@ -11,6 +11,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 
 const veriEkle = vi.fn();
 const veriOnizle = vi.fn();
+const yuklemeHakki = vi.fn();
 vi.mock("@/lib/api/veri", () => ({
   veriTurleri: vi.fn().mockResolvedValue([
     { tur: "headcount", alan: "chro", etiket: "Personel listesi" },
@@ -20,6 +21,7 @@ vi.mock("@/lib/api/veri", () => ({
   ]),
   veriEkle: (...args: unknown[]) => veriEkle(...args),
   veriOnizle: (...args: unknown[]) => veriOnizle(...args),
+  yuklemeHakki: () => yuklemeHakki(),
   epostaAdresi: vi.fn().mockResolvedValue({ acik: true, adres: "veri+abc123def456@veri.example.com",
                                            nasil: ["Ekstre e-postalarını bu adrese iletin."] }),
   epostaAdresiYenile: vi.fn(),
@@ -76,6 +78,8 @@ describe("Verilerimi Bağla", () => {
     veriOnizle.mockImplementation(async (files: File[]) => ({
       dosyalar: files.map((f) => ({ dosya: f.name, durum: "dogrudan", tanima: tanima({}) })),
     }));
+    yuklemeHakki.mockReset();
+    yuklemeHakki.mockResolvedValue({ limit: 3, used: 2, left: 1, resetsOn: "1 Ocak 2027" });
     setActiveCFOJob.mockReset();
     listJobs.mockReset();
     listJobs.mockResolvedValue([]);
@@ -350,5 +354,30 @@ describe("Verilerimi Bağla", () => {
     expect(await screen.findByText(/05:36/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect(document.body.textContent).not.toMatch(/\b\d+\.\d{2}\b(?!\d)/);
+  });
+
+  it("says what is left of the month's files before a file is picked", async () => {
+    render(<BaglanPage />);
+    expect(await screen.findByText("Bu planda ayda 3 dosya yükleyebilirsiniz; 1 hakkınız kaldı.")).toBeInTheDocument();
+  });
+
+  it("blocks before any file is read when the allowance is used up, and says what is true", async () => {
+    yuklemeHakki.mockResolvedValue({ limit: 3, used: 3, left: 0, resetsOn: "1 Ocak 2027" });
+    render(<BaglanPage />);
+    const line = await screen.findByTestId("upload-allowance");
+    expect(line.textContent).toContain("Bu planda ayda 3 dosya yükleyebilirsiniz ve bu ayki hakkınız doldu. Hakkınız 1 Ocak 2027 tarihinde yenilenir.");
+    expect(line.textContent).not.toContain("platform yöneticinizle");
+    expect(screen.getByRole("link", { name: "Planınızı Faturalama sayfasında görün" })).toHaveAttribute("href", "/billing");
+    drop([new File(["x"], "ekstre.csv")]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(veriOnizle).not.toHaveBeenCalled();
+    expect(veriEkle).not.toHaveBeenCalled();
+  });
+
+  it("says nothing about a limit when the plan has none", async () => {
+    yuklemeHakki.mockResolvedValue({ limit: -1, used: 40, left: null, resetsOn: "1 Ocak 2027" });
+    render(<BaglanPage />);
+    await waitFor(() => expect(yuklemeHakki).toHaveBeenCalled());
+    expect(screen.queryByTestId("upload-allowance")).toBeNull();
   });
 });

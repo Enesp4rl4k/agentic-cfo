@@ -24,6 +24,7 @@ vi.mock("@/hooks/useOrgSettings", async (importOriginal) => {
 });
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("job=j1") }));
 vi.mock("@/hooks/useCFO", () => ({
+  useJobs: () => ({ data: [], isLoading: false }),
   useDashboard: () => ({ data: dashboardBox.current, isLoading: false, error: null }),
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn().mockResolvedValue({ data: { data: null } }), post: vi.fn() } }));

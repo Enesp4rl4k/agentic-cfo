@@ -15,7 +15,7 @@ import { isReadOnlyViewer } from "@/lib/roles";
 import { useI18n } from "@/hooks/useI18n";
 import { useCompanyContextStore } from "@/store/companyContext";
 import {
-  veriEkle, veriOnizle, veriTurleri, type DosyaSonucu, type OnizlemeSonucu, type TurSecenegi,
+  veriEkle, veriOnizle, veriTurleri, yuklemeHakki, type DosyaSonucu, type OnizlemeSonucu, type TurSecenegi, type YuklemeHakki,
 } from "@/lib/api/veri";
 import { OnizlemeKarti } from "@/components/veri/OnizlemeKarti";
 import { EpostaKutusu } from "@/components/veri/EpostaKutusu";
@@ -31,6 +31,21 @@ function omit<T>(kayitlar: Record<string, T>, anahtar: string): Record<string, T
   const kopya = { ...kayitlar };
   delete kopya[anahtar];
   return kopya;
+}
+
+/** "Bu planda ayda 3 dosya yükleyebilirsiniz; 1 hakkınız kaldı." — before a file is picked; nothing when there is no limit. */
+function HakSatiri({ hak }: Readonly<{ hak: YuklemeHakki }>) {
+  const { t } = useI18n();
+  const copy = t.firstRun.uploadAllowance;
+  if (hak.left === null) return null;
+  const text = (hak.left === 0 ? copy.none : copy.left)
+    .replace("{limit}", String(hak.limit)).replace("{left}", String(hak.left)).replace("{date}", hak.resetsOn ?? "");
+  return (
+    <p data-testid="upload-allowance" className={cn("m-0 text-sm", hak.left === 0 ? "font-medium text-destructive" : "text-muted-foreground")}>
+      {text}{" "}
+      {hak.left === 0 && <Link href="/billing" className="underline underline-offset-2">{copy.billingLink}</Link>}
+    </p>
+  );
 }
 
 /**
@@ -60,6 +75,16 @@ export default function BaglanPage() {
   const { data: session } = useSession();
   const salt = isReadOnlyViewer(session?.user?.role);
   const sorabilir = useBeyondViewerScope();
+  // What is left of this month's files, known before a file is picked. null: not known (no limit, or unreadable).
+  const [hak, setHak] = useState<YuklemeHakki | null>(null);
+  const [hakOkunamadi, setHakOkunamadi] = useState(false);
+  const hakiOku = () => {
+    yuklemeHakki().then((h) => { setHak(h); setHakOkunamadi(false); }).catch(() => setHakOkunamadi(true));
+  };
+  useEffect(() => {
+    if (sorabilir) hakiOku();
+  }, [sorabilir]);
+  const hakBitti = hak?.left === 0;
 
   useEffect(() => {
     if (!sorabilir) return;
@@ -82,10 +107,11 @@ export default function BaglanPage() {
       setActiveCFOJob(out.job_id);
     }
     sonucuKaydet(out.dosyalar);
+    hakiOku();
   }
 
   async function gonder(files: File[], secimler?: Record<string, string>) {
-    if (!files.length) return;
+    if (!files.length || hakBitti) return;
     setYukleniyor(true);
     setHata(null);
     setDosyalar((d) => ({ ...d, ...Object.fromEntries(files.map((f) => [f.name, f])) }));
@@ -167,12 +193,15 @@ export default function BaglanPage() {
               </p>
             </>
           )}
+          {!salt && hak && <HakSatiri hak={hak} />}
+          {!salt && hakOkunamadi && !hak && <p className="m-0 text-xs text-muted-foreground">{t.firstRun.uploadAllowance.unreadable}</p>}
           {!salt && <div
             role="button"
-            tabIndex={0}
+            aria-disabled={hakBitti || undefined}
+            tabIndex={hakBitti ? -1 : 0}
             aria-label={baglan.dropzone.aria}
-            onClick={() => secici.current?.click()}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") secici.current?.click(); }}
+            onClick={() => { if (!hakBitti) secici.current?.click(); }}
+            onKeyDown={(e) => { if (!hakBitti && (e.key === "Enter" || e.key === " ")) secici.current?.click(); }}
             onDragOver={(e) => { e.preventDefault(); setSurukle(true); }}
             onDragLeave={() => setSurukle(false)}
             onDrop={(e) => {
@@ -184,6 +213,7 @@ export default function BaglanPage() {
               "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               surukle ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 hover:bg-muted/30",
+              hakBitti && "pointer-events-none opacity-50",
             )}
           >
             {yukleniyor ? (
