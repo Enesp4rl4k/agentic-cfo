@@ -119,7 +119,7 @@ def beyanlar(tablo: Tablo) -> list[Beyan]:
 
 
 def _dec(kurus: int) -> str:
-    return str((Decimal(kurus) / 100).quantize(Decimal("0.01")))
+    return str(Decimal(kurus).scaleb(-2))     # kuruş → two decimals, exactly; no division, no rounding
 
 
 def _hesaplanamadi(base: dict[str, Any], neden: str, **ek: Any) -> dict[str, Any]:
