@@ -30,6 +30,14 @@ interface SMMMMuhasebeci {
   is_active: boolean;
 }
 
+/** `GET /smmm/profile` (backend app/api/smmm_benchmark.py): the profile is nested, and absent until the accountant registers. */
+interface SMMMProfileResponse {
+  ok: boolean;
+  registered: boolean;
+  profile: SMMMMuhasebeci | null;
+  stats: { active_clients: number; max_clients: number; capacity_pct: number; analyzed_recently: number } | null;
+}
+
 /** Where a client actually stands in the chain, derived from their jobs. */
 interface ClientDurum {
   job_count:        number;
@@ -390,13 +398,14 @@ export default function SMMMMuhasebecPage() {
     setError(null);
     try {
       // The profile first: "no profile yet" is an answer (`registered: false`), and then there is no dashboard to ask for.
-      const profileRes = await apiClient.get<SMMMMuhasebeci & { registered?: boolean }>("/smmm/profile");
-      if (profileRes.data.registered === false) {
+      // The API wraps the profile: `{ ok, registered, profile, stats }`, the profile itself is under `profile`.
+      const profileRes = await apiClient.get<SMMMProfileResponse>("/smmm/profile");
+      if (profileRes.data.registered === false || !profileRes.data.profile) {
         setNotRegistered(true);
         return;
       }
       const dashRes = await apiClient.get<DashboardData>("/smmm/dashboard");
-      setProfile(profileRes.data);
+      setProfile(profileRes.data.profile);
       setDashboard(dashRes.data);
       setNotRegistered(false);
     } catch (err: unknown) {

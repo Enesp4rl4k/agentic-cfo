@@ -60,6 +60,21 @@ describe("/smmm without an accountant profile", () => {
     expect(get.mock.calls.map((c) => c[0])).toEqual(["/smmm/profile"]);
   });
 
+  it("reads the profile from the `profile` key the API wraps it in, and shows it", async () => {
+    get.mockImplementation(async (url: string) => {
+      if (url === "/smmm/profile") {
+        return { data: { ok: true, registered: true, stats: { active_clients: 1, max_clients: 50, capacity_pct: 2, analyzed_recently: 0 },
+          profile: { id: "m1", unvan: "SMMM Murat Müşavir", firma_adi: "Müşavir Ofisi", vergi_no: null, oda_no: "4321", il: "Ankara", telefon: "0312 000 00 00", is_active: true } } };
+      }
+      return { data: { summary: { total_clients: 0, analyzed_clients: 0, needs_attention: 0, sealed_clients: 0, pending_entries: 0 }, clients: [], attention_list: [] } };
+    });
+    render(<SmmmPage />);
+    expect(await screen.findByText(/SMMM Murat Müşavir/)).toBeInTheDocument();
+    expect(screen.getByText("Ankara")).toBeInTheDocument();
+    expect(screen.getByText("0312 000 00 00")).toBeInTheDocument();
+    expect(screen.queryByText("SMMM Olarak Kayıt Ol")).toBeNull();
+  });
+
   it("a real failure is still a failure", async () => {
     get.mockRejectedValue(Object.assign(new Error("boom"), { status: 500 }));
     render(<SmmmPage />);
