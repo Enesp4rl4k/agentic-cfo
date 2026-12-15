@@ -29,6 +29,7 @@ from app.services.bank_balance import (
     latest_balance,
 )
 from app.services.coverage import gaps, usable_months
+from app.services.gap_proposals import repeats_by_nature
 
 RUNWAY_MIN_MONTHS = 3  # months of cash movement the burn average needs (the forecast's baseline window)
 RUNWAY_CRITICAL_MONTHS = 3
@@ -383,9 +384,10 @@ def _one_off(window: list[dict[str, Any]], burn_total: int, currency: str | None
     if top["amount_cents"] * 2 <= burn_total:
         return ""
     what = f" ({top['description']})" if top.get("description") else ""
+    maybe_once = "" if repeats_by_nature(top.get("description")) else "tek seferlik olabilir, "  # a salary is not a one-off
     return (
         f" Not: {_date_tr(top['date'])} tarihli {fmt_money(top['amount_cents'], currency)} tutarındaki "
-        f"çıkış{what}, bu aylardaki net çıkışın yarısından fazlası; tek seferlik olabilir, olduğu gibi hesaba katıldı."
+        f"çıkış{what}, bu aylardaki net çıkışın yarısından fazlası; {maybe_once}olduğu gibi hesaba katıldı."
     )
 
 
