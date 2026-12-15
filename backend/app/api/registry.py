@@ -111,6 +111,7 @@ _ROUTERS = [
     ("app.api.ledger_aliases",          "router", "ledger-aliases"),                # G23: counterparty aliases, undo of a confirmed match
     ("app.api.plan_changes",            "router", "plan-changes"),                  # Payment plan changes: propose, a senior executive decides
     ("app.api.decision_records",        "router", "decision-records"),              # Decision record: who decided what, when, on which evidence (read-only)
+    ("app.api.decision_history",       "router", "decision-history"),              # Karar geçmişi: karar, o an gösterilen, sonra olanlar, dışa aktarım (salt okunur)
     ("app.api.decisions",               "router", "decisions"),                     # Karar Defteri: record → expected → outcome
     ("app.api.decision_outcomes",       "router", "decisions"),                     # Bülten kararlarının sonradan banka kaydında görünen sonucu (salt okunur)
     ("app.api.macro",                   "router", "macro"),                         # TCMB EVDS & Macro Stress Testing

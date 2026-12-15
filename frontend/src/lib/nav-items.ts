@@ -41,8 +41,8 @@ export const NAV_GROUPS: {
       { href: "/iliskili-taraf", labelKey: "iliskiliTaraf",  icon: Users },
       { href: "/pnl", labelKey: "dashboard",      icon: LayoutDashboard },
       { href: "/upload", labelKey: "upload",         icon: Upload },
-      // The company-wide decision log is read by owner, admin, cfo and smmm (decision_records.py: WRITER_ROLES).
-      { href: "/kararlar", labelKey: "kararlar",     icon: ShieldCheck, cls: "writer" },
+      // The decision history is read by owner, admin, cfo, smmm and analyst (decision_history.py: require_contributor).
+      { href: "/kararlar", labelKey: "kararlar",     icon: ShieldCheck, cls: "contributor" },
     ],
   },
   {

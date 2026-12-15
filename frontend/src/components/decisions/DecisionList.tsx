@@ -3,9 +3,9 @@
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/hooks/useI18n";
 import type { DecisionEntry } from "@/lib/api/decisionRecords";
+import type { MemberNames } from "@/lib/decision-history";
 
-/** member user id -> display name, when the caller may read the member list. */
-export type MemberNames = Record<string, string>;
+export type { MemberNames };
 
 function shown(key: string, value: unknown): string {
   if (value === null || value === undefined) return "–";

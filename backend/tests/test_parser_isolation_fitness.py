@@ -29,6 +29,7 @@ ALLOWED = {
 # Imports of a spreadsheet library that are NOT a parse of uploaded bytes: files the server itself generates.
 SERVER_GENERATED = {
     "services/exporters.py": "writes workbooks (`openpyxl.Workbook()`, never `load_workbook`): an export the server generates",
+    "services/decision_history_export.py": "writes the karar geçmişi workbook with `openpyxl.Workbook()` (never `load_workbook`): an export the server generates; every text cell is made inert",
     "services/cek_senet_bulk.py": "writes the empty çek/senet template with `openpyxl.Workbook()`; an upload is read only through sheet_isolation.read_sheets_full",
 }
 # CSV is parsed by the pure-Python csv module: no archive, no XML, no native code. What it can still do is eat
