@@ -1,0 +1,175 @@
+{
+ "imza": "3b0a91d933f5a0aa3603fb34398496ed1a90ed6b863befc3dbf25e4e2656404f",
+ "bicim": {
+  "tur": "csv",
+  "sayfa": null,
+  "baslik_satiri": 2,
+  "sayfa_sayisi": 1,
+  "sayfalar": [],
+  "kodlama": "cp1254",
+  "ayirici": ";",
+  "tur_etiketi": "Banka ekstresi / hesap hareketleri"
+ },
+ "eslesme": {
+  "eslesen": [
+   {
+    "alan": "tarih",
+    "sutun": "Tarih"
+   },
+   {
+    "alan": "açıklama",
+    "sutun": "Açıklama"
+   },
+   {
+    "alan": "alacak",
+    "sutun": "Giriş"
+   },
+   {
+    "alan": "borç",
+    "sutun": "Çıkış"
+   }
+  ],
+  "tutulan": [],
+  "para_sutunu": false
+ },
+ "sayilar": {
+  "okunan": 8,
+  "kabul": 7,
+  "bekleyen": 1,
+  "tekrar": 0,
+  "yeni": 7,
+  "hesaplanamayan": 0,
+  "olasi_mukerrer": 0
+ },
+ "olasi_mukerrer": {
+  "adet": 0,
+  "satirlar": []
+ },
+ "sutun_kararlari": [
+  {
+   "karar": "tarih_sirasi",
+   "sutun": "Tarih",
+   "durum": "cogunlukla",
+   "sonuc": "gun_once",
+   "kanit": {
+    "gun_once": 7,
+    "ay_once": 1
+   },
+   "azinlik": 1,
+   "esik": {
+    "oran": 0.8,
+    "en_az": 4
+   }
+  }
+ ],
+ "atlanan": [],
+ "bekleyen": {
+  "sorunlar": [
+   {
+    "kod": "date_unreadable",
+    "adet": 1,
+    "satirlar": [
+     6
+    ]
+   }
+  ],
+  "satirlar": [
+   {
+    "satir": 6,
+    "nedenler": [
+     "date_unreadable"
+    ],
+    "tarih": null,
+    "aciklama": "Ters sıralı hücre",
+    "tutar_kurus": 5000,
+    "yon": "income",
+    "para": "TRY",
+    "olasi_mukerrer": false
+   }
+  ]
+ },
+ "para": {
+  "kodlar": {
+   "TRY": 8
+  },
+  "belirtilmemis_satir": 0,
+  "varsayilan_uygulanan": 0,
+  "taban_onayli": null,
+  "durum": "belirtilmis"
+ },
+ "tarih_araligi": {
+  "ilk": "2026-02-13",
+  "son": "2026-02-19"
+ },
+ "bakiye_zinciri": null,
+ "mutabakat": [],
+ "ornek": [
+  {
+   "tarih": "2026-02-13",
+   "aciklama": "Satış 1",
+   "tutar_kurus": 10000,
+   "yon": "income",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-14",
+   "aciklama": "Satış 2",
+   "tutar_kurus": 10100,
+   "yon": "income",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-15",
+   "aciklama": "Satış 3",
+   "tutar_kurus": 10200,
+   "yon": "income",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-16",
+   "aciklama": "Satış 4",
+   "tutar_kurus": 10300,
+   "yon": "income",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-17",
+   "aciklama": "Satış 5",
+   "tutar_kurus": 10400,
+   "yon": "income",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-18",
+   "aciklama": "Satış 6",
+   "tutar_kurus": 10500,
+   "yon": "income",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-19",
+   "aciklama": "Satış 7",
+   "tutar_kurus": 10600,
+   "yon": "income",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  }
+ ],
+ "uyarilar": [
+  {
+   "kod": "sutun_karari_cogunlukla",
+   "params": {
+    "sutun": "Tarih",
+    "karar": "tarih_sirasi",
+    "azinlik": 1
+   }
+  }
+ ],
+ "onaylanabilir": true
+}
