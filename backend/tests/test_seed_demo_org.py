@@ -136,3 +136,25 @@ async def test_seed_twice_changes_nothing(ortam) -> None:  # noqa: F811
     assert sonra == once
     assert once["orgs"] == 1
     assert once["ledger"] > 0
+
+
+async def test_demo_company_currency_is_confirmed_through_the_decision_path(ortam) -> None:  # noqa: F811
+    """The demo shows the cash radar, not the "confirm the currency" prompt: confirmed the way an owner does it."""
+    c = ortam
+    mod = _load()
+    out, kimlik = await _kur(c, mod)
+    assert out["currency_confirmed"] is True
+    radar = await _veri(c, "/ledger/cash-radar", kimlik)
+    assert radar["base_state"] == "confirmed"
+    para = await _veri(c, "/org/base-currency", kimlik)
+    assert para["confirmed"] is True
+    assert para["currency"] == "TRY"
+    async with c._maker() as db:
+        kararlar = (await db.execute(
+            select(Decision).where(Decision.org_id == out["org_id"], Decision.kind == "base_currency_confirmation")
+        )).scalars().all()
+    assert len(kararlar) == 1
+    assert kararlar[0].outcome == "TRY"
+    ikinci = await mod.seed(c._maker, owner_email=EPOSTA, owner_password=PAROLA)
+    await arka_plan_bitsin()
+    assert ikinci["currency_confirmed"] is False

@@ -20,7 +20,6 @@ caller's organisation's answer 404.
 """
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -37,12 +36,10 @@ from app.api.access import (
 )
 from app.api.auth import get_current_user
 from app.database import get_db
-from app.models.decision import DecidedVia, DecisionKind
 from app.models.organization import Organization
 from app.models.user import User
-from app.services import account_identity, held_direction, held_rows
+from app.services import account_identity, base_currency, held_direction, held_rows
 from app.services.acting_role import acting_role
-from app.services.decisions import record_decision
 from app.services.ingest.currencies import is_currency_code
 from app.services.ledger_base import rows_left_out_by_change
 
@@ -276,42 +273,25 @@ async def get_base_currency(
 async def confirm_base_currency(
     body: CurrencyConfirmation, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> dict:
-    """The one way to set the company currency: owner or admin, a recorded decision with before and after.
-
-    One transaction: the confirmation, the currency filled on the rows that waited for it, the rows
-    released by it and the decisions for each. Rows previously admitted as `currency_assumed` keep
-    the currency they were stored with; they are returned in `assumed_for_review`, never rewritten.
-    """
-    code = body.currency.strip().upper()
-    if not is_currency_code(code):
-        raise HTTPException(status_code=422, detail="Para birimi geçerli üç harfli bir kod olmalıdır.")
+    """The one way to set the company currency: owner or admin, a recorded decision with before and after
+    (`services.base_currency.confirm_base_currency`, which the demo seed calls too)."""
     org = await db.get(Organization, _org(user))
     if org is None:
         raise _not_found()
-    was, left_out = await rows_left_out_by_change(db, org.id, code)
-    if left_out and not body.acknowledge_change:
+    try:
+        data = await base_currency.confirm_base_currency(
+            db, org, user_id=user.id, currency=body.currency, acknowledge_change=body.acknowledge_change,
+        )
+    except base_currency.InvalidCurrency as exc:
+        raise HTTPException(status_code=422, detail="Para birimi geçerli üç harfli bir kod olmalıdır.") from exc
+    except base_currency.ChangeNeedsAcknowledgement as exc:
         raise HTTPException(status_code=409, detail={
             "message": (
-                f"Şirket para birimini {was} yerine {code} yaparsanız defterdeki {left_out} kayıt {code} toplamlarının "
-                f"dışında kalır. Bu kayıtlar çevrilmez ve etiketleri değişmez; kendi para biriminde ayrı gösterilir. "
+                f"Şirket para birimini {exc.was} yerine {exc.code} yaparsanız defterdeki {exc.rows_left_out} kayıt {exc.code} "
+                "toplamlarının dışında kalır. Bu kayıtlar çevrilmez ve etiketleri değişmez; kendi para biriminde ayrı gösterilir. "
                 "Değişikliği bilerek yapıyorsanız onaylayın."
             ),
             "error_code": "base_currency_change_needs_confirmation",
-            "from": was, "to": code, "rows_left_out": left_out,
-        })
-    before = {"currency": org.base_currency, "confirmed": org.base_currency_confirmed_at is not None}
-    org.base_currency = code
-    org.base_currency_confirmed_at = datetime.now(UTC)
-    org.base_currency_confirmed_by = user.id
-    await record_decision(
-        db, org_id=org.id, kind=DecisionKind.BASE_CURRENCY_CONFIRMATION, target_type="organization",
-        target_id=org.id, outcome=code, decided_via=DecidedVia.HUMAN, decided_by=user.id,
-        before=before, after={"currency": code, "confirmed": True, **({"acknowledged_rows_left_out": left_out} if left_out else {})},
-    )
-    released, jobs = await held_rows.fill_currency(db, org.id, user.id, code)
-    review = await held_rows.assumed_under_other_currency(db, org.id, code)
-    await db.commit()
-    released["ledger"] = await held_rows.append_released(db, jobs)
-    return {"data": {
-        "currency": code, "confirmed": True, "released": released, "assumed_for_review": review,
-    }, "error": None}
+            "from": exc.was, "to": exc.code, "rows_left_out": exc.rows_left_out,
+        }) from exc
+    return {"data": data, "error": None}

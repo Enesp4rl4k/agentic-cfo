@@ -42,6 +42,7 @@ from app.models.open_item import OpenItem
 from app.models.organization import Organization
 from app.models.user import User, UserRole
 from app.services.auth import hash_password
+from app.services.base_currency import confirm_base_currency
 from app.services.cek_senet import CHEQUE, INSTRUMENTS, NOTE, create_entry
 from app.services.demo_nakit import ekstreleri_yukle
 from app.services.demo_ornek_ekstre import (
@@ -110,6 +111,15 @@ async def _ensure_owner(db: AsyncSession, org: Organization, email: str, parola:
     return user
 
 
+async def _ensure_base_currency(db: AsyncSession, org: Organization, owner_id: str) -> bool:
+    """Şirket para birimi (TRY) sahibin onayıyla, API'nin kullandığı AYNI işlevle onaylanır (karar kaydı bırakır):
+    demo nakit radarını gösterir, "para birimini onayla" istemini değil. Zaten onaylıysa dokunmaz."""
+    if org.base_currency_confirmed_at is not None:
+        return False
+    await confirm_base_currency(db, org, user_id=owner_id, currency="TRY")
+    return True
+
+
 async def _ensure_invoices(db: AsyncSession, org_id: str, bugun: date) -> int:
     """Açık alacak/borç faturaları; belge no'su bulunan eklenmez. Eklenen sayısı döner."""
     added = 0
@@ -156,12 +166,13 @@ async def seed(
         owner = await _ensure_owner(db, org, owner_email, owner_password)
         owner_id, owner_mail = str(owner.id), str(owner.email)   # read now: the upload path expires loaded rows
         await db.commit()
+        currency_confirmed = await _ensure_base_currency(db, org, owner_id)
         nakit = await ekstreleri_yukle(db, org_id, bitis=bitis or bugun - timedelta(days=1))
         invoices = await _ensure_invoices(db, org_id, bugun)
         cek = await _ensure_cek_senet(db, org_id, owner_id, bugun)
         await db.commit()
         return {"org_id": org_id, "slug": DEMO_ORG_SLUG, "created": created, "owner_email": owner_mail,
-                "statements": nakit, "invoices_added": invoices, "cek_senet_added": cek}
+                "currency_confirmed": currency_confirmed, "statements": nakit, "invoices_added": invoices, "cek_senet_added": cek}
 
 
 def _ozet_yaz(out: dict[str, Any]) -> None:
