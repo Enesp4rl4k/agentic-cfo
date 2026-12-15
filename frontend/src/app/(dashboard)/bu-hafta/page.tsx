@@ -4,6 +4,7 @@ import { BriefingSection, WaitingSection } from "@/components/bu-hafta/DecisionS
 import { CashSection } from "@/components/bu-hafta/CashSection";
 import { CekSenetLine } from "@/components/bu-hafta/CekSenetLine";
 import { PromisedSection } from "@/components/bu-hafta/PromisedSection";
+import { WeeklyChangeSection } from "@/components/bu-hafta/WeeklyChangeSection";
 import { PayablesSection, ReceivablesSection } from "@/components/bu-hafta/MoneySections";
 import { NotIncludedSection } from "@/components/bu-hafta/NotIncludedSection";
 import { PageHead } from "@/components/brand-app/PageHead";
@@ -38,6 +39,7 @@ export default function BuHaftaPage() {
       <PayablesSection />
       <ReceivablesSection />
       <WaitingSection />
+      <WeeklyChangeSection />
       <NotIncludedSection />
     </div>
   );
