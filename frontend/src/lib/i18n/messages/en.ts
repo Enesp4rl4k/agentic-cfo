@@ -990,7 +990,9 @@ export type MessageTree = {
     };
     review: {
       regionAria: string;
-      encoding: string;
+      encodingOk: string;
+      encodingOther: string;
+      encodingTitle: string;
       delimiter: string;
       differentFile: string;
       uploadAnyway: string;
@@ -1308,6 +1310,7 @@ export type MessageTree = {
         downloadAria: string;
         showAll: string;
         alertsSubtitle: string;
+        alertsLoadFailed: string;
         loadingAria: string;
         emptyHeading: string;
         emptyBody: string;
@@ -2699,6 +2702,7 @@ export type MessageTree = {
     };
   };
   trVertical: {
+    journalCheckFailed: string;
     title: string;
     subtitle: string;
     jobLabel: string;
@@ -5188,7 +5192,9 @@ export const en: MessageTree = {
     },
     review: {
       regionAria: "Data quality report",
-      encoding: "Encoding",
+      encodingOk: "Letters were read without problems",
+      encodingOther: "Letters were read; saving the file as UTF-8 is safer",
+      encodingTitle: "Character encoding: {value}",
       delimiter: "Delimiter",
       differentFile: "Choose a different file",
       uploadAnyway: "Upload anyway",
@@ -5520,6 +5526,7 @@ export const en: MessageTree = {
         downloadAria: "Download {title}",
         showAll: "All",
         alertsSubtitle: "Items that need priority action",
+        alertsLoadFailed: "Alerts could not be loaded; this does not mean there are none. Reload the page and try again.",
         loadingAria: "Loading CFO data",
         emptyHeading: "Data needed for a CFO analysis",
         emptyBody:
@@ -7025,6 +7032,7 @@ export const en: MessageTree = {
     },
   },
   trVertical: {
+    journalCheckFailed: "Whether approved journal entries exist could not be checked, so the sealed packet and the e-Defter are not shown. Reload the page and try again.",
     title: "TR Accounting Autopilot (L3)",
     subtitle:
       "Processes the uploaded file in a single pass — CFO analysis → THP journal entries → board presentation — and stops at a single approval gate. No automatic approval.",

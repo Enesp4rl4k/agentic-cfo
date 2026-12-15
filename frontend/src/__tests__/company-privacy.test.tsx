@@ -42,3 +42,15 @@ describe("Şirket verisi: silme talebi reddedilince", () => {
     await waitFor(() => expect(screen.getByText(tr.settingsPrivacy.company.eraseFailed)).toBeTruthy());
   });
 });
+
+describe("Şirket verisi: silme talepleri okunamayınca", () => {
+  it("says the list could not be loaded (a request already running must not look like none), and says no permission on a 403", async () => {
+    client.get.mockRejectedValueOnce(Object.assign(new Error("boom"), { status: 500 }));
+    const { unmount } = render(<CompanyPrivacy isOwner initialExport={null} coolingOffDays={7} supportContact={null} />);
+    expect((await screen.findByRole("alert")).textContent).toBe(tr.roleGate.loadFailed);
+    unmount();
+    client.get.mockRejectedValueOnce(Object.assign(new Error("forbidden"), { status: 403 }));
+    render(<CompanyPrivacy isOwner initialExport={null} coolingOffDays={7} supportContact={null} />);
+    expect(await screen.findByTestId("no-permission")).toBeTruthy();
+  });
+});

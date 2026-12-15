@@ -16,6 +16,7 @@ only through `sheet_isolation`.
 from __future__ import annotations
 
 import io
+import math
 import re
 import zipfile
 from datetime import UTC, date, datetime
@@ -39,6 +40,9 @@ _BASLIK_YAZI = Font(color="FFFFFF", bold=True)
 _PARA_BICIMI = "#,##0.00"
 _TARIH_BICIMI = "DD.MM.YYYY"
 BASLIK_SATIRI = 6
+_YAZI_UST = Alignment(wrap_text=True, vertical="top")
+_EN_FAZLA_GENISLIK = 90
+_SATIR_YUKSEKLIGI = 15
 
 
 def guvenli_metin(value: Any) -> str:
@@ -53,6 +57,8 @@ def _metin_yaz(hucre: Any, value: Any) -> None:
     hucre.data_type = "s"  # a string cell, whatever it starts with
     if metin.startswith(_FORMULA_BASI):
         hucre.quotePrefix = True
+    if len(metin) > 12:
+        hucre.alignment = _YAZI_UST  # long text wraps inside its column; nothing is cut off at the cell edge
 
 
 def _hucre_yaz(ws: Worksheet, satir: int, sutun: int, deger: Any, tur: str) -> None:
@@ -84,28 +90,58 @@ def _sayfa_adi(ad: str, kullanilan: set[str]) -> str:
     return aday
 
 
+def _gosterim(deger: Any, tur: str) -> str:
+    """How a number or date looks in its cell, for sizing the column (the cell itself holds the number or date)."""
+    if tur == PARA and isinstance(deger, int) and not isinstance(deger, bool):
+        return bicim.tutar(deger)
+    if tur == TARIH and isinstance(deger, date):
+        return "00.00.0000"
+    return str(deger) if isinstance(deger, int) and not isinstance(deger, bool) else ""
+
+
+def _genislik(sayfa: Sayfa, i: int) -> int:
+    """A column is never narrower than its numbers and dates (a too-narrow number shows as ####) or its longest header word."""
+    kolon = sayfa.kolonlar[i]
+    sayilar = max((len(_gosterim(s[i], kolon.tur)) for s in sayfa.satirlar), default=0)
+    baslik = max((len(w) for w in kolon.baslik.split()), default=0)
+    return min(max(kolon.genislik, sayilar + 2, baslik + 2), _EN_FAZLA_GENISLIK)
+
+
+def _ust_satir(ws: Worksheet, satir: int, metin: str, son_sutun: int, toplam_genislik: float) -> None:
+    """A title/basis/range line across the whole table width, wrapped, tall enough for its text."""
+    hucre = ws.cell(row=satir, column=1)
+    _metin_yaz(hucre, metin)
+    hucre.alignment = _YAZI_UST
+    if son_sutun > 1:
+        ws.merge_cells(start_row=satir, start_column=1, end_row=satir, end_column=son_sutun)
+    satirlar = max(1, math.ceil(len(hucre.value) / max(10.0, toplam_genislik * 0.95)))
+    ws.row_dimensions[satir].height = _SATIR_YUKSEKLIGI * satirlar
+
+
 def _sayfayi_yaz(wb: Workbook, sayfa: Sayfa, kullanilan: set[str]) -> None:
     ws = wb.create_sheet(_sayfa_adi(sayfa.ad, kullanilan))
-    _metin_yaz(ws.cell(row=1, column=1), sayfa.baslik)
+    genislikler = [_genislik(sayfa, i) for i in range(len(sayfa.kolonlar))]
+    son_sutun, toplam = max(1, len(genislikler)), float(sum(genislikler) or 14)
+    _ust_satir(ws, 1, sayfa.baslik, son_sutun, toplam)
     ws.cell(row=1, column=1).font = Font(bold=True, size=13)
-    _metin_yaz(ws.cell(row=2, column=1), f"Dayanak: {sayfa.dayanak}")
-    _metin_yaz(ws.cell(row=3, column=1), f"Tarih aralığı: {sayfa.tarih_araligi}")
+    _ust_satir(ws, 2, f"Dayanak: {sayfa.dayanak}", son_sutun, toplam)
+    _ust_satir(ws, 3, f"Tarih aralığı: {sayfa.tarih_araligi}", son_sutun, toplam)
     for i, kolon in enumerate(sayfa.kolonlar, start=1):
         hucre = ws.cell(row=BASLIK_SATIRI, column=i)
         _metin_yaz(hucre, kolon.baslik)
         hucre.fill, hucre.font = _BASLIK_DOLGU, _BASLIK_YAZI
         hucre.alignment = Alignment(wrap_text=True, vertical="center")
-        ws.column_dimensions[get_column_letter(i)].width = kolon.genislik
+        ws.column_dimensions[get_column_letter(i)].width = genislikler[i - 1]
     for r, satir in enumerate(sayfa.satirlar, start=BASLIK_SATIRI + 1):
         for c, (kolon, deger) in enumerate(zip(sayfa.kolonlar, satir, strict=True), start=1):
             _hucre_yaz(ws, r, c, deger, kolon.tur)
     son = BASLIK_SATIRI + len(sayfa.satirlar)
     if not sayfa.satirlar and sayfa.bos_mesaj:
-        _metin_yaz(ws.cell(row=BASLIK_SATIRI + 1, column=1), sayfa.bos_mesaj)
+        _ust_satir(ws, BASLIK_SATIRI + 1, sayfa.bos_mesaj, son_sutun, toplam)
         ws.cell(row=BASLIK_SATIRI + 1, column=1).font = Font(italic=True)
         son = BASLIK_SATIRI + 1
     for k, not_ in enumerate(sayfa.notlar, start=1):
-        _metin_yaz(ws.cell(row=son + 1 + k, column=1), not_)
+        _ust_satir(ws, son + 1 + k, not_, son_sutun, toplam)
     ws.freeze_panes = ws.cell(row=BASLIK_SATIRI + 1, column=1)
     if sayfa.satirlar and sayfa.kolonlar:
         ws.auto_filter.ref = f"A{BASLIK_SATIRI}:{get_column_letter(len(sayfa.kolonlar))}{son}"

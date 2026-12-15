@@ -1009,7 +1009,9 @@ export const tr: MessageTree = {
     },
     review: {
       regionAria: "Dosya kontrol raporu",
-      encoding: "Karakter kodlaması",
+      encodingOk: "Harfler sorunsuz okundu",
+      encodingOther: "Harfler okundu; dosyayı UTF-8 olarak kaydetmek daha güvenli",
+      encodingTitle: "Karakter kodlaması: {value}",
       delimiter: "Ayırıcı karakter",
       differentFile: "Farklı dosya seç",
       uploadAnyway: "Yine de yükle",
@@ -1341,6 +1343,7 @@ export const tr: MessageTree = {
         downloadAria: "{title} indir",
         showAll: "Tümü",
         alertsSubtitle: "Öncelikli aksiyon gerektiren konular",
+        alertsLoadFailed: "Uyarılar yüklenemedi; bu, uyarı olmadığı anlamına gelmez. Sayfayı yenileyip tekrar deneyin.",
         loadingAria: "CFO verisi yükleniyor",
         emptyHeading: "CFO analizi için veri gerekli",
         emptyBody:
@@ -2845,6 +2848,7 @@ export const tr: MessageTree = {
     },
   },
   trVertical: {
+    journalCheckFailed: "Onaylı yevmiye kaydı olup olmadığı kontrol edilemedi; mühür paketi ve e-Defter bu yüzden gösterilmiyor. Sayfayı yenileyip tekrar deneyin.",
     title: "TR Muhasebe Otopilotu (L3)",
     subtitle:
       "Yüklenen dosyayı tek geçişte CFO analizi → THP yevmiye kayıtları → yönetim kurulu sunumu boyunca işler ve tek bir onay kapısında durur. Otomatik onay yok.",

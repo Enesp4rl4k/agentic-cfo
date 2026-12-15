@@ -8,6 +8,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { CanButton } from "@/components/ui/can-button";
 import { useCan } from "@/hooks/useCan";
+import { useI18n } from "@/hooks/useI18n";
+import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import {
@@ -40,9 +42,12 @@ const DOMAINS = Object.keys(DOMAIN_SOURCES) as DataDomain[];
  */
 export function DomainDataSources() {
   const canEdit = useCan("edit");
+  const { t } = useI18n();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [jobId, setJobId] = useState("");
   const [attached, setAttached] = useState<Record<string, AttachedSource[]>>({});
+  // The attached list could not be read: the badges below must not claim "sektör varsayımı" on a guess.
+  const [attachedError, setAttachedError] = useState<unknown>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [ran, setRan] = useState(false);
@@ -64,8 +69,10 @@ export function DomainDataSources() {
     try {
       const res = await listDataSources(id);
       setAttached(res.by_domain ?? {});
-    } catch {
+      setAttachedError(null);
+    } catch (e) {
       setAttached({});
+      setAttachedError(e);
     }
   }, []);
 
@@ -154,6 +161,8 @@ export function DomainDataSources() {
         </select>
       </label>
 
+      {!!attachedError && <RequestFailureNotice error={attachedError} message={t.roleGate.loadFailed} />}
+
       <div className="grid gap-3 sm:grid-cols-2">
         {DOMAINS.map((domain) => {
           const Icon = ICON[domain];
@@ -163,16 +172,18 @@ export function DomainDataSources() {
               <div className="flex items-center gap-2 text-sm">
                 <Icon className="h-4 w-4 text-primary" />
                 <span className="font-medium">{DOMAIN_SOURCES[domain].label}</span>
-                <span
-                  className={cn(
-                    "ml-auto rounded border px-1.5 py-0.5 text-[10px]",
-                    rows.length
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                      : "border-amber-500/30 bg-amber-500/10 text-amber-300",
-                  )}
-                >
-                  {rows.length ? "gerçek veri" : "sektör varsayımı"}
-                </span>
+                {!attachedError && (
+                  <span
+                    className={cn(
+                      "ml-auto rounded border px-1.5 py-0.5 text-[10px]",
+                      rows.length
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                        : "border-amber-500/30 bg-amber-500/10 text-amber-300",
+                    )}
+                  >
+                    {rows.length ? "gerçek veri" : "sektör varsayımı"}
+                  </span>
+                )}
               </div>
 
               {rows.map((r) => (

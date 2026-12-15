@@ -31,6 +31,7 @@ from app.services.musavir_paketi.modeller import (
     MAX_BANKA_SATIRI,
     METIN,
     PARA,
+    SAYI,
     TARIH,
     Eksik,
     Kolon,
@@ -153,7 +154,7 @@ def _ozet_sayfasi(ay: str) -> Sayfa:
         dayanak="Bakiyeler yalnızca bakiyesi doğrulanmış ekstrelerden okunur; ekstre günü kapsamıyorsa 'bilinmiyor' yazılır. "
                 "Para birimleri toplanmaz.",
         tarih_araligi=f"{bicim.gun(ilk)} - {bicim.gun(son)}",
-        kolonlar=[Kolon("Hesap", METIN, 34), Kolon("Para birimi", METIN, 10), Kolon("Hareket sayısı", METIN, 14),
+        kolonlar=[Kolon("Hesap", METIN, 34), Kolon("Para birimi", METIN, 10), Kolon("Hareket sayısı", SAYI, 14),
                   Kolon("Ay başı bakiye", PARA, 18), Kolon("Giriş toplamı", PARA, 18), Kolon("Çıkış toplamı", PARA, 18),
                   Kolon("Ay sonu bakiye", PARA, 18), Kolon("Kontrol", METIN, 46)],
         bos_mesaj="Bu ay için banka hesabı ya da hareketi bulunamadı.",
@@ -200,7 +201,7 @@ def _hesap_ozeti(s: BankaSonucu, etiket: str, kod: str, rows: list[CanonicalTran
         acilis = kapanis_bakiyesi(hesap, ilk - timedelta(days=1))
         kapanis = kapanis_bakiyesi(hesap, son)
     kontrol, fark = _kontrol(acilis, kapanis, giris, cikis)
-    s.ozet.satirlar.append([etiket, kod or None, str(len(rows)), acilis, giris, cikis, kapanis, kontrol])
+    s.ozet.satirlar.append([etiket, kod or None, len(rows), acilis, giris, cikis, kapanis, kontrol])
     _bakiye_eksikleri(s, etiket, kod, hesap, acilis, kapanis, fark)
 
 
@@ -292,7 +293,7 @@ async def _hareketsiz_hesaplar(s: BankaSonucu, hesaplar: dict[str, Hesap], kulla
         if kapsiyor:
             kapanis = kapanis_bakiyesi(hesap, son)
             acilis = kapanis_bakiyesi(hesap, ilk - timedelta(days=1))
-            s.ozet.satirlar.append([hesap.etiket, None, "0", acilis, "", "", kapanis,
+            s.ozet.satirlar.append([hesap.etiket, None, 0, acilis, "", "", kapanis,
                                     "Ekstre ayı kapsıyor ve ay içinde hareket görünmüyor."])
         else:
             s.eksikler.append(Eksik(

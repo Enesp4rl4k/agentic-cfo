@@ -247,15 +247,13 @@ export async function getEDefterDurum(jobId: string): Promise<EDefterDurum> {
  * packet and the e-Defter built from it become unreachable without re-running
  * the whole pipeline. This is the cheap question that lets the page recover:
  * approved journal entries exist for this job, therefore the tail of the chain
- * is real and should be on screen.
+ * is real and should be on screen. Rejects when the question could not be
+ * answered; the caller says so (403 = no permission) instead of reading it as "no".
  */
 export async function hasApprovedJournal(jobId: string): Promise<boolean> {
-  try {
-    const res = await apiClient.get<{ data: { kayit_sayisi?: number } }>(
-      `/muhasebe/mizan/${jobId}`,
-    );
-    return (res.data.data?.kayit_sayisi ?? 0) > 0;
-  } catch {
-    return false;
-  }
+  // A refused (403) or failed request rejects: "no permission" and "could not ask" are not "no journal".
+  const res = await apiClient.get<{ data: { kayit_sayisi?: number } }>(
+    `/muhasebe/mizan/${jobId}`,
+  );
+  return (res.data.data?.kayit_sayisi ?? 0) > 0;
 }
