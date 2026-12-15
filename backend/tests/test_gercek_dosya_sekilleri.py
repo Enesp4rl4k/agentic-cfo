@@ -132,7 +132,7 @@ async def test_a_statement_that_states_its_currency_needs_no_base(tmp_path: Path
 
 @pytest.mark.asyncio
 async def test_an_html_table_named_xls_is_read_as_the_table_it_is(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    sonuc, kabul, bekleyen = await _calistir("banka_html_xls.xls", tmp_path, monkeypatch)
+    _sonuc, kabul, bekleyen = await _calistir("banka_html_xls.xls", tmp_path, monkeypatch)
     # The table is read (three rows, amounts to the kuruş); the file does not say which way money moved, so none is booked.
     assert not kabul and sorted(r["amount_cents"] for r in bekleyen) == [125000, 348050, 750000]
     assert all(r["hold_reasons"] == ["direction_file_unknown"] for r in bekleyen)
