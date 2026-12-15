@@ -209,6 +209,14 @@ async def test_no_report_degrades_to_empty_options(client):
     assert d["gate"]["reason"] is None
 
 
+async def test_an_unknown_figure_is_none_never_a_zero(client):
+    """No report: revenue, net change and the anomaly count are unknown, and the screen says "bilinmiyor", not "₺0"."""
+    headers, org_id, _ = await _user(client, "bilinmiyor@example.com")
+    job_id = await _seed_job(client, org_id, awaiting=False, with_report=False)
+    s = (await client.get(f"/api/v1/analysis/{job_id}/decision-packet", headers=headers)).json()["data"]["situation"]
+    assert s["revenue_12m"] is None and s["net_change_12m"] is None and s["anomaly_count"] is None
+
+
 # ── Parite: paket ile simulate endpoint'i aynı sayıyı okuyor ───────────────
 
 async def test_packet_and_scenarios_endpoint_agree(client):

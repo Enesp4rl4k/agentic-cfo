@@ -111,7 +111,7 @@ describe("Onay bekleyenler", () => {
     getPossibleDuplicates.mockResolvedValue([]);
     show();
     const loop = await screen.findByRole("contentinfo", { name: "Haftalık döngü" });
-    expect(loop.querySelector("[aria-current='page']")?.textContent).toContain("DECIDE");
+    expect(loop.querySelector("[aria-current='page']")?.textContent).toContain("Karar ver");
   });
 });
 

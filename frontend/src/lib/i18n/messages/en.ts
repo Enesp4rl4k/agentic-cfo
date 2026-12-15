@@ -708,6 +708,8 @@ export type MessageTree = {
     };
     carpeSub: string;
     savedDoneUnverified: string;
+    recorded: string;
+    change: string;
   };
   reviewQueue: {
     title: string;
@@ -717,6 +719,8 @@ export type MessageTree = {
     ownerOnly: string;
     status: string;
     heldNotice: string;
+    technicalStatus: string;
+    technicalAction: string;
     goToQueue: string;
   };
   ruleFeedback: {
@@ -764,6 +768,7 @@ export type MessageTree = {
     unavailableReason: string; // {reason}
     noData: string;
     assumptionBased: string;
+    unknownFigure: string;
   };
   macroStress: {
     title: string;
@@ -3571,6 +3576,9 @@ export type MessageTree = {
       rowsHint: string;
       openRows: string;
       badge: string;
+      rowsCurrency: string;
+      rowsOther: string;
+      rowsCurrencyHint: string;
     };
     setup: {
       waitingTitle: string;
@@ -3675,6 +3683,8 @@ export type MessageTree = {
     viaSystem: string;
     ruleNote: string;
     unknownPerson: string;
+    unknownKind: string;
+    unknownOutcome: string;
     historyTitle: string;
     historyEmpty: string;
     historyFailed: string;
@@ -4400,6 +4410,7 @@ export type MessageTree = {
     partlyPaid: string;
     source: string;
     noSource: string;
+    noSourceNote: string;
     sourceNote: string;
     rowsTruncated: string;
     sectionCollected: string;
@@ -5272,6 +5283,8 @@ export const en: MessageTree = {
     },
     carpeSub: "Seize the day.",
     savedDoneUnverified: "Saved as your statement that you did it. It counts as confirmed only once a bank statement line shows it.",
+    recorded: "Your answer is on record: {answer}.",
+    change: "Change",
   },
   reviewQueue: {
     title: "{n} analyses await your approval",
@@ -5282,6 +5295,8 @@ export const en: MessageTree = {
     status: "Awaiting approval",
     goToQueue: "Go to pending approvals",
     heldNotice: "The result is ready but not yet in the company view: it awaits the owner's approval on the Pending approvals page.",
+    technicalStatus: "An analysis step could not finish; results may be incomplete. This is not a decision for you.",
+    technicalAction: "Upload the file again or re-run the analysis",
   },
   ruleFeedback: {
     badgeRule: "Your rule",
@@ -5328,6 +5343,7 @@ export const en: MessageTree = {
     unavailableReason: "Could not be calculated: {reason}",
     noData: "no data",
     assumptionBased: "based on an assumption",
+    unknownFigure: "unknown",
   },
   macroStress: {
     title: "TCMB macro indicators & FX/rate shock simulator",
@@ -8459,10 +8475,13 @@ export const en: MessageTree = {
       settlements: "Bank matches",
       plans: "Payment date proposals",
       agents: "Role results",
-      rowsTitle: "{n} rows wait for your review",
+      rowsTitle: "{n} decisions about your records wait for you",
       rowsHint: "Rows that could not be read or are uncertain stay out of the totals; you decide each one.",
       openRows: "Open the rows",
       badge: "{n} decisions waiting",
+      rowsCurrency: "Currency: affects {n} rows",
+      rowsOther: "{n} more records also wait for you",
+      rowsCurrencyHint: "Choose the company currency once; all of these rows follow that answer.",
     },
     setup: {
       waitingTitle: "Your statement is waiting for your approval",
@@ -8567,6 +8586,8 @@ export const en: MessageTree = {
     viaSystem: "System",
     ruleNote: "Rule {id}; a person may take it back.",
     unknownPerson: "Unknown member",
+    unknownKind: "Other decision",
+    unknownOutcome: "Recorded",
     historyTitle: "Decision history",
     historyEmpty: "No decision records for this item.",
     historyFailed: "The decision history could not be read.",
@@ -9609,6 +9630,7 @@ export const en: MessageTree = {
     partlyPaid: "amount is what is still unpaid; total {total}, paid {paid}",
     source: "Source: {file} (uploaded {date})",
     noSource: "Source file not on record",
+    noSourceNote: "The source file of {n} rows is not on record.",
     sourceNote: "The row number inside the file is not stored; the file name and the day it was uploaded are shown as the source.",
     rowsTruncated: "There are many records; only the first {n} rows are shown.",
     sectionCollected: "Collected in the last 12 months",

@@ -1,7 +1,7 @@
 """Plain-Turkish words for the decision history's server-made files (export): the kind and the outcome of a decision,
 and the kinds of later fact. The screen words the same things from `frontend/src/lib/i18n/messages`; the tests in
 `tests/test_decision_history_labels.py` fail when a kind or a fact type has no word here, or when the kind words drift
-from the screen's (one fact, one wording). An outcome with no word is written as its code, never as a guess.
+from the screen's (one fact, one wording). An outcome, kind or fact with no word is written as a neutral phrase (`kind_label` & co.), never as its code.
 """
 from __future__ import annotations
 
@@ -132,3 +132,21 @@ FACT_LABELS: dict[str, str] = {
     "chase_withdrawn": "Hatırlatma işareti geri alındı",
     "entry_cancelled": "Çek/senet girişi iptal edildi",
 }
+
+
+UNKNOWN_KIND = "Diğer karar"
+UNKNOWN_OUTCOME = "Kayda geçti"
+UNKNOWN_FACT = "Kayıtlı bir gelişme"
+
+
+def kind_label(kind: str) -> str:
+    """The kind in words; a kind with no word is a neutral phrase, never the code."""
+    return KIND_LABELS.get(kind, UNKNOWN_KIND)
+
+
+def outcome_label(outcome: str) -> str:
+    return OUTCOME_LABELS.get(outcome, UNKNOWN_OUTCOME)
+
+
+def fact_label(fact_type: str) -> str:
+    return FACT_LABELS.get(fact_type, UNKNOWN_FACT)

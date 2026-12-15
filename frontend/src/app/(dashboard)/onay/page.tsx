@@ -230,6 +230,18 @@ function OnayContent() {
             {t.heldAnalysis.queues.rowsTitle.replace("{n}", String(counts.rows))}
           </h2>
           <p className="m-0 text-sm text-muted-foreground">{t.heldAnalysis.queues.rowsHint}</p>
+          {/* One question held by many rows is ONE decision with the number of rows it touches, not that many decisions. */}
+          <ul className="m-0 list-none space-y-1 p-0 text-sm font-medium">
+            {counts.currencyRows > 0 && (
+              <li data-testid="rows-currency">
+                {t.heldAnalysis.queues.rowsCurrency.replace("{n}", String(counts.currencyRows))}
+                <span className="block text-xs font-normal text-muted-foreground">{t.heldAnalysis.queues.rowsCurrencyHint}</span>
+              </li>
+            )}
+            {counts.rowsAffected > counts.currencyRows && (
+              <li>{t.heldAnalysis.queues.rowsOther.replace("{n}", String(counts.rowsAffected - counts.currencyRows))}</li>
+            )}
+          </ul>
           <Button asChild variant="outline" className="min-h-[44px]">
             <Link href="/bekleyen-kayitlar">{t.heldAnalysis.queues.openRows}</Link>
           </Button>

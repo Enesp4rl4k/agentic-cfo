@@ -45,9 +45,10 @@ export interface PacketOption {
 
 export interface PacketSituation {
   /** Money fields are kuruş, straight from the report. */
-  revenue_12m: number;
+  /** null = the report holds no revenue figure: shown as unknown, never as 0. */
+  revenue_12m: number | null;
   net_margin: number | null;
-  net_change_12m: number;
+  net_change_12m: number | null;
   top_opex_category: string | null;
   top_opex_amount: number | null;
   runway_months: number | null;
@@ -55,7 +56,8 @@ export interface PacketSituation {
   runway_basis?: string | null;
   runway_note?: string | null;
   forecast_12m_net: number | null;
-  anomaly_count: number;
+  /** null = the anomaly scan did not run (no report). */
+  anomaly_count: number | null;
   min_confidence: number | null;
 }
 

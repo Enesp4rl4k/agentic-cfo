@@ -107,7 +107,7 @@ test.describe("Pilot flow", () => {
     await page.locator("#password").fill(PASSWORD);
     await page.getByRole("button", { name: /devam/i }).first().click();
     await page.locator("#orgName").fill(COMPANY);
-    await page.getByRole("button", { name: /workspace oluştur/i }).click();
+    await page.getByRole("button", { name: /şirket oluştur/i }).click();
     await page.waitForURL(/\/baslangic/, { timeout: 60_000 });
     noteSignIns(3); // the screen signs in, asks for a token, and signs in again
     // The app stays closed until the current privacy notice is accepted: the prompt names the version and links the text.

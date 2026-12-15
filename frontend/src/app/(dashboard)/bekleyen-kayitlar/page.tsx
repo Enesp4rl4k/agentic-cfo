@@ -8,8 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { GuestSampleBadge } from "@/components/demo/GuestSampleBadge";
 import { PageHead } from "@/components/brand-app/PageHead";
-import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
+import { formatCurrency } from "@/lib/utils";
 import { getJobStatus } from "@/lib/api/cfo";
 import { IngestCounts } from "@/components/held-rows/IngestCounts";
 import { DirectionMappings } from "@/components/held-rows/DirectionMappings";
@@ -51,7 +51,6 @@ function lacking(row: HeldRow): Array<keyof HeldCorrection> {
 export default function BekleyenKayitlarPage() {
   const { t } = useI18n();
   const copy = t.heldRows;
-  const fmt = useCurrencyFormat();
   const { org } = useOrgSettings();
   const queryClient = useQueryClient();
   const jobId = useSearchParams()?.get("job") ?? undefined;
@@ -179,7 +178,8 @@ export default function BekleyenKayitlarPage() {
                     </p>
                   </div>
                   <div className="text-right text-sm tabular-nums">
-                    {row.amount_cents ? `${fmt(row.amount_cents / 100)} ${row.currency ?? copy.unknownCurrency}` : copy.unknownAmount}
+                    {/* One currency mark: the amount in the row's OWN currency (never the company symbol plus the row's code). */}
+                    {row.amount_cents ? formatCurrency(row.amount_cents / 100, row.currency, org?.locale || "tr-TR", copy.unknownCurrency) : copy.unknownAmount}
                     {row.currency_assumed && <span className="ml-1 text-xs text-muted-foreground">({copy.assumedCurrency})</span>}
                     <p className="text-xs text-muted-foreground">
                       {row.transaction_date?.slice(0, 10) ?? copy.unknownDate} ·{" "}

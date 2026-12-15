@@ -385,7 +385,15 @@ async def review_queue(
         .where(AgentJob.org_id == org_id, AgentJob.status == AgentJobStatus.AWAITING_REVIEW)
         .order_by(AgentJob.created_at)
     )).scalars().all()
-    return {"data": [_job_dict(j) for j in rows], "error": None}
+    return {"data": [{**_job_dict(j), "technical": is_technical_hold(j)} for j in rows], "error": None}
+
+
+def is_technical_hold(job: AgentJob) -> bool:
+    """Held because a pipeline step failed or the run reported an error: a fault of the system, not a question for
+    the owner. Low or unmeasured confidence is a judgement a person can make; a failed step is not."""
+    result = job.result_json or {}
+    steps = (result.get("gate") or {}).get("steps") or []
+    return bool(result.get("error")) or any(isinstance(s, dict) and s.get("status") == "failed" for s in steps)
 
 
 async def _close_review(

@@ -3,30 +3,19 @@
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/hooks/useI18n";
 import type { DecisionEntry } from "@/lib/api/decisionRecords";
-import type { MemberNames } from "@/lib/decision-history";
+import { kindLabel, outcomeLabel, type MemberNames } from "@/lib/decision-history";
 
 export type { MemberNames };
 
-function shown(key: string, value: unknown): string {
-  if (value === null || value === undefined) return "–";
-  if ((key.endsWith("_cents") || key.endsWith("_kurus")) && typeof value === "number") {
-    return (value / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
-}
-
-function Snapshot({ label, data }: { label: string; data: Record<string, unknown> | null }) {
-  if (!data) return null;
+/** The server's own words for a snapshot ("Durum: İnceleme bekliyor"): the record's raw keys are never shown. */
+function Snapshot({ label, lines }: { label: string; lines: readonly string[] | undefined }) {
+  if (!lines?.length) return null;
   return (
     <div>
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
       <dd className="m-0 text-sm">
-        {Object.entries(data).map(([k, v]) => (
-          <span key={k} className="mr-3 inline-block">
-            <span className="text-muted-foreground">{k}: </span>
-            {shown(k, v)}
-          </span>
+        {lines.map((line) => (
+          <span key={line} className="mr-3 inline-block">{line}</span>
         ))}
       </dd>
     </div>
@@ -60,8 +49,8 @@ export function DecisionList({
               <time dateTime={e.decided_at} className="text-muted-foreground">
                 {new Date(e.decided_at).toLocaleString()}
               </time>
-              <span className="font-medium">{d.kinds[e.kind] ?? e.kind}</span>
-              <Badge variant="outline">{d.outcomes[e.outcome] ?? e.outcome}</Badge>
+              <span className="font-medium">{kindLabel(d, e.kind)}</span>
+              <Badge variant="outline">{outcomeLabel(d, e.outcome)}</Badge>
               <span className="text-muted-foreground">{who}</span>
               {onOpenHistory && (
                 <button type="button" className="ml-auto text-xs underline" onClick={() => onOpenHistory(e)}>
@@ -83,8 +72,8 @@ export function DecisionList({
                     <dd className="m-0 text-sm">{e.reason || t.decisionGuards.reasonNotGiven}</dd>
                   </div>
                 )}
-                <Snapshot label={d.before} data={e.before} />
-                <Snapshot label={d.after} data={e.after} />
+                <Snapshot label={d.before} lines={e.before_lines} />
+                <Snapshot label={d.after} lines={e.after_lines} />
                 {e.evidence_refs.length > 0 && (
                   <div>
                     <dt className="text-xs font-medium text-muted-foreground">{d.evidence}</dt>

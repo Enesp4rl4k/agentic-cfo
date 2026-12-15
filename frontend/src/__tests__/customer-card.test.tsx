@@ -53,7 +53,9 @@ describe("the card", () => {
     expect(rows[0]).toHaveTextContent("tutar ödenmemiş kalandır");
     expect(rows[1]).toHaveTextContent("fatura numarası kayıtta yok");
     expect(rows[1]).toHaveTextContent("vade tarihi kayıtta yok");
-    expect(rows[1]).toHaveTextContent("Kaynak dosya kayıtlı değil");
+    // A row with no recorded file says nothing of its own; the section says it once.
+    expect(rows[1]).not.toHaveTextContent("Kaynak dosya kayıtlı değil");
+    expect(within(open).getAllByText(/1 satırın kaynak dosyası kayıtlı değil/)).toHaveLength(1);
     // Two currencies: two totals, never one sum, and the note says so.
     const totals = within(within(open).getByTestId("totals")).getAllByRole("listitem");
     expect(totals).toHaveLength(2);

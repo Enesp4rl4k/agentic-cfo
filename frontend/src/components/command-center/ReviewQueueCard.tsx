@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ShieldAlert, X } from "lucide-react";
+import { Check, ShieldAlert, TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/hooks/useI18n";
@@ -22,19 +23,35 @@ export function ReviewQueueCard() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: QUEUE_KEY }),
   });
 
+  // A result held because a step of the system failed is not a question: the person cannot judge a technical
+  // step, so it gets a plain status and the two things they can do, never approve / reject.
+  const technical = queue?.filter((job) => job.technical).length ?? 0;
+  const asked = queue?.filter((job) => !job.technical) ?? [];
   if (!queue?.length) return null;
+  const status = technical > 0 && (
+    <p role="status" className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground" data-testid="technical-status">
+      <TriangleAlert className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+      <span>{copy.technicalStatus}</span>
+      <Link href="/baglan" className="inline-flex min-h-[44px] items-center font-medium text-primary underline-offset-4 hover:underline">
+        {copy.technicalAction}
+      </Link>
+    </p>
+  );
+  if (asked.length === 0) return status || null;
 
   return (
+    <>
+    {status}
     <Card className="space-y-3 border-warning/40 p-4">
       <div>
         <p className="flex items-center gap-2 text-sm font-semibold">
           <ShieldAlert className="h-4 w-4 text-warning" aria-hidden="true" />
-          {copy.title.replace("{n}", String(queue.length))}
+          {copy.title.replace("{n}", String(asked.length))}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">{copy.body}</p>
       </div>
       <ul className="space-y-2">
-        {queue.map((job) => (
+        {asked.map((job) => (
           <li
             key={job.id}
             className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3"
@@ -71,5 +88,6 @@ export function ReviewQueueCard() {
       </ul>
       {decide.isError && <p className="text-xs text-destructive">{copy.ownerOnly}</p>}
     </Card>
+    </>
   );
 }

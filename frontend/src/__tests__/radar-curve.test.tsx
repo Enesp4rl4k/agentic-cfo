@@ -191,7 +191,7 @@ describe("Nakit Radarı: the branded route", () => {
     const loop = await screen.findByRole("contentinfo", { name: "Haftalık döngü" });
     const links = within(loop).getAllByRole("link");
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["/baglan", "/onay", "/reports"]);
-    expect(loop.querySelector("[aria-current='page']")?.textContent).toContain("ORIENT");
+    expect(loop.querySelector("[aria-current='page']")?.textContent).toContain("Yönel");
   });
 });
 

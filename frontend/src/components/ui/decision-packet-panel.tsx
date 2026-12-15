@@ -145,7 +145,7 @@ function SituationRow({ packet }: { packet: DecisionPacket }) {
   const fmtTL = useCentsFormat();
   const s = packet.situation;
   const cells: { label: string; value: string }[] = [
-    { label: "12 ay gelir", value: fmtTL(s.revenue_12m) },
+    { label: "12 ay gelir", value: s.revenue_12m == null ? t.decisionPacket.unknownFigure : fmtTL(s.revenue_12m) },
     {
       label: "Nakit ömrü (baz)",
       value:
@@ -157,7 +157,7 @@ function SituationRow({ packet }: { packet: DecisionPacket }) {
       label: "En büyük gider",
       value: s.top_opex_category ? `${s.top_opex_category} · ${fmtTL(s.top_opex_amount)}` : "—",
     },
-    { label: "Anomali", value: `${s.anomaly_count}` },
+    { label: "Anomali", value: s.anomaly_count == null ? t.decisionPacket.unknownFigure : `${s.anomaly_count}` },
   ];
   return (
     <section aria-label="Durum">

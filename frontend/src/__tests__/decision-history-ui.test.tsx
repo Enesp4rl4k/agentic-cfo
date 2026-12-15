@@ -21,7 +21,7 @@ const subject = (over: Partial<HistoryRow["subject"]> = {}): HistoryRow["subject
 const row = (id: string, over: Partial<HistoryRow> = {}): HistoryRow => ({
   id, decided_at: "2026-11-10T09:00:00+00:00", decided_by: "u1", decided_via: "human", rule_id: null, kind: "plan_change",
   outcome: "approved", target_type: "payment_plan_change", target_id: "pc", subject: subject(), before: null,
-  after: { to_date: "2026-11-20" }, shown_text: null, shown_week_start: null, state: "undetermined", facts: [],
+  after: { to_date: "2026-11-20" }, before_lines: [], after_lines: ["Yeni tarih: 20 Kasım 2026"], shown_text: null, shown_week_start: null, state: "undetermined", facts: [],
   supersedes_id: null, superseded_by_id: null, ...over,
 });
 const digest = (over: Partial<Digest> = {}): Digest => ({
@@ -67,7 +67,7 @@ describe("karar geçmişi page", () => {
     expect(await screen.findAllByText("Ayşe Kaya")).not.toHaveLength(0);
     expect(li.textContent).toContain("Ayşe Kaya");
     expect(within(li).getByTestId("history-subject").textContent).toMatch(/Kaya Tekstil · ₺1\.250 · alacak/);
-    expect(within(li).getByTestId("history-change").textContent).toContain("to_date: 2026-11-20");
+    expect(within(li).getByTestId("history-change").textContent).toContain("Yeni tarih: 20 Kasım 2026");
     expect(within(li).getByTestId("history-shown").textContent).toContain("kayıt yok");
     expect(within(li).getByTestId("history-state").textContent).toBe("Henüz belli değil");
   });

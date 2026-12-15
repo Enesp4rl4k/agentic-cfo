@@ -463,6 +463,38 @@ async def test_the_xlsx_is_a_real_workbook_with_a_notice_that_the_numbers_are_no
     assert book["Karar geçmişi"].max_row == 2 and "başarı ölçüsü değildir" in book["Açıklama"]["A1"].value
 
 
+async def test_the_export_and_the_screen_read_the_snapshots_in_turkish_with_one_currency_mark(client) -> None:
+    from openpyxl import load_workbook
+
+    headers = await _login(client, "owner")
+    raw_before = {"status": "awaiting_review"}
+    raw_after = {
+        "action_type": "early_collection", "action_title": "Tahsilatı öne çek", "action_amount_cents": 745_000,
+        "currency": "USD", "verification": "owner_stated", "status": "mystery_state",
+    }
+    async with client._maker() as db:
+        db.add(item(id="oi-1", org_id=client._org))
+        await record_decision(db, **decision(org_id=client._org, decided_by=client._user, before=raw_before, after=raw_after,
+                                             outcome="never_heard_of_it"))
+        await db.commit()
+    resp = await client.get(f"{API}/export", headers=headers, params={"format": "csv"})
+    cell = dict(zip(*list(csv.reader(io.StringIO(resp.content.decode("utf-8-sig"))))[:2], strict=True))
+    assert cell["Önce"] == "Durum: İnceleme bekliyor"
+    assert set(cell["Sonra"].split("; ")) == {
+        "Eylem: Tahsilatı öne çek", "Eylem türü: Tahsilatı öne çek", "Önerilen tutar: 7.450,00 USD",
+        "Doğrulama: Sahibi bildirdi", "Durum: belirsiz",
+    }
+    assert cell["Karar"] == "Kayda geçti"  # an outcome with no word: a neutral phrase, not "never_heard_of_it"
+    for raw in ("action_type", "early_collection", "awaiting_review", "owner_stated", "mystery_state", "never_heard", "status:"):
+        assert raw not in resp.text
+    sheet = load_workbook(io.BytesIO((await client.get(f"{API}/export", headers=headers, params={"format": "xlsx"})).content))["Karar geçmişi"]
+    assert "Durum: İnceleme bekliyor" in [c.value for c in sheet[2]]
+    # The screen's API carries the same words: before_lines / after_lines.
+    row = (await client.get(API, headers=headers)).json()["data"][0]
+    assert row["before_lines"] == ["Durum: İnceleme bekliyor"] and "Doğrulama: Sahibi bildirdi" in row["after_lines"]
+    assert "₺" not in " ".join(row["after_lines"])
+
+
 @pytest.mark.parametrize("evil", ["=HYPERLINK(\"http://x\",\"a\")", "+1+1", "-2+3", "@SUM(A1)", "\t=1", "\r=1"])
 def test_a_cell_that_would_be_evaluated_is_made_text(evil: str) -> None:
     assert safe_text(evil) == "'" + evil
