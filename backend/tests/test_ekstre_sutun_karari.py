@@ -105,6 +105,7 @@ async def test_tarih_sutunundaki_tek_ters_hucre_dosyayi_bekletmez_ve_sutun_karar
     (k,) = [x for x in p["sutun_kararlari"] if x["karar"] == "tarih_sirasi"]
     assert (k["sutun"], k["durum"], k["sonuc"], k["azinlik"]) == ("Tarih", "cogunlukla", GUN_ONCE, 1)
     assert k["esik"] == {"oran": 0.8, "en_az": 4}
+    assert k["satirlar"] == [b["satir"]]        # bekletilen hücrenin dosyadaki satırı, çıkarım değil
 
 
 async def test_tarih_sutunu_celiskiliyse_hangi_sutun_neden_soylenir() -> None:
@@ -113,8 +114,34 @@ async def test_tarih_sutunu_celiskiliyse_hangi_sutun_neden_soylenir() -> None:
     p = (await on("e.csv", (UST + "\r\n".join(satirlar) + "\r\n").encode("cp1254")))["onizleme"]
     (k,) = [x for x in p["sutun_kararlari"] if x["karar"] == "tarih_sirasi"]
     assert (k["sutun"], k["durum"], k["sonuc"]) == ("Tarih", "celiskili", None) and k["kanit"][GUN_ONCE] == 3
+    assert k["satirlar"] == []                  # çelişkili sütunda tek tek hücre seçilmez
     assert any(u["kod"] == "sutun_karari_celiskili" and u["params"]["sutun"] == "Tarih" for u in p["uyarilar"])
     assert any(s["kod"] == "date_ambiguous" for s in p["bekleyen"]["sorunlar"])
+
+
+async def test_ondalik_azinlik_hucresinin_satiri_karara_yazilir() -> None:
+    satirlar = ["Tarih;Açıklama;Giriş;Çıkış"] + [f"{13 + i}/02/2026;Satış {i};{100 + i},50;" for i in range(6)]
+    satirlar.insert(3, "20/02/2026;Nokta ayraçlı;1,234.56;")
+    p = (await on("e.csv", (UST + "\r\n".join(satirlar) + "\r\n").encode("cp1254")))["onizleme"]
+    (k,) = [x for x in p["sutun_kararlari"] if x["karar"] == "ondalik_ayraci"]
+    (b,) = [r for r in p["bekleyen"]["satirlar"] if "amount_uncertain" in r["nedenler"]]
+    assert (k["durum"], k["sonuc"], k["azinlik"]) == ("cogunlukla", ",", 1)
+    assert k["satirlar"] == [b["satir"]]
+
+
+def _ekstre(aciklama: str, kodlama: str) -> bytes:
+    return (UST + f"Tarih;Açıklama;Giriş;Çıkış\r\n13/02/2026;{aciklama};100,00;\r\n14/02/2026;Satış;50,00;\r\n").encode(kodlama)
+
+
+@pytest.mark.parametrize(("veri", "sorunlu"), [
+    (_ekstre("Çalışan maaşı ğüşıöç", "cp1254"), False),
+    (_ekstre("Çalışan maaşı", "utf-8"), False),
+    (_ekstre("Çal\ufffdşan", "utf-8"), True),                                   # dosyanın kendisinde okunamayan harf
+    (_ekstre("Çalışan", "cp1254").replace("Satış".encode("cp1254"), b"Sat\x81"), True),         # 0x81 Windows-1254'te tanımsız: son çare ISO-8859-9
+])
+async def test_kodlama_sorunlu_yalniz_bilinen_belirtilerden(veri: bytes, sorunlu: bool) -> None:
+    b = (await on("e.csv", veri))["onizleme"]["bicim"]
+    assert b["kodlama_sorunlu"] is sorunlu
 
 
 # ── hostile hücreler: doğrusal süre ─────────────────────────────────────────────────────────────────────────────

@@ -13,7 +13,7 @@ const RAW =
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("job=j1") }));
 vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkModule);
 vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
-vi.mock("@/hooks/useCompanyContext", () => ({ useActiveCFOJob: () => "j1" }));
+vi.mock("@/hooks/useCompanyContext", () => ({ useActiveCFOJob: () => "j1", useContextRefused: () => false }));
 vi.mock("@/lib/api/cfo", () => ({ downloadReport: vi.fn() }));
 vi.mock("@/hooks/useBuHaftaRadar", () => ({
   useBuHaftaRadar: () => ({ query: { data: { runway: null }, isLoading: false }, fmt: (v: number) => String(v), locale: "tr-TR" }),

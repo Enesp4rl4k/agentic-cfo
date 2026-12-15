@@ -8,7 +8,8 @@
   "sayfalar": [],
   "kodlama": "cp1254",
   "ayirici": ";",
-  "tur_etiketi": "Banka ekstresi / hesap hareketleri"
+  "tur_etiketi": "Banka ekstresi / hesap hareketleri",
+  "kodlama_sorunlu": false
  },
  "eslesme": {
   "eslesen": [
@@ -59,7 +60,10 @@
    "esik": {
     "oran": 0.8,
     "en_az": 4
-   }
+   },
+   "satirlar": [
+    6
+   ]
   }
  ],
  "atlanan": [],

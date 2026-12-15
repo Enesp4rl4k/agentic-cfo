@@ -1604,7 +1604,9 @@ export const tr: MessageTree = {
         "mt940": "MT940 ekstresi",
         "other": "Dosya",
       },
-      "encoding": "Karakter kodlaması: {value}",
+      "encodingOk": "Harfler sorunsuz okundu",
+      "encodingBad": "Bazı harfler okunamadı — dosyayı UTF-8 olarak kaydedip yeniden yükleyin",
+      "encodingTitle": "Karakter kodlaması: {value}",
       "delimiter": "Ayraç: {value}",
       "delimiters": {
         ";": "noktalı virgül",
@@ -3356,6 +3358,7 @@ export const tr: MessageTree = {
       "Katalogda olmayan metrikler: {list} — canlı çalıştırmada bu koşul hep “koşul sağlanmadı” kalır.",
     dryRunLoadAria: "Koşulu test cihazına yükle",
     rulesHeading: "Kurallar ({count})",
+    rulesHeadingNoCount: "Kurallar",
     rulesEmpty: "Henüz kural yok. Yukarıdaki formdan ilk kuralınızı oluşturun.",
     colName: "Ad",
     colEvents: "Olaylar",

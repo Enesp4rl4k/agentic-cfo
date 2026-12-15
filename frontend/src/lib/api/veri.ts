@@ -64,6 +64,8 @@ export interface DosyaSonucu {
 export interface OnizlemeBicim {
   tur: string;
   kodlama?: string;
+  /** True when letters could not be read (a replacement character in the text, or Windows-1254 failed). Absent on an older server. */
+  kodlama_sorunlu?: boolean;
   ayirici?: string;
   sayfa?: string | null;
   baslik_satiri?: number | null;
@@ -121,6 +123,8 @@ export interface SutunKarari {
   /** How many evidence cells disagreed with the majority. */
   azinlik: number;
   esik: { oran: number; en_az: number };
+  /** The file lines of the held cells (at most 25, ascending); empty when undecided or unknown. Absent on an older server. */
+  satirlar?: number[];
 }
 
 export interface OnizlemeMutabakat {

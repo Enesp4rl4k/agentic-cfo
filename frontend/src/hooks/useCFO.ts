@@ -20,6 +20,7 @@ import {
 } from "@/lib/api/cfo";
 import { useToast } from "@/components/ui/toast";
 import { useI18n } from "@/hooks/useI18n";
+import { shouldRetryQuery } from "@/lib/query-retry";
 import { refetchWhilePending, useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
 
 /** The run is still working: its dashboard does not exist yet, and asking for it only caches "no data". */
@@ -41,7 +42,8 @@ export function useDashboard(jobId: string | null) {
     // A failed run has no dashboard (the API answers 404): do not ask, and do not wait through retries.
     enabled: !!jobId && statusKnown && !running && job.data?.status !== "failed",
     staleTime: 30_000,
-    retry: 2,
+    // A refusal (401/403) is final: asking again only repeats the failed request.
+    retry: shouldRetryQuery,
   });
   return {
     ...dashboard,
@@ -99,6 +101,7 @@ export function useReports(jobId: string | null) {
     queryKey: ["reports", jobId],
     queryFn: () => listReports(jobId!),
     enabled: !!jobId,
+    retry: shouldRetryQuery,
   });
 }
 
@@ -278,6 +281,6 @@ export function useTopAlerts(jobId: string | null) {
     queryFn: () => fetchTopAlerts(jobId!),
     enabled: !!jobId,
     staleTime: 60_000,
-    retry: 1,
+    retry: shouldRetryQuery,
   });
 }

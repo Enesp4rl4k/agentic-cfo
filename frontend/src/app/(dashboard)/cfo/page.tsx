@@ -20,8 +20,9 @@ import { NotComputedNote } from "@/components/job-state/NotComputedNote";
 import { expenseColor } from "@/components/pnl/chart-style";
 import { CompanyRunway } from "@/components/radar/CompanyRunway";
 import { isKnown, nonNegative } from "@/lib/missing";
-import { useActiveCFOJob } from "@/hooks/useCompanyContext";
+import { useActiveCFOJob, useContextRefused } from "@/hooks/useCompanyContext";
 import { useI18n } from "@/hooks/useI18n";
+import { NoPermissionNotice, RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { formatDateTime } from "@/lib/format-date";
 import { formatCompactTick } from "@/lib/format-amount";
 import { formatPercentLocale, cn } from "@/lib/utils";
@@ -436,7 +437,7 @@ function ForecastSection({ forecast }: { forecast: DashboardData["forecast"] }) 
 // ── Reports section ───────────────────────────────────────────────────────────
 
 function ReportsSection({ jobId }: { jobId: string }) {
-  const { data: reports, isLoading } = useReports(jobId);
+  const { data: reports, isLoading, isError, error } = useReports(jobId);
   const { locale, t } = useI18n();
   const cfo = t.roleDashboards.cfo;
   // A report without a title is named by its kind in words ("Tam Finansal Rapor"), never by the code ("full").
@@ -452,6 +453,9 @@ function ReportsSection({ jobId }: { jobId: string }) {
       </div>
     );
   }
+
+  // A refused or failed list is not an empty one.
+  if (isError) return <RequestFailureNotice error={error} message={t.roleGate.loadFailed} className="py-4" />;
 
   if (!reports?.length) {
     return (
@@ -630,16 +634,23 @@ export default function CFOPage() {
   const urlJobId = searchParams.get("job");
   const contextJobId = useActiveCFOJob();
   const jobId = urlJobId ?? contextJobId;
+  const contextRefused = useContextRefused();
   const { locale, t } = useI18n();
   const cfo = t.roleDashboards.cfo;
 
-  const { data: dashboard, isLoading, running, job } = useDashboard(jobId);
+  const { data: dashboard, isLoading, isError, error, running, job } = useDashboard(jobId);
   const { data: topAlerts } = useTopAlerts(jobId);
 
+  if (!jobId && contextRefused) return <NoPermissionNotice className="mx-auto block max-w-4xl p-6" />;  // not "no data yet"
   if (!jobId) return <CFOEmptyState />;
   if (running) return <RunningNotice job={job} jobId={jobId} />;
   if (isLoading) return <CFOSkeleton />;
   if (!dashboard && job?.status === "failed") return <FailedNotice job={job} jobId={jobId} />;
+  // 403 is "no permission", any other failure says it failed; neither is "no analysis yet".
+  const notFound = (error as { status?: number } | null)?.status === 404;  // "no dashboard yet" is the empty state
+  if (!dashboard && isError && !notFound) {
+    return <RequestFailureNotice error={error} message={t.roleGate.loadFailed} className="mx-auto block max-w-4xl p-6" />;
+  }
   if (!dashboard) return <CFOEmptyState />;
 
   return (

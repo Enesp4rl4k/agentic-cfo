@@ -8,7 +8,8 @@
   "sayfalar": [],
   "kodlama": "utf-8-sig",
   "ekstre_sayisi": 1,
-  "tur_etiketi": "Banka ekstresi (MT940)"
+  "tur_etiketi": "Banka ekstresi (MT940)",
+  "kodlama_sorunlu": false
  },
  "eslesme": {
   "eslesen": [

@@ -7,6 +7,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { cn } from "@/lib/utils";
 import { ProvenanceBadge } from "@/components/ui/provenance-badge";
+import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import type { ProvenanceBlock } from "@/types";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -353,9 +354,14 @@ function EmptyState() {
 export default function TaxPage() {
   const searchParams = useSearchParams();
   const jobId = searchParams.get("job");
-  const { data: dashboard, isLoading } = useDashboard(jobId);
+  const { data: dashboard, isLoading, isError, error } = useDashboard(jobId);
   const { t } = useI18n();
   const { noTax, advisorCommentary } = t.tax;
+
+  // A refused or failed request is not "no data": 403 says no permission, anything else says it failed.
+  if (jobId && isError) {
+    return <RequestFailureNotice error={error} message={t.roleGate.loadFailed} className="p-6" />;
+  }
 
   if (!jobId || (!isLoading && !dashboard)) return <EmptyState />;
 
