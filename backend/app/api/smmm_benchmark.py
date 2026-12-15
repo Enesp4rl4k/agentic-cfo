@@ -121,7 +121,9 @@ async def smmm_profile(
     stmt    = select(SMMMMuhasebeci).where(SMMMMuhasebeci.user_id == user_id)
     m       = (await db.execute(stmt)).scalar_one_or_none()
     if not m:
-        raise HTTPException(status_code=404, detail="SMMM kaydı bulunamadı. Önce /smmm/register yapın.")
+        # Not having registered yet is an ordinary state, not a missing page: 200 with `registered: false`, so the
+        # browser logs no failed request for a screen that is working as intended (the dashboard stays a 404).
+        return {"ok": True, "registered": False, "profile": None, "stats": None}
 
     # Aktif müşteri sayısı
     count_stmt = select(SMMMMusteriKayit).where(
@@ -132,6 +134,7 @@ async def smmm_profile(
 
     return {
         "ok": True,
+        "registered": True,
         "profile": m.to_dict(),
         "stats": {
             "active_clients":    len(clients),

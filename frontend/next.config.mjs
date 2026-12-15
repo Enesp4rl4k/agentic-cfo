@@ -40,7 +40,7 @@ const nextConfig = {
           // Legacy auditor off (OWASP): "1; mode=block" is itself an attack surface in old browsers; the CSP replaces it.
           { key: "X-XSS-Protection", value: "0" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), browsing-topics=()" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=()" },
         ],
       },
       // The reset link carries a one-time token: never let the address leave in a Referer.
