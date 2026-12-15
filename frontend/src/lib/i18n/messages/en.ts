@@ -4334,6 +4334,54 @@ export type MessageTree = {
     onDate: string;
     failed: string;
   };
+  haftalikOzet: {
+    openLink: string;
+    title: string;
+    sheetTitle: string;
+    subtitle: string;
+    back: string;
+    printButton: string;
+    pickTitle: string;
+    pickHelp: string;
+    restrictedTag: string;
+    company: string;
+    week: string;
+    weekUnknown: string;
+    preparedAt: string;
+    preparedBy: string;
+    preparedByUnknown: string;
+    hiddenNotice: string;
+    restrictedNotice: string;
+    footerPartial: string;
+    footerPage: string;
+    footerNote: string;
+    notRecordedReadOnly: string;
+    notRecordedFailed: string;
+    recorded: string;
+    obligationsTitle: string;
+    obligationsNote: string;
+    obligationsEmpty: string;
+    groupTax: string;
+    groupCheque: string;
+    groupRecurring: string;
+    groupInvoicesWeek2: string;
+    unknownsTitle: string;
+    unknownsLead: string;
+    staleAccount: string;
+    accountUnnamed: string;
+    ledgerUpdating: string;
+    balanceAge: string;
+    balanceStale: string;
+    preparedTitle: string;
+    preparedEmpty: string;
+    preparedFailed: string;
+    preparedNote: string;
+    preparedRow: string;
+    preparedHidden: string;
+    preparedAll: string;
+    loading: string;
+    sections: Record<string, string>;
+  };
 };
 
 export const en: MessageTree = {
@@ -8388,6 +8436,7 @@ export const en: MessageTree = {
       materiality: "Materiality threshold",
       briefing_recipients: "Briefing to the accountant",
       data_export: "Company data export",
+      summary_prepared: "Weekly summary prepared",
       retention_policy_change: "Retention periods",
       llm_data_mode_change: "Data sent to the AI provider",
     },
@@ -8413,6 +8462,7 @@ export const en: MessageTree = {
       corrected: "Corrected",
       sent: "Sent",
       requested: "Requested",
+      prepared: "Prepared",
       scheduled: "Scheduled",
       cancelled: "Cancelled",
       executed: "Done",
@@ -9314,5 +9364,62 @@ export const en: MessageTree = {
     nothingListed: "There is no difference to list between the two pictures.",
     onDate: "Date: {date}",
     failed: "The comparison with last week could not be loaded",
+  },
+  haftalikOzet: {
+    openLink: "Print / save as PDF",
+    title: "Weekly summary",
+    sheetTitle: "Weekly cash summary",
+    subtitle: "The summary that will go on paper is below. Only this page is printed; the menu and buttons stay off it. In the browser's print window choose \"Save as PDF\" as the destination.",
+    back: "Back to this week",
+    printButton: "Print / save as PDF",
+    pickTitle: "Include on the paper",
+    pickHelp: "A section you untick stays off the paper; the paper says which sections were hidden.",
+    restrictedTag: "not available: you lack access",
+    company: "Company",
+    week: "Week",
+    weekUnknown: "Could not be read from the records",
+    preparedAt: "Prepared at",
+    preparedBy: "Prepared by",
+    preparedByUnknown: "Unknown",
+    hiddenNotice: "Sections hidden in this printout: {list}.",
+    restrictedNotice: "Not in this printout because you lack access: {list}.",
+    footerPartial: "Partial summary: some sections were hidden",
+    footerPage: "Page",
+    footerNote: "Tiphys makes this summary from the records; it contains nothing that is not in the records.",
+    notRecordedReadOnly: "That this was prepared is not on record: your role cannot write records.",
+    notRecordedFailed: "That this was prepared could not be put on record; the time is this computer's clock.",
+    recorded: "The preparation is on record.",
+    sections: {
+      cash: "Cash position",
+      payables: "Payable this week",
+      receivables: "To collect this week",
+      overdue: "Overdue receivables",
+      promises: "Promised collections",
+      obligations: "Obligations in the next 14 days",
+      change: "Since last week",
+      waiting: "Waiting for a decision",
+    },
+    obligationsTitle: "Obligations in the next 14 days",
+    obligationsNote: "Invoices payable this week are in their own list; here are the tax calendar, cheques and notes, recurring payments and the second week's invoices. Amounts are in the company currency; other currencies are written separately under \"Not in this summary\".",
+    obligationsEmpty: "No dated obligation of this kind in the next 14 days.",
+    groupTax: "Tax calendar",
+    groupCheque: "Cheques and notes",
+    groupRecurring: "Recurring payments",
+    groupInvoicesWeek2: "Second week's invoices",
+    unknownsTitle: "Not in this summary, and unknowns",
+    unknownsLead: "The items below are not in this summary or are not known in the records. This paper is not a complete picture.",
+    staleAccount: "{account}: last statement {date}, {days} days ago",
+    accountUnnamed: "Unnamed account",
+    ledgerUpdating: "The ledger is being updated right now; the figures on this page may be incomplete.",
+    balanceAge: "{days} days ago",
+    balanceStale: "old statement",
+    preparedTitle: "Prepared summaries",
+    preparedEmpty: "No summary has been prepared yet.",
+    preparedFailed: "The prepared summaries could not be loaded",
+    preparedNote: "The record only shows that a summary was prepared; we do not know where the paper went.",
+    preparedRow: "{date} · {by}",
+    preparedHidden: "Hidden: {list}",
+    preparedAll: "All sections were on it",
+    loading: "Loading…",
   },
 };
