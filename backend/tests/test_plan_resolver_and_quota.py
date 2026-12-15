@@ -148,14 +148,15 @@ async def test_the_reset_day_is_the_first_of_the_next_istanbul_month_across_the_
         assert next_reset_label() == "1 Ocak 2027"
 
 
-async def test_with_no_support_contact_the_platform_administrator_is_named(client, monkeypatch):
+async def test_with_no_support_contact_nobody_above_the_owner_is_named_and_billing_is_pointed_to(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "support_contact", "")
     _, org, _ = await kullanici(client, "yonetici@example.com")
     async with client._maker() as s:
         for _ in range(3):
             await meter_upload(s, org, uuid.uuid4().hex)
-        with pytest.raises(UsageLimitExceeded, match="platform yöneticinizle"):
+        with pytest.raises(UsageLimitExceeded, match="Faturalama sayfasında") as hit:
             await check_upload_limit(org, s)
+    assert "platform yöneticinizle" not in str(hit.value)
 
 
 async def test_the_upload_refusal_over_http_is_the_same_sentence_without_an_upgrade_link(client):
@@ -336,3 +337,43 @@ async def test_an_erased_company_is_not_written_to_by_a_refund_and_nothing_break
     assert seen == [org]
     monkeypatch.undo()
     assert await used(client, org) == 1                           # the refund row was never written
+
+
+# ── the allowance is said before a file is read ─────────────────────────────────
+
+async def _used_up(client, email: str):
+    headers, org, _ = await kullanici(client, email, role="owner")
+    async with client._maker() as s:
+        for _ in range(3):
+            await meter_upload(s, org, uuid.uuid4().hex)
+    return headers
+
+
+async def test_the_preview_is_refused_at_once_when_the_months_files_are_used_up(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "support_contact", "")
+    headers = await _used_up(client, "onizleme-dolu@example.com")
+    files = {"files": ("ekstre.csv", b"Tarih;Aciklama;Tutar\n01.12.2026;Kira;-100,00\n", "text/csv")}
+    resp = await client.post(f"{P}/veri/onizle", files=files, headers=headers)
+    assert resp.status_code == 402
+    detail = resp.json()["details"]
+    assert detail["error"] == "plan_limit_exceeded"
+    assert detail["used"] == 3 and detail["limit"] == 3
+    assert "platform yöneticinizle" not in detail["message"]
+    assert "Faturalama sayfasında" in detail["message"]
+
+
+async def test_the_preview_is_not_refused_while_files_remain(client):
+    headers, _, _ = await kullanici(client, "onizleme-acik@example.com", role="owner")
+    files = {"files": ("ekstre.csv", b"Tarih;Aciklama;Tutar\n01.12.2026;Kira;-100,00\n", "text/csv")}
+    resp = await client.post(f"{P}/veri/onizle", files=files, headers=headers)
+    assert resp.status_code != 402, resp.text  # the limit does not stop it (what the preview itself says is another test's)
+
+
+async def test_the_usage_summary_says_when_the_allowance_comes_back(client):
+    headers = await _used_up(client, "kullanim-ozeti@example.com")
+    resp = await client.get(f"{P}/billing/usage", headers=headers)
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["resets_on"] == next_reset_label()
+    assert data["resources"]["upload"]["used"] == 3
+    assert data["resources"]["upload"]["limit"] == 3

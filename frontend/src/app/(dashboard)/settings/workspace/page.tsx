@@ -35,6 +35,8 @@ import { MaterialityCard } from "@/components/org/MaterialityCard";
 import { IpAllowListCard } from "@/components/org/IpAllowListCard";
 import { DeliveryStatusCard } from "@/components/org/DeliveryStatusCard";
 import { SizeProfileCard } from "@/components/org/SizeProfileCard";
+import { BaseCurrencyCard } from "@/components/org/BaseCurrencyCard";
+import { BASE_CURRENCY_OPTIONS } from "@/lib/baseCurrencies";
 import { PageHead } from "@/components/brand-app/PageHead";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import type { MessageTree } from "@/lib/i18n";
@@ -70,13 +72,14 @@ type OrgData = {
   member_count: number;
   country_code?: string;
   base_currency?: string;
+  /** False while `base_currency` is only the column default: nobody has confirmed it. */
+  base_currency_confirmed?: boolean;
   locale?: string;
   regional_packs?: string[];
   focus_mode?: boolean;
 };
 
 const LOCALE_OPTIONS = ["en-US", "en-GB", "tr-TR", "de-DE"] as const;
-const CURRENCY_OPTIONS = ["USD", "EUR", "GBP", "TRY", "AED", "SGD"]; // i18n-exempt: ISO 4217 currency codes are locale-invariant
 const COUNTRY_OPTIONS = ["US", "GB", "TR", "DE", "AE", "SG"] as const;
 
 // ── Role badge ────────────────────────────────────────────────────────────────
@@ -465,7 +468,7 @@ function LocaleSettingsPanel({
             ))}
           </select>
         </div>
-        <div>
+        {org.base_currency_confirmed !== false && <div>
           <label htmlFor="org-currency" className="mb-1 block text-xs font-medium">{ws.locale.currencyLabel}</label>
           <select
             id="org-currency"
@@ -474,11 +477,11 @@ function LocaleSettingsPanel({
             onChange={(e) => setCurrency(e.target.value)}
             className="w-full rounded border border-input bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50"
           >
-            {CURRENCY_OPTIONS.map((c) => (
+            {BASE_CURRENCY_OPTIONS.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-        </div>
+        </div>}
         <div>
           <label htmlFor="org-country" className="mb-1 block text-xs font-medium">{ws.locale.countryLabel}</label>
           <select
@@ -781,7 +784,7 @@ export default function WorkspaceSettingsPage() {
                 <span>{ws.memberCount.replace("{count}", String(org.member_count)).replace("{max}", String(org.max_members))}</span>
                 {org.locale && (
                   // i18n-exempt: backend data values (org locale tag + ISO currency code)
-                  <span className="rounded bg-muted px-2 py-0.5">{org.locale} · {org.base_currency ?? "USD"}</span>
+                  <span className="rounded bg-muted px-2 py-0.5">{org.base_currency_confirmed === false ? org.locale : `${org.locale} · ${org.base_currency}`}</span>
                 )}
               </div>
             </div>
@@ -789,6 +792,12 @@ export default function WorkspaceSettingsPage() {
         </div>
       )}
 
+      {org && loaded && !error && isAdmin && org.base_currency_confirmed === false && (
+        <BaseCurrencyCard
+          orgId={org.org_id}
+          onConfirmed={(code) => setOrg({ ...org, base_currency: code, base_currency_confirmed: true })}
+        />
+      )}
       {org && loaded && !error && isAdmin && <SizeProfileCard />}
       {org && loaded && !error && isAdmin && <MaterialityCard />}
       {org && loaded && !error && isAdmin && <IpAllowListCard />}

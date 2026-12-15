@@ -64,6 +64,8 @@ export interface BaseCurrency {
   currency: string | null;
   confirmed: boolean;
   waiting_for_currency: number;
+  /** Only when asked with `to`: what choosing that currency would do to figures already in the ledger. */
+  change?: { from: string | null; to: string; rows_left_out: number; needs_confirmation: boolean };
 }
 
 interface Envelope<T> {
@@ -86,13 +88,13 @@ export async function rejectHeldRows(action: HeldAction): Promise<void> {
   await apiClient.post("/held-rows/reject", action);
 }
 
-export async function getBaseCurrency(): Promise<BaseCurrency> {
-  const res = await apiClient.get<Envelope<BaseCurrency>>("/org/base-currency");
+export async function getBaseCurrency(to?: string): Promise<BaseCurrency> {
+  const res = await apiClient.get<Envelope<BaseCurrency>>("/org/base-currency", { params: to ? { to } : undefined });
   return res.data.data;
 }
 
-export async function confirmBaseCurrency(currency: string): Promise<void> {
-  await apiClient.post("/org/base-currency", { currency });
+export async function confirmBaseCurrency(currency: string, acknowledgeChange = false): Promise<void> {
+  await apiClient.post("/org/base-currency", { currency, acknowledge_change: acknowledgeChange });
 }
 
 // A statement file whose direction nobody could place: ONE question for the file, answered once and

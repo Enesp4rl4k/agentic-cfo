@@ -44,8 +44,22 @@ describe("useOrgSettings before a workspace exists", () => {
     expect(get).toHaveBeenCalledWith("/org/me");
   });
 
-  it("keeps asking on every other page, so nothing else changes", async () => {
+  it("asks nothing on the setup page for a session with no company (every such request answered 400)", async () => {
     pathname = "/baslangic";
+    renderHook(() => useOrgSettings(), { wrapper });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("asks on the setup page once the session carries the company", async () => {
+    pathname = "/baslangic";
+    orgId = "o1";
+    renderHook(() => useOrgSettings(), { wrapper });
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+  });
+
+  it("keeps asking on every other page, so nothing else changes", async () => {
+    pathname = "/nakit-radari";
     renderHook(() => useOrgSettings(), { wrapper });
     await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
   });

@@ -284,3 +284,23 @@ export async function gelenEpostalar(): Promise<GelenEposta[]> {
   const res = await apiClient.get<Envelope<GelenEposta[]>>("/email/history");
   return res.data.data;
 }
+
+/** This month's file allowance (`GET /billing/usage`): known before a file is picked. `left` is null when unlimited. */
+export interface YuklemeHakki {
+  limit: number;
+  used: number;
+  left: number | null;
+  resetsOn: string | null;
+}
+
+export async function yuklemeHakki(): Promise<YuklemeHakki> {
+  const res = await apiClient.get<{ data: { resets_on?: string; resources?: { upload?: { used: number; limit: number; unlimited: boolean } } } }>("/billing/usage");
+  const upload = res.data.data.resources?.upload;
+  if (!upload) throw new Error("no upload usage");
+  return {
+    limit: upload.limit,
+    used: upload.used,
+    left: upload.unlimited ? null : Math.max(0, upload.limit - upload.used),
+    resetsOn: res.data.data.resets_on ?? null,
+  };
+}

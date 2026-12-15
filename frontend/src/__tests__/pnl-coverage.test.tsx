@@ -17,6 +17,7 @@ vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")
 // The address bar carries a period (?donem=…) for the ledger card; this page must not be driven by it.
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(search.value) }));
 vi.mock("@/hooks/useCFO", () => ({
+  useJobs: () => ({ data: [], isLoading: false }),
   useDashboard: () => ({ data: dashboardBox.current, isLoading: false, error: null }),
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn().mockResolvedValue({ data: { data: null } }), post: vi.fn() } }));

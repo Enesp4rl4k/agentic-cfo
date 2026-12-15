@@ -297,7 +297,7 @@ async def test_a_pilot_invited_company_gets_a_recorded_pilot_plan_and_is_not_hel
         monkeypatch.setattr(get_settings(), "pilot_uploads_per_month", 5)  # the allowance is a setting
         with pytest.raises(UsageLimitExceeded) as hit:
             await check_upload_limit(org_id, db)
-    assert "Pilot" in str(hit.value) and "platform yöneticinizle" in str(hit.value) and "5/5" in str(hit.value)
+    assert "Pilot" in str(hit.value) and "platform yöneticinizle" not in str(hit.value) and "Faturalama sayfasında" in str(hit.value) and "5/5" in str(hit.value)
 
 
 async def test_a_company_without_a_subscription_still_gets_the_free_limit(client, monkeypatch):

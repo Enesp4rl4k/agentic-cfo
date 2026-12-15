@@ -1,6 +1,8 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useAnalysisJob } from "@/hooks/useAnalysisJob";
+import { OpeningLatest } from "@/components/job-state/OpeningLatest";
+import { NoResultForJob } from "@/components/job-state/NoResultForJob";
 import {
   AreaChart,
   Area,
@@ -422,8 +424,7 @@ function EmptyState() {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function CashflowPage() {
-  const searchParams = useSearchParams();
-  const jobId = searchParams.get("job");
+  const { jobId, loading: jobsLoading } = useAnalysisJob();
 
   const { data: dashboard, isLoading, running, job } = useDashboard(jobId);
   const fmt = useCurrencyFormat(dashboard?.cashflow?.currency);
@@ -431,6 +432,8 @@ export default function CashflowPage() {
 
   if (running) return <RunningNotice job={job} jobId={jobId} />;
   if (jobId && !isLoading && !dashboard && job?.status === "failed") return <FailedNotice job={job} jobId={jobId} />;
+  if (!jobId && jobsLoading) return <OpeningLatest />;
+  if (jobId && !isLoading && !dashboard && job?.status === "completed") return <NoResultForJob />;
   if (!jobId || (!isLoading && !dashboard)) return <EmptyState />;
 
   if (isLoading) {
