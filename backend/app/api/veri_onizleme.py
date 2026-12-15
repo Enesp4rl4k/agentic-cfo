@@ -38,8 +38,10 @@ from app.services.ingest.ekle import (
 )
 from app.services.ingest.hazirla import Hazir, bicim_bilgisi, hazirla
 from app.services.ingest.mutabakat import beyanlar, kontrol
+from app.services.ingest.olasi_mukerrer import olasi_mukerrerler
 from app.services.ingest.readers import KAYNAK_ADI
 from app.services.ingest.recognize import BELIRSIZ, KESIN, Tanima, para_sutunu_var
+from app.services.ingest.sutun_kararlari import kararlar as sutun_kararlari
 from app.services.ingest.table import OkunamayanDosya
 from app.services.sheet_child import ayirici, kodlama_tani
 
@@ -109,7 +111,7 @@ def _satir_no(row: dict[str, Any], hazir: Hazir) -> int | None:
     return t.kaynak_satirlari[i]
 
 
-def _bekleyenler(bekleyen: list[dict[str, Any]], hazir: Hazir) -> dict[str, Any]:
+def _bekleyenler(bekleyen: list[dict[str, Any]], hazir: Hazir, olasi: frozenset[int] | set[int] = frozenset()) -> dict[str, Any]:
     nedenler: dict[str, list[int | None]] = {}
     for r in bekleyen:
         for kod in r.get("hold_reasons") or []:
@@ -122,8 +124,8 @@ def _bekleyenler(bekleyen: list[dict[str, Any]], hazir: Hazir) -> dict[str, Any]
         "satirlar": [
             {"satir": _satir_no(r, hazir), "nedenler": list(r.get("hold_reasons") or []), "tarih": _gun(r) or None,
              "aciklama": str(r.get("description") or "")[:80], "tutar_kurus": r.get("amount_cents"), "yon": r.get("type"),
-             "para": r.get("currency")}
-            for r in bekleyen[:MAX_LISTELENEN]
+             "para": r.get("currency"), "olasi_mukerrer": i in olasi}
+            for i, r in enumerate(bekleyen[:MAX_LISTELENEN])
         ],
     }
 
@@ -166,12 +168,33 @@ async def _tekrarlar(db: AsyncSession | None, org_id: str | None, kabul: list[di
     return len(await existing_rows(db, org_id, [i for i, _ in ids]))
 
 
+def _satir_ozeti(r: dict[str, Any], hazir: Hazir, kaynak: str | None) -> dict[str, Any]:
+    return {"satir": _satir_no(r, hazir), "tarih": _gun(r) or None, "aciklama": str(r.get("description") or "")[:80],
+            "tutar_kurus": r.get("amount_cents"), "yon": r.get("type"), "para": r.get("currency"), "kaynak": kaynak}
+
+
+async def _olasi_mukerrer(
+    db: AsyncSession | None, sahip: Sahip, kabul: list[dict[str, Any]], bekleyen: list[dict[str, Any]], hazir: Hazir,
+) -> tuple[dict[str, Any], set[int], set[int]]:
+    """(the section of the preview, the indexes of `kabul` rows flagged, the indexes of `bekleyen` rows flagged).
+
+    Same day, same amount, same direction, a different description: in this file or already in the company's ledger. Only
+    flagged: nothing is skipped or merged (exact duplicates are `sayilar.tekrar`, a separate count)."""
+    tum = [*kabul, *bekleyen]
+    bulunan = await olasi_mukerrerler(db, sahip.org_id, tum)
+    bolum = {
+        "adet": len(bulunan),
+        "satirlar": [_satir_ozeti(tum[i], hazir, kaynak) for i, kaynak in list(bulunan.items())[:MAX_LISTELENEN]],
+    }
+    return bolum, {i for i in bulunan if i < len(kabul)}, {i - len(kabul) for i in bulunan if i >= len(kabul)}
+
+
 def _mutabakat(hazir: Hazir, kabul: list[dict[str, Any]], bekleyen: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if hazir.mt940 is not None:
         return [dict(m) for m in hazir.mt940.mutabakat]
     if hazir.tablo is None:
         return []
-    sonuc = kontrol(beyanlar(hazir.tablo), [*kabul, *bekleyen])
+    sonuc = kontrol(beyanlar(hazir.tablo), [*kabul, *bekleyen], lambda r: _satir_no(r, hazir))
     return [sonuc] if sonuc is not None else []
 
 
@@ -187,6 +210,10 @@ def _uyarilar(p: dict[str, Any], hazir: Hazir, counts: dict[str, Any]) -> list[d
         out.append({"kod": "birden_cok_sayfa", "params": {"adet": hazir.tablolar}})
     if counts.get("reader_failed"):
         out.append({"kod": "okuyucu_degisti", "params": {}})
+    if p["sayilar"]["olasi_mukerrer"]:
+        out.append({"kod": "olasi_mukerrer", "params": {"adet": p["sayilar"]["olasi_mukerrer"]}})
+    out.extend({"kod": f"sutun_karari_{k['durum']}", "params": {"sutun": k["sutun"], "karar": k["karar"], "azinlik": k["azinlik"]}}
+               for k in p["sutun_kararlari"])
     if p["sayilar"]["hesaplanamayan"]:
         out.append({"kod": "satir_hesaba_katilamadi", "params": {"adet": p["sayilar"]["hesaplanamayan"]}})
     if p["sayilar"]["tekrar"] and p["sayilar"]["tekrar"] == p["sayilar"]["kabul"] and not p["sayilar"]["bekleyen"]:
@@ -213,6 +240,7 @@ async def _ekstre_onizle(
     counts = patch.get("ingest_counts") or {}
     gunler = sorted(g for g in (_gun(r) for r in [*kabul, *bekleyen]) if g)
     tekrar = await _tekrarlar(db, sahip.org_id, kabul)
+    olasi, olasi_kabul, olasi_bekleyen = await _olasi_mukerrer(db, sahip, kabul, bekleyen, hazir)
     taban = await confirmed_base_of(db, sahip.org_id) if db is not None and sahip.org_id else None
     p: dict[str, Any] = {
         "imza": hashlib.sha256(veri).hexdigest(),
@@ -221,15 +249,19 @@ async def _ekstre_onizle(
         "sayilar": {
             "okunan": int(counts.get("read", 0)) or len(kabul) + len(bekleyen), "kabul": len(kabul), "bekleyen": len(bekleyen),
             "tekrar": tekrar, "yeni": None if tekrar is None else len(kabul) - tekrar, "hesaplanamayan": int(counts.get("unaccounted", 0)),
+            "olasi_mukerrer": olasi["adet"],
         },
+        "olasi_mukerrer": olasi,
+        "sutun_kararlari": sutun_kararlari(hazir.tablo) if hazir.tablo is not None else [],
         "atlanan": _atlananlar(counts),
-        "bekleyen": _bekleyenler(bekleyen, hazir),
+        "bekleyen": _bekleyenler(bekleyen, hazir, olasi_bekleyen),
         "para": _para(kabul, bekleyen, taban),
         "tarih_araligi": {"ilk": gunler[0], "son": gunler[-1]} if gunler else None,
         "bakiye_zinciri": counts.get("balance_check"),
         "mutabakat": _mutabakat(hazir, kabul, bekleyen),
         "ornek": [{"tarih": _gun(r) or None, "aciklama": str(r.get("description") or "")[:80], "tutar_kurus": r.get("amount_cents"),
-                   "yon": r.get("type"), "para": r.get("currency")} for r in kabul[:_ORNEK]],
+                   "yon": r.get("type"), "para": r.get("currency"), "olasi_mukerrer": i in olasi_kabul}
+                  for i, r in enumerate(kabul[:_ORNEK])],
     }
     p["uyarilar"] = _uyarilar(p, hazir, counts)
     p["onaylanabilir"] = not p["sayilar"]["hesaplanamayan"]

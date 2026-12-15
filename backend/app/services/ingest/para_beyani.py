@@ -35,8 +35,11 @@ _CUMLELER = (
 )
 _ETIKET = re.compile(
     r"(?:hesap\s+para\s+birimi|account\s+currency|para\s+birimi|para\s+cinsi|doviz\s+cinsi|doviz\s+kodu|doviz\s+turu|currency)"
-    rf"(?:\s+(?:kodu|code))?\s*[:=\-]?\s*\(?\s*{_TOKEN}(?![a-z0-9])\s*\)?",
+    rf"(?:\s+(?:kodu|code))?[\s:=\-]*(?:\([\s]*)?{_TOKEN}(?![a-z0-9])[\s]*\)?",
 )
+
+
+MAX_BEYAN_SATIRI = 300
 
 
 def _kod(ham: str) -> str | None:
@@ -45,6 +48,8 @@ def _kod(ham: str) -> str | None:
 
 def baslik_beyani(satir: str) -> str | None:
     """The currency a header line STATES (strict), as an ISO code; None when it states none (a mere mention is the guard's business)."""
+    if len(satir) > MAX_BEYAN_SATIRI:      # a statement line is short; a long one is never read (uploaded text)
+        return None
     satir = fold(satir)
     for kalip in _CUMLELER:
         if (m := kalip.fullmatch(satir)) and (kod := _kod(m.group(1))):

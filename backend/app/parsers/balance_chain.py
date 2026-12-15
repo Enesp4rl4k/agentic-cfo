@@ -26,31 +26,88 @@ class Chain:
     newest_first: bool
     bad: list[int]            # rows of a segment whose balances do not equal their amounts in their directions
     outside: list[int] = field(default_factory=list)   # rows with an amount and no balance that no reconciled segment covers
+    isolated: list[int] = field(default_factory=list)  # rows whose own balance breaks two steps that reconcile without them
 
 
 def _signed(mag: int, direction: str) -> int:
     return mag if direction == INCOME else -mag
 
 
+# The share of checkable steps that must reconcile for the balance to confirm the directions. One row whose balance does not
+# follow the chain breaks TWO consecutive steps (its own, and the next one that starts from its balance): when the chain
+# reconciles again without that row, the row is held on its own (`isolated`) and the bar is a clear majority instead.
+CONFIRM_SHARE = 0.9
+ISOLATED_CONFIRM_SHARE = 0.75
+ISOLATED_MIN_STEPS = 3
+
+
+def holds(matches: int, total: int, isolated: int) -> bool:
+    """Whether `matches` of `total` steps confirm a reading: 90 %, or 75 % with at least three reconciling steps when every
+    step that fails is an isolated row (it reconciles again without it)."""
+    if not total:
+        return False
+    if matches / total >= CONFIRM_SHARE:
+        return True
+    return total - matches <= isolated and matches >= ISOLATED_MIN_STEPS and matches / total >= ISOLATED_CONFIRM_SHARE
+
+
+def _signed_sum(rows: list[int], mags: list[int | None], dirs: list[str | None]) -> int:
+    return sum(_signed(mags[i] or 0, dirs[i] or INCOME) for i in rows)
+
+
+def _bridge(
+    order: list[int], pos: dict[int, int], trio: tuple[int, int, int], mags: list[int | None], dirs: list[str | None],
+    bals: list[int | None],
+) -> list[int] | None:
+    """The rows of the segment p..s when it reconciles WITHOUT the row r that stands between p and s (r's own balance is
+    not used); None when it does not. Two failing steps around one balance are one wrong row, not a wrong file."""
+    p, r, s = trio
+    seg = order[pos[p] + 1: pos[s] + 1]
+    rest = [i for i in seg if i != r]
+    if any(mags[i] is None or dirs[i] is None for i in rest):
+        return None
+    return rest if (bals[s] or 0) - (bals[p] or 0) == _signed_sum(rest, mags, dirs) else None
+
+
+def _isolate(
+    order: list[int], pos: dict[int, int], anchors: list[int], k: int, mags: list[int | None], dirs: list[str | None],
+    bals: list[int | None],
+) -> tuple[int, list[int], int] | None:
+    """The step between anchors k and k+1 failed: is ONE balance row the culprit? (culprit, rows of the bridged segment,
+    anchors to advance) or None. The culprit is the row after the step (the next step starts from its balance too), or
+    the row before it when its amount is unreadable (the step into it was skipped, its balance is the only thing left)."""
+    p, q = anchors[k], anchors[k + 1]
+    if k + 2 < len(anchors) and (rest := _bridge(order, pos, (p, q, anchors[k + 2]), mags, dirs, bals)) is not None:
+        return q, rest, 2
+    if k >= 1 and mags[p] is None and (rest := _bridge(order, pos, (anchors[k - 1], p, q), mags, dirs, bals)) is not None:
+        return p, rest, 1
+    return None
+
+
 def _scan(
     order: list[int], mags: list[int | None], dirs: list[str | None], bals: list[int | None],
-) -> tuple[int, int, int, list[int], set[int], int]:
+) -> tuple[int, int, int, list[int], set[int], int, list[int]]:
     """Segment verification in one row order: between two consecutive balance rows, the signed amounts of the rows
     after the first up to and including the second must add up to the balance's change. With a balance on every
     row a segment is one row (the usual step); with a balance every third row it is three. A segment that does not
     reconcile may still reconcile WITHOUT its balance-less rows (a footer line between two real rows): then those
-    rows are outside the chain and the balance row itself is inside."""
+    rows are outside the chain and the balance row itself is inside. A balance row whose two segments both fail but
+    which the chain steps over (`_bridge`) is isolated: held on its own, the steps around it count as reconciled."""
     pos = {i: k for k, i in enumerate(order)}
     anchors = [i for i in order if bals[i] is not None]
     m = inv = total = disc = 0       # disc: reconciling segments whose signed sum is NOT zero (they tell the conventions apart)
     bad: list[int] = []
+    isolated: list[int] = []
     inside: set[int] = set()
-    for p, q in pairwise(anchors):
+    k = 0
+    while k + 1 < len(anchors):
+        p, q = anchors[k], anchors[k + 1]
         seg = order[pos[p] + 1: pos[q] + 1]
         if any(mags[i] is None or dirs[i] is None for i in seg):
+            k += 1
             continue
         delta = (bals[q] or 0) - (bals[p] or 0)
-        expected = sum(_signed(mags[i] or 0, dirs[i] or INCOME) for i in seg)
+        expected = _signed_sum(seg, mags, dirs)
         total += 1
         if delta == expected:
             m += 1
@@ -60,10 +117,21 @@ def _scan(
             m += 1
             disc += delta != 0
             inside.add(q)
+        elif (iso := _isolate(order, pos, anchors, k, mags, dirs, bals)) is not None:
+            culprit, rest, step = iso
+            isolated.append(culprit)
+            inside.update(rest)
+            m += 1
+            total += step - 1                 # the bridged segment is one more step when the culprit followed the failed one
+            bad.extend([culprit] if mags[culprit] else [])
+            disc += _signed_sum(rest, mags, dirs) != 0
+            k += step
+            continue
         else:
             bad.extend(i for i in seg if mags[i])
             inv += delta == -expected
-    return m, inv, total, bad, inside, disc
+        k += 1
+    return m, inv, total, bad, inside, disc, isolated
 
 
 def _chain(
@@ -74,11 +142,11 @@ def _chain(
     n = len(mags)
     for newest_first in orders:
         order = list(range(n))[::-1] if newest_first else list(range(n))
-        m, inv, total, bad, inside, _ = _scan(order, mags, dirs, bals)
+        m, inv, total, bad, inside, _, isolated = _scan(order, mags, dirs, bals)
         has_chain = sum(1 for b in bals if b is not None) >= 2
         outside = [i for i in range(n) if has_chain and mags[i] and bals[i] is None and i not in inside and i not in bad]
         if m + inv > best.matches + best.inverted or (m + inv == best.matches + best.inverted and m > best.matches):
-            best = Chain(m, inv, total, newest_first, bad, outside)
+            best = Chain(m, inv, total, newest_first, bad, outside, isolated)
     return best
 
 
@@ -91,7 +159,7 @@ def verdict(
     c = _chain(mags, dirs, bals, orders)
     if c.total < min_steps:
         return "unverified"
-    if c.matches / c.total >= 0.9:
+    if holds(c.matches, c.total, len(c.isolated)):
         return "confirmed"
     if c.inverted / c.total >= 0.9 and c.matches / c.total < 0.5:
         return "inverted"
@@ -197,8 +265,8 @@ def convention_proof(
         d = dirs if not flip else [_flip(x) for x in dirs]
         for newest_first in orders:
             order = list(range(len(mags)))[::-1] if newest_first else list(range(len(mags)))
-            m, _inv, total, _bad, _inside, disc = _scan(order, mags, d, bals)
-            if total and total >= min_steps and m / total >= 0.9:
+            m, _inv, total, _bad, _inside, disc, isolated = _scan(order, mags, d, bals)
+            if total >= min_steps and holds(m, total, len(isolated)):
                 fits.append((flip, disc))
     conventions = {flip for flip, _ in fits}
     if conventions == {False, True}:

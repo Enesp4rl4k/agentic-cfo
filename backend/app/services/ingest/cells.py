@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 # "COUNTRY" contain TRY and say nothing about lira.
 _PARA_BIRIMI_ALANI = re.compile(
     r"(?:hesap\s+para\s+birimi|para\s+birimi|para\s+cinsi|d[oö]viz\s+cinsi|d[oö]viz\s+kodu|currency|account\s+currency)"
-    r"\s*[:=\-]?\s*([A-Za-z₺$€£]{1,12})",
+    r"[\s:=\-]*([A-Za-z₺$€£]{1,12})",
     re.IGNORECASE,
 )
 _ALAN_DEGERLERI = {

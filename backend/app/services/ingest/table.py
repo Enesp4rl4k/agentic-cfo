@@ -52,8 +52,11 @@ def anahtar(baslik: str) -> str:
 
     "Brüt Maaş (TL)" → "brut maas", "İşlem_Tarihi" → "islem tarihi".
     """
-    s = fold(str(baslik))
-    s = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", s)      # (TL), [adet]
+    from app.parsers.direction import MAX_HEADER_CHARS, drop_groups
+
+    if len(str(baslik)) > MAX_HEADER_CHARS:      # not a header: never read (uploaded text is hostile input)
+        return ""
+    s = drop_groups(fold(str(baslik)))      # (TL), [adet]: one pass, no backtracking
     s = re.sub(r"[₺$€%#*:]", " ", s)
     s = re.sub(r"[_\-./\\]+", " ", s)
     return re.sub(r"\s+", " ", s).strip()

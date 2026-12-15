@@ -54,6 +54,7 @@ from app.parsers.balance_chain import (
     sign_preview,
     verdict,
 )
+from app.parsers.hesap_kimligi import statement_identity  # noqa: F401
 
 OUTSIDE_NOTE = "bakiye zincirinin dışında kalan satır"
 
@@ -119,10 +120,32 @@ def signed_money(raw: Any) -> int | None:
 
 # ── headers ──────────────────────────────────────────────────────────────────
 
+MAX_HEADER_CHARS = 200   # a header (or a direction / summary word) longer than this is not one: it is never read, so it cannot cost time
+
+
+def drop_groups(text: str) -> str:
+    """The text without its "(...)" and "[...]" groups, in ONE pass (a lazy regex is quadratic on a cell of opening brackets)."""
+    last = {")": text.rfind(")"), "]": text.rfind("]")}
+    out: list[str] = []
+    i = 0
+    while i < len(text):
+        closer = {"(": ")", "[": "]"}.get(text[i])
+        if closer is not None and last[closer] > i:
+            j = text.find(closer, i + 1)
+            out.append(" ")
+            i = j + 1
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
 def norm_header(header: str | None) -> str:
-    """A header folded to comparable words: "Borç Tutarı (TL)" -> "borc tutari"; "B/A" -> "b a"."""
-    text = re.sub(r"\(.*?\)|\[.*?\]", " ", fold(header))
-    words = re.sub(r"[^a-z0-9]+", " ", text).split()
+    """A header folded to comparable words: "Borç Tutarı (TL)" -> "borc tutari"; "B/A" -> "b a".
+    A cell longer than `MAX_HEADER_CHARS` is not a header: "" (uploaded text is hostile input)."""
+    if header is not None and len(str(header)) > MAX_HEADER_CHARS:
+        return ""
+    words = re.sub(r"[^a-z0-9]+", " ", drop_groups(fold(header))).split()
     return " ".join(w for w in words if w not in {"tl", "try", "trl", "usd", "eur", "gbp"})
 
 
@@ -203,26 +226,6 @@ def header_signature(headers: list[str], identity: str = "") -> str:
     when the file says (`statement_identity`). Same format of the same account, same signature."""
     material = "|".join(norm_header(h) for h in headers if h and h.strip()) + "||" + identity
     return hashlib.sha256(material.encode()).hexdigest()[:24]
-
-
-_IBAN = re.compile(r"\bTR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b", re.IGNORECASE)
-_ACCOUNT_NO = re.compile(r"hesap\s*(?:no|numaras[ıi])\s*[:\-]?\s*(\d[\d\s\-]{5,})", re.IGNORECASE)
-_BANKS = ("akbank", "garanti", "is bankasi", "ziraat", "yapi kredi", "qnb", "enpara", "halkbank", "vakifbank",
-          "denizbank", "teb", "ing", "kuveyt turk", "albaraka", "fibabanka", "odeabank", "sekerbank", "papara")
-
-
-def statement_identity(text: str) -> str:
-    """Which account a statement is from, when its header says: IBAN, else account number, else bank name; "" if none."""
-    head = (text or "")[:4000]
-    if m := _IBAN.search(head):
-        return "iban:" + re.sub(r"\s", "", m.group(0)).upper()
-    if m := _ACCOUNT_NO.search(head):
-        return "acct:" + re.sub(r"\D", "", m.group(1))
-    folded = " " + fold(head) + " "
-    for bank in _BANKS:
-        if f" {bank} " in folded or f" {bank}," in folded:
-            return "bank:" + bank
-    return ""
 
 
 _SUMMARY_LINES = frozenset({

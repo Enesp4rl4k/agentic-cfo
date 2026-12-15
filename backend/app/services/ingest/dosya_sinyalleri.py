@@ -46,16 +46,40 @@ HUCRE_PARA_SUTUNU = "__hucre_para"
 _TAM_EGIK = re.compile(r"^\s*(\d{1,2})([/-])(\d{1,2})\2(\d{2}|\d{4})(?:[ T](\d{1,2}:\d{2}(?::\d{2})?))?\s*$")
 
 
-def tarih_sirasi(hucreler: list[Any]) -> str:
-    """Gün/ay sırası kanıtı: yalnız işlem tarihi sütununun hücreleri (tam hücre bir eğik çizgili/tireli tarih)."""
-    ilk_buyuk = ikinci_buyuk = False
+# Her sütun düzeyi karar, kendi okunan hücrelerinin ÇOĞUNLUĞUNDAN alınır: tek bozuk hücre bütün sütunu bekletmez.
+# Karar için kanıt veren hücrelerin en az COGUNLUK_ORANI'ı aynı yönü göstermeli ve en az COGUNLUK_EN_AZ hücre olmalı;
+# aksi halde sütun CELISKILI'dir ve söylenir. Çoğunluğa uymayan hücre okunmaz, kendi nedeniyle (tek başına) bekler.
+COGUNLUK_ORANI = 0.8
+COGUNLUK_EN_AZ = 4
+
+
+def _cogunluk(a: int, b: int) -> int:
+    """0: kanıt yok / 1: a kazandı / 2: b kazandı / 3: çelişkili. Yalnız bir yön kanıtlıyorsa o yön; ikisi de varsa
+    çoğunluk kuralı (`COGUNLUK_ORANI`, `COGUNLUK_EN_AZ`)."""
+    if not a and not b:
+        return 0
+    if not b or not a:
+        return 1 if a else 2
+    kazanan, toplam = max(a, b), a + b
+    if kazanan >= COGUNLUK_EN_AZ and kazanan / toplam >= COGUNLUK_ORANI:
+        return 1 if a > b else 2
+    return 3
+
+
+def tarih_kaniti(hucreler: list[Any]) -> tuple[int, int]:
+    """(gün-ay kanıtı veren hücre sayısı, ay-gün kanıtı veren hücre sayısı): tam hücre eğik çizgili/tireli bir tarih."""
+    gun_once = ay_once = 0
     for h in hucreler:
         if isinstance(h, str) and (m := _TAM_EGIK.match(h)):
-            ilk_buyuk |= int(m.group(1)) > 12
-            ikinci_buyuk |= int(m.group(3)) > 12
-    if ilk_buyuk and ikinci_buyuk:
-        return CELISKILI
-    return GUN_ONCE if ilk_buyuk else AY_ONCE if ikinci_buyuk else BELIRSIZ
+            gun_once += int(m.group(1)) > 12
+            ay_once += int(m.group(3)) > 12
+    return gun_once, ay_once
+
+
+def tarih_sirasi(hucreler: list[Any]) -> str:
+    """Gün/ay sırası kanıtı: yalnız işlem tarihi sütununun hücreleri; kural `_cogunluk` (en az %80 ve en az 4 hücre)."""
+    karar = _cogunluk(*tarih_kaniti(hucreler))
+    return (BELIRSIZ, GUN_ONCE, AY_ONCE, CELISKILI)[karar]
 
 
 def tarih_hucresi(v: Any, sira: str) -> tuple[str | None, str | None]:
@@ -126,6 +150,48 @@ def _binlik_gruplari(s: str, ayrac: str) -> bool:
         len(p) == 3 and p.isdigit() for p in parcalar[1:]) and parcalar[0].isdigit()
 
 
+def _iki_ayracli(rest: str, ondalik: str | None) -> tuple[str, str, bool] | None:
+    """Hem "." hem "," taşıyan hücre: (tam, kesir, belirsiz); okunamıyorsa None. Sonuncu ayraç ondalıktır; dosyanın
+    (çoğunluk) ayracıyla çelişen hücre okunmaz."""
+    ondalik_ay = "," if rest.rfind(",") > rest.rfind(".") else "."
+    binlik = "." if ondalik_ay == "," else ","
+    ip, _, fp = rest.rpartition(ondalik_ay)
+    if rest.count(ondalik_ay) != 1 or not _binlik_gruplari(ip, binlik) or not fp.isdigit():
+        return None
+    if ondalik in (",", ".") and ondalik_ay != ondalik:
+        return None
+    return ip.replace(binlik, ""), fp, False
+
+
+def _tek_ayracli(rest: str, ayrac: str, ondalik: str | None) -> tuple[str, str, bool] | None:
+    """Yalnız "." ya da yalnız "," taşıyan hücre: (tam, kesir, belirsiz); okunamıyorsa None."""
+    if rest.count(ayrac) > 1:
+        if not _binlik_gruplari(rest, ayrac) or ondalik == ayrac:
+            return None                                      # "1.234.5", "12..50"
+        return rest.replace(ayrac, ""), "", False
+    ip, fp = rest.split(ayrac)
+    if (ip == "" and fp == "") or not (ip + fp).isdigit():
+        return None
+    binlik_sekli = len(fp) == 3 and 1 <= len(ip) <= 3 and not ip.startswith("0")
+    if binlik_sekli and ondalik == CELISKILI:
+        return ip + fp, "", True                             # dosya kendiyle çelişiyor: hangisi olduğu bilinemez
+    if binlik_sekli and ondalik != ayrac:
+        return ip + fp, "", False                            # binlik (başka ayraç ondalık, ya da kanıt yok)
+    if ondalik in (",", ".") and ayrac != ondalik and fp:
+        return None                                          # "12.5", dosya ondalık olarak "," diyor: okunmaz, bekler
+    return ip or "0", fp, False
+
+
+def _sayiyi_bol(rest: str, ondalik: str | None) -> tuple[str, str, bool] | None:
+    """Rakam, "." ve "," dan oluşan metin: (tam, kesir, belirsiz); okunamıyorsa None."""
+    nokta, virgul = rest.count("."), rest.count(",")
+    if nokta and virgul:
+        return _iki_ayracli(rest, ondalik)
+    if nokta or virgul:
+        return _tek_ayracli(rest, "." if nokta else ",", ondalik)
+    return rest, "", False
+
+
 def tutar_coz(v: Any, ondalik: str | None = None) -> Tutar:
     """Bir tutar hücresi, dosyanın ondalık ayracıyla (`ondalik_ayraci`) okunur; okunamayan ya da belirsiz olan işaretlenir."""
     if isinstance(v, bool) or v is None:
@@ -148,37 +214,13 @@ def tutar_coz(v: Any, ondalik: str | None = None) -> Tutar:
         return Tutar(None, False, False, para)               # "-", "—", boş: sayı değil, boş hücre
     if len(kodlar) > 1 or not re.fullmatch(r"[\d.,]+", rest):
         return Tutar(None, negatif, True, para)              # "1,5E+06", "12abc", iki para birimi
-    nokta, virgul = rest.count("."), rest.count(",")
-    belirsiz = False
-    if nokta and virgul:
-        ondalik_ay = "," if rest.rfind(",") > rest.rfind(".") else "."
-        t = "." if ondalik_ay == "," else ","
-        ip, _, fp = rest.rpartition(ondalik_ay)
-        if rest.count(ondalik_ay) != 1 or not _binlik_gruplari(ip, t) or not fp.isdigit():
-            return Tutar(None, negatif, True, para)
-        tam, kesir = ip.replace(t, ""), fp
-    elif nokta or virgul:
-        s = "." if nokta else ","
-        if rest.count(s) > 1:
-            if not _binlik_gruplari(rest, s) or ondalik == s:
-                return Tutar(None, negatif, True, para)      # "1.234.5", "12..50"
-            tam, kesir = rest.replace(s, ""), ""
-        else:
-            ip, fp = rest.split(s)
-            if (ip == "" and fp == "") or not (ip + fp).isdigit():
-                return Tutar(None, negatif, True, para)
-            binlik_sekli = len(fp) == 3 and 1 <= len(ip) <= 3 and not ip.startswith("0")
-            if binlik_sekli and ondalik == CELISKILI:
-                tam, kesir, belirsiz = ip + fp, "", True    # dosya kendiyle çelişiyor: hangisi olduğu bilinemez
-            elif binlik_sekli and ondalik != s:
-                tam, kesir = ip + fp, ""                    # binlik (başka ayraç ondalık, ya da kanıt yok)
-            else:
-                tam, kesir = ip or "0", fp
-    else:
-        tam, kesir = rest, ""
-    anlamli = kesir.rstrip("0")
-    if len(anlamli) > 2 or len(tam.lstrip("0") or "0") > MAKS_HANE:
-        belirsiz = True
+    parca = _sayiyi_bol(rest, ondalik)
+    if parca is None:
+        return Tutar(None, negatif, True, para)
+    tam, kesir, belirsiz = parca
+    if len(tam.lstrip("0") or "0") > MAKS_HANE:
+        return Tutar(None, negatif, True, para)              # 15 haneden uzun: sayıya çevrilmez (ne bellek ne zaman yer)
+    belirsiz = belirsiz or len(kesir.rstrip("0")) > 2
     kurus = int(((Decimal(tam or "0") + Decimal("0." + (kesir or "0"))) * 100).quantize(Decimal(1), ROUND_HALF_UP))
     return Tutar(kurus, negatif, belirsiz, para)
 
@@ -198,20 +240,29 @@ def _tek_ayrac_kaniti(rest: str) -> str | None:
     return None
 
 
-def ondalik_ayraci(hucreler: list[Any]) -> str | None:
-    """Dosyanın ondalık ayracı, metin hücrelerinin kendi kanıtından: "," | "." | CELISKILI | None (kanıt yok).
-
-    Kanıt: iki ayraçlı hücrede SONUNCU ayraç ondalıktır ("1.234,56" -> ","); tek ayraçlı ve 1-2 haneli kuyruklu
-    hücrede o ayraç ondalıktır ("12,50", "12.5"). Üç haneli kuyruk ("1.234") kanıt değildir.
-    """
-    bulunan: set[str] = set()
+def ondalik_kaniti(hucreler: list[Any]) -> tuple[int, int]:
+    """(ondalık ayracı "," diyen hücre sayısı, "." diyen hücre sayısı); tek ayraçlı ve 1-2 haneli kuyruklu ya da
+    iki ayraçlıda sonuncusu."""
+    virgul = nokta = 0
     for v in hucreler:
         if bos(v) or isinstance(v, (bool, int, float)):
             continue
         govde = _PARA_JETONU.sub("", str(v).translate(_EKSI))
-        if k := _tek_ayrac_kaniti(re.sub(r"[+\-()\s]", "", govde)):
-            bulunan.add(k)
-    return CELISKILI if len(bulunan) > 1 else next(iter(bulunan), None)
+        k = _tek_ayrac_kaniti(re.sub(r"[+\-()\s]", "", govde))
+        virgul += k == ","
+        nokta += k == "."
+    return virgul, nokta
+
+
+def ondalik_ayraci(hucreler: list[Any]) -> str | None:
+    """Dosyanın ondalık ayracı, metin hücrelerinin kendi kanıtından: "," | "." | CELISKILI | None (kanıt yok).
+
+    Kanıt: iki ayraçlı hücrede SONUNCU ayraç ondalıktır ("1.234,56" -> ","); tek ayraçlı ve 1-2 haneli kuyruklu
+    hücrede o ayraç ondalıktır ("12,50", "12.5"). Üç haneli kuyruk ("1.234") kanıt değildir. İki yön de kanıtlanmışsa
+    çoğunluk kuralı (`_cogunluk`: en az %80 ve en az 4 hücre); çoğunluğa uymayan hücre `tutar_coz`'da bekler.
+    """
+    karar = _cogunluk(*ondalik_kaniti(hucreler))
+    return (None, ",", ".", CELISKILI)[karar]
 
 
 def tutar_hassasiyeti_gecersiz(v: Any, ondalik: str | None = None) -> bool:
@@ -304,6 +355,8 @@ def satirlari_coz(
                     r[BELIRSIZ_TARIH_SUTUNU] = r.get(BELIRSIZ_TARIH_SUTUNU) or ham
                 elif iso is not None:
                     _yaz(r, k, iso)
+                elif sira in (GUN_ONCE, AY_ONCE) and _TAM_EGIK.match(str(hucre)):
+                    _yaz(r, k, "")             # dosyanın çoğunluk sırasına uymayan hücre: eski okuyucu onu TAHMİN etmesin, tarih okunamadı olarak bekler
         sutun_paralari = [p for k in para_k if (p := para_kodu(r.get(k)))]
         satir_para = sutun_paralari[0] if sutun_paralari else None
         if not sutun_paralari and any(bos(r.get(k)) for k in dolu_para_k):
