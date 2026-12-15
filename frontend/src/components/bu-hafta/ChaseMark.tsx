@@ -28,7 +28,10 @@ export function ChaseMark({ itemId, chases, locale, anchor }: Readonly<{ itemId:
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [promised, setPromised] = useState("");
-  const refresh = () => client.invalidateQueries({ queryKey: CHASES_KEY });
+  const refresh = async () => {
+    await client.invalidateQueries({ queryKey: CHASES_KEY });
+    await client.invalidateQueries({ queryKey: ["monday-briefing"] }); // the promised-collections section reads the same statement
+  };
   const save = useMutation({
     mutationFn: () => markReceivableChased(itemId, note, promised || null),
     onSuccess: async () => {

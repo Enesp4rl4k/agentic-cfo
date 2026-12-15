@@ -755,6 +755,10 @@ export interface components {
             net_change_cents: number;
             /** Org Id */
             org_id: string;
+            /** Promises */
+            promises?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Runway Attention
              * @default false

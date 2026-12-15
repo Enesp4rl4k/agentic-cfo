@@ -119,6 +119,11 @@ _BRINGS_DATA_IN = [
     ("POST", "/api/v1/veri/ekle"),
 ]
 
+_PREVIEWS = [
+    ("POST", "/api/v1/cek-senet/toplu/onizleme"),
+    ("POST", "/api/v1/cek-senet/toplu/onizleme/dosya"),
+]
+
 _OTHER_REGISTER = [
     ("POST", "/api/v1/decisions"),
     ("POST", "/api/v1/decisions/{decision_id}/outcome"),
@@ -141,6 +146,7 @@ for _routes, _why in (
     (_INTEGRATION_CONFIG, "connects, disconnects or tests an integration or address; the connection row is the record and no book entry changes"),
     (_NOTICES, "notices, alert rules and notification preferences: acknowledging or muting a message decides nothing about money"),
     (_BILLING, "the payment provider holds the subscription and its history; no company record is decided"),
+    (_PREVIEWS, "reads pasted text or a sheet and says what each row would be; writes nothing (the ticked rows are written by POST /cek-senet/toplu, through create_entry, which records each entry)"),
     (_OTHER_REGISTER, "the management-recommendation register (DecisionLog, outcome tracking): a different, older register than the decision record"),
     (_PLATFORM_OPERATOR, "platform administration or demo data, not a company's decision"),
     (_ERASURE, "only asks: nothing is decided and nothing is touched until the owner confirms (confirm, cancel and the operator's scheduling each write an `erasure` decision record; the erasure itself keeps its own hash-chained proof, `OrgErasureRecord`)"),

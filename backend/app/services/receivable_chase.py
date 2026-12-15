@@ -158,6 +158,7 @@ async def standing_chases(db: AsyncSession, org_id: str, *, item_id: str | None 
         after_said = [d for d in matches.get(r.target_id, []) if d.isoformat() >= said]
         out.append({
             "open_item_id": r.target_id, "chased_on": said, "note": r.reason, "promised_on": _promised(r),
+            "recorded_by": r.decided_by,
             "matched_on": max(after_said).isoformat() if after_said else None,
             "history": lines.get(r.target_id, []),
         })

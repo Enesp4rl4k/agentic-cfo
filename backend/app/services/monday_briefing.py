@@ -31,6 +31,7 @@ from app.services import briefing_state as bstate
 from app.services import decisions
 from app.services.briefing_held import held_caveat, held_only_sentence
 from app.services.briefing_numbers import _date_parts, verify_narrative_numbers
+from app.services.briefing_promises import frozen_promises, promise_section, shown_text
 from app.services.briefing_references import frozen_references, item_ref
 from app.services.briefing_text import balance_note as _balance_note
 from app.services.briefing_text import tr_date as _tr_date
@@ -103,6 +104,8 @@ class MondayBriefing:
     # "guncelleniyor" while an upload's ledger write is still running, "takildi" when it is owed but stuck
     # (failed or lost); None otherwise. Said on the screen instead of "no balance".
     ledger_update: str | None = None
+    # The customers' promised days (`briefing_promises`); not in the fingerprint, which guards the action answered.
+    promises: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -112,7 +115,7 @@ def briefing_fingerprint(briefing: MondayBriefing) -> str:
     import hashlib
     import json
 
-    shown = {k: v for k, v in asdict(briefing).items() if k != "fingerprint"}
+    shown = {k: v for k, v in asdict(briefing).items() if k not in ("fingerprint", "promises")}
     payload = json.dumps(shown, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
 
@@ -416,6 +419,7 @@ async def assemble_monday_briefing(
         upload_path=None if state == bstate.COMPUTED else bstate.UPLOAD_PATH,
         ledger_update=ledger_update,
         action_items=action_items if action_type not in (bstate.NO_ACTION, "monitor") else [],
+        promises=await promise_section(db, org_id, date.fromisoformat(week_start), date.fromisoformat(week_end)),
     )
     return replace(briefing, fingerprint=briefing_fingerprint(briefing))
 
@@ -515,7 +519,8 @@ async def record_briefing_response(
         "approaching_obligation_amount_cents": briefing.approaching_amount_cents,
         # What the owner was shown when they answered.
         "fingerprint": briefing.fingerprint,
-        "shown_text": briefing.full_text,
+        "shown_text": shown_text(briefing.full_text, briefing.promises),
+        "promises_shown": frozen_promises(briefing.promises),
         "briefing_created_at": datetime.now(UTC).isoformat(),
         # What the action was about: the open items, their dates and amounts then (briefing_references).
         **frozen_references(briefing.action_type, briefing.action_items, briefing.week_start),

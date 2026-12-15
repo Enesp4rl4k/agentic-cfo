@@ -112,7 +112,11 @@ async def test_the_promise_changes_no_radar_number(client):
     assert (await client.put(_chase(item), headers=owner, json=body)).status_code == 200
     await _match(client, org_id, item, business_today() + timedelta(days=1), status="proposed")
     async with client._maker() as db:
-        assert (await compute_cash_radar(db, org_id, anchor_date=ANCHOR)).to_dict() == before
+        after = (await compute_cash_radar(db, org_id, anchor_date=ANCHOR)).to_dict()
+        # Every figure and date is as before; the only difference is the line that says promises are not counted.
+        said = [x for x in after.pop("not_included") if x not in before["not_included"]]
+        assert len(said) == 1 and said[0].startswith("Söz verilen tahsilat tarihleri nakit öngörüsüne katılmadı")
+        assert after == {k: v for k, v in before.items() if k != "not_included"}
         row = await db.get(OpenItem, item)
         assert (row.paid_cents, row.status, row.due_date) == (0, "open", date(2024, 12, 1))
 
