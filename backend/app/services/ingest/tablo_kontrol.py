@@ -31,6 +31,7 @@ EXPECTED_COLUMNS = ("tarih", "tutar (ya da borç / alacak)", "açıklama")
 
 _SCAN_LINES = 400
 _HEADERS_SHOWN = 12
+_MAX_SAYI = 64      # a number cell is short; a longer one is not a number (and the pattern is never run on it)
 _NUMBER = re.compile(r"^[-+(]?\s*\d[\d.,\s]*\)?\s*(?:tl|try|₺|usd|eur|gbp|\$|€)?$", re.IGNORECASE)
 _NAMES = {
     kind: {fold(a) for a in FIELD_MAP_CANDIDATES[kind]} | {"transaction_date", "amount_cents", "borc", "alacak"}
@@ -93,6 +94,6 @@ def okunamayan_satirlar(rows: list[list[Any]], total: int | None = None) -> Okun
         return None
     for col in range(max(len(r) for r in rows)):
         values = [r[col] for r in rows[1:] if col < len(r) and r[col]]
-        if values and sum(1 for v in values if _NUMBER.match(v)) * 2 >= len(values):
+        if values and sum(1 for v in values if len(v) <= _MAX_SAYI and _NUMBER.match(v)) * 2 >= len(values):
             return None
     return Okunamayan(NO_DATE_AMOUNT_COLUMNS, headers, count - 1)

@@ -52,7 +52,7 @@ def _sayfa_anmalari(tablo: Any) -> set[str]:
 
 
 # Columns that CARRY another currency by design (a rate, a counter-value): their name's code is no statement about the sheet.
-_TUTARLI_PARA = re.compile(r"(?<![A-Za-z])[A-Za-z]{3}\s*[-+]?\d[\d.,]*|[-+]?\d[\d.,]*\s*[A-Za-z]{3}(?![A-Za-z])|[$€£]\s*\d[\d.,]*|\d[\d.,]*\s*[$€£]")
+_TUTARLI_PARA = re.compile(r"(?<![A-Za-z])[A-Za-z]{3}\s*[-+]?\d[\d.,]*|(?<![\d.,])[-+]?\d[\d.,]*\s*[A-Za-z]{3}(?![A-Za-z])|[$€£]\s*\d[\d.,]*|(?<![\d.,])\d[\d.,]*\s*[$€£]")
 _TARIH_SUTUN_ADLARI = frozenset({"tarih", "date", "islem tarihi", "transaction date", "valor"})   # parsers.direction._DATE
 _KUR_SUTUNLARI = ("kur", "karsilik", "esdeger", "rate", "equivalent", "counter")
 

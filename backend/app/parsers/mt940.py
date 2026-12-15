@@ -116,7 +116,9 @@ class Ekstre:
             return {**base, "durum": "hesaplanamadi", "neden": "acilis_veya_kapanis_bakiyesi_yok"}
         okunmayan = [h for h in self.hareketler if h.isaretli is None]
         if okunmayan:
-            return {**base, "durum": "hesaplanamadi", "neden": "okunamayan_hareket", "okunamayan": len(okunmayan)}
+            # Which lines of the file, so the person can open them: the statement is NOT lost, only its check is not computed.
+            return {**base, "durum": "hesaplanamadi", "neden": "okunamayan_hareket", "okunamayan": len(okunmayan),
+                    "satirlar": [h.satir for h in okunmayan][:25]}
         if self.acilis.para != self.kapanis.para:
             return {**base, "durum": "hesaplanamadi", "neden": "acilis_ve_kapanis_para_birimi_farkli"}
         hareket = sum((h.isaretli or Decimal(0) for h in self.hareketler), Decimal(0))

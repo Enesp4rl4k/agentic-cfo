@@ -41,7 +41,7 @@ AMOUNT_LIKE = re.compile(
     r"|(?<![\d.,])[+\-−(]?\d+[.,]\d{1,2}\)?(?!\d|[.,]\d)"
 )
 _CURRENCY_MARKED = re.compile(
-    r"[₺$€£]\s?\d[\d.,]*|\d[\d.,]*\s?(?:₺|TL\b|TRY\b|USD\b|EUR\b|GBP\b)", re.IGNORECASE,
+    r"[₺$€£]\s?\d[\d.,]*|(?<![\d.,])\d[\d.,]*\s?(?:₺|TL\b|TRY\b|USD\b|EUR\b|GBP\b)", re.IGNORECASE,
 )
 _MONEY_WORDS = re.compile(r"\b(?:bin|milyon|milyar|lira|kuruş|kurus|tl|try|usd|eur|dolar|euro|avro|sterlin)\b", re.IGNORECASE)
 _BIG_INTEGER = re.compile(r"(?<![\d.,])\d{2,}(?!\d)(?![.,]\d)")
@@ -53,7 +53,7 @@ _GLUED = re.compile(r"(?<![\d.,])\d{9,}(?:[.,]\d{3})*[.,]\d{1,2}(?!\d)")
 # An exemption removes only the exact TOKEN it positively identifies, by a strict, anchored, shape-based pattern.
 # It never removes a line, never anything with a money shape (1.250,00, 1,250.00, 1500,50), and a word such as
 # "Hesap özeti", "Dönem sonu", "Toplam" or "Ref" exempts nothing by itself.
-_MONEY_SHAPE = re.compile(r"\d{1,3}(?:[.,]\d{3})+[.,]\d{1,2}|\d+[.,]\d{1,2}")
+_MONEY_SHAPE = re.compile(r"(?<![\d.,])(?:\d{1,3}(?:[.,]\d{3})+[.,]\d{1,2}|\d+[.,]\d{1,2})")
 _IBAN = re.compile(r"\bTR\d{2}(?: ?\d{4}){5} ?\d{2}\b", re.IGNORECASE)
 _CARD = re.compile(r"\*{4}[ -]?\d{4}\b|(?<!\d)\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}(?!\d)|(?<!\d)\d{16}(?!\d)")
 _PHONES = [
@@ -68,8 +68,8 @@ _YEAR_PHRASE = re.compile(r"(?<![\d.,])(?:19|20)\d{2}(?![\d.,]\d)(?=[ ]*(?:yıl�
 _COPYRIGHT_YEAR = re.compile(r"(?:©|\bcopyright\b)[ ]*(?:\(c\)[ ]*)?\d{4}\b", re.IGNORECASE)
 # A tax/customer/branch number, ONLY when the whole line is the label and its number (a header/footer line).
 _LABELLED_LINE = re.compile(
-    r"^(?:vergi|müşteri|musteri|şube|sube|hesap|kart|vkn|tckn|mersis|ticaret[ ]*sicil|sicil)[ ]*"
-    r"(?:no|numarası|numarasi|kodu|kimlik no)?[ ]*[.:][ ]*\d[\d\-/]*\d(?:[ ]+[^\d]*)?$", re.IGNORECASE,
+    r"^(?:vergi|müşteri|musteri|şube|sube|hesap|kart|vkn|tckn|mersis|ticaret[ ]*sicil|sicil)"
+    r"(?:[ ]*(?:no|numarası|numarasi|kodu|kimlik no))?[ ]*[.:][ ]*\d[\d\-/]*\d(?:[ ]+[^\d]*)?$", re.IGNORECASE,
 )
 # A keyword-led reference exempts its number only if it is LABELLED as one and long enough not to be an amount: the
 # keyword names itself a number ("fiş no", "fatura no"), or a "no"/":" follows it ("Ref: 12345678", "Referans No 12345678"),

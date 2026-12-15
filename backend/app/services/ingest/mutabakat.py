@@ -11,6 +11,7 @@ never "tutuyor".
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -28,6 +29,7 @@ _ETIKETLER = {
                         "closing balance", "ending balance", "balance carried forward"}),
 }
 _EN_UZUN_SATIR = 300
+MAX_SATIR = 25
 _BAKIYE_SUTUNLARI = frozenset({"bakiye", "balance", "kalan bakiye", "hesap bakiyesi"})
 
 
@@ -137,8 +139,17 @@ def _para_secimi(acilis: Beyan, kapanis: Beyan, rows: list[dict[str, Any]]) -> t
     return para, None
 
 
-def kontrol(stated: list[Beyan], rows: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The reconciliation of the stated balances with the rows read; None when the file states none."""
+def kontrol(
+    stated: list[Beyan], rows: list[dict[str, Any]], satir_no: Callable[[dict[str, Any]], int | None] = lambda _r: None,
+) -> dict[str, Any] | None:
+    """The reconciliation of the stated balances with the rows read; None when the file states none.
+
+    One rule for rows that cannot be summed: if ANY row of the check's currency has an unreadable amount or an unknown
+    direction, the result is "hesaplanamadı" (never a difference that silently leaves it out), with how many and WHICH
+    lines (`satirlar`, from `satir_no`; "kalan_satir" counts those whose line is not known). A row that is held for
+    another reason (a date nobody could read, a balance step that does not fit) but has its amount and direction IS
+    summed: the check compares the file's own figures with each other, whether or not the row is booked. They are
+    named in `bekleyen_dahil`, so a difference that one of them causes can be traced to it."""
     acilis = [b for b in stated if b.tur == ACILIS]
     kapanis = [b for b in stated if b.tur == KAPANIS]
     if not acilis and not kapanis:
@@ -157,10 +168,16 @@ def kontrol(stated: list[Beyan], rows: list[dict[str, Any]]) -> dict[str, Any] |
     secili = [r for r in rows if para is None or str(r.get("currency") or "").strip() in ("", para)]
     sorunlu = [r for r in secili if r.get("amount_cents") is None or r.get("type") not in ("income", "expense")]
     if sorunlu:
-        return _hesaplanamadi(base, "yonu_ya_da_tutari_belirsiz_satir_var", belirsiz_satir=len(sorunlu))
+        yerler = [n for r in sorunlu if (n := satir_no(r)) is not None]
+        return _hesaplanamadi(
+            base, "yonu_ya_da_tutari_belirsiz_satir_var", belirsiz_satir=len(sorunlu),
+            satirlar=sorted(set(yerler))[:MAX_SATIR], kalan_satir=len(sorunlu) - len(yerler),
+        )
     hareket = sum((r["amount_cents"] if r["type"] == "income" else -r["amount_cents"]) for r in secili)
     fark = kapanis_kurus - (acilis_kurus + hareket)
+    tutulanlar = [r for r in secili if r.get("hold_reasons")]
     return {
-        **base, "para": para, "acilis": _dec(acilis_kurus), "hareket_toplami": _dec(hareket), "kapanis": _dec(kapanis_kurus),
+        **base, "bekleyen_dahil": {"adet": len(tutulanlar), "satirlar": sorted({n for r in tutulanlar if (n := satir_no(r)) is not None})[:MAX_SATIR]},
+        "para": para, "acilis": _dec(acilis_kurus), "hareket_toplami": _dec(hareket), "kapanis": _dec(kapanis_kurus),
         "fark": _dec(fark), "beklenen_kapanis": _dec(acilis_kurus + hareket), "durum": "tutuyor" if fark == 0 else "tutmuyor",
     }
