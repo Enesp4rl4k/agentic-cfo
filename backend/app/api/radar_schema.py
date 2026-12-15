@@ -29,6 +29,11 @@ class RadarItemOut(BaseModel):
     basis_reason: str = "document_due_date"
     basis_inputs: dict[str, Any] = {}
     rules_verified: bool | None = None
+    # Sources merged into this one row ("açık fatura", "ekstredeki düzenli ödeme", "vergi takvimi") and, when two rows
+    # may be one payment but it could not be decided, the other rows' ids and the question put to the owner.
+    sources: list[str] = []
+    possible_duplicate_of: list[str] = []
+    duplicate_note: str | None = None
 
 
 class BasisSplitOut(BaseModel):
@@ -127,6 +132,10 @@ class RunwayOut(BaseModel):
     watch: bool = False
     upload_path: str = "/upload"
     other_currencies: list[OtherCurrencyBalanceOut] = []
+    # How the figure was measured, and where the dated payments disagree (`radar_runway_note`).
+    method_note: str | None = None
+    gap_note: str | None = None
+    gap_before_runway: bool = False
 
 
 class OpeningCashOut(BaseModel):
@@ -225,9 +234,23 @@ class OtherCurrencyTotalOut(BaseModel):
     tax_payable_cents: int = 0
 
 
+class InflowScopeOut(BaseModel):
+    """What the radar's inflows are: only recorded open receivables, never new sales; the count and total behind it."""
+
+    currency: str
+    included_count: int
+    included_cents: int
+    none_recorded: bool
+    statement: str
+    no_receivables: str | None = None
+    included_line: str
+    text: str
+
+
 class CashRadarOut(BaseModel):
     # "guncelleniyor" while an upload's ledger write is running, "takildi" when it is owed but stuck, else None.
     ledger_update: str | None = None
+    inflow_scope: InflowScopeOut | None = None
     anchor_date: str
     starting_cash_cents: int | None
     starting_cash_as_of: str | None

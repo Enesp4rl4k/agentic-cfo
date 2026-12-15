@@ -391,6 +391,7 @@ export interface components {
              */
             currency: string;
             held_documents?: components["schemas"]["HeldDocumentsOut"] | null;
+            inflow_scope?: components["schemas"]["InflowScopeOut"] | null;
             /** Ledger Update */
             ledger_update?: string | null;
             /** Not Included */
@@ -583,6 +584,28 @@ export interface components {
             receivable_cents: number;
             /** Week */
             week: number;
+        };
+        /**
+         * InflowScopeOut
+         * @description What the radar's inflows are: only recorded open receivables, never new sales; the count and total behind it.
+         */
+        InflowScopeOut: {
+            /** Currency */
+            currency: string;
+            /** Included Cents */
+            included_cents: number;
+            /** Included Count */
+            included_count: number;
+            /** Included Line */
+            included_line: string;
+            /** No Receivables */
+            no_receivables?: string | null;
+            /** None Recorded */
+            none_recorded: boolean;
+            /** Statement */
+            statement: string;
+            /** Text */
+            text: string;
         };
         /** LastUploadOut */
         LastUploadOut: {
@@ -1014,6 +1037,8 @@ export interface components {
             description: string | null;
             /** Due Date */
             due_date: string | null;
+            /** Duplicate Note */
+            duplicate_note?: string | null;
             /** Expected Date */
             expected_date: string;
             /** Id */
@@ -1026,12 +1051,22 @@ export interface components {
             /** Is Overdue */
             is_overdue: boolean;
             /**
+             * Possible Duplicate Of
+             * @default []
+             */
+            possible_duplicate_of: string[];
+            /**
              * Rescheduled
              * @default false
              */
             rescheduled: boolean;
             /** Rules Verified */
             rules_verified?: boolean | null;
+            /**
+             * Sources
+             * @default []
+             */
+            sources: string[];
         };
         /** RadarWeekOut */
         RadarWeekOut: {
@@ -1107,6 +1142,13 @@ export interface components {
             cash_gone: boolean;
             /** Currency */
             currency?: string | null;
+            /**
+             * Gap Before Runway
+             * @default false
+             */
+            gap_before_runway: boolean;
+            /** Gap Note */
+            gap_note?: string | null;
             /** Identity Note */
             identity_note?: string | null;
             /**
@@ -1118,6 +1160,8 @@ export interface components {
             level?: ("critical" | "warning") | null;
             /** Message */
             message: string;
+            /** Method Note */
+            method_note?: string | null;
             /**
              * Months
              * @default []

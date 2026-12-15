@@ -50,6 +50,10 @@ function reasonText(item: RadarItem, copy: Copy, fmt: Fmt, locale: string): stri
             ? copy.reasonTaxUnverified
             : "")
       );
+    case "tax_statement_amount_calendar_date":
+      return copy.reasonTaxMerged
+        .replace("{median}", fmt(num(inputs, "median_cents") / 100))
+        .replace("{months}", String(num(inputs, "months_observed")));
     case "customer_average_delay":
       return copy.reasonDelay.replace("{days}", String(num(inputs, "average_delay_days")));
     case "overdue_payable_placed_in_week_1":

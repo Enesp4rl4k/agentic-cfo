@@ -27,6 +27,8 @@ export function RunwayCard({
   attention = false,
   cashGone = false,
   uploadHref = null,
+  methodNote = null,
+  gapNote = null,
 }: Readonly<{
   status: string;
   level: string | null;
@@ -36,6 +38,10 @@ export function RunwayCard({
   cashGone?: boolean;
   /** Where a new statement is uploaded, shown when the figure rests on an old statement. */
   uploadHref?: string | null;
+  /** How the figure was measured (server): the average of the latest months, not the dated payments. */
+  methodNote?: string | null;
+  /** Where the dated payments disagree with the figure (server): the week the balance goes below zero. */
+  gapNote?: string | null;
   basis: string | null;
   months: number | null;
   text: string;
@@ -83,6 +89,8 @@ export function RunwayCard({
       <p className="m-0 text-sm text-muted-foreground" data-testid="runway-text">
         {proseDates(text, locale)}
       </p>
+      {methodNote && <p className="m-0 text-xs text-muted-foreground" data-testid="runway-method">{methodNote}</p>}
+      {gapNote && <p className="m-0 text-xs font-medium" data-testid="runway-gap-note">{gapNote}</p>}
       {uploadHref && canUpload && (
         <Link href={uploadHref} className="text-sm underline" data-testid="runway-upload">
           {copy.runwayUploadLink}

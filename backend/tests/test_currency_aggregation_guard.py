@@ -81,6 +81,12 @@ def _radar_items_are_one_currency() -> None:
     assert "normalise(item.currency) != cur" in body and body.index("!= cur") < body.index("RadarItem(")
 
 
+def _projected_obligations_are_one_currency() -> None:
+    body = _function_source("services/radar_obligations.py", "projected_obligations")
+    assert "detect_recurring_obligations(db, org_id, currency)" in body
+    assert "project_tax_obligations(db, org_id, anchor, HORIZON_WEEKS, currency)" in body
+
+
 def _journal_is_primary_currency() -> None:
     assert "entries_of" in _function_source("services/accounting/approved_journal.py", "yukle")
     assert "entries_of" in _read("services/accounting/journal_store.py")
@@ -140,6 +146,9 @@ SAFE: dict[str, tuple[str, Callable[[], None] | None]] = {
     "services/radar_currency.py::other_currency_projections": (
         "sums rent and tax projections once per currency (each code read on its own), never across them",
         None),
+    "services/radar_obligations.py::projected_obligations": (
+        "adds the recurring and tax rows the radar projects; both are read for the radar's one currency only",
+        _projected_obligations_are_one_currency),
     "services/cash_radar.py::_split": (
         "splits the radar's items by basis; the radar only holds items in its own currency",
         _radar_items_are_one_currency),

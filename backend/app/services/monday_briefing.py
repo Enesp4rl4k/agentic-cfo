@@ -36,6 +36,7 @@ from app.services.briefing_references import frozen_references, item_ref
 from app.services.briefing_text import balance_note as _balance_note
 from app.services.briefing_text import tr_date as _tr_date
 from app.services.cash_radar import _fmt, compute_cash_radar
+from app.services.radar_runway_note import with_notes
 from app.services.runway import runway_line
 
 
@@ -157,6 +158,7 @@ def _generate_deterministic_sentences(
     horizon_estimated_share: float = 0.0,
     held_caveat: str = "",
     currency: str | None = None,
+    inflow_note: str = "",
 ) -> tuple[str, str, str]:
     """Build the canonical 3-sentence briefing from verified radar facts."""
     balance_known = starting_cash_cents is not None
@@ -210,7 +212,7 @@ def _generate_deterministic_sentences(
 
     # Sentence 3: Single Most Important Action
     if action_amount_cents > 0 and action_title:
-        sentence_3 = f"Bu haftanın en önemli tek eylemi: {action_title} ({action_detail})."
+        sentence_3 = " ".join(filter(None, (f"Bu haftanın en önemli tek eylemi: {action_title} ({action_detail}).", inflow_note)))
     elif not balance_known:
         sentence_3 = (
             "Başlangıç bakiyesi bilinmediği için nakit açığı hesaplanamadı; "
@@ -305,6 +307,7 @@ async def assemble_monday_briefing(
         horizon_estimated_share=_inflow_estimated_share([w.inflow_basis for w in radar.weeks]),
         held_caveat=caveat,
         currency=radar.currency,
+        inflow_note=(radar.inflow_scope or {}).get("text", "") if radar.shortfall else "",
     )
     # A company whose every document is held has an empty radar for a reason a person can fix:
     # saying "nothing to report" (or sending no briefing at all) would hide the queue.
@@ -369,7 +372,7 @@ async def assemble_monday_briefing(
             final_text = deterministic_full_text
 
     runway = None if empty else radar.runway  # a company with nothing to compute from has no runway to state
-    runway_text = runway_line(runway) if runway else ""
+    runway_text = with_notes(runway_line(runway), runway) if runway else ""
     if runway_text and runway and (runway["level"] == "critical" or runway.get("attention")):
         final_text = f"{runway_text} {final_text}"  # cash running out is the first thing said
     elif runway_text:

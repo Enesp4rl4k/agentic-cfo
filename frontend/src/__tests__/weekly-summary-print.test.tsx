@@ -127,6 +127,17 @@ describe("Haftalık özet çıktısı", () => {
     expect(screen.getByTestId("print-footer").textContent).toContain("Tiphys bu özeti kayıtlardan üretir; kayıtlarda olmayan bir şeyi içermez.");
   });
 
+  it("prints a customer's name as text, not as a link to the customer card, while /bu-hafta links it", async () => {
+    const { unmount } = renderWithQuery(<BuHaftaPage />);
+    const onPage = await within(document.body).findByText("Müşteri Bir");
+    expect(onPage.closest("a")?.getAttribute("href")).toBe("/musteriler/o1");
+    unmount();
+    showPrint();
+    const onSheet = await within(sheet()).findByText("Müşteri Bir");
+    expect(onSheet.closest("a")).toBeNull();
+    expect(sheet().querySelector('a[href^="/musteriler"]')).toBeNull();
+  });
+
   it("names the sections left out on the paper and in every page footer", async () => {
     showPrint();
     await within(sheet()).findByRole("region", { name: "Nakit durumu" });
@@ -199,6 +210,7 @@ describe("Haftalık özet çıktısı", () => {
     expect(recordPreparedSummary).toHaveBeenCalledWith(
       ["cash", "payables", "receivables", "overdue", "promises", "obligations", "waiting"],
       ["change"],
+      false,
     );
     expect(sheet().querySelector("header")?.textContent).toContain("10 Ocak 2025 12:30"); // 09:30 UTC, Istanbul
     expect(screen.getByTestId("record-note").textContent).toBe("Hazırlandığı kayda geçirildi.");
@@ -245,5 +257,98 @@ describe("Haftalık özet çıktısı", () => {
     const sheetOverdue = numbers(region("Vadesi geçmiş alacaklar"));
     const sheetWeek = numbers(region("Bu hafta tahsil edilecekler"));
     expect([...sheetOverdue, ...sheetWeek].sort()).toEqual([...pageList].sort());
+  });
+});
+
+const fold = (text: string) => text.replace(/[İIı]/g, "i").toLowerCase().replace(/ş/g, "s").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c");
+const ORIGINALS = ["yildiz", "tekstil", "isik gida", "omer", "celik", "kozmetik", "soz musteri"];
+const named = () => radar({
+  weeks: [
+    week(1, {
+      payables: [item("p1", "İSTANBUL YILDIZ TEKSTİL A.Ş.", { description: "ISTANBUL YILDIZ TEKSTIL fatura 12/2025 (Yıldız Tekstil'e ödeme)" })],
+      receivables: [item("c1", "Işık Gıda Ltd.", { amount_cents: 7_500_00, description: "ışık gıda ltd. satış faturası" })],
+    }),
+    week(2, { payables: [item("p2", "Öz Kozmetik Ltd.", { expected_date: "2025-01-16", description: "Kozmetik alımı" })] }),
+  ],
+  overdue_receivables: [late("o1", "Ömer Çelik", "2025-01-05", 1_000_00), late("o2", "IŞIK GIDA LTD.", "2024-12-01", 2_000_00)],
+  shortfall: {
+    week: 2, week_start: "2025-01-13", week_end: "2025-01-19", shortfall_cents: 50_000_00,
+    driver: "2. haftada bakiye eksiye düşüyor; o haftanın en büyük çıkışı: İstanbul Yıldız Tekstil A.Ş. (₺2.500,00).",
+    actions: [{ type: "defer_payment", title: "Ödemeyi konuş: İstanbul Yıldız Tekstil A.Ş.", detail: "vade uzatımı için tedarikçiyle görüşülebilir.", amount_cents: 2_500_00 }],
+  },
+});
+
+describe("Müşteri ve tedarikçi adlarını gizle", () => {
+  beforeEach(() => {
+    getCashRadar.mockResolvedValue(named());
+    getMondayBriefing.mockResolvedValue(briefing({
+      promises: { week_start: "2025-01-06", week_end: "2025-01-12", previous_week_start: "2024-12-30", this_week: group([promise("s1", "Işık Gıda Ltd.")]), broken: group(), kept: group(), is_empty: false },
+    }));
+  });
+
+  const hideNames = async () => {
+    showPrint();
+    await within(sheet()).findByText(/Ömer Çelik/);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Müşteri ve tedarikçi adlarını gizle" }));
+  };
+
+  it("shows the names as they are until the owner asks for them to be hidden", async () => {
+    showPrint();
+    await within(sheet()).findByText(/Ömer Çelik/);
+    expect(fold(sheet().textContent ?? "")).toContain("istanbul yildiz tekstil");
+    expect(screen.queryByTestId("names-hidden-notice")).toBeNull();
+  });
+
+  it("leaves no original name anywhere on the sheet, in text or in labels, whatever the casing", async () => {
+    await hideNames();
+    await waitFor(() => expect(sheet().textContent).toContain("Tedarikçi 1"));
+    const html = fold(sheet().innerHTML);
+    for (const name of ORIGINALS) expect(html, name).not.toContain(name);
+  });
+
+  it("gives one party one placeholder in every section, and tells the paper the names are hidden", async () => {
+    await hideNames();
+    await waitFor(() => expect(sheet().textContent).toContain("Tedarikçi 1"));
+    const promised = region("Söz verilen tahsilatlar").textContent ?? "";
+    const overdue = region("Vadesi geçmiş alacaklar").textContent ?? "";
+    const weekReceivables = region("Bu hafta tahsil edilecekler").textContent ?? "";
+    expect(promised).toContain("Müşteri 1"); // Işık Gıda, written three ways across the sheet
+    expect(overdue).toContain("Müşteri 1");
+    expect(overdue).toContain("Müşteri 2");
+    expect(weekReceivables).toContain("Müşteri 1");
+    expect(region("Bu hafta ödenecekler").textContent).toContain("Tedarikçi 1");
+    expect(region("Nakit durumu").textContent).toContain("Tedarikçi 1");
+    expect(screen.getByTestId("names-hidden-notice").textContent).toBe("Bu çıktıda müşteri ve tedarikçi adları gizlendi.");
+    expect(screen.getByTestId("print-footer").textContent).toContain("Kısmi özet: müşteri ve tedarikçi adları gizlendi");
+    expect(screen.getByTestId("footer-preview").textContent).toContain("Kısmi özet");
+    expect(screen.queryByTestId("hidden-notice")).toBeNull(); // no section was left out
+  });
+
+  it("says both things in the footer when sections are left out as well, and records that names were hidden", async () => {
+    await hideNames();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Geçen haftadan bu yana" }));
+    expect(screen.getByTestId("print-footer").textContent).toContain("Kısmi özet: bazı bölümler ile müşteri ve tedarikçi adları gizlendi");
+    expect(screen.getByTestId("hidden-notice")).toBeTruthy();
+    expect(screen.getByTestId("names-hidden-notice")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Yazdır / PDF olarak kaydet" }));
+    await waitFor(() => expect(window.print).toHaveBeenCalled());
+    expect(recordPreparedSummary).toHaveBeenCalledWith(["cash", "payables", "receivables", "overdue", "promises", "obligations", "waiting"], ["change"], true);
+  });
+
+  it("brings the names back when the option is turned off", async () => {
+    await hideNames();
+    await waitFor(() => expect(sheet().textContent).toContain("Tedarikçi 1"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Müşteri ve tedarikçi adlarını gizle" }));
+    await waitFor(() => expect(fold(sheet().textContent ?? "")).toContain("istanbul yildiz tekstil"));
+    expect(screen.queryByTestId("names-hidden-notice")).toBeNull();
+  });
+
+  it("lists in 'Hazırlanan özetler' that names were hidden", async () => {
+    listPreparedSummaries.mockResolvedValue({ can_read: true, rows: [
+      { id: "d1", prepared_at: "2025-01-10T09:30:00+00:00", prepared_by: "Ayşe Yılmaz", included: ["cash"], hidden: [], names_hidden: true },
+    ] });
+    showPrint();
+    const list = await screen.findByRole("region", { name: "Hazırlanan özetler" });
+    await within(list).findByText(/Müşteri ve tedarikçi adları gizlendi/);
   });
 });

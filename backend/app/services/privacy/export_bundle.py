@@ -153,7 +153,7 @@ async def build(db: AsyncSession, org_id: str, dest: Path, storage_root: Path, m
         datasets["members"] = Dataset("members.json", rows=len(member_rows), columns=["user_id", "email", "full_name", "role", "member_since"])
         settings: dict[str, Any] = {}
         for tname in ("organizations", "authority_policies", "alert_preferences", "category_rules", "counterparty_aliases",
-                      "direction_mappings", "related_parties"):
+                      "direction_mappings", "related_parties", "customer_contacts", "customer_links"):
             t = T[tname]
             where = t.c.id == org_id if tname == "organizations" else t.c.org_id == org_id
             settings[tname] = await _collect(_stream(db, t, where))

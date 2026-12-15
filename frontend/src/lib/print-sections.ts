@@ -34,3 +34,14 @@ export function hiddenSections(ticked: ReadonlySet<PrintSectionId>, restricted: 
 export function cssString(text: string): string {
   return `"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]+/g, " ")}"`;
 }
+
+/** The "Kısmi özet" line of the footer: what was left out (sections, party names, or both), or null for a whole sheet. */
+export function footerPartialText(
+  copy: { footerPartial: string; footerPartialNames: string; footerPartialBoth: string },
+  sectionsHidden: boolean,
+  namesHidden: boolean,
+): string | null {
+  if (sectionsHidden && namesHidden) return copy.footerPartialBoth;
+  if (sectionsHidden) return copy.footerPartial;
+  return namesHidden ? copy.footerPartialNames : null;
+}

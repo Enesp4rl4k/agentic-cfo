@@ -55,9 +55,24 @@ export function Runway({ radar, copy, locale }: { radar: CashRadar; copy: Copy; 
       attention={runway.attention}
       cashGone={runway.cash_gone}
       uploadHref={runway.stale ? runway.upload_path : null}
+      methodNote={runway.method_note ?? null}
+      gapNote={runway.gap_note ?? null}
       copy={copy}
       locale={locale}
     />
+  );
+}
+
+/** What the radar's inflows are (server `inflow_scope`), with the count and total behind it; said wherever a gap is. */
+export function InflowScopeNote({ radar }: Readonly<{ radar: CashRadar }>) {
+  const scope = radar.inflow_scope;
+  if (!scope) return null;
+  return (
+    <div className="space-y-0.5 text-xs text-muted-foreground" data-testid="inflow-scope">
+      {scope.no_receivables && <p className="m-0 font-medium text-foreground">{scope.no_receivables}</p>}
+      <p className="m-0">{scope.statement}</p>
+      <p className="m-0 tabular-nums">{scope.included_line}</p>
+    </div>
   );
 }
 
@@ -71,7 +86,7 @@ export function Shortfall({ radar, copy, fmt, locale }: { radar: CashRadar; copy
   }
   return (
     <Card className="space-y-3 border-destructive/40 p-4" role="alert">
-      <p className="text-sm font-semibold text-destructive">{copy.gapTitle}</p>
+      <p className="text-sm font-semibold text-destructive">{radar.inflow_scope?.none_recorded ? copy.gapTitleKnownOnly : copy.gapTitle}</p>
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div>
           <dt className="text-xs text-muted-foreground">{copy.gapWeek}</dt>
@@ -83,6 +98,7 @@ export function Shortfall({ radar, copy, fmt, locale }: { radar: CashRadar; copy
         </div>
       </dl>
       <p className="text-sm">{gap.driver}</p>
+      <InflowScopeNote radar={radar} />
       <div>
         <p className="text-xs font-medium text-muted-foreground">{copy.gapActions}</p>
         <ul className="mt-1 space-y-2">

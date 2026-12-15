@@ -17,6 +17,8 @@ from app.models.company_semantic_snapshot import CompanySemanticSnapshotRow
 from app.models.compliance_extended import BreachNotification, ComplianceCertification
 from app.models.connector_connection import ConnectorConnection
 from app.models.counterparty_alias import CounterpartyAlias
+from app.models.customer_contact import CustomerContact
+from app.models.customer_link import CustomerLink
 from app.models.data_source import (
     DOMAIN_SOURCE_KWARGS,
     DataSource,
@@ -87,6 +89,8 @@ __all__ = [
     "ComplianceCertification",
     "ConnectorConnection",
     "CounterpartyAlias",
+    "CustomerContact",
+    "CustomerLink",
     "DataExport",
     "DataSource",
     "DataSourceDomain",

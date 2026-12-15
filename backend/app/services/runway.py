@@ -15,7 +15,7 @@ Growth rates the forecast's scenarios assume are not measurements and never reac
 from __future__ import annotations
 
 import statistics
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from app.config import get_settings
@@ -29,6 +29,7 @@ from app.services.bank_balance import (
     latest_balance,
 )
 from app.services.coverage import gaps, usable_months
+from app.services.gap_proposals import repeats_by_nature
 
 RUNWAY_MIN_MONTHS = 3  # months of cash movement the burn average needs (the forecast's baseline window)
 RUNWAY_CRITICAL_MONTHS = 3
@@ -383,9 +384,10 @@ def _one_off(window: list[dict[str, Any]], burn_total: int, currency: str | None
     if top["amount_cents"] * 2 <= burn_total:
         return ""
     what = f" ({top['description']})" if top.get("description") else ""
+    maybe_once = "" if repeats_by_nature(top.get("description")) else "tek seferlik olabilir, "  # a salary is not a one-off
     return (
         f" Not: {_date_tr(top['date'])} tarihli {fmt_money(top['amount_cents'], currency)} tutarındaki "
-        f"çıkış{what}, bu aylardaki net çıkışın yarısından fazlası; tek seferlik olabilir, olduğu gibi hesaba katıldı."
+        f"çıkış{what}, bu aylardaki net çıkışın yarısından fazlası; {maybe_once}olduğu gibi hesaba katıldı."
     )
 
 
@@ -521,6 +523,13 @@ def runway_alert(runway: dict[str, Any]) -> dict[str, str] | None:
 def can_project(runway: dict[str, Any]) -> bool:
     """Whether scenario runways may be read off a balance: it is known and the burn is measured."""
     return runway["status"] in (COMPUTED, NOT_BURNING)
+
+
+def lasts_beyond(block: dict[str, Any], anchor: date, day: date) -> bool | None:
+    """Whether the measured runway reaches past `day` (None when no figure was measured): the one place a runway
+    is turned into a date, so a dated gap can be said to come before or after it."""
+    months = block.get("runway_months")
+    return None if months is None else day < anchor + timedelta(days=float(months) * 30.4375)
 
 
 def runway_line(block: dict[str, Any]) -> str:

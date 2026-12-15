@@ -4,11 +4,12 @@ import type { ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { ItemRow } from "@/lib/bu-hafta";
 import { BasisTag, formatDay } from "@/components/radar/basis";
+import { CustomerLink } from "@/components/musteri/CustomerLink";
 
 type Fmt = (value: number) => string;
 
 /** Who, how much, which day: one line per radar item. A late item says how many days past its due date, when the document has one. */
-export function ItemList({ rows, fmt, locale, showDue, extra }: Readonly<{
+export function ItemList({ rows, fmt, locale, showDue, extra, customerLinks }: Readonly<{
   rows: ItemRow[];
   fmt: Fmt;
   locale: string;
@@ -16,6 +17,8 @@ export function ItemList({ rows, fmt, locale, showDue, extra }: Readonly<{
   showDue?: boolean;
   /** Something under a row, such as the owner's reminder mark. */
   extra?: (row: ItemRow) => ReactNode;
+  /** The rows are receivables: each name opens the customer's card. */
+  customerLinks?: boolean;
 }>) {
   const { t } = useI18n();
   const copy = t.buHafta;
@@ -24,7 +27,7 @@ export function ItemList({ rows, fmt, locale, showDue, extra }: Readonly<{
       {rows.map((row) => (
         <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-t border-border py-2 first:border-t-0">
           <span className="min-w-0 break-words text-sm">
-            {row.who || row.description || copy.noName}
+            {customerLinks && row.who ? <CustomerLink itemId={row.id} name={row.who} /> : row.who || row.description || copy.noName}
             <BasisTag item={row.item} copy={t.cashRadar} fmt={fmt} locale={locale} />
             <span className="block text-xs text-muted-foreground">
               {showDue && row.dueDate ? (

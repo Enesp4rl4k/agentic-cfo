@@ -229,6 +229,10 @@ export type MessageTree = {
     identityUncertainNote: string;
     runwayAttention: string;
     runwayUploadLink: string;
+    reasonTaxMerged: string;
+    sourcesLabel: string;
+    gapTitleKnownOnly: string;
+    answerGapNoReceivables: string;
     runwayUnderMonth: string;
     runwayCashGone: string;
     runwayCashGoneAssumed: string;
@@ -374,6 +378,7 @@ export type MessageTree = {
       workspace: string;
       pilot: string;
       kararlar: string;
+      customers: string;
       privacy: string;
     };
   };
@@ -531,6 +536,8 @@ export type MessageTree = {
       promise_dates_differ: string;
       earlier_reminder_not_recorded: string;
       contact_not_held: string;
+      contact_email_not_held: string;
+      contact_phone_not_held: string;
       dispute_not_tracked: string;
     };
     noItems: string;
@@ -3356,6 +3363,7 @@ export type MessageTree = {
     unconfirmed: string;
     chooseTitle: string;
     chooseBody: string;
+    chooseBodyShown: string;
     confirmLink: string;
     leftOut: string;
     perCurrency: string;
@@ -4372,6 +4380,163 @@ export type MessageTree = {
     onDate: string;
     failed: string;
   };
+  customers: {
+    title: string;
+    listTitle: string;
+    listSubtitle: string;
+    loading: string;
+    failed: string;
+    retry: string;
+    notFound: string;
+    backToList: string;
+    searchLabel: string;
+    searchPlaceholder: string;
+    sortLabel: string;
+    sortName: string;
+    sortOverdue: string;
+    sortPromise: string;
+    sortReminder: string;
+    sortAsc: string;
+    sortDesc: string;
+    sortNote: string;
+    colName: string;
+    colOpen: string;
+    colOverdue: string;
+    colPromise: string;
+    colReminder: string;
+    noOpen: string;
+    noOverdue: string;
+    noPromise: string;
+    noReminder: string;
+    openCount: string;
+    daysLate: string;
+    promiseLine: string;
+    spellingsMerged: string;
+    contactHeld: string;
+    openCard: string;
+    empty: string;
+    noMatch: string;
+    truncated: string;
+    countLine: string;
+    linkTitle: string;
+    sectionSpellings: string;
+    spellingsNote: string;
+    spellingCount: string;
+    writtenAs: string;
+    sectionOpen: string;
+    openEmpty: string;
+    totalsNote: string;
+    totalLine: string;
+    document: string;
+    noDocument: string;
+    due: string;
+    noDue: string;
+    overdueDays: string;
+    remainingDays: string;
+    dueToday: string;
+    issued: string;
+    partlyPaid: string;
+    source: string;
+    noSource: string;
+    sourceNote: string;
+    rowsTruncated: string;
+    sectionCollected: string;
+    collectedNote: string;
+    collectedEmpty: string;
+    paidOn: string;
+    onTimeBy: string;
+    onTimeSame: string;
+    lateBy: string;
+    noDelay: string;
+    bankLine: string;
+    bankFile: string;
+    sectionBehaviour: string;
+    behaviourPeriod: string;
+    behaviourDate: string;
+    behaviourFacts: string;
+    behaviourMedian: string;
+    behaviourNoLate: string;
+    behaviourTooFew: string;
+    behaviourSample: string;
+    behaviourNoDue: string;
+    behaviourNoMatch: string;
+    behaviourCaveat: string;
+    sectionPromises: string;
+    promisesNone: string;
+    promisesSummary: string;
+    promisesNote: string;
+    promiseBy: string;
+    promiseChanged: string;
+    promiseMatched: string;
+    promiseWithoutDay: string;
+    promiseState: {
+      kept: string;
+      paid_after: string;
+      closed_no_match: string;
+      upcoming: string;
+      passed: string;
+    };
+    sectionReminders: string;
+    remindersEmpty: string;
+    remindersNote: string;
+    reminderLine: string;
+    openReminder: string;
+    sectionDecisions: string;
+    decisionsEmpty: string;
+    decisionsNote: string;
+    decisionLine: string;
+    decisionBy: string;
+    decisionDocument: string;
+    decisionsLink: string;
+    sectionContact: string;
+    contactIntro: string;
+    contactPrivacy: string;
+    contactEmail: string;
+    contactPhone: string;
+    contactPerson: string;
+    contactNote: string;
+    contactPhoneHint: string;
+    contactSave: string;
+    contactSaving: string;
+    contactSaved: string;
+    contactDelete: string;
+    contactDeleteConfirm: string;
+    contactDeleteCancel: string;
+    contactDeleteAsk: string;
+    contactEdit: string;
+    contactNone: string;
+    contactAdd: string;
+    contactStoredPhone: string;
+    contactChanged: string;
+    contactChangedUnknown: string;
+    contactOthers: string;
+    contactReadOnly: string;
+    contactFailed: string;
+    sectionSimilar: string;
+    similarLine: string;
+    similarNote: string;
+    similarOpen: string;
+    similarMark: string;
+    similarConfirm: string;
+    similarConfirmYes: string;
+    similarConfirmNo: string;
+    similarFailed: string;
+    linksTitle: string;
+    linkLine: string;
+    linkBy: string;
+    unlink: string;
+    unlinkFailed: string;
+    decisionNote: string;
+    needPermission: string;
+    recipientMail: string;
+    recipientWhatsapp: string;
+    recipientPerson: string;
+    recipientNone: string;
+    recipientAdd: string;
+    recipientEdit: string;
+    recipientNote: string;
+    cardOf: string;
+  };
   haftalikOzet: {
     openLink: string;
     title: string;
@@ -4417,6 +4582,16 @@ export type MessageTree = {
     preparedRow: string;
     preparedHidden: string;
     preparedAll: string;
+    hideNames: string;
+    hideNamesHelp: string;
+    namesHiddenNotice: string;
+    footerPartialNames: string;
+    footerPartialBoth: string;
+    preparedNamesHidden: string;
+    maskCustomer: string;
+    maskSupplier: string;
+    maskPayee: string;
+    maskParty: string;
     loading: string;
     sections: Record<string, string>;
   };
@@ -4651,6 +4826,10 @@ export const en: MessageTree = {
     identityUncertainNote: "Statements that may be one account are not added together; only the newest balance is counted.",
     runwayAttention: "Attention",
     runwayUploadLink: "Upload a new statement",
+    reasonTaxMerged: "The recurring payment in your statements and the tax calendar were counted as one obligation: amount from the statements ({median}, last {months} months), date from the tax calendar.",
+    sourcesLabel: "Merged sources: {sources}",
+    gapTitleKnownOnly: "Gap with known payments only",
+    answerGapNoReceivables: "No receivables are recorded; only known payments were deducted. With those payments the balance reaches its lowest, {amount}, in week {week} ({start} – {end}).",
     runwayUnderMonth: "Under 1 month",
     runwayCashGone: "Cash has run out",
     runwayCashGoneAssumed: "Cash appears to have run out per the last statement",
@@ -4801,6 +4980,7 @@ export const en: MessageTree = {
       workspace: "Settings",
       pilot: "Pilot Program",
       kararlar: "Decision history",
+      customers: "Customers",
       privacy: "Data and privacy",
     },
   },
@@ -4958,6 +5138,8 @@ export const en: MessageTree = {
       promise_dates_differ: "Different promised days are recorded for the items; the text names none.",
       earlier_reminder_not_recorded: "No earlier draft or \"I called / reminded them\" mark is on record for this customer; check the \"as before\" wording of this tone before sending.",
       contact_not_held: "The customer's e-mail address and phone number are not on record; you choose the recipient.",
+      contact_email_not_held: "The customer card has no e-mail address; you choose the e-mail recipient.",
+      contact_phone_not_held: "The customer card has no phone number; you choose the WhatsApp number.",
       dispute_not_tracked: "Whether the receivable is disputed is not kept in the records; check it yourself before sending.",
     },
     noItems: "This customer has no overdue receivable; no draft was built.",
@@ -8060,6 +8242,7 @@ export const en: MessageTree = {
     unconfirmed: "The company currency is not confirmed yet; the figures are in {base}.",
     chooseTitle: "Choose your company currency",
     chooseBody: "There is more than one currency and none is confirmed, so no single total is shown.",
+    chooseBodyShown: "More than one currency is present and none is confirmed. The amounts on this page are {base} records only; other currencies are never added to any total and are listed separately.",
     confirmLink: "Confirm the currency",
     leftOut: "{n} foreign-currency transactions are not included ({currencies}).",
     perCurrency: "Totals by currency",
@@ -8458,6 +8641,7 @@ export const en: MessageTree = {
       erasure: "Erasure",
       automation_rule_change: "Automatic rule (related party, trigger, learned rule)",
       counterparty_alias: "Counterparty alias",
+      customer_link: "Combining customer names",
       owner_statement: "Owner statement",
       size_profile: "Company size",
       authority_policy_change: "Authority policy",
@@ -8497,6 +8681,8 @@ export const en: MessageTree = {
       marked_notified: "Marked as notified",
       kept_separate: "Kept separate",
       same_document: "Same document",
+      linked: "Marked as the same customer",
+      unlinked: "Combination taken back",
       corrected: "Corrected",
       sent: "Sent",
       requested: "Requested",
@@ -9441,6 +9627,163 @@ export const en: MessageTree = {
     onDate: "Date: {date}",
     failed: "The comparison with last week could not be loaded",
   },
+  customers: {
+    title: "Customer card",
+    listTitle: "Customers",
+    listSubtitle: "The customers who owe you. Figures are facts measured from your records; there is no score, rating, label or ranking.",
+    loading: "Loading…",
+    failed: "The customer information could not be loaded",
+    retry: "Try again",
+    notFound: "This customer was not found.",
+    backToList: "Back to the customers list",
+    searchLabel: "Search by customer name",
+    searchPlaceholder: "Type a name",
+    sortLabel: "Sort by",
+    sortName: "Name",
+    sortOverdue: "Oldest overdue",
+    sortPromise: "Last promise",
+    sortReminder: "Last reminder",
+    sortAsc: "Ascending",
+    sortDesc: "Descending",
+    sortNote: "There is no sort by amount: amounts are in different currencies and are never added together.",
+    colName: "Customer",
+    colOpen: "Open receivables",
+    colOverdue: "Oldest overdue",
+    colPromise: "Last promise",
+    colReminder: "Last reminder prepared",
+    noOpen: "No open receivables",
+    noOverdue: "None past due",
+    noPromise: "No promise recorded",
+    noReminder: "None prepared",
+    openCount: "{n} items",
+    daysLate: "{n} days",
+    promiseLine: "Promise for {date} · recorded {on}",
+    spellingsMerged: "{n} spellings combined",
+    contactHeld: "Contact details on file",
+    openCard: "Open card",
+    empty: "No receivable in the records names a customer.",
+    noMatch: "No customer matches your search.",
+    truncated: "There are so many records that only part was read; the list may be incomplete.",
+    countLine: "{n} customers",
+    linkTitle: "Open the customer card of {name}",
+    sectionSpellings: "Spellings combined on this card",
+    spellingsNote: "Names that differ only in case, punctuation or the company-type ending (A.Ş., Ltd. Şti.), or that carry the same tax number, count as one customer. Each row shows the name its record was written under.",
+    spellingCount: "{name} ({n} records)",
+    writtenAs: "Name on the record: {name}",
+    sectionOpen: "Open receivables",
+    openEmpty: "This customer has no open receivables.",
+    totalsNote: "Totals are per currency; they are never added together.",
+    totalLine: "{amount} ({n} items)",
+    document: "Invoice no {no}",
+    noDocument: "invoice number not on record",
+    due: "Due: {date}",
+    noDue: "due date not on record",
+    overdueDays: "{n} days overdue",
+    remainingDays: "{n} days left",
+    dueToday: "due today",
+    issued: "Issued: {date}",
+    partlyPaid: "amount is what is still unpaid; total {total}, paid {paid}",
+    source: "Source: {file} (uploaded {date})",
+    noSource: "Source file not on record",
+    sourceNote: "The row number inside the file is not stored; the file name and the day it was uploaded are shown as the source.",
+    rowsTruncated: "There are many records; only the first {n} rows are shown.",
+    sectionCollected: "Collected in the last 12 months",
+    collectedNote: "The payment day is the date of the last confirmed bank match that closed the receivable (the day the money moved at the bank).",
+    collectedEmpty: "No receivable of this customer was closed in the last 12 months.",
+    paidOn: "Paid on: {date}",
+    onTimeBy: "on the due day or {n} days before",
+    onTimeSame: "on the due day",
+    lateBy: "{n} days late",
+    noDelay: "no due date, so no delay was worked out",
+    bankLine: "Bank line: {date}",
+    bankFile: "Bank file: {file}",
+    sectionBehaviour: "Measured payment behaviour",
+    behaviourPeriod: "Period: {start} – {end} (last {months} months)",
+    behaviourDate: "The payment day is the date of the last confirmed bank match that closed the receivable. Proposed or rejected matches are not counted.",
+    behaviourFacts: "Of the {n} receivables closed in the last {months} months, {onTime} were paid on or before the due day and {late} after it.",
+    behaviourMedian: "Among the late ones the median delay is {median} days (longest {longest} days).",
+    behaviourNoLate: "None was paid late.",
+    behaviourTooFew: "Not enough records to measure: {n} closed receivables with a due date and a confirmed bank match in the last {months} months; at least {min} are needed.",
+    behaviourSample: "Sample: {n} closed receivables",
+    behaviourNoDue: "{n} closed receivables have no due date on record and were left out of the measurement.",
+    behaviourNoMatch: "{n} closed receivables have no confirmed bank match; their payment day is unknown, so they were left out.",
+    behaviourCaveat: "These are counts measured in the past. They do not predict a future payment, say why anything happened, and are not an assessment of the customer.",
+    sectionPromises: "Promised collections",
+    promisesNone: "No promised day is recorded for this customer.",
+    promisesSummary: "Promises given: {given} · paid by the promised day: {kept} · paid after it: {paidAfter} · day passed, still open: {passed} · day not yet reached: {upcoming}",
+    promisesNote: "A promise is your own recorded statement. Two dates are written side by side; neither is presented as the cause of the other.",
+    promiseBy: "recorded by {name}",
+    promiseChanged: "the promised day changed {n} times",
+    promiseMatched: "matching bank payment: {date}",
+    promiseWithoutDay: "{n} \"I called\" marks were made without a promised day.",
+    promiseState: {
+      kept: "paid on or before the promised day",
+      paid_after: "paid after the promised day",
+      closed_no_match: "receivable closed; no confirmed bank match",
+      upcoming: "promised day not reached, receivable open",
+      passed: "promised day passed, receivable still open",
+    },
+    sectionReminders: "Reminder drafts prepared",
+    remindersEmpty: "No draft has been prepared for this customer yet.",
+    remindersNote: "This list only shows that you prepared a draft; Tiphys cannot know whether the message was sent.",
+    reminderLine: "{date} · {tone} · {n} items · {action}",
+    openReminder: "Prepare a reminder draft",
+    sectionDecisions: "Decisions about this customer",
+    decisionsEmpty: "No decision is recorded about this customer.",
+    decisionsNote: "Decisions on record: your marks, bank matches and payment plan changes.",
+    decisionLine: "{date} · {kind} · {outcome}",
+    decisionBy: "{name}",
+    decisionDocument: "Invoice no {no}",
+    decisionsLink: "Whole decision history",
+    sectionContact: "Contact details",
+    contactIntro: "Optional. Stored only if you type it; Tiphys sends nothing with these details, it only fills in the links of the reminder draft.",
+    contactPrivacy: "These are personal data: write only what you need. They are part of the company data export and are deleted if your company is deleted.",
+    contactEmail: "E-mail",
+    contactPhone: "Phone",
+    contactPerson: "Contact person",
+    contactNote: "Note",
+    contactPhoneHint: "Write a Turkish number like 0532 123 45 67 and any other country like +49 ...",
+    contactSave: "Save",
+    contactSaving: "Saving…",
+    contactSaved: "Saved",
+    contactDelete: "Delete the contact details",
+    contactDeleteConfirm: "Yes, delete",
+    contactDeleteCancel: "Cancel",
+    contactDeleteAsk: "This customer's e-mail, phone, contact person and note will be deleted. Are you sure?",
+    contactEdit: "Edit",
+    contactNone: "No contact details are on file for this customer.",
+    contactAdd: "Add contact details",
+    contactStoredPhone: "Stored number: {display}. The WhatsApp link uses this address: wa.me/{digits}",
+    contactChanged: "Last changed by {name}, {date}",
+    contactChangedUnknown: "Last changed: {date}",
+    contactOthers: "Contact details are also on file under another combined spelling; the most recently changed is shown.",
+    contactReadOnly: "This role cannot change contact details or combine customers; only the owner, admin and CFO can.",
+    contactFailed: "The contact details could not be saved",
+    sectionSimilar: "Records under a similar name",
+    similarLine: "There are records under a similar name: {names}",
+    similarNote: "These are suggested only because the names look alike; the system merges none of them by itself. If you say they are one customer, the cards are combined.",
+    similarOpen: "Open the card of {name}",
+    similarMark: "Mark as the same customer",
+    similarConfirm: "Combine {one} and {two} as one customer? Their receivables are shown together on this card and in the list; no record changes and each row keeps its own name. This is recorded as a decision and can be taken back at any time.",
+    similarConfirmYes: "Yes, combine",
+    similarConfirmNo: "Cancel",
+    similarFailed: "The customers could not be combined",
+    linksTitle: "Combined records",
+    linkLine: "{a} + {b} · {on}",
+    linkBy: "combined by {name}",
+    unlink: "Separate",
+    unlinkFailed: "The combination could not be taken back",
+    decisionNote: "Recorded decision kind: combining customer names",
+    needPermission: "Customer cards can be read only by the owner, admin, CFO and accountant.",
+    recipientMail: "Recipient: {email} (from the customer card)",
+    recipientWhatsapp: "WhatsApp number: {display} (from the customer card)",
+    recipientPerson: "Contact: {name} (from the customer card)",
+    recipientNone: "There is no recipient on the customer card; you choose the recipient.",
+    recipientAdd: "Add contact details",
+    recipientEdit: "Edit on the customer card",
+    recipientNote: "These links only open your own app; Tiphys sends nothing. The recipient is filled in from the customer card; check it before you send.",
+    cardOf: "Customer card of {name}",
+  },
   haftalikOzet: {
     openLink: "Print / save as PDF",
     title: "Weekly summary",
@@ -9496,6 +9839,16 @@ export const en: MessageTree = {
     preparedRow: "{date} · {by}",
     preparedHidden: "Hidden: {list}",
     preparedAll: "All sections were on it",
+    hideNames: "Hide customer and supplier names",
+    hideNamesHelp: "When on, every name on the printout is replaced by a placeholder that belongs to that printout (Customer 1, Supplier 1 ...); the same party gets the same placeholder in every section. Names inside descriptions are hidden too.",
+    namesHiddenNotice: "Customer and supplier names were hidden in this printout.",
+    footerPartialNames: "Partial summary: customer and supplier names were hidden",
+    footerPartialBoth: "Partial summary: some sections and customer and supplier names were hidden",
+    preparedNamesHidden: "Customer and supplier names were hidden",
+    maskCustomer: "Customer {n}",
+    maskSupplier: "Supplier {n}",
+    maskPayee: "Payee {n}",
+    maskParty: "Party {n}",
     loading: "Loading…",
   },
 };

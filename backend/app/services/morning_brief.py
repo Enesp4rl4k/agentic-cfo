@@ -40,6 +40,7 @@ class MorningFacts:
     week_net_cents: int | None = None
     week_end_balance_cents: int | None = None
     shortfall_cents: int | None = None
+    inflow_note: str = ""  # what the radar's inflows are, said with a gap (`radar_inflow_scope`)
     # (currency, revenue, expense) of every other currency in the period: never added to the
     # lira figures, and said so in a line of their own.
     other_currencies: tuple[tuple[str, int, int], ...] = ()
@@ -120,6 +121,7 @@ async def build_facts(
             fields["week_end_balance_cents"] = week.end_balance_cents
     if radar.shortfall is not None:
         fields["shortfall_cents"] = radar.shortfall.shortfall_cents
+        fields["inflow_note"] = (radar.inflow_scope or {}).get("text", "")
     return MorningFacts(
         data_date=today.isoformat(), job_count=job_count,
         critical_count=critical_count, high_count=high_count, **fields,
@@ -177,6 +179,8 @@ def facts_lines(facts: MorningFacts) -> list[str]:
             f"Radar, bakiyenin en düşük noktada {_fmt(abs(facts.shortfall_cents), _radar_cur(facts))} "
             "açığa düşebileceğini gösteriyor."
         )
+        if facts.inflow_note:
+            lines.append(facts.inflow_note)
     return lines
 
 

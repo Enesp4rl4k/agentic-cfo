@@ -15,7 +15,7 @@ import { getReceivableChases } from "@/lib/api/receivable-chase";
 import { delayFor, promisePassedFirst } from "@/lib/receivable-promise";
 import { payablesThisWeek, receivablesAgeing, receivablesThisWeek, scopeReceivables, type AgeingBucket, type ItemRow, type ReceivablesPart } from "@/lib/bu-hafta";
 
-export function Group({ title, rows, totalCents, fmt, locale, children, showDue, extra }: Readonly<{
+export function Group({ title, rows, totalCents, fmt, locale, children, showDue, extra, customerLinks }: Readonly<{
   title: string;
   rows: ItemRow[];
   totalCents: number;
@@ -24,6 +24,7 @@ export function Group({ title, rows, totalCents, fmt, locale, children, showDue,
   children?: ReactNode;
   showDue?: boolean;
   extra?: (row: ItemRow) => ReactNode;
+  customerLinks?: boolean;
 }>) {
   return (
     <Card className="space-y-1 p-4">
@@ -32,7 +33,7 @@ export function Group({ title, rows, totalCents, fmt, locale, children, showDue,
         <span className="tc-mono text-sm text-foreground">{fmt(totalCents / 100)}</span>
       </p>
       {children}
-      <ItemList rows={rows} fmt={fmt} locale={locale} showDue={showDue} extra={extra} />
+      <ItemList rows={rows} fmt={fmt} locale={locale} showDue={showDue} extra={extra} customerLinks={customerLinks} />
     </Card>
   );
 }
@@ -96,15 +97,15 @@ export function ReceivablesSection({ part = "all", title }: Readonly<{ part?: Re
             </button>
           )}
           {ageing.buckets.filter((b) => b.count > 0).map((b) => (
-            <Group key={b.id} title={`${bucketTitle[b.id]} · ${countText(b)}`} rows={sorted(b.rows)} totalCents={b.totalCents} fmt={fmt} locale={locale} showDue extra={chaseMark} />
+            <Group key={b.id} title={`${bucketTitle[b.id]} · ${countText(b)}`} rows={sorted(b.rows)} totalCents={b.totalCents} fmt={fmt} locale={locale} showDue extra={chaseMark} customerLinks />
           ))}
           {(ageing.unknownDueRows.length > 0 || ageing.undatedTotalCents > 0) && (
-            <Group title={copy.ageingUnknown} rows={sorted(ageing.unknownDueRows)} totalCents={ageing.unknownDueTotalCents} fmt={fmt} locale={locale} extra={chaseMark}>
+            <Group title={copy.ageingUnknown} rows={sorted(ageing.unknownDueRows)} totalCents={ageing.unknownDueTotalCents} fmt={fmt} locale={locale} extra={chaseMark} customerLinks>
               <p className="m-0 text-xs text-muted-foreground">{copy.ageingUnknownNote}</p>
             </Group>
           )}
           {view.weekRows.length > 0 && (
-            <Group title={copy.receivablesWeek} rows={view.weekRows} totalCents={view.weekTotalCents} fmt={fmt} locale={locale} />
+            <Group title={copy.receivablesWeek} rows={view.weekRows} totalCents={view.weekTotalCents} fmt={fmt} locale={locale} customerLinks />
           )}
         </div>
       )}

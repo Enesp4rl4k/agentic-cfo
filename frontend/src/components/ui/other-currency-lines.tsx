@@ -79,10 +79,13 @@ export function BaseCurrencyNotice({
   state,
   base,
   confirmPath = "/bekleyen-kayitlar#para-birimi",
+  figuresShown = false,
 }: {
   state: BaseState | string | null | undefined;
   base?: string | null;
   confirmPath?: string;
+  /** The screen shows figures in `base` (the dominant currency) even though none is confirmed: say that, not "no total". */
+  figuresShown?: boolean;
 }) {
   const { t } = useI18n();
   const copy = t.otherCurrency;
@@ -92,7 +95,7 @@ export function BaseCurrencyNotice({
       {state === "ambiguous" ? (
         <>
           <p className="font-medium">{copy.chooseTitle}</p>
-          <p>{copy.chooseBody}</p>
+          <p>{figuresShown && base ? copy.chooseBodyShown.replace("{base}", base) : copy.chooseBody}</p>
         </>
       ) : (
         <p>{copy.unconfirmed.replace("{base}", base ?? "")}</p>

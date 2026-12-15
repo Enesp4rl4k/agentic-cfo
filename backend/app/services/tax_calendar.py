@@ -68,6 +68,9 @@ def _classify(counterparty: str | None, description: str | None) -> str | None:
     return None
 
 
+classify_tax_payment = _classify  # public name: the radar asks it of a detected recurring payment
+
+
 def _last_day_of_month(year: int, month: int) -> int:
     next_m = month + 1 if month < 12 else 1
     next_y = year if month < 12 else year + 1
