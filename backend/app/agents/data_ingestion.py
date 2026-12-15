@@ -526,6 +526,8 @@ async def _belgeyi_oku(
         # ── Strategy 2: LLM fallback ───────────────────────────────────────
         if file_type in ("csv", "xlsx", "xls") and (nothing := okunamayan(raw_text)):  # no date/amount, no rows: refused, nothing sent
             return okunamadi(nothing)
+        if state.get("onizleme"):   # a preview never sends a file to a model: what the table readers could not read stays unread
+            return okunamadi(Okunamayan(NO_TRANSACTIONS_READ, [], 0))
         if skipped := await begin_document_extraction(state.get("org_id")):  # `off` / strict mode: nothing leaves
             return SkillResult(ok=False, detail=skipped, needs_review=True, confidence=0.4)
         raw_transactions, kismi = await parca_parca_oku(raw_text, _extract_transactions_with_llm, settings)

@@ -132,9 +132,9 @@ def test_no_known_header_at_all():
     assert t.durum == TANINMADI and "başlık" in t.ozet
 
 
-def test_old_excel_is_explained_in_plain_words():
+def test_an_unreadable_old_excel_is_explained_in_plain_words():
     t = tani(b"\xd0\xcf\x11\xe0 old", "eski.xls")
-    assert t.durum == TANINMADI and ".xlsx" in t.ozet
+    assert t.durum == TANINMADI and "Excel" in t.ozet and ".xlsx" in t.ozet
 
 
 def test_a_workbook_uses_the_sheet_that_is_a_table():

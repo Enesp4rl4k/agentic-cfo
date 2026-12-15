@@ -30,7 +30,7 @@ def _is_dizini(kok: Path, ad: str = "job1") -> Path:
 
 def test_yardimci_kayitli_dosyayi_ve_yanindaki_ozgun_dosyayi_siler_baskasina_dokunmaz(tmp_path: Path) -> None:
     d = _is_dizini(tmp_path)
-    assert [p.name for p in job_files(str(d / "document.csv"))] == ["document.csv", "kaynak.csv", "kaynak.txt", "kaynak.xlsx"]
+    assert [p.name for p in job_files(str(d / "document.csv"))] == ["document.csv", "kaynak.csv", "kaynak.txt", "kaynak.xlsx", "kaynak.xls", "kaynak.mt940"]
     assert remove_job_files(str(d / "document.csv")) == 2
     assert sorted(p.name for p in d.iterdir()) == ["baska.pdf"]
 

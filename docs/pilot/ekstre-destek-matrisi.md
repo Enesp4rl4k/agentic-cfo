@@ -13,7 +13,7 @@ Durum: 2026-12. Kapsam: banka ekstresi / muhasebe dışa aktarımı okuma hattı
 
 ```
 yükleme (/upload ya da dosyalari_ekle)
-  uzantı + sihirli bayt denetimi (csv: yok, xlsx: PK, pdf: %PDF, xls: reddedilir)
+  uzantı + sihirli bayt denetimi (csv: yok, xlsx: PK, pdf: %PDF, xls: OLE2 ya da metin/HTML)
   -> run_data_ingestion -> _belgeyi_oku
        csv / xlsx / xls : metni oku (_read_csv/_read_excel)
          1. UBL-TR e-Fatura XML ise: ubl_tr (fatura satırları)
@@ -39,13 +39,14 @@ Satır değişmezi (`okuma.py`): `okunan = çıkarılan + özet_atlanan + hesap_
 |---|---|---|
 | CSV (`.csv`) | Destekleniyor | Başlık satırından okunur (aşağıda). Banka-özel kod YOK: bütün bankalar aynı genel tablo okuyucudan geçer |
 | XLSX (`.xlsx`) | Destekleniyor | Her GÖRÜNÜR sayfadaki TAM ekstre tablosu ayrı ekstre olarak okunur; sayfalar sessizce birleştirilmez (bkz. "Çok sayfalı XLSX"). Gizli sayfalar okunmaz ve söylenir. Formül hücreleri `data_only`: Excel'in kaydettiği değer okunur; hiç hesaplanmamış formül boş hücre sayılır (bkz. §6) |
-| XLS (`.xls`) | Reddedilir, nedeni söylenir | "xlsx olarak kaydedip tekrar yükleyin" |
-| TXT | Yalnız tablo gibi okunabilirse (ayraçlı) | `.txt` içinde MT940 okunamaz, tanınmaz diye söylenir |
+| XLS (`.xls`) | Destekleniyor (2026-12, sentetik dosyalarla) | Gerçek eski Excel (OLE2/BIFF8) `xlrd` ile, HTML tablosu olan `.xls` standart kütüphaneyle; ikisi de yalnız yalıtılmış alt süreçte, satır/sütun/hücre sınırlarıyla okunur. Bozuk ya da parolalı dosya reddedilir ve söylenir |
+| TXT | Ayraçlı tablo ya da MT940 | `.txt`, `.sta`, `.mt940`, `.940` içinde MT940 müşteri ekstresi (`:20:`/`:60F:`/`:61:`) görülürse MT940 olarak okunur |
 | PDF | Banka-PDF-metin ayrıştırıcıları (Ziraat, İş, Garanti, Akbank, Yapı Kredi, QNB, Enpara) | Sentetik derlem PDF içermez; bu yol harness ile SINANMADI (`test_bank_parsers.py` birim testleri var) |
 | e-Fatura / e-Arşiv XML (UBL-TR), e-Müstahsil, e-SMM | Destekleniyor (`parsers/invoice/*`, `services/ingest/ebelge.py`) | Bu PR'ın kapsamı dışı (PR #169 hata işlemeyi değiştiriyor) |
 | e-Defter yevmiye XML | Destekleniyor (tahakkuk esaslı gelir tablosu) | Kebir/envanter reddedilir, nedeni söylenir |
 | Muhasebe CSV (Logo Tiger, Mikro, Netsis, Paraşüt) | PDF-metin/CSV-metin ayrıştırıcıları; hesap koduyla yön | Aynı |
-| MT940 / OFX / CAMT.053 | DESTEKLENMİYOR | Uzantı reddi ya da "tanınamadı"; sessiz yanlış okuma yok |
+| MT940 | Destekleniyor, GERÇEK banka dosyasıyla SINANMADI | SWIFT alan tanımlarına göre yazıldı; sentetik dosyalarla test edildi (bkz. `docs/pilot/banka-dosyasi-yukleme.md`) |
+| OFX / CAMT.053 | DESTEKLENMİYOR | Uzantı reddi ya da "tanınamadı"; sessiz yanlış okuma yok |
 | Açık bankacılık / bağlayıcı beslemesi | `services/ingest/feed.py` | Tutar metni iki türlü okunuyorsa satır bekler (ekstre okuyucusundan daha sıkı) |
 
 ## 3. Tablo okuyucunun beklediği (CSV / XLSX)
@@ -161,7 +162,7 @@ Durum: **Düzeltildi** (bu PR), **Belgeli** (bilerek tahmin, nedeni yazılı), *
 - Gerçek banka dosyası yok: sütun adları, kodlama ve tarih biçimi doğrulanmadı.
 - PDF ekstreleri harness ile sınanmadı (PDF üretmek ek paket ister).
 - Formülü hesaplanmamış XLSX hücreleri (`data_only`) boş okunur; bu boş tutar satırı `amount_unreadable` ile bekler (sessiz kayıp yok).
-- MT940, OFX, CAMT.053 desteklenmiyor.
+- OFX ve CAMT.053 desteklenmiyor. MT940 desteği gerçek banka dosyasıyla sınanmadı.
 - Aynı ekstrenin tekrar yüklenmesi ya da örtüşen dönemler: satır kimliği (n. tekrar dahil) aynı kalır; benzer tutar/yön 'olası kopya' olarak toplam dışında tutulur (`services/ledger.py`). Bu PR sınamadı.
 - Çok para birimli dosyada bakiye zinciri tek hesap varsayar; para birimi karışık ve bakiyeli dosya ayrı hesap olarak okunmaz (sentetik fixture bakiyesizdir).
 - Dosya içinde aynı anda hem hareket sözcüklü hem defter sözcüklü sütun: bakiye yoksa doğrulanamaz.

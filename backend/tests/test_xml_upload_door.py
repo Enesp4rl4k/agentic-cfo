@@ -119,10 +119,9 @@ async def test_the_job_keeps_the_name_the_person_gave_the_file(tmp_path):
         assert adsiz.filename == "document.csv"
 
 
-def test_the_upload_page_refuses_xls_with_the_same_advice_as_baglan():
-    """.xls passed the upload page's allowlist and then failed inside openpyxl."""
-    with pytest.raises(FileValidationError, match="xlsx"):
-        validate_extension("xls")
+def test_the_upload_page_accepts_xls_because_the_isolated_child_reads_it_now():
+    """.xls used to pass the allowlist and then fail inside openpyxl; the child reads it with xlrd now."""
+    validate_extension("xls")
 
 
 _EDEFTER_MINIMAL = b"""<?xml version="1.0" encoding="UTF-8"?>

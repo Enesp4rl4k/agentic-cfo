@@ -230,9 +230,9 @@ def test_a_damaged_or_password_protected_workbook_is_refused_not_crashed():
     assert exc.code == "sheet_unreadable" and "parola" in exc.tr and "password" in exc.en
 
 
-def test_the_xls_format_still_gets_its_own_instruction():
-    with pytest.raises(OkunamayanDosya, match=r"\.xls"):
-        satirlari_oku(b"\xd0\xcf\x11\xe0", "xls")
+def test_a_damaged_xls_is_refused_in_words_not_crashed():
+    with pytest.raises(OkunamayanDosya, match="Excel"):
+        satirlari_oku(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"not a workbook" * 40, "xls")
 
 
 # ── The mechanism: timeout, flood, busy ─────────────────────────────────────────────────────

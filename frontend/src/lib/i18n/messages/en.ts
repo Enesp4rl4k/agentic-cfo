@@ -1453,6 +1453,153 @@ export type MessageTree = {
     uploadFailed: string;
     linkedPages: string;
     eyebrow: string;
+    onizleme: {
+      "title": string;
+      "intro": string;
+      "confirm": string;
+      "confirming": string;
+      "cancel": string;
+      "cannotConfirm": string;
+      "stale": string;
+      "formatTitle": string;
+      "formatTypes": {
+        "xlsx": string;
+        "xls": string;
+        "xls_metin": string;
+        "csv": string;
+        "txt": string;
+        "mt940": string;
+        "other": string;
+      };
+      "encoding": string;
+      "delimiter": string;
+      "delimiters": {
+        ";": string;
+        ",": string;
+        "\t": string;
+        "|": string;
+      };
+      "sheet": string;
+      "sheets": string;
+      "headerRow": string;
+      "statements": string;
+      "hiddenSheets": string;
+      "columnsTitle": string;
+      "columnKept": string;
+      "fields": {
+        "tarih": string;
+        "açıklama": string;
+        "borç": string;
+        "alacak": string;
+        "bakiye": string;
+        "tutar": string;
+        "giriş": string;
+        "çıkış": string;
+        "para birimi": string;
+        "hesap": string;
+      };
+      "countsTitle": string;
+      "counts": {
+        "read": string;
+        "accepted": string;
+        "waiting": string;
+        "duplicate": string;
+        "fresh": string;
+        "unaccounted": string;
+      };
+      "skippedTitle": string;
+      "skipped": {
+        "bos": string;
+        "baslik_tekrari": string;
+        "ozet_satiri": string;
+        "gecis_kapanis_kaydi": string;
+        "baska_sayfanin_tekrari": string;
+      };
+      "skippedExamples": string;
+      "waitingTitle": string;
+      "waitingNote": string;
+      "linesSuffix": string;
+      "unknownIssue": string;
+      "issues": {
+        "amount_unreadable": string;
+        "amount_uncertain": string;
+        "amount_zero": string;
+        "date_unreadable": string;
+        "date_ambiguous": string;
+        "currency_unknown": string;
+        "currency_unreadable": string;
+        "direction_unknown": string;
+        "direction_file_unknown": string;
+        "balance_mismatch": string;
+        "balance_outside_chain": string;
+        "summary_suspect": string;
+        "line_unreadable": string;
+        "malformed_row": string;
+        "sheet_conflict": string;
+        "confidence_unknown": string;
+        "confidence_low": string;
+        "due_date_unreadable": string;
+        "document_held_together": string;
+      };
+      "currencyTitle": string;
+      "currencyCodes": string;
+      "currencyMixed": string;
+      "currencyNone": string;
+      "currencyAssumed": string;
+      "dateRange": string;
+      "reconTitle": string;
+      "recon": {
+        "tutuyor": string;
+        "tutmuyor": string;
+        "hesaplanamadi": string;
+      };
+      "reconReasons": {
+        "acilis_ya_da_kapanis_bakiyesi_eksik_ya_da_birden_fazla": string;
+        "acilis_veya_kapanis_bakiyesi_yok": string;
+        "bakiye_tutari_okunamadi": string;
+        "acilis_ve_kapanis_para_birimi_farkli": string;
+        "birden_cok_para_birimi_bakiye_hangisinde_belli_degil": string;
+        "yonu_ya_da_tutari_belirsiz_satir_var": string;
+        "okunamayan_hareket": string;
+      };
+      "sampleTitle": string;
+      "sampleCols": {
+        "date": string;
+        "description": string;
+        "amount": string;
+        "direction": string;
+      };
+      "direction": {
+        "income": string;
+        "expense": string;
+      };
+      "noValue": string;
+      "warningsTitle": string;
+      "warnings": {
+        "para_birimi_belirtilmemis": string;
+        "mutabakat_tutmuyor": string;
+        "tarih_sirasi_belirsiz": string;
+        "birden_cok_sayfa": string;
+        "okuyucu_degisti": string;
+        "satir_hesaba_katilamadi": string;
+        "hepsi_zaten_kayitli": string;
+        "okuma_notu": string;
+        "iki_haneli_yil": string;
+        "giris_tarihi_yok": string;
+        "iptal_hareketi": string;
+        "bakiye_okunamadi": string;
+        "satir_okunamadi": string;
+        "tarih_okunamadi": string;
+        "tutar_okunamadi": string;
+        "bilinmeyen_alan": string;
+        "cok_ekstre": string;
+        "baslangic_yok": string;
+        "para_birimi_yok": string;
+      };
+      "unknownWarning": string;
+      "direct": string;
+      "previewFailed": string;
+    };
     recent: {
       title: string;
       empty: string;
@@ -5433,7 +5580,7 @@ export const en: MessageTree = {
       aria: "Drop a file or choose one",
       reading: "Reading files…",
       hint: "Drop files here, or click to choose",
-      formats: "Excel (.xlsx), CSV, PDF, e-Invoice / e-Archive XML · you can drop several files together · up to 10 files. Save old .xls files as .xlsx first.",
+      formats: "Excel (.xlsx), CSV, PDF, e-Invoice / e-Archive XML · you can drop several files together · up to 10 files. Legacy .xls and MT940 (.sta, .mt940) statements are read too.",
     },
     uploadFailed: "The files could not be sent.",
     linkedPages: "Data added to:",
@@ -5472,6 +5619,153 @@ export const en: MessageTree = {
       },
     },
     eyebrow: "Everything the route is fed by",
+    onizleme: {
+      "title": "Check before uploading",
+      "intro": "Nothing has been saved yet. See what we read from the file below and confirm if it is right. Rows we are unsure of are not counted; they are set aside as held records.",
+      "confirm": "Confirm and upload",
+      "confirming": "Uploading…",
+      "cancel": "Cancel",
+      "cannotConfirm": "Some rows could not be accounted for, so this file cannot be confirmed. Check the file and try again.",
+      "stale": "The file seems to have changed since the preview; please drop it again.",
+      "formatTitle": "File format",
+      "formatTypes": {
+        "xlsx": "Excel (.xlsx)",
+        "xls": "Legacy Excel (.xls)",
+        "xls_metin": "Legacy Excel (.xls, a table saved as text)",
+        "csv": "CSV",
+        "txt": "Text file",
+        "mt940": "MT940 statement",
+        "other": "File",
+      },
+      "encoding": "Character encoding: {value}",
+      "delimiter": "Delimiter: {value}",
+      "delimiters": {
+        ";": "semicolon",
+        ",": "comma",
+        "\t": "tab",
+        "|": "vertical bar",
+      },
+      "sheet": "Sheet: {value}",
+      "sheets": "{count} sheets; all were read.",
+      "headerRow": "Header row: row {value}",
+      "statements": "{count} statements",
+      "hiddenSheets": "Hidden sheet(s) not read: {value}",
+      "columnsTitle": "How the columns were understood",
+      "columnKept": "Not recognised, kept as they are: {value}",
+      "fields": {
+        "tarih": "Date",
+        "açıklama": "Description",
+        "borç": "Debit",
+        "alacak": "Credit",
+        "bakiye": "Balance",
+        "tutar": "Amount",
+        "giriş": "Money in",
+        "çıkış": "Money out",
+        "para birimi": "Currency",
+        "hesap": "Account",
+      },
+      "countsTitle": "Row counts",
+      "counts": {
+        "read": "Rows read",
+        "accepted": "Accepted",
+        "waiting": "Held (needs your decision)",
+        "duplicate": "Already uploaded before",
+        "fresh": "New to be added",
+        "unaccounted": "Not accounted for",
+      },
+      "skippedTitle": "Skipped rows and why",
+      "skipped": {
+        "bos": "{count} blank rows",
+        "baslik_tekrari": "{count} repeated header rows",
+        "ozet_satiri": "{count} total/summary rows (not movements)",
+        "gecis_kapanis_kaydi": "{count} carry-over/closing entries",
+        "baska_sayfanin_tekrari": "{count} rows because they repeat another sheet",
+      },
+      "skippedExamples": "e.g. {value}",
+      "waitingTitle": "Held rows",
+      "waitingNote": "These rows are uploaded but enter no total until you decide. They appear on the Held records page.",
+      "linesSuffix": " (row {lines})",
+      "unknownIssue": "{count} rows could not be read ({code})",
+      "issues": {
+        "amount_unreadable": "Amount could not be read in {count} rows{lines}",
+        "amount_uncertain": "Amount is uncertain in {count} rows{lines}",
+        "amount_zero": "Amount is zero in {count} rows{lines}",
+        "date_unreadable": "Date could not be read in {count} rows{lines}",
+        "date_ambiguous": "Date is ambiguous (day/month order) in {count} rows{lines}",
+        "currency_unknown": "Currency is not stated in {count} rows{lines}",
+        "currency_unreadable": "Currency could not be read in {count} rows{lines}",
+        "direction_unknown": "It is unclear whether {count} rows are money in or out{lines}",
+        "direction_file_unknown": "It is unclear whether {count} rows are money in or out{lines}",
+        "balance_mismatch": "Amount and balance disagree in {count} rows{lines}",
+        "balance_outside_chain": "{count} rows fall outside the balance chain{lines}",
+        "summary_suspect": "{count} rows may be total rows{lines}",
+        "line_unreadable": "{count} rows could not be read{lines}",
+        "malformed_row": "Columns may have shifted in {count} rows{lines}",
+        "sheet_conflict": "{count} rows mix several accounts or overlapping sheets{lines}",
+        "confidence_unknown": "Confidence is unknown for {count} rows{lines}",
+        "confidence_low": "Confidence is low for {count} rows{lines}",
+        "due_date_unreadable": "Due date could not be read in {count} rows{lines}",
+        "document_held_together": "{count} rows wait because another row of the same document is held{lines}",
+      },
+      "currencyTitle": "Currency",
+      "currencyCodes": "{code}: {count} rows",
+      "currencyMixed": "There are several currencies; they are never added together and are shown separately.",
+      "currencyNone": "The file does not state a currency and we do not guess. {count} rows will wait. Confirm your company currency on the Held records page and these rows are released.",
+      "currencyAssumed": "In {count} rows the file did not state the currency; the company currency you confirmed ({code}) was used and the rows are marked \"assumed\".",
+      "dateRange": "Date range: {first} – {last}",
+      "reconTitle": "Balance check (opening + movements = closing)",
+      "recon": {
+        "tutuyor": "{currency}: opening {opening} + movements {movements} = closing {closing}. It matches.",
+        "tutmuyor": "{currency}: opening {opening} + movements {movements} = {expected}, the file states closing {closing}. Difference: {difference}. Rows were not changed; check the file or the bank for the cause.",
+        "hesaplanamadi": "The balance check could not be done: {reason}",
+      },
+      "reconReasons": {
+        "acilis_ya_da_kapanis_bakiyesi_eksik_ya_da_birden_fazla": "the file has no opening or closing balance, or more than one",
+        "acilis_veya_kapanis_bakiyesi_yok": "the file has no opening or closing balance",
+        "bakiye_tutari_okunamadi": "a balance amount could not be read",
+        "acilis_ve_kapanis_para_birimi_farkli": "opening and closing balance are in different currencies",
+        "birden_cok_para_birimi_bakiye_hangisinde_belli_degil": "the file has several currencies and it is unclear which one the balance belongs to",
+        "yonu_ya_da_tutari_belirsiz_satir_var": "some rows have an unclear direction or amount",
+        "okunamayan_hareket": "some movements could not be read",
+      },
+      "sampleTitle": "Sample of the rows read",
+      "sampleCols": {
+        "date": "Date",
+        "description": "Description",
+        "amount": "Amount",
+        "direction": "Direction",
+      },
+      "direction": {
+        "income": "in",
+        "expense": "out",
+      },
+      "noValue": "none",
+      "warningsTitle": "Things to note",
+      "warnings": {
+        "para_birimi_belirtilmemis": "{adet} rows do not state a currency in the file.",
+        "mutabakat_tutmuyor": "Opening and closing balance do not match the movements; the difference is shown above.",
+        "tarih_sirasi_belirsiz": "The day/month order of the dates could not be told from the file; those rows wait.",
+        "birden_cok_sayfa": "The file has {adet} sheets; all were read.",
+        "okuyucu_degisti": "The file could not be read by the first reader and another one was used; review the rows.",
+        "satir_hesaba_katilamadi": "{adet} rows could not be accounted for.",
+        "hepsi_zaten_kayitli": "Every movement in this file is already recorded; confirming adds no new records.",
+        "okuma_notu": "{metin}",
+        "iki_haneli_yil": "MT940 dates carry a two-digit year; years were read as 20YY.",
+        "giris_tarihi_yok": "{adet} movements have no entry date; the value date was used.",
+        "iptal_hareketi": "{adet} reversal movements (RC/RD); direction read per the SWIFT definition: RC is money out, RD is money in.",
+        "bakiye_okunamadi": "A balance field could not be read (file line {satir}).",
+        "satir_okunamadi": "A movement line could not be read (file line {satir}); it was set aside as held.",
+        "tarih_okunamadi": "A movement date is not valid (file line {satir}).",
+        "tutar_okunamadi": "A movement amount could not be read (file line {satir}).",
+        "bilinmeyen_alan": "An unrecognised MT940 field was kept as it is (file line {satir}).",
+        "cok_ekstre": "There are many statements; the rest were not read.",
+        "baslangic_yok": "A section starts without a statement header (:20:).",
+        "para_birimi_yok": "A statement's currency could not be read from its balance fields.",
+      },
+      "unknownWarning": "{value}",
+      "direct": "There is no preview for this file type; if you confirm it is added directly.",
+      "previewFailed": "The preview could not be prepared.",
+    },
     recent: {
       "title": "Recent uploads",
       "empty": "No documents yet. Drop your first file above.",

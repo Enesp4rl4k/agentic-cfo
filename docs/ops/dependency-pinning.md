@@ -76,7 +76,7 @@ Spreadsheets are the same class of risk: an .xlsx is a zip of XML, so a few kilo
 as the PDF child; `tests/test_parser_isolation_fitness.py` fails if `openpyxl`, `xlrd`, `read_excel` or `load_workbook` appear anywhere else). The child caps
 the zip's member count and total uncompressed size (from the zip directory and again while reading), rows, columns and cells, runs openpyxl with
 `read_only=True, data_only=True`, and refuses to run unless `defusedxml` is active (`defusedxml==0.7.1`, direct dependency; openpyxl uses it automatically
-when importable). Settings and sizing: `docs/ops/parser-sizing.md`.
+when importable). A legacy `.xls` is read with `xlrd==2.0.1` (direct dependency, `formatting_info=False`: no macros, no formatting, no formulas evaluated) in the same child and under the same caps. Settings and sizing: `docs/ops/parser-sizing.md`.
 
 ## Frontend
 

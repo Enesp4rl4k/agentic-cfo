@@ -50,19 +50,17 @@ def get_extension(filename: str) -> str:
 
 def validate_extension(ext: str) -> None:
     """Raise FileValidationError if extension is not in the allowlist."""
-    if ext == "xls":
-        # Accepted here, then read with openpyxl, which cannot open the
-        # 97-2003 format: the analysis failed later with a library error. The
-        # /baglan door already says this; the upload page now says it too.
-        raise FileValidationError(
-            "Bu eski Excel biçimi (.xls) okunamıyor. Dosyayı Excel'de açıp "
-            "'Farklı Kaydet → Excel Çalışma Kitabı (.xlsx)' ile kaydedip tekrar yükleyin."
-        )
     if ext not in ALLOWED_EXTENSIONS:
         allowed = sorted(ALLOWED_EXTENSIONS)
         raise FileValidationError(
             f"Desteklenmeyen dosya türü '.{ext}'. İzin verilenler: {allowed}"
         )
+
+
+def _eski_excel_metni_mi(header: bytes) -> bool:
+    """A file named .xls whose first bytes are text (an HTML table, CSV or tab separated), not the OLE2 binary."""
+    head = header[:512].lstrip(b"\xef\xbb\xbf \t\r\n")
+    return bool(head) and b"\x00" not in head and head[:1] != b"\xd0"
 
 
 def validate_magic_bytes(ext: str, header: bytes) -> None:
@@ -77,6 +75,8 @@ def validate_magic_bytes(ext: str, header: bytes) -> None:
         raise FileValidationError(f"Bilinmeyen uzantı: {ext}")
     if not expected:
         return  # CSV — no magic bytes to check
+    if ext == "xls" and _eski_excel_metni_mi(header):
+        return  # an .xls that is an HTML table or plain text (some internet banks write them); sheet_child reads it as such
     if header[: len(expected)] != expected:
         raise FileValidationError(
             "Dosya içeriği uzantısıyla eşleşmiyor. "

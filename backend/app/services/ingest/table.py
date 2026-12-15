@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from app.core.turkish import fold
-from app.parsers.direction import is_summary_phrase
+from app.parsers.direction import _SUMMARY_LINES, norm_header
 from app.services.sheet_child import ayirici as _ayirici  # noqa: F401 (re-exported)
 from app.services.sheet_child import (
     metin_coz,  # noqa: F401 (every door reads text through this one)
@@ -42,6 +42,9 @@ class Tablo:
     toplam_satirlari: frozenset[int] = frozenset()
     # Hidden sheets of the workbook this table came from: not read, and said (the same list on every table).
     gizli_sayfalar: tuple[str, ...] = ()
+    # Where each row of `satirlar` was in the sheet or file it came from (1-based), so a row the reader is unsure about is
+    # shown to the person as "satır 14", not as "row 9 of the ones that were left". Same length as `satirlar`.
+    kaynak_satirlari: tuple[int, ...] = ()
 
 
 def anahtar(baslik: str) -> str:
@@ -59,12 +62,7 @@ def anahtar(baslik: str) -> str:
 def satirlari_oku(veri: bytes, uzanti: str) -> list[tuple[str | None, list[list[Any]]]]:
     """Every sheet's rows, as (sheet name, rows). CSV is a single unnamed sheet."""
     uzanti = uzanti.lower().lstrip(".")
-    if uzanti == "xls":
-        raise OkunamayanDosya(
-            "Bu eski Excel biçimi (.xls) okunamıyor. Dosyayı Excel'de açıp "
-            "'Farklı Kaydet → Excel Çalışma Kitabı (.xlsx)' ile kaydedip tekrar yükleyin."
-        )
-    if uzanti in ("xlsx", "csv", "txt"):
+    if uzanti in ("xlsx", "xls", "csv", "txt"):
         # The bytes are parsed in the child process (sheet_isolation): zip and XML bombs never reach this one.
         from app.services.sheet_isolation import read_sheets
 
@@ -75,7 +73,7 @@ def satirlari_oku(veri: bytes, uzanti: str) -> list[tuple[str | None, list[list[
 def satirlari_oku_gizli(veri: bytes, uzanti: str) -> list[tuple[str | None, list[list[Any]], bool]]:
     """`satirlari_oku` with each sheet's hidden flag (a CSV has no hidden sheet)."""
     uzanti = uzanti.lower().lstrip(".")
-    if uzanti != "xlsx":
+    if uzanti not in ("xlsx", "xls"):
         return [(t, r, False) for t, r in satirlari_oku(veri, uzanti)]
     from app.services.sheet_isolation import read_sheets_full
 
@@ -104,10 +102,11 @@ def tabloyu_bul(rows: list[list[Any]], bilinen: set[str], sayfa: str | None = No
         header.pop()
     width = len(header)
     data: list[list[Any]] = []
+    kaynak: list[int] = []
     empty = repeats = 0
     tagged: set[int] = set()
     heads = [anahtar(h) for h in header]
-    for row in rows[best_i + 1:]:
+    for n, row in enumerate(rows[best_i + 1:], start=best_i + 2):
         row = list(row) + [None] * max(0, width - len(row))
         # Cells beyond the header's width are NOT cut away: a row whose only content sits in an unheaded
         # column is a row (it reaches the statement reader, which holds it as misaligned), not a blank one.
@@ -121,13 +120,14 @@ def tabloyu_bul(rows: list[list[Any]], bilinen: set[str], sayfa: str | None = No
         if len(dolu) >= 2 and all(not bos(c) and anahtar(str(c)) == heads[i] for i, c in enumerate(row) if not bos(c)):
             repeats += 1
             continue
-        if isinstance(dolu[0], str) and is_summary_phrase(dolu[0]):
+        if isinstance(dolu[0], str) and is_summary_line(dolu[0]):
             tagged.add(len(data))
         data.append(row)
+        kaynak.append(n)
     above = " ".join(str(c) for row in rows[:best_i] for c in row if not bos(c))
     ust_satirlar = tuple(t for row in rows[:best_i] if (t := " ".join(str(c) for c in row if not bos(c))))
     return Tablo(basliklar=header, satirlar=data, sayfa=sayfa, baslik_satiri=best_i, ust_metin=above, ust_satirlar=ust_satirlar,
-                 bos=empty, baslik_tekrari=repeats, toplam_satirlari=frozenset(tagged))
+                 bos=empty, baslik_tekrari=repeats, toplam_satirlari=frozenset(tagged), kaynak_satirlari=tuple(kaynak))
 
 
 # ── Values ──────────────────────────────────────────────────────────────────
@@ -169,8 +169,31 @@ _TARIH_BICIMLERI = ("%d.%m.%Y", "%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d", "%Y/%m/%d", 
                     "%d/%m/%Y %H:%M", "%Y-%m")
 
 
+def is_summary_line(text: str) -> bool:
+    """A summary phrase alone or followed by its amount ("Kapanış Bakiyesi: 1.149,50 TL"): what a table's footer says in ONE
+    cell. For spreadsheet cells only; a line of a PDF's text keeps the stricter `is_summary_phrase`."""
+    if len(text) > 200:                      # a summary label is short; a long cell is data (and costs nothing to skip)
+        return False
+    name = norm_header(text)
+    if name in _SUMMARY_LINES:
+        return True
+    words = name.split()                     # trailing numbers off, one pass (no regex on uploaded text)
+    while words and words[-1].isdigit():
+        words.pop()
+    return " ".join(words) in _SUMMARY_LINES
+
+
+# Excel stores a date as the days since 1899-12-30. A NUMBER cell (not a text one) in a date column between 2000-01-01 and
+# 2099-12-31 in that count is read as such; the cell's own number format ("General") is what hid it as a date.
+_EXCEL_GUN_BASI = datetime(1899, 12, 30)
+_EXCEL_SERI = (36526, 73051)
+
+
 def tarih(v: Any) -> str | None:
     """ISO date (or date-time when a time was given). Day first, as Turkish dates are written."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and _EXCEL_SERI[0] <= v < _EXCEL_SERI[1]:
+        d = _EXCEL_GUN_BASI + timedelta(days=float(v))
+        return d.isoformat(timespec="seconds") if (d.hour or d.minute or d.second) else d.date().isoformat()
     if isinstance(v, datetime):
         return v.isoformat() if (v.hour or v.minute or v.second) else v.date().isoformat()
     if isinstance(v, date):

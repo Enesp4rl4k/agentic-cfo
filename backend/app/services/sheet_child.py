@@ -27,6 +27,7 @@ import re
 import sys
 import zipfile
 from datetime import date, datetime, time, timedelta
+from html.parser import HTMLParser
 from typing import Any
 
 _MAX_BASLIK_ARAMA = 25   # a header is never further down than this (table.py shares the number)
@@ -43,18 +44,21 @@ class SheetLimit(BaseException):
 
 # ── Text: shared by the child and by every door that reads a CSV or text file as text ────────
 
-def metin_coz(veri: bytes) -> str:
-    """Text of a file as written: UTF-8 (with or without BOM), else Windows-1254, else Latin-1.
+def kodlama_tani(veri: bytes) -> tuple[str, str]:
+    """(text, encoding name) of a file as written. THE decision rule, in this order, first that decodes wins:
 
-    Turkish bank and ERP exports are very often Windows-1254; every door that reads a CSV or text file as
-    text goes through this one, so they cannot disagree. The detection is bounded: three fixed candidates,
-    each one pass over a file the upload cap has already bounded.
+      1. a UTF-16 byte-order mark, or the NUL bytes every ASCII character carries in BOM-less UTF-16 -> "utf-16";
+      2. UTF-8, with or without a BOM (a file that is valid UTF-8 is UTF-8: Turkish text in cp1254 is almost never
+         valid UTF-8 by accident, because "Ã", "Ä" and "Å" followed by a continuation byte do not occur in it) -> "utf-8-sig";
+      3. Windows-1254 (what Turkish Windows tools write; a superset of ISO-8859-9's letters) -> "cp1254";
+      4. ISO-8859-9, which decodes every byte -> "iso-8859-9" (the rare file with a byte cp1254 leaves undefined).
+    The name is reported to the person in the upload preview, so the decision is never silent.
     """
     # UTF-16 (Excel's "Unicode Text" export, some bank tools) is recognised by its byte-order mark, or by the NUL
     # bytes every ASCII character carries in it. Decoded as cp1254 it is NUL-riddled garbage no reader can use.
     if veri[:2] in (b"\xff\xfe", b"\xfe\xff"):
         try:
-            return veri.decode("utf-16")
+            return veri.decode("utf-16"), "utf-16"
         except UnicodeDecodeError:
             pass
     elif len(veri) >= 8 and veri[:200].count(b"\x00") * 3 >= len(veri[:200]):
@@ -65,21 +69,31 @@ def metin_coz(veri: bytes) -> str:
                 continue
             head = text[:200]
             if "\x00" not in text and sum(c.isprintable() or c in "\r\n\t" for c in head) >= len(head) * 0.95:
-                return text
+                return text, "utf-16"
     for enc in ("utf-8-sig", "cp1254"):
         try:
-            return veri.decode(enc)
+            return veri.decode(enc), enc
         except UnicodeDecodeError:
             continue
-    return veri.decode("latin-1")
+    return veri.decode("iso-8859-9"), "iso-8859-9"
+
+
+def metin_coz(veri: bytes) -> str:
+    """Text of a file as written (`kodlama_tani` says how it is decided).
+
+    Turkish bank and ERP exports are very often Windows-1254; every door that reads a CSV or text file as
+    text goes through this one, so they cannot disagree. The detection is bounded: fixed candidates,
+    each one pass over a file the upload cap has already bounded.
+    """
+    return kodlama_tani(veri)[0]
 
 
 def ayirici(metin: str) -> str:
     satirlar = [s for s in metin.splitlines() if s.strip()][:_MAX_BASLIK_ARAMA]
     best, best_score = ",", -1
     for d in (";", "\t", ",", "|"):
-        counts = [s.count(d) for s in satirlar]
-        if not counts or max(counts) == 0:
+        counts = [c for c in (s.count(d) for s in satirlar) if c]     # lines WITHOUT the character (a preamble) do not vote
+        if not counts:
             continue
         # The delimiter is the one most lines agree on, weighted by how many
         # columns that makes: "1.234,56" puts commas in amounts, not in headers.
@@ -304,13 +318,168 @@ def read_csv(data: bytes, limits: dict[str, int]) -> list[dict[str, Any]]:
     return [{"title": None, "rows": rows, "width": 0}]
 
 
+# ── xls: the old binary format (OLE2 / BIFF), and the "xls" a bank writes as an HTML table or as text ──────────────
+
+_OLE2 = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_HTML_STARTS = (b"<html", b"<!doctype html", b"<table", b"<head", b"<body", b"<meta")
+
+
+def _tablo_html_mi(data: bytes) -> bool:
+    return data[:2048].lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith(_HTML_STARTS)
+
+
+def _hucre_sayilari(limits: dict[str, int]) -> Any:
+    """A counter of rows and cells shared by the readers of one file: over a limit the file is refused, never cut."""
+    state = {"cells": 0}
+
+    def add(sheet: str, row: list[Any], rows_so_far: int) -> None:
+        if len(row) > limits["max_columns"]:
+            raise SheetLimit("sheet_too_many_columns", sheet=sheet, limit=limits["max_columns"])
+        if rows_so_far >= limits["max_rows"]:
+            raise SheetLimit("sheet_too_many_rows", sheet=sheet, limit=limits["max_rows"])
+        state["cells"] += len(row)
+        if state["cells"] > limits["max_cells"]:
+            raise SheetLimit("sheet_too_many_cells", limit=limits["max_cells"])
+
+    return add
+
+
+def _xls_hucresi(book: Any, cell: Any) -> Any:
+    import xlrd
+
+    kind, value = cell.ctype, cell.value
+    if kind in (xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK):
+        return None
+    if kind == xlrd.XL_CELL_NUMBER:
+        return int(value) if float(value).is_integer() and abs(value) < 1e15 else value
+    if kind == xlrd.XL_CELL_DATE:
+        try:
+            return xlrd.xldate_as_datetime(value, book.datemode)
+        except (xlrd.XLDateError, OverflowError, ValueError):
+            return str(value)          # a date that is no date: the pipeline holds the row with the cell as written
+    if kind == xlrd.XL_CELL_BOOLEAN:
+        return bool(value)
+    if kind == xlrd.XL_CELL_ERROR:
+        return xlrd.error_text_from_code.get(value, "#ERR")      # shown as text, so the row waits instead of reading 0
+    return value
+
+
+def read_xls(data: bytes, limits: dict[str, int]) -> list[dict[str, Any]]:
+    """The old Excel format. xlrd reads cell values only: it has no macro engine and evaluates no formula."""
+    import xlrd
+
+    try:
+        book = xlrd.open_workbook(file_contents=data, formatting_info=False, on_demand=False)
+    except Exception as exc:   # xlrd raises XLRDError, but also struct/index errors on damaged or hostile bytes
+        raise SheetLimit("sheet_unreadable") from exc
+    sayac = _hucre_sayilari(limits)
+    sheets: list[dict[str, Any]] = []
+    try:
+        for sh in book.sheets():
+            if sh.nrows > limits["max_rows"]:
+                raise SheetLimit("sheet_too_many_rows", sheet=sh.name, limit=limits["max_rows"])
+            rows: list[list[Any]] = []
+            width = 0
+            for r in range(sh.nrows):
+                row = _trim(tuple(_xls_hucresi(book, c) for c in sh.row(r)))
+                sayac(sh.name, row, len(rows))
+                width = max(width, len(row))
+                rows.append(row)
+            sheets.append({"title": sh.name, "rows": [[encode_cell(c) for c in r] for r in rows], "width": width,
+                           "hidden": sh.visibility != 0})
+    finally:
+        book.release_resources()
+    return sheets
+
+
+class _HtmlTablolari(HTMLParser):
+    """The <table>s of an HTML page as rows of text. Only the outermost tables are rows and cells; text of a nested
+    table joins the cell it sits in. Scripts and styles are not text. Nothing is fetched or executed."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.tables: list[list[list[Any]]] = []
+        self._depth = 0
+        self._row: list[Any] | None = None
+        self._cell: list[str] | None = None
+        self._span = 1
+        self._skip = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in ("script", "style"):
+            self._skip += 1
+        elif tag == "table":
+            self._depth += 1
+            if self._depth == 1:
+                self.tables.append([])
+        elif self._depth == 1 and tag == "tr":
+            self._row = []
+        elif self._depth == 1 and tag in ("td", "th") and self._row is not None:
+            self._cell = []
+            try:
+                self._span = max(1, min(int(dict(attrs).get("colspan") or 1), 50))
+            except ValueError:
+                self._span = 1
+        elif tag == "br" and self._cell is not None:
+            self._cell.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("script", "style"):
+            self._skip = max(0, self._skip - 1)
+        elif self._depth == 1 and tag in ("td", "th") and self._cell is not None and self._row is not None:
+            text = " ".join("".join(self._cell).split())
+            self._row.extend([text or None] + [None] * (self._span - 1))
+            self._cell = None
+        elif self._depth == 1 and tag == "tr" and self._row is not None:
+            self.tables[-1].append(_trim(tuple(self._row)))
+            self._row = None
+        elif tag == "table" and self._depth:
+            self._depth -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self._cell is not None and not self._skip:
+            self._cell.append(data)
+
+
+def read_html_tablo(data: bytes, limits: dict[str, int]) -> list[dict[str, Any]]:
+    parser = _HtmlTablolari()
+    parser.feed(metin_coz(data))
+    parser.close()
+    sayac = _hucre_sayilari(limits)
+    sheets: list[dict[str, Any]] = []
+    for n, rows in enumerate(t for t in parser.tables if t):
+        title = f"Tablo {n + 1}"
+        width = 0
+        for i, row in enumerate(rows):
+            sayac(title, row, i)
+            width = max(width, len(row))
+        sheets.append({"title": title, "rows": [[encode_cell(c) for c in r] for r in rows], "width": width, "hidden": False})
+    if not sheets:
+        raise SheetLimit("sheet_unreadable")
+    return sheets
+
+
+def read_eski_excel(data: bytes, limits: dict[str, int]) -> list[dict[str, Any]]:
+    """A file named .xls is one of three things; the bytes say which, the name does not:
+    the OLE2 binary (xlrd), an HTML table (what some internet banks export), or plain text (CSV / tab separated)."""
+    if data.startswith(_OLE2):
+        return read_xls(data, limits)
+    if _tablo_html_mi(data):
+        return read_html_tablo(data, limits)
+    if b"\x00" in data[:4096] and data[:2] not in (b"\xff\xfe", b"\xfe\xff"):
+        raise SheetLimit("sheet_unreadable")      # neither OLE2, HTML nor text: not a spreadsheet this reader knows
+    return read_csv(data, limits)
+
+
 # ── Entry point ──────────────────────────────────────────────────────────────────────────────
 
 def parse(data: bytes, ext: str, limits: dict[str, int]) -> dict[str, Any]:
     try:
         if len(data) > limits["max_bytes"]:
             raise SheetLimit("sheet_too_large", size_mb=f"{len(data) / 1024 / 1024:.1f}", limit_mb=max(1, limits["max_bytes"] // (1024 * 1024)))
-        return {"sheets": read_xlsx(data, limits) if ext == "xlsx" else read_csv(data, limits)}
+        if ext == "xlsx":
+            return {"sheets": read_xlsx(data, limits)}
+        return {"sheets": read_eski_excel(data, limits) if ext == "xls" else read_csv(data, limits)}
     except SheetLimit as limit:
         return {"refusal": {"code": limit.code, "params": limit.params}}
     except MemoryError:   # a resource limit, said as such: not "damaged"

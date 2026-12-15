@@ -22,7 +22,6 @@ from app.parsers.direction import (
     FileDirection,
     RowDirection,
     header_signature,
-    is_summary_phrase,
     norm_header,
     resolve_file,
 )
@@ -48,6 +47,7 @@ from app.services.ingest.dosya_sinyalleri import (
     tutar_coz,
 )
 from app.services.ingest.okuma import ReadLedger
+from app.services.ingest.table import is_summary_line
 
 logger = logging.getLogger(__name__)
 
@@ -368,7 +368,7 @@ def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], 
     """
     uncoded = [i for i, r in enumerate(rows) if not _kodlu_mu(r)]
     date_keys = ("date", "tarih", "islem tarihi")
-    phrased = {i for i in uncoded if is_summary_phrase(_ozet_metni(rows[i]))}
+    phrased = {i for i in uncoded if is_summary_line(_ozet_metni(rows[i]))}
     notmoves = {
         i for i in phrased
         # no amount: a summary line. An amount but NO date cell at all: a totals row. An amount and a date
@@ -383,7 +383,7 @@ def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], 
 
 def _try_parse_csv(
     raw_text: str, atlanan: list[str] | None = None, identity: str = "",
-    ledger: ReadLedger | None = None, count_read: bool = True,
+    ledger: ReadLedger | None = None, count_read: bool = True, kaynak_sirasi: bool = False,
 ) -> list[dict[str, Any]] | None:
     """Attempt deterministic CSV parsing if the text is structured CSV.
 
@@ -462,6 +462,8 @@ def _try_parse_csv(
                 continue
             if tx.get("outside_chain"):
                 ledger.outside_chain += 1
+            if kaynak_sirasi:
+                tx["source_index"] = i   # this row's place among the table's data rows: the preview names its line in the file
             if i in suspects and (not has_balance or (yonler.get(i) and yonler[i].mismatch)):
                 tx["summary_suspect"] = True
             if i in malformed:
@@ -546,6 +548,7 @@ def _tablo_ekstresi(
         sub.header_repeats += tablo.baslik_tekrari
         txs = _try_parse_csv(
             standart_csv(tablo, BANKA_EKSTRESI)[0], atlanan, header_identity(tablo.ust_metin), sub, count_read=False,
+            kaynak_sirasi=len(tablolar) == 1,
         )
         if txs is None and len(tablolar) > 1:
             ledger.reader_failed = ledger.reader_failed or sub.reader_failed
