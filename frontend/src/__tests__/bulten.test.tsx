@@ -31,6 +31,12 @@ vi.mock("@/lib/api/ledger", () => ({
   getProposedSettlements: (...a: unknown[]) => getProposedSettlements(...a),
   getPossibleDuplicates: (...a: unknown[]) => getPossibleDuplicates(...a),
 }));
+// The promised-collections section (the same one as /bu-hafta) reads the chase marks.
+vi.mock("@/lib/api/receivable-chase", () => ({
+  getReceivableChases: () => Promise.resolve({ can_mark: true, marks: [], customer_delays: [] }),
+  markReceivableChased: vi.fn(),
+  undoReceivableChase: vi.fn(),
+}));
 vi.mock("@/lib/api/planChanges", () => ({
   listPlanChanges: (...a: unknown[]) => listPlanChanges(...a),
 }));
@@ -78,7 +84,7 @@ const briefing = (over: Record<string, unknown> = {}) => ({
 });
 
 function show() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <BultenPage />
@@ -126,8 +132,9 @@ describe("Pazartesi bülteni", () => {
   it("names the week the briefing covers", async () => {
     getMondayBriefing.mockResolvedValue(briefing());
     show();
-    expect(await screen.findByText(/2025-02-01/)).toBeTruthy();
-    expect(screen.getByText(/2025-02-07/)).toBeTruthy();
+    // The week in words ("1–7 Şubat 2025"), never as two ISO dates.
+    expect(await screen.findByText(/1–7 Şubat 2025/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/2025-02-0[17]/);
   });
 
   it("says so when the sentence text was replaced by the deterministic template", async () => {

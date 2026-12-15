@@ -23,7 +23,7 @@ export function AccountQuestions() {
   const { org } = useOrgSettings();
   const locale = org?.locale || "tr-TR";
   const queryClient = useQueryClient();
-  const { data } = useQuery({ queryKey: WAITING_KEYS.accounts, queryFn: listAccountQuestions, retry: false });
+  const { data } = useQuery({ queryKey: WAITING_KEYS.accounts, queryFn: listAccountQuestions, retry: false, retryOnMount: false });
   const answer = useMutation({
     mutationFn: ({ q, value }: { q: AccountQuestion; value: "same" | "different" }) => answerAccountQuestion(q, value),
     onSuccess: () => {

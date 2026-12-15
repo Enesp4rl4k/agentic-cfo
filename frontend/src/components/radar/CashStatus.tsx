@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateRange, proseDates } from "@/lib/format-date";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/hooks/useI18n";
 import type { CashRadar } from "@/lib/api/ledger";
@@ -60,7 +61,7 @@ export function Runway({ radar, copy, locale }: { radar: CashRadar; copy: Copy; 
   );
 }
 
-export function Shortfall({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; fmt: Fmt }) {
+export function Shortfall({ radar, copy, fmt, locale }: { radar: CashRadar; copy: Copy; fmt: Fmt; locale: string }) {
   const gap = radar.shortfall;
   if (gap === null) {
     // No gap is only a claim when a balance was proven.
@@ -74,7 +75,7 @@ export function Shortfall({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; 
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div>
           <dt className="text-xs text-muted-foreground">{copy.gapWeek}</dt>
-          <dd className="font-medium tabular-nums">{gap.week} ({gap.week_start} – {gap.week_end})</dd>
+          <dd className="font-medium tabular-nums">{gap.week} ({formatDateRange(gap.week_start, gap.week_end, locale)})</dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">{copy.gapLowest}</dt>
@@ -87,8 +88,8 @@ export function Shortfall({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; 
         <ul className="mt-1 space-y-2">
           {gap.actions.map((action) => (
             <li key={action.type} className="text-sm">
-              <p className="font-medium">{action.title}</p>
-              <p className="text-xs text-muted-foreground">{action.detail}</p>
+              <p className="font-medium">{proseDates(action.title, locale)}</p>
+              <p className="text-xs text-muted-foreground">{proseDates(action.detail, locale)}</p>
             </li>
           ))}
         </ul>

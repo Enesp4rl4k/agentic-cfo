@@ -8,6 +8,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { useSession } from "next-auth/react";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { useBeyondViewerScope } from "@/hooks/useBeyondViewerScope";
+import { isReadOnlyViewer } from "@/lib/roles";
 import { useI18n } from "@/hooks/useI18n";
 import { useCompanyContextStore } from "@/store/companyContext";
 import {
@@ -51,10 +55,16 @@ export default function BaglanPage() {
   const [surukle, setSurukle] = useState(false);
   const [turler, setTurler] = useState<TurSecenegi[]>([]);
   const secici = useRef<HTMLInputElement>(null);
+  // A read-only member may neither upload nor read the kinds, the inbox or the recent uploads (all 403): the page
+  // says so and does not ask.
+  const { data: session } = useSession();
+  const salt = isReadOnlyViewer(session?.user?.role);
+  const sorabilir = useBeyondViewerScope();
 
   useEffect(() => {
+    if (!sorabilir) return;
     veriTurleri().then(setTurler).catch(() => setTurler([]));
-  }, []);
+  }, [sorabilir]);
 
   function sonucuKaydet(out: DosyaSonucu[]) {
     setSonuclar((prev) => {
@@ -149,7 +159,15 @@ export default function BaglanPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
         <div className="space-y-4">
-          <div
+          {salt && (
+            <>
+              <ReadOnlyNotice />
+              <p data-testid="upload-unavailable" className="m-0 rounded-xl border-2 border-dashed border-border px-6 py-8 text-center text-sm text-muted-foreground">
+                {t.roleGate.noUpload}
+              </p>
+            </>
+          )}
+          {!salt && <div
             role="button"
             tabIndex={0}
             aria-label={baglan.dropzone.aria}
@@ -192,7 +210,7 @@ export default function BaglanPage() {
                 e.target.value = "";
               }}
             />
-          </div>
+          </div>}
 
           {hata && (
             <p role="alert" className="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">
@@ -241,7 +259,7 @@ export default function BaglanPage() {
         </div>
 
         <aside className="space-y-3">
-          <EpostaKutusu />
+          {!salt && <EpostaKutusu />}
           <Card className="p-4">
             <p className="flex items-center gap-1.5 text-sm font-semibold">
               <HelpCircle className="h-4 w-4" aria-hidden="true" /> {baglan.help.title}
@@ -265,7 +283,7 @@ export default function BaglanPage() {
         </aside>
       </div>
 
-      <RecentUploads version={eklenen.length} />
+      {!salt && <RecentUploads version={eklenen.length} />}
       <OodaFooter current={0} />
     </div>
   );

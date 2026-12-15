@@ -4,6 +4,8 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { formatAmountText } from "@/lib/format-amount";
+import { formatDate } from "@/lib/format-date";
 import { useI18n } from "@/hooks/useI18n";
 import type { Onizleme, OnizlemeMutabakat, OnizlemeSatir, OnizlemeUyari } from "@/lib/api/veri";
 
@@ -29,7 +31,8 @@ export function OnizlemeKarti({
 }) {
   const { t, locale } = useI18n();
   const o = t.baglan.onizleme;
-  const sayi = (n: number) => n.toLocaleString(locale === "tr" ? "tr-TR" : "en-US");
+  const yerel = locale === "tr" ? "tr-TR" : "en-US";
+  const sayi = (n: number) => n.toLocaleString(yerel);
   const tutar = (s: OnizlemeSatir) => (s.tutar_kurus === null ? o.noValue
     : `${(s.tutar_kurus / 100).toLocaleString(locale === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${s.para ?? ""}`.trim());
   const { bicim, sayilar } = onizleme;
@@ -94,7 +97,7 @@ export function OnizlemeKarti({
           </dl>
           {onizleme.tarih_araligi && (
             <p className="mt-1 text-xs text-muted-foreground">
-              {doldur(o.dateRange, { first: onizleme.tarih_araligi.ilk, last: onizleme.tarih_araligi.son })}
+              {doldur(o.dateRange, { first: formatDate(onizleme.tarih_araligi.ilk, yerel), last: formatDate(onizleme.tarih_araligi.son, yerel) })}
             </p>
           )}
         </Bolum>
@@ -170,7 +173,7 @@ export function OnizlemeKarti({
                 <tbody>
                   {onizleme.ornek.map((r, i) => (
                     <tr key={i} className="border-t border-border/60">
-                      <td className="py-1 pr-3 tabular-nums">{r.tarih ?? o.noValue}</td>
+                      <td className="py-1 pr-3 tabular-nums">{r.tarih ? formatDate(r.tarih, yerel) : o.noValue}</td>
                       <td className="py-1 pr-3">{r.aciklama}</td>
                       <td className="py-1 pr-3 text-right tabular-nums">{tutar(r)}</td>
                       <td className="py-1">{r.yon ? (o.direction as Record<string, string>)[r.yon] : o.noValue}</td>
@@ -215,8 +218,10 @@ export function OnizlemeKarti({
       const neden = (o.reconReasons as Record<string, string>)[m.neden ?? ""] ?? m.neden ?? "";
       return <li>{doldur(r.hesaplanamadi, { reason: neden })}</li>;
     }
-    const degerler = { currency: m.para, opening: m.acilis, movements: m.hareket_toplami, closing: m.kapanis, difference: m.fark };
-    return <li className={m.durum === "tutmuyor" ? "font-medium text-warning" : undefined}>{doldur(r[m.durum], { ...degerler, expected: m.beklenen_kapanis })}</li>;
+    // The server sends plain decimals ("10000.00"): written as amounts in the reader's locale, with the currency.
+    const para = (v: string | null | undefined) => formatAmountText(v, m.para, yerel);
+    const degerler = { currency: m.para ?? "", opening: para(m.acilis), movements: para(m.hareket_toplami), closing: para(m.kapanis), difference: para(m.fark) };
+    return <li className={m.durum === "tutmuyor" ? "font-medium text-warning" : undefined}>{doldur(r[m.durum], { ...degerler, expected: para(m.beklenen_kapanis) })}</li>;
   }
 }
 

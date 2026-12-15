@@ -44,7 +44,7 @@ export function HeldAnalysesSection() {
   const [done, setDone] = useState<string | null>(null);
   const [failedText, setFailedText] = useState<string | null>(null);
 
-  const { data } = useQuery({ queryKey: HELD_ANALYSES_KEY, queryFn: listHeldAnalyses });
+  const { data } = useQuery({ queryKey: HELD_ANALYSES_KEY, queryFn: listHeldAnalyses, retryOnMount: false });
 
   const decide = useMutation({
     mutationFn: ({ analysis, action }: NonNullable<Pending>) =>

@@ -79,6 +79,15 @@ describe("Toplu ekle", () => {
     expect(await screen.findByText(/2 çek\/senet eklendi\. Sizin beyanınız olarak saklandı/)).toBeTruthy();
   });
 
+  it("the result state has exactly one Kapat button", async () => {
+    show();
+    await readRows([row(2, "ok")]);
+    writeBulk.mockResolvedValue({ count: 1, ids: ["a"] });
+    fireEvent.click(screen.getByText("Seçili 1 satırı ekle"));
+    await screen.findByText(/1 çek\/senet eklendi/);
+    expect(screen.getAllByRole("button", { name: "Kapat" })).toHaveLength(1);
+  });
+
   it("a corrected cell must be checked again before adding, and the server's new status replaces the old one", async () => {
     show();
     await readRows([row(2, "missing", { fields: fields({ currency: "" }), messages: ["Eksik alan: para birimi."] })]);

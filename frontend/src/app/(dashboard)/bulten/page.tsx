@@ -1,8 +1,10 @@
 "use client";
 
+import { formatDate, formatDateRange, proseDates } from "@/lib/format-date";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
+import { PromisedSection } from "@/components/bu-hafta/PromisedSection";
 import { BriefingAnswer } from "@/components/bulten/BriefingAnswer";
 import { BriefingRelease } from "@/components/bulten/BriefingRelease";
 import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
@@ -63,7 +65,7 @@ function Stats({ briefing, copy, fmt }: Readonly<{ briefing: MondayBriefing; cop
       {briefing.approaching_amount_cents > 0 && (
         <Stat
           label={copy.statNext}
-          value={`${fmt(briefing.approaching_amount_cents / 100)}${briefing.approaching_date ? ` · ${briefing.approaching_date}` : ""}`}
+          value={`${fmt(briefing.approaching_amount_cents / 100)}${briefing.approaching_date ? ` · ${formatDate(briefing.approaching_date, org?.locale || "tr-TR")}` : ""}`}
         />
       )}
     </dl>
@@ -153,6 +155,7 @@ export default function BultenPage() {
   const fmt = useCurrencyFormat();
   const { org } = useOrgSettings();
   const canUpload = useCan("upload").allowed;
+  const locale = org?.locale || "tr-TR";
   const { data: briefing, isLoading, isError } = useQuery({
     queryKey: BRIEFING_KEY,
     queryFn: getMondayBriefing,
@@ -192,12 +195,12 @@ export default function BultenPage() {
           {(briefing.runway_level === "critical" || briefing.runway_attention) && <BriefingRunway briefing={briefing} />}
           <header className="space-y-3">
             <span className="tc-eyebrow text-muted-foreground">
-              {copy.eyebrow.replace("{start}", briefing.week_start).replace("{end}", briefing.week_end)}
+              {copy.eyebrow.replace("{start} – {end}", formatDateRange(briefing.week_start, briefing.week_end, locale))}
             </span>
             {/* The sentences are shown as the server wrote them; this page computes nothing. */}
-            <h1 className="tc-display m-0 max-w-4xl text-[32px] leading-[1.1] sm:text-[42px]">{briefing.sentence_radar}</h1>
-            <p className="m-0 max-w-3xl text-base text-muted-foreground">{briefing.sentence_obligation}</p>
-            <p className="m-0 max-w-3xl text-base font-medium">{briefing.sentence_action}</p>
+            <h1 className="tc-display m-0 max-w-4xl text-[32px] leading-[1.1] sm:text-[42px]">{proseDates(briefing.sentence_radar, locale)}</h1>
+            <p className="m-0 max-w-3xl text-base text-muted-foreground">{proseDates(briefing.sentence_obligation, locale)}</p>
+            <p className="m-0 max-w-3xl text-base font-medium">{proseDates(briefing.sentence_action, locale)}</p>
             {!briefing.balance_known && <p className="m-0 text-xs text-muted-foreground">{copy.unknownBalance}</p>}
             {briefing.fallback_used && <p className="m-0 text-xs text-muted-foreground">{copy.fallbackNote}</p>}
           </header>
@@ -217,6 +220,9 @@ export default function BultenPage() {
               {briefing.action_type !== "none" && briefing.action_title && <BriefingAnswer briefing={briefing} copy={copy} />}
             </div>
           </div>
+
+          {/* The promises the customers gave, the same section as on the week screen (same rules for "none yet"). */}
+          <PromisedSection />
 
           <p className="m-0 text-xs text-muted-foreground">
             {copy.radarHint}{" "}

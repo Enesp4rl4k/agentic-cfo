@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { listJobs, type JobSummary } from "@/lib/api/cfo";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { formatDateTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<string, string> = {
@@ -41,8 +42,8 @@ export function RecentUploads({ version }: { version: number }) {
     };
   }, [version]);
 
-  const when = (iso: string) =>
-    new Date(iso).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  // The company's clock (Europe/Istanbul), the same one /cfo shows: the server's stamps are UTC.
+  const when = (iso: string) => formatDateTime(iso, locale, undefined, "short");
 
   return (
     <section aria-label={copy.title} className="space-y-3">

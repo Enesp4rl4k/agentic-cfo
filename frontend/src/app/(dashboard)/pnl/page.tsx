@@ -22,7 +22,9 @@ import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { CurrencyScope, useCurrencyFormat, useCurrencySymbol } from "@/hooks/useCurrencyFormat";
 import { effectiveCurrencyOf } from "@/lib/effective-currency";
 import { apiClient } from "@/lib/api/client";
-import { formatPercent, cn } from "@/lib/utils";
+import { formatPercentLocale, cn } from "@/lib/utils";
+import { formatCompactTick } from "@/lib/format-amount";
+import { useOrgLocale } from "@/hooks/useOrgLocale";
 import { ProvenanceBadge } from "@/components/ui/provenance-badge";
 import { BaseCurrencyNotice, DominantCaption, LeftOutNote, OtherCurrencyLines } from "@/components/ui/other-currency-lines";
 import { PnLCoverage } from "@/components/pnl/PnLCoverage";
@@ -48,6 +50,7 @@ function MarginBar({ value, max = 1 }: { value: number; max?: number }) {
 
 function KPIStrip({ pnl, prov }: { pnl: PnLData; prov?: ProvenanceBlock }) {
   const fmt = useCurrencyFormat();
+  const locale = useOrgLocale();
   const { org } = useOrgSettings();
   const { t } = useI18n();
   const { kpi } = t.pnl;
@@ -63,21 +66,21 @@ function KPIStrip({ pnl, prov }: { pnl: PnLData; prov?: ProvenanceBlock }) {
     {
       label: kpi.grossProfit,
       value: fmt(pnl.gross_profit),
-      sub: kpi.margin.replace("{margin}", formatPercent(pnl.gross_margin)),
+      sub: kpi.margin.replace("{margin}", formatPercentLocale(pnl.gross_margin, locale)),
       positive: nonNegative(pnl.gross_profit),
       margin: pnl.gross_margin,
     },
     {
       label: kpi.ebitda,
       value: fmt(pnl.ebitda),
-      sub: kpi.margin.replace("{margin}", formatPercent(pnl.ebitda_margin)),
+      sub: kpi.margin.replace("{margin}", formatPercentLocale(pnl.ebitda_margin, locale)),
       positive: nonNegative(pnl.ebitda),
       margin: pnl.ebitda_margin,
     },
     {
       label: kpi.netIncome,
       value: fmt(pnl.net_income),
-      sub: kpi.margin.replace("{margin}", formatPercent(pnl.net_margin)),
+      sub: kpi.margin.replace("{margin}", formatPercentLocale(pnl.net_margin, locale)),
       positive: nonNegative(pnl.net_income),
       margin: pnl.net_margin,
     },
@@ -119,6 +122,7 @@ function KPIStrip({ pnl, prov }: { pnl: PnLData; prov?: ProvenanceBlock }) {
 // ── OpEx drill-down ───────────────────────────────────────────────────────────
 
 function OpExDrillDown({ pnl }: { pnl: PnLData }) {
+  const locale = useOrgLocale();
   const [expanded, setExpanded] = useState(true);
   const fmt = useCurrencyFormat();
   const symbol = useCurrencySymbol();
@@ -174,9 +178,7 @@ function OpExDrillDown({ pnl }: { pnl: PnLData }) {
               <XAxis
                 type="number"
                 {...axisStyle}
-                tickFormatter={(v: number) =>
-                  `${symbol}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`
-                }
+                tickFormatter={(v: number) => formatCompactTick(v, symbol, locale)}
               />
               <YAxis
                 type="category"
@@ -249,6 +251,7 @@ interface RowProps {
 
 function PnLRow({ label, value, indent, bold, positive, isPercent, separator }: RowProps) {
   const fmt = useCurrencyFormat();
+  const locale = useOrgLocale();
 
   if (separator) {
     return (
@@ -261,7 +264,7 @@ function PnLRow({ label, value, indent, bold, positive, isPercent, separator }: 
   }
 
   const displayValue =
-    value == null ? "—" : isPercent ? formatPercent(value) : fmt(value);
+    value == null ? "—" : isPercent ? formatPercentLocale(value, locale) : fmt(value);
 
   const valueColor =
     positive === undefined

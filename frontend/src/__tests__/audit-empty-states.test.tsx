@@ -52,6 +52,14 @@ describe("/smmm without an accountant profile", () => {
     expect(screen.queryByTestId("workload")).toBeNull();
   });
 
+  it("a 200 with registered:false is the same empty state, and the dashboard is never requested", async () => {
+    get.mockResolvedValue({ data: { ok: true, registered: false, profile: null, stats: null } });
+    render(<SmmmPage />);
+    expect(await screen.findByText("SMMM Olarak Kayıt Ol")).toBeInTheDocument();
+    expect(screen.getByText(/Henüz müşavir profili yok/)).toBeInTheDocument();
+    expect(get.mock.calls.map((c) => c[0])).toEqual(["/smmm/profile"]);
+  });
+
   it("a real failure is still a failure", async () => {
     get.mockRejectedValue(Object.assign(new Error("boom"), { status: 500 }));
     render(<SmmmPage />);

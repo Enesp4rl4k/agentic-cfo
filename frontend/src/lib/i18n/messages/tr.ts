@@ -830,6 +830,8 @@ export const tr: MessageTree = {
     closeError: "Dönem kapatılamadı.",
   },
   roleGate: {
+    redirected: "İstediğiniz sayfa rolünüze açık değil; bu yüzden sizi haftalık ekrana yönlendirdik.",
+    noUpload: "Salt okunur üyelikle dosya yüklenemez. Yüklemeyi sahip, yönetici, CFO, mali müşavir veya analist yapar.",
     needContribute: "Görüntüleyici bunu yapamaz; analist veya üstü bir rol gerekir",
     needWrite: "Bu işlem için düzenleme yetkisi gerekir (görüntüleyici ve analist salt okunurdur)",
     needDecide: "Bu işlem için yönetici yetkisi gerekir",
@@ -1403,7 +1405,7 @@ export const tr: MessageTree = {
       unknown: "Bu tablonun hangi dönemi kapsadığı kayıtlarından okunamadı; dönem bilinmiyor.",
     },
     kpi: {
-      revenue: "Gelir (Revenue)",
+      revenue: "Gelir",
       totalIncome: "Toplam gelir",
       grossProfit: "Brüt Kâr",
       ebitda: "EBITDA",
@@ -1412,10 +1414,10 @@ export const tr: MessageTree = {
     },
     waterfall: {
       heading: "P&L şelalesi",
-      flow: "Gelir → COGS → Faaliyet gideri → Net kâr",
+      flow: "Gelir → Satılan malın maliyeti → Faaliyet gideri → Net kâr",
       amount: "Tutar",
       revenue: "Gelir",
-      cogs: "Satılan malın maliyeti (COGS)",
+      cogs: "Satılan malın maliyeti",
       netIncome: "Net kâr",
     },
     opex: {
@@ -1438,11 +1440,11 @@ export const tr: MessageTree = {
       colLine: "Kalem",
       colAmount: "Tutar",
       revenue: "Gelir",
-      cogs: "Satılan malın maliyeti (COGS)",
+      cogs: "Satılan malın maliyeti",
       grossProfit: "Brüt Kâr",
       grossMargin: "Brüt Marj",
       operatingExpenses: "Faaliyet Giderleri",
-      totalOpex: "Toplam OpEx",
+      totalOpex: "Toplam faaliyet gideri",
       ebitda: "EBITDA",
       ebitdaMargin: "EBITDA Marjı",
       netIncome: "Net Kâr",
@@ -2369,7 +2371,7 @@ export const tr: MessageTree = {
     addClientButton: "Müşteri Ekle",
     odaNo: "Oda No: {no}",
     notRegistered: {
-      body: "Bu modül muhasebeciler için. Birden fazla müşteri firmasını tek panelden yönetmek için SMMM olarak kayıt olun.",
+      body: "Henüz müşavir profili yok. Bu modül muhasebeciler için: birden fazla müşteri firmasını tek panelden yönetmek için SMMM olarak kayıt olun.",
       cta: "SMMM Olarak Kayıt Ol",
     },
     register: {

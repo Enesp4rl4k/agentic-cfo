@@ -22,6 +22,8 @@ vi.mock("@/components/ui/agent-chat-panel", () => ({ AgentChatPanel: () => null 
 import DashboardLayout from "@/app/(dashboard)/layout";
 import BuHaftaPage from "@/app/(dashboard)/bu-hafta/page";
 import BultenPage from "@/app/(dashboard)/bulten/page";
+import OnayPage from "@/app/(dashboard)/onay/page";
+import BaglanPage from "@/app/(dashboard)/baglan/page";
 
 let seen: string[] = [];
 const realAdapter = apiClient.defaults.adapter;
@@ -64,6 +66,8 @@ describe("what a viewer's screens ask for", () => {
     ["the app shell", <DashboardLayout key="s"><p>child</p></DashboardLayout>],
     ["/bu-hafta", <BuHaftaPage key="b" />],
     ["/bulten", <BultenPage key="u" />],
+    ["/onay", <OnayPage key="o" />],
+    ["/baglan", <BaglanPage key="g" />],
   ])("%s asks only for allowlisted routes", async (_name, ui) => {
     asRole("viewer");
     mount(ui);

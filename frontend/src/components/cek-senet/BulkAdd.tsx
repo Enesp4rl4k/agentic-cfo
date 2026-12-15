@@ -60,7 +60,7 @@ export function BulkAdd() {
   if (!open) return <button type="button" className={button} onClick={() => setOpen(true)}>{copy.bulkOpen}</button>;
   const n = rows ? counts(rows) : null;
   return (
-    <section aria-label={copy.bulkTitle} className="space-y-3 rounded-md border border-border p-4">
+    <section aria-label={copy.bulkTitle} className="w-full min-w-0 space-y-3 rounded-md border border-border p-4">
       <h3 className="m-0 text-base font-semibold">{copy.bulkTitle}</h3>
       {done !== null && <p role="status" className="m-0 text-sm">{copy.bulkDone.replace("{n}", String(done))}</p>}
       {!rows && (
@@ -105,7 +105,6 @@ export function BulkAdd() {
           {(recheck.isError || add.isError) && <p role="alert" className="m-0 text-xs text-destructive">{apiErrorMessage(add.error ?? recheck.error)}</p>}
         </div>
       )}
-      {!rows && done !== null && <button type="button" className={button} onClick={() => { reset(); setOpen(false); }}>{copy.bulkClose}</button>}
     </section>
   );
 }

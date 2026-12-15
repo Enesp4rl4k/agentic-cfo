@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateRange } from "@/lib/format-date";
 import Link from "next/link";
 import { useI18n } from "@/hooks/useI18n";
 import type { RadarItem, RadarWeek } from "@/lib/api/ledger";
@@ -45,8 +46,7 @@ export function WeekDetail({ week, copy, fmt, locale }: { week: RadarWeek; copy:
       <span className="tc-eyebrow font-semibold" style={{ color: "var(--tc-ember-text)" }}>
         {copy.weekDetailEyebrow
           .replace("{week}", String(week.week))
-          .replace("{start}", week.start_date)
-          .replace("{end}", week.end_date)}
+          .replace("{start} – {end}", formatDateRange(week.start_date, week.end_date, locale))}
       </span>
       <h2 className="tc-display m-0 text-[26px] leading-[1.1]">{copy.weekDetailTitle}</h2>
       {empty ? (

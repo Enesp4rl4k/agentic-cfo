@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/format-date";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Copy, Mail, RefreshCw } from "lucide-react";
@@ -114,7 +115,7 @@ export function EpostaKutusu() {
                   <li key={m.id} className="text-xs">
                     <p className="truncate font-medium" title={m.konu}>{m.konu || email.noSubject}</p>
                     <p className="text-muted-foreground">
-                      {m.gonderen}{m.alindi ? ` · ${new Date(m.alindi).toLocaleString(dateTag)}` : ""}
+                      {m.gonderen}{m.alindi ? ` · ${formatDateTime(m.alindi, dateTag)}` : ""}
                     </p>
                     <ul className="mt-0.5 space-y-0.5">
                       {m.dosyalar.map((d, i) => (

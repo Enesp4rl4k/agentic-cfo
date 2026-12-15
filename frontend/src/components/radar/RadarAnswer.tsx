@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateRange } from "@/lib/format-date";
 import { useI18n } from "@/hooks/useI18n";
 import type { CashRadar } from "@/lib/api/ledger";
 import { formatDay } from "@/components/radar/basis";
@@ -17,8 +18,7 @@ export function RadarAnswer({ radar, copy, fmt, locale }: { radar: CashRadar; co
   const text = gap
     ? copy.answerGap
         .replace("{week}", String(gap.week))
-        .replace("{start}", gap.week_start)
-        .replace("{end}", gap.week_end)
+        .replace("{start} – {end}", formatDateRange(gap.week_start, gap.week_end, locale))
         .replace("{amount}", fmt(-gap.shortfall_cents / 100))
     : copy.answerClear;
   const opening = radar.opening_cash;

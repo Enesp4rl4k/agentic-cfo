@@ -389,10 +389,13 @@ export default function SMMMMuhasebecPage() {
     setLoading(true);
     setError(null);
     try {
-      const [profileRes, dashRes] = await Promise.all([
-        apiClient.get<SMMMMuhasebeci>("/smmm/profile"),
-        apiClient.get<DashboardData>("/smmm/dashboard"),
-      ]);
+      // The profile first: "no profile yet" is an answer (`registered: false`), and then there is no dashboard to ask for.
+      const profileRes = await apiClient.get<SMMMMuhasebeci & { registered?: boolean }>("/smmm/profile");
+      if (profileRes.data.registered === false) {
+        setNotRegistered(true);
+        return;
+      }
+      const dashRes = await apiClient.get<DashboardData>("/smmm/dashboard");
       setProfile(profileRes.data);
       setDashboard(dashRes.data);
       setNotRegistered(false);

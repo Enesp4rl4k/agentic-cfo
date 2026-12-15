@@ -222,7 +222,7 @@ describe("Verilerimi Bağla", () => {
 
       expect(await screen.findByText("Yüklemeden önce kontrol edin")).toBeInTheDocument();
       expect(screen.getByText(/3 satırda tutar okunamadı \(satır 14, 27, 31\)/)).toBeInTheDocument();
-      expect(screen.getByText(/Fark: 4.06/)).toBeInTheDocument();      // a mismatch shows its difference, never fixed
+      expect(screen.getByText(/Fark: ₺4,06/)).toBeInTheDocument();      // a mismatch shows its difference, never fixed
       expect(screen.getByText(/2 toplam\/özet satırı/)).toBeInTheDocument();
       expect(screen.getByText(/Dekont No/)).toBeInTheDocument();       // an unrecognised column is kept, said so
       expect(veriEkle).not.toHaveBeenCalled();
@@ -305,5 +305,31 @@ describe("Verilerimi Bağla", () => {
     expect(within(loop).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
       "/nakit-radari", "/onay", "/reports",
     ]);
+  });
+
+  it("guard: the statement preview and the recent uploads carry no ISO date and no raw decimal amount", async () => {
+    veriOnizle.mockResolvedValue({ dosyalar: [{
+      dosya: "ekstre.csv", durum: "onizleme", tanima: tanima({ tur: "bank_statement", alan: "cfo" }),
+      onizleme: {
+        imza: "a".repeat(64), bicim: { tur: "csv", kodlama: "cp1254", ayirici: ";", baslik_satiri: 7 },
+        eslesme: { eslesen: [], tutulan: [] }, sayilar: { okunan: 7, kabul: 7, bekleyen: 0, tekrar: null, yeni: null, hesaplanamayan: 0 },
+        atlanan: [], bekleyen: { sorunlar: [], satirlar: [] },
+        para: { kodlar: { TRY: 7 }, belirtilmemis_satir: 0, varsayilan_uygulanan: 0, taban_onayli: null, durum: "belirtilmis" },
+        tarih_araligi: { ilk: "2026-02-03", son: "2026-02-09" },
+        mutabakat: [{ durum: "tutmuyor", para: "TRY", acilis: "10000.00", hareket_toplami: "6995.94", kapanis: "16995.94", fark: "-6995.95", beklenen_kapanis: "16995.94" }],
+        ornek: [{ tarih: "2026-02-03", aciklama: "HAVALE", tutar_kurus: 1250000, yon: "income", para: "TRY" }],
+        uyarilar: [], onaylanabilir: true,
+      },
+    }] });
+    listJobs.mockResolvedValue([{ job_id: "a", status: "completed", filename: "x.xlsx", created_at: "2026-12-15T02:36:00", completed_at: null }]);
+    render(<BaglanPage />);
+    drop([new File(["x"], "ekstre.csv")]);
+    expect(await screen.findByText("Yüklemeden önce kontrol edin")).toBeInTheDocument();
+    expect(screen.getByText(/3 Şubat 2026 – 9 Şubat 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/açılış ₺10\.000,00 \+ hareketler ₺6\.995,94/)).toBeInTheDocument();
+    // the recent uploads show the company's clock: 02:36 UTC is 05:36 in Istanbul
+    expect(await screen.findByText(/05:36/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(document.body.textContent).not.toMatch(/\b\d+\.\d{2}\b(?!\d)/);
   });
 });

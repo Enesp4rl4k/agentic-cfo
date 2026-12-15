@@ -1,5 +1,6 @@
 "use client";
 
+import { proseDates } from "@/lib/format-date";
 import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
@@ -80,7 +81,7 @@ export function RunwayCard({
       </div>
       {basis === "assumed" && <p className="m-0 text-xs text-muted-foreground">{copy.runwayAssumedHint}</p>}
       <p className="m-0 text-sm text-muted-foreground" data-testid="runway-text">
-        {text}
+        {proseDates(text, locale)}
       </p>
       {uploadHref && canUpload && (
         <Link href={uploadHref} className="text-sm underline" data-testid="runway-upload">
