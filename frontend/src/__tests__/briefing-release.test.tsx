@@ -37,7 +37,7 @@ describe("bülten e-postasını serbest bırakma", () => {
     getBriefingDeliveries.mockResolvedValue([row("held")]);
     show();
     expect(await screen.findByText(/senin onayını bekliyor/)).toBeTruthy();
-    expect(screen.getByText(/2025-02-01 – 2025-02-07/)).toBeTruthy();
+    expect(screen.getByText(/1–7 Şubat 2025/)).toBeTruthy();
     expect(getBriefingDeliveries).toHaveBeenCalledWith("brief_org1_202505");
   });
 

@@ -207,7 +207,7 @@ def balance_reasons(opening: dict[str, Any] | None) -> list[dict[str, str]]:
     """Why a balance is only assumed, one sentence each, from the one opening dict: {code, text}.
 
     old_balance (older than the staleness limit), lagging_account (one account behind the others), thin_proof
-    (the statement's own chain is weak; the ONLY reason that says "zayıf kanıt"), identity_unresolved. A known,
+    (the statement's own chain is weak, ONE sentence listing every weakness; the ONLY reason that says "zayıf kanıt"), identity_unresolved. A known,
     current balance has none."""
     if not opening:
         return []
@@ -224,7 +224,9 @@ def balance_reasons(opening: dict[str, Any] | None) -> list[dict[str, str]]:
                     f"{a['behind_days']} gün eski. {UPLOAD_PROMPT}")})
     notes = [opening.get("basis_note"), *(a.get("basis_note") for a in accounts)]
     thin = sorted({p for n in notes if n for p in str(n).split("; ") if "ekstreye ait" not in p})
-    out.extend({"code": "thin_proof", "text": f"Bakiye zayıf kanıta dayanıyor ({p})"} for p in thin)
+    if thin:
+        # One sentence however many weaknesses: "Bakiye zayıf kanıta dayanıyor (a; b)", not the same opening twice.
+        out.append({"code": "thin_proof", "text": f"Bakiye zayıf kanıta dayanıyor ({'; '.join(thin)})"})
     if opening.get("identity_note"):
         out.append({"code": "identity_unresolved", "text": str(opening["identity_note"])})
     if not out and opening.get("basis") == "assumed":

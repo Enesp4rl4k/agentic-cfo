@@ -1,5 +1,6 @@
 "use client";
 
+import { proseDates } from "@/lib/format-date";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/hooks/useI18n";
@@ -42,7 +43,7 @@ export function BalanceDetails({
       )}
       {assumed && opening?.basis_note && (
         <p className="m-0 text-sm">
-          {copy.openingAssumed} {opening.basis_note}
+          {copy.openingAssumed} {proseDates(opening.basis_note, locale)}
         </p>
       )}
       {accounts.length > 1 && (

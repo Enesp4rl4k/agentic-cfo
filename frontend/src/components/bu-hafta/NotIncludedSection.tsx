@@ -1,5 +1,6 @@
 "use client";
 
+import { proseDates } from "@/lib/format-date";
 import { Card } from "@/components/ui/card";
 import { Section } from "@/components/bu-hafta/Section";
 import { formatDay } from "@/components/radar/basis";
@@ -29,7 +30,7 @@ export function NotIncludedSection() {
         <Card className="space-y-3 p-4">
           {view.lines.length > 0 && (
             <ul className="m-0 list-inside list-disc space-y-1 text-sm text-muted-foreground">
-              {view.lines.map((line) => <li key={line}>{line}</li>)}
+              {view.lines.map((line) => <li key={line}>{proseDates(line, locale)}</li>)}
             </ul>
           )}
           <dl className="m-0 space-y-1 text-sm">

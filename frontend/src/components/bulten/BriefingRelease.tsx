@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDateRange } from "@/lib/format-date";
+import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -32,6 +34,7 @@ function phaseOf(rows: { status: string }[]): Phase {
  */
 export function BriefingRelease({ briefing }: Readonly<{ briefing: MondayBriefing }>) {
   const { t } = useI18n();
+  const { org } = useOrgSettings();
   const copy = t.bulten.release;
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
@@ -56,7 +59,7 @@ export function BriefingRelease({ briefing }: Readonly<{ briefing: MondayBriefin
   const phase = phaseOf(deliveries.data ?? []);
   if (phase === "none") return null;
   const forbidden = (release.error as { status?: number } | null)?.status === 403;
-  const week = `${briefing.week_start} – ${briefing.week_end}`;
+  const week = formatDateRange(briefing.week_start, briefing.week_end, org?.locale || "tr-TR");
 
   return (
     <Card className="space-y-3 p-5">

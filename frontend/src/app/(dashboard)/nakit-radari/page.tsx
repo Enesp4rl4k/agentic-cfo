@@ -1,5 +1,8 @@
 "use client";
 
+import { useOrgLocale } from "@/hooks/useOrgLocale";
+import { formatDate, proseDates } from "@/lib/format-date";
+import { formatDateRange } from "@/lib/format-date";
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -42,6 +45,7 @@ type Fmt = (value: number) => string;
 
 function MondayBriefingSection({ copy }: { copy: Copy }) {
   const { t } = useI18n();
+  const locale = useOrgLocale();
   const queryClient = useQueryClient();
   const [recordedDecision, setRecordedDecision] = useState<string | null>(null);
   const canAnswer = useCan("edit").allowed; // the answer buttons are a writer's: the server refuses a viewer
@@ -110,7 +114,7 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
       </div>
 
       <p className="text-sm font-normal leading-relaxed text-foreground">
-        {briefing.full_text}
+        {proseDates(briefing.full_text, locale)}
       </p>
 
       {canUpload && !briefing.has_data && briefing.ledger_update !== "guncelleniyor" && briefing.upload_path && (
@@ -126,8 +130,8 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
               {copy.briefingActionLabel}
             </span>
           </div>
-          <p className="text-sm font-medium text-foreground">{briefing.action_title}</p>
-          <p className="text-xs text-muted-foreground">{briefing.action_detail}</p>
+          <p className="text-sm font-medium text-foreground">{proseDates(briefing.action_title, locale)}</p>
+          <p className="text-xs text-muted-foreground">{proseDates(briefing.action_detail ?? "", locale)}</p>
 
           <div className="pt-2">
             {!canAnswer ? null : recordedDecision ? (
@@ -193,6 +197,7 @@ function WeekRow({
   copy: Copy;
   fmt: Fmt;
 }) {
+  const locale = useOrgLocale();
   const below = known && week.end_balance_cents < 0;
   return (
     <tr className={cn("border-t border-border", gapWeek === week.week && "bg-destructive/5", selected && "bg-muted")}>
@@ -207,7 +212,7 @@ function WeekRow({
           {week.week}
         </button>
       </td>
-      <td className="px-3 py-2 text-xs text-muted-foreground tabular-nums">{week.start_date} – {week.end_date}</td>
+      <td className="px-3 py-2 text-xs text-muted-foreground tabular-nums">{formatDateRange(week.start_date, week.end_date, locale)}</td>
       <td className="px-3 py-2 text-right tabular-nums">
         {week.inflow_cents ? fmt(week.inflow_cents / 100) : "–"}
         <BasisSplitLine split={week.inflow_basis} copy={copy} fmt={fmt} />
@@ -276,6 +281,7 @@ function Weeks({
 }
 
 function NotCounted({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; fmt: Fmt }) {
+  const locale = useOrgLocale();
   const amounts: [string, number][] = [
     [copy.undatedReceivables, radar.undated_receivables_cents],
     [copy.undatedPayables, radar.undated_payables_cents],
@@ -290,7 +296,7 @@ function NotCounted({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; fmt: F
       <p className="text-sm font-semibold">{copy.notCountedTitle}</p>
       <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
         {radar.not_included.filter((line) => !inBlock.has(line)).map((line) => (
-          <li key={line}>{line}</li>
+          <li key={line}>{proseDates(line, locale)}</li>
         ))}
       </ul>
       {awaiting ? (
@@ -302,7 +308,7 @@ function NotCounted({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; fmt: F
           ].map(({ label, line }) =>
             line ? (
               <p key={label} className="text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">{label}:</span> {line.text}{" "}
+                <span className="font-medium text-foreground">{label}:</span> {proseDates(line.text, locale)}{" "}
                 {canAnswer && (
                   <Link href={line.path} className="font-medium underline underline-offset-2">
                     {line === awaiting.documents ? copy.heldReview : copy.awaitingOpen}
@@ -344,7 +350,7 @@ function NotCounted({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; fmt: F
           <ul className="mt-1 space-y-1 text-sm">
             {radar.overdue_receivables.map((item) => (
               <li key={item.id} className="flex justify-between gap-3">
-                <span>{item.counterparty} <span className="text-xs text-muted-foreground">({copy.expectedOn} {item.expected_date})</span></span>
+                <span>{item.counterparty} <span className="text-xs text-muted-foreground">({copy.expectedOn} {formatDate(item.expected_date, locale)})</span></span>
                 <span className="font-medium tabular-nums">{fmt(item.amount_cents / 100)}</span>
               </li>
             ))}
@@ -428,7 +434,7 @@ export default function NakitRadariPage() {
   const detailWeek = radar?.weeks.find((w) => w.week === selectedWeek) ?? null;
   const period =
     radar && radar.weeks.length > 0
-      ? `${radar.weeks[0].start_date} – ${radar.weeks[radar.weeks.length - 1].end_date}`
+      ? formatDateRange(radar.weeks[0].start_date, radar.weeks[radar.weeks.length - 1].end_date, locale)
       : null;
 
   return (
@@ -503,7 +509,7 @@ export default function NakitRadariPage() {
                     locale={locale}
                   />
                 </Card>
-                <Shortfall radar={radar} copy={copy} fmt={fmt} />
+                <Shortfall radar={radar} copy={copy} fmt={fmt} locale={locale} />
                 <WhatIfRadarPanel copy={copy} fmt={fmt} />
                 <div className="flex flex-wrap items-start gap-4">
                   <div className="min-w-0 flex-[999_1_520px]">

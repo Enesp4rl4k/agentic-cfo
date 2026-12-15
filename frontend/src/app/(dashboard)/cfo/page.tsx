@@ -22,6 +22,8 @@ import { CompanyRunway } from "@/components/radar/CompanyRunway";
 import { isKnown, nonNegative } from "@/lib/missing";
 import { useActiveCFOJob } from "@/hooks/useCompanyContext";
 import { useI18n } from "@/hooks/useI18n";
+import { formatDateTime } from "@/lib/format-date";
+import { formatCompactTick } from "@/lib/format-amount";
 import { formatPercentLocale, cn } from "@/lib/utils";
 import { plainNarrative } from "@/lib/narrative-text";
 import { codeLabel } from "@/lib/i18n/codes";
@@ -57,8 +59,7 @@ function localeTag(locale: string): string {
 
 /** An axis tick in the reader's locale: `₺60 B` in Turkish, `₺60K` in English. */
 function moneyTick(v: number, symbol: string, locale: string): string {
-  const n = new Intl.NumberFormat(localeTag(locale), { notation: "compact", maximumFractionDigits: 0 }).format(v);
-  return `${symbol}${n}`;
+  return formatCompactTick(v, symbol, localeTag(locale));
 }
 
 /** `2026-11` as a month name in the reader's locale (`Kas 26`), not the bare month number. */
@@ -438,6 +439,9 @@ function ReportsSection({ jobId }: { jobId: string }) {
   const { data: reports, isLoading } = useReports(jobId);
   const { locale, t } = useI18n();
   const cfo = t.roleDashboards.cfo;
+  // A report without a title is named by its kind in words ("Tam Finansal Rapor"), never by the code ("full").
+  const kinds = t.reports.types as Record<string, { label: string } | undefined>;
+  const nameOf = (r: { title?: string | null; report_type: string }) => r.title ?? kinds[r.report_type]?.label ?? r.report_type;
 
   if (isLoading) {
     return (
@@ -467,9 +471,9 @@ function ReportsSection({ jobId }: { jobId: string }) {
           <div className="flex items-center gap-3 min-w-0">
             <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{r.title ?? r.report_type}</p>
+              <p className="truncate text-sm font-medium">{nameOf(r)}</p>
               <p className="text-xs text-muted-foreground">
-                {new Date(r.created_at).toLocaleDateString(localeTag(locale))}
+                {formatDateTime(r.created_at, localeTag(locale))}
               </p>
             </div>
           </div>
@@ -482,7 +486,7 @@ function ReportsSection({ jobId }: { jobId: string }) {
               "px-3 py-1.5 text-xs font-medium text-muted-foreground",
               "transition-colors hover:border-primary/30 hover:text-primary"
             )}
-            aria-label={cfo.body.downloadAria.replace("{title}", String(r.title ?? r.report_type))}
+            aria-label={cfo.body.downloadAria.replace("{title}", nameOf(r))}
           >
             <Download className="h-3 w-3" aria-hidden="true" />
             {cfo.body.download}

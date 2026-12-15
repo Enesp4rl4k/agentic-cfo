@@ -328,4 +328,21 @@ describe("Bu hafta", () => {
       expect((screen.getByText(label) as HTMLButtonElement).disabled).toBe(false);
     }
   });
+
+  it("guard: nothing it renders carries an ISO date, in labels or in the server's own sentences", async () => {
+    getCashRadar.mockResolvedValue(radar({
+      shortfall: { week: 2, week_start: "2026-12-22", week_end: "2026-12-28", shortfall_cents: 50_000_00, driver: "x", actions: [] },
+      runway: {
+        status: "computed", level: "warning", basis: "assumed", runway_months: 2.9, attention: true, cash_gone: false, stale: false, upload_path: null,
+        message: "DİKKAT: nakit pisti yaklaşık 2,9 ay. Bu bakiye 15 gün önceki ekstreden (30 Kasım 2026); ödeme 2026-12-16 vadeli.",
+      },
+      not_included: ["Vadesi 2026-12-20 olan bir fatura hesaba katılmadı."],
+    }));
+    getMondayBriefing.mockResolvedValue(briefing({ sentence_action: "Bu haftanın en kritik yükümlülüğü, 2026-12-16 vadeli ₺64.500,00 tutarındaki ödemedir." }));
+    show();
+    expect(await screen.findByText(/22–28 Aralık 2026/)).toBeTruthy();
+    expect((await screen.findAllByText(/16 Aralık 2026 vadeli/)).length).toBeGreaterThan(0);
+    const iso = (document.body.textContent ?? "").match(/.{0,40}\d{4}-\d{2}-\d{2}.{0,20}/g);
+    expect(iso).toBeNull();
+  });
 });

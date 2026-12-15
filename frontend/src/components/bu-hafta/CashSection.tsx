@@ -37,7 +37,7 @@ export function CashSection() {
             </div>
           )}
           <Runway radar={radar} copy={t.cashRadar} locale={locale} />
-          <Shortfall radar={radar} copy={t.cashRadar} fmt={fmt} />
+          <Shortfall radar={radar} copy={t.cashRadar} fmt={fmt} locale={locale} />
         </div>
       )}
     </Section>

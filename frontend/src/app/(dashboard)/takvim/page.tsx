@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate, formatDateRange, proseDates } from "@/lib/format-date";
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -167,7 +168,7 @@ export default function TakvimPage() {
                   <div className="space-y-0.5">
                     <h2 className="tc-eyebrow m-0 text-[11px] text-muted-foreground">{copy.weekLabel.replace("{n}", String(w.week))}</h2>
                     <p className="tc-mono m-0 text-[11px] text-muted-foreground">
-                      {w.start_date.slice(5)} – {w.end_date.slice(5)}
+                      {formatDateRange(w.start_date, w.end_date, locale)}
                     </p>
                     <p className="m-0 text-xs text-muted-foreground">
                       {copy.closing}{" "}
