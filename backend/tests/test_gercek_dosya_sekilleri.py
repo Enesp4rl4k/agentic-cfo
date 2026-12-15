@@ -31,7 +31,7 @@ TANIMA: dict[str, tuple[str, str | None, tuple[str, ...]]] = {
     "banka_xlsx_kaymis_cok_satirli.xlsx": (*BANKA, ()),
     "banka_xlsx_metin_hucreler.xlsx": (*BANKA, ()),
     "banka_xlsx_iki_satirli_baslik.xlsx": (*BANKA, ()),
-    "banka_html_xls.xls": (TANINMADI, None, ("xlsx",)),
+    "banka_html_xls.xls": (*BANKA, ()),
     "banka_pdf_metin.pdf": (KESIN, "finansal_belge", ()),
     "banka_pdf_bilinmeyen_banka.pdf": (KESIN, "finansal_belge", ()),
     "luca_fatura_aktarim_sablonu.csv": (TANINMADI, None, ("tutar", "e-Fatura XML", "Excel (.xlsx)")),
@@ -131,10 +131,11 @@ async def test_a_statement_that_states_its_currency_needs_no_base(tmp_path: Path
 
 
 @pytest.mark.asyncio
-async def test_an_html_table_named_xls_is_refused_with_the_way_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+async def test_an_html_table_named_xls_is_read_as_the_table_it_is(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     sonuc, kabul, bekleyen = await _calistir("banka_html_xls.xls", tmp_path, monkeypatch)
-    assert not sonuc.ok and sonuc.halt and not kabul and not bekleyen
-    assert "Excel Çalışma Kitabı (.xlsx)" in sonuc.detail
+    # The table is read (three rows, amounts to the kuruş); the file does not say which way money moved, so none is booked.
+    assert not kabul and sorted(r["amount_cents"] for r in bekleyen) == [125000, 348050, 750000]
+    assert all(r["hold_reasons"] == ["direction_file_unknown"] for r in bekleyen)
 
 
 def test_the_mizan_is_previewed_not_booked_and_its_total_row_is_not_an_account():

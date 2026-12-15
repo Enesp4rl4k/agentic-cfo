@@ -140,7 +140,7 @@ def read_sheets(data: bytes, ext: str) -> list[tuple[str | None, list[list[Any]]
 
 
 def read_sheets_full(data: bytes, ext: str) -> list[tuple[str | None, list[list[Any]], bool]]:
-    """Every sheet's rows as (sheet name, rows) for an `xlsx`, `csv` or `txt` file's bytes, read in the child.
+    """Every sheet's rows as (sheet name, rows) for an `xlsx`, `xls`, `csv` or `txt` file's bytes, read in the child.
 
     Raises `SheetOkunamadi` for a limit, a damaged file, a timeout or a busy system.
     """
@@ -153,7 +153,7 @@ def read_sheets_full(data: bytes, ext: str) -> list[tuple[str | None, list[list[
         raise SheetOkunamadi("sheet_too_large", size_mb=f"{len(data) / 1024 / 1024:.1f}", limit_mb=s.max_upload_size_mb)
     argv = [
         *(_WORKER_COMMAND or [sys.executable, "-m", "app.services.sheet_child"]),
-        "xlsx" if ext == "xlsx" else "csv", str(s.sheet_child_memory_mb), str(2 * s.sheet_parse_timeout_seconds),
+        ext if ext in ("xlsx", "xls") else "csv", str(s.sheet_child_memory_mb), str(2 * s.sheet_parse_timeout_seconds),
         json.dumps(limits),
     ]
     outcome = pdf_isolation.run_worker(argv, timeout_s=s.sheet_parse_timeout_seconds, stdin_data=data, label=f"a .{ext} upload")
