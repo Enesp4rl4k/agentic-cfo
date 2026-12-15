@@ -43,7 +43,6 @@ function stateNotes(r: ChangeRecord, copy: Copy): string[] {
   if (r.days_overdue !== undefined) notes.push(fill(copy.daysOverdue, { n: r.days_overdue }));
   if (r.still_open) notes.push(copy.stillOpen);
   if (r.rows_added) notes.push(fill(copy.rowsAdded, { n: r.rows_added }));
-  if (r.status) notes.push(fill(copy.fileStatus, { status: r.status }));
   return notes.filter((n): n is string => Boolean(n));
 }
 

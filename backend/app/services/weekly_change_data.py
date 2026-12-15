@@ -18,7 +18,7 @@ from app.models.decision import Decision
 from app.models.held_transaction import PENDING, HeldTransaction
 from app.services import decisions
 from app.services.decision_history_labels import KIND_LABELS
-from app.services.weekly_change_items import RECORD_LIMIT
+from app.services.weekly_change_items import RECORD_LIMIT, aware
 
 
 async def uploads_since(db: AsyncSession, org_id: str, cutoff: datetime) -> list[AnalysisJob]:
@@ -49,7 +49,7 @@ async def new_data(db: AsyncSession, org_id: str, cutoff: datetime, jobs: list[A
     pending_new = await _count_held(db, org_id, HeldTransaction.status == PENDING, HeldTransaction.created_at > cutoff)
     resolved = await _count_held(db, org_id, HeldTransaction.resolved_at.is_not(None), HeldTransaction.resolved_at > cutoff)
     records = [
-        {"id": j.id, "label": j.filename, "status": j.status, "created_at": j.created_at.isoformat(),
+        {"id": j.id, "label": j.filename, "status": j.status, "created_at": aware(j.created_at).isoformat(),
          "rows_added": added.get(j.id, 0), "path": "/upload"}
         for j in jobs[:RECORD_LIMIT]
     ]

@@ -269,7 +269,7 @@ async def test_a_read_only_member_is_refused_it_is_not_on_the_viewer_allowlist(c
 
 
 async def test_a_role_that_may_not_read_statements_gets_the_figures_without_them(client):
-    owner, org_id, _, _ = await _two_weeks(client, "degisim-analist@example.com")
+    _, org_id, _, _ = await _two_weeks(client, "degisim-analist@example.com")
     analyst = await _member(client, "degisim-analist-uye@example.com", org_id, "analyst")
     rows = (await _get(client, analyst))["rows"]
     assert rows["promises"] == {"restricted": True}

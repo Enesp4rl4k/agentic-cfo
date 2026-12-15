@@ -8,6 +8,7 @@ import { useI18n } from "@/hooks/useI18n";
 import type {
   BalanceRow,
   ChangeBlock,
+  ChangeOrigin,
   ChangeTotal,
   DecisionChanges,
   NewData,
@@ -40,19 +41,18 @@ function Note({ children }: Readonly<{ children: ReactNode }>) {
   return <p className="m-0 text-xs text-muted-foreground">{children}</p>;
 }
 
-/** How many of a block's records are which kind of news; said only when some record says. */
+/** How many of a block's records are which kind of news; only the kinds that occur are said, and none when no record says. */
 function OriginCounts({ block }: Readonly<{ block: ChangeBlock }>) {
   const { t } = useI18n();
-  if (ORIGIN_ORDER.every((o) => !block.origins[o])) return null;
-  return (
-    <Note>
-      {fill(t.degisim.originCounts, {
-        world: block.origins.world,
-        newData: block.origins.new_data,
-        undetermined: block.origins.undetermined,
-      })}
-    </Note>
-  );
+  const copy = t.degisim;
+  const templates: Record<ChangeOrigin, string> = {
+    world: copy.originCountWorld,
+    new_data: copy.originCountNewData,
+    undetermined: copy.originCountUndetermined,
+  };
+  const parts = ORIGIN_ORDER.filter((o) => block.origins[o] > 0).map((o) => fill(templates[o], { n: block.origins[o] }));
+  if (parts.length === 0) return null;
+  return <Note>{parts.join("; ")}</Note>;
 }
 
 export function BalanceCard({ row, locale }: Props & Readonly<{ row: BalanceRow }>) {

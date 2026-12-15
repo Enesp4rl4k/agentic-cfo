@@ -4194,7 +4194,9 @@ export type MessageTree = {
     originWorld: string;
     originNewData: string;
     originUndetermined: string;
-    originCounts: string;
+    originCountWorld: string;
+    originCountNewData: string;
+    originCountUndetermined: string;
     balanceTitle: string;
     balanceThen: string;
     balanceNow: string;
@@ -9082,7 +9084,9 @@ export const en: MessageTree = {
     originWorld: "Happened during the week",
     originNewData: "Comes from newly uploaded data",
     originUndetermined: "Cannot be told apart",
-    originCounts: "{world} happened during the week; {newData} come from newly uploaded data; {undetermined} cannot be told apart",
+    originCountWorld: "{n} happened during the week",
+    originCountNewData: "{n} come from newly uploaded data",
+    originCountUndetermined: "{n} cannot be told apart",
     balanceTitle: "Bank balance ({currency})",
     balanceThen: "Last week: {amount} (statement of {date})",
     balanceNow: "Now: {amount} (statement of {date})",

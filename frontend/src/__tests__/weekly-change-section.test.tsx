@@ -84,7 +84,7 @@ describe("WeeklyChangeSection", () => {
     const card = await screen.findByTestId("change-collected");
     expect(within(card).getByText("Geçen hafta açık olan 2 alacak şimdi kapandı: ₺20.000,00")).toBeInTheDocument();
     expect(within(card).getByText("1 tanesinde söz verilmişti")).toBeInTheDocument();
-    expect(within(card).getByText(/1 hafta içinde oldu; 1 yeni yüklenen veriden geliyor; 0 ayırt edilemiyor/)).toBeInTheDocument();
+    expect(within(card).getByText("1 tanesi hafta içinde oldu; 1 tanesi yeni yüklenen veriden geliyor")).toBeInTheDocument();
     expect(screen.queryByTestId("record-r1")).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Kayıtları göster (2)" }));
     const first = screen.getByTestId("record-r1");
