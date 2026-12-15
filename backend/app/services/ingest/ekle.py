@@ -114,7 +114,10 @@ async def _finansal_ekle(
     `besleme` is the provenance of a job made by OUR OWN fetch code (`feed.FeedResult.feed_meta`): it is written onto
     the job here, out of band, and is passed only by `islemleri_ekle`. The upload page, the mail inbox and every other
     caller of `dosyalari_ekle` never pass it, and nothing in a file's content can set it."""
-    hazir = await asyncio.to_thread(hazirla, veri, dosya_adi, tanima)
+    try:
+        hazir = await asyncio.to_thread(hazirla, veri, dosya_adi, tanima)
+    except OkunamayanDosya as exc:      # a list the reader will not guess at (several sheets): said, nothing saved
+        return {"durum": REDDEDILDI, "mesaj": str(exc)}
     veri, uzanti, kaynak = hazir.veri, hazir.uzanti, hazir.kaynak
     try:
         validate_magic_bytes(uzanti, veri[:8])

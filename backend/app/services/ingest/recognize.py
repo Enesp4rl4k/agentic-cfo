@@ -18,7 +18,9 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from app.core.turkish import fold
+from app.services.ingest import acik_kalem
 from app.services.ingest import schemas as S
+from app.services.ingest.acik_kalem import CARI_ANAHTARLARI, FATURA_NO_ANAHTARLARI, VADE_ANAHTARLARI
 from app.services.ingest.dosya_sinyalleri import (
     BELIRSIZ_PARA_SUTUNU,
     BELIRSIZ_TARIH_SUTUNU,
@@ -59,6 +61,8 @@ BILINEN: set[str] = {k for m in _ESLER.values() for k in m}
 # (type, header key) → the column is monthly and is written as a year
 _AYLIK: set[tuple[str, str]] = {(s.tur, anahtar(e)) for s in S.SEMALAR for a in s.alanlar for e in a.aylik}
 _KATEGORI: dict[str, str] = {fold(tr): en for tr, en in S.KATEGORI_DEGERLERI.items()}
+_FATURA_ROLLERI: dict[str, str] = {**dict.fromkeys(FATURA_NO_ANAHTARLARI, "fatura no"), **dict.fromkeys(CARI_ANAHTARLARI, "cari"),
+                                   **dict.fromkeys(VADE_ANAHTARLARI, "vade")}
 
 
 @dataclass
@@ -109,6 +113,7 @@ def _eslestir(sema: S.Sema, basliklar: list[str]) -> Aday:
     return Aday(sema.tur, sema.alan, sema.etiket, eslesen, eksik, len(eslesen))
 
 
+_KDV_SUTUNLARI = frozenset({"matrah", "kdv", "kdv tutari", "kdv hari\u00e7", "kdv haric tutar"})
 # What to do instead, said once: a pre-accounting list is not read, the statement and the e-documents are.
 _BASKA_YOL = ("Banka ekstresini bankanızın internet şubesinden Excel (.xlsx) ya da CSV olarak, faturaları e-Fatura XML "
               "ya da PDF olarak yükleyin.")
@@ -118,20 +123,75 @@ _FIS_ILETISI = ("Bu dosya bir muhasebe fişi / yevmiye dökümü gibi görünüy
                 "sütunu var); mizan değildir, çünkü mizan hesap başına tek satırdır. Okunmadı. Mizanı Hesap Kodu, Hesap Adı, "
                 "Borç, Alacak, Borç Bakiye, Alacak Bakiye sütunlarıyla yükleyin. " + _BASKA_YOL)
 
+# The kinds of table a company owner uploads, and the only ones a refusal talks about: nobody is told about a type they never heard of.
+_MALI_TURLER = (S.BANKA_EKSTRESI, S.ACIK_KALEM, S.MIZAN)
+# The columns that only an invoice list has: two of them make a file an invoice list, whatever else it resembles.
+_FATURA_ISARETLERI = frozenset({"cari", "vade", "fatura no"})
+_GOSTERILEN_ADLAR = {
+    "tarih": "Tarih", "açıklama": "Açıklama", "cari": "Cari (Unvan / Firma / Müşteri / Tedarikçi)", "vade": "Vade (Vade Tarihi)",
+    "fatura no": "Fatura No (Belge No / Evrak No)", "hesap kodu": "Hesap Kodu",
+}
+_TUTAR_ADLARI = {
+    S.BANKA_EKSTRESI: "Tutar (ya da Borç ve Alacak)",
+    S.ACIK_KALEM: "Tutar (ya da Kalan, ya da Borç ve Alacak); alacak mı borç mu olduğunu Tür sütunu ya da ayrı Borç / Alacak sütunları söyler",
+    S.MIZAN: "Borç ve Alacak (ya da Borç Bakiye ve Alacak Bakiye)",
+}
+_MAX_GORULEN_BASLIK = 15
+
+
+def _gosterilen(ad: str, tur: str) -> str:
+    return _TUTAR_ADLARI[tur] if " / " in ad else _GOSTERILEN_ADLAR.get(ad, ad.capitalize())
+
+
+def _tur_satiri(a: Aday) -> str:
+    """One supported type: the columns it needs, and which of them this file does not have."""
+    sema = S.SEMA_BY_TUR[a.tur]
+    gerek = [_gosterilen(f.ad, a.tur) for f in sema.alanlar if f.zorunlu]
+    if sema.en_az_biri:
+        gerek.append(_TUTAR_ADLARI[a.tur])
+    eksik = [_gosterilen(e, a.tur).split(";")[0] for e in a.eksik]
+    return f"{a.etiket}: {', '.join(gerek)}." + (f" Bu dosyada olmayan: {', '.join(eksik)}." if eksik else "")
+
+
+def gorulen_basliklar(basliklar: list[str]) -> str:
+    """The header cells of the file as the person wrote them (never more than a screenful, each cut short)."""
+    dolu = [h.strip()[:40] for h in basliklar if h and h.strip()]
+    return ", ".join(dolu[:_MAX_GORULEN_BASLIK]) + (" ..." if len(dolu) > _MAX_GORULEN_BASLIK else "") if dolu else "(başlık satırı bulunamadı)"
+
+
+def anlayamadim_metni(basliklar: list[str], adaylar: list[Aday]) -> str:
+    """The refusal when no supported type fits, or two do: what the file has, and what each supported type needs."""
+    mali = sorted((a for a in adaylar if a.tur in _MALI_TURLER), key=lambda a: _MALI_TURLER.index(a.tur))
+    return ("Bu dosyanın türünü anlayamadım. Dosyada gördüğüm başlıklar: " + gorulen_basliklar(basliklar) + ". "
+            "Okuyabildiğim dosyalar ve gerektirdikleri başlıklar: " + " ".join(_tur_satiri(a) for a in mali)
+            + " Fatura ya da ön muhasebe listesiyse (matrah / KDV dökümü gibi) bu sürüm okumaz; yalnızca kalan tutarı olan açık "
+            "fatura listesi okunur: tutar sütununu 'Tutar', 'Kalan' ya da 'Borç' ve 'Alacak' adıyla yazın. "
+            "Başlıkları bu adlardan biriyle yazıp dosyayı yeniden yükleyin. " + _BASKA_YOL)
+
+
+def _mali_kural(uyan: list[Aday], adaylar: list[Aday], basliklar: list[str]) -> list[Aday]:
+    """Weak evidence is not evidence. An invoice list is not a statement; and a file that has two of an invoice list's own
+    columns (cari, vade, fatura no) is never filed under an unrelated kind (a "Hizmet" and a "Tutar" column do not make an
+    invoice list a cloud bill): it is an invoice list, a statement, or nothing the reader knows."""
+    if any(a.tur == S.ACIK_KALEM for a in uyan):
+        uyan = [a for a in uyan if a.tur != S.BANKA_EKSTRESI]
+    if _KDV_SUTUNLARI & {anahtar(h) for h in basliklar if h}:
+        # An invoice register (net amount and VAT per rate) is not an open-item list: it says what was invoiced, not what is still open.
+        uyan = [a for a in uyan if a.tur != S.ACIK_KALEM]
+    acik = next(a for a in adaylar if a.tur == S.ACIK_KALEM)
+    if len(_FATURA_ISARETLERI & set(acik.eslesen)) >= 2:
+        uyan = [a for a in uyan if a.tur in _MALI_TURLER]
+    return uyan
+
 
 def tabloyu_tani(tablo: Tablo) -> Tanima:
     adaylar = [_eslestir(s, tablo.basliklar) for s in S.SEMALAR]
-    uyan = sorted((a for a in adaylar if not a.eksik), key=lambda a: -a.aciklanan)
     n = len(tablo.satirlar) - len(tablo.toplam_satirlari)
+    uyan = _mali_kural(sorted((a for a in adaylar if not a.eksik), key=lambda a: -a.aciklanan), adaylar, tablo.basliklar)
     if not uyan:
-        yakin = sorted(adaylar, key=lambda a: (len(a.eksik), -a.aciklanan))[:2]
-        en = yakin[0]
-        return Tanima(
-            TANINMADI, adaylar=yakin, satir_sayisi=n, sayfa=tablo.sayfa, tablo=tablo,
-            ozet=(f"Dosya tanınamadı. En yakın tür '{en.etiket}', ama şu sütunlar bulunamadı: "
-                  f"{', '.join(en.eksik)}. Sütun adlarını kontrol edin ya da türü kendiniz seçin. "
-                  "Fatura ya da ön muhasebe listesiyse bu sürüm okumaz. " + _BASKA_YOL),
-        )
+        yakin = sorted((a for a in adaylar if a.tur in _MALI_TURLER), key=lambda a: (len(a.eksik), -a.aciklanan))[:2]
+        return Tanima(TANINMADI, adaylar=yakin, satir_sayisi=n, sayfa=tablo.sayfa, tablo=tablo,
+                      ozet=anlayamadim_metni(tablo.basliklar, adaylar))
     en_iyi = uyan[0]
     if en_iyi.tur == S.MIZAN and _FIS_SUTUNLARI & {anahtar(h) for h in tablo.basliklar if h}:
         return Tanima(TANINMADI, adaylar=[en_iyi], satir_sayisi=n, sayfa=tablo.sayfa, tablo=tablo, ozet=_FIS_ILETISI)
@@ -142,6 +202,9 @@ def tabloyu_tani(tablo: Tablo) -> Tanima:
             ozet=("Bu dosya birden fazla türe uyuyor: " + " ya da ".join(f"'{a.etiket}'" for a in esit)
                   + ". Hangisi olduğunu seçin."),
         )
+    if en_iyi.tur == S.ACIK_KALEM:  # the same count the preview and the save use: the totals row it finds is not a record
+        okuma = acik_kalem.oku(tablo).tablo
+        n = len(okuma.satirlar) - len(okuma.toplam_satirlari)
     ozet = f"{en_iyi.etiket} olarak tanındı: {n} kayıt, {len(en_iyi.eslesen)} sütun eşleşti."
     aylik = [h for h in en_iyi.eslesen.values() if (en_iyi.tur, anahtar(h)) in _AYLIK]
     if aylik:
@@ -243,13 +306,26 @@ def tani(veri: bytes, dosya_adi: str) -> Tanima:
         if tablo is not None:
             sonuclar.append(tabloyu_tani(tablo))
     if not sonuclar:
-        return Tanima(TANINMADI, ozet=(
-            "Dosyada tanıdık bir sütun başlığı bulunamadı. İlk satırlarda 'Tarih', 'Açıklama', "
-            "'Ad Soyad', 'Kampanya' gibi başlıkların olduğu bir liste yükleyin. "
-            "Fatura ya da ön muhasebe listesiyse bu sürüm okumaz. " + _BASKA_YOL))
+        return Tanima(TANINMADI, ozet=anlayamadim_metni(_ilk_satir(sayfalar), [_eslestir(s, []) for s in S.SEMALAR]))
+    fatura_sayfalari = [t for t in sonuclar if t.durum == KESIN and t.tur == S.ACIK_KALEM]
+    if len(fatura_sayfalari) > 1:
+        return Tanima(TANINMADI, adaylar=[], sayfa=None, ozet=(
+            f"Bu çalışma kitabında {len(fatura_sayfalari)} sayfa açık fatura listesi: "
+            + ", ".join(f"'{t.sayfa}'" for t in fatura_sayfalari)
+            + ". Her yüklemede tek liste okunur; hangi sayfanın okunacağını ben seçmiyorum. Listeleri tek sayfada birleştirip "
+              "ya da sayfaları ayrı dosyalar olarak yükleyin."))
     sira = {KESIN: 0, BELIRSIZ: 1, TANINMADI: 2}
     # A workbook: the sheet that is most clearly something, then the one with the most rows.
     return sorted(sonuclar, key=lambda t: (sira[t.durum], -t.satir_sayisi))[0]
+
+
+def _ilk_satir(sayfalar: list[tuple[str | None, list[list[Any]]]]) -> list[str]:
+    """The first row with anything in it, within the first rows of the first sheet that has one: what a person calls "the headers"."""
+    for _ad, rows in sayfalar:
+        for row in rows[:25]:
+            if dolu := [str(c) for c in row if not bos(c)]:
+                return dolu
+    return []
 
 
 def tabloyu_sec(veri: bytes, dosya_adi: str, tur: str) -> Tablo | None:
@@ -350,7 +426,15 @@ def standart_csv(tablo: Tablo, tur: str) -> tuple[str, dict[str, str]]:
                 shown = f"{ad} ({next(iter(kodlar))})"
             cikis.append((i, shown, alan_by_ad[ad], 12 if (tur, anahtar(h)) in _AYLIK else 1))
         elif h:
-            cikis.append((i, h, None, 1))
+            # The three columns that open an invoice are read by the statement reader under these names, so they are
+            # reported as read (and named so) here: what the preview says about a column is what the reader does with it.
+            rol = _FATURA_ROLLERI.get(fold(h.strip())) if tur == S.BANKA_EKSTRESI else None
+            if rol and rol not in kullanilan:
+                kullanilan.add(rol)
+                eslesme[rol] = h
+                cikis.append((i, rol, None, 1))
+            else:
+                cikis.append((i, h, None, 1))
 
     # A statement's date and amount cells are read by the ONE routine (dosya_sinyalleri.satirlari_coz) that
     # `rows._try_parse_csv` also runs on every statement it reads; running it here makes the normalised file carry the

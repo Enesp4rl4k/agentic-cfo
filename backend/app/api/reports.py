@@ -11,6 +11,7 @@ from app.api.access import load_owned_job, owned_job
 from app.api.auth import get_current_user
 from app.core.clock import business_today
 from app.core.http_headers import content_disposition
+from app.core.timeutil import as_utc
 from app.database import get_db
 from app.models.analysis_job import AnalysisJob
 from app.models.report import Report, ReportFormat
@@ -74,7 +75,7 @@ async def list_reports(
                 "report_type": r.report_type,
                 "report_format": r.report_format,
                 "has_file": bool(r.file_path and os.path.exists(r.file_path)),
-                "created_at": r.created_at.isoformat(),
+                "created_at": as_utc(r.created_at).isoformat(),   # an instant with its offset: SQLite hands back a naive UTC value
             }
             for r in reports
         ],

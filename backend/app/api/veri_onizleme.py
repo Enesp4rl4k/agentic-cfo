@@ -260,7 +260,7 @@ async def _ekstre_onizle(
             "olasi_mukerrer": olasi["adet"],
         },
         "olasi_mukerrer": olasi,
-        "sutun_kararlari": sutun_kararlari(hazir.tablo) if hazir.tablo is not None else [],
+        "sutun_kararlari": sutun_kararlari(hazir.karar_tablosu or hazir.tablo) if hazir.tablo is not None else [],
         "atlanan": _atlananlar(counts),
         "bekleyen": _bekleyenler(bekleyen, hazir, olasi_bekleyen),
         "para": _para(kabul, bekleyen, taban),
@@ -294,7 +294,7 @@ async def onizle(
             sonuc.update(durum=TANINMADI, mesaj=tanima.ozet)
         elif tanima.tur == S.MIZAN:
             sonuc.update(await _mizan_onizle(veri, ad))
-        elif tanima.tur == S.BANKA_EKSTRESI and tanima.alan == "cfo":
+        elif tanima.tur in (S.BANKA_EKSTRESI, S.ACIK_KALEM) and tanima.alan == "cfo":
             imza = hashlib.sha256(veri).hexdigest()
             if imza in gorulen:
                 sonuc.update(durum=MUKERRER, mesaj="Bu dosya bu gönderimde bir kez daha var; bir kez eklendi.")

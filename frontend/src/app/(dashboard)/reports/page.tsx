@@ -23,6 +23,7 @@ import { useJobs, useReports } from "@/hooks/useCFO";
 import { pickReportJob } from "@/lib/reports-job";
 import { downloadReport } from "@/lib/api/cfo";
 import { fetchWithAuth } from "@/lib/api/client";
+import { formatMoment } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
 import { PageHead } from "@/components/brand-app/PageHead";
@@ -149,7 +150,7 @@ function JsonPreviewModal({
             <div>
               <p className="text-sm font-semibold">{typeLabel}</p>
               <p className="text-xs text-muted-foreground">
-                {rep.jsonPreview.replace("{date}", new Date(report.created_at).toLocaleString(dateTag))}
+                {rep.jsonPreview.replace("{date}", formatMoment(report.created_at, dateTag))}
               </p>
             </div>
           </div>
@@ -263,13 +264,7 @@ function ReportCard({ report }: { report: ReportMeta }) {
           <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <Clock className="h-3 w-3" aria-hidden="true" />
-              {new Date(report.created_at).toLocaleString(dateTag, {
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+              {formatMoment(report.created_at, dateTag)}
             </span>
           </div>
         </div>

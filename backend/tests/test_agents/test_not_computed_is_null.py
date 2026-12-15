@@ -173,9 +173,11 @@ def test_excel_export_says_not_computed_instead_of_listing_zeros():
         ExcelReportExporter().export(state["pnl"], state["cashflow"], {}, path)
         import openpyxl
 
-        ws = openpyxl.load_workbook(path)["Cash Flow"]
-        cells = [r[1].value for r in ws.iter_rows(min_row=2, max_row=7)]
-        assert cells == ["hesaplanmadı"] * 6
+        ws = openpyxl.load_workbook(path)["Nakit Akışı"]
+        rows = list(ws.iter_rows(min_row=2, max_row=7))
+        # No number and no zero: the cell is empty and the note beside it says why ("hesaplanamadı: <neden>").
+        assert [r[1].value for r in rows] == [None] * 6
+        assert all(str(r[2].value).startswith("hesaplanamadı: ") for r in rows)
 
 
 def test_executive_pdf_html_and_unified_report_show_a_dash_not_zero():

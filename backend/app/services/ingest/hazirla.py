@@ -9,13 +9,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.services.ingest import acik_kalem
 from app.services.ingest import schemas as S
 from app.services.ingest.mt940_tablo import ETIKET as MT940_ETIKET
 from app.services.ingest.mt940_tablo import UZANTILAR as MT940_UZANTILARI
 from app.services.ingest.mt940_tablo import Mt940Okuma, mt940_oku
 from app.services.ingest.recognize import Tanima, standart_csv, tablolari_sec
 from app.services.ingest.sayfalar import celiski_anmalari
-from app.services.ingest.table import Tablo
+from app.services.ingest.table import OkunamayanDosya, Tablo
 
 TABLO_UZANTILARI = ("csv", "xlsx", "xls", "txt")
 
@@ -30,6 +31,9 @@ class Hazir:
     mt940: Mt940Okuma | None = None
     tablolar: int = 0                             # how many statement tables the file holds (sheets of a workbook)
     sayfa_adlari: list[str] = field(default_factory=list)
+    # The table the column decisions (date order, decimal separator) are read from, when it is not `tablo` itself: an open-item
+    # list is rewritten as statement rows, and its date and amount cells are judged there.
+    karar_tablosu: Tablo | None = None
 
 
 def _uzanti(ad: str) -> str:
@@ -51,6 +55,8 @@ def _ust_satirlari(tablo: Tablo) -> str:
 
 def hazirla(veri: bytes, dosya_adi: str, tanima: Tanima) -> Hazir:
     uzanti = _uzanti(dosya_adi)
+    if tanima.tur == S.ACIK_KALEM and uzanti in TABLO_UZANTILARI:
+        return _acik_kalem(veri, dosya_adi, uzanti)
     if tanima.tur != S.BANKA_EKSTRESI:
         return Hazir(veri, uzanti)
     if uzanti in MT940_UZANTILARI and tanima.etiket == MT940_ETIKET and (okuma := mt940_oku(veri)) is not None:
@@ -67,6 +73,18 @@ def hazirla(veri: bytes, dosya_adi: str, tanima: Tanima) -> Hazir:
     csv_text, eslesme = standart_csv(tablolar[0], S.BANKA_EKSTRESI)
     return Hazir((_ust_satirlari(tablolar[0]) + csv_text).encode("utf-8"), "csv", (uzanti, veri), tablolar[0], eslesme, tablolar=1,
                  sayfa_adlari=[str(tablolar[0].sayfa)] if tablolar[0].sayfa else [])
+
+
+def _acik_kalem(veri: bytes, dosya_adi: str, uzanti: str) -> Hazir:
+    """An open-item list as statement rows (`acik_kalem`): one table, read once, for the preview and for the save."""
+    tablolar = tablolari_sec(veri, dosya_adi, S.ACIK_KALEM)
+    if len(tablolar) != 1:
+        raise OkunamayanDosya(f"Dosyada {len(tablolar)} sayfa açık kalem listesi var; her yüklemede tek liste okunur. "
+                              "Listeleri tek sayfada birleştirin ya da ayrı dosyalar olarak yükleyin.")
+    okuma = acik_kalem.oku(tablolar[0])
+    csv_text, _ = standart_csv(okuma.tablo, S.BANKA_EKSTRESI)
+    return Hazir((_ust_satirlari(tablolar[0]) + csv_text).encode("utf-8"), "csv", (uzanti, veri), tablolar[0], okuma.eslesme,
+                 tablolar=1, sayfa_adlari=[str(tablolar[0].sayfa)] if tablolar[0].sayfa else [], karar_tablosu=okuma.tablo)
 
 
 def bicim_bilgisi(hazir: Hazir) -> dict[str, Any]:

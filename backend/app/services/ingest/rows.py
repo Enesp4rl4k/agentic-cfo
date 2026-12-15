@@ -25,6 +25,7 @@ from app.parsers.direction import (
     norm_header,
     resolve_file,
 )
+from app.services.ingest.acik_kalem import CARI_ANAHTARLARI, FATURA_NO_ANAHTARLARI, VADE_ANAHTARLARI
 from app.services.ingest.categories import (
     INCOME_CATEGORIES,
     KNOWN_CATEGORIES,
@@ -213,13 +214,11 @@ def _yukleyenin_kategorisi(raw_cat: str, raw_desc: str, tx_type: str) -> str:
     return category
 
 
-_FATURA_NO_KOLONLARI = ("fatura no", "invoice_no", "invoice no", "document_id")
-
-
-_CARI_KOLONLARI = ("cari", "counterparty", "musteri tedarikci", "karsi taraf adi")
-
-
-_VADE_KOLONLARI = ("vade", "vade tarihi", "due_date", "due date")
+# One list of the column names that open an invoice (number, counterparty, due date): `acik_kalem` writes them, the preview
+# reports them, and nothing else is ever read as one.
+_FATURA_NO_KOLONLARI = FATURA_NO_ANAHTARLARI
+_CARI_KOLONLARI = CARI_ANAHTARLARI
+_VADE_KOLONLARI = VADE_ANAHTARLARI
 
 
 def _fatura_alanlari(tx: dict[str, Any], r_lower: dict[str, str]) -> None:

@@ -1,0 +1,6 @@
+﻿Customer,Invoice No,Invoice Date,Due Date,Amount,Currency,Type
+Yıldız Gıda Ltd,EN100,2026-10-03,2026-11-02,12000.00,TRY,Gelir
+Kaya Tekstil AŞ,EN101,2026-10-09,2026-11-08,15137.41,TRY,Gelir
+İpek Ambalaj AŞ,EN102,2026-10-15,2026-11-14,18274.82,TRY,Gelir
+Işık Lojistik,EN103,2026-10-21,2026-11-20,21412.23,TRY,Gider
+Çelik Makina Ltd,EN104,2026-10-27,2026-11-26,24549.64,TRY,Gider

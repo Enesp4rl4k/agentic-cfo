@@ -51,6 +51,15 @@ describe("pickReportJob", () => {
   });
 });
 
+describe("Raporlar page: the time of a report", () => {
+  it("is the company's clock with its zone, the same as the file says (not UTC shown as local)", () => {
+    jobsBox.current = { data: [job("a", "completed", "2026-11-20", "ekstre.csv")], isLoading: false, isError: false };
+    render(<ReportsPage />);
+    // the mock report was made at 2026-11-25T10:00:00Z = 13:00 in Istanbul
+    expect(screen.getByText("25 Kasım 2026 13:00 (GMT+3)")).toBeInTheDocument();
+  });
+});
+
 describe("Raporlar page", () => {
   it("opens on the newest finished analysis with no id in the address, and lets the person pick another", () => {
     jobsBox.current = { data: [job("a", "completed", "2026-11-01", "ekstre.csv"), job("b", "completed", "2026-11-20", "faturalar.csv")], isLoading: false, isError: false };

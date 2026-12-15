@@ -23,6 +23,7 @@ EVET_HAYIR = "evet_hayir"
 
 BANKA_EKSTRESI = "bank_statement"
 MIZAN = "trial_balance"
+ACIK_KALEM = "open_items"
 
 
 @dataclass(frozen=True)
@@ -64,7 +65,10 @@ SEMALAR: tuple[Sema, ...] = (
         A("alacak", SAYI, "alacak tutarı", "giren", "gelen", "credit", "credit amount", "giriş", "para girişi",
           "tahsilat", "tahsilatlar", "deposit", "deposits"),
         A("bakiye", SAYI, "balance", "kalan bakiye", "hesap bakiyesi"),
-        A("tip", KATEGORI, "type", "işlem tipi", "işlem türü"),
+        # The words the direction resolver (`parsers.direction._DIRECTION`) reads a movement's direction from: the preview
+        # reports a column it reads as read.
+        A("tip", KATEGORI, "type", "işlem tipi", "işlem türü", "tür", "türü", "tipi", "yön", "işlem yönü", "hareket türü",
+          "hareket tipi", "hareket yönü", "b/a", "b-a", "borç/alacak", "alacak/borç", "borç alacak", "d/c", "dc"),
         A("kategori", METIN, "category"),
     ), en_az_biri=("tutar", "borç", "alacak")),
 
@@ -78,6 +82,37 @@ SEMALAR: tuple[Sema, ...] = (
         A("borç bakiye", SAYI, "borç bakiyesi", "borc bakiye", "borc bakiyesi", "debit balance"),
         A("alacak bakiye", SAYI, "alacak bakiyesi", "alacak bakiye", "credit balance"),
     ), en_az_biri=("borç", "alacak", "borç bakiye", "alacak bakiye")),
+
+    # An open-item list (açık fatura / cari vade listesi): one row per unpaid invoice with its counterparty and due date.
+    # The four required columns together are what no bank statement has: who, which document, issued when, due when.
+    # Read as statement-shaped rows by `acik_kalem` (one direction rule, one date rule, one amount rule) so the preview
+    # and the saved rows come from the same parse.
+    Sema(ACIK_KALEM, "cfo", "Açık fatura / cari vade listesi", (
+        A("cari", METIN, "cari adı", "cari adi", "cari unvan", "cari unvanı", "cari ünvan", "cari ünvanı", "cari hesap",
+          "cari hesap adı", "cari hesap unvanı", "cari ismi", "firma", "firma adı", "firma unvanı", "müşteri",
+          "müşteri adı", "müşteri unvanı", "tedarikçi", "tedarikçi adı", "tedarikçi unvanı", "satıcı", "alıcı", "unvan",
+          "ünvan", "müşteri tedarikçi", "müşteri/tedarikçi", "karşı taraf adı", "karşı taraf unvanı", "counterparty",
+          "customer", "supplier", "vendor", "customer name", "supplier name", zorunlu=True),
+        A("vade", TARIH, "vade tarihi", "vadesi", "vade tar", "son ödeme tarihi", "son ödeme", "ödeme vadesi",
+          "tahsil vadesi", "ödeme tarihi", "due date", "due_date", "payment due", zorunlu=True),
+        A("fatura no", METIN, "fatura numarası", "fatura numarasi", "fatura sıra no", "fatura sira no", "belge no",
+          "belge numarası", "belge numarasi", "evrak no", "evrak numarası", "evrak numarasi", "doküman no", "dokuman no",
+          "ft no", "invoice no", "invoice number", "invoice_no", "invoice id", "document_id", "document no", zorunlu=True),
+        A("tarih", TARIH, "fatura tarihi", "belge tarihi", "evrak tarihi", "düzenleme tarihi", "duzenleme tarihi",
+          "düzenlenme tarihi", "kesim tarihi", "tanzim tarihi", "işlem tarihi", "date", "invoice date", "issue date",
+          "document date", zorunlu=True),
+        A("açıklama", METIN, "aciklama", "description", "detay", "not", "açıklama detayı"),
+        A("tutar", SAYI, "fatura tutarı", "fatura tutari", "toplam tutar", "bedel", "fatura bedeli",
+          "tutar tl", "net tutar", "amount", "total", "invoice amount"),
+        A("kalan", SAYI, "kalan tutar", "kalan bakiye", "bakiye", "açık tutar", "açık bakiye", "ödenmemiş tutar",
+          "odenmemis tutar", "kalan borç", "remaining", "outstanding", "balance"),
+        A("borç", SAYI, "borc", "borç tutarı", "borç bakiye", "borç bakiyesi", "borc bakiye", "borc bakiyesi", "debit"),
+        A("alacak", SAYI, "alacak tutarı", "alacak bakiye", "alacak bakiyesi", "credit"),
+        A("tür", KATEGORI, "tur", "türü", "tip", "tipi", "b-a", "b/a", "b a", "borç/alacak", "borç alacak", "hareket türü",
+          "hareket tipi", "yön", "fatura türü", "fatura tipi", "type", "kayıt türü", "cari türü"),
+        A("para birimi", METIN, "döviz", "döviz cinsi", "döviz kodu", "döviz türü", "pb", "para cinsi", "kur cinsi",
+          "currency", "currency code", "ccy"),
+    ), en_az_biri=("tutar", "kalan", "borç", "alacak")),
 
     # ── CTO ────────────────────────────────────────────────────────────────
     Sema("cloud_billing", "cto", "Bulut / sunucu faturası", (

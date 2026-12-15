@@ -249,10 +249,24 @@ def _write_excel(
     cashflow: dict[str, Any],
     forecast: dict[str, Any],
     output_path: str,
+    locale: str | None = None,
 ) -> str:
-    """Delegates to ExcelReportExporter resolved from DI container."""
+    """Delegates to ExcelReportExporter resolved from DI container; `locale` is the organisation's stored locale."""
     exporter = get_report_exporter()
-    return exporter.export(pnl, cashflow, forecast, output_path)
+    return exporter.export(pnl, cashflow, forecast, output_path, locale=locale)
+
+
+async def _org_locale(org_id: str | None) -> str | None:
+    """The organisation's stored locale ("tr-TR"), None for a run that belongs to no organisation (the report is then Turkish)."""
+    if not org_id:
+        return None
+    from sqlalchemy import select
+
+    from app.database import session_factory
+    from app.models.organization import Organization
+
+    async with session_factory()() as db:
+        return (await db.execute(select(Organization.locale).where(Organization.id == str(org_id)))).scalar_one_or_none()
 
 
 async def run_report(state: CFOState, config: AgentRunConfig) -> SkillResult:
@@ -280,7 +294,7 @@ async def run_report(state: CFOState, config: AgentRunConfig) -> SkillResult:
         os.makedirs(output_dir, exist_ok=True)
 
         xlsx_path = os.path.join(output_dir, "financial_report.xlsx")
-        await asyncio.to_thread(_write_excel, pnl, cashflow, forecast, xlsx_path)
+        await asyncio.to_thread(_write_excel, pnl, cashflow, forecast, xlsx_path, await _org_locale(state.get("org_id")))
 
         dashboard_json = _build_dashboard_json(state)
 

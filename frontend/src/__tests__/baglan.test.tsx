@@ -16,6 +16,8 @@ vi.mock("@/lib/api/veri", () => ({
   veriTurleri: vi.fn().mockResolvedValue([
     { tur: "headcount", alan: "chro", etiket: "Personel listesi" },
     { tur: "policies", alan: "compliance", etiket: "Şirket politikaları" },
+    { tur: "bank_statement", alan: "cfo", etiket: "Banka ekstresi / hesap hareketleri" },
+    { tur: "open_items", alan: "cfo", etiket: "Açık fatura / cari vade listesi" },
   ]),
   veriEkle: (...args: unknown[]) => veriEkle(...args),
   veriOnizle: (...args: unknown[]) => veriOnizle(...args),
@@ -190,6 +192,21 @@ describe("Verilerimi Bağla", () => {
     drop([new File(["x"], "bozuk.xls")]);
     expect(await screen.findByText(/bozuk ya da parolalı/)).toBeInTheDocument();
     expect(veriEkle).not.toHaveBeenCalled();
+  });
+
+  it("when it did not understand a file, offers only the kinds a company owner knows and says what each needs", async () => {
+    const ozet = "Bu dosyanın türünü anlayamadım. Dosyada gördüğüm başlıklar: Cari Unvan, Vade Tarihi, Tutar. "
+      + "Okuyabildiğim dosyalar ve gerektirdikleri başlıklar: Açık fatura / cari vade listesi: Cari, Vade, Fatura No, Tarih.";
+    veriOnizle.mockResolvedValue({
+      dosyalar: [{ dosya: "liste.xlsx", durum: "taninmadi", mesaj: ozet, tanima: tanima({ durum: "taninmadi", ozet }) }],
+    });
+    render(<BaglanPage />);
+    drop([new File(["x"], "liste.xlsx")]);
+    expect(await screen.findByText(/Bu dosyanın türünü anlayamadım/)).toBeInTheDocument();
+    const secenekler = within(await screen.findByLabelText("Bu dosya:")).getAllByRole("option").map((o) => o.textContent);
+    expect(secenekler.join("|")).toMatch(/Banka ekstresi/);
+    expect(secenekler.join("|")).toMatch(/Açık fatura/);
+    expect(secenekler.join("|")).not.toMatch(/Personel|politikaları/);
   });
 
   it("lets the picker choose the documents a company holds, the legacy .xls and MT940 included", () => {
