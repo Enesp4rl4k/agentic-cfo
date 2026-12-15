@@ -17,6 +17,8 @@ import { OgrenilmisKurallar } from "@/components/smmm/OgrenilmisKurallar";
 import { DonemKilitleri } from "@/components/smmm/DonemKilitleri";
 import { MusavirPaketi } from "@/components/smmm/MusavirPaketi";
 import { useI18n } from "@/hooks/useI18n";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { isForbidden } from "@/lib/forbidden";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -403,6 +405,7 @@ export default function SMMMonayPage() {
   const [selected,  setSelected]  = useState<Set<string>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
   const [error,     setError]     = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true); setError(null);
@@ -414,8 +417,10 @@ export default function SMMMonayPage() {
       setKayitlar(qRes.data.data.kayitlar ?? []);
       setStats(sRes.data.data);
       setSelected(new Set());
-    } catch {
-      setError(st.loadError);
+      setForbidden(false);
+    } catch (e) {
+      if (isForbidden(e)) setForbidden(true);
+      else setError(st.loadError);
     } finally {
       setLoading(false);
     }
@@ -461,6 +466,9 @@ export default function SMMMonayPage() {
 
   const bekleyenSayisi = stats?.bekliyor ?? 0;
   const allBekliyor = kayitlar.filter((k) => k.durum === "bekliyor");
+
+  // A role the server refuses (a viewer) is told so; "the queue is empty" would claim the entries do not exist.
+  if (forbidden) return <NoPermissionNotice className="p-6" />;
 
   return (
     <main className="mx-auto max-w-screen-xl space-y-6 p-4 sm:p-6 lg:p-8">
