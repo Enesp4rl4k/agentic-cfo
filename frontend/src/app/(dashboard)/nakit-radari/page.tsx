@@ -34,6 +34,7 @@ import { RadarCurve } from "@/components/radar/RadarCurve";
 import { RadarAnswer } from "@/components/radar/RadarAnswer";
 import { BalanceDetails } from "@/components/radar/BalanceDetails";
 import { Runway, Shortfall, StartingCash } from "@/components/radar/CashStatus";
+import { mayShowVerifiedBadge } from "@/lib/radar-evidence";
 import { WeekDetail } from "@/components/radar/WeekDetail";
 import { BasisSplitLine, hasUnverifiedTax, TaxRulesNote } from "@/components/radar/basis";
 
@@ -50,6 +51,8 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
   const [recordedDecision, setRecordedDecision] = useState<string | null>(null);
   const canAnswer = useCan("edit").allowed; // the answer buttons are a writer's: the server refuses a viewer
   const canUpload = useCan("upload").allowed;
+  // The evidence level is the radar's (`opening_cash.basis`); a "verified" badge never sits next to a weak-evidence sentence.
+  const { data: evidenceRadar } = useQuery({ queryKey: RADAR_KEY, queryFn: getCashRadar });
   const { data: briefing, isLoading, isError, refetch } = useQuery({
     queryKey: BRIEFING_KEY,
     queryFn: () => getMondayBriefing(),
@@ -105,7 +108,7 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
         </div>
         {/* "Verified against the ledger" is said only for figures that exist: the server says they were
             verified, there is data, and the balance they rest on is proven. */}
-        {briefing.verified && briefing.has_data && briefing.balance_known && (
+        {briefing.verified && briefing.has_data && briefing.balance_known && mayShowVerifiedBadge(evidenceRadar) && (
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             {copy.briefingVerified}
@@ -449,7 +452,7 @@ export default function NakitRadariPage() {
         </div>
         <GuestSampleBadge />
         <ReadOnlyNotice />
-        {radar && <BaseCurrencyNotice state={radar.base_state} base={radar.currency} />}
+        {radar && <BaseCurrencyNotice state={radar.base_state} base={radar.currency} figuresShown />}
 
         <div className="flex w-fit items-center rounded-lg border border-border bg-muted/40 p-1">
           {(["individual", "consolidated"] as const).map((mode) => (

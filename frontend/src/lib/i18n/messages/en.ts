@@ -229,6 +229,10 @@ export type MessageTree = {
     identityUncertainNote: string;
     runwayAttention: string;
     runwayUploadLink: string;
+    reasonTaxMerged: string;
+    sourcesLabel: string;
+    gapTitleKnownOnly: string;
+    answerGapNoReceivables: string;
     runwayUnderMonth: string;
     runwayCashGone: string;
     runwayCashGoneAssumed: string;
@@ -3359,6 +3363,7 @@ export type MessageTree = {
     unconfirmed: string;
     chooseTitle: string;
     chooseBody: string;
+    chooseBodyShown: string;
     confirmLink: string;
     leftOut: string;
     perCurrency: string;
@@ -4783,6 +4788,10 @@ export const en: MessageTree = {
     identityUncertainNote: "Statements that may be one account are not added together; only the newest balance is counted.",
     runwayAttention: "Attention",
     runwayUploadLink: "Upload a new statement",
+    reasonTaxMerged: "The recurring payment in your statements and the tax calendar were counted as one obligation: amount from the statements ({median}, last {months} months), date from the tax calendar.",
+    sourcesLabel: "Merged sources: {sources}",
+    gapTitleKnownOnly: "Gap with known payments only",
+    answerGapNoReceivables: "No receivables are recorded; only known payments were deducted. With those payments the balance reaches its lowest, {amount}, in week {week} ({start} – {end}).",
     runwayUnderMonth: "Under 1 month",
     runwayCashGone: "Cash has run out",
     runwayCashGoneAssumed: "Cash appears to have run out per the last statement",
@@ -8195,6 +8204,7 @@ export const en: MessageTree = {
     unconfirmed: "The company currency is not confirmed yet; the figures are in {base}.",
     chooseTitle: "Choose your company currency",
     chooseBody: "There is more than one currency and none is confirmed, so no single total is shown.",
+    chooseBodyShown: "More than one currency is present and none is confirmed. The amounts on this page are {base} records only; other currencies are never added to any total and are listed separately.",
     confirmLink: "Confirm the currency",
     leftOut: "{n} foreign-currency transactions are not included ({currencies}).",
     perCurrency: "Totals by currency",

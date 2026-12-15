@@ -15,7 +15,7 @@ Growth rates the forecast's scenarios assume are not measurements and never reac
 from __future__ import annotations
 
 import statistics
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from app.config import get_settings
@@ -523,6 +523,13 @@ def runway_alert(runway: dict[str, Any]) -> dict[str, str] | None:
 def can_project(runway: dict[str, Any]) -> bool:
     """Whether scenario runways may be read off a balance: it is known and the burn is measured."""
     return runway["status"] in (COMPUTED, NOT_BURNING)
+
+
+def lasts_beyond(block: dict[str, Any], anchor: date, day: date) -> bool | None:
+    """Whether the measured runway reaches past `day` (None when no figure was measured): the one place a runway
+    is turned into a date, so a dated gap can be said to come before or after it."""
+    months = block.get("runway_months")
+    return None if months is None else day < anchor + timedelta(days=float(months) * 30.4375)
 
 
 def runway_line(block: dict[str, Any]) -> str:

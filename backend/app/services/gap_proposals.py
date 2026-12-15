@@ -181,12 +181,14 @@ def collection_action(row: Row, week: int, amount: str) -> dict[str, str]:
     return {"type": proposal.action_type, "title": title, "detail": detail}
 
 
-def driver_sentence(row: Row | None, week: int, amount: str) -> str:
+def driver_sentence(row: Row | None, week: int, amount: str, known_only: bool = False) -> str:
     """Why the gap week is named: the week's largest outflow, said as a fact. Never a guessed counterparty type."""
     if row is None:
         return f"{week}. haftada çıkışlar mevcut nakdi aşıyor."
     name = item_name(row.instrument, row.counterparty, row.description)
     what = f"{name} ({amount})" if name else amount
+    if known_only:  # no receivable is recorded: the balance is negative only after the known payments, not a forecast
+        return f"{week}. haftada, yalnızca bilinen ödemeler düşüldüğünde bakiye eksi görünüyor; o haftanın en büyük çıkışı: {what}."
     return f"{week}. haftada bakiye eksiye düşüyor; o haftanın en büyük çıkışı: {what}."
 
 

@@ -25,6 +25,16 @@ function Group({ label, items, copy, fmt, locale }: { label: string; items: Rada
                 {item.counterparty || item.description || copy.weekDetailItem}
                 {item.is_overdue && <span className="text-muted-foreground"> · {copy.weekDetailLate}</span>}
                 <BasisTag item={item} copy={copy} fmt={fmt} locale={locale} />
+                {item.sources && item.sources.length > 1 && (
+                  <span className="block text-xs text-muted-foreground" data-testid="merged-sources">
+                    {copy.sourcesLabel.replace("{sources}", item.sources.join(" + "))}
+                  </span>
+                )}
+                {item.duplicate_note && (
+                  <span className="block text-xs font-medium" role="note" data-testid="possible-duplicate">
+                    {item.duplicate_note}
+                  </span>
+                )}
               </span>
               <span className="tc-mono shrink-0">{fmt(item.amount_cents / 100)}</span>
             </li>
