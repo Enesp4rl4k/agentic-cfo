@@ -113,6 +113,7 @@ def _eslestir(sema: S.Sema, basliklar: list[str]) -> Aday:
     return Aday(sema.tur, sema.alan, sema.etiket, eslesen, eksik, len(eslesen))
 
 
+_KDV_SUTUNLARI = frozenset({"matrah", "kdv", "kdv tutari", "kdv hari\u00e7", "kdv haric tutar"})
 # What to do instead, said once: a pre-accounting list is not read, the statement and the e-documents are.
 _BASKA_YOL = ("Banka ekstresini bankanızın internet şubesinden Excel (.xlsx) ya da CSV olarak, faturaları e-Fatura XML "
               "ya da PDF olarak yükleyin.")
@@ -163,15 +164,20 @@ def anlayamadim_metni(basliklar: list[str], adaylar: list[Aday]) -> str:
     mali = sorted((a for a in adaylar if a.tur in _MALI_TURLER), key=lambda a: _MALI_TURLER.index(a.tur))
     return ("Bu dosyanın türünü anlayamadım. Dosyada gördüğüm başlıklar: " + gorulen_basliklar(basliklar) + ". "
             "Okuyabildiğim dosyalar ve gerektirdikleri başlıklar: " + " ".join(_tur_satiri(a) for a in mali)
-            + " Başlıkları bu adlardan biriyle yazıp dosyayı yeniden yükleyin. " + _BASKA_YOL)
+            + " Fatura ya da ön muhasebe listesiyse (matrah / KDV dökümü gibi) bu sürüm okumaz; yalnızca kalan tutarı olan açık "
+            "fatura listesi okunur: tutar sütununu 'Tutar', 'Kalan' ya da 'Borç' ve 'Alacak' adıyla yazın. "
+            "Başlıkları bu adlardan biriyle yazıp dosyayı yeniden yükleyin. " + _BASKA_YOL)
 
 
-def _mali_kural(uyan: list[Aday], adaylar: list[Aday]) -> list[Aday]:
+def _mali_kural(uyan: list[Aday], adaylar: list[Aday], basliklar: list[str]) -> list[Aday]:
     """Weak evidence is not evidence. An invoice list is not a statement; and a file that has two of an invoice list's own
     columns (cari, vade, fatura no) is never filed under an unrelated kind (a "Hizmet" and a "Tutar" column do not make an
     invoice list a cloud bill): it is an invoice list, a statement, or nothing the reader knows."""
     if any(a.tur == S.ACIK_KALEM for a in uyan):
         uyan = [a for a in uyan if a.tur != S.BANKA_EKSTRESI]
+    if _KDV_SUTUNLARI & {anahtar(h) for h in basliklar if h}:
+        # An invoice register (net amount and VAT per rate) is not an open-item list: it says what was invoiced, not what is still open.
+        uyan = [a for a in uyan if a.tur != S.ACIK_KALEM]
     acik = next(a for a in adaylar if a.tur == S.ACIK_KALEM)
     if len(_FATURA_ISARETLERI & set(acik.eslesen)) >= 2:
         uyan = [a for a in uyan if a.tur in _MALI_TURLER]
@@ -181,7 +187,7 @@ def _mali_kural(uyan: list[Aday], adaylar: list[Aday]) -> list[Aday]:
 def tabloyu_tani(tablo: Tablo) -> Tanima:
     adaylar = [_eslestir(s, tablo.basliklar) for s in S.SEMALAR]
     n = len(tablo.satirlar) - len(tablo.toplam_satirlari)
-    uyan = _mali_kural(sorted((a for a in adaylar if not a.eksik), key=lambda a: -a.aciklanan), adaylar)
+    uyan = _mali_kural(sorted((a for a in adaylar if not a.eksik), key=lambda a: -a.aciklanan), adaylar, tablo.basliklar)
     if not uyan:
         yakin = sorted((a for a in adaylar if a.tur in _MALI_TURLER), key=lambda a: (len(a.eksik), -a.aciklanan))[:2]
         return Tanima(TANINMADI, adaylar=yakin, satir_sayisi=n, sayfa=tablo.sayfa, tablo=tablo,

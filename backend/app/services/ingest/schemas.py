@@ -102,7 +102,7 @@ SEMALAR: tuple[Sema, ...] = (
           "düzenlenme tarihi", "kesim tarihi", "tanzim tarihi", "işlem tarihi", "date", "invoice date", "issue date",
           "document date", zorunlu=True),
         A("açıklama", METIN, "aciklama", "description", "detay", "not", "açıklama detayı"),
-        A("tutar", SAYI, "fatura tutarı", "fatura tutari", "toplam tutar", "genel toplam", "bedel", "fatura bedeli",
+        A("tutar", SAYI, "fatura tutarı", "fatura tutari", "toplam tutar", "bedel", "fatura bedeli",
           "tutar tl", "net tutar", "amount", "total", "invoice amount"),
         A("kalan", SAYI, "kalan tutar", "kalan bakiye", "bakiye", "açık tutar", "açık bakiye", "ödenmemiş tutar",
           "odenmemis tutar", "kalan borç", "remaining", "outstanding", "balance"),

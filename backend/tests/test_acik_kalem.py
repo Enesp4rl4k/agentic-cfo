@@ -170,3 +170,16 @@ def test_every_header_synonym_of_the_table_is_recognised_with_turkish_casing_and
                          ("Belge No", "fatura no"), ("Vade", "vade"), ("Fatura Tarihi", "tarih"), ("PB", "para birimi"),
                          ("Borç Bakiye", "borç"), ("Alacak Bakiye", "alacak"), ("Tip", "tür"), ("Bakiye", "kalan")):
         assert roller([sinonim]) == {rol: 0}, sinonim
+
+
+def test_an_invoice_register_with_vat_columns_is_not_an_open_item_list():
+    """What was invoiced (net amount and VAT per rate) is not what is still open: refused, said in plain words."""
+    veri, ad = _csv("Fatura No,Fatura Tarihi,Cari Ünvan,Matrah,KDV,Genel Toplam,Para Birimi,Vade Tarihi",
+                    "F1,01.11.2026,Acme,1000,200,1200,TRY,01.12.2026")
+    ozet = _refusal(veri, ad)
+    assert "ön muhasebe" in ozet and "tutar" in ozet
+
+
+def test_a_grand_total_column_alone_is_not_an_open_amount():
+    veri, ad = _csv("Cari,Vade,Fatura No,Tarih,Genel Toplam", "Acme,01.12.2026,F1,01.11.2026,1200")
+    assert tani(veri, ad).durum == TANINMADI
