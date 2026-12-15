@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, FormEvent } from "react";
+import { useEffect, useRef, useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import {
@@ -13,6 +13,11 @@ import { AuthBrandPanel } from "@/components/auth/AuthBrandPanel";
 import { Logo } from "@/components/ui/logo";
 import { InviteOnlyNotice } from "@/components/auth/InviteOnlyNotice";
 import { useI18n } from "@/hooks/useI18n";
+import { rememberCompanyName } from "@/lib/pendingCompanyName";
+import {
+  accountStepErrors, firstInvalid, registerFailure,
+  type RegisterErrorKey, type RegisterField, type RegisterFailure,
+} from "@/lib/registerErrors";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -40,6 +45,27 @@ export default function RegisterPage() {
   const [policy, setPolicy]     = useState<{ open: boolean; contact: string | null } | null>(null);
   // Said by the API when no e-mail can really be delivered (development recording, no mail sender).
   const [mailNotice, setMailNotice] = useState<string | null>(null);
+  // What the API (or the page, before sending) said about each field, and the field to put the cursor in.
+  const [fieldErrors, setFieldErrors] = useState<RegisterFailure["fields"]>({});
+  const [focusField, setFocusField] = useState<RegisterField | null>(null);
+  const refs = useRef<Record<RegisterField, HTMLInputElement | null>>({ fullName: null, email: null, password: null });
+  const words = t.firstRun.registerErrors;
+  const say = (key: RegisterErrorKey) => words[key];
+
+  useEffect(() => {
+    if (step === "account" && focusField) {
+      refs.current[focusField]?.focus();
+      setFocusField(null);
+    }
+  }, [step, focusField]);
+
+  function showFailure(failure: RegisterFailure) {
+    setFieldErrors(failure.fields);
+    setPassword("");  // the password is never kept after a refusal
+    setError(failure.general ? say(failure.general) : words.fixBelow);
+    setStep("account");
+    setFocusField(firstInvalid(failure.fields) ?? "email");
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -56,9 +82,12 @@ export default function RegisterPage() {
 
   async function handleAccountStep(e: FormEvent) {
     e.preventDefault();
-    if (!email || !password || !fullName) return;
-    if (password.length < 8) {
-      setError("Şifre en az 8 karakter olmalıdır.");
+    const found = accountStepErrors({ fullName, email, password });
+    setFieldErrors(found);
+    const first = firstInvalid(found);
+    if (first) {
+      setError(null);
+      refs.current[first]?.focus();
       return;
     }
     setError(null);
@@ -81,8 +110,8 @@ export default function RegisterPage() {
         body: JSON.stringify({ email, password, full_name: fullName }),
       });
       if (!regRes.ok) {
-        const data = await regRes.json();
-        throw new Error(data?.detail ?? "Kayıt başarısız.");
+        showFailure(registerFailure(regRes.status, await regRes.json().catch(() => null)));
+        return;
       }
 
       const registered = await regRes.json().catch(() => null);
@@ -90,6 +119,8 @@ export default function RegisterPage() {
         // The account cannot sign in before its address is verified: the workspace is created on the
         // first sign-in after that (the onboarding page does it).
         setMailNotice(registered?.data?.mail_notice ?? null);
+        // Kept in this browser for the setup page, which asks for the company name after the first sign-in.
+        rememberCompanyName(orgName);
         setStep("verify");
         return;
       }
@@ -122,7 +153,11 @@ export default function RegisterPage() {
       router.push("/baslangic");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Bir hata oluştu.");
+      if (err instanceof TypeError) {  // fetch could not reach the server
+        setError(words.unreachable);
+        return;
+      }
+      setError(err instanceof Error ? err.message : words.general);
       setStep("account");
     } finally {
       setLoading(false);
@@ -215,6 +250,9 @@ export default function RegisterPage() {
                 </label>
                 <input
                   id="fullName"
+                  ref={(el) => { refs.current.fullName = el; }}
+                  aria-invalid={fieldErrors.fullName ? true : undefined}
+                  aria-describedby={fieldErrors.fullName ? "fullName-error" : undefined}
                   // Browser extensions and automation write attributes (caret-color, autofill marks) onto form fields before React
                   // has hydrated them; that is not a difference in our markup.
                   suppressHydrationWarning
@@ -231,6 +269,7 @@ export default function RegisterPage() {
                     "transition-colors"
                   )}
                 />
+                {fieldErrors.fullName && <p id="fullName-error" className="text-xs text-destructive">{say(fieldErrors.fullName)}</p>}
               </div>
 
               <div className="space-y-1.5">
@@ -239,6 +278,9 @@ export default function RegisterPage() {
                 </label>
                 <input
                   id="email"
+                  ref={(el) => { refs.current.email = el; }}
+                  aria-invalid={fieldErrors.email ? true : undefined}
+                  aria-describedby={fieldErrors.email ? "email-error" : undefined}
                   suppressHydrationWarning
                   type="email"
                   autoComplete="email"
@@ -253,6 +295,7 @@ export default function RegisterPage() {
                     "transition-colors"
                   )}
                 />
+                {fieldErrors.email && <p id="email-error" className="text-xs text-destructive">{say(fieldErrors.email)}</p>}
               </div>
 
               <div className="space-y-1.5">
@@ -262,6 +305,9 @@ export default function RegisterPage() {
                 <div className="relative">
                   <input
                     id="password"
+                    ref={(el) => { refs.current.password = el; }}
+                    aria-invalid={fieldErrors.password ? true : undefined}
+                    aria-describedby={fieldErrors.password ? "password-error" : undefined}
                     suppressHydrationWarning
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
@@ -285,9 +331,9 @@ export default function RegisterPage() {
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                {password.length > 0 && password.length < 8 && (
-                  <p className="text-xs text-destructive">En az 8 karakter gerekli</p>
-                )}
+                {fieldErrors.password
+                  ? <p id="password-error" className="text-xs text-destructive">{say(fieldErrors.password)}</p>
+                  : password.length > 0 && password.length < 8 && <p className="text-xs text-destructive">En az 8 karakter gerekli</p>}
               </div>
 
               <button

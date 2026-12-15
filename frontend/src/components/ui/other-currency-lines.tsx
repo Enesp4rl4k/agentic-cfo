@@ -78,7 +78,7 @@ export type BaseState = "confirmed" | "single_unconfirmed" | "ambiguous" | "no_d
 export function BaseCurrencyNotice({
   state,
   base,
-  confirmPath = "/bekleyen-kayitlar",
+  confirmPath = "/bekleyen-kayitlar#para-birimi",
 }: {
   state: BaseState | string | null | undefined;
   base?: string | null;

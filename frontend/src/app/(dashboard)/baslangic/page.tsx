@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+import { forgetCompanyName, pendingCompanyName } from "@/lib/pendingCompanyName";
 import {
   ArrowRight, Building2, Check, CircleAlert, Clock, FileSpreadsheet, Landmark, Loader2, RefreshCw, Repeat,
 } from "lucide-react";
@@ -98,6 +100,15 @@ export default function BaslangicPage() {
   }, [bs]);
 
   useEffect(() => { void yukle(); }, [yukle]);
+
+  // A session signed in before the company existed carries no organisation and the role of a new account. The server
+  // says the company exists: ask it who this is again (the cookie is only a copy; the server stays the authority).
+  const { data: oturum, update: oturumuYenile } = useSession();
+  const sunucuFirmaVar = durum?.firma.var === true;
+  const oturumFirmasiz = !oturum?.user?.orgId;
+  useEffect(() => {
+    if (sunucuFirmaVar && oturumFirmasiz) void oturumuYenile();
+  }, [sunucuFirmaVar, oturumFirmasiz, oturumuYenile]);
 
   // The organisation's currency is read from the ledger's rows (`effective_currency`), and a page opened while the
   // first analysis is still running fetched it before there were any: it stays unknown (money written as a bare
@@ -464,6 +475,13 @@ function RadarAdimi({ durum, radar }: { durum: BaslangicDurumu; radar: RadarDuru
 
 function FirmaFormu({ yenile }: { yenile: () => Promise<void> }) {
   const [ad, setAd] = useState("");
+  const [tasindi, setTasindi] = useState(false);
+  const { update: oturumuYenile } = useSession();
+  // The name typed at sign-up (kept in this browser) is the starting value; it can be changed.
+  useEffect(() => {
+    const onceki = pendingCompanyName();
+    if (onceki) { setAd(onceki); setTasindi(true); }
+  }, []);
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
   const { t } = useI18n();
@@ -476,6 +494,9 @@ function FirmaFormu({ yenile }: { yenile: () => Promise<void> }) {
     setHata(null);
     try {
       await firmaOlustur(ad.trim());
+      forgetCompanyName();
+      // The cookie still says "analyst, no company": read who the server says this is, then the company's own state.
+      await oturumuYenile();
       await yenile();
     } catch (err) {
       setHata(err instanceof Error ? err.message : bs.form.createError);
@@ -500,6 +521,7 @@ function FirmaFormu({ yenile }: { yenile: () => Promise<void> }) {
           {bs.form.save}
         </Button>
       </div>
+      {tasindi && ad === pendingCompanyName() && <p className="text-xs text-muted-foreground">{t.firstRun.companyName.carried}</p>}
       {hata && <p className="text-xs text-destructive">{hata}</p>}
     </form>
   );

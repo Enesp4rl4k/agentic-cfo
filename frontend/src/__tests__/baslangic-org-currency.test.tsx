@@ -14,7 +14,7 @@ const { api, client } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/api/baslangic", () => api);
 vi.mock("@/lib/api/client", () => ({ apiClient: client }));
-vi.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated", data: null }) }));
+vi.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated", data: null, update: vi.fn() }) }));
 vi.mock("@/components/org/SizeProfileCard", () => ({ SizeProfileCard: () => null, default: () => null }));
 vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkModule);
 vi.mock("@/lib/api/ledger", async () => (await import("./dashboard-mocks")).ledgerModule);

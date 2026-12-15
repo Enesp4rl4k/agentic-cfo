@@ -21,6 +21,7 @@ vi.mock("@/lib/api/cfo", () => ({ downloadReport: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn().mockResolvedValue({ data: { data: null } }), post: vi.fn() } }));
 vi.mock("@/components/held-rows/HeldRowsLink", () => ({ HeldRowsLink: () => null }));
 vi.mock("@/hooks/useCFO", () => ({
+  useJobs: () => ({ data: [], isLoading: false }),
   useDashboard: () => ({ data: box.current, isLoading: false, error: null, job: { job_id: "j1", status: "completed", filename: "f.csv" } }),
   useTopAlerts: () => ({ data: { top_alerts: [], total_raw: 0, has_critical: false, company_runway: null } }),
   useReports: () => ({ data: [], isLoading: false }),
