@@ -799,6 +799,8 @@ export type MessageTree = {
     closeError: string;
   };
   roleGate: {
+    redirected: string;
+    noUpload: string;
     needContribute: string;
     needWrite: string;
     needDecide: string;
@@ -4864,6 +4866,8 @@ export const en: MessageTree = {
     closeError: "The month could not be closed.",
   },
   roleGate: {
+    redirected: "The page you asked for is not open to your role, so you were taken to the weekly screen.",
+    noUpload: "Read-only access cannot upload files. Uploads are done by the owner, an administrator, the CFO, the accountant or an analyst.",
     needContribute: "Viewers can't do this; an analyst role or above is needed",
     needWrite: "This needs editing rights (viewer and analyst are read-only)",
     needDecide: "This needs administrator rights",
@@ -6404,7 +6408,7 @@ export const en: MessageTree = {
     addClientButton: "Add client",
     odaNo: "Chamber reg. no: {no}",
     notRegistered: {
-      body: "This module is for accountants. Register as SMMM to manage all your client companies from a single panel.",
+      body: "There is no accountant profile yet. This module is for accountants: register as SMMM to manage all your client companies from a single panel.",
       cta: "Register as SMMM",
     },
     register: {

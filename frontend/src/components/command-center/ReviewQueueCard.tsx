@@ -14,7 +14,7 @@ export function ReviewQueueCard() {
   const { t } = useI18n();
   const copy = t.reviewQueue;
   const queryClient = useQueryClient();
-  const { data: queue } = useQuery({ queryKey: QUEUE_KEY, queryFn: getReviewQueue });
+  const { data: queue } = useQuery({ queryKey: QUEUE_KEY, queryFn: getReviewQueue, retryOnMount: false });
 
   const decide = useMutation({
     mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>

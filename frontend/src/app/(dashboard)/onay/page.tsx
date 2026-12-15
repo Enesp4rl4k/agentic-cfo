@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { isReadOnlyViewer } from "@/lib/roles";
 import { PageHead } from "@/components/brand-app/PageHead";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import Link from "next/link";
@@ -44,6 +47,24 @@ const day = (iso: string) => iso.slice(0, 10);
  * route until the person chooses.
  */
 export default function OnayPage() {
+  const { t } = useI18n();
+  const { data: session, status } = useSession();
+  // A read-only member is admitted to none of the queues: the server answers every one with 403. The page
+  // says so instead of asking (and instead of drawing an empty page).
+  if (status === "loading") return null;
+  if (isReadOnlyViewer(session?.user?.role)) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-8">
+        <PageHead step={2} title={t.onay.title} subtitle={t.onay.subtitle} />
+        <ReadOnlyNotice />
+        <NoPermissionNotice />
+      </div>
+    );
+  }
+  return <OnayContent />;
+}
+
+function OnayContent() {
   const { t } = useI18n();
   const copy = t.onay;
   const ledger = t.ledger;
@@ -106,7 +127,12 @@ export default function OnayPage() {
   const counts = useWaitingCounts();
   // The lists appear together, once every kind has answered: a late kind would push a button the person
   // is about to press out from under their finger.
-  const settled = !loading && !counts.loading;
+  // Once shown, the lists stay: their own queries share keys with the counts, and a refetch of a refused one
+  // flips `loading` back on, which used to unmount and remount them in a loop of requests.
+  const answered = !loading && !counts.loading;
+  const shown = useRef(false);
+  if (answered) shown.current = true;
+  const settled = shown.current;
   const nothing = !failed && settled && counts.total === 0;
   const waiting = counts.total;
 

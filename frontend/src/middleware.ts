@@ -24,7 +24,7 @@
 import { withAuth, type NextRequestWithAuth } from "next-auth/middleware";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { buildCsp, cspHeaderName, generateNonce, isReportOnly } from "@/lib/csp";
-import { ACCESS_DENIED_ROUTE } from "@/lib/routes";
+import { ACCESS_DENIED_ROUTE, WEEK_ROUTE } from "@/lib/routes";
 import { ROUTE_RULES, hasRoleClass } from "@/lib/roles";
 
 // Roles and the page → class map live in @/lib/roles, mirrored from the backend.
@@ -69,7 +69,8 @@ const authMiddleware = withAuth(
       // /dashboard page, so every denial used to land on Next's 404 with
       // an informative query param attached to nothing.
       const redirectUrl = req.nextUrl.clone();
-      redirectUrl.pathname = ACCESS_DENIED_ROUTE;
+      // A read-only member goes straight to the week (the home screen would only send them there after a request they cannot make).
+      redirectUrl.pathname = role === "viewer" ? WEEK_ROUTE : ACCESS_DENIED_ROUTE;
       redirectUrl.searchParams.set("unauthorized", "1");
       redirectUrl.searchParams.set("required", rule.cls);
       return NextResponse.redirect(redirectUrl);

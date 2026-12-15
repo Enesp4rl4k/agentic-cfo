@@ -37,14 +37,20 @@ export default function AnaEkranPage() {
     const go = (finished: number | null) => {
       if (done) return;
       done = true;
-      routerRef.current.replace(homeAfterSignIn(finished, roleRef.current));
+      // A role denial arrives here with `unauthorized=1`: pass it on, so the screen it ends on can say why.
+      const denied = new URLSearchParams(window.location.search).get("unauthorized") === "1" ? "?unauthorized=1" : "";
+      routerRef.current.replace(`${homeAfterSignIn(finished, roleRef.current)}${denied}`);
     };
     const timer = setTimeout(() => go(null), HOME_DECISION_MS);
     const hint = setTimeout(() => setSlow(true), 2000);
-    void baslangicDurumu()
-      .then((d) => d.tamamlanan_analiz)
-      .catch(() => null)
-      .then(go);
+    // A read-only member has no first-steps answer (the server refuses it): the week opens without asking.
+    if (roleRef.current === "viewer") go(null);
+    else {
+      void baslangicDurumu()
+        .then((d) => d.tamamlanan_analiz)
+        .catch(() => null)
+        .then(go);
+    }
     return () => {
       done = true;
       clearTimeout(timer);
