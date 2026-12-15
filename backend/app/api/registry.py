@@ -108,6 +108,7 @@ _ROUTERS = [
     ("app.api.receivable_chase",        "router", "receivable-chase"),              # Bu hafta: the owner's "chased it" mark on an overdue receivable
     ("app.api.cek_senet",               "router", "cek-senet"),                     # Çek ve senetler: the owner's entries, status from data only
     ("app.api.cek_senet_toplu",         "router", "cek-senet-toplu"),               # Çek ve senetler: bulk entry from a pasted table or a sheet, writers only
+    ("app.api.musavir_paketi",          "router", "musavir-paketi"),                # Müşavir aylık paketi: the month-end workbook, preview then download (writers)
     ("app.api.ledger_aliases",          "router", "ledger-aliases"),                # G23: counterparty aliases, undo of a confirmed match
     ("app.api.plan_changes",            "router", "plan-changes"),                  # Payment plan changes: propose, a senior executive decides
     ("app.api.decision_records",        "router", "decision-records"),              # Decision record: who decided what, when, on which evidence (read-only)
