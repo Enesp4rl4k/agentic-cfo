@@ -51,6 +51,6 @@ def test_raw_outside_production_is_not_a_finding() -> None:
 
 
 def test_the_default_is_off_and_raw_is_never_a_fallback() -> None:
-    assert Settings(_env_file=None).llm_data_mode == "off"
+    assert Settings.model_fields["llm_data_mode"].default == "off"
     with pytest.raises(ValueError):
         Settings(_env_file=None, llm_data_mode="whatever")   # a typo is refused, not read as raw
