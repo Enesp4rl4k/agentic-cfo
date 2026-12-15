@@ -11,12 +11,7 @@ const { api, sem } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("@/lib/api/semantic", async (orig) => ({ ...(await orig<object>()), ...sem }));
-vi.mock("@/hooks/useOrgSettings", () => ({
-  useOrgSettings: () => ({
-    org: { org_id: "o", name: "T", locale: "tr-TR", base_currency: "TRY", base_currency_confirmed: true, effective_currency: "TRY" },
-    loading: false, error: null, refresh: () => {}, locale: "tr-TR",
-  }),
-}));
+vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("") }));
 vi.mock("@/hooks/useCompanyContext", () => ({ useActiveCFOJob: () => null, useContextRefused: () => false }));
 

@@ -38,27 +38,28 @@ ESIK = {"oran": COGUNLUK_ORANI, "en_az": COGUNLUK_EN_AZ}
 EN_COK_SATIR = 25                     # önizlemenin diğer satır listeleriyle aynı sınır
 
 
+def _hucre_ters_mi(hucre: Any, sonuc: str, karar: str) -> bool:
+    """Bu hücrenin kanıtı verilen `sonuc`un tersini mi gösteriyor."""
+    if karar == "tarih_sirasi":
+        gun, ay = tarih_hucre_kaniti(hucre)
+        return bool(ay if sonuc == GUN_ONCE else gun)
+    kanit = ondalik_hucre_kaniti(hucre)
+    return kanit is not None and kanit != sonuc
+
+
 def _azinlik_satirlari(
     satirlar: list[tuple[int, list[Any]]], kaynak: tuple[int, ...], sutunlar: list[int], sonuc: str | None, karar: str,
 ) -> list[int]:
     """Çoğunluğa uymayan (kanıtı `sonuc`un tersini gösteren) hücrelerin dosya satırları; sonuç yoksa boş."""
     if sonuc is None:
         return []
-    bulunan: set[int] = set()
-    for k, r in satirlar:
-        if k >= len(kaynak):
-            continue
-        for i in sutunlar:
-            if i >= len(r):
-                continue
-            if karar == "tarih_sirasi":
-                gun, ay = tarih_hucre_kaniti(r[i])
-                ters = ay if sonuc == GUN_ONCE else gun
-            else:
-                kanit = ondalik_hucre_kaniti(r[i])
-                ters = int(kanit is not None and kanit != sonuc)
-            if ters:
-                bulunan.add(kaynak[k])
+    bulunan = {
+        kaynak[k]
+        for k, r in satirlar
+        if k < len(kaynak)
+        for i in sutunlar
+        if i < len(r) and _hucre_ters_mi(r[i], sonuc, karar)
+    }
     return sorted(bulunan)[:EN_COK_SATIR]
 
 
