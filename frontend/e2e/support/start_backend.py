@@ -86,6 +86,8 @@ def main() -> None:
         # the boardroom's structured calls and refuses every other call with a 503.
         env["OPENAI_API_KEY"] = "e2e-stub-key-not-a-secret"
         env["LLM_BASE_URL"] = f"http://127.0.0.1:{env.get('E2E_LLM_PORT', '8099')}"
+        # The product ships with the model off (LLM_DATA_MODE default off); this one API switches it on, on purpose.
+        env["LLM_DATA_MODE"] = "masked"
     # The API's log goes to a file CI uploads when the run fails.
     with open(RUN / ("api-model.log" if with_model else "api.log"), "w", encoding="utf-8") as log:
         sys.exit(

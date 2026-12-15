@@ -5,10 +5,14 @@ export type NoticeStatus = {
   accepted_version: string | null;
   accepted_at: string | null;
   must_accept: boolean;
+  /** A real link to the text is configured. */
+  published?: boolean;
+  /** May be accepted here: published, or a non-production host. False = acceptance is closed (production, unpublished). */
+  acceptable?: boolean;
 };
 
 /** What `GET /privacy/notices` answers; the gate reads `must_accept`, the screens read the rest. */
-export type NoticesState = { privacy_notice: NoticeStatus; terms: NoticeStatus; must_accept: boolean };
+export type NoticesState = { privacy_notice: NoticeStatus; terms: NoticeStatus; must_accept: boolean; blocked?: boolean };
 
 export type ExportState = {
   export_id: string;

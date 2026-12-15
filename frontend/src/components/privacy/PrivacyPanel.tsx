@@ -77,6 +77,7 @@ function Notices({ notices, locale, onAccepted }: {
   const n = t.settingsPrivacy.notices;
   const [busy, setBusy] = useState(false);
   const pending = notices.filter(([, , s]) => s.must_accept);
+  const blocked = pending.some(([, , s]) => s.acceptable === false);
 
   async function accept() {
     setBusy(true);
@@ -99,15 +100,16 @@ function Notices({ notices, locale, onAccepted }: {
           <li key={key} className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{label}</span>
             <span className="text-muted-foreground">{n.version.replace("{v}", s.version)}</span>
-            {safeHref(s.url) ? <a href={safeHref(s.url) ?? undefined} className="underline" target="_blank" rel="noreferrer">{n.openText}</a> : <span className="text-muted-foreground">{n.noLink}</span>}
+            {safeHref(s.url) ? <a href={safeHref(s.url) ?? undefined} className="underline" target="_blank" rel="noreferrer">{n.openText}</a> : <span className="text-muted-foreground">{n.noLink.replace("{doc}", label)}</span>}
             {s.must_accept
               ? <span className="text-amber-700">{n.mustAccept}</span>
               : s.accepted_at && <span className="text-muted-foreground">{n.acceptedOn.replace("{date}", new Date(s.accepted_at).toLocaleDateString(locale))}</span>}
           </li>
         ))}
       </ul>
+      {blocked && <p role="alert" className="text-sm text-amber-700">{t.noticeGate.blocked}</p>}
       {pending.length > 0 && (
-        <button type="button" disabled={busy} onClick={() => void accept()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+        <button type="button" disabled={busy || blocked} onClick={() => void accept()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           {busy ? n.saving : n.accept}
         </button>
       )}

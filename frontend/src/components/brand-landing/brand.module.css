@@ -193,7 +193,7 @@
 .candidate, .candidateOn { border: 1px solid var(--edge); border-radius: 8px; padding: 12px 14px; display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
 .candidateOn { border: 1.5px solid var(--ink); }
 .reportRow { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 24px; }
-.paper { --ink: #1a1a1f; --muted: #5c574e; --ember-text: #a3440f; color: #1a1a1f; width: 230px; height: 300px; background: #fffdf8; border: 1px solid #e3daca; box-shadow: 0 10px 30px -16px rgba(0, 0, 0, 0.5); padding: 18px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+.paper { --ink: #1a1a1f; --muted: #5c574e; --ember-text: #a3440f; color: #1a1a1f; width: 250px; min-height: 300px; background: #fffdf8; border: 1px solid #e3daca; box-shadow: 0 10px 30px -16px rgba(0, 0, 0, 0.5); padding: 18px; display: flex; flex-direction: column; gap: 10px; position: relative; }
 .paperHead { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--ink); padding-bottom: 6px; font-family: var(--tc-font-display), serif; font-weight: 600; font-size: 15px; }
 .stamp { position: absolute; right: 14px; bottom: 14px; color: var(--ember-text); transform: rotate(-11deg); }
 .archive { flex: 1 1 200px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
@@ -213,7 +213,6 @@
 .stepDark:hover { background: var(--panel-2); }
 .stepDark p { color: var(--muted-ink); }
 .stepDark .stepNum { color: var(--ember-dark); }
-.figHermes { color: var(--fig); --inc: var(--cream); flex: 0 0 auto; margin-right: 40px; }
 
 /* Trust */
 .trust { position: relative; overflow: hidden; background: var(--panel); color: var(--on-panel); border-radius: 14px; padding: clamp(32px, 4vw, 52px) clamp(24px, 4vw, 64px); display: flex; flex-direction: column; gap: 32px; }
@@ -299,7 +298,6 @@
   .btn, .btnGhost { width: 100%; }
   .step { border-right: 0; border-bottom: 1px solid var(--line); }
   .step:last-child { border-bottom: 0; }
-  .figHermes { display: none; }
   .figHorse { display: none; }
   .windowRail { display: none; }
   .figWolf { max-width: 40%; opacity: 0.6; }
@@ -312,3 +310,7 @@
   .draw { stroke-dasharray: none; stroke-dashoffset: 0; }
   .lift, .navlink, .tab, .step, .skip { transition: none; }
 }
+
+/* Sample tag in the window bar and one line of the printed summary. */
+.sampleTag { margin-left: auto; font-style: normal; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid var(--edge); border-radius: 999px; padding: 1px 8px; }
+.paperLine { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }

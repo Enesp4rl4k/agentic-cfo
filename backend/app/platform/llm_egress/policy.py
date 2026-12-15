@@ -67,7 +67,8 @@ def parse_mode(value: object, default: DataMode = DataMode.MASKED) -> DataMode:
 
 
 def platform_mode() -> DataMode:
-    return parse_mode(getattr(get_settings(), "llm_data_mode", "masked"))
+    # An unset or unreadable setting means off: nothing leaves unless an operator chose it.
+    return parse_mode(getattr(get_settings(), "llm_data_mode", "off"), DataMode.OFF)
 
 
 def provider_host() -> str | None:

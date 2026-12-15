@@ -26,6 +26,8 @@ export type OrgSettings = {
   has_smmm?: boolean | null;
   /** The owner's recorded choice that the Monday briefing also goes to the accountant. */
   briefing_to_smmm?: boolean | null;
+  /** Whether any language-model feature runs in this environment (LLM_DATA_MODE and the company's own choice). */
+  ai_enabled?: boolean;
   /** What the confirmed size profile sets as a starting point (null until one is confirmed). Never a lock. */
   profile_defaults?: ProfileDefaults | null;
 };
@@ -104,6 +106,8 @@ export function useOrgSettings() {
     hasTrPack: Boolean(org?.regional_packs?.includes("tr")),
     focusMode: Boolean(org?.focus_mode),
     sizeProfile: org?.size_profile ?? null,
+    /** null while unknown; false = "Bu ortamda kapalı": the screens that would call a model say so instead of failing. */
+    aiEnabled: org ? org.ai_enabled !== false : null,
     hasSmmm: org?.has_smmm ?? null,
     profileDefaults: org?.profile_defaults ?? null,
     baseCurrency: effectiveCurrencyOf(org),

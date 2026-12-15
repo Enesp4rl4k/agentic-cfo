@@ -104,7 +104,7 @@ describe("getMessages", () => {
     ["What-If", "term used untranslated in Turkish decks; product decision"],
     // example values in input placeholders
     ["Slack Webhook URL", "technical term"], ["Slack webhook URL", "technical term"], ["→ CFO", "title as used in Turkish"], ["({size} KB)", "unit"],
-    ["ops@company.com", "example e-mail"], ["cfo@sirket.com, ceo@sirket.com", "example e-mails"], ["#finance-alerts", "example channel"],
+    ["Delta GmbH", "fictional sample company name"], ["Excel", "file format name"], ["ops@company.com", "example e-mail"], ["cfo@sirket.com, ceo@sirket.com", "example e-mails"], ["#finance-alerts", "example channel"],
   ]);
   const SAME_IN_BOTH_PATHS = [
     /\.href$/, // routes

@@ -317,14 +317,11 @@ export type MessageTree = {
   menu: {
     groups: {
       hafta: string;
-      general: string;
-      finance: string;
-      analytics: string;
-      csuite: string;
-      risk: string;
-      tools: string;
-      portal: string;
+      ayarlar: string;
+      deneysel: string;
     };
+    /** The one-line notice shown on every experimental screen. */
+    experimentalNotice: string;
     more: string;
     items: {
       takvim: string;
@@ -380,6 +377,7 @@ export type MessageTree = {
       kararlar: string;
       customers: string;
       privacy: string;
+      bekleyenKayitlar: string;
     };
   };
   buHafta: {
@@ -3328,22 +3326,33 @@ export type MessageTree = {
       sources: string[];
       sceneLabel: string;
     };
-    product: { eyebrow: string; title: string; lead: string; tablistLabel: string };
+    product: { eyebrow: string; title: string; lead: string; tablistLabel: string; sample: string };
     tabs: Record<
-      "cevap" | "rota" | "onay" | "rapor",
+      "hafta" | "eksik" | "musteri" | "ozet",
       { label: string; path: string; title: string; body: string; bullets: string[] }
     >;
     panels: {
-      answer: {
-        date: string; before: string; em: string; after: string; suffix: string;
-        today: string; collections: string; payments: string; lowest: string;
-        pending: string; read: string;
+      week: {
+        date: string;
+        payTitle: string;
+        pay: { name: string; due: string; amount: string }[];
+        collectTitle: string;
+        collect: { name: string; due: string; amount: string }[];
+        otherCurrency: { name: string; due: string; amount: string; note: string };
+        leftOutTitle: string;
+        leftOut: string;
       };
-      route: { eyebrow: string; aria: string; title: string; salaries: string; suppliers: string; fixed: string };
-      approval: { eyebrow: string; title: string; rest: string; note: string; a: string; aDue: string; b: string; bDue: string };
-      report: { paper: string; archive: string; r1: string; r2: string; r3: string; file: string };
+      missing: { title: string; rows: { what: string; why: string }[]; actions: string[]; note: string };
+      customer: {
+        title: string; overdue: string; marks: string[]; promise: string; draftTitle: string; draft: string;
+        missingTitle: string; missingItems: string[]; notSent: string;
+      };
+      summary: {
+        paper: string; hideNames: string; lines: { k: string; v: string }[];
+        unknownsTitle: string; unknowns: string[]; archive: string; file: string;
+      };
     };
-    how: { eyebrow: string; title: string; hermes: string };
+    how: { eyebrow: string; title: string };
     steps: { n: string; title: string; body: string }[];
     trust: { titleBefore: string; titleEm: string; titleAfter: string };
     pillars: { title: string; body: string }[];
@@ -4224,7 +4233,11 @@ export type MessageTree = {
     title: string; intro: string; version: string; open: string; noLink: string; consequence: string;
     accept: string; accepting: string; signOut: string; acceptFailed: string; stale: string;
     loading: string; loadFailed: string; retry: string;
+    /** The text is not published and acceptance is closed on this host. */
+    blocked: string;
   };
+  /** Screens that would call a language model, where none runs (LLM_DATA_MODE=off): said, not failed. */
+  aiOff: { title: string; body: string };
   /** Settings > Veri ve gizlilik: notices, own data, company export and erasure, third parties, retention. */
   settingsPrivacy: {
     title: string;
@@ -4714,7 +4727,7 @@ export const en: MessageTree = {
     loading: "Preparing the cash radar…",
     failed: "The cash radar could not be loaded.",
     briefingTitle: "Logbook",
-    briefingSubtitle: "Deterministic 3-sentence weekly brief grounded in verified ledger facts.",
+    briefingSubtitle: "Weekly brief of three sentences written from the ledger and the radar; every number comes from a known record.",
     briefingVerified: "Verified by Ledger",
     briefingActionLabel: "Recommended Action",
     briefingBtnDone: "Done",
@@ -4926,14 +4939,10 @@ export const en: MessageTree = {
   menu: {
     groups: {
       hafta: "Week",
-      general: "General",
-      finance: "Finance",
-      analytics: "Analytics",
-      csuite: "C-Suite",
-      risk: "Risk & Compliance",
-      tools: "Tools",
-      portal: "Portal",
+      ayarlar: "Settings",
+      deneysel: "Experimental",
     },
+    experimentalNotice: "Experimental screen: the results here rest on assumptions and are not part of the weekly summary.",
     more: "More",
     items: {
       takvim: "Payment calendar",
@@ -4989,6 +4998,7 @@ export const en: MessageTree = {
       kararlar: "Decision history",
       customers: "Customers",
       privacy: "Data and privacy",
+      bekleyenKayitlar: "Held records",
     },
   },
   buHafta: {
@@ -5474,7 +5484,7 @@ export const en: MessageTree = {
   },
   billing: {
     title: "Choose your plan",
-    subtitle: "A management operating system, from startup to enterprise.",
+    subtitle: "Plans differ by the monthly file-upload allowance. The weekly screens are the same on every plan.",
     monthly: "Monthly",
     yearly: "Yearly",
     currentPlan: "Current plan",
@@ -8106,137 +8116,165 @@ export const en: MessageTree = {
     skip: "Skip to content",
     homeLabel: "home",
     navLabel: "Main menu",
-    nav: { product: "Product", how: "How it works", trust: "Trust", faq: "FAQ", login: "Log in" },
+    nav: { product: "Product", how: "How it works", trust: "What it rests on", faq: "FAQ", login: "Log in" },
     hero: {
-      eyebrow: "Every Monday 10:00 · from your own documents",
-      titleBefore: "A company's ",
-      titleEm: "cash route",
-      titleAfter: ", drawn from your own documents",
-      tagline: "See your route before the storm.",
+      eyebrow: "Pilot · from your own files",
+      titleBefore: "One screen for ",
+      titleEm: "cash and collections",
+      titleAfter: " on Monday morning",
+      tagline: "Missing information is written as missing.",
       lead:
-        "Your e-invoices, bank movements and payment plan turn into one answer every Monday: " +
-        "where your cash tightens over the next three months, and why. Every figure traces back to the document behind it.",
-      primary: "Show my cash",
-      secondary: "Take the tour",
-      sources: ["e-Invoice / e-Archive XML", "Bank statement", "Excel · CSV · PDF", "Paraşüt"],
+        "You upload your bank statement and your open-invoice list; every Monday Tiphys shows on one screen whom you pay this week, " +
+        "whom you collect from, and which information is missing. " +
+        "No forecasting, no message sent on your behalf; you make the decision.",
+      primary: "Sign up with an invitation",
+      secondary: "Tour the product",
+      sources: ["Bank statement (Excel, CSV, MT940)", "Open-invoice list", "e-Invoice / e-Archive XML"],
       sceneLabel:
-        "An Aegean ship with an orange sail swelled by the wind rides and heels over the waves of a storm; " +
-        "on a distant rock on the horizon stands a tiny statue of Athena.",
+        "An Aegean ship with an orange sail full of wind, rising and heeling on a choppy sea; " +
+        "a small statue on a distant rock on the horizon.",
     },
     product: {
-      eyebrow: "Product · in four screens",
+      eyebrow: "Product · four screens",
       title: "What do you see on Monday morning?",
-      lead: "These four screens are the heart of the app. Click the tabs to tour them.",
+      lead: "The screens below are samples: figures of a fictional company. Click the tabs to look around.",
       tablistLabel: "Product screens",
+      sample: "Sample",
     },
     tabs: {
-      cevap: {
-        label: "Monday answer",
-        path: "app / monday",
-        title: "The week's answer in one sentence",
-        body: "The opening screen is not a dashboard but an answer: when and by how much your cash tightens. Four figures back that sentence.",
-        bullets: ["Refreshes every Monday at 10:00", "The same sentence arrives by email"],
+      hafta: {
+        label: "This week",
+        path: "app / this-week",
+        title: "Whom you pay, whom you collect from",
+        body: "The opening screen is one page: what is payable this week, what is collectable, and what could not be counted. Every amount shows the line and the file it came from.",
+        bullets: ["Payables and receivables side by side", "Currencies are never converted or added up"],
       },
-      rota: {
-        label: "Cash route",
-        path: "app / route",
-        title: "The week-by-week cash route",
-        body: "Each week's closing cash. Tap a week to open the collections and payments behind it, with their source documents.",
-        bullets: ["Defer a payment and watch the curve change", "Scenarios leave the base forecast untouched"],
+      eksik: {
+        label: "Missing information",
+        path: "app / held-records",
+        title: "If it is not sure, it does not count it; it says it is missing",
+        body: "A line that could not be read, or is not certain, joins no total. It is put to you on the “Held records” screen with its reason and waits until you decide.",
+        bullets: ["No figure is written that the records do not hold", "A line that is not certain is not written to the ledger until you decide"],
       },
-      onay: {
-        label: "Approval",
-        path: "app / pending-approvals",
-        title: "When it isn't sure, it asks you",
-        body: "If a bank movement fits more than one invoice, it leaves the choice to you. Once you approve, that item joins the route.",
-        bullets: ["It stops below 80% confidence", "Every approval is logged"],
+      musteri: {
+        label: "Customer",
+        path: "app / customers",
+        title: "The reminder draft is ready; sending is up to you",
+        body: "A draft is prepared for an overdue receivable. It lists what the records do not hold (invoice number, dispute status, recipient e-mail). Tiphys sends no message.",
+        bullets: ["“I called / I reminded” marks and a promised date", "No customer score; only the measured delay is shown"],
       },
-      rapor: {
-        label: "Report",
+      ozet: {
+        label: "Weekly summary",
         path: "app / reports",
-        title: "The sealed weekly report",
-        body: "A one-page PDF you can send to partners, the bank or your accountant. The seal shows the figures passed a separate check step.",
-        bullets: ["Week-by-week table and curve", "Past reports stay in the archive"],
+        title: "Paper for a partner, a bank, an accountant",
+        body: "A printable weekly summary. Customer and supplier names can be hidden if you wish; the summary ends with a “what this summary does not hold, and what is unknown” section.",
+        bullets: ["A switch to hide names", "Monthly accountant pack (Excel)"],
       },
     },
     panels: {
-      answer: {
-        date: "Monday, 9 November",
-        before: "Your cash goes ",
-        em: "negative in week 6",
-        after: " (14–20 December) by ",
-        suffix: ".",
-        today: "Cash today",
-        collections: "Collections, next 3 months",
-        payments: "Payments, next 3 months",
-        lowest: "Lowest cash",
-        pending: "2 items await your approval",
-        read: "214 documents read",
+      week: {
+        date: "This week · Örnek Ticaret A.Ş.",
+        payTitle: "To pay",
+        pay: [
+          { name: "Salaries", due: "Friday", amount: "₺96,000" },
+          { name: "Alfa Supply", due: "Tuesday", amount: "₺38,500" },
+          { name: "Rent", due: "Thursday", amount: "₺12,000" },
+        ],
+        collectTitle: "To collect",
+        collect: [
+          { name: "Beta Logistics", due: "10 days overdue", amount: "₺42,800" },
+          { name: "Gama Construction", due: "Wednesday", amount: "₺27,300" },
+        ],
+        otherCurrency: { name: "Delta GmbH", due: "Thursday", amount: "$4,200", note: "Not converted, not added" },
+        leftOutTitle: "Not counted",
+        leftOut: "1 invoice with no due date: it cannot be called late, so it is in no day range.",
       },
-      route: {
-        eyebrow: "Week-by-week route · thousand ₺",
-        aria: "Cash curve, lowest in week 6:",
-        title: "W6 · 14–20 Dec · payments",
-        salaries: "Salaries",
-        suppliers: "Supplier invoices · 4 e-invoices",
-        fixed: "Loan instalment · card · rent",
+      missing: {
+        title: "Records waiting for your review",
+        rows: [
+          { what: "Blocked-amount line", why: "balance column is empty" },
+          { what: "Refund", why: "amount is 0.00" },
+          { what: "12 November movement", why: "does not match the balance" },
+        ],
+        actions: ["Accept as it is", "Correct and accept", "Reject"],
+        note: "These records are in no total.",
       },
-      approval: {
-        eyebrow: "Awaiting approval · 1 / 2",
-        title: "Incoming transfer",
-        rest: " · 12 November · Account ···4410",
-        note: "This amount fits two open invoices. Confidence 64%; below 80%, so your choice is needed.",
-        a: "Invoice A",
-        aDue: " · due 10 November",
-        b: "Invoice B",
-        bDue: " · due 15 November",
+      customer: {
+        title: "Beta Logistics",
+        overdue: "10 days overdue · ₺42,800",
+        marks: ["I called", "I reminded"],
+        promise: "Promised date: none",
+        draftTitle: "Reminder draft",
+        draft: "Hello, could you share the payment date for our overdue receivable of ₺42,800?",
+        missingTitle: "Not in the records",
+        missingItems: ["Invoice number", "Dispute status", "Recipient e-mail"],
+        notSent: "Tiphys sends no message.",
       },
-      report: {
-        paper: "Weekly cash report",
-        archive: "Reports",
-        r1: "2026-46 · 9 November",
-        r2: "2026-45 · 2 November",
-        r3: "2026-44 · 26 October",
-        file: "PDF",
+      summary: {
+        paper: "Weekly summary",
+        hideNames: "Hide customer and supplier names",
+        lines: [
+          { k: "To pay", v: "₺146,500" },
+          { k: "To collect", v: "₺70,100" },
+        ],
+        unknownsTitle: "What this summary does not hold, and what is unknown",
+        unknowns: ["1 invoice with no due date", "3 held bank lines"],
+        archive: "Monthly accountant pack",
+        file: "Excel",
       },
     },
-    how: {
-      eyebrow: "How it works",
-      title: "Five stops from document to answer",
-      hermes: "Hermes's job: documents come in, the answer goes out.",
-    },
+    how: { eyebrow: "How it works", title: "Three steps from file to weekly screen" },
     steps: [
-      { n: "01 · Source", title: "Drop your documents", body: "e-Invoice XML, bank statement, Excel, CSV, PDF. Connect Paraşüt or forward invoices to your inbox address." },
-      { n: "02 · Matching", title: "Each movement finds its invoice", body: "Every bank movement is tied to an invoice, every invoice to a due date. Anything that can't be tied stays visible." },
-      { n: "03 · Forecast", title: "The next three months are drawn", body: "Due dates, recurring payments and past collection habits settle into weeks." },
-      { n: "04 · Check", title: "A second eye counts", body: "Every result is recounted in a check step independent of the one that produced it. Anything still unclear comes to you for approval." },
-      { n: "05 · Answer", title: "The Monday report", body: "One sentence, one curve, a sealed PDF. Every week at the same hour." },
+      { n: "01 · File", title: "Drop your files", body: "The statement you download from your bank and the open-invoice list. The preview shows what was read; it is saved once you approve." },
+      { n: "02 · Matching", title: "The gaps are set apart", body: "Bank movements are put next to open invoices. A line that is not certain is not counted; it goes to held records." },
+      { n: "03 · This week", title: "The screen waits for you", body: "What to pay, what to collect and what is missing, on one screen. The decision is yours; every decision is recorded." },
     ],
     trust: {
-      titleBefore: "Behind every figure you see ",
-      titleEm: "stands a document",
+      titleBefore: "Rather than make a figure up, it ",
+      titleEm: "says it is missing",
       titleAfter: ".",
     },
     pillars: [
-      { title: "Every figure has a source", body: "Click any amount in the route and the invoice or bank movement behind it opens." },
-      { title: "Every result is counted twice", body: "The step that produces a figure and the step that verifies it are separate." },
-      { title: "You have the final say", body: "Below 80% confidence the report waits for your approval. Every run and approval is logged." },
+      { title: "The source is visible", body: "Every amount on screen can be followed to the line and the file it rests on." },
+      { title: "It does not forecast", body: "It shows only the due dates in your records; it does not fill in what is not there, it writes it as missing." },
+      { title: "The decision is yours", body: "No message is sent on your behalf. Every decision you make is recorded." },
     ],
     faq: {
       title: "Frequently asked",
       items: [
-        { q: "Does it replace my accountant?", a: "No. Accounting records the past; this looks at the months ahead. You can share the report with your accountant." },
-        { q: "Which files does it read?", a: "PDF, XLSX, CSV, TXT and e-Invoice / e-Archive XML, up to 10 MB per file. Save old .xls files as .xlsx before uploading." },
-        { q: "What does it do when it isn't sure?", a: "It stops and asks you. Below 80% confidence the item stays out of the route and the report isn't sealed; your choice and its date are logged." },
+        {
+          q: "Is my data safe? Is it GDPR/KVKK compliant?",
+          a: "We do not say “KVKK compliant”: that is a lawyer's opinion and we do not have one yet. What we can say: you upload the files yourself, we do not ask for your bank password or account access, and we send no message on your behalf. Access is role-based (you can invite your accountant read-only), the tools to delete your account and your company's data are on the “Data and privacy” screen, the AI service is off by default, and names can be hidden in printed output.",
+        },
+        {
+          q: "I already have accounting software and an accountant; what does Tiphys add?",
+          a: "Tiphys keeps no books and does not replace your accountant. Your software holds invoices and the ledger; Tiphys puts real bank movements next to open invoices and produces the “this week” screen.",
+        },
+        {
+          q: "No bank connection? Isn't uploading statements a chore?",
+          a: "Right, we do not connect to your bank; once a week you upload an Excel, CSV or MT940 file. That way you give nobody access to your bank. Let us check the first file together; we do not yet say “supported” for any bank.",
+        },
+        {
+          q: "What if a figure is wrong?",
+          a: "The line and file behind every amount are visible, and a line that is not certain is not counted. On statements with a balance column, lines are checked against the balance chain; a line that does not match is held as “does not match the balance” and is never silently corrected.",
+        },
+        {
+          q: "Does an AI decide?",
+          a: "No. Figures come from rules and arithmetic, the decision is yours. The AI service is off by default, and with it off the screens show the same figures.",
+        },
+        {
+          q: "What does it cost?",
+          a: "Free during the pilot. There is no paid plan yet; we do not promise free use after the pilot, and we will not move you to a paid plan without telling you.",
+        },
       ],
     },
     close: {
-      title: "Have your first route ready by next Monday.",
-      note: "Start with e-Invoice XML, a bank statement, Excel or PDF.",
-      cta: "Show my cash",
+      title: "Let us check your first file together.",
+      note: "The pilot currently runs by invitation. If you have an invitation link, open your account.",
+      cta: "Sign up with an invitation",
       demo: "Try the demo",
     },
-    footer: { sample: "Figures on screen are samples", carpe: "Carpe diem.", carpeSub: "SEIZE THE DAY" },
+    footer: { sample: "The company, names and figures on the screens are samples and fictional", carpe: "Carpe diem.", carpeSub: "SEIZE THE DAY" },
   },
   otherCurrency: {
     notConverted: "Also: {amounts}, not converted to {base}.",
@@ -9385,7 +9423,7 @@ export const en: MessageTree = {
     intro: "The current version of the privacy notice and the terms of use has not been accepted on your account yet. The version you accept and the date are recorded.",
     version: "Version {v}",
     open: "Open the full text (new tab)",
-    noLink: "The link to this text has not been set up yet. Ask your company administrator or support.",
+    noLink: "{doc} has not been published yet.",
     consequence: "If you do not accept, the app stays closed to you. You can sign out at any time.",
     accept: "I have read it, I accept",
     accepting: "Saving…",
@@ -9395,6 +9433,11 @@ export const en: MessageTree = {
     loading: "Loading…",
     loadFailed: "Your notice status could not be loaded just now.",
     retry: "Try again",
+    blocked: "Accepting is closed on this installation until the text is published, because an acceptance of a text nobody can read proves nothing. Ask the operator of this installation.",
+  },
+  aiOff: {
+    title: "Switched off in this environment",
+    body: "The AI features are not enabled here, and no company data is sent to any AI service. The weekly screens do not depend on them.",
   },
   settingsPrivacy: {
     title: "Data and privacy",
@@ -9411,7 +9454,7 @@ export const en: MessageTree = {
       mustAccept: "You need to accept the new version.",
       accept: "I have read it and accept",
       saving: "Saving…",
-      noLink: "The link to the text is not set up yet.",
+      noLink: "{doc} has not been published yet.",
       openText: "Open the text",
     },
     mine: {

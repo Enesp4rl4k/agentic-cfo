@@ -1,10 +1,7 @@
 "use client";
 
 import { useRef, useState, type JSX, type KeyboardEvent } from "react";
-import {
-  approvalAmount, curvePoint, curvePoints, formatThousands, formatTry, sampleClose, sampleTotals,
-  tabOrder, week6Payments, type BrandLandingMessages, type TabId,
-} from "./content";
+import { tabOrder, type BrandLandingMessages, type TabId } from "./content";
 import { SailMark } from "./SailMark";
 import styles from "./brand.module.css";
 
@@ -12,130 +9,121 @@ import styles from "./brand.module.css";
  * Four-tab product tour. Follows the WAI-ARIA tabs pattern: roving tabindex,
  * Arrow/Home/End move focus *and* selection, each tab names the one panel it
  * controls, the panel is labelled by the active tab. All text comes from the
- * i18n messages passed in as `copy`.
+ * i18n messages passed in as `copy`. Every figure in a panel belongs to a made-up
+ * company: the window is tagged "Örnek" (sample) so no screen can be taken for a real one.
  */
 
 type PanelProps = { copy: BrandLandingMessages["panels"] };
+type Row = { name: string; due: string; amount: string };
 
-const LOW = formatTry(Math.min(...sampleClose));
+function RowList({ title, rows }: { title: string; rows: Row[] }) {
+  return (
+    <div className={styles.breakdown}>
+      <b>{title}</b>
+      {rows.map((r) => (
+        <span key={r.name}>
+          <span>{r.name} · {r.due}</span>
+          <span className={styles.mono}>{r.amount}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
 
-function AnswerPanel({ copy }: PanelProps) {
-  const a = copy.answer;
-  const tiles: readonly (readonly [string, string, boolean])[] = [
-    [a.today, formatTry(sampleClose[0]), false],
-    [a.collections, formatTry(sampleTotals.collections), false],
-    [a.payments, formatTry(sampleTotals.payments), false],
-    [a.lowest, LOW, true],
-  ];
+function WeekPanel({ copy }: PanelProps) {
+  const w = copy.week;
+  const usd = w.otherCurrency;
   return (
     <div className={styles.panelBody}>
-      <span className={styles.eyebrow}>{a.date}</span>
-      <p className={styles.answer}>
-        {a.before}
-        <em>{a.em}</em>
-        {a.after}
-        {formatTry(Math.abs(sampleClose[6]))}
-        {a.suffix}
-      </p>
-      <div className={styles.tiles}>
-        {tiles.map(([label, value, bad]) => (
-          <div key={label} className={bad ? styles.tileBad : styles.tile}>
-            <span>{label}</span>
-            <b className={styles.mono}>{value}</b>
+      <span className={styles.eyebrow}>{w.date}</span>
+      <RowList title={w.payTitle} rows={w.pay} />
+      <RowList title={w.collectTitle} rows={[...w.collect, { name: usd.name, due: `${usd.due} · ${usd.note}`, amount: usd.amount }]} />
+      <div className={styles.pills}>
+        <span className={styles.pillWarn}>{w.leftOutTitle}</span>
+      </div>
+      <p className={styles.muted}>{w.leftOut}</p>
+    </div>
+  );
+}
+
+function MissingPanel({ copy }: PanelProps) {
+  const m = copy.missing;
+  return (
+    <div className={styles.panelBody}>
+      <span className={styles.eyebrow}>{m.title}</span>
+      <div className={styles.candidates}>
+        {m.rows.map((r) => (
+          <div key={r.what} className={styles.candidate}>
+            <span><b>{r.what}</b> · {r.why}</span>
           </div>
         ))}
       </div>
       <div className={styles.pills}>
-        <span className={styles.pillWarn}>{a.pending}</span>
-        <span className={styles.pillOk}>{a.read}</span>
-      </div>
-    </div>
-  );
-}
-
-function RoutePanel({ copy }: PanelProps) {
-  const r = copy.route;
-  const low = curvePoint(6, sampleClose[6]);
-  const rows: readonly (readonly [string, number])[] = [
-    [r.salaries, week6Payments.salaries],
-    [r.suppliers, week6Payments.suppliers],
-    [r.fixed, week6Payments.fixed],
-  ];
-  return (
-    <div className={styles.panelBody}>
-      <span className={styles.eyebrow}>{r.eyebrow}</span>
-      <svg viewBox="-40 -6 1060 316" className={styles.curve} role="img" aria-label={`${r.aria} ${LOW}`}>
-        <rect x="0" y="221" width="1000" height="66" fill="#9E1F2E" opacity=".07" />
-        <line x1="0" y1="221" x2="1000" y2="221" stroke="var(--ink)" strokeWidth="1.5" />
-        <polyline points={curvePoints} fill="none" stroke="var(--ink)" strokeWidth="3.5" strokeLinejoin="round" className={styles.draw} pathLength={1} />
-        <circle cx={low.x} cy={low.y} r="10" fill="#C2561C" className={styles.pop} />
-      </svg>
-      <div className={styles.breakdown}>
-        <b>{r.title}</b>
-        {rows.map(([label, value]) => (
-          <span key={label}>
-            <span>{label}</span>
-            <span className={styles.mono}>{formatThousands(value)}</span>
-          </span>
+        {m.actions.map((a) => (
+          <span key={a} className={styles.pillOk}>{a}</span>
         ))}
       </div>
+      <p className={styles.muted}>{m.note}</p>
     </div>
   );
 }
 
-function ApprovalPanel({ copy }: PanelProps) {
-  const p = copy.approval;
-  const amount = formatTry(approvalAmount);
+function CustomerPanel({ copy }: PanelProps) {
+  const c = copy.customer;
   return (
     <div className={styles.panelBody}>
-      <span className={styles.eyebrow}>{p.eyebrow}</span>
-      <p className={styles.approvalTitle}>
-        <b>{`${p.title} ${amount}`}</b>
-        {p.rest}
-      </p>
-      <p className={styles.muted}>{p.note}</p>
+      <span className={styles.eyebrow}>{c.title}</span>
+      <p className={styles.approvalTitle}><b>{c.overdue}</b></p>
+      <div className={styles.pills}>
+        {c.marks.map((mark) => (
+          <span key={mark} className={styles.pillOk}>{mark}</span>
+        ))}
+        <span className={styles.pillWarn}>{c.promise}</span>
+      </div>
       <div className={styles.candidates}>
         <div className={styles.candidateOn}>
-          <span><b>{p.a}</b>{p.aDue}</span>
-          <span className={styles.mono}>{amount}</span>
+          <span><b>{c.draftTitle}</b> · {c.draft}</span>
         </div>
         <div className={styles.candidate}>
-          <span><b>{p.b}</b>{p.bDue}</span>
-          <span className={styles.mono}>{amount}</span>
+          <span><b>{c.missingTitle}</b> · {c.missingItems.join(" · ")}</span>
         </div>
       </div>
+      <p className={styles.muted}>{c.notSent}</p>
     </div>
   );
 }
 
-function ReportPanel({ copy }: PanelProps) {
-  const r = copy.report;
+function SummaryPanel({ copy }: PanelProps) {
+  const s = copy.summary;
   return (
     <div className={`${styles.panelBody} ${styles.reportRow}`}>
       <div className={styles.paper}>
-        <span className={styles.paperHead}><SailMark size={14} small /> {r.paper}</span>
-        <svg viewBox="0 0 1000 300" aria-hidden="true"><polyline points={curvePoints} fill="none" stroke="var(--ink)" strokeWidth="10" /></svg>
-        <span className={styles.stamp} aria-hidden="true"><SailMark size={34} small ember="#A3440F" /></span>
+        <span className={styles.paperHead}><SailMark size={14} small /> {s.paper}</span>
+        {s.lines.map((l) => (
+          <span key={l.k} className={styles.paperLine}><span>{l.k}</span><b className={styles.mono}>{l.v}</b></span>
+        ))}
+        <span className={styles.paperHead}>{s.unknownsTitle}</span>
+        {s.unknowns.map((u) => (
+          <span key={u} className={styles.paperLine}>{u}</span>
+        ))}
       </div>
       <div className={styles.archive}>
-        <span className={styles.eyebrow}>{r.archive}</span>
-        {[r.r1, r.r2, r.r3].map((name) => (
-          <span key={name}><span>{name}</span><b>{r.file}</b></span>
-        ))}
+        <span className={styles.eyebrow}>{s.hideNames}</span>
+        <span><span>{s.archive}</span><b>{s.file}</b></span>
       </div>
     </div>
   );
 }
 
 const PANELS: Record<TabId, (props: PanelProps) => JSX.Element> = {
-  cevap: AnswerPanel,
-  rota: RoutePanel,
-  onay: ApprovalPanel,
-  rapor: ReportPanel,
+  hafta: WeekPanel,
+  eksik: MissingPanel,
+  musteri: CustomerPanel,
+  ozet: SummaryPanel,
 };
 
 export function ProductTabs({ copy }: { copy: BrandLandingMessages }) {
-  const [active, setActive] = useState<TabId>("cevap");
+  const [active, setActive] = useState<TabId>("hafta");
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const index = tabOrder.indexOf(active);
   const text = copy.tabs[active];
@@ -195,6 +183,7 @@ export function ProductTabs({ copy }: { copy: BrandLandingMessages }) {
           <div className={styles.windowBar}>
             <span /><span /><span />
             <code>{text.path}</code>
+            <em className={styles.sampleTag}>{copy.product.sample}</em>
           </div>
           <div className={styles.windowBody}>
             <div className={styles.windowRail} aria-hidden="true"><SailMark size={26} small ember="#D9652A" /></div>

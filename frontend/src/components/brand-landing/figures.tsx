@@ -9,42 +9,6 @@ import styles from "./brand.module.css";
 
 type FigureProps = { className?: string; width?: number; height?: number };
 
-export function Hermes({ className, width = 92, height = 184 }: FigureProps) {
-  return (
-    <svg viewBox="0 0 200 400" width={width} height={height} className={className} aria-hidden="true" focusable="false" style={{ overflow: "visible" }}>
-      <g className={styles.cloak} style={{ transformOrigin: "88px 124px" }}>
-        <path d="M86 122 C62 140 50 190 44 242 L60 238 L66 252 L78 234 C80 192 86 156 96 132 Z" fill="currentColor" />
-        <path d="M70 150 L58 232 M80 148 L70 236" fill="none" stroke="var(--inc)" strokeWidth="1.1" />
-      </g>
-      <g fill="currentColor">
-        <rect x="40" y="372" width="120" height="12" rx="1" /><rect x="30" y="384" width="140" height="12" rx="1" />
-        <path d="M86 244 C82 280 84 320 84 362 L96 362 C96 330 98 290 100 252 Z" />
-        <path d="M104 250 C110 284 116 320 118 362 L130 362 C128 322 122 282 116 244 Z" />
-        <path d="M80 362 L100 362 L102 371 L78 371 Z" /><path d="M114 362 L136 364 L140 371 L112 371 Z" />
-        <path d="M82 122 C78 160 76 210 80 252 L122 252 C124 210 122 160 118 122 Z" />
-        <path d="M82 126 C72 150 70 176 74 200 L84 198 C82 176 86 152 92 134 Z" /><circle cx="79" cy="203" r="6" />
-        <path d="M118 126 C130 132 140 146 146 160 L154 154 C148 140 136 124 122 118 Z" /><circle cx="151" cy="158" r="6.2" />
-        <rect x="94" y="96" width="12" height="24" />
-        <path d="M90 74 C90 62 106 58 113 66 L116 76 L121 80 L117 83 L118 88 L113 91 C110 96 102 98 96 96 C90 92 88 84 90 74 Z" />
-        <path d="M100 92 C104 100 112 108 119 106 C117 98 115 92 113 88 Z" />
-        <ellipse cx="102" cy="68" rx="29" ry="5" /><path d="M88 68 C88 51 116 49 116 68 Z" />
-        <rect x="150" y="46" width="3.4" height="190" /><circle cx="151.7" cy="40" r="5" />
-        <path d="M151.7 48 L134 38 L139 49 L130 50 L151.7 58 Z M151.7 48 L169 38 L164 49 L173 50 L151.7 58 Z" />
-      </g>
-      <g fill="none" stroke="currentColor" strokeWidth="2.8">
-        <path d="M151.7 64 C163 74 163 84 151.7 94 C140 104 140 114 151.7 124 C163 134 163 144 151.7 154" />
-        <path d="M151.7 64 C140 74 140 84 151.7 94 C163 104 163 114 151.7 124 C140 134 140 144 151.7 154" />
-      </g>
-      <g className={styles.flap} style={{ transformOrigin: "114px 64px" }}><path d="M114 64 L136 46 L130 57 L142 53 L128 67 Z" fill="#C2561C" /></g>
-      <g className={styles.flap} style={{ transformOrigin: "134px 364px", animationDelay: ".25s" }}><path d="M134 364 L152 350 L147 359 L157 356 L145 368 Z" fill="#C2561C" /></g>
-      <g fill="none" stroke="var(--inc)" strokeWidth="1.2" strokeLinecap="round">
-        <path d="M80 160 L122 160 M80 246 L86 240 L92 246 L98 240 L104 246 L110 240 L116 246 L122 240 M92 166 L90 238 M102 166 L102 238 M112 166 L114 238" />
-        <path d="M106 75 q3 -2 6 0 M104 96 L114 104 M106 100 L116 106 M76 68 L128 68" />
-      </g>
-    </svg>
-  );
-}
-
 export function TrojanHorse({ className, width = 270, height = 248 }: FigureProps) {
   const wheel = (cx: number) => (
     <g key={cx} className={styles.spin} style={{ transformOrigin: `${cx}px 194px` }}>

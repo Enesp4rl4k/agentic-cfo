@@ -3,8 +3,8 @@
  *
  * Checks the page's contract, not its pixels: the first screen names what is
  * sold and for whom, the tour is a real ARIA tab set, no placeholder text
- * ships, every link lands, and the sample figures stay consistent with the
- * route the product shows. Browser-only things (layout, motion, contrast) are
+ * ships, every link lands, and nothing is promised that the product cannot do
+ * (positioning: docs urun-yonetimi/tiphys/KONUMLANDIRMA.md). Browser-only things (layout, motion, contrast) are
  * checked in a real browser, not here.
  */
 import React from "react";
@@ -12,7 +12,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BrandLanding } from "@/components/brand-landing/BrandLanding";
-import { curvePoint, formatTry, sampleClose, tabOrder } from "@/components/brand-landing/content";
+import { tabOrder } from "@/components/brand-landing/content";
 import { flashLevel, frame, lightningBolt, waveAt } from "@/components/brand-landing/storm";
 import { getMessages } from "@/lib/i18n";
 
@@ -47,14 +47,14 @@ describe("Brand landing: first screen", () => {
   it("names the category and the buyer in the h1, with the storm line second", () => {
     render(<BrandLanding />);
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1).toHaveTextContent("Şirketlerin nakit rotası, kendi belgelerinden çizilir");
+    expect(h1).toHaveTextContent("Pazartesi sabahı nakit ve tahsilat için tek ekran");
     expect(screen.getByText(m.hero.tagline)).toBeInTheDocument();
     expect(screen.getByText(m.hero.eyebrow)).toBeInTheDocument();
   });
 
   it("renders in English for an English visitor, with nothing left in Turkish", () => {
     const { container } = render(<BrandLanding locale="en" />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("A company's cash route, drawn from your own documents");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("One screen for cash and collections on Monday morning");
     expect(screen.getByRole("tablist", { name: en.product.tablistLabel })).toBeInTheDocument();
     // The skip link and the sample caption are the cheapest places a stray Turkish string would show.
     expect(container.querySelector("a")).toHaveTextContent(en.skip);
@@ -82,15 +82,21 @@ describe("Brand landing: first screen", () => {
     expect(hero).not.toBeNull();
     const actions = within(hero as HTMLElement).getAllByRole("link");
     expect(actions).toHaveLength(2);
-    expect(actions[0]).toHaveTextContent("Kasamı göster");
+    expect(actions[0]).toHaveTextContent("Davetle kayıt ol");
     expect(actions[0]).toHaveAttribute("href", "/auth/register");
   });
 
-  it("keeps a door to the guest demo on the homepage, outside the hero's two actions", () => {
-    render(<BrandLanding />);
+  it("offers the guest demo only where the demo runs, and never inside the hero's two actions", () => {
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "true");
+    const { unmount } = render(<BrandLanding />);
     expect(screen.getByRole("button", { name: m.close.demo })).toBeInTheDocument();
     const hero = screen.getByRole("heading", { level: 1 }).closest("section") as HTMLElement;
     expect(within(hero).queryByRole("button", { name: m.close.demo })).toBeNull();
+    unmount();
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "false");
+    render(<BrandLanding />);
+    expect(screen.queryByRole("button", { name: m.close.demo })).toBeNull();
+    vi.unstubAllEnvs();
   });
 
   it("upper-cases the wordmark by the Latin rule, with no dotted İ", () => {
@@ -110,7 +116,7 @@ describe("Brand landing: first screen", () => {
 
   it("describes the storm scene for a screen reader", () => {
     render(<BrandLanding />);
-    expect(screen.getByRole("img", { name: /Fırtınalı denizde/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Dalgalı denizde/ })).toBeInTheDocument();
   });
 });
 
@@ -148,9 +154,9 @@ describe("Brand landing: keyboard and structure", () => {
     expect(container.textContent).not.toMatch(/lorem|TODO|FİYAT/i);
   });
 
-  it("answers the FAQ with native disclosure, three questions", () => {
+  it("answers the FAQ with native disclosure, one per objection", () => {
     const { container } = render(<BrandLanding />);
-    expect(container.querySelectorAll("details")).toHaveLength(3);
+    expect(container.querySelectorAll("details")).toHaveLength(m.faq.items.length);
   });
 });
 
@@ -199,41 +205,49 @@ describe("Brand landing: product tabs", () => {
   it("changes the panel on click", async () => {
     const user = userEvent.setup();
     render(<BrandLanding />);
-    await user.click(screen.getByRole("tab", { name: /Onay/ }));
-    expect(screen.getByRole("tabpanel")).toHaveTextContent("Gelen havale ₺42.800");
-    await user.click(screen.getByRole("tab", { name: /Rapor/ }));
-    expect(screen.getByRole("tabpanel")).toHaveTextContent("2026-46");
+    await user.click(screen.getByRole("tab", { name: /Eksik bilgi/ }));
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("İncelemenizi bekleyen kayıtlar");
+    await user.click(screen.getByRole("tab", { name: /Haftalık özet/ }));
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("Bu özette olmayanlar ve bilinmeyenler");
   });
 });
 
-describe("Brand landing: sample figures", () => {
-  it("formats Turkish money with a real minus and the symbol first", () => {
-    expect(formatTry(-184.2)).toBe("−₺184.200");
-    expect(formatTry(612.4)).toBe("₺612.400");
-    expect(formatTry(-34.2)).toBe("−₺34.200");
+describe("Brand landing: claims the product cannot back", () => {
+  const BANNED = [
+    /\bneden\b/i, /mühürlü|mühürlenir|mühür\b/i, /Hermes|Athena/, /Güven %/, /%\s?\d+/,
+    /Paraşüt/, /e-posta adresine ilet/i, /kuruşu kuruşuna/i, /yapay zekâ CFO|AI CFO|otopilot/i,
+    /KVKK uyumlu(?!\s*(mu|”))/i, /Kasan\s+\d+\.\s*haftada/, /fırtına gelmeden/i, /garanti/i, /SLA|SOC2/,
+  ];
+
+  it("says none of the banned claims, in either language", () => {
+    for (const locale of ["tr", "en"] as const) {
+      const { container, unmount } = render(<BrandLanding locale={locale} />);
+      const text = container.textContent ?? "";
+      for (const banned of BANNED) {
+        // the one allowed mention: the data-safety answer says what it does NOT claim
+        const cleaned = text.replace(/Size “KVKK uyumlu” demiyoruz/g, "").replace(/We do not say “KVKK compliant”/g, "");
+        expect(cleaned, `${locale}: ${banned}`).not.toMatch(banned);
+      }
+      unmount();
+    }
   });
 
-  it("agrees with the route: opening 612.400, lowest in week 6, closing −34.200", () => {
-    expect(sampleClose[0]).toBe(612.4);
-    expect(sampleClose[6]).toBe(-184.2);
-    expect(Math.min(...sampleClose)).toBe(sampleClose[6]);
-    expect(sampleClose[13]).toBe(-34.2);
-    expect(sampleClose).toHaveLength(14);
+  it("does not name a hosting location and does not call itself compliant", () => {
+    const { container } = render(<BrandLanding />);
+    expect(container.textContent).not.toMatch(/Frankfurt|İstanbul veri|Türkiye'de barındır|sunucu(lar)? (Türkiye|AB)/i);
+    expect(container.textContent).toContain("demiyoruz");
   });
 
-  it("states the lowest week once, the same way, on the answer panel", () => {
+  it("tags every product screen as a sample and the footer says the figures are made up", () => {
+    const { container } = render(<BrandLanding />);
+    expect(container.textContent).toContain(m.product.sample);
+    expect(container.textContent).toContain(m.footer.sample);
+  });
+
+  it("promises no sign-up the app cannot fulfil: the call to action is an invitation", () => {
     render(<BrandLanding />);
-    const panel = screen.getByRole("tabpanel");
-    expect(panel).toHaveTextContent("6. haftada");
-    expect(panel).toHaveTextContent("₺184.200 açık veriyor");
-    expect(panel).toHaveTextContent("−₺184.200");
-  });
-
-  it("keeps the curve inside its box, with the lowest week deepest", () => {
-    const ys = sampleClose.map((v, i) => curvePoint(i, v).y);
-    expect(Math.min(...ys)).toBeGreaterThanOrEqual(-4);
-    expect(Math.max(...ys)).toBeLessThanOrEqual(310);
-    expect(ys.indexOf(Math.max(...ys))).toBe(6);
+    for (const link of screen.getAllByRole("link", { name: m.hero.primary })) expect(link).toHaveAttribute("href", "/auth/register");
+    expect(screen.getByText(m.close.note)).toBeInTheDocument();
   });
 });
 

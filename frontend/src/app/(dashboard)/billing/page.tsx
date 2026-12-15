@@ -167,20 +167,11 @@ export default function BillingPage() {
         {plans.map((plan) => {
           const price = interval === "month" ? plan.price_monthly_try : plan.price_yearly_try;
           const isCurrent = currentPlan === plan.id;
-          const isPopular = plan.id === "pro";
           return (
             <div
               key={plan.id}
-              className={cn(
-                "relative flex flex-col rounded-2xl border p-6",
-                isPopular ? "border-primary shadow-md" : "border-border",
-              )}
+              className="relative flex flex-col rounded-2xl border border-border p-6"
             >
-              {isPopular && (
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-3 py-0.5 text-[10px] font-semibold text-primary-foreground">
-                  {t.billingSuccess.popular}
-                </span>
-              )}
               <h2 className="text-xl font-bold">{plan.name}</h2>
               <p className="mt-2 text-3xl font-bold">
                 {formatCurrency(price, PLAN_PRICE_CURRENCY, locale)}
@@ -204,9 +195,7 @@ export default function BillingPage() {
                   "mt-6 w-full rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors",
                   isCurrent
                     ? "bg-muted text-muted-foreground cursor-default"
-                    : isPopular
-                      ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                      : "border border-border bg-card hover:bg-muted",
+                    : "border border-border bg-card hover:bg-muted",
                 )}
               >
                 {isCurrent

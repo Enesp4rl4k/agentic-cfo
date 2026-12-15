@@ -17,6 +17,8 @@ import { LiveRefusalNotice } from "@/components/ui/live-refusal-notice";
 import { useSSEChat } from "@/hooks/useSSEChat";
 import { useCompanyContextStore } from "@/store/companyContext";
 import { apiClient } from "@/lib/api/client";
+import { AiOffNotice } from "@/components/ui/ai-off-notice";
+import { useOrgSettings } from "@/hooks/useOrgSettings";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -407,7 +409,13 @@ function isSimulationQuestion(q: string): boolean {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
+/** The chat calls a language model: where none runs, it says so instead of failing on the first question. */
 export default function ChatPage() {
+  const { aiEnabled } = useOrgSettings();
+  return aiEnabled === false ? <AiOffNotice /> : <ChatContent />;
+}
+
+function ChatContent() {
   const searchParams = useSearchParams();
   const jobId = searchParams.get("job");
   const { orgId } = useCompanyContextStore();

@@ -28,6 +28,14 @@ def test_parcala_loses_nothing_and_respects_the_limit():
     assert len(parcalar) > 3
 
 
+@pytest.fixture(autouse=True)
+def _model_reading_is_on(monkeypatch):
+    # The platform default is off now; these tests cover the model-read path with it switched on.
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "llm_data_mode", "masked")
+
+
 async def _ingest(monkeypatch, tmp_path: Path, metin: str, bos_parcalar: frozenset[int] = frozenset()):
     cagrilar: list[str] = []
 
