@@ -10,15 +10,24 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
 import { useCompanyContextStore } from "@/store/companyContext";
-import { veriEkle, veriTurleri, type DosyaSonucu, type TurSecenegi } from "@/lib/api/veri";
+import {
+  veriEkle, veriOnizle, veriTurleri, type DosyaSonucu, type OnizlemeSonucu, type TurSecenegi,
+} from "@/lib/api/veri";
+import { OnizlemeKarti } from "@/components/veri/OnizlemeKarti";
 import { EpostaKutusu } from "@/components/veri/EpostaKutusu";
 import { RecentUploads } from "@/components/veri/RecentUploads";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import { isHrefAvailable } from "@/lib/legacy-dashboards";
 
-// What the server reads. .xls is left out on purpose: the door cannot read it and says how to
-// re-save it; e-Fatura XML and the GİB batch zip were missing and are the documents a company holds.
-const KABUL = ".xlsx,.csv,.pdf,.txt,.xml,.zip";
+// What the server reads: Excel (.xlsx and the legacy .xls), CSV/text, MT940 statements, PDF, e-Fatura XML and
+// the GİB batch zip.
+const KABUL = ".xlsx,.xls,.csv,.pdf,.txt,.xml,.zip,.sta,.mt940,.940";
+
+function omit<T>(kayitlar: Record<string, T>, anahtar: string): Record<string, T> {
+  const kopya = { ...kayitlar };
+  delete kopya[anahtar];
+  return kopya;
+}
 
 /**
  * Verilerimi bağla.
@@ -33,6 +42,9 @@ export default function BaglanPage() {
   const { t } = useI18n();
   const baglan = t.baglan;
   const [sonuclar, setSonuclar] = useState<DosyaSonucu[]>([]);
+  // Bank statements read and shown back, waiting for the person to confirm. Nothing of them is stored yet.
+  const [onizlemeler, setOnizlemeler] = useState<Record<string, OnizlemeSonucu>>({});
+  const [onayHatasi, setOnayHatasi] = useState<Record<string, string>>({});
   const [dosyalar, setDosyalar] = useState<Record<string, File>>({});
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
@@ -44,28 +56,69 @@ export default function BaglanPage() {
     veriTurleri().then(setTurler).catch(() => setTurler([]));
   }, []);
 
+  function sonucuKaydet(out: DosyaSonucu[]) {
+    setSonuclar((prev) => {
+      const yeni = new Map(prev.map((s) => [s.dosya, s]));
+      out.forEach((s) => yeni.set(s.dosya, s));
+      return Array.from(yeni.values());
+    });
+  }
+
+  async function ekle(files: File[], secimler?: Record<string, string>, imzalar?: Record<string, string>) {
+    // No job id is sent: the one kept in this browser may belong to an earlier
+    // login. The server attaches files to the organisation's latest analysis.
+    const out = await veriEkle(files, secimler, undefined, imzalar);
+    if (out.job_id && out.dosyalar.some((x) => x.durum === "eklendi")) {
+      setActiveCFOJob(out.job_id);
+    }
+    sonucuKaydet(out.dosyalar);
+  }
+
   async function gonder(files: File[], secimler?: Record<string, string>) {
     if (!files.length) return;
     setYukleniyor(true);
     setHata(null);
     setDosyalar((d) => ({ ...d, ...Object.fromEntries(files.map((f) => [f.name, f])) }));
     try {
-      // No job id is sent: the one kept in this browser may belong to an earlier
-      // login. The server attaches files to the organisation's latest analysis.
-      const out = await veriEkle(files, secimler);
-      if (out.job_id && out.dosyalar.some((x) => x.durum === "eklendi")) {
-        setActiveCFOJob(out.job_id);
+      if (secimler) {
+        // The person chose the kind: it is added as chosen.
+        await ekle(files, secimler);
+        return;
       }
-      setSonuclar((prev) => {
-        const yeni = new Map(prev.map((s) => [s.dosya, s]));
-        out.dosyalar.forEach((s) => yeni.set(s.dosya, s));
-        return Array.from(yeni.values());
-      });
+      // Read first, save nothing: a bank statement is shown back and waits for a confirmation.
+      const { dosyalar: okunan } = await veriOnizle(files);
+      const dogrudan = okunan.filter((x) => x.durum === "dogrudan").map((x) => x.dosya);
+      const gosterilecek = okunan.filter((x) => x.durum === "onizleme" && x.onizleme);
+      setOnizlemeler((prev) => ({ ...prev, ...Object.fromEntries(gosterilecek.map((x) => [x.dosya, x])) }));
+      sonucuKaydet(okunan.filter((x) => x.durum !== "dogrudan" && !(x.durum === "onizleme" && x.onizleme)) as DosyaSonucu[]);
+      if (dogrudan.length) await ekle(files.filter((f) => dogrudan.includes(f.name)));
     } catch (e) {
       setHata(e instanceof Error ? e.message : baglan.uploadFailed);
     } finally {
       setYukleniyor(false);
     }
+  }
+
+  async function onizlemeyiOnayla(dosya: string) {
+    const f = dosyalar[dosya];
+    const imza = onizlemeler[dosya]?.onizleme?.imza;
+    if (!f || !imza) return;
+    setYukleniyor(true);
+    setOnayHatasi((h) => ({ ...h, [dosya]: "" }));
+    try {
+      await ekle([f], undefined, { [dosya]: imza });
+      setOnizlemeler((prev) => omit(prev, dosya));
+    } catch (e) {
+      const durum = (e as { response?: { status?: number } }).response?.status;
+      const mesaj = durum === 409 ? baglan.onizleme.stale : e instanceof Error ? e.message : baglan.uploadFailed;
+      setOnayHatasi((h) => ({ ...h, [dosya]: mesaj }));
+    } finally {
+      setYukleniyor(false);
+    }
+  }
+
+  function onizlemedenVazgec(dosya: string) {
+    setOnizlemeler((prev) => omit(prev, dosya));
   }
 
   function buTurdeEkle(dosya: string, tur: string) {
@@ -163,6 +216,17 @@ export default function BaglanPage() {
           )}
 
           <ul className="space-y-3">
+            {Object.values(onizlemeler).map((x) => x.onizleme && (
+              <OnizlemeKarti
+                key={`onizleme-${x.dosya}`}
+                dosya={x.dosya}
+                onizleme={x.onizleme}
+                mesgul={yukleniyor}
+                hata={onayHatasi[x.dosya] || null}
+                onOnayla={() => void onizlemeyiOnayla(x.dosya)}
+                onVazgec={() => onizlemedenVazgec(x.dosya)}
+              />
+            ))}
             {sonuclar.map((s) => (
               <DosyaKarti
                 key={s.dosya}

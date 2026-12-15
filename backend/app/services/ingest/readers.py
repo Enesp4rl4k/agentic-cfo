@@ -103,7 +103,7 @@ PDF_ONERISI = (" PDF'ten okunan satırlar tablo kadar doğrulanamaz; bankanızda
 
 
 KAYNAK_ADI = "kaynak"
-KAYNAK_UZANTILARI = ("csv", "txt", "xlsx")
+KAYNAK_UZANTILARI = ("csv", "txt", "xlsx", "xls", "mt940")
 
 
 KAYNAK_OKUNAMADI = "\x00kaynak-okunamadi"   # not text of any document: "the original is there and cannot be read"
@@ -123,7 +123,7 @@ def kaynak_metni(file_path: str, raw_text: str) -> str:
     from app.services.sheet_isolation import SheetOkunamadi
 
     klasor = os.path.dirname(file_path)
-    for uzanti, okuyucu in zip(KAYNAK_UZANTILARI, (_read_csv, _read_csv, _read_excel), strict=True):
+    for uzanti, okuyucu in zip(KAYNAK_UZANTILARI, (_read_csv, _read_csv, _read_excel, _read_excel, _read_csv), strict=True):
         yol = os.path.join(klasor, f"{KAYNAK_ADI}.{uzanti}")
         if os.path.isfile(yol):
             try:

@@ -25,6 +25,7 @@ from app.config import get_settings
 from app.models.analysis_job import AnalysisJob
 from app.models.data_source import DataSource, DataSourceDomain, DataSourceType
 from app.services.ingest import schemas as S
+from app.services.ingest.hazirla import hazirla
 from app.services.ingest.readers import KAYNAK_ADI
 from app.services.ingest.recognize import (
     BELIRSIZ,
@@ -33,12 +34,9 @@ from app.services.ingest.recognize import (
     KESIN,
     Tanima,
     edefter_ret_nedeni,
-    standart_csv,
-    tablolari_sec,
     tabloyu_sec,
     tani,
 )
-from app.services.ingest.sayfalar import celiski_anmalari
 from app.services.ingest.table import OkunamayanDosya
 from app.services.upload_service import (
     FileValidationError,
@@ -57,7 +55,7 @@ from app.services.usage_meter import (
 logger = logging.getLogger(__name__)
 
 _MAX_DOSYA = 10
-_UZANTILAR = {"csv", "xlsx", "xls", "pdf", "txt", "xml"}
+_UZANTILAR = {"csv", "xlsx", "xls", "pdf", "txt", "xml", "sta", "mt940", "940"}
 
 EKLENDI = "eklendi"
 ONIZLEME = "onizleme"
@@ -116,28 +114,8 @@ async def _finansal_ekle(
     `besleme` is the provenance of a job made by OUR OWN fetch code (`feed.FeedResult.feed_meta`): it is written onto
     the job here, out of band, and is passed only by `islemleri_ekle`. The upload page, the mail inbox and every other
     caller of `dosyalari_ekle` never pass it, and nothing in a file's content can set it."""
-    uzanti = _uzanti(dosya_adi)
-    kaynak: tuple[str, bytes] | None = None   # the file as it came, when it is rewritten below
-    if tanima.tur == S.BANKA_EKSTRESI and uzanti in ("csv", "xlsx", "txt"):
-        # The statement as its parser reads it: the header row found under the
-        # bank's title rows, one signed amount, ISO dates, no totals row.
-        tablolar = await asyncio.to_thread(tablolari_sec, veri, dosya_adi, S.BANKA_EKSTRESI)
-        # A workbook with several statement sheets (a sheet per month) is kept as it came: the analysis reads every
-        # sheet; rewriting it as one CSV would keep only one.
-        tablo = tablolar[0] if len(tablolar) == 1 else None
-        if tablo is not None:
-            csv_text = standart_csv(tablo, S.BANKA_EKSTRESI)[0]
-            # The rows above the header (the bank's title, the account, a "Para Birimi" statement) have no room in the
-            # normalised table, so they travel as the first lines, which the table reader reads as title rows again:
-            # everything the sheet says about its currency and its account is still said.
-            ust = "".join('"' + t[:90_000].replace('"', "") + '"' + chr(10) for t in tablo.ust_satirlar[:30])
-            # What the sheet MENTIONS outside its movement rows (a footer, a dated note, a line between the header and the rows, a
-            # non-amount column's name, a title line cut short) is not in the normalised table either: its currencies travel as one
-            # more title line, so the contradiction check sees what it sees on the file as it came (sayfalar.celiski_anmalari).
-            if anma := celiski_anmalari(tablo):
-                ust += '"' + " ".join(sorted(anma)) + '"' + chr(10)
-            kaynak = (uzanti, veri)
-            veri, uzanti = (ust + csv_text).encode("utf-8"), "csv"
+    hazir = await asyncio.to_thread(hazirla, veri, dosya_adi, tanima)
+    veri, uzanti, kaynak = hazir.veri, hazir.uzanti, hazir.kaynak
     try:
         validate_magic_bytes(uzanti, veri[:8])
     except FileValidationError as exc:
@@ -256,39 +234,43 @@ def _tur_bilgisi(tur: str) -> tuple[str, str] | None:
     return (sema.tur, sema.alan) if sema else None
 
 
-async def dosyalari_ekle(
-    db: AsyncSession,
-    sahip: Sahip,
-    gelen: list[tuple[str, bytes]],
-    secim: dict[str, str] | None = None,
-    istenen: AnalysisJob | None = None,
-    besleme: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Recognise each file and put it where it belongs. Shared by the page and the mail inbox."""
+async def _kapida_kontrol(ad: str, veri: bytes) -> dict[str, Any]:
+    """The door checks of one file: type, size, structure limits, XML safety. A refusal carries `durum` and `mesaj`."""
+    sonuc: dict[str, Any] = {"dosya": ad}
+    uzanti = _uzanti(ad)
+    max_mb = get_settings().max_upload_size_mb
+    if uzanti not in _UZANTILAR:
+        sonuc.update(durum=REDDEDILDI, mesaj="Bu dosya türü desteklenmiyor. Excel, CSV, PDF ya da e-Fatura XML yükleyin.")
+    elif len(veri) > max_mb * 1024 * 1024:
+        sonuc.update(durum=REDDEDILDI, mesaj=f"Dosya {max_mb} MB'tan büyük.")
+    elif uzanti != "xml":
+        if (sinir := await _yapi_siniri(uzanti, veri)) is not None:
+            sonuc.update(durum=REDDEDILDI, mesaj=sinir)
+    else:
+        sonuc.update(_xml_kapisi(veri))
+    return sonuc
+
+
+def _xml_kapisi(veri: bytes) -> dict[str, Any]:
+    """Checked at the door, before anything parses it. A journal is read (accrual income statement); the other e-Defter
+    documents are named with what to upload instead."""
+    try:
+        validate_xml_payload(veri)
+    except FileValidationError as exc:
+        return {"durum": REDDEDILDI, "mesaj": str(exc)}
+    neden = edefter_ret_nedeni(veri)
+    return {"durum": REDDEDILDI, "mesaj": neden} if neden is not None else {}
+
+
+async def dosyalari_tani(
+    gelen: list[tuple[str, bytes]], secim: dict[str, str] | None = None,
+) -> list[tuple[str, bytes, Tanima, dict[str, Any]]]:
+    """Each file checked at the door and recognised: (name, bytes, recognition, result so far). A file the door refuses
+    carries its `durum` and message already. Shared by the write (`dosyalari_ekle`) and the preview (`veri_onizleme`)."""
     secim = secim or {}
-    max_bytes = get_settings().max_upload_size_mb * 1024 * 1024
     okunan: list[tuple[str, bytes, Tanima, dict[str, Any]]] = []
     for ad, veri in gelen:
-        sonuc: dict[str, Any] = {"dosya": ad}
-        if _uzanti(ad) not in _UZANTILAR:
-            sonuc.update(durum=REDDEDILDI,
-                         mesaj="Bu dosya türü desteklenmiyor. Excel, CSV, PDF ya da e-Fatura XML yükleyin.")
-        elif len(veri) > max_bytes:
-            sonuc.update(durum=REDDEDILDI, mesaj=f"Dosya {get_settings().max_upload_size_mb} MB'tan büyük.")
-        elif _uzanti(ad) != "xml" and (sinir := await _yapi_siniri(_uzanti(ad), veri)) is not None:
-            sonuc.update(durum=REDDEDILDI, mesaj=sinir)
-        elif _uzanti(ad) == "xml":
-            # Checked at the door, before anything parses it.
-            try:
-                validate_xml_payload(veri)
-            except FileValidationError as exc:
-                sonuc.update(durum=REDDEDILDI, mesaj=str(exc))
-            else:
-                # A journal is read (accrual income statement); the other
-                # e-Defter documents are named with what to upload instead.
-                neden = edefter_ret_nedeni(veri)
-                if neden is not None:
-                    sonuc.update(durum=REDDEDILDI, mesaj=neden)
+        sonuc = await _kapida_kontrol(ad, veri)
         tanima = await asyncio.to_thread(tani, veri, ad) if "durum" not in sonuc else Tanima(TANINMADI)
         secilen = secim.get(ad)
         if "durum" not in sonuc and secilen:
@@ -298,7 +280,19 @@ async def dosyalari_ekle(
             else:
                 tanima.durum, tanima.tur, tanima.alan = KESIN, bilgi[0], bilgi[1]
         okunan.append((ad, veri, tanima, sonuc))
+    return okunan
 
+
+async def dosyalari_ekle(
+    db: AsyncSession,
+    sahip: Sahip,
+    gelen: list[tuple[str, bytes]],
+    secim: dict[str, str] | None = None,
+    istenen: AnalysisJob | None = None,
+    besleme: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Recognise each file and put it where it belongs. Shared by the page and the mail inbox."""
+    okunan = await dosyalari_tani(gelen, secim)
     # Financial files first: the analysis they start is where the rest attach.
     okunan.sort(key=lambda x: 0 if x[2].alan == "cfo" else 1)
     yeni_is: str | None = None

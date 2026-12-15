@@ -10,12 +10,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const veriEkle = vi.fn();
+const veriOnizle = vi.fn();
 vi.mock("@/lib/api/veri", () => ({
   veriTurleri: vi.fn().mockResolvedValue([
     { tur: "headcount", alan: "chro", etiket: "Personel listesi" },
     { tur: "policies", alan: "compliance", etiket: "Şirket politikaları" },
   ]),
   veriEkle: (...args: unknown[]) => veriEkle(...args),
+  veriOnizle: (...args: unknown[]) => veriOnizle(...args),
   epostaAdresi: vi.fn().mockResolvedValue({ acik: true, adres: "veri+abc123def456@veri.example.com",
                                            nasil: ["Ekstre e-postalarını bu adrese iletin."] }),
   epostaAdresiYenile: vi.fn(),
@@ -67,6 +69,11 @@ function drop(files: File[]) {
 describe("Verilerimi Bağla", () => {
   beforeEach(() => {
     veriEkle.mockReset();
+    // By default the preview has nothing to show for a file: it goes straight on, as before.
+    veriOnizle.mockReset();
+    veriOnizle.mockImplementation(async (files: File[]) => ({
+      dosyalar: files.map((f) => ({ dosya: f.name, durum: "dogrudan", tanima: tanima({}) })),
+    }));
     setActiveCFOJob.mockReset();
     listJobs.mockReset();
     listJobs.mockResolvedValue([]);
@@ -171,21 +178,96 @@ describe("Verilerimi Bağla", () => {
   });
 
   it("says in words why a file was refused", async () => {
-    veriEkle.mockResolvedValue({
-      job_id: null,
-      dosyalar: [{ dosya: "eski.xls", durum: "reddedildi",
-                   mesaj: "Bu eski Excel biçimi (.xls) okunamıyor.", tanima: tanima({ durum: "taninmadi" }) }],
+    veriOnizle.mockResolvedValue({
+      dosyalar: [{ dosya: "bozuk.xls", durum: "reddedildi",
+                   mesaj: "Bu Excel dosyası okunamadı: bozuk ya da parolalı.", tanima: tanima({ durum: "taninmadi" }) }],
     });
     render(<BaglanPage />);
-    drop([new File(["x"], "eski.xls")]);
-    expect(await screen.findByText(/eski Excel biçimi/)).toBeInTheDocument();
+    drop([new File(["x"], "bozuk.xls")]);
+    expect(await screen.findByText(/bozuk ya da parolalı/)).toBeInTheDocument();
+    expect(veriEkle).not.toHaveBeenCalled();
   });
 
-  it("lets the picker choose the documents a company holds, and not the one it cannot read", () => {
+  it("lets the picker choose the documents a company holds, the legacy .xls and MT940 included", () => {
     const { container } = render(<BaglanPage />);
     const accept = (container.querySelector("input[type=file]") as HTMLInputElement).accept.split(",");
-    expect(accept).toEqual(expect.arrayContaining([".xml", ".xlsx", ".csv", ".pdf"]));
-    expect(accept).not.toContain(".xls");
+    expect(accept).toEqual(expect.arrayContaining([".xml", ".xlsx", ".xls", ".csv", ".pdf", ".sta", ".mt940"]));
+  });
+
+  describe("bank statement preview", () => {
+    const onizleme = (over: Record<string, unknown> = {}) => ({
+      imza: "a".repeat(64),
+      bicim: { tur: "csv", kodlama: "cp1254", ayirici: ";", baslik_satiri: 7 },
+      eslesme: { eslesen: [{ alan: "tarih", sutun: "İşlem Tarihi" }], tutulan: ["Dekont No"] },
+      sayilar: { okunan: 7, kabul: 5, bekleyen: 2, tekrar: null, yeni: null, hesaplanamayan: 0 },
+      atlanan: [{ neden: "ozet_satiri", adet: 2, ornekler: ["TOPLAM"] }],
+      bekleyen: { sorunlar: [{ kod: "amount_unreadable", adet: 3, satirlar: [14, 27, 31] }], satirlar: [] },
+      para: { kodlar: { TRY: 5 }, belirtilmemis_satir: 0, varsayilan_uygulanan: 0, taban_onayli: null, durum: "belirtilmis" },
+      tarih_araligi: { ilk: "2026-02-03", son: "2026-02-09" },
+      mutabakat: [{ durum: "tutmuyor", para: "TRY", acilis: "10000.00", hareket_toplami: "7996.94", kapanis: "18001.00",
+                    fark: "4.06", beklenen_kapanis: "17996.94" }],
+      ornek: [{ tarih: "2026-02-03", aciklama: "HAVALE", tutar_kurus: 1250000, yon: "income", para: "TRY" }],
+      uyarilar: [{ kod: "mutabakat_tutmuyor", params: {} }],
+      onaylanabilir: true,
+      ...over,
+    });
+    const sonuc = (over: Record<string, unknown> = {}) => ({
+      dosya: "ekstre.csv", durum: "onizleme", tanima: tanima({ tur: "bank_statement", alan: "cfo" }), onizleme: onizleme(over),
+    });
+
+    it("shows what was read and saves nothing until the person confirms", async () => {
+      veriOnizle.mockResolvedValue({ dosyalar: [sonuc()] });
+      render(<BaglanPage />);
+      drop([new File(["x"], "ekstre.csv")]);
+
+      expect(await screen.findByText("Yüklemeden önce kontrol edin")).toBeInTheDocument();
+      expect(screen.getByText(/3 satırda tutar okunamadı \(satır 14, 27, 31\)/)).toBeInTheDocument();
+      expect(screen.getByText(/Fark: 4.06/)).toBeInTheDocument();      // a mismatch shows its difference, never fixed
+      expect(screen.getByText(/2 toplam\/özet satırı/)).toBeInTheDocument();
+      expect(screen.getByText(/Dekont No/)).toBeInTheDocument();       // an unrecognised column is kept, said so
+      expect(veriEkle).not.toHaveBeenCalled();
+    });
+
+    it("sends the file with the preview's signature once confirmed", async () => {
+      veriOnizle.mockResolvedValue({ dosyalar: [sonuc()] });
+      veriEkle.mockResolvedValue({
+        job_id: "job-9",
+        dosyalar: [{ dosya: "ekstre.csv", durum: "eklendi", sayfa: "/cfo", tanima: tanima({ etiket: "Banka ekstresi", satir_sayisi: 5 }) }],
+      });
+      render(<BaglanPage />);
+      drop([new File(["x"], "ekstre.csv")]);
+      fireEvent.click(await screen.findByRole("button", { name: "Onayla ve yükle" }));
+
+      await waitFor(() => expect(veriEkle).toHaveBeenCalledTimes(1));
+      expect(veriEkle.mock.calls[0][3]).toEqual({ "ekstre.csv": "a".repeat(64) });
+      await waitFor(() => expect(setActiveCFOJob).toHaveBeenCalledWith("job-9"));
+      expect(screen.queryByText("Yüklemeden önce kontrol edin")).not.toBeInTheDocument();
+    });
+
+    it("drops the preview on cancel without saving anything", async () => {
+      veriOnizle.mockResolvedValue({ dosyalar: [sonuc()] });
+      render(<BaglanPage />);
+      drop([new File(["x"], "ekstre.csv")]);
+      fireEvent.click(await screen.findByRole("button", { name: "Vazgeç" }));
+      expect(screen.queryByText("Yüklemeden önce kontrol edin")).not.toBeInTheDocument();
+      expect(veriEkle).not.toHaveBeenCalled();
+    });
+
+    it("cannot be confirmed while rows are unaccounted for", async () => {
+      veriOnizle.mockResolvedValue({ dosyalar: [sonuc({ onaylanabilir: false })] });
+      render(<BaglanPage />);
+      drop([new File(["x"], "ekstre.csv")]);
+      expect(await screen.findByRole("button", { name: "Onayla ve yükle" })).toBeDisabled();
+    });
+
+    it("says the file changed when the server refuses the signature", async () => {
+      veriOnizle.mockResolvedValue({ dosyalar: [sonuc()] });
+      veriEkle.mockRejectedValue({ response: { status: 409 }, message: "Request failed" });
+      render(<BaglanPage />);
+      drop([new File(["x"], "ekstre.csv")]);
+      fireEvent.click(await screen.findByRole("button", { name: "Onayla ve yükle" }));
+      expect(await screen.findByText(/değişmiş görünüyor/)).toBeInTheDocument();
+    });
   });
 
   it("lists the latest uploads with the stage each reached, newest first", async () => {

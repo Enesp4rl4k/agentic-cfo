@@ -382,12 +382,12 @@ def test_utf16_bom_ve_satir_sonu_metne_cozulur() -> None:
     assert metin_coz(metin.encode("utf-8-sig")) == metin
 
 
-def test_mt940_tanınmaz_ve_kullaniciya_soylenir() -> None:
-    from app.services.ingest.recognize import TANINMADI, tani
+def test_mt940_artik_taninir_ve_etiketi_soylenir() -> None:
+    from app.services.ingest.recognize import KESIN, tani
 
     bilgi = FIXTURELER["mt940_txt"]
     sonuc = tani((KLASOR / bilgi["dosya"]).read_bytes(), bilgi["dosya"])
-    assert sonuc.durum == TANINMADI and sonuc.ozet
+    assert sonuc.durum == KESIN and "MT940" in (sonuc.etiket or "")
 
 
 @pytest.mark.real_currency

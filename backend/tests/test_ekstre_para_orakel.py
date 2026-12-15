@@ -20,8 +20,10 @@ from app.services.ingest.rows import IC_ISARETLER
 from tests.ekstre_yol import KLASOR, ORNEKLER, dogrudan, dosyalar, imza, ornekler, yukleme
 
 # Varsayılan: her ailenin en küçüğü + risk taşıyan ailelerden örnekler; hepsi için EKSTRE_TAM=1 (bkz. tests/ekstre_yol.py).
-DOSYALAR = dosyalar()
-DOSYALAR_2 = ornekler()
+# MT940 is not a table the old reader could open: only the upload path (which converts it) reads it, so there is no "direct
+# reading" to be equal to. Its own tests: tests/test_mt940.py.
+DOSYALAR = [d for d in dosyalar() if not d.startswith("mt940")]
+DOSYALAR_2 = [d for d in ornekler() if not d.startswith("mt940")]
 
 
 async def _kontrol(yol: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

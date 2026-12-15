@@ -32,8 +32,8 @@ bilinmiyor).
 | Herhangi bir araç | Gider listesi, tutar işaretsiz | **tutuluyor** (yön yok, tahmin edilmez) | `gider_listesi_tutar_isaretsiz.csv` |
 | Bankalar (İş, Garanti BBVA, Akbank, Yapı Kredi, Ziraat, Halkbank, VakıfBank, QNB, Enpara, DenizBank, TEB) | Excel/CSV hesap hareketleri | Gerçek başlıklar için **denenemedi**. Genel şekiller **okunuyor**: üst blok, birleşik hücre, saatli tarih, metin hücre, sonda eksi, cp1254, `;`, Borç/Alacak, Bakiye, altta TOPLAM / TOPLAM GİRİŞ / ÇIKIŞ, kaymış tablo, hücre içi satır sonu | `banka_xlsx_ust_blok_toplam.xlsx`, `banka_xlsx_kaymis_cok_satirli.xlsx`, `banka_xlsx_metin_hucreler.xlsx`, `banka_csv_cp1254_sonda_eksi.csv` ve `ekstre_sentetik/` (banka adlı 17 sentetik dosya dahil); Garanti'de Excel indirme var: https://www.garantibbva.com.tr/en/corporate/digital-banking/single-page-technology |
 | Bankalar | Başlığı iki satıra bölünmüş Excel ("Tutar" altında Borç/Alacak) | **tutuluyor**: hiçbir satır kabul edilmez, 4 satır = 4 bekleyen (tutar okunamıyor) | `banka_xlsx_iki_satirli_baslik.xlsx` |
-| Bankalar | `.xls` (eski Excel ya da HTML tablosu) | **reddediliyor**: "Excel'de açıp .xlsx kaydedin" | `banka_html_xls.xls`, `ekstre_sentetik/xls_eski_format.xls` |
-| Bankalar | MT940 (İş, Akbank, Ziraat kurumsal müşterilere sunuyor) | **reddediliyor** | `ekstre_sentetik/mt940_txt.txt`; https://www.isbank.com.tr/en/commercial/mt940 , https://www.akbank.com/kurumsal/nakit-yonetimi/e-hizmetler/elektronik-ekstre |
+| Bankalar | `.xls` (eski Excel ya da HTML tablosu) | **okunuyor** (2026-12 sonrası; sentetik dosyalarla). Önceden reddediliyordu | `banka_html_xls.xls`, `ekstre_sentetik/xls_eski_format.xls` |
+| Bankalar | MT940 (İş, Akbank, Ziraat kurumsal müşterilere sunuyor) | **okunuyor** (SWIFT alan tanımlarına göre; gerçek banka dosyasıyla SINANMADI). Önceden reddediliyordu | `ekstre_sentetik/mt940_txt.txt`; https://www.isbank.com.tr/en/commercial/mt940 , https://www.akbank.com/kurumsal/nakit-yonetimi/e-hizmetler/elektronik-ekstre |
 | Bankalar | Metin PDF ("Hesap Özeti", "Hesap Hareketleri") | **tutuluyor**, bkz. bölüm 3 | `banka_pdf_metin.pdf`, `banka_pdf_bilinmeyen_banka.pdf` |
 
 ## 2. Bu çalışmada pipeline'da düzeltilenler
@@ -70,7 +70,7 @@ yönlendirme iletisi eklendi.
 
 - **Banka (hepsi):** internet şubesinden, hesap hareketlerini tarih aralığı seçerek **Excel (.xlsx) ya da CSV** olarak indirin.
   Bakiye sütunu olsun (yön doğrulaması ona dayanır). Her hesap/para birimi ayrı dosya. PDF yalnız başka seçenek yoksa.
-  `.xls` ya da MT940 yüklemeyin; `.xls` ise Excel'de açıp `.xlsx` kaydedin.
+  `.xls` ve MT940 de okunur ama gerçek banka dosyasıyla sınanmadı; önizlemeyi dikkatle kontrol edin.
 - **Paraşüt, KolayBi, BizimHesap:** satış/gider/cari listelerini YÜKLEMEYİN (okunmaz). Bankanın ekstresini yükleyin; faturalar
   için e-Fatura/e-Arşiv XML ya da PDF yükleyin.
 - **Logo İşbaşı/Go/Tiger, Mikro, Zirve, Luca:** mizan istiyorsanız Hesap Kodu, Hesap Adı, Borç, Alacak, Borç Bakiye, Alacak Bakiye
