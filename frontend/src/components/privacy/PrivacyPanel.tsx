@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/hooks/useI18n";
+import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { AiEgressCard } from "./AiEgressCard";
 import { CompanyPrivacy } from "./CompanyPrivacy";
 import { RetentionCard } from "./RetentionCard";
@@ -13,15 +14,15 @@ export function PrivacyPanel() {
   const { t, locale } = useI18n();
   const p = t.settingsPrivacy;
   const [data, setData] = useState<PrivacyOverview | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
 
   const load = useCallback(async () => {
     try {
       const res = await apiClient.get("/privacy/overview");
       setData(res.data?.data as PrivacyOverview);
-      setFailed(false);
-    } catch {
-      setFailed(true);
+      setFailure(null);
+    } catch (e) {
+      setFailure({ error: e });
     }
   }, []);
 
@@ -29,7 +30,8 @@ export function PrivacyPanel() {
     void load();
   }, [load]);
 
-  if (failed) return <p role="alert" className="p-6 text-sm text-destructive">{p.loadFailed}</p>;
+  // A role that may not read this page (a viewer) is told so, in the standard sentence; anything else is a failure to load.
+  if (failure) return <RequestFailureNotice error={failure.error} message={p.loadFailed} className="p-6" />;
   if (!data) return <p role="status" className="p-6 text-sm">{p.loading}</p>;
 
   return (
