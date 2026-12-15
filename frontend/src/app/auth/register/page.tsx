@@ -195,7 +195,7 @@ export default function RegisterPage() {
           {/* Header */}
           <div className="mb-6">
             <h1 className="text-2xl font-bold tracking-tight">
-              {step === "workspace" ? "Workspace Oluştur" : "Hesap Oluştur"}
+              {step === "workspace" ? t.firstRun.registerSteps.companyTitle : "Hesap Oluştur"}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {step === "workspace"
@@ -222,7 +222,7 @@ export default function RegisterPage() {
                   {step === "workspace" && s === "account" ? "✓" : i + 1}
                 </div>
                 <span className="text-xs text-muted-foreground">
-                  {s === "account" ? "Hesap" : "Workspace"}
+                  {s === "account" ? t.firstRun.registerSteps.account : t.firstRun.registerSteps.company}
                 </span>
                 {i === 0 && (
                   <div className={cn("h-px w-6", step === "workspace" ? "bg-emerald-500" : "bg-border")} />
@@ -369,7 +369,7 @@ export default function RegisterPage() {
             <form onSubmit={handleWorkspaceStep} className="space-y-4" noValidate>
               <div className="space-y-1.5">
                 <label htmlFor="orgName" className="text-xs font-medium text-foreground/80">
-                  Workspace Adı
+                  {t.firstRun.registerSteps.companyNameLabel}
                 </label>
                 <div className="relative">
                   <Building2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -409,7 +409,7 @@ export default function RegisterPage() {
                   ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   : <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 }
-                {loading ? "Oluşturuluyor…" : "Workspace Oluştur"}
+                {loading ? "Oluşturuluyor…" : t.firstRun.registerSteps.createCompany}
               </button>
 
               <button

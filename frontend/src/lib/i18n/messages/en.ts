@@ -4128,6 +4128,13 @@ export type MessageTree = {
     };
   };
   firstRun: {
+    registerSteps: {
+      account: string;
+      company: string;
+      companyTitle: string;
+      companyNameLabel: string;
+      createCompany: string;
+    };
     registerErrors: {
       emailInvalid: string;
       emailTaken: string;
@@ -9211,6 +9218,13 @@ export const en: MessageTree = {
     },
   },
   firstRun: {
+    registerSteps: {
+      account: "Account",
+      company: "Company",
+      companyTitle: "Create your company",
+      companyNameLabel: "Company name",
+      createCompany: "Create company",
+    },
     registerErrors: {
       emailInvalid: "The e-mail address does not look valid. Example: name@company.com",
       emailTaken: "An account with this e-mail address already exists. Sign in or reset your password.",

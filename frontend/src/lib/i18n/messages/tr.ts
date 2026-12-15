@@ -4613,6 +4613,13 @@ export const tr: MessageTree = {
     },
   },
   firstRun: {
+    registerSteps: {
+      account: "Hesap",
+      company: "Şirket",
+      companyTitle: "Şirketinizi Oluşturun",
+      companyNameLabel: "Şirket adı",
+      createCompany: "Şirketi oluştur",
+    },
     registerErrors: {
       emailInvalid: "E-posta adresi geçerli görünmüyor. Örnek: ad@sirket.com",
       emailTaken: "Bu e-posta adresiyle zaten bir hesap var. Giriş yapın ya da şifrenizi sıfırlayın.",

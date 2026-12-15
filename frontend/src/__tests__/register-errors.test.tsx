@@ -37,8 +37,8 @@ async function fillAccount(email = "ayse@ornek.test") {
 }
 
 async function toWorkspaceAndSubmit(name = "Yıldız Tekstil") {
-  fireEvent.change(await screen.findByLabelText("Workspace Adı"), { target: { value: name } });
-  fireEvent.click(screen.getByRole("button", { name: /Workspace Oluştur/ }));
+  fireEvent.change(await screen.findByLabelText("Şirket adı"), { target: { value: name } });
+  fireEvent.click(screen.getByRole("button", { name: /Şirketi oluştur/ }));
 }
 
 describe("/auth/register errors", () => {
