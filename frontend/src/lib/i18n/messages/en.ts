@@ -1532,6 +1532,7 @@ export type MessageTree = {
         "duplicate": string;
         "fresh": string;
         "unaccounted": string;
+        "possible": string;
       };
       "skippedTitle": string;
       "skipped": {
@@ -1578,6 +1579,11 @@ export type MessageTree = {
         "tutuyor": string;
         "tutmuyor": string;
         "hesaplanamadi": string;
+        "hesaplanamadiSatir": string;
+        "hesaplanamadiHareket": string;
+        "unknownLines": string;
+        "heldIncluded": string;
+        "linesMore": string;
       };
       "reconReasons": {
         "acilis_ya_da_kapanis_bakiyesi_eksik_ya_da_birden_fazla": string;
@@ -1587,6 +1593,35 @@ export type MessageTree = {
         "birden_cok_para_birimi_bakiye_hangisinde_belli_degil": string;
         "yonu_ya_da_tutari_belirsiz_satir_var": string;
         "okunamayan_hareket": string;
+      };
+      "possibleDup": {
+        "title": string;
+        "note": string;
+        "summary": string;
+        "shown": string;
+        "line": string;
+        "noLine": string;
+        "twinFile": string;
+        "twinRecords": string;
+        "badge": string;
+      };
+      "columnDecisions": {
+        "title": string;
+        "heldOne": string;
+        "heldMany": string;
+        "order": {
+          "gun_once": string;
+          "ay_once": string;
+        };
+        "sign": {
+          ",": string;
+          ".": string;
+        };
+        "dateMajority": string;
+        "decimalMajority": string;
+        "dateConflict": string;
+        "decimalConflict": string;
+        "unknown": string;
       };
       "sampleTitle": string;
       "sampleCols": {
@@ -1621,6 +1656,9 @@ export type MessageTree = {
         "cok_ekstre": string;
         "baslangic_yok": string;
         "para_birimi_yok": string;
+        "olasi_mukerrer": string;
+        "sutun_karari_cogunlukla": string;
+        "sutun_karari_celiskili": string;
       };
       "unknownWarning": string;
       "direct": string;
@@ -5777,6 +5815,7 @@ export const en: MessageTree = {
         "duplicate": "Already uploaded before",
         "fresh": "New to be added",
         "unaccounted": "Not accounted for",
+        "possible": "May be the same transaction (your decision)",
       },
       "skippedTitle": "Skipped rows and why",
       "skipped": {
@@ -5823,6 +5862,11 @@ export const en: MessageTree = {
         "tutuyor": "{currency}: opening {opening} + movements {movements} = closing {closing}. It matches.",
         "tutmuyor": "{currency}: opening {opening} + movements {movements} = {expected}, the file states closing {closing}. Difference: {difference}. Rows were not changed; check the file or the bank for the cause.",
         "hesaplanamadi": "The balance check could not be done: {reason}",
+        "hesaplanamadiSatir": "The balance check could not be done: {count} row(s) could not be read{lines}. A row whose amount or direction is unknown can shift the difference by any amount, so we show no partial difference.",
+        "hesaplanamadiHareket": "The balance check could not be done: {count} movement(s) could not be read{lines}. An unreadable movement can shift the difference by any amount, so we show no partial difference.",
+        "unknownLines": "The position in the file of {count} row(s) is not known.",
+        "heldIncluded": "{count} held row(s) were added up too{lines}: this check compares the file's own figures with each other, and whether a row is accepted does not change it.",
+        "linesMore": " (row {lines} and others)",
       },
       "reconReasons": {
         "acilis_ya_da_kapanis_bakiyesi_eksik_ya_da_birden_fazla": "the file has no opening or closing balance, or more than one",
@@ -5832,6 +5876,35 @@ export const en: MessageTree = {
         "birden_cok_para_birimi_bakiye_hangisinde_belli_degil": "the file has several currencies and it is unclear which one the balance belongs to",
         "yonu_ya_da_tutari_belirsiz_satir_var": "some rows have an unclear direction or amount",
         "okunamayan_hareket": "some movements could not be read",
+      },
+      "possibleDup": {
+        "title": "May be the same transaction — you decide",
+        "note": "These rows have the same day, amount and direction but a different description. They can be two separate transactions or two records of one; you are the one who knows. No row was skipped and you can still confirm.",
+        "summary": "Show {count} rows",
+        "shown": "Showing the first {shown} rows of {count}.",
+        "line": "Row {line}",
+        "noLine": "No row number",
+        "twinFile": "its match is in this file",
+        "twinRecords": "its match is already in your records",
+        "badge": "May be the same transaction",
+      },
+      "columnDecisions": {
+        "title": "How the columns were read",
+        "heldOne": "that row",
+        "heldMany": "those rows",
+        "order": {
+          "gun_once": "day-first",
+          "ay_once": "month-first",
+        },
+        "sign": {
+          ",": "a comma",
+          ".": "a dot",
+        },
+        "dateMajority": "In the “{column}” column, {won} of the {total} cells that show the order are {order}; {minority} cell(s) disagree, so {held} were held{lines}.",
+        "decimalMajority": "In the “{column}” columns, {won} of the {total} cells that show the decimal sign use {sign}; {minority} cell(s) disagree, so {held} were held{lines}.",
+        "dateConflict": "The day/month or month/day order of the “{column}” column could not be decided: {day} cells say day/month, {month} say month/day, and neither reached the threshold of at least {percent}% and at least {min} cells. Rows with an unclear date are held. You can write the dates in one order and upload again, or decide those rows yourself on the Held records page.",
+        "decimalConflict": "The decimal sign of the “{column}” columns could not be decided: {comma} cells show a comma, {dot} show a dot, and neither reached the threshold of at least {percent}% and at least {min} cells. Rows with an unclear amount are held. You can write the amounts in one format and upload again, or decide those rows yourself on the Held records page.",
+        "unknown": "A reading decision was recorded for the “{column}” column but we do not know its kind ({code}); its detail cannot be shown.",
       },
       "sampleTitle": "Sample of the rows read",
       "sampleCols": {
@@ -5866,8 +5939,11 @@ export const en: MessageTree = {
         "cok_ekstre": "There are many statements; the rest were not read.",
         "baslangic_yok": "A section starts without a statement header (:20:).",
         "para_birimi_yok": "A statement's currency could not be read from its balance fields.",
+        "olasi_mukerrer": "{adet} rows may be the same transaction; you decide. None was skipped.",
+        "sutun_karari_cogunlukla": "In the “{sutun}” column {azinlik} cell(s) disagreed with the majority reading; those rows are held.",
+        "sutun_karari_celiskili": "The reading of the “{sutun}” column could not be decided; rows with an unclear cell are held.",
       },
-      "unknownWarning": "{value}",
+      "unknownWarning": "There is a note about the file ({code}) but this version cannot show what it says. Please review the file.",
       "direct": "There is no preview for this file type; if you confirm it is added directly.",
       "previewFailed": "The preview could not be prepared.",
     },

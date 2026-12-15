@@ -2,10 +2,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
+import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { getRadarBacktest, type RadarBacktest } from "@/lib/api/pilot";
+import { formatDate } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 
 const TIER_KEY = {
@@ -38,7 +40,7 @@ export function ForecastScorecard() {
   const fmt = useCurrencyFormat();
   const { org } = useOrgSettings();
   const locale = org?.locale || "tr-TR";
-  const { data, isLoading, isError } = useQuery({ queryKey: ["radar-backtest"], queryFn: () => getRadarBacktest() });
+  const { data, isLoading, isError, error } = useQuery({ queryKey: ["radar-backtest"], queryFn: () => getRadarBacktest() });
 
   const pct = (value: number) =>
     new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" }).format(value / 100);
@@ -51,12 +53,12 @@ export function ForecastScorecard() {
         <h2 className="tc-display m-0 text-[26px] leading-[1.1]">{copy.title}</h2>
         <p className="m-0 max-w-2xl text-sm text-muted-foreground">{copy.intro}</p>
       </div>
-      {isError && <p role="alert" className="text-sm text-destructive">{copy.failed}</p>}
+      {isError && <RequestFailureNotice error={error} message={copy.failed} />}
       {isLoading && <p className="text-sm text-muted-foreground">{t.cashRadar.loading}</p>}
       {data && (
         <Card className="space-y-3 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="tc-mono text-sm text-muted-foreground">{data.target_date}</span>
+            <span className="tc-mono text-sm text-muted-foreground">{formatDate(data.target_date, locale)}</span>
             <span className={cn("text-sm font-medium", TIER_TONE[data.accuracy_tier])}>
               {labels[TIER_KEY[data.accuracy_tier]]}
             </span>

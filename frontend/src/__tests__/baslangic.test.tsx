@@ -176,6 +176,15 @@ describe("Başlangıç", () => {
     expect(screen.getByRole("button", { name: /Tekrar dene/ })).toBeInTheDocument();
   });
 
+  it("tells a role the server refuses (a viewer) that it has no permission, with the server's own sentence, not a failure", async () => {
+    api.baslangicDurumu.mockRejectedValue(Object.assign(new Error("Salt okunur üyelik yalnızca nakit durumunu gösterir."), { status: 403 }));
+    renderPage();
+    expect(await screen.findByTestId("no-permission")).toBeInTheDocument();
+    expect(screen.getByText("Salt okunur üyelik yalnızca nakit durumunu gösterir.")).toBeInTheDocument();
+    expect(screen.queryByText("Durum okunamadı")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Tekrar dene/ })).toBeNull();
+  });
+
   it("says the first report is ready and where to read it once every step is done", async () => {
     api.baslangicDurumu.mockResolvedValue(durum({ tamamlanan_analiz: 1 }));
     renderPage();

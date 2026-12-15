@@ -12,6 +12,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithQuery } from "./dashboard-mocks";
 
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: "viewer" } } }) }));
+
 const get = vi.fn();
 const post = vi.fn();
 vi.mock("@/lib/api/client", () => ({
@@ -78,6 +80,14 @@ describe("smmm-onay authority", () => {
     for (const b of within(allowed).getAllByRole("button", { name: /Onayla|Düzelt|Reddet/ })) {
       expect(b).toBeEnabled();
     }
+  });
+
+  it("a role the server refuses (a viewer) is told it has no permission, not that the queue is empty", async () => {
+    get.mockRejectedValue(refused("Forbidden"));
+    renderWithQuery(<SMMMonayPage />);
+    expect((await screen.findByTestId("no-permission")).textContent).toBe("Bu bölümü görme yetkiniz yok — rolünüz: İzleyici");
+    expect(screen.queryByText(/kuyruk boş/)).toBeNull();
+    expect(screen.queryByText("Veriler yüklenemedi")).toBeNull();
   });
 
   it("select-all skips what the role cannot decide", async () => {

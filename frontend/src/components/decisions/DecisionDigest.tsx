@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/hooks/useI18n";
 import { getDigest, SCAN_LIMIT, type DigestAmount } from "@/lib/api/decisionHistory";
@@ -45,7 +46,7 @@ export function DecisionDigest() {
         </label>
       </div>
       {q.isLoading && <Skeleton aria-label={d.loading} className="h-16 w-full" />}
-      {q.isError && <p role="alert" className="m-0 text-sm text-destructive">{d.failed}</p>}
+      {q.isError && <RequestFailureNotice error={q.error} message={d.failed} />}
       {data && data.total === 0 && <p className="m-0 text-sm text-muted-foreground">{h.digestEmpty}</p>}
       {data && data.total > 0 && (
         <div className="flex flex-col gap-3">

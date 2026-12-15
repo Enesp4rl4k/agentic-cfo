@@ -17,6 +17,7 @@ import {
   resetCompanyContext,
 } from "@/lib/api/context";
 import { useCompanyContextStore } from "@/store/companyContext";
+import { shouldRetryQuery } from "@/lib/query-retry";
 
 // ── Query keys ────────────────────────────────────────────────────────────────
 
@@ -37,7 +38,8 @@ export function useContextSummary() {
     queryFn: getContextSummary,
     staleTime: 30 * 1000,       // 30 s
     refetchInterval: 60 * 1000, // poll every 60 s
-    retry: 1,
+    // A refusal (401/403) is final: asking again only repeats the failed request.
+    retry: shouldRetryQuery,
     refetchOnWindowFocus: false,
   });
 }
@@ -51,7 +53,8 @@ export function useFullContext() {
     queryKey: contextKeys.full,
     queryFn: getCompanyContext,
     staleTime: 2 * 60 * 1000,  // 2 min
-    retry: 1,
+    // A refusal (401/403) is final: asking again only repeats the failed request.
+    retry: shouldRetryQuery,
     refetchOnWindowFocus: false,
   });
 }

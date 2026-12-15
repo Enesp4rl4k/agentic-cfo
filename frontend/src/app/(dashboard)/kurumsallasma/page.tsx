@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { isForbidden } from "@/lib/forbidden";
 import {
   getInstitutionalizationIndex,
   recomputeInstitutionalizationIndex,
@@ -55,6 +57,7 @@ export default function KurumsallasmaPage() {
   const [history, setHistory] = useState<IndexHistoryPoint[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [yasak, setYasak] = useState(false);
 
   const load = useCallback(async () => {
     setErr(null);
@@ -66,6 +69,10 @@ export default function KurumsallasmaPage() {
       setSnap(s);
       setHistory(h);
     } catch (e) {
+      if (isForbidden(e)) {
+        setYasak(true);
+        return;
+      }
       setErr(e instanceof Error ? e.message : ks.loadError);
     }
   }, [ks]);
@@ -84,6 +91,9 @@ export default function KurumsallasmaPage() {
       setBusy(false);
     }
   }, [ks]);
+
+  // A role the server refuses (a viewer) is told so; it is not offered a recompute that would be refused.
+  if (yasak) return <NoPermissionNotice className="mx-auto max-w-4xl p-6" />;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6">

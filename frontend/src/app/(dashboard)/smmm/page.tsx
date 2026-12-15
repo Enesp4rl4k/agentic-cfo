@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/hooks/useI18n";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
 import { SmmmTakvim } from "@/components/smmm/SmmmTakvim";
 import { SmmmWorkload } from "@/components/smmm/SmmmWorkload";
 
@@ -28,6 +29,14 @@ interface SMMMMuhasebeci {
   il:        string | null;
   telefon:   string | null;
   is_active: boolean;
+}
+
+/** `GET /smmm/profile` (backend app/api/smmm_benchmark.py): the profile is nested, and absent until the accountant registers. */
+interface SMMMProfileResponse {
+  ok: boolean;
+  registered: boolean;
+  profile: SMMMMuhasebeci | null;
+  stats: { active_clients: number; max_clients: number; capacity_pct: number; analyzed_recently: number } | null;
 }
 
 /** Where a client actually stands in the chain, derived from their jobs. */
@@ -380,6 +389,7 @@ export default function SMMMMuhasebecPage() {
   const [loading,    setLoading]    = useState(false);
   const [error,      setError]      = useState<string | null>(null);
   const [notRegistered, setNotRegistered] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
 
   const [showRegister,  setShowRegister]  = useState(false);
   const [showAddClient, setShowAddClient] = useState(false);
@@ -390,21 +400,25 @@ export default function SMMMMuhasebecPage() {
     setError(null);
     try {
       // The profile first: "no profile yet" is an answer (`registered: false`), and then there is no dashboard to ask for.
-      const profileRes = await apiClient.get<SMMMMuhasebeci & { registered?: boolean }>("/smmm/profile");
-      if (profileRes.data.registered === false) {
+      // The API wraps the profile: `{ ok, registered, profile, stats }`, the profile itself is under `profile`.
+      const profileRes = await apiClient.get<SMMMProfileResponse>("/smmm/profile");
+      if (profileRes.data.registered === false || !profileRes.data.profile) {
         setNotRegistered(true);
         return;
       }
       const dashRes = await apiClient.get<DashboardData>("/smmm/dashboard");
-      setProfile(profileRes.data);
+      setProfile(profileRes.data.profile);
       setDashboard(dashRes.data);
       setNotRegistered(false);
+      setForbidden(false);
     } catch (err: unknown) {
       // The API client rejects with an Error that carries `status` (it drops the raw response).
       const e = err as { status?: number; response?: { status?: number } };
       const status = e?.status ?? e?.response?.status;
       if (status === 404) {
         setNotRegistered(true);
+      } else if (status === 403) {
+        setForbidden(true);
       } else {
         setError(s.loadError);
       }
@@ -436,6 +450,9 @@ export default function SMMMMuhasebecPage() {
   function handleAnalyze(id: string) {
     router.push(`/upload?client=${id}`);
   }
+
+  // A role the server refuses (a viewer) is told so, and is not offered the accountant's actions.
+  if (forbidden) return <NoPermissionNotice className="mx-auto max-w-screen-lg p-6" />;
 
   // ── Not registered ───────────────────────────────────────────────────────────
   if (notRegistered) {

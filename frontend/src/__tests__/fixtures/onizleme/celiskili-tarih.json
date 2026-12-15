@@ -1,0 +1,197 @@
+{
+ "imza": "f8c8bae26b173a1358861b592ba1de17ddb86953b7c685e9031848d6a62ae7ab",
+ "bicim": {
+  "tur": "csv",
+  "sayfa": null,
+  "baslik_satiri": 2,
+  "sayfa_sayisi": 1,
+  "sayfalar": [],
+  "kodlama": "cp1254",
+  "ayirici": ";",
+  "tur_etiketi": "Banka ekstresi / hesap hareketleri"
+ },
+ "eslesme": {
+  "eslesen": [
+   {
+    "alan": "tarih",
+    "sutun": "Tarih"
+   },
+   {
+    "alan": "açıklama",
+    "sutun": "Açıklama"
+   },
+   {
+    "alan": "alacak",
+    "sutun": "Giriş"
+   },
+   {
+    "alan": "borç",
+    "sutun": "Çıkış"
+   }
+  ],
+  "tutulan": [],
+  "para_sutunu": false
+ },
+ "sayilar": {
+  "okunan": 7,
+  "kabul": 0,
+  "bekleyen": 7,
+  "tekrar": null,
+  "yeni": null,
+  "hesaplanamayan": 0,
+  "olasi_mukerrer": 0
+ },
+ "olasi_mukerrer": {
+  "adet": 0,
+  "satirlar": []
+ },
+ "sutun_kararlari": [
+  {
+   "karar": "tarih_sirasi",
+   "sutun": "Tarih",
+   "durum": "celiskili",
+   "sonuc": null,
+   "kanit": {
+    "gun_once": 3,
+    "ay_once": 3
+   },
+   "azinlik": 3,
+   "esik": {
+    "oran": 0.8,
+    "en_az": 4
+   }
+  }
+ ],
+ "atlanan": [],
+ "bekleyen": {
+  "sorunlar": [
+   {
+    "kod": "date_ambiguous",
+    "adet": 7,
+    "satirlar": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   }
+  ],
+  "satirlar": [
+   {
+    "satir": 3,
+    "nedenler": [
+     "date_ambiguous"
+    ],
+    "tarih": null,
+    "aciklama": "Gün 1",
+    "tutar_kurus": 1000,
+    "yon": "income",
+    "para": "TRY",
+    "olasi_mukerrer": false
+   },
+   {
+    "satir": 4,
+    "nedenler": [
+     "date_ambiguous"
+    ],
+    "tarih": null,
+    "aciklama": "Gün 2",
+    "tutar_kurus": 1000,
+    "yon": "income",
+    "para": "TRY",
+    "olasi_mukerrer": false
+   },
+   {
+    "satir": 5,
+    "nedenler": [
+     "date_ambiguous"
+    ],
+    "tarih": null,
+    "aciklama": "Gün 3",
+    "tutar_kurus": 1000,
+    "yon": "income",
+    "para": "TRY",
+    "olasi_mukerrer": false
+   },
+   {
+    "satir": 6,
+    "nedenler": [
+     "date_ambiguous"
+    ],
+    "tarih": null,
+    "aciklama": "Ay 1",
+    "tutar_kurus": 1000,
+    "yon": "income",
+    "para": "TRY",
+    "olasi_mukerrer": false
+   },
+   {
+    "satir": 7,
+    "nedenler": [
+     "date_ambiguous"
+    ],
+    "tarih": null,
+    "aciklama": "Ay 2",
+    "tutar_kurus": 1000,
+    "yon": "income",
+    "para": "TRY",
+    "olasi_mukerrer": false
+   },
+   {
+    "satir": 8,
+    "nedenler": [
+     "date_ambiguous"
+    ],
+    "tarih": null,
+    "aciklama": "Ay 3",
+    "tutar_kurus": 1000,
+    "yon": "income",
+    "para": "TRY",
+    "olasi_mukerrer": false
+   },
+   {
+    "satir": 9,
+    "nedenler": [
+     "date_ambiguous"
+    ],
+    "tarih": null,
+    "aciklama": "Belirsiz",
+    "tutar_kurus": 1000,
+    "yon": "income",
+    "para": "TRY",
+    "olasi_mukerrer": false
+   }
+  ]
+ },
+ "para": {
+  "kodlar": {
+   "TRY": 7
+  },
+  "belirtilmemis_satir": 0,
+  "varsayilan_uygulanan": 0,
+  "taban_onayli": null,
+  "durum": "belirtilmis"
+ },
+ "tarih_araligi": null,
+ "bakiye_zinciri": null,
+ "mutabakat": [],
+ "ornek": [],
+ "uyarilar": [
+  {
+   "kod": "tarih_sirasi_belirsiz",
+   "params": {}
+  },
+  {
+   "kod": "sutun_karari_celiskili",
+   "params": {
+    "sutun": "Tarih",
+    "karar": "tarih_sirasi",
+    "azinlik": 3
+   }
+  }
+ ],
+ "onaylanabilir": true
+}

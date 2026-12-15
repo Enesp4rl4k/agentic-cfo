@@ -24,11 +24,41 @@ import { useCentsFormat } from "@/hooks/useCurrencyFormat";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { isForbidden } from "@/lib/forbidden";
 import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
 import { refetchWhilePending, useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
 import { SizeProfileCard } from "@/components/org/SizeProfileCard";
 
 type AdimDurumu = "tamam" | "sirada" | "bekliyor";
+
+/** The status could not be read. A role the server refuses (a viewer) gets the standard sentence and the server's own words. */
+function DurumOkunamadi({ hata, yasak, onRetry }: Readonly<{ hata: string; yasak: boolean; onRetry: () => void }>) {
+  const { t } = useI18n();
+  const bs = t.baslangic;
+  if (yasak) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-2 px-4 py-10">
+        <NoPermissionNotice />
+        <p className="text-sm text-muted-foreground">{hata}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-10">
+      <Alert variant="destructive">
+        <CircleAlert className="h-4 w-4" />
+        <AlertTitle>{bs.loadErrorTitle}</AlertTitle>
+        <AlertDescription className="mt-2 space-y-3">
+          <p>{hata}</p>
+          <Button size="sm" variant="outline" onClick={onRetry}>
+            <RefreshCw className="h-4 w-4" /> {bs.retry}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    </div>
+  );
+}
 
 /**
  * Başlangıç — what is left to do, read from the organisation's own data.
@@ -42,6 +72,7 @@ type AdimDurumu = "tamam" | "sirada" | "bekliyor";
 export default function BaslangicPage() {
   const [durum, setDurum] = useState<BaslangicDurumu | null>(null);
   const [hata, setHata] = useState<string | null>(null);
+  const [yasak, setYasak] = useState(false);
   const { t } = useI18n();
   const bs = t.baslangic;
 
@@ -59,8 +90,10 @@ export default function BaslangicPage() {
     try {
       setDurum(await baslangicDurumu());
       setHata(null);
+      setYasak(false);
     } catch (e) {
       setHata(e instanceof Error ? e.message : bs.loadErrorFallback);
+      setYasak(isForbidden(e));
     }
   }, [bs]);
 
@@ -85,22 +118,7 @@ export default function BaslangicPage() {
     return () => clearInterval(timer);
   }, [suruyor, yukle]);
 
-  if (hata && !durum) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-10">
-        <Alert variant="destructive">
-          <CircleAlert className="h-4 w-4" />
-          <AlertTitle>{bs.loadErrorTitle}</AlertTitle>
-          <AlertDescription className="mt-2 space-y-3">
-            <p>{hata}</p>
-            <Button size="sm" variant="outline" onClick={() => void yukle()}>
-              <RefreshCw className="h-4 w-4" /> {bs.retry}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
+  if (hata && !durum) return <DurumOkunamadi hata={hata} yasak={yasak} onRetry={() => void yukle()} />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-8">

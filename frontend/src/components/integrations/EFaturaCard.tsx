@@ -14,6 +14,8 @@ import {
 } from "@/lib/api/efatura";
 import { businessDaysAgo } from "@/lib/businessDate";
 import { POST_UPLOAD_ROUTE } from "@/lib/routes";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { isForbidden } from "@/lib/forbidden";
 
 /** ISO date, `days` before today (the company's Istanbul day, like the API's). */
 function daysAgo(days: number): string {
@@ -35,13 +37,14 @@ export function EFaturaCard() {
   const [syncing, setSyncing] = useState(false);
   const [result, setResult] = useState<EFaturaSyncResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [yasak, setYasak] = useState(false);
   const [startDate, setStartDate] = useState(daysAgo(30));
   const [endDate, setEndDate] = useState(daysAgo(0));
 
   useEffect(() => {
     fetchEFaturaStatus()
       .then(setStatus)
-      .catch(() => setErr("GİB bağlantı durumu okunamadı"))
+      .catch((e) => (isForbidden(e) ? setYasak(true) : setErr("GİB bağlantı durumu okunamadı")))
       .finally(() => setLoading(false));
   }, []);
 
@@ -90,6 +93,8 @@ export function EFaturaCard() {
         çeker ve CFO analizini başlatır. Gelen kutusu gider, giden kutusu gelir
         sayılır — yön GİB&apos;in kendisinden gelir, faturanın tipinden değil.
       </p>
+
+      {yasak && <NoPermissionNotice />}
 
       {loading && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">

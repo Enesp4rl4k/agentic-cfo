@@ -1,0 +1,177 @@
+{
+ "imza": "51013fd0499c3f61855dbaf509f483c9f5ff2ac9dc48a9e3f1819c7e4708929d",
+ "bicim": {
+  "tur": "mt940",
+  "sayfa": "MT940",
+  "baslik_satiri": 1,
+  "sayfa_sayisi": 1,
+  "sayfalar": [],
+  "kodlama": "utf-8-sig",
+  "ekstre_sayisi": 1,
+  "tur_etiketi": "Banka ekstresi (MT940)"
+ },
+ "eslesme": {
+  "eslesen": [
+   {
+    "alan": "tarih",
+    "sutun": "Tarih"
+   },
+   {
+    "alan": "açıklama",
+    "sutun": "Açıklama"
+   },
+   {
+    "alan": "alacak",
+    "sutun": "Giriş"
+   },
+   {
+    "alan": "borç",
+    "sutun": "Çıkış"
+   }
+  ],
+  "tutulan": [
+   "Valör",
+   "Para Birimi",
+   "Hesap No",
+   "Referans",
+   "Banka Referansı",
+   "SWIFT İşlem Kodu",
+   "MT940 İşareti",
+   "Ekstre No",
+   "MT940 Ham Metin"
+  ],
+  "para_sutunu": true
+ },
+ "sayilar": {
+  "okunan": 4,
+  "kabul": 3,
+  "bekleyen": 1,
+  "tekrar": 0,
+  "yeni": 3,
+  "hesaplanamayan": 0,
+  "olasi_mukerrer": 0
+ },
+ "olasi_mukerrer": {
+  "adet": 0,
+  "satirlar": []
+ },
+ "sutun_kararlari": [],
+ "atlanan": [],
+ "bekleyen": {
+  "sorunlar": [
+   {
+    "kod": "direction_unknown",
+    "adet": 1,
+    "satirlar": [
+     7
+    ]
+   },
+   {
+    "kod": "amount_unreadable",
+    "adet": 1,
+    "satirlar": [
+     7
+    ]
+   },
+   {
+    "kod": "date_unreadable",
+    "adet": 1,
+    "satirlar": [
+     7
+    ]
+   }
+  ],
+  "satirlar": [
+   {
+    "satir": 7,
+    "nedenler": [
+     "direction_unknown",
+     "amount_unreadable",
+     "date_unreadable"
+    ],
+    "tarih": null,
+    "aciklama": "CEK",
+    "tutar_kurus": null,
+    "yon": null,
+    "para": "TRY",
+    "olasi_mukerrer": false
+   }
+  ]
+ },
+ "para": {
+  "kodlar": {
+   "TRY": 4
+  },
+  "belirtilmemis_satir": 0,
+  "varsayilan_uygulanan": 0,
+  "taban_onayli": null,
+  "durum": "belirtilmis"
+ },
+ "tarih_araligi": {
+  "ilk": "2026-02-01",
+  "son": "2026-02-04"
+ },
+ "bakiye_zinciri": null,
+ "mutabakat": [
+  {
+   "hesap": "TR330006100519786457841326",
+   "para": "TRY",
+   "ekstre": "STMT1",
+   "sira": "1/1",
+   "durum": "hesaplanamadi",
+   "neden": "okunamayan_hareket",
+   "okunamayan": 1,
+   "satirlar": [
+    7
+   ]
+  }
+ ],
+ "ornek": [
+  {
+   "tarih": "2026-02-01",
+   "aciklama": "HAVALE GELEN",
+   "tutar_kurus": 25000,
+   "yon": "income",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-03",
+   "aciklama": "KOMISYON",
+   "tutar_kurus": 2000,
+   "yon": "expense",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-04",
+   "aciklama": "IADE",
+   "tutar_kurus": 525,
+   "yon": "income",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  }
+ ],
+ "uyarilar": [
+  {
+   "kod": "satir_okunamadi",
+   "mesaj": ":61: satırı okunamadı: 260202D1O0,50NCHKCEK12",
+   "params": {
+    "satir": 7
+   }
+  },
+  {
+   "kod": "iki_haneli_yil",
+   "mesaj": "MT940 tarihleri iki haneli yıl taşır; yıllar 20YY olarak okundu.",
+   "params": {}
+  },
+  {
+   "kod": "giris_tarihi_yok",
+   "mesaj": "2 hareketin kayıt tarihi yok; değer tarihi kullanıldı.",
+   "params": {
+    "adet": 2
+   }
+  }
+ ],
+ "onaylanabilir": true
+}

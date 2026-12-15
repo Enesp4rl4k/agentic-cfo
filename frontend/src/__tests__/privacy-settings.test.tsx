@@ -9,6 +9,7 @@ import { tr } from "@/lib/i18n/messages/tr";
 const { client } = vi.hoisted(() => ({ client: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }));
 vi.mock("@/lib/api/client", () => ({ apiClient: client }));
 vi.mock("@/hooks/useI18n", () => ({ useI18n: () => ({ locale: "tr", t: tr }) }));
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: "viewer" } } }) }));
 
 const notice = (version: string, must: boolean) => ({
   version, url: null, accepted_version: must ? null : version, accepted_at: must ? null : "2026-11-01T10:00:00Z", must_accept: must,
@@ -245,6 +246,14 @@ describe("Veri ve gizlilik", () => {
     client.get.mockRejectedValue(new Error("down"));
     render(<PrivacyPanel />);
     expect(await screen.findByText(tr.settingsPrivacy.loadFailed)).toBeTruthy();
+  });
+
+  it("tells a role the server refuses (a viewer) that it has no permission, not that the load failed", async () => {
+    client.get.mockRejectedValue(Object.assign(new Error("Forbidden"), { status: 403 }));
+    render(<PrivacyPanel />);
+    const notice = await screen.findByTestId("no-permission");
+    expect(notice.textContent).toBe("Bu bölümü görme yetkiniz yok — rolünüz: İzleyici");
+    expect(screen.queryByText(tr.settingsPrivacy.loadFailed)).toBeNull();
   });
 });
 

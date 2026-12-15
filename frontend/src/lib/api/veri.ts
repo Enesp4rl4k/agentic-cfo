@@ -71,6 +71,7 @@ export interface OnizlemeBicim {
   sayfalar?: string[];
   gizli_sayfalar?: string[];
   ekstre_sayisi?: number;
+  tur_etiketi?: string | null;
 }
 
 export interface OnizlemeSorun {
@@ -85,6 +86,41 @@ export interface OnizlemeSatir {
   tutar_kurus: number | null;
   yon: "income" | "expense" | null;
   para: string | null;
+  /** Same day, amount and direction as another row, with a different description: a question for the person, never a skip. */
+  olasi_mukerrer: boolean;
+}
+
+/** A row of the possible-duplicate list: where its twin is, "dosya" (this file) or "kayit" (already in the company's records). */
+export interface OlasiMukerrerSatir {
+  /** The line of the file; null when the file's rows were read as several sheets. */
+  satir: number | null;
+  tarih: string | null;
+  tutar_kurus: number | null;
+  yon: "income" | "expense" | null;
+  aciklama: string;
+  para: string | null;
+  kaynak: "dosya" | "kayit";
+}
+
+export interface OlasiMukerrer {
+  /** How many rows are flagged; `satirlar` holds at most the first 25. */
+  adet: number;
+  satirlar: OlasiMukerrerSatir[];
+}
+
+/** What one column's cells said, and what was decided (backend app/services/ingest/sutun_kararlari.py). */
+export interface SutunKarari {
+  karar: "tarih_sirasi" | "ondalik_ayraci";
+  /** The header; for the decimal sign the amount columns' headers joined with ", ". */
+  sutun: string;
+  durum: "cogunlukla" | "celiskili";
+  /** "gun_once" | "ay_once" for the date order; "," | "." for the decimal sign; null when it could not be decided. */
+  sonuc: "gun_once" | "ay_once" | "," | "." | null;
+  /** Cells that gave evidence for each reading: { gun_once, ay_once } or { ",", "." }. */
+  kanit: Record<string, number>;
+  /** How many evidence cells disagreed with the majority. */
+  azinlik: number;
+  esik: { oran: number; en_az: number };
 }
 
 export interface OnizlemeMutabakat {
@@ -97,6 +133,22 @@ export interface OnizlemeMutabakat {
   /** Opening + movements, as computed from the rows; the file's own closing is `kapanis`. */
   beklenen_kapanis?: string;
   neden?: string;
+  /** Table files: "dosya_beyani" and the balance lines the file states. MT940: the account, statement reference and order. */
+  kaynak?: "dosya_beyani";
+  beyanlar?: Array<{ tur: string; metin: string }>;
+  hesap?: string;
+  ekstre?: string;
+  sira?: number;
+  /** On `hesaplanamadi`: the file lines whose amount or direction is not known (at most 25). */
+  satirlar?: number[];
+  /** On `hesaplanamadi`: how many such rows have no known line. */
+  kalan_satir?: number;
+  /** On `hesaplanamadi` (table files): how many rows have an unknown direction or amount. */
+  belirsiz_satir?: number;
+  /** On `hesaplanamadi` (MT940): how many movements could not be read. */
+  okunamayan?: number;
+  /** Held rows that were still added up, named: the check compares the file's own figures with each other. */
+  bekleyen_dahil?: { adet: number; satirlar: number[] };
 }
 
 export interface OnizlemeUyari {
@@ -117,7 +169,11 @@ export interface Onizleme {
     tekrar: number | null;
     yeni: number | null;
     hesaplanamayan: number;
+    /** Rows that may be the same transaction as another (see `olasi_mukerrer`); counted apart from `tekrar`. */
+    olasi_mukerrer: number;
   };
+  olasi_mukerrer: OlasiMukerrer;
+  sutun_kararlari: SutunKarari[];
   atlanan: Array<{ neden: string; adet: number; ornekler?: string[] }>;
   bekleyen: { sorunlar: OnizlemeSorun[]; satirlar: Array<OnizlemeSatir & { satir: number | null; nedenler: string[] }> };
   para: {
@@ -128,6 +184,8 @@ export interface Onizleme {
     durum: "belirtilmis" | "belirtilmemis" | "karisik";
   };
   tarih_araligi: { ilk: string; son: string } | null;
+  /** The running-balance column's check, as the pipeline counted it; null when the file has none. */
+  bakiye_zinciri: Record<string, unknown> | null;
   mutabakat: OnizlemeMutabakat[];
   ornek: OnizlemeSatir[];
   uyarilar: OnizlemeUyari[];

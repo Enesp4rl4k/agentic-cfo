@@ -7,17 +7,15 @@ import { Card } from "@/components/ui/card";
 import { formatAmountText } from "@/lib/format-amount";
 import { formatDate } from "@/lib/format-date";
 import { useI18n } from "@/hooks/useI18n";
-import type { Onizleme, OnizlemeMutabakat, OnizlemeSatir, OnizlemeUyari } from "@/lib/api/veri";
+import type { Onizleme, OnizlemeMutabakat, OnizlemeSatir } from "@/lib/api/veri";
+import { OlasiMukerrerBolumu } from "./OlasiMukerrerBolumu";
+import { anahtarlar, bekleyenDahilMetni, doldur, hesaplanamadiMetni, kararUyarisiMi, sutunKarariMetni, uyariMetni } from "./onizleme-metin";
 
 /**
  * What the server read from a bank statement, shown BEFORE anything is saved. It states what was understood
  * (format, columns, counts, currency, balance check) and what was not (held rows with the file's own row
  * numbers, skipped rows with why). It never fixes a figure: a balance that does not match shows its difference.
  */
-
-function doldur(sablon: string, degerler: Record<string, string | number | null | undefined>): string {
-  return sablon.replace(/\{(\w+)\}/g, (_, k: string) => String(degerler[k] ?? ""));
-}
 
 export function OnizlemeKarti({
   dosya, onizleme, mesgul, hata, onOnayla, onVazgec,
@@ -33,8 +31,7 @@ export function OnizlemeKarti({
   const o = t.baglan.onizleme;
   const yerel = locale === "tr" ? "tr-TR" : "en-US";
   const sayi = (n: number) => n.toLocaleString(yerel);
-  const tutar = (s: OnizlemeSatir) => (s.tutar_kurus === null ? o.noValue
-    : `${(s.tutar_kurus / 100).toLocaleString(locale === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${s.para ?? ""}`.trim());
+  const tutar = (s: OnizlemeSatir) => (s.tutar_kurus === null ? o.noValue : formatAmountText((s.tutar_kurus / 100).toFixed(2), s.para, yerel));
   const { bicim, sayilar } = onizleme;
   const turler = o.formatTypes as Record<string, string>;
   const ayiricilar = o.delimiters as Record<string, string>;
@@ -52,8 +49,13 @@ export function OnizlemeKarti({
   const sayimlar: Array<[string, number | null]> = [
     [o.counts.read, sayilar.okunan], [o.counts.accepted, sayilar.kabul], [o.counts.waiting, sayilar.bekleyen],
     [o.counts.duplicate, sayilar.tekrar], [o.counts.fresh, sayilar.yeni], [o.counts.unaccounted, sayilar.hesaplanamayan],
+    [o.counts.possible, sayilar.olasi_mukerrer],
   ];
   const kodlar = Object.entries(onizleme.para.kodlar);
+  const gosterilenUyarilar = onizleme.uyarilar.filter((u) => !kararUyarisiMi(u, onizleme.sutun_kararlari));
+  const uyariAnahtarlari = anahtarlar(gosterilenUyarilar, (u) => u.kod);
+  const mutabakatAnahtarlari = anahtarlar(onizleme.mutabakat, (m) => `${m.para ?? ""}-${m.durum}`);
+  const ornekAnahtarlari = anahtarlar(onizleme.ornek, (r) => `${r.tarih}-${r.aciklama}-${r.tutar_kurus}`);
 
   return (
     <li>
@@ -132,6 +134,25 @@ export function OnizlemeKarti({
           </Bolum>
         )}
 
+        {onizleme.olasi_mukerrer.adet > 0 && (
+          <Bolum baslik={o.possibleDup.title}>
+            <OlasiMukerrerBolumu veri={onizleme.olasi_mukerrer} o={o} yerel={yerel} />
+          </Bolum>
+        )}
+
+        {onizleme.sutun_kararlari.length > 0 && (
+          <Bolum baslik={o.columnDecisions.title}>
+            <ul className="space-y-1 text-sm">
+              {onizleme.sutun_kararlari.map((k) => (
+                <li key={`${k.karar}-${k.sutun}`} className="flex items-start gap-1.5">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
+                  <span>{sutunKarariMetni(k, o, onizleme.bekleyen.sorunlar)}</span>
+                </li>
+              ))}
+            </ul>
+          </Bolum>
+        )}
+
         <Bolum baslik={o.currencyTitle}>
           {kodlar.length > 0 && (
             <p className="text-sm">{kodlar.map(([kod, n]) => doldur(o.currencyCodes, { code: kod, count: n })).join(" · ")}</p>
@@ -153,7 +174,7 @@ export function OnizlemeKarti({
         {onizleme.mutabakat.length > 0 && (
           <Bolum baslik={o.reconTitle}>
             <ul className="space-y-1 text-sm">
-              {onizleme.mutabakat.map((m, i) => <Mutabakat key={`${m.para ?? ""}-${i}`} m={m} />)}
+              {onizleme.mutabakat.map((m, i) => <Mutabakat key={mutabakatAnahtarlari[i]} m={m} />)}
             </ul>
           </Bolum>
         )}
@@ -172,9 +193,12 @@ export function OnizlemeKarti({
                 </thead>
                 <tbody>
                   {onizleme.ornek.map((r, i) => (
-                    <tr key={i} className="border-t border-border/60">
+                    <tr key={ornekAnahtarlari[i]} className="border-t border-border/60">
                       <td className="py-1 pr-3 tabular-nums">{r.tarih ? formatDate(r.tarih, yerel) : o.noValue}</td>
-                      <td className="py-1 pr-3">{r.aciklama}</td>
+                      <td className="py-1 pr-3">
+                        {r.aciklama}
+                        {r.olasi_mukerrer && <span className="ml-1.5 inline-block rounded bg-warning/15 px-1.5 py-0.5 text-[11px] font-medium text-warning">{o.possibleDup.badge}</span>}
+                      </td>
                       <td className="py-1 pr-3 text-right tabular-nums">{tutar(r)}</td>
                       <td className="py-1">{r.yon ? (o.direction as Record<string, string>)[r.yon] : o.noValue}</td>
                     </tr>
@@ -185,13 +209,13 @@ export function OnizlemeKarti({
           </Bolum>
         )}
 
-        {onizleme.uyarilar.length > 0 && (
+        {gosterilenUyarilar.length > 0 && (
           <Bolum baslik={o.warningsTitle}>
             <ul className="space-y-0.5 text-sm">
-              {onizleme.uyarilar.map((u, i) => (
-                <li key={`${u.kod}-${i}`} className="flex items-start gap-1.5">
+              {gosterilenUyarilar.map((u, i) => (
+                <li key={uyariAnahtarlari[i]} className="flex items-start gap-1.5">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
-                  <span>{uyariMetni(u, o.warnings as Record<string, string>)}</span>
+                  <span>{uyariMetni(u, o)}</span>
                 </li>
               ))}
             </ul>
@@ -214,20 +238,18 @@ export function OnizlemeKarti({
 
   function Mutabakat({ m }: { m: OnizlemeMutabakat }) {
     const r = o.recon;
-    if (m.durum === "hesaplanamadi") {
-      const neden = (o.reconReasons as Record<string, string>)[m.neden ?? ""] ?? m.neden ?? "";
-      return <li>{doldur(r.hesaplanamadi, { reason: neden })}</li>;
-    }
+    if (m.durum === "hesaplanamadi") return <li>{hesaplanamadiMetni(m, o)}</li>;
     // The server sends plain decimals ("10000.00"): written as amounts in the reader's locale, with the currency.
     const para = (v: string | null | undefined) => formatAmountText(v, m.para, yerel);
     const degerler = { currency: m.para ?? "", opening: para(m.acilis), movements: para(m.hareket_toplami), closing: para(m.kapanis), difference: para(m.fark) };
-    return <li className={m.durum === "tutmuyor" ? "font-medium text-warning" : undefined}>{doldur(r[m.durum], { ...degerler, expected: para(m.beklenen_kapanis) })}</li>;
+    const dahil = bekleyenDahilMetni(m, o);
+    return (
+      <li>
+        <span className={m.durum === "tutmuyor" ? "font-medium text-warning" : undefined}>{doldur(r[m.durum], { ...degerler, expected: para(m.beklenen_kapanis) })}</span>
+        {dahil && <span className="mt-0.5 block text-xs text-muted-foreground">{dahil}</span>}
+      </li>
+    );
   }
-}
-
-function uyariMetni(u: OnizlemeUyari, sablonlar: Record<string, string>): string {
-  const sablon = sablonlar[u.kod];
-  return sablon ? doldur(sablon, u.params ?? {}) : (u.mesaj ?? u.kod);
 }
 
 function Bolum({ baslik, children }: { baslik: string; children: React.ReactNode }) {

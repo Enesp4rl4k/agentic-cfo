@@ -1,0 +1,192 @@
+{
+ "imza": "2f8a7ea4ddf8787e4c69488986ac89620db8780382523b9238e18452d08e7025",
+ "bicim": {
+  "tur": "csv",
+  "sayfa": null,
+  "baslik_satiri": 7,
+  "sayfa_sayisi": 1,
+  "sayfalar": [],
+  "kodlama": "cp1254",
+  "ayirici": ";",
+  "tur_etiketi": "Banka ekstresi / hesap hareketleri"
+ },
+ "eslesme": {
+  "eslesen": [
+   {
+    "alan": "tarih",
+    "sutun": "İşlem Tarihi"
+   },
+   {
+    "alan": "açıklama",
+    "sutun": "Açıklama"
+   },
+   {
+    "alan": "borç",
+    "sutun": "Borç"
+   },
+   {
+    "alan": "alacak",
+    "sutun": "Alacak"
+   },
+   {
+    "alan": "bakiye",
+    "sutun": "Bakiye"
+   }
+  ],
+  "tutulan": [],
+  "para_sutunu": false
+ },
+ "sayilar": {
+  "okunan": 10,
+  "kabul": 7,
+  "bekleyen": 1,
+  "tekrar": 0,
+  "yeni": 7,
+  "hesaplanamayan": 0,
+  "olasi_mukerrer": 0
+ },
+ "olasi_mukerrer": {
+  "adet": 0,
+  "satirlar": []
+ },
+ "sutun_kararlari": [],
+ "atlanan": [
+  {
+   "neden": "ozet_satiri",
+   "adet": 2,
+   "ornekler": [
+    "TOPLAM",
+    "Kapanış Bakiyesi: 18.896,19"
+   ]
+  }
+ ],
+ "bekleyen": {
+  "sorunlar": [
+   {
+    "kod": "amount_uncertain",
+    "adet": 1,
+    "satirlar": [
+     10
+    ]
+   },
+   {
+    "kod": "balance_mismatch",
+    "adet": 1,
+    "satirlar": [
+     10
+    ]
+   }
+  ],
+  "satirlar": [
+   {
+    "satir": 10,
+    "nedenler": [
+     "amount_uncertain",
+     "balance_mismatch"
+    ],
+    "tarih": "2026-02-04",
+    "aciklama": "BOZUK SATIR",
+    "tutar_kurus": 100,
+    "yon": null,
+    "para": "TRY",
+    "olasi_mukerrer": false
+   }
+  ]
+ },
+ "para": {
+  "kodlar": {
+   "TRY": 8
+  },
+  "belirtilmemis_satir": 0,
+  "varsayilan_uygulanan": 0,
+  "taban_onayli": null,
+  "durum": "belirtilmis"
+ },
+ "tarih_araligi": {
+  "ilk": "2026-02-03",
+  "son": "2026-02-11"
+ },
+ "bakiye_zinciri": null,
+ "mutabakat": [
+  {
+   "kaynak": "dosya_beyani",
+   "beyanlar": [
+    {
+     "tur": "acilis",
+     "metin": "Açılış Bakiyesi: 10.000,00"
+    },
+    {
+     "tur": "kapanis",
+     "metin": "Kapanış Bakiyesi: 18.896,19"
+    }
+   ],
+   "durum": "hesaplanamadi",
+   "neden": "yonu_ya_da_tutari_belirsiz_satir_var",
+   "belirsiz_satir": 1,
+   "satirlar": [
+    10
+   ],
+   "kalan_satir": 0
+  }
+ ],
+ "ornek": [
+  {
+   "tarih": "2026-02-03",
+   "aciklama": "HAVALE GELEN ÖZTÜRK İŞ ORTAKLIĞI",
+   "tutar_kurus": 1250000,
+   "yon": "income",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-04",
+   "aciklama": "KİRA ÖDEMESİ ŞUBAT",
+   "tutar_kurus": 750000,
+   "yon": "expense",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-05",
+   "aciklama": "POS TAHSİLATI",
+   "tutar_kurus": 348050,
+   "yon": "income",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-06",
+   "aciklama": "FATURA ÖDEMESİ",
+   "tutar_kurus": 123456,
+   "yon": "expense",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-09",
+   "aciklama": "EFT GİDEN",
+   "tutar_kurus": 25000,
+   "yon": "expense",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-10",
+   "aciklama": "MAAŞ ÖDEMESİ",
+   "tutar_kurus": 420000,
+   "yon": "expense",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  },
+  {
+   "tarih": "2026-02-11",
+   "aciklama": "SATIŞ TAHSİLATI",
+   "tutar_kurus": 610025,
+   "yon": "income",
+   "para": "TRY",
+   "olasi_mukerrer": false
+  }
+ ],
+ "uyarilar": [],
+ "onaylanabilir": true
+}
