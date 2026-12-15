@@ -29,13 +29,13 @@ export function ReviewQueueCard() {
   const asked = queue?.filter((job) => !job.technical) ?? [];
   if (!queue?.length) return null;
   const status = technical > 0 && (
-    <p role="status" className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground" data-testid="technical-status">
+    <output className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground" data-testid="technical-status">
       <TriangleAlert className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
       <span>{copy.technicalStatus}</span>
       <Link href="/baglan" className="inline-flex min-h-[44px] items-center font-medium text-primary underline-offset-4 hover:underline">
         {copy.technicalAction}
       </Link>
-    </p>
+    </output>
   );
   if (asked.length === 0) return status || null;
 

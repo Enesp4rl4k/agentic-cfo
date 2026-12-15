@@ -72,7 +72,8 @@ async def test_yaptim_twice_is_one_record_and_the_briefing_remembers_the_answer(
     assert again["answer"]["decision_id"] == a.json()["data"]["decision_id"]
     # ...and a tab that still holds the old fingerprint repeating the same answer gets the record, not a 409.
     stale = await _respond(client, headers, "eski-parmak-izi", "done")
-    assert stale.status_code == 200 and len(await _statements(client, org_id, "briefing")) == 1
+    assert stale.status_code == 200
+    assert len(await _statements(client, org_id, "briefing")) == 1
 
 
 async def test_a_different_answer_replaces_the_first_as_a_chain(client):
@@ -81,7 +82,8 @@ async def test_a_different_answer_replaces_the_first_as_a_chain(client):
     await _respond(client, headers, fingerprint, "done")
     await _respond(client, headers, fingerprint, "deferred")
     first, second = await _statements(client, org_id, "briefing")
-    assert second.supersedes_id == first.id and second.outcome == "deferred"
+    assert second.supersedes_id == first.id
+    assert second.outcome == "deferred"
     answer = (await client.get(f"{P}/briefing/monday?anchor_date={ANCHOR}", headers=headers)).json()["data"]["answer"]
     assert answer["response"] == "deferred"
 

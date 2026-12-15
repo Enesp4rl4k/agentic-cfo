@@ -46,14 +46,16 @@ def same_answer(log: DecisionLog, response: str, note: str | None) -> bool:
 async def current_answer(db: AsyncSession, org_id: str, briefing_id: str) -> dict[str, Any] | None:
     """What the owner answered for this briefing, as the screen shows it; None when it was not answered."""
     log = await existing_log(db, org_id, briefing_id)
-    actual = log.actual if log is not None and isinstance(log.actual, dict) else None
-    if actual is None or actual.get("owner_response") not in RESPONSES:
+    if log is None or not isinstance(log.actual, dict):
+        return None
+    actual = log.actual
+    if actual.get("owner_response") not in RESPONSES:
         return None
     return {
         "response": actual["owner_response"],
         "label": actual.get("owner_response_label"),
         "answered_at": actual.get("responded_at"),
-        "decision_id": log.id if log is not None else None,
+        "decision_id": log.id,
     }
 
 

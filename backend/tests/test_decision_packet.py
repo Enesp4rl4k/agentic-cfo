@@ -214,7 +214,9 @@ async def test_an_unknown_figure_is_none_never_a_zero(client):
     headers, org_id, _ = await _user(client, "bilinmiyor@example.com")
     job_id = await _seed_job(client, org_id, awaiting=False, with_report=False)
     s = (await client.get(f"/api/v1/analysis/{job_id}/decision-packet", headers=headers)).json()["data"]["situation"]
-    assert s["revenue_12m"] is None and s["net_change_12m"] is None and s["anomaly_count"] is None
+    assert s["revenue_12m"] is None
+    assert s["net_change_12m"] is None
+    assert s["anomaly_count"] is None
 
 
 # ── Parite: paket ile simulate endpoint'i aynı sayıyı okuyor ───────────────

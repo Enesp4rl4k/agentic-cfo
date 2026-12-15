@@ -70,9 +70,12 @@ def test_every_recorded_outcome_has_a_word():
 
 
 def test_unknown_codes_become_a_neutral_phrase_never_the_code():
-    assert kind_label("nobody_knows_this") == UNKNOWN_KIND and outcome_label("zz_unknown") == UNKNOWN_OUTCOME
-    assert "nobody" not in kind_label("nobody_knows_this") and "_" not in UNKNOWN_KIND + UNKNOWN_OUTCOME
-    assert all(KIND_LABELS.values()) and all(OUTCOME_LABELS.values())
+    assert kind_label("nobody_knows_this") == UNKNOWN_KIND
+    assert outcome_label("zz_unknown") == UNKNOWN_OUTCOME
+    assert "nobody" not in kind_label("nobody_knows_this")
+    assert "_" not in UNKNOWN_KIND + UNKNOWN_OUTCOME
+    assert all(KIND_LABELS.values())
+    assert all(OUTCOME_LABELS.values())
 
 
 def test_the_record_reads_in_words_not_in_keys():
@@ -99,7 +102,8 @@ def test_a_coded_value_without_a_word_is_said_as_unknown():
 def test_an_amount_has_one_currency_mark_and_a_missing_currency_is_said():
     assert tr_amount(745_000, "usd") == "7.450,00 USD"
     assert tr_amount(-5_00, "TRY") == "-5,00 TRY"
-    assert "₺" not in tr_amount(100, "TRY") and "$" not in tr_amount(100, "USD")
+    assert "₺" not in tr_amount(100, "TRY")
+    assert "$" not in tr_amount(100, "USD")
     assert tr_amount(100, None) == "1,00 (para birimi bilinmiyor)"
     assert snapshot_lines({"amount_cents": 100}) == ["Tutar: 1,00 (para birimi bilinmiyor)"]
 

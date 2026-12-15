@@ -8,7 +8,7 @@ import { kindLabel, outcomeLabel, type MemberNames } from "@/lib/decision-histor
 export type { MemberNames };
 
 /** The server's own words for a snapshot ("Durum: İnceleme bekliyor"): the record's raw keys are never shown. */
-function Snapshot({ label, lines }: { label: string; lines: readonly string[] | undefined }) {
+function Snapshot({ label, lines }: Readonly<{ label: string; lines: readonly string[] | undefined }>) {
   if (!lines?.length) return null;
   return (
     <div>

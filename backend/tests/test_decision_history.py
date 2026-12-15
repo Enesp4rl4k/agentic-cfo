@@ -491,7 +491,8 @@ async def test_the_export_and_the_screen_read_the_snapshots_in_turkish_with_one_
     assert "Durum: İnceleme bekliyor" in [c.value for c in sheet[2]]
     # The screen's API carries the same words: before_lines / after_lines.
     row = (await client.get(API, headers=headers)).json()["data"][0]
-    assert row["before_lines"] == ["Durum: İnceleme bekliyor"] and "Doğrulama: Sahibi bildirdi" in row["after_lines"]
+    assert row["before_lines"] == ["Durum: İnceleme bekliyor"]
+    assert "Doğrulama: Sahibi bildirdi" in row["after_lines"]
     assert "₺" not in " ".join(row["after_lines"])
 
 

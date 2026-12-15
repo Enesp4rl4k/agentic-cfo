@@ -87,6 +87,7 @@ FLAG_KEYS = frozenset({
     "cancelled", "changed", "restored",
 })
 
+_OK = "Onaylandı"
 VALUE_LABELS: dict[str, str] = {
     # what the briefing proposes
     "early_collection": "Tahsilatı öne çek", "collection_followup": "Alacağı takip et", "defer_payment": "Ödemeyi ertele",
@@ -94,11 +95,11 @@ VALUE_LABELS: dict[str, str] = {
     "gap_item": "Kalem hakkında bilgi",
     # statuses
     "awaiting_review": "İnceleme bekliyor", "completed": "Tamamlandı", "pending": "Bekliyor", "running": "Sürüyor",
-    "failed": "Başarısız", "open": "Açık", "closed": "Kapandı", "resolved": "Çözüldü", "confirmed": "Onaylandı",
+    "failed": "Başarısız", "open": "Açık", "closed": "Kapandı", "resolved": "Çözüldü", "confirmed": _OK,
     "rejected": "Reddedildi", "draft": "Taslak", "finalized": "Mühürlendi", "notified": "Bildirildi",
-    "bekliyor": "Bekliyor", "onaylandi": "Onaylandı", "duzeltildi": "Düzeltildi", "reddedildi": "Reddedildi",
+    "bekliyor": "Bekliyor", "onaylandi": _OK, "duzeltildi": "Düzeltildi", "reddedildi": "Reddedildi",
     "active": "Etkin", "excluded": "Dışarıda bırakıldı", "possible_duplicate": "Olası mükerrer",
-    "approved": "Onaylandı", "released": "Serbest bırakıldı", "held": "Bekletildi", "proposed": "Önerildi",
+    "approved": _OK, "released": "Serbest bırakıldı", "held": "Bekletildi", "proposed": "Önerildi",
     # who said so
     "owner_stated": "Sahibi bildirdi", "bank_confirmed": "Banka hareketiyle doğrulandı", "verified": "Doğrulandı",
     # directions and documents
@@ -134,15 +135,19 @@ def tr_amount(cents: int, currency: str | None) -> str:
     return f"{number} {code}"
 
 
+def _yes_no(value: bool) -> str:
+    return YES if value else NO
+
+
 def _value_text(key: str, value: Any, currency: str | None) -> str | None:
     if key in MONEY_KEYS:
         return tr_amount(value, currency) if isinstance(value, int) and not isinstance(value, bool) else None
     if key in FLAG_KEYS:
-        return (YES if value else NO) if isinstance(value, bool) else None
+        return _yes_no(value) if isinstance(value, bool) else None
     if key in CODED_KEYS:
         return VALUE_LABELS.get(str(value), UNKNOWN_VALUE)
     if isinstance(value, bool):
-        return YES if value else NO
+        return _yes_no(value)
     return str(value)
 
 
