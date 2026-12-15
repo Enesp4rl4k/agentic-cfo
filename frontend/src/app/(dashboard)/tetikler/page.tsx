@@ -7,6 +7,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { isForbidden } from "@/lib/forbidden";
 import type { MessageTree } from "@/lib/i18n";
 import {
   createTrigger, deleteTrigger, dryRunCondition, fetchTriggerMeta, listTriggerRuns,
@@ -97,6 +99,9 @@ export default function TetiklerPage() {
   const [runsFilter, setRunsFilter] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // A refused read (403) is "no permission", never an empty list.
+  const [rulesForbidden, setRulesForbidden] = useState(false);
+  const [runsForbidden, setRunsForbidden] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   // Form durumu
@@ -122,22 +127,26 @@ export default function TetiklerPage() {
 
   const refresh = useCallback(async () => {
     setError(null);
+    setRulesForbidden(false);
     try {
       const [m, list] = await Promise.all([fetchTriggerMeta(), listTriggers()]);
       setMeta(m);
       setRules(list);
     } catch (e) {
-      setError(errorText(e, t.tetikler.errGeneric));
+      if (isForbidden(e)) setRulesForbidden(true);
+      else setError(errorText(e, t.tetikler.errGeneric));
     } finally {
       setLoading(false);
     }
   }, [t]);
 
   const refreshRuns = useCallback(async (triggerId: string | null) => {
+    setRunsForbidden(false);
     try {
       setRuns(await listTriggerRuns(triggerId ?? undefined));
     } catch (e) {
-      setError(errorText(e, t.tetikler.errGeneric));
+      if (isForbidden(e)) setRunsForbidden(true);
+      else setError(errorText(e, t.tetikler.errGeneric));
     }
   }, [t]);
 
@@ -584,13 +593,15 @@ export default function TetiklerPage() {
       {/* ── Kurallar tablosu ── */}
       <section className="rounded-xl border border-border/50 bg-card p-5">
         <h2 className="mb-3 text-sm font-semibold">
-          {fill(t.tetikler.rulesHeading, { count: rules.length })}
+          {rulesForbidden ? t.tetikler.rulesHeadingNoCount : fill(t.tetikler.rulesHeading, { count: rules.length })}
         </h2>
-        {rules.length === 0 ? (
+        {rulesForbidden && <NoPermissionNotice className="py-8 text-center" />}
+        {!rulesForbidden && rules.length === 0 && (
           <p className="py-8 text-center text-sm text-muted-foreground">
             {t.tetikler.rulesEmpty}
           </p>
-        ) : (
+        )}
+        {!rulesForbidden && rules.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -701,11 +712,13 @@ export default function TetiklerPage() {
             </button>
           )}
         </div>
-        {runs.length === 0 ? (
+        {runsForbidden && <NoPermissionNotice className="py-6 text-center" />}
+        {!runsForbidden && runs.length === 0 && (
           <p className="py-6 text-center text-sm text-muted-foreground">
             {t.tetikler.logEmpty}
           </p>
-        ) : (
+        )}
+        {!runsForbidden && runs.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>

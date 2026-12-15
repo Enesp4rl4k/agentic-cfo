@@ -16,7 +16,7 @@ const { box, charts } = vi.hoisted(() => ({
 vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("job=j1") }));
 vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkModule);
-vi.mock("@/hooks/useCompanyContext", () => ({ useActiveCFOJob: () => "j1" }));
+vi.mock("@/hooks/useCompanyContext", () => ({ useActiveCFOJob: () => "j1", useContextRefused: () => false }));
 vi.mock("@/lib/api/cfo", () => ({ downloadReport: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn().mockResolvedValue({ data: { data: null } }), post: vi.fn() } }));
 vi.mock("@/components/held-rows/HeldRowsLink", () => ({ HeldRowsLink: () => null }));

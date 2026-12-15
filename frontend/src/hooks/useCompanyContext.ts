@@ -18,6 +18,7 @@ import {
 } from "@/lib/api/context";
 import { useCompanyContextStore } from "@/store/companyContext";
 import { shouldRetryQuery } from "@/lib/query-retry";
+import { isForbidden } from "@/lib/forbidden";
 
 // ── Query keys ────────────────────────────────────────────────────────────────
 
@@ -95,4 +96,14 @@ export function useActiveCFOJob(): string | null {
 
   // Fall back to server context
   return summary?.active_jobs?.cfo ?? null;
+}
+
+/**
+ * Did the server refuse the context summary (403)? Then there is no active job id to read, and a page that falls back
+ * to "no analysis yet" would be telling a person whose role may not read it that the data does not exist.
+ * Same query as `useContextSummary` (shared cache): no extra request.
+ */
+export function useContextRefused(): boolean {
+  const { error } = useContextSummary();
+  return isForbidden(error);
 }

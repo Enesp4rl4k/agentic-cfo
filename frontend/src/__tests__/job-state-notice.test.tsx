@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkModule);
 vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
-vi.mock("@/hooks/useCompanyContext", () => ({ useActiveCFOJob: () => param.job }));
+vi.mock("@/hooks/useCompanyContext", () => ({ useActiveCFOJob: () => param.job, useContextRefused: () => false }));
 vi.mock("@/lib/api/heldRows", () => ({ listHeldRows: async () => [] }));
 
 import CFOPage from "@/app/(dashboard)/cfo/page";

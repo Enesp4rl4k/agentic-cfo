@@ -15,6 +15,8 @@ import {
 import { useActiveCFOJob } from "@/hooks/useCompanyContext";
 import { apiClient } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { isForbidden } from "@/lib/forbidden";
 import { useI18n } from "@/hooks/useI18n";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -200,6 +202,8 @@ export default function IntelligencePage() {
   const [data, setData] = useState<KRIData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [kriRefused, setKriRefused] = useState(false);
+  const [semanticError, setSemanticError] = useState<unknown>(null);
   const [semanticMetrics, setSemanticMetrics] = useState<MetricPoint[]>([]);
   const [semanticPeriod, setSemanticPeriod] = useState<string | undefined>();
   const [liveStatus, setLiveStatus] = useState<LiveDataStatus | null>(null);
@@ -219,10 +223,11 @@ export default function IntelligencePage() {
         setSemanticMetrics(semantic.snapshot?.metrics ?? []);
         setSemanticPeriod(semantic.period_key);
         setLiveStatus(live);
-      } catch {
+      } catch (e) {
         if (!cancelled) {
           setSemanticMetrics([]);
           setLiveStatus(null);
+          setSemanticError(e);
         }
       } finally {
         if (!cancelled) setSemanticLoading(false);
@@ -243,11 +248,13 @@ export default function IntelligencePage() {
       try {
         setLoading(true);
         setError(null);
+        setKriRefused(false);
         const res = await apiClient.get<{ data: KRIData }>(
           `/intelligence/${finalJobId}/kri`
         );
         setData(res.data.data);
       } catch (err) {
+        setKriRefused(isForbidden(err));
         setError(err instanceof Error ? err.message : intel.error);
       } finally {
         setLoading(false);
@@ -269,7 +276,7 @@ export default function IntelligencePage() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold">{intel.title}</h1>
-              <BaselineSourceBadge source={baselineSource} />
+              {!(kriRefused || isForbidden(semanticError)) && <BaselineSourceBadge source={baselineSource} />}
             </div>
             <p className="text-sm text-muted-foreground">
               {intel.subtitle}
@@ -288,7 +295,14 @@ export default function IntelligencePage() {
       </div>
 
       {/* Error */}
-      {error && (
+      {(kriRefused || isForbidden(semanticError)) && <NoPermissionNotice />}
+      {semanticError !== null && !isForbidden(semanticError) && (
+        <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/8 p-4">
+          <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+          <p className="text-sm text-destructive">{t.roleGate.loadFailed}</p>
+        </div>
+      )}
+      {error && !kriRefused && (
         <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/8 p-4">
           <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
           <p className="text-sm text-destructive">{error}</p>
@@ -306,7 +320,7 @@ export default function IntelligencePage() {
       )}
 
       {/* Empty state */}
-      {!finalJobId && !loading && !semanticLoading && !hasSemantic && (
+      {!finalJobId && !loading && !semanticLoading && !hasSemantic && semanticError === null && (
         <Card className="flex flex-col items-center justify-center py-16 text-center">
           <Zap className="h-12 w-12 text-muted-foreground/40 mb-3" />
           <p className="font-medium">{intel.empty.heading}</p>

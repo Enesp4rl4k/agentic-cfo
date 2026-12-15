@@ -15,6 +15,8 @@ import { ConfidenceBreakdown } from "@/components/ui/confidence-breakdown";
 import { DefensibilityPacketCard } from "@/components/smmm/DefensibilityPacketCard";
 import { EDefterCard } from "@/components/smmm/EDefterCard";
 import { useI18n } from "@/hooks/useI18n";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { isForbidden } from "@/lib/forbidden";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import type { MessageTree } from "@/lib/i18n";
 import { listJobs, type JobSummary } from "@/lib/api/cfo";
@@ -243,6 +245,8 @@ export default function TrVerticalPage() {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<TrVerticalResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A refused job list (403) is "no permission", never "no completed jobs".
+  const [jobsForbidden, setJobsForbidden] = useState(false);
   // The run result lives only in page state, so the tail of the chain —
   // the sealed packet and the e-Defter built from it — used to vanish the
   // moment the user walked to the approval queue and came back. Ask the
@@ -260,7 +264,10 @@ export default function TrVerticalPage() {
         setJobs(done);
         if (done[0]) setJobId(done[0].job_id);
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => {
+        if (isForbidden(e)) setJobsForbidden(true);
+        else setError(e.message);
+      });
   }, []);
 
   useEffect(() => {
@@ -295,6 +302,8 @@ export default function TrVerticalPage() {
 
       <Card className="space-y-3 p-4">
         <label className="block text-sm font-medium">{tv.jobLabel}</label>
+        {jobsForbidden && <NoPermissionNotice />}
+        {!jobsForbidden && (
         <select
           value={jobId}
           onChange={(e) => setJobId(e.target.value)}
@@ -307,6 +316,7 @@ export default function TrVerticalPage() {
             </option>
           ))}
         </select>
+        )}
         <input
           value={companyName}
           onChange={(e) => setCompanyName(e.target.value)}

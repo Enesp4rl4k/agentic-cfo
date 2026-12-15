@@ -1497,7 +1497,9 @@ export type MessageTree = {
         "mt940": string;
         "other": string;
       };
-      "encoding": string;
+      "encodingOk": string;
+      "encodingBad": string;
+      "encodingTitle": string;
       "delimiter": string;
       "delimiters": {
         ";": string;
@@ -3170,6 +3172,7 @@ export type MessageTree = {
     dryRunUnknownMetrics: string;
     dryRunLoadAria: string;
     rulesHeading: string;
+    rulesHeadingNoCount: string;
     rulesEmpty: string;
     colName: string;
     colEvents: string;
@@ -5780,7 +5783,9 @@ export const en: MessageTree = {
         "mt940": "MT940 statement",
         "other": "File",
       },
-      "encoding": "Character encoding: {value}",
+      "encodingOk": "Letters were read without problems",
+      "encodingBad": "Some letters could not be read — save the file as UTF-8 and upload it again",
+      "encodingTitle": "Character encoding: {value}",
       "delimiter": "Delimiter: {value}",
       "delimiters": {
         ";": "semicolon",
@@ -7534,6 +7539,7 @@ export const en: MessageTree = {
       "Metrics missing from the catalog: {list} — a live run of this rule would sit at “condition false” forever.",
     dryRunLoadAria: "Load condition into the tester",
     rulesHeading: "Rules ({count})",
+    rulesHeadingNoCount: "Rules",
     rulesEmpty: "No rules yet. Create your first one with the form above.",
     colName: "Name",
     colEvents: "Events",

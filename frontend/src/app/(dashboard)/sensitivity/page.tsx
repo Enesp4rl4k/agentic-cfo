@@ -14,10 +14,13 @@ import {
   ChevronDown, RefreshCw,
 } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
-import { useActiveCFOJob } from "@/hooks/useCompanyContext";
+import { useActiveCFOJob, useContextRefused } from "@/hooks/useCompanyContext";
 import { useI18n } from "@/hooks/useI18n";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { cn } from "@/lib/utils";
+import { NoPermissionNotice, RequestFailureNotice } from "@/components/ui/no-permission-notice";
+import { isForbidden } from "@/lib/forbidden";
+import { shouldRetryQuery } from "@/lib/query-retry";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -372,12 +375,16 @@ export default function SensitivityPage() {
   const [activeTab, setActiveTab] = useState<"matrix" | "single">("matrix");
 
   // Fetch available variables
-  const { data: variables, isLoading: varsLoading } = useQuery({
+  const { data: variables, isLoading: varsLoading, isError: varsError, error: varsErr } = useQuery({
     queryKey: ["sensitivity-variables", jobId],
     queryFn: () => fetchVariables(jobId!),
     enabled: !!jobId,
     staleTime: Infinity,
+    retry: shouldRetryQuery,
   });
+
+  const hasVariables = !!variables && variables.length > 0;
+  const contextRefused = useContextRefused();
 
   // Matrix mutation
   const matrixMutation = useMutation({
@@ -395,6 +402,7 @@ export default function SensitivityPage() {
   };
 
   // No job
+  if (!jobId && contextRefused) return <NoPermissionNotice className="mx-auto block max-w-4xl p-6" />;  // not "run the analysis first"
   if (!jobId) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
@@ -448,12 +456,16 @@ export default function SensitivityPage() {
           ))}
         </div>
 
-        {varsLoading ? (
+        {varsLoading && (
           <div className="h-20 flex items-center gap-2 text-sm text-muted-foreground">
             <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
             {s.varsLoading}
           </div>
-        ) : variables && variables.length > 0 ? (
+        )}
+        {!varsLoading && varsError && (
+          <RequestFailureNotice error={varsErr} message={t.roleGate.loadFailed} />
+        )}
+        {!varsLoading && !varsError && hasVariables && (
           <div className="space-y-4">
             {activeTab === "matrix" ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -501,13 +513,14 @@ export default function SensitivityPage() {
               </button>
 
               {(matrixMutation.isError || singleMutation.isError) && (
-                <p className="text-xs text-destructive">
-                  {s.error}
-                </p>
+                isForbidden(matrixMutation.error) || isForbidden(singleMutation.error)
+                  ? <RequestFailureNotice error={isForbidden(matrixMutation.error) ? matrixMutation.error : singleMutation.error} message={s.error} className="text-xs" />
+                  : <p className="text-xs text-destructive">{s.error}</p>
               )}
             </div>
           </div>
-        ) : (
+        )}
+        {!varsLoading && !varsError && !hasVariables && (
           <p className="text-sm text-muted-foreground">
             {s.needAnalysis}
           </p>

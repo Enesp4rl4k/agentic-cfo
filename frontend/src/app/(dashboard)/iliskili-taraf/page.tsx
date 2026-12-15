@@ -10,6 +10,8 @@ import { Card } from "@/components/ui/card";
 import { useI18n } from "@/hooks/useI18n";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import type { MessageTree } from "@/lib/i18n";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { isForbidden } from "@/lib/forbidden";
 import {
   checkCounterparty,
   createRelatedParty,
@@ -192,6 +194,7 @@ export default function RelatedPartyPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
 
   const [newName, setNewName] = useState("");
   const [newRel, setNewRel] = useState<RelationshipType>("ortak");
@@ -201,6 +204,7 @@ export default function RelatedPartyPage() {
 
   const load = useCallback(async () => {
     setErr(null);
+    setForbidden(false);
     try {
       const [reg, sug] = await Promise.all([
         listRelatedParties(),
@@ -209,7 +213,8 @@ export default function RelatedPartyPage() {
       setParties(reg.parties);
       setSuggestions(sug.suggestions);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : it.errors.load);
+      if (isForbidden(e)) setForbidden(true);
+      else setErr(e instanceof Error ? e.message : it.errors.load);
     } finally {
       setLoading(false);
     }
@@ -275,12 +280,16 @@ export default function RelatedPartyPage() {
         <Card className="border-red-500/40 bg-red-500/5 p-3 text-sm text-red-400">{err}</Card>
       )}
 
-      {loading ? (
+      {loading && (
         <Card className="p-8 text-center text-sm text-muted-foreground">
           <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
           {it.loading}
         </Card>
-      ) : (
+      )}
+
+      {!loading && forbidden && <NoPermissionNotice />}
+
+      {!loading && !forbidden && (
         <>
           {/* Suggestions lead, because an empty register does nothing. */}
           {suggestions.length > 0 && (
