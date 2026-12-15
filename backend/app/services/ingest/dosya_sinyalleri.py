@@ -66,13 +66,20 @@ def _cogunluk(a: int, b: int) -> int:
     return 3
 
 
+def tarih_hucre_kaniti(h: Any) -> tuple[int, int]:
+    """Tek hücrenin kanıtı: (gün-ay yönünü gösterir 0/1, ay-gün yönünü gösterir 0/1); tam hücre eğik çizgili/tireli bir tarih."""
+    if isinstance(h, str) and (m := _TAM_EGIK.match(h)):
+        return int(int(m.group(1)) > 12), int(int(m.group(3)) > 12)
+    return 0, 0
+
+
 def tarih_kaniti(hucreler: list[Any]) -> tuple[int, int]:
     """(gün-ay kanıtı veren hücre sayısı, ay-gün kanıtı veren hücre sayısı): tam hücre eğik çizgili/tireli bir tarih."""
     gun_once = ay_once = 0
     for h in hucreler:
-        if isinstance(h, str) and (m := _TAM_EGIK.match(h)):
-            gun_once += int(m.group(1)) > 12
-            ay_once += int(m.group(3)) > 12
+        g, a = tarih_hucre_kaniti(h)
+        gun_once += g
+        ay_once += a
     return gun_once, ay_once
 
 
@@ -240,18 +247,19 @@ def _tek_ayrac_kaniti(rest: str) -> str | None:
     return None
 
 
+def ondalik_hucre_kaniti(v: Any) -> str | None:
+    """Tek hücrenin ondalık ayracı kanıtı: "," | "." | None (sayı hücresi, boş ya da kanıtsız hücre)."""
+    if bos(v) or isinstance(v, (bool, int, float)):
+        return None
+    govde = _PARA_JETONU.sub("", str(v).translate(_EKSI))
+    return _tek_ayrac_kaniti(re.sub(r"[+\-()\s]", "", govde))
+
+
 def ondalik_kaniti(hucreler: list[Any]) -> tuple[int, int]:
     """(ondalık ayracı "," diyen hücre sayısı, "." diyen hücre sayısı); tek ayraçlı ve 1-2 haneli kuyruklu ya da
     iki ayraçlıda sonuncusu."""
-    virgul = nokta = 0
-    for v in hucreler:
-        if bos(v) or isinstance(v, (bool, int, float)):
-            continue
-        govde = _PARA_JETONU.sub("", str(v).translate(_EKSI))
-        k = _tek_ayrac_kaniti(re.sub(r"[+\-()\s]", "", govde))
-        virgul += k == ","
-        nokta += k == "."
-    return virgul, nokta
+    kanitlar = [ondalik_hucre_kaniti(v) for v in hucreler]
+    return kanitlar.count(","), kanitlar.count(".")
 
 
 def ondalik_ayraci(hucreler: list[Any]) -> str | None:

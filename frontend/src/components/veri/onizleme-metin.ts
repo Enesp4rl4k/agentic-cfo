@@ -1,5 +1,5 @@
 import type { MessageTree } from "@/lib/i18n/messages/en";
-import type { OnizlemeMutabakat, OnizlemeSorun, OnizlemeUyari, SutunKarari } from "@/lib/api/veri";
+import type { OnizlemeBicim, OnizlemeMutabakat, OnizlemeUyari, SutunKarari } from "@/lib/api/veri";
 
 /**
  * The sentences of the bank-statement preview that are built from several fields of the answer. The server sends codes,
@@ -42,27 +42,23 @@ export function bekleyenDahilMetni(m: OnizlemeMutabakat, o: OnizlemeMetinleri): 
 }
 
 const SIRALAR = { tarih_sirasi: ["gun_once", "ay_once"], ondalik_ayraci: [",", "."] } as const;
-/** The held reason a cell that disagrees with the majority waits under (the backend's own rule). */
-const AZINLIK_NEDENI = { tarih_sirasi: "date_unreadable", ondalik_ayraci: "amount_uncertain" } as const;
 
 function bilinmeyenKarar(k: SutunKarari, o: OnizlemeMetinleri): string {
   return doldur(o.columnDecisions.unknown, { column: k.sutun, code: k.karar });
 }
 
-/** The lines of the disagreeing cells: named only when the held reason accounts for exactly those cells. */
-function azinlikSatirlari(k: SutunKarari, o: OnizlemeMetinleri, sorunlar: OnizlemeSorun[]): string {
-  const neden = AZINLIK_NEDENI[k.karar as keyof typeof AZINLIK_NEDENI];
-  const sorun = sorunlar.find((s) => s.kod === neden);
-  return sorun && sorun.adet === k.azinlik ? satirEki(o, sorun.satirlar, sorun.adet) : "";
+/** The lines of the held cells, as the server names them; without the field (an older server) the count is said alone. */
+function azinlikSatirlari(k: SutunKarari, o: OnizlemeMetinleri): string {
+  return satirEki(o, k.satirlar, k.azinlik);
 }
 
-function cogunluk(k: SutunKarari, o: OnizlemeMetinleri, sorunlar: OnizlemeSorun[]): string {
+function cogunluk(k: SutunKarari, o: OnizlemeMetinleri): string {
   const d = o.columnDecisions;
   const sonuc = k.sonuc ?? "";
   const toplam = Object.values(k.kanit).reduce((a, b) => a + b, 0);
   const ortak = {
     column: k.sutun, total: toplam, won: k.kanit[sonuc] ?? 0, minority: k.azinlik,
-    held: k.azinlik === 1 ? d.heldOne : d.heldMany, lines: azinlikSatirlari(k, o, sorunlar),
+    held: k.azinlik === 1 ? d.heldOne : d.heldMany, lines: azinlikSatirlari(k, o),
   };
   if (k.karar === "tarih_sirasi") return doldur(d.dateMajority, { ...ortak, order: (d.order as Record<string, string>)[sonuc] ?? sonuc });
   return doldur(d.decimalMajority, { ...ortak, sign: (d.sign as Record<string, string>)[sonuc] ?? sonuc });
@@ -76,11 +72,11 @@ function celiskili(k: SutunKarari, o: OnizlemeMetinleri): string {
 }
 
 /** One plain sentence for one column decision. */
-export function sutunKarariMetni(k: SutunKarari, o: OnizlemeMetinleri, sorunlar: OnizlemeSorun[]): string {
+export function sutunKarariMetni(k: SutunKarari, o: OnizlemeMetinleri): string {
   const bilinen = (SIRALAR as Record<string, readonly string[]>)[k.karar];
   if (!bilinen) return bilinmeyenKarar(k, o);
   if (k.durum === "celiskili") return celiskili(k, o);
-  if (k.durum === "cogunlukla" && k.sonuc !== null && bilinen.includes(k.sonuc)) return cogunluk(k, o, sorunlar);
+  if (k.durum === "cogunlukla" && k.sonuc !== null && bilinen.includes(k.sonuc)) return cogunluk(k, o);
   return bilinmeyenKarar(k, o);
 }
 
@@ -106,4 +102,13 @@ export function anahtarlar<T>(liste: T[], taban: (t: T) => string): string[] {
     goruldu.set(b, n);
     return `${b}#${n}`;
   });
+}
+
+/** The letters line of the format row: plain words for the owner, the technical encoding name only in the tooltip. Nothing when the server did not say. */
+export function kodlamaParcasi(bicim: OnizlemeBicim, o: OnizlemeMetinleri): { metin: string; ipucu?: string } | null {
+  if (bicim.kodlama_sorunlu === undefined) return null;
+  return {
+    metin: bicim.kodlama_sorunlu ? o.encodingBad : o.encodingOk,
+    ipucu: bicim.kodlama ? doldur(o.encodingTitle, { value: bicim.kodlama }) : undefined,
+  };
 }

@@ -47,7 +47,7 @@ describe("the fixtures are the backend's own answers", () => {
       expect(Object.keys(f.sayilar).sort()).toEqual(sayilar);
       expect(Object.keys(f.olasi_mukerrer).sort()).toEqual(["adet", "satirlar"]);
       for (const r of f.ornek) expect(Object.keys(r).sort()).toEqual(["aciklama", "olasi_mukerrer", "para", "tarih", "tutar_kurus", "yon"]);
-      for (const k of f.sutun_kararlari) expect(Object.keys(k).sort()).toEqual(["azinlik", "durum", "esik", "kanit", "karar", "sonuc", "sutun"]);
+      for (const k of f.sutun_kararlari) expect(Object.keys(k).sort()).toEqual(["azinlik", "durum", "esik", "kanit", "karar", "satirlar", "sonuc", "sutun"]);
     }
     for (const s of olasiMukerrer.olasi_mukerrer.satirlar) {
       expect(Object.keys(s).sort()).toEqual(["aciklama", "kaynak", "para", "satir", "tarih", "tutar_kurus", "yon"]);
@@ -146,20 +146,49 @@ describe("column decisions", () => {
     expect(screen.getByText(/7 satırda tarih belirsiz \(gün\/ay sırası\) \(satır 3, 4, 5, 6, 7, 8, 9\)/)).toBeInTheDocument();
   });
 
-  it("does not name lines it cannot tie to the disagreeing cells", () => {
+  it("names the lines the server gives for the held cells, not the ones other rows wait on", () => {
     const o = kopya(azinlikTarih);
     o.bekleyen.sorunlar = [{ kod: "date_unreadable", adet: 3, satirlar: [6, 8, 9] }];       // other rows wait under the same reason
+    ciz(o);
+    expect(screen.getByText("«Tarih» sütununda sırayı belli eden 8 hücrenin 7 tanesi gün/ay sırasında; 1 hücre uymuyor, o satır bekletildi (satır 6).")).toBeInTheDocument();
+  });
+
+  it("says the count without lines when the server does not send them (older server)", () => {
+    const o = kopya(azinlikTarih);
+    delete (o.sutun_kararlari[0] as { satirlar?: number[] }).satirlar;
     ciz(o);
     expect(screen.getByText("«Tarih» sütununda sırayı belli eden 8 hücrenin 7 tanesi gün/ay sırasında; 1 hücre uymuyor, o satır bekletildi.")).toBeInTheDocument();
   });
 
   it("tells a decimal-sign decision and several held lines", () => {
     const o = kopya(azinlikTarih);
-    o.sutun_kararlari = [{ karar: "ondalik_ayraci", sutun: "Borç, Alacak", durum: "cogunlukla", sonuc: ",", kanit: { ",": 9, ".": 2 }, azinlik: 2, esik: { oran: 0.8, en_az: 4 } }];
-    o.bekleyen.sorunlar = [{ kod: "amount_uncertain", adet: 2, satirlar: [4, 11] }];
+    o.sutun_kararlari = [{ karar: "ondalik_ayraci", sutun: "Borç, Alacak", durum: "cogunlukla", sonuc: ",", kanit: { ",": 9, ".": 2 }, azinlik: 2, esik: { oran: 0.8, en_az: 4 }, satirlar: [4, 11] }];
     o.uyarilar = [{ kod: "sutun_karari_cogunlukla", params: { sutun: "Borç, Alacak", karar: "ondalik_ayraci", azinlik: 2 } }];
     ciz(o);
     expect(screen.getByText("«Borç, Alacak» sütunlarında ondalık ayracını belli eden 11 hücrenin 9 tanesi virgül kullanıyor; 2 hücre uymuyor, o satırlar bekletildi (satır 4, 11).")).toBeInTheDocument();
+  });
+});
+
+describe("letters line", () => {
+  it("says the letters were read, and keeps the technical name only in the tooltip", () => {
+    const { container } = ciz(kopya(azinlikTarih));
+    const satir = screen.getByText("Harfler sorunsuz okundu");
+    expect(satir).toHaveAttribute("title", "Karakter kodlaması: cp1254");
+    expect(container.textContent).not.toContain("cp1254");
+  });
+
+  it("says some letters could not be read and what to do", () => {
+    const o = kopya(azinlikTarih);
+    o.bicim.kodlama_sorunlu = true;
+    ciz(o);
+    expect(screen.getByText("Bazı harfler okunamadı — dosyayı UTF-8 olarak kaydedip yeniden yükleyin")).toHaveAttribute("title", "Karakter kodlaması: cp1254");
+  });
+
+  it("claims nothing when the server does not say (older server)", () => {
+    const o = kopya(azinlikTarih);
+    delete (o.bicim as { kodlama_sorunlu?: boolean }).kodlama_sorunlu;
+    ciz(o);
+    expect(screen.queryByText(/Harfler sorunsuz okundu|harfler okunamadı/)).not.toBeInTheDocument();
   });
 });
 

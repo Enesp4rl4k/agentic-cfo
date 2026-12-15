@@ -59,15 +59,23 @@ def _tur(uzanti: str, veri: bytes, hazir: Hazir) -> str:
     return uzanti
 
 
+def _kodlama_sorunlu(metin: str, kodlama: str) -> bool:
+    """Okunamayan harf var mı: metinde "değiştirme karakteri" (U+FFFD) varsa ya da Windows-1254 dosyayı okuyamayıp en son
+    çare ISO-8859-9 kullanıldıysa (dosyada Windows-1254'te karşılığı olmayan bayt var). Başka bir şey bilinmez:
+    kodlamanın "doğru" olduğunu bu işlev iddia etmez, yalnızca bu iki belirtiyi arar."""
+    return "\ufffd" in metin or kodlama == "iso-8859-9"
+
+
 def _bicim(ad: str, veri: bytes, hazir: Hazir, tanima: Tanima) -> dict[str, Any]:
     uzanti = ad.rsplit(".", 1)[-1].lower() if "." in ad else ""
     tur = _tur(uzanti, veri, hazir)
     out: dict[str, Any] = {"tur": tur, **bicim_bilgisi(hazir), "sayfa_sayisi": hazir.tablolar, "sayfalar": hazir.sayfa_adlari}
     if hazir.mt940 is not None:
-        out.update(kodlama=hazir.mt940.kodlama, ekstre_sayisi=len(hazir.mt940.ekstreler))
+        metin, kodlama = kodlama_tani(veri)
+        out.update(kodlama=hazir.mt940.kodlama, kodlama_sorunlu=_kodlama_sorunlu(metin, kodlama), ekstre_sayisi=len(hazir.mt940.ekstreler))
     elif uzanti in _METIN_UZANTILARI or tur == "xls_metin":
         metin, kodlama = kodlama_tani(veri)
-        out.update(kodlama=kodlama, ayirici=ayirici(metin))
+        out.update(kodlama=kodlama, kodlama_sorunlu=_kodlama_sorunlu(metin, kodlama), ayirici=ayirici(metin))
     if hazir.tablo is not None and hazir.tablo.gizli_sayfalar:
         out["gizli_sayfalar"] = list(hazir.tablo.gizli_sayfalar)
     out["tur_etiketi"] = tanima.etiket

@@ -9,7 +9,7 @@ import { formatDate } from "@/lib/format-date";
 import { useI18n } from "@/hooks/useI18n";
 import type { Onizleme, OnizlemeMutabakat, OnizlemeSatir } from "@/lib/api/veri";
 import { OlasiMukerrerBolumu } from "./OlasiMukerrerBolumu";
-import { anahtarlar, bekleyenDahilMetni, doldur, hesaplanamadiMetni, kararUyarisiMi, sutunKarariMetni, uyariMetni } from "./onizleme-metin";
+import { anahtarlar, bekleyenDahilMetni, doldur, hesaplanamadiMetni, kararUyarisiMi, kodlamaParcasi, sutunKarariMetni, uyariMetni } from "./onizleme-metin";
 
 /**
  * What the server read from a bank statement, shown BEFORE anything is saved. It states what was understood
@@ -38,7 +38,6 @@ export function OnizlemeKarti({
   const alanlar = o.fields as Record<string, string>;
   const bicimSatirlari = [
     turler[bicim.tur] ?? o.formatTypes.other,
-    bicim.kodlama ? doldur(o.encoding, { value: bicim.kodlama }) : null,
     bicim.ayirici ? doldur(o.delimiter, { value: ayiricilar[bicim.ayirici] ?? bicim.ayirici }) : null,
     bicim.sayfa && (bicim.sayfa_sayisi ?? 1) <= 1 ? doldur(o.sheet, { value: bicim.sayfa }) : null,
     (bicim.sayfa_sayisi ?? 1) > 1 ? doldur(o.sheets, { count: bicim.sayfa_sayisi }) : null,
@@ -46,6 +45,7 @@ export function OnizlemeKarti({
     bicim.ekstre_sayisi ? doldur(o.statements, { count: bicim.ekstre_sayisi }) : null,
     bicim.gizli_sayfalar?.length ? doldur(o.hiddenSheets, { value: bicim.gizli_sayfalar.join(", ") }) : null,
   ].filter((x): x is string => !!x);
+  const kodlama = kodlamaParcasi(bicim, o);
   const sayimlar: Array<[string, number | null]> = [
     [o.counts.read, sayilar.okunan], [o.counts.accepted, sayilar.kabul], [o.counts.waiting, sayilar.bekleyen],
     [o.counts.duplicate, sayilar.tekrar], [o.counts.fresh, sayilar.yeni], [o.counts.unaccounted, sayilar.hesaplanamayan],
@@ -70,7 +70,15 @@ export function OnizlemeKarti({
         </div>
 
         <Bolum baslik={o.formatTitle}>
-          <p className="text-sm">{bicimSatirlari.join(" · ")}</p>
+          <p className="text-sm">
+            {bicimSatirlari.join(" · ")}
+            {kodlama && (
+              <>
+                {bicimSatirlari.length > 0 && " · "}
+                <span title={kodlama.ipucu}>{kodlama.metin}</span>
+              </>
+            )}
+          </p>
         </Bolum>
 
         {(onizleme.eslesme.eslesen.length > 0 || onizleme.eslesme.tutulan.length > 0) && (
@@ -146,7 +154,7 @@ export function OnizlemeKarti({
               {onizleme.sutun_kararlari.map((k) => (
                 <li key={`${k.karar}-${k.sutun}`} className="flex items-start gap-1.5">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
-                  <span>{sutunKarariMetni(k, o, onizleme.bekleyen.sorunlar)}</span>
+                  <span>{sutunKarariMetni(k, o)}</span>
                 </li>
               ))}
             </ul>
