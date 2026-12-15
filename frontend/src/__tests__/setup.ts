@@ -130,6 +130,8 @@ beforeAll(() => {
     const msg = String(args[0] ?? "");
     // Suppress known React act() warnings in test environment
     if (msg.includes("Warning:") || msg.includes("act(")) return;
+    // jsdom cannot read the paper margin boxes (@page { @bottom-left }) of the print view; a browser can.
+    if (msg.includes("Could not parse CSS stylesheet")) return;
     originalError(...args);
   };
 });

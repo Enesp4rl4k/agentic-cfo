@@ -107,6 +107,7 @@ _ROUTERS = [
     ("app.api.held_rows",               "router", "held-rows"),                     # Rows held for a person; confirm the company currency
     ("app.api.receivable_chase",        "router", "receivable-chase"),              # Bu hafta: the owner's "chased it" mark on an overdue receivable
     ("app.api.weekly_change",          "router", "weekly-change"),               # Bu hafta: "Geçen haftadan bu yana ne değişti" (salt okunur)
+    ("app.api.weekly_summary",         "router", "weekly-summary"),               # Bu hafta: "Hazırlanan özetler", the record that a summary was prepared for paper
     ("app.api.reminder_drafts",         "router", "reminder-drafts"),              # Tahsilat hatırlatması taslağı: text the owner copies; nothing is sent (writers)
     ("app.api.cek_senet",               "router", "cek-senet"),                     # Çek ve senetler: the owner's entries, status from data only
     ("app.api.cek_senet_toplu",         "router", "cek-senet-toplu"),               # Çek ve senetler: bulk entry from a pasted table or a sheet, writers only

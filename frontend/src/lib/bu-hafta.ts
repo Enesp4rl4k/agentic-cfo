@@ -238,3 +238,46 @@ export function cashView(radar: CashRadar): CashView {
     hasShortfall: radar.shortfall !== null,
   };
 }
+
+export type ObligationGroupId = "tax" | "cheque" | "recurring" | "invoicesWeek2";
+
+export type ObligationGroup = { id: ObligationGroupId; rows: ItemRow[]; totalCents: number };
+
+const OBLIGATION_GROUP: Record<string, ObligationGroupId> = {
+  tax: "tax",
+  cheque: "cheque",
+  promissory_note: "cheque",
+  recurring: "recurring",
+};
+
+/**
+ * The payables of the radar's first two weeks (today through the thirteenth day) that are not the first week's plain
+ * invoices: the tax calendar, cheques and notes, recurring payments, and the second week's invoices. The first week's
+ * invoices stay in their own list, so nothing is listed twice. Money is in the radar's currency; groups are never added together.
+ */
+export function obligationsNext14(radar: CashRadar): ObligationGroup[] {
+  const groups = new Map<ObligationGroupId, ItemRow[]>();
+  radar.weeks.slice(0, 2).forEach((week, index) => {
+    for (const item of week.payables) {
+      const id = OBLIGATION_GROUP[item.instrument] ?? (index === 1 ? "invoicesWeek2" : null);
+      if (id) groups.set(id, [...(groups.get(id) ?? []), toRow(item, radar.anchor_date)]);
+    }
+  });
+  const order: ObligationGroupId[] = ["tax", "cheque", "recurring", "invoicesWeek2"];
+  return order.flatMap((id) => {
+    const rows = (groups.get(id) ?? []).sort(byDate);
+    return rows.length > 0 ? [{ id, rows, totalCents: sum(rows) }] : [];
+  });
+}
+
+export type ReceivablesPart = "all" | "week" | "overdue";
+
+/**
+ * The radar as the receivables list should read it when only one half is wanted: `week` is the first week's expected
+ * receivables, `overdue` the late ones and the sum with no due date. The figures of the half that stays are the radar's own.
+ */
+export function scopeReceivables(radar: CashRadar, part: ReceivablesPart): CashRadar {
+  if (part === "week") return { ...radar, overdue_receivables: [], undated_receivables_cents: 0 };
+  if (part === "overdue") return { ...radar, weeks: radar.weeks.map((w, i) => (i === 0 ? { ...w, receivables: [] } : w)) };
+  return radar;
+}

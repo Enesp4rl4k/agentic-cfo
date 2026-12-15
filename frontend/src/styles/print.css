@@ -1,0 +1,59 @@
+/*
+ * Haftalık özet çıktısı: the paper (A4 portrait) and its screen preview. Imported by the print view only.
+ *
+ * The sheet is the same components /bu-hafta draws, put on white: the colour variables below turn every card, text and
+ * border to black, white and greys, so a greyscale printer keeps every distinction by weight and rule, not by hue.
+ * Buttons and links that only act on screen (the 44px touch targets) are not on the paper.
+ */
+@page {
+  size: A4 portrait;
+  margin: 14mm 12mm 22mm;
+}
+
+.print-sheet {
+  --background: #fff;
+  --foreground: #000;
+  --card: #fff;
+  --card-foreground: #000;
+  --muted: #eee;
+  --muted-foreground: #333;
+  --border: #888;
+  --primary: #000;
+  --primary-foreground: #fff;
+  --destructive: #000;
+  --success: #000;
+  --warning: #000;
+  background: #fff;
+  color: #000;
+  color-scheme: light;
+}
+
+/* Screen preview: a sheet of A4 width on a grey desk. */
+@media screen {
+  .print-desk { background: #d9d9d9; min-height: 100vh; padding: 16px; }
+  .print-sheet { width: 210mm; max-width: 100%; margin: 0 auto; padding: 14mm 12mm; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); box-sizing: border-box; }
+}
+
+@media print {
+  html, body { background: #fff !important; }
+  .print-desk { padding: 0; }
+  .print-sheet { width: auto; margin: 0; padding: 0; box-shadow: none; }
+  .print-sheet * { box-shadow: none !important; text-shadow: none !important; }
+  .print-sheet a { color: inherit !important; text-decoration: none !important; }
+  .print-sheet .bg-card div.space-y-1 { break-inside: avoid; }
+  /* A row is never cut in two; a heading never sits alone at the foot of a page. */
+  .print-sheet li, .print-sheet dl > div, .print-sheet [role="alert"], .print-sheet [role="status"] { break-inside: avoid; }
+  .print-sheet h2, .print-sheet h3, .print-sheet [data-print-keep-with-next] { break-after: avoid; }
+  /* A card's title and notes stay with the rows that follow them; a long list still runs over to the next page. */
+  .print-sheet .bg-card > p:not(:last-child) { break-after: avoid; }
+  .print-sheet section { break-inside: auto; }
+  /* The closing blocks (unknowns, what is not counted) are short: kept whole on one page. */
+  .print-sheet > div > section { break-inside: avoid; }
+  .print-sheet thead { display: table-header-group; }
+  .print-sheet tr { break-inside: avoid; }
+}
+
+/* Controls that only act on screen (the 44px touch targets: action links, retry, reminder buttons) are not on the paper, nor in its preview. */
+.print-sheet .min-h-\[44px\], .print-sheet button, .print-sheet [data-screen-only] { display: none !important; }
+.print-sheet h1, .print-sheet h2 { color: #000; }
+.print-sheet [class*="border-destructive"], .print-sheet [class*="border-warning"] { border-color: #000; border-width: 2px; }
