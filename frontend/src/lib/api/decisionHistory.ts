@@ -38,6 +38,9 @@ export interface HistoryRow {
   subject: HistorySubject;
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
+  /** The snapshots in plain Turkish, one "Alan: değer" per entry: what the screen shows (the raw ones are not). */
+  before_lines?: string[];
+  after_lines?: string[];
   shown_text: string | null;
   shown_week_start: string | null;
   state: HistoryState | string;
@@ -55,6 +58,8 @@ export interface ChainEntry {
   reason: string | null;
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
+  before_lines?: string[];
+  after_lines?: string[];
   current: boolean;
 }
 

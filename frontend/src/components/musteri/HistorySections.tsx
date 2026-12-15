@@ -5,6 +5,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { CardSection, EmptyLine } from "@/components/musteri/CardParts";
 import { fill, formatMoney } from "@/components/musteri/format";
 import { formatDate } from "@/lib/format-date";
+import { kindLabel, outcomeLabel } from "@/lib/decision-history";
 import type { CustomerCard, DecisionRow, PromiseRow, ReminderPrepared } from "@/lib/api/customers";
 
 type Section = Readonly<{ card: CustomerCard; locale: string }>;
@@ -88,7 +89,7 @@ function DecisionLine({ row, locale }: Readonly<{ row: DecisionRow; locale: stri
   const log = t.decisionLog;
   return (
     <li className="break-words text-xs" data-testid="decision-row">
-      {fill(copy.decisionLine, { date: formatDate(row.on, locale), kind: log.kinds[row.kind] ?? row.kind, outcome: log.outcomes[row.outcome] ?? row.outcome })}
+      {fill(copy.decisionLine, { date: formatDate(row.on, locale), kind: kindLabel(log, row.kind), outcome: outcomeLabel(log, row.outcome) })}
       {row.document_no && <> · {fill(copy.decisionDocument, { no: row.document_no })}</>}
       {row.by && <> · {row.by}</>}
     </li>

@@ -1476,6 +1476,18 @@
             "title": "Action Type",
             "type": "string"
           },
+          "answer": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
           "approaching_amount_cents": {
             "title": "Approaching Amount Cents",
             "type": "integer"

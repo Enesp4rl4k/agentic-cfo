@@ -311,3 +311,26 @@ describe("Pazartesi bülteni", () => {
     expect(screen.getByTestId("runway-value").textContent).toBe("Bilinmiyor");
   });
 });
+
+describe("Cevaplanmış bülten", () => {
+  it("shows what is on record instead of the three buttons, and changes it only when asked", async () => {
+    getMondayBriefing.mockResolvedValue(briefing({ answer: { response: "done", label: "Yaptım", answered_at: "2025-02-01T09:00:00Z", decision_id: "d1" } }));
+    respondToMondayBriefing.mockResolvedValue({ decision_id: "d1", status: "open", chosen_option_label: "Ertele", briefing_id: "brief_org1_202505" });
+    show();
+    expect(await screen.findByText("Yanıtınız kayıtlı: Yaptım.")).toBeTruthy();
+    expect(screen.getByText(/Yaptığını bildirdin/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Yaptım" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gerek yok" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Değiştir" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ertele" }));
+    await waitFor(() => expect(respondToMondayBriefing).toHaveBeenCalledWith("deferred", "2025-02-01", "fp-seen"));
+  });
+
+  it("asks while nothing is answered", async () => {
+    getMondayBriefing.mockResolvedValue(briefing({ answer: null }));
+    show();
+    expect(await screen.findByRole("button", { name: "Yaptım" })).toBeTruthy();
+    expect(screen.queryByText(/Yanıtınız kayıtlı/)).toBeNull();
+  });
+});

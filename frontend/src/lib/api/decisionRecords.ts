@@ -17,6 +17,8 @@ export interface DecisionEntry {
   evidence_refs: { type: string; id: string }[];
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
+  before_lines?: string[];
+  after_lines?: string[];
   supersedes_id: string | null;
   superseded_by_id: string | null;
 }

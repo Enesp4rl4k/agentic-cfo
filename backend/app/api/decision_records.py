@@ -29,6 +29,7 @@ from app.models.decision import Decision
 from app.models.user import User
 from app.services import decisions as svc
 from app.services.acting_role import acting_role
+from app.services.decision_snapshot_labels import snapshot_lines
 
 router = APIRouter()
 
@@ -52,6 +53,8 @@ class DecisionView(BaseModel):
     evidence_refs: list[EvidenceRef]
     before: dict[str, Any] | None
     after: dict[str, Any] | None
+    before_lines: list[str] = []  # the snapshots in plain Turkish (decision_snapshot_labels): what the screen shows
+    after_lines: list[str] = []
     supersedes_id: str | None
     superseded_by_id: str | None
 
@@ -72,7 +75,8 @@ def _view(row: Decision, replaced_by: str | None) -> DecisionView:
         outcome=row.outcome, decided_by=row.decided_by, decided_via=row.decided_via,
         rule_id=row.rule_id, decided_at=row.decided_at, reason=row.reason,
         evidence_refs=[EvidenceRef(**r) for r in row.evidence_refs or []],
-        before=row.before, after=row.after, supersedes_id=row.supersedes_id,
+        before=row.before, after=row.after, before_lines=snapshot_lines(row.before), after_lines=snapshot_lines(row.after),
+        supersedes_id=row.supersedes_id,
         superseded_by_id=replaced_by,
     )
 

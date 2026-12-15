@@ -89,9 +89,9 @@ describe("getMessages", () => {
   const SAME_IN_BOTH_VALUES: ReadonlyMap<string, string> = new Map([
     // proper nouns and product / feature names
     ["Tiphys", "product name"], ["Paraşüt", "third-party product"], ["Logo Tiger", "third-party product"], ["Mikro ERP", "third-party product"], ["Netsis", "third-party product"],
-    ["Slack", "third-party product"], ["Command Center", "feature name, see docs/glossary.md"], ["Command Center →", "feature name"], ["Monte Carlo", "method name"],
+    ["Slack", "third-party product"], 
     // acronyms and abbreviations used verbatim in Turkish finance
-    ["CFO", "title as used in Turkish"], ["CEO", "title as used in Turkish"], ["EBITDA", "acronym as used in Turkish"], ["C-Suite", "term as used in Turkish"],
+    ["CFO", "title as used in Turkish"], ["CEO", "title as used in Turkish"], ["EBITDA", "acronym as used in Turkish"], 
     ["SLA (P95)", "acronym"], ["Sprint CSV", "file format name"], ["VKN/TCKN", "Turkish tax identifiers"], ["Webhook URL", "technical term"], ["NPS {score}", "acronym"], ["/ 100 NPS", "acronym"],
     ["TCMB EVDS", "data source name"], ["USD / TRY", "currency pair"], ["EUR / TRY", "currency pair"], ["Excel · CSV · PDF", "file formats"], ["PDF", "file format"],
     // words spelled the same in Turkish
@@ -99,9 +99,8 @@ describe("getMessages", () => {
     ["Portal", "same word in Turkish"], ["Benchmark", "term used untranslated by Turkish analysts"], ["{level} risk", "same word in Turkish"], ["{plan} plan", "same word in Turkish"],
     // locale endonyms are written in their own language by design
     ["English (US)", "endonym"], ["English (UK)", "endonym"], ["Türkçe", "endonym"], ["Deutsch", "endonym"], ["Türkiye", "same in both"],
-    // the decision loop is written as an English motto on purpose (DESIGN.md); needs a product decision
-    ["OBSERVE · ORIENT · DECIDE · ACT", "motto, product decision"], ["OBSERVE", "motto"], ["ORIENT", "motto"], ["DECIDE", "motto"], ["ACT", "motto"], ["Carpe diem.", "motto"],
-    ["What-If", "term used untranslated in Turkish decks; product decision"],
+    // the loop's words are Turkish on owner screens; only the Latin motto stays
+    ["Carpe diem.", "motto"],
     // example values in input placeholders
     ["Slack Webhook URL", "technical term"], ["Slack webhook URL", "technical term"], ["→ CFO", "title as used in Turkish"], ["({size} KB)", "unit"],
     ["ops@company.com", "example e-mail"], ["cfo@sirket.com, ceo@sirket.com", "example e-mails"], ["#finance-alerts", "example channel"],
@@ -181,7 +180,7 @@ describe("getMessages", () => {
     expect(en.comparison.title).toBe("Period comparison");
     expect(tr.forecast.title).toBe("12 Aylık Tahmin");
     expect(en.forecast.title).toBe("12-month forecast");
-    expect(tr.sensitivity.title).toBe("What-If Analizi");
+    expect(tr.sensitivity.title).toBe("Ya Olursa? Analizi");
     expect(en.sensitivity.title).toBe("What-if analysis");
 
     // comparison metric labels cover every PeriodMetrics key
@@ -215,7 +214,7 @@ describe("getMessages", () => {
 
     expect(tr.integrations.title).toBe("Entegrasyonlar");
     expect(en.integrations.title).toBe("Integrations");
-    expect(tr.intelligence.title).toBe("Proaktif KRI Dashboard");
+    expect(tr.intelligence.title).toBe("Öncü Risk Göstergeleri Panosu");
     expect(en.intelligence.title).toBe("Proactive KRI dashboard");
     expect(tr.anomalies.title).toBe("Anomali Tespiti");
     expect(en.anomalies.title).toBe("Anomaly Detection");

@@ -206,7 +206,7 @@ describe("Ödeme takvimi", () => {
     getCashRadar.mockResolvedValue(radar());
     show();
     const loop = await screen.findByRole("contentinfo", { name: "Haftalık döngü" });
-    expect(loop.querySelector("[aria-current='page']")?.textContent).toContain("ORIENT");
+    expect(loop.querySelector("[aria-current='page']")?.textContent).toContain("Yönel");
   });
 });
 

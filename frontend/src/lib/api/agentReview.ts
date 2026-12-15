@@ -14,6 +14,8 @@ export interface HeldAgentJob {
   agent_type: string;
   created_at: string;
   gate: GateDecision | null;
+  /** Held because a step failed: a fault of the system, not a question for the owner (no approve / reject). */
+  technical?: boolean;
 }
 
 interface Envelope<T> {

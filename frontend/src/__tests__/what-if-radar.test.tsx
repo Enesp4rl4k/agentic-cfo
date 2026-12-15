@@ -30,7 +30,7 @@ describe("WhatIfRadarPanel", () => {
       </QueryClientProvider>
     );
 
-    expect(screen.getByText("What-If Senaryo Simülatörü")).toBeDefined();
+    expect(screen.getByText("Ya Olursa? Senaryo Hesaplayıcı")).toBeDefined();
 
     // Senaryo Düzenle butonuna bas
     const toggleBtn = screen.getByText("Senaryo Düzenle");

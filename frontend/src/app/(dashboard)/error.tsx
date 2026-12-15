@@ -44,7 +44,7 @@ const AGENT_META: Record<string, AgentMeta> = {
   "/audit":      { name: "İç Denetim",        icon: FileSearch, color: "text-copper-400",  hint: "Denetim modülü yüklenemedi." },
   "/compliance": { name: "Uyumluluk",         icon: ShieldCheck,color: "text-sage-400",    hint: "Uyumluluk kontrolleri yüklenirken bir sorun oluştu." },
   "/anomalies":  { name: "Anomaliler",        icon: AlertTriangle, color: "text-amber-400", hint: "Anomali tespiti verisi alınamadı." },
-  "/command-center": { name: "Command Center", icon: LayoutDashboard, color: "text-primary", hint: "Command Center verileri yüklenemedi. Tüm agent analizleri hazır olmayabilir." },
+  "/command-center": { name: "Komuta Merkezi", icon: LayoutDashboard, color: "text-primary", hint: "Komuta Merkezi verileri yüklenemedi. Bazı analizler hazır olmayabilir." },
 };
 
 // ── Error type classification ─────────────────────────────────────────────────

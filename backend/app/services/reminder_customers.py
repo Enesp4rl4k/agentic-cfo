@@ -242,6 +242,22 @@ class NothingToRemind(Exception):
     """The customer has no receivable past its due date: there is nothing to prepare a reminder for."""
 
 
+async def _prepared_today(
+    db: AsyncSession, org_id: str, token: str, tone: str, action: str, item_ids: set[str],
+) -> bool:
+    """The same draft (customer, tone, way, items) was already written down today: a second click adds no record."""
+    today = business_today().isoformat()
+    rows, _ = await decisions.list_decisions(
+        db, org_id, kind=DecisionKind.OWNER_STATEMENT.value, target_type=TARGET_TYPE, target_id=token, limit=20,
+    )
+    return any(
+        r.outcome == PREPARED and business_day(r) == today
+        and (r.after or {}).get("tone") == tone and (r.after or {}).get("action") == action
+        and {ref.get("id") for ref in r.evidence_refs or []} == item_ids
+        for r in rows
+    )
+
+
 async def record_prepared(
     db: AsyncSession, *, org_id: str, user_id: str, item_id: str, tone: str, action: str,
 ) -> dict[str, Any]:
@@ -251,6 +267,8 @@ async def record_prepared(
     if draft is None or not draft["item_count"]:
         raise NothingToRemind
     ids = [b["id"] for b in draft["basis"]]
+    if await _prepared_today(db, org_id, draft["token"], tone, action, set(ids[:decisions.MAX_EVIDENCE_REFS])):
+        return {"customer": draft["customer"], "tone": tone, "action": action, "item_count": draft["item_count"]}
     await decisions.record_decision(
         db, org_id=org_id, kind=DecisionKind.OWNER_STATEMENT, target_type=TARGET_TYPE, target_id=draft["token"],
         outcome=PREPARED, decided_via=DecidedVia.HUMAN, decided_by=user_id,

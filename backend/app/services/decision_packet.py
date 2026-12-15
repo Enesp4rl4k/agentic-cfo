@@ -161,9 +161,10 @@ async def build_situation(
     ).scalar_one()
 
     return {
-        "revenue_12m": int(pnl.get("revenue") or 0),
+        # A figure the report does not hold is None ("bilinmiyor" on screen), never a 0 that reads as "no revenue".
+        "revenue_12m": int(pnl["revenue"]) if pnl.get("revenue") is not None else None,
         "net_margin": pnl.get("net_margin"),
-        "net_change_12m": int(cashflow.get("net_change") or 0),
+        "net_change_12m": int(cashflow["net_change"]) if cashflow.get("net_change") is not None else None,
         "top_opex_category": top_cat,
         "top_opex_amount": int(opex.get(top_cat)) if top_cat else None,
         "runway_months": base.get("runway_months"),
@@ -176,7 +177,7 @@ async def build_situation(
             else None
         ),
         "forecast_12m_net": base.get("twelve_month_net"),
-        "anomaly_count": int(anomaly_count),
+        "anomaly_count": int(anomaly_count) if pnl else None,  # no report: the scan did not run, so 0 is not known
         "min_confidence": (
             float(job.min_confidence) if job.min_confidence is not None else None
         ),

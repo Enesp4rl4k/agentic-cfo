@@ -6,7 +6,7 @@ import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/hooks/useI18n";
 import { getDigest, SCAN_LIMIT, type DigestAmount } from "@/lib/api/decisionHistory";
-import { currentMonth, moneyText } from "@/lib/decision-history";
+import { currentMonth, kindLabel, moneyText } from "@/lib/decision-history";
 
 function AmountLine({ a, locale }: { a: DigestAmount; locale: string }) {
   const { t } = useI18n();
@@ -60,7 +60,7 @@ export function DecisionDigest() {
             <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0" data-testid="digest-kinds">
               {data.by_kind.map((k) => (
                 <li key={k.kind} className="text-sm">
-                  {d.kinds[k.kind] ?? k.kind}: {k.count}
+                  {kindLabel(d, k.kind)}: {k.count}
                   <span className="text-muted-foreground"> ({k.known})</span>
                 </li>
               ))}

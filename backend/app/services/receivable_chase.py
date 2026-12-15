@@ -82,13 +82,17 @@ async def mark_chased(
     db: AsyncSession, *, user_id: str, item: OpenItem, note: str | None, promised_on: date | None = None,
 ) -> Decision:
     """Record that the owner says they chased this receivable, and the day the customer said they would pay, if
-    the owner was told one. Marking again is a new statement: it replaces the note, the day and the promise."""
+    the owner was told one. Marking again with a different note, day or promise replaces them; the same mark again adds nothing."""
     _check_open_receivable(item)
     _check_promise(promised_on)
     text = (note or "").strip() or None
     if text is not None and len(text) > MAX_NOTE_CHARS:
         raise ChaseRefused(f"Not en çok {MAX_NOTE_CHARS} karakter olabilir.")
     prior = await _standing(db, str(item.org_id), item.id)
+    if prior is not None and prior.outcome == CHASED and prior.reason == text and _promised(prior) == (
+        promised_on.isoformat() if promised_on else None
+    ):
+        return prior  # the same mark again: what is recorded stays, no second record is added
     return await decisions.record_decision(db, **_record(item, user_id, CHASED, text, prior, promised_on))
 
 
