@@ -29,6 +29,9 @@ from app.services.ingest.dosya_sinyalleri import (
     satirlari_coz,
     tutar_coz,
 )
+from app.services.ingest.mt940_tablo import ETIKET as MT940_ETIKET
+from app.services.ingest.mt940_tablo import UZANTILAR as MT940_UZANTILARI
+from app.services.ingest.mt940_tablo import mt940_oku
 from app.services.ingest.table import (
     OkunamayanDosya,
     Tablo,
@@ -224,6 +227,11 @@ def tani(veri: bytes, dosya_adi: str) -> Tanima:
     if uzanti in ("txt", "log") and _git_log_mu(veri):
         return Tanima(KESIN, tur=GIT_LOG, alan="cto", etiket="Kod geçmişi (git log)",
                       ozet="Kod geçmişi (git log) olarak tanındı.")
+    if uzanti in MT940_UZANTILARI and (okuma := mt940_oku(veri)) is not None:
+        # An MT940 customer statement (SWIFT): read as a table of movements, with its balances checked (mt940_tablo).
+        n = len(okuma.tablo.satirlar)
+        return Tanima(KESIN, tur=S.BANKA_EKSTRESI, alan="cfo", etiket=MT940_ETIKET, satir_sayisi=n, tablo=okuma.tablo,
+                      ozet=f"{MT940_ETIKET} olarak tanındı: {len(okuma.ekstreler)} ekstre, {n} hareket.")
     try:
         sayfalar = satirlari_oku(veri, uzanti)
     except OkunamayanDosya as exc:
