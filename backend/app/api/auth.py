@@ -265,7 +265,11 @@ def _closed_answer() -> JSONResponse:
 @router.get("/auth/registration")
 async def registration_policy() -> dict[str, Any]:
     """Who may sign up, for the register page to say so before the form (no account data)."""
-    return {"data": registration.public_view(), "error": None}
+    view = registration.public_view()
+    if view["open"] and mail_capability.signup_blocked(email_verification.required()):
+        # Said before the form, not after the person has typed everything: no account would ever be opened.
+        view = {**view, "open": False, "unavailable": mail_capability.SIGNUP_UNAVAILABLE}
+    return {"data": view, "error": None}
 
 
 async def _register_with_pilot_invite(body: RegisterRequest, db: AsyncSession) -> dict[str, Any] | JSONResponse:
@@ -348,6 +352,13 @@ async def register(
         return await _register_with_pilot_invite(body, db)
     started = time.monotonic()
     verification = email_verification.required()
+    if mail_capability.signup_blocked(verification):
+        # No mail can leave: an account created now would wait for a verification link that never arrives.
+        # A fact about the deployment, the same for every address; nothing is created.
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"data": {"state": "mail_unavailable"}, "error": mail_capability.SIGNUP_UNAVAILABLE},
+        )
     address = normalize_email(str(body.email))
     password_hash = hash_password(body.password)  # the same work whether or not the address exists
     existing = (await db.execute(select(User).where(User.email == normalize_email(address)))).scalar_one_or_none()

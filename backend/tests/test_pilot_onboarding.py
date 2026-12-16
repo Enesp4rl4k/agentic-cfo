@@ -250,11 +250,12 @@ async def test_with_no_mail_sender_no_invite_is_created(client, monkeypatch):
         assert (await db.execute(select(func.count()).select_from(PilotInvite))).scalar_one() == 0
 
 
-async def test_with_no_mail_sender_an_organisation_invite_is_refused_not_faked(client, monkeypatch):
+async def test_with_no_mail_sender_an_organisation_invite_is_created_and_not_faked(client, monkeypatch):
     owner, _, _ = await kullanici(client, "sahip@example.com", role="owner")
     monkeypatch.setattr("app.services.mail_capability.delivery", lambda: "not_configured")
     r = await client.post(f"{P}/org/invite", headers=owner, json={"email": "yeni@example.com", "role": "viewer"})
-    assert r.status_code == 503 and "iletilemedi" in r.json()["error"]
+    assert r.status_code == 201
+    assert r.json()["data"]["email_sent"] is False and r.json()["data"]["accept_url"]
 
 
 async def test_the_dev_sender_is_flagged_in_every_mail_answer(client, monkeypatch):
@@ -297,7 +298,7 @@ async def test_a_pilot_invited_company_gets_a_recorded_pilot_plan_and_is_not_hel
         monkeypatch.setattr(get_settings(), "pilot_uploads_per_month", 5)  # the allowance is a setting
         with pytest.raises(UsageLimitExceeded) as hit:
             await check_upload_limit(org_id, db)
-    assert "Pilot" in str(hit.value) and "platform yöneticinizle" not in str(hit.value) and "Faturalama sayfasında" in str(hit.value) and "5/5" in str(hit.value)
+    assert "Pilot" in str(hit.value) and "platform yöneticinizle" not in str(hit.value) and "sizi davet eden kişiyle iletişime geçin" in str(hit.value) and "5/5" in str(hit.value)
 
 
 async def test_a_company_without_a_subscription_still_gets_the_free_limit(client, monkeypatch):

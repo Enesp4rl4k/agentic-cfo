@@ -49,7 +49,7 @@ describe("session expiry", () => {
     query = new URLSearchParams("reason=session_expired");
     render(<LoginPage />);
     expect(screen.getByTestId("session-expired-notice")).toHaveTextContent(
-      "Oturumunuzun süresi doldu. Devam etmek için yeniden giriş yapın.",
+      "Oturumunuzun süresi doldu. Devam etmek için yeniden giriş yapın; girişten sonra aynı sayfaya dönersiniz. Kaydedilmemiş bilgileri (seçtiğiniz dosya, doldurduğunuz form) yeniden girmeniz gerekir.",
     );
   });
 

@@ -303,7 +303,8 @@ async def get_usage(
         summary = await get_usage_summary(org_id, db)
     except MeteringUnavailable as exc:
         raise HTTPException(status_code=503, detail="Kullanım bilgisi şu an okunamıyor; lütfen tekrar deneyin.") from exc
-    return {"data": summary, "error": None}
+    # Who to write to when this month's files are used up; None when the operator set no contact (nothing is invented).
+    return {"data": {**summary, "support_contact": _support_contact()}, "error": None}
 
 
 @router.get("/billing/check-limit/{resource}")

@@ -23,8 +23,8 @@ MailDelivery = Literal["live", "dev_recorded", "not_configured"]
 # Turkish when there is none). Never both in one string.
 _NOTICES: dict[str, dict[str, str]] = {
     "dev_recorded": {
-        "tr": "Geliştirme modu: e-posta gönderilmedi, yalnızca kaydedildi (OUTBOX_TRANSPORT / SMTP ayarı yok).",
-        "en": "Development mode: the e-mail was recorded, not sent (no OUTBOX_TRANSPORT / SMTP setting).",
+        "tr": "Geliştirme modu: e-posta gönderilmedi, yalnızca kaydedildi.",
+        "en": "Development mode: the e-mail was recorded, not sent.",
     },
     "not_configured": {
         "tr": "E-posta gönderimi yapılandırılmamış; e-posta iletilemez.",
@@ -32,6 +32,13 @@ _NOTICES: dict[str, dict[str, str]] = {
     },
 }
 INVITE_NOT_SENT = "E-posta gönderimi yapılandırılmamış; davet iletilemedi. Davet oluşturulmadı."
+# Sign-up that needs a verification mail while nothing can be sent: refused before anything is created.
+SIGNUP_UNAVAILABLE = "Şu anda yeni kayıt alınamıyor: doğrulama e-postası gönderilemiyor."
+
+
+def signup_blocked(verification_required: bool) -> bool:
+    """Open registration cannot work: the account would wait for a link that never arrives."""
+    return verification_required and delivery() == "not_configured"
 
 
 def delivery() -> MailDelivery:

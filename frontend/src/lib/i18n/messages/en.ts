@@ -113,10 +113,6 @@ export type MessageTree = {
     briefingSubtitle: string;
     briefingVerified: string;
     briefingActionLabel: string;
-    briefingBtnDone: string;
-    briefingBtnDefer: string;
-    briefingBtnDismiss: string;
-    briefingRecorded: string;
     briefingLoading: string;
     simTitle: string;
     simSubtitle: string;
@@ -720,6 +716,9 @@ export type MessageTree = {
     savedDoneUnverified: string;
     recorded: string;
     previousAnswer: string;
+    lastWeekAnswer: string;
+    earlierAnswer: string;
+    carriedAnswer: string;
     change: string;
   };
   reviewQueue: {
@@ -892,6 +891,7 @@ export type MessageTree = {
     yourPlan: string;
     uploadsLine: string;
     noCheckout: string;
+    askInviter: string;
     contactLine: string;
   };
   musavirPaketi: {
@@ -3472,6 +3472,14 @@ export type MessageTree = {
     mappingFlagged: string;
     fileSuggested: string;
   };
+  inviteLink: {
+    createdNotSent: string;
+    passItOn: string;
+    copy: string;
+    copied: string;
+    copyFailed: string;
+    linkLabel: string;
+  };
   inviteOnly: {
     title: string;
     body: string;
@@ -4200,8 +4208,10 @@ export type MessageTree = {
     uploadAllowance: {
       left: string;
       none: string;
+      renews: string;
+      askInviter: string;
+      askContact: string;
       noneShort: string;
-      billingLink: string;
       unreadable: string;
     };
     emptyPages: {
@@ -4233,6 +4243,7 @@ export type MessageTree = {
     sentBody: string;
     tooMany: string;
     registered: { title: string; body: string; resend: string };
+    notSent: { title: string; body: string; recorded: string; noLink: string };
     unverified: { body: string; resend: string };
   };
   /** The "not found" screen, also what a switched-off legacy dashboard answers with. */
@@ -4764,10 +4775,6 @@ export const en: MessageTree = {
     briefingSubtitle: "Weekly brief of three sentences written from the ledger and the radar; every number comes from a known record.",
     briefingVerified: "Verified by Ledger",
     briefingActionLabel: "Recommended Action",
-    briefingBtnDone: "Done",
-    briefingBtnDefer: "Defer",
-    briefingBtnDismiss: "Dismiss",
-    briefingRecorded: "Decision recorded:",
     briefingLoading: "Preparing the logbook…",
     simTitle: "What-If Scenario Simulator",
     simSubtitle: "Calculate cash deficit risk and corridors with 10,000 Monte Carlo iterations.",
@@ -5375,6 +5382,9 @@ export const en: MessageTree = {
     savedDoneUnverified: "Saved as your statement that you did it. It counts as confirmed only once a bank statement line shows it.",
     recorded: "Your answer is on record: {answer}.",
     previousAnswer: "Your answer to the earlier suggestion: {answer} — {subject}, {date}.",
+    lastWeekAnswer: "Your answer last week: {answer} — {date}.",
+    earlierAnswer: "Your earlier answer to this suggestion: {answer} — {date}.",
+    carriedAnswer: "You gave this answer on {date}; the suggestion came again this week, so we did not ask again.",
     change: "Change",
   },
   reviewQueue: {
@@ -5549,6 +5559,7 @@ export const en: MessageTree = {
     uploadsLine: "File uploads per month: {n}",
     noCheckout: "Online payment is not open at the moment; the plan cannot be changed on this screen. This page only shows your current plan and upload allowance.",
     contactLine: "To change your plan, write to us: {contact}",
+    askInviter: "To change your plan, contact the person who invited you.",
   },
   musavirPaketi: {
     title: "Month-end package for your accountant",
@@ -8459,6 +8470,14 @@ export const en: MessageTree = {
     mappingFlagged: "A balance chain overrode this answer",
     fileSuggested: "A single balance step supports this reading. It is pre-selected as a suggestion, not a proof: please confirm.",
   },
+  inviteLink: {
+    createdNotSent: "The invitation was created; the e-mail could not be sent.",
+    passItOn: "Pass the link on yourself:",
+    copy: "Copy",
+    copied: "Copied.",
+    copyFailed: "Could not copy; select the link and copy it.",
+    linkLabel: "Invitation link",
+  },
   inviteOnly: {
     title: "Tiphys is currently available by invitation only",
     body: "New accounts are opened only through an invitation link. If you have an invitation, open the link in your e-mail.",
@@ -9035,7 +9054,7 @@ export const en: MessageTree = {
     dismiss: "Dismiss notification",
   },
   entry: {
-    sessionExpired: "Your session has expired. Sign in again to continue.",
+    sessionExpired: "Your session has expired. Sign in again to continue; you will return to the same page. Anything not yet saved (a file you chose, a form you filled in) has to be entered again.",
     loading: "Loading…",
     continue: "Continue",
   },
@@ -9367,10 +9386,12 @@ export const en: MessageTree = {
       ownerOnly: "Only the company's owner or an admin can confirm the company currency.",
     },
     uploadAllowance: {
-      left: "This plan allows {limit} files a month; you have {left} left.",
-      none: "This plan allows {limit} files a month and this month's allowance is used up. It comes back on {date}.",
+      left: "{used} of this month's {limit} uploads used; {left} left.",
+      none: "All {limit} uploads this month are used; no new file can be added.",
+      renews: "Renews on {date}.",
+      askInviter: "To change your plan, contact the person who invited you.",
+      askContact: "For more uploads write to us: {contact}",
       noneShort: "This month's upload allowance is used up; no file was added.",
-      billingLink: "See your plan on the Billing page",
       unreadable: "This month's file allowance could not be read just now; you can still try the upload.",
     },
     emptyPages: {
@@ -9401,6 +9422,12 @@ export const en: MessageTree = {
     sentTitle: "Check your e-mail",
     sentBody: "If this address has an account that is waiting to be verified, a new link is on its way.",
     tooMany: "Too many attempts. Wait a little and try again.",
+    notSent: {
+      title: "E-mail not sent",
+      body: "Your account was created but the verification e-mail could not be sent; the link will not reach you. To sign in, contact the person who invited you.",
+      recorded: "No e-mail is sent in this environment; the verification link was only recorded. Your account stays inactive until the link is opened.",
+      noLink: "E-mail cannot be sent right now; no link will reach you. To get into your account, contact the person who invited you.",
+    },
     registered: {
       title: "Check your e-mail",
       body: "We sent an e-mail to this address. If you just opened an account, open the link in it, then sign in; you cannot sign in before that. If an account already exists at this address, the e-mail holds the sign-in and password-reset links.",

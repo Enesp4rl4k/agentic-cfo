@@ -26,7 +26,7 @@ from app.config import get_settings
 from app.core.email_address import normalize_email
 from app.database import get_db
 from app.middleware.rate_limit import consume
-from app.services import outbox
+from app.services import mail_capability, outbox
 from app.services.password_reset import complete_reset, request_reset
 
 router = APIRouter()
@@ -95,7 +95,7 @@ async def forgot_password(
     if outcome == "sent":
         outbox.kick()
     await hold_to_floor(started)
-    return {"data": {"accepted": True}, "error": None}
+    return {"data": {"accepted": True, **mail_capability.fields()}, "error": None}
 
 
 @router.post("/auth/reset-password", response_model=None)

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BeyondViewerOnly } from "@/components/ui/beyond-viewer-only";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,7 +26,12 @@ type Member = { user_id: string; full_name?: string | null; email: string };
 const FIELD = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
 /** "Karar geçmişi": every decision taken through Tiphys, what was shown then, and the facts recorded since. */
+/** A read-only member may not read the decision record: the screen says so and asks for nothing. */
 export default function DecisionHistoryPage() {
+  return <BeyondViewerOnly><DecisionHistory /></BeyondViewerOnly>;
+}
+
+function DecisionHistory() {
   const { t } = useI18n();
   const d = t.decisionLog;
   const h = d.history;

@@ -17,6 +17,7 @@ import {
   validateAndUpload, acceptColumnMapping,
   type ValidationResult, type ColumnInfo,
 } from "@/lib/api/data_quality";
+import { UploadAllowanceNote, useUploadAllowance } from "@/components/upload/UploadAllowance";
 import { MultiBatchUpload } from "@/components/upload/MultiBatchUpload";
 import { QuickDemoBanner } from "@/components/demo/QuickDemoBanner";
 import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
@@ -512,6 +513,8 @@ export default function UploadPage() {
   }
 
   const [uploadMode, setUploadMode] = useState<"single" | "batch">("single");
+  const canUpload = useCan("upload").allowed; // a read-only member neither uploads nor reads the allowance
+  const allowance = useUploadAllowance(canUpload);
 
   return (
     <main className="mx-auto max-w-screen-md space-y-6 p-4 sm:p-6 lg:p-8">
@@ -537,6 +540,9 @@ export default function UploadPage() {
 
       {/* Quick Demo One-Click Onboarding */}
       <QuickDemoBanner />
+
+      {/* What is left of this month's files, where the files are chosen (both modes). */}
+      {canUpload && allowance.hak && <UploadAllowanceNote hak={allowance.hak} />}
 
       {/* Mode tabs */}
       <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1" role="tablist" aria-label={up.modeTabs.aria}>

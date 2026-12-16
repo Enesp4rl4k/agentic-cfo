@@ -105,6 +105,18 @@ beforeEach(() => {
   decidePlanChange.mockReset();
 });
 
+describe("Ödeme takvimi: a request that failed", () => {
+  it("says so and can be asked again", async () => {
+    getCashRadar.mockRejectedValueOnce(new Error("boom"));
+    getCashRadar.mockResolvedValue(radar());
+    show();
+    expect(await screen.findByText("Ödeme takvimi okunamadı.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Yeniden dene" }));
+    await waitFor(() => expect(getCashRadar).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText("Ödeme takvimi okunamadı.")).toBeNull());
+  });
+});
+
 describe("Ödeme takvimi: how each payment is known", () => {
   const withP = (p: Record<string, unknown>, opening?: Record<string, unknown>) =>
     radar({

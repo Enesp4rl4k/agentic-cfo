@@ -379,14 +379,14 @@ def next_reset_label() -> str:
 
 def _ask_us() -> str:
     """What to do about a limit that is reached: the operator's support contact when there is one; otherwise only what
-    is true everywhere, where the plan and this month's use are shown (`/billing`). No administrator is named (the
-    owner of a company has none above them) and no way to buy more is promised, since there may be none."""
+    is true for a person who was invited (they know who invited them). No address is invented, and no way to buy more is
+    promised, since there may be none (`/billing` says so)."""
     from app.config import get_settings
 
     contact = get_settings().support_contact.strip()
     return (
         f"Ek kota için bize yazın: {contact}." if contact
-        else "Planınızı ve bu ayki kullanımınızı Faturalama sayfasında görebilirsiniz."
+        else "Planınızı değiştirmek için sizi davet eden kişiyle iletişime geçin."
     )
 
 

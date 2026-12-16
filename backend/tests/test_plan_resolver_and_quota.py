@@ -148,13 +148,13 @@ async def test_the_reset_day_is_the_first_of_the_next_istanbul_month_across_the_
         assert next_reset_label() == "1 Ocak 2027"
 
 
-async def test_with_no_support_contact_nobody_above_the_owner_is_named_and_billing_is_pointed_to(client, monkeypatch):
+async def test_with_no_support_contact_no_address_is_invented_and_the_inviter_is_the_way_forward(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "support_contact", "")
     _, org, _ = await kullanici(client, "yonetici@example.com")
     async with client._maker() as s:
         for _ in range(3):
             await meter_upload(s, org, uuid.uuid4().hex)
-        with pytest.raises(UsageLimitExceeded, match="Faturalama sayfasında") as hit:
+        with pytest.raises(UsageLimitExceeded, match="sizi davet eden kişiyle iletişime geçin") as hit:
             await check_upload_limit(org, s)
     assert "platform yöneticinizle" not in str(hit.value)
 
@@ -359,7 +359,7 @@ async def test_the_preview_is_refused_at_once_when_the_months_files_are_used_up(
     assert detail["error"] == "plan_limit_exceeded"
     assert detail["used"] == 3 and detail["limit"] == 3
     assert "platform yöneticinizle" not in detail["message"]
-    assert "Faturalama sayfasında" in detail["message"]
+    assert "sizi davet eden kişiyle iletişime geçin" in detail["message"]
 
 
 async def test_the_preview_is_not_refused_while_files_remain(client):

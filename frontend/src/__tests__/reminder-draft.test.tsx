@@ -144,6 +144,15 @@ describe("the draft panel", () => {
     renderWithQuery(<ReminderDraftPanel itemId="i1" />);
     expect(await screen.findByTestId("no-permission")).toBeTruthy();
   });
+
+  it("a draft that could not be loaded can be asked for again", async () => {
+    getReminderDraft.mockRejectedValueOnce(Object.assign(new Error("boom"), { status: 500 }));
+    renderWithQuery(<ReminderDraftPanel itemId="i1" />);
+    expect(await screen.findByText("Taslak yüklenemedi")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Yeniden dene" }));
+    expect((await screen.findAllByRole("textbox")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Taslak yüklenemedi")).toBeNull();
+  });
 });
 
 describe("the customers section", () => {

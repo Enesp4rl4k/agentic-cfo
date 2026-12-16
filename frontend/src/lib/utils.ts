@@ -17,7 +17,25 @@ export function formatCurrency(
   locale = "tr-TR",
   unknownLabel = "para birimi bilinmiyor",
 ): string {
-  const bare = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+  return formatMoney(value, currency, locale, unknownLabel, 0);
+}
+
+/**
+ * An amount the owner typed, as typed: whole lira stay whole ("₺35.000"), kuruş are kept when there are any
+ * ("₺12.500,75", never "₺12.501"). For records the owner entered one by one (cheques and notes); the aggregated
+ * figures of the radar and the weekly summary follow `formatCurrency`'s whole-lira rule.
+ */
+export function formatCurrencyExact(
+  value: number,
+  currency: string | null,
+  locale = "tr-TR",
+  unknownLabel = "para birimi bilinmiyor",
+): string {
+  return formatMoney(value, currency, locale, unknownLabel, 2);
+}
+
+function formatMoney(value: number, currency: string | null, locale: string, unknownLabel: string, maxFraction: 0 | 2): string {
+  const bare = new Intl.NumberFormat(locale, { maximumFractionDigits: maxFraction });
   if (currency === null) return bare.format(value);
   const code = currency.trim();
   if (/^[A-Za-z]{3}$/.test(code)) {
@@ -26,7 +44,7 @@ export function formatCurrency(
         style: "currency",
         currency: code,
         minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
+        maximumFractionDigits: maxFraction,
       }).format(value);
     } catch {
       // fall through: a code Intl rejects is as unknown as no code

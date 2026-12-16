@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { apiClient, API_MESSAGES } from "@/lib/api/client";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { BillingAllowance, PlanContactLine } from "@/components/upload/UploadAllowance";
 import { usePlan } from "@/hooks/usePlan";
 import { formatCurrency } from "@/lib/dashboard-utils";
 
@@ -111,7 +112,8 @@ export default function BillingPage() {
           <p className="text-muted-foreground">{t.billing.uploadsLine.replace("{n}", String(uploads))}</p>
         )}
         <p>{t.billing.noCheckout}</p>
-        {supportContact && <p className="font-medium">{t.billing.contactLine.replace("{contact}", supportContact)}</p>}
+        <BillingAllowance />
+        <PlanContactLine contact={supportContact} />
       </main>
     );
   }
