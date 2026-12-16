@@ -57,6 +57,16 @@ const wrap = (ui: React.ReactElement) => {
 afterEach(() => vi.clearAllMocks());
 
 describe("transactions page totals", () => {
+  it("says there is nothing to add up, not zero, when no row is in the headline currency", () => {
+    transactions.current = [tx("c", "income", 176_500_00, "USD"), tx("d", "expense", 73_682_00, "USD")];
+    wrap(<TransactionsPage />);
+    for (const label of ["Toplam giriş", "Toplam çıkış", "Net"]) {
+      const cell = screen.getByText(label).parentElement?.textContent ?? "";
+      expect(cell, label).toContain("—");
+      expect(cell, label).not.toMatch(/₺\s*0/);
+    }
+  });
+
   it("shows the base total and the other currency on its own line, never added together", () => {
     transactions.current = [
       tx("a", "income", 100_000_00, "TRY"),

@@ -17,6 +17,7 @@ import { CommandPaletteTrigger } from "@/components/ui/command-palette";
 import { DocumentLang } from "@/components/ui/document-lang";
 import { FeedbackWidget } from "@/components/ui/feedback-widget";
 import { NoticeGate } from "@/components/privacy/NoticeGate";
+import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
 
 // PERF: Lazy load heavy overlay components
 const AgentChatPanel = dynamic(
@@ -34,7 +35,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useJobs, useAnomalies } from "@/hooks/useCFO";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
-import { hiddenNavItems, visibleNavGroups } from "@/lib/nav-focus";
+import { hiddenNavItems, isViewerRefusedPage, visibleNavGroups } from "@/lib/nav-focus";
 import { EXPERIMENTAL_GROUP, NAV_GROUPS, isExperimentalHref } from "@/lib/nav-items";
 import { isReadOnlyViewer } from "@/lib/roles";
 import { usePlatformOperator } from "@/hooks/usePlatformOperator";
@@ -44,7 +45,7 @@ import { codeLabel } from "@/lib/i18n/codes";
 import { useWaitingCounts } from "@/hooks/useWaitingCounts";
 import { useNoCompanyYet } from "@/hooks/useNoCompanyYet";
 import { recentAnalyses } from "@/lib/recent-analyses";
-import { WEEK_PRINT_ROUTE } from "@/lib/routes";
+import { APP_HOME, RECENT_ANALYSIS_ROUTE, WEEK_PRINT_ROUTE, WEEK_ROUTE } from "@/lib/routes";
 
 /** One line on every experimental screen: what is read here is an assumption, not the weekly summary. */
 function ExperimentalNotice() {
@@ -264,7 +265,7 @@ function SidebarContent({
     <div className="flex h-full flex-col">
       {/* Sidebar header */}
       <div className="flex h-16 shrink-0 items-center px-5">
-        <Link href="/" className="rounded-md text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={t.shell.homeAria.replace("{name}", t.product.name)}>
+        <Link href={APP_HOME} className="rounded-md text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={t.shell.homeAria.replace("{name}", t.product.name)}>
           <Logo size="md" />
         </Link>
       </div>
@@ -302,7 +303,7 @@ function SidebarContent({
                 return (
                   <Link
                     key={job.job_id}
-                    href={`/?job=${job.job_id}`}
+                    href={`${RECENT_ANALYSIS_ROUTE}?job=${job.job_id}`}
                     onClick={onNavigate}
                     className={cn(
                       "flex items-center gap-2 rounded-lg px-3 py-1.5 transition-colors",
@@ -368,7 +369,7 @@ function Breadcrumb({ pathname }: { pathname: string }) {
 
   return (
     <nav aria-label={t.shell.breadcrumb} className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">
-      <Link href="/" className="transition-colors hover:text-foreground">
+      <Link href={APP_HOME} className="transition-colors hover:text-foreground">
         {t.menu.items.dashboard}
       </Link>
       <span aria-hidden="true">/</span>
@@ -404,6 +405,8 @@ function DashboardShell({
   const searchParams = useSearchParams();
   const jobId = searchParams.get("job");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { data: session } = useSession();
+  const refused = isViewerRefusedPage(session?.user?.role, pathname);
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -465,7 +468,7 @@ function DashboardShell({
           </button>
 
           {/* Logo (mobile only — desktop sidebar has it) */}
-          <Link href="/" className="flex items-center lg:hidden">
+          <Link href={APP_HOME} className="flex items-center lg:hidden">
             <Logo size="sm" />
           </Link>
 
@@ -496,7 +499,12 @@ function DashboardShell({
             beside it, so the last column of a list (the amounts) is never behind it. */}
         <main className="flex-1 overflow-auto pb-24 pr-16 lg:pr-0">
           {isExperimentalHref(pathname) && <ExperimentalNotice />}
-          {children}
+          {refused ? (
+            <div className="space-y-3 p-5" data-testid="viewer-refused-page">
+              <NoPermissionNotice />
+              <Link href={WEEK_ROUTE} className="inline-block text-sm font-medium text-primary underline-offset-4 hover:underline">{t.roleGate.backToWeek}</Link>
+            </div>
+          ) : children}
         </main>
 
         {/* Global overlays */}

@@ -65,6 +65,15 @@ async def test_org_invite_in_turkish_with_role_label_and_date(db):
     assert "https://app.example/auth/accept-invite?token=t" in row.body
 
 
+async def test_read_only_invite_addresses_the_reader_as_siz_and_names_the_month_end_package(db):
+    row = await outbox_immediate.enqueue_org_invite(
+        db, invite_id="i4", org_id="org-tr", email="a@x.com", org_name="Örnek Ltd", role="viewer",
+        accept_url="https://app.example/x", expires_at=EXPIRES,
+    )
+    assert "Hiçbir şeyi değiştiremezsiniz, onay veremezsiniz, dosya yükleyemezsiniz ve ay sonu paketini kullanamazsınız" in row.body
+    assert "değiştiremez, onay" not in row.body  # the third person ("onay veremez") mixed with "siz" is gone
+
+
 async def test_org_invite_in_english_when_the_organisation_locale_is_english(db):
     row = await outbox_immediate.enqueue_org_invite(
         db, invite_id="i2", org_id="org-en", email="a@x.com", org_name="Sample Ltd", role="cfo",

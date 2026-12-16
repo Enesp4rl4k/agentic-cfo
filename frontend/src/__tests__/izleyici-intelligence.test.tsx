@@ -47,3 +47,37 @@ describe("intelligence page", () => {
     expect(screen.queryByText(tr.intelligence.empty.heading)).toBeNull();
   });
 });
+
+describe("intelligence page: only what exists, in Turkish", () => {
+  const snapshot = {
+    snapshot: {
+      metrics: [
+        { metric_id: "finance.revenue", value: 354_055_000, unit: "cents", confidence: 0.9, currency: "TRY" },
+        { metric_id: "finance.gross_margin", value: 0.88, unit: "ratio", confidence: 0.9 },
+        { metric_id: "finance.something_new", value: 12, unit: "count", confidence: 0.5 },
+        { metric_id: "finance.ebitda", value: 17_803, unit: "cents", confidence: 0.5 },
+      ],
+    },
+    catalog: [],
+    period_key: "2026-12",
+  };
+
+  it("asks for no per-analysis risk-indicator route (there is none: it answered 404)", async () => {
+    sem.getSemanticMe.mockResolvedValue(snapshot);
+    render(<IntelligencePage />);
+    await screen.findByText("Gelir");
+    expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it("names every indicator in Turkish, shows no key such as finance.revenue and guesses no currency", async () => {
+    sem.getSemanticMe.mockResolvedValue(snapshot);
+    const { container } = render(<IntelligencePage />);
+    await screen.findByText("Gelir");
+    const text = container.textContent ?? "";
+    expect(text).not.toMatch(/finance\.|growth\.|people\.|Revenue|Gross Margin|Net Margin|Ebitda/);
+    expect(screen.getByText("Brüt marj")).toBeInTheDocument();
+    expect(screen.getByText("Diğer gösterge")).toBeInTheDocument(); // an indicator with no Turkish name is not shown by its key
+    expect(screen.getByText("₺3.540.550")).toBeInTheDocument(); // its own currency
+    expect(screen.getByText(/^178 \(para birimi bilinmiyor\)$/)).toBeInTheDocument(); // none stated: no lira sign
+  });
+});

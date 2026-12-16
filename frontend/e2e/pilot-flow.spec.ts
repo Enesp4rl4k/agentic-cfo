@@ -121,7 +121,7 @@ test.describe("Pilot flow", () => {
     await loginInBrowser(page, OWNER);
     await page.goto("/baslangic");
     const main = screen(page);
-    await expect(main.getByText("Gerekli 4 adımdan 1'i tamam (son adım isteğe bağlı)")).toBeVisible({ timeout: 60_000 });
+    await expect(main.getByText("Gerekli 4 adımdan 1'i tamam; beşinci adım isteğe bağlı, sayıya girmez")).toBeVisible({ timeout: 60_000 });
     await expect(main.getByText("Firmanızı tanımlayın")).toBeVisible();
     await expect(main.getByText(COMPANY)).toBeVisible();
     await expect(main.getByText("Verilerinizi bağlayın")).toBeVisible();
@@ -459,7 +459,7 @@ test.describe("Pilot flow", () => {
   test("11. the accountant sees the held briefing and releases it; the outbox holds it with the data date", async ({ browser }) => {
     await inNewContext(browser, ACCOUNTANT, async (page) => {
       await page.goto("/bulten");
-      await expect(screen(page).getByText(/Bu haftanın e-postası senin onayını bekliyor/)).toBeVisible({ timeout: 60_000 });
+      await expect(screen(page).getByText(/Bu haftanın e-postası sizin onayınızı bekliyor/)).toBeVisible({ timeout: 60_000 });
       await screen(page).getByRole("button", { name: "E-postayı serbest bırak" }).click();
       await page.getByRole("button", { name: "Evet, gönder" }).click();
       await expect(screen(page).getByText("Onaylandı, e-posta gönderiliyor.")).toBeVisible({ timeout: 30_000 });

@@ -434,15 +434,7 @@ export default function RegisterPage() {
           </p>
 
           <p className="mt-3 text-center text-xs text-muted-foreground">
-            Kayıt olarak{" "}
-            <a href="#" className="underline underline-offset-2 hover:text-foreground">
-              Kullanım Şartları
-            </a>{" "}
-            ve{" "}
-            <a href="#" className="underline underline-offset-2 hover:text-foreground">
-              Gizlilik Politikası
-            </a>
-            &apos;nı kabul etmiş olursunuz.
+            {t.firstRun.registerSteps.termsNotPublished}
           </p>
         </div>
       </div>

@@ -25,6 +25,12 @@ function Subject({ row, locale }: { row: HistoryRow; locale: string }) {
   );
 }
 
+/** "Önce → sonra" when both sides were recorded; a side that was not recorded is left out, never drawn as a dash. */
+function changeLine(change: { before: string; after: string }, h: { changeRecorded: string; changeWas: string }): string {
+  if (change.before && change.after) return `${change.before} → ${change.after}`;
+  return change.after ? `${h.changeRecorded}: ${change.after}` : `${h.changeWas}: ${change.before}`;
+}
+
 /** Newest first. A row says what was decided (before → after), what was shown then, and whether a later fact exists. */
 export function DecisionHistoryRows({
   rows,
@@ -54,7 +60,7 @@ export function DecisionHistoryRows({
             <p className="m-0 mt-1 text-sm" data-testid="history-subject"><Subject row={r} locale={locale} /></p>
             {(change.before || change.after) && (
               <p className="m-0 mt-1 text-xs text-muted-foreground" data-testid="history-change">
-                {change.before || "—"} → {change.after || "—"}
+                {changeLine(change, h)}
               </p>
             )}
             <p className="m-0 mt-1 text-xs" data-testid="history-shown">

@@ -170,7 +170,7 @@ def _tax_item(
         }
     return RadarItem(
         id=t.id,
-        counterparty="GİB / SGK",
+        counterparty="SGK" if t.tax_type == "sgk" else "GİB",  # social security is not the tax office: each line names its own
         description=t.title,
         amount_cents=amount,
         due_date=t.expected_date.isoformat(),

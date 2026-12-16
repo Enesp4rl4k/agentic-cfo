@@ -13,6 +13,7 @@ import { useCompanyContextStore } from "@/store/companyContext";
 import { STORAGE_PREFIX } from "@/lib/branding";
 import { isHrefAvailable } from "@/lib/legacy-dashboards";
 import { isExperimentalHref } from "@/lib/nav-items";
+import { APP_HOME } from "@/lib/routes";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 
@@ -32,12 +33,12 @@ export interface Command {
 
 const ALL_COMMANDS: Command[] = [
   // Navigation
-  { id: "dashboard",      label: "Dashboard",          icon: <LayoutDashboard className="h-4 w-4" />, group: "Sayfalar",   href: "/", action: (r) => r.push("/"),              keywords: ["ana sayfa", "home"] },
+  { id: "dashboard",      label: "Ana ekran",           icon: <LayoutDashboard className="h-4 w-4" />, group: "Sayfalar",   href: APP_HOME, action: (r) => r.push(APP_HOME),              keywords: ["ana sayfa", "home"] },
   { id: "upload",         label: "Veri Yükle",          icon: <Upload className="h-4 w-4" />,          group: "Sayfalar",   href: "/upload", action: (r) => r.push("/upload"),        keywords: ["upload", "dosya", "csv"] },
-  { id: "chat",           label: "CFO Chat",            icon: <MessageSquare className="h-4 w-4" />,   group: "Sayfalar",   href: "/chat", action: (r) => r.push("/chat"),          keywords: ["soru", "sorU", "ai"] },
-  { id: "intelligence",   label: "Intelligence Hub",    icon: <Brain className="h-4 w-4" />,           group: "Sayfalar",   href: "/intelligence", action: (r) => r.push("/intelligence"),  keywords: ["cross domain", "kernel"] },
+  { id: "chat",           label: "CFO Sohbet",          icon: <MessageSquare className="h-4 w-4" />,   group: "Sayfalar",   href: "/chat", action: (r) => r.push("/chat"),          keywords: ["soru", "sorU", "ai"] },
+  { id: "intelligence",   label: "Zekâ Merkezi",        icon: <Brain className="h-4 w-4" />,           group: "Sayfalar",   href: "/intelligence", action: (r) => r.push("/intelligence"),  keywords: ["cross domain", "kernel"] },
   { id: "simulation",     label: "Simülasyon",          icon: <Zap className="h-4 w-4" />,             group: "Sayfalar",   href: "/simulation", action: (r) => r.push("/simulation"),    keywords: ["cascade", "senaryo"] },
-  { id: "pnl",            label: "P&L Analizi",         icon: <DollarSign className="h-4 w-4" />,      group: "Sayfalar",   href: "/pnl", action: (r) => r.push("/pnl"),           keywords: ["gelir gider", "kar zarar"] },
+  { id: "pnl",            label: "Kâr / Zarar",         icon: <DollarSign className="h-4 w-4" />,      group: "Sayfalar",   href: "/pnl", action: (r) => r.push("/pnl"),           keywords: ["gelir gider", "kar zarar"] },
   { id: "cashflow",       label: "Nakit Akışı",         icon: <Waves className="h-4 w-4" />,           group: "Sayfalar",   href: "/cashflow", action: (r) => r.push("/cashflow"),      keywords: ["cash", "nakit"] },
   { id: "forecast",       label: "Tahmin",              icon: <TrendingUp className="h-4 w-4" />,      group: "Sayfalar",   href: "/forecast", action: (r) => r.push("/forecast"),      keywords: ["öngörü", "gelecek"] },
   { id: "anomalies",      label: "Anomaliler",          icon: <ShieldAlert className="h-4 w-4" />,     group: "Sayfalar",   href: "/anomalies", action: (r) => r.push("/anomalies"),     keywords: ["hata", "alarm", "uyarı"] },

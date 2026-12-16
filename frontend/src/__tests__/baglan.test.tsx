@@ -372,6 +372,22 @@ describe("Verilerimi Bağla", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(veriOnizle).not.toHaveBeenCalled();
     expect(veriEkle).not.toHaveBeenCalled();
+    // ... and the refusal is said out loud, not swallowed
+    expect((await screen.findByRole("alert")).textContent).toBe("Bu ayki yükleme hakkınız doldu; dosya eklenmedi.");
+  });
+
+  it("lists the cash kinds in plain view and folds the other kinds away, saying what they feed", async () => {
+    render(<BaglanPage />);
+    const folded = (await screen.findByText("Diğer dosya türleri")).closest("details") as HTMLElement;
+    expect(folded).not.toHaveAttribute("open");
+    expect(within(folded).getByText("Personel listesi")).toBeInTheDocument();
+    expect(within(folded).getByText("Şirket politikaları")).toBeInTheDocument();
+    expect(within(folded).getByText(/yalnızca Deneysel menüsündeki ekranları besler/)).toBeInTheDocument();
+    expect(within(folded).queryByText("Açık fatura / cari vade listesi")).toBeNull();
+    expect(screen.getByText("Açık fatura / cari vade listesi").closest("details")).toBeNull();
+    expect(screen.getByText("Banka ekstresi / hesap hareketleri").closest("details")).toBeNull();
+    // the page's own promise matches the product: bank statement and open invoices, not payroll or ad panels
+    expect(document.body.textContent).not.toMatch(/bordro|reklam paneli/);
   });
 
   it("says nothing about a limit when the plan has none", async () => {

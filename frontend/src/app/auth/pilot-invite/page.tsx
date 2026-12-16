@@ -9,6 +9,7 @@ import { Logo } from "@/components/ui/logo";
 import { useI18n } from "@/hooks/useI18n";
 import { APP_HOME } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { firstInvalid, registerFailure } from "@/lib/registerErrors";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -66,6 +67,20 @@ function PilotInvite() {
     };
   }, [token]);
 
+  /** The API's reason in plain words: which field it refused, not the request envelope's own "invalid parameters". */
+  function failureText(status: number, body: unknown): string {
+    const words = t.firstRun.registerErrors;
+    const failure = registerFailure(status, body);
+    const field = firstInvalid(failure.fields);
+    const key = field ? failure.fields[field] : null;
+    if (!key) {
+      const said = (body as { detail?: unknown } | null)?.detail;
+      return typeof said === "string" && said.trim() ? said : s.failed;
+    }
+    // The address comes from the invitation and cannot be typed over here: say what to do about it.
+    return field === "email" ? `${words[key]} ${s.addressFromInvite}` : words[key];
+  }
+
   async function submit(e: FormEvent, email: string) {
     e.preventDefault();
     if (password.length < 8) return;
@@ -79,7 +94,7 @@ function PilotInvite() {
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(body?.error ?? body?.detail ?? s.failed);
+        setError(failureText(res.status, body));
         return;
       }
       const result = await signIn("credentials", { email, password, redirect: false });

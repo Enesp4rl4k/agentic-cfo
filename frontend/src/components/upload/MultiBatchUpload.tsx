@@ -17,6 +17,7 @@ import {
 import { validateAndUpload, type ValidateAndUploadResult } from "@/lib/api/data_quality";
 import { useCompanyContextStore } from "@/store/companyContext";
 import { cn } from "@/lib/utils";
+import { POST_UPLOAD_ROUTE } from "@/lib/routes";
 import { useCan } from "@/hooks/useCan";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -308,7 +309,7 @@ export function MultiBatchUpload() {
 
     // Navigate to dashboard of last successful job
     if (lastJobId) {
-      router.push(`/?job=${lastJobId}`);
+      router.push(`${POST_UPLOAD_ROUTE}?job=${lastJobId}`);
     }
   }
 
@@ -369,7 +370,7 @@ export function MultiBatchUpload() {
 
           {allDone && successJobs.length > 0 && (
             <button
-              onClick={() => router.push(`/?job=${successJobs[successJobs.length - 1]}`)}
+              onClick={() => router.push(`${POST_UPLOAD_ROUTE}?job=${successJobs[successJobs.length - 1]}`)}
               className={cn(
                 "flex items-center gap-2 rounded-lg bg-emerald-500/15 px-4 py-2.5",
                 "border border-emerald-500/30 text-sm font-medium text-emerald-400",

@@ -2,6 +2,7 @@
 
 import { formatDate, formatDateRange, proseDates } from "@/lib/format-date";
 import { useState } from "react";
+import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -21,6 +22,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { getCashRadar } from "@/lib/api/ledger";
 import { decidePlanChange, listPlanChanges, planChangeError, proposePlanChange } from "@/lib/api/planChanges";
+import { isReadOnlyViewer } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 /**
@@ -50,6 +52,10 @@ export default function TakvimPage() {
   // Moving a payment is the company's commercial decision: the accountant may try dates here (a scenario)
   // and advise, but proposing is for owner, admin, CFO and analyst (docs/payment-plan-approval.md).
   const propose = useCan("propose");
+  // A read-only member (the invited viewer) is offered no way to move a payment at all: no drag, no arrows.
+  // The accountant's scenario stays (above); a viewer has no proposal to make from it either.
+  const { data: session } = useSession();
+  const readOnly = isReadOnlyViewer(session?.user?.role);
 
   // A payment moved in the scenario becomes a proposal. Someone who may decide holds the authority
   // themselves, so their proposal is approved at once, with one honest step: the button says that the
@@ -87,6 +93,7 @@ export default function TakvimPage() {
   const movedCount = Object.keys(moves).length;
 
   function move(id: string, to: number) {
+    if (readOnly) return;
     const item = items.find((i) => i.id === id);
     if (!item) return;
     const target = clampWeek(to, radar?.weeks.length ?? WEEKS);
@@ -146,7 +153,7 @@ export default function TakvimPage() {
               </Button>
             </div>
           </div>
-          <p className="m-0 text-sm text-muted-foreground">{copy.dragHint}</p>
+          <p className="m-0 text-sm text-muted-foreground">{readOnly ? copy.readOnlyHint : copy.dragHint}</p>
 
           <ol className="flex gap-3 overflow-x-auto pb-2" aria-label={copy.title}>
             {radar.weeks.map((w, index) => {
@@ -156,11 +163,13 @@ export default function TakvimPage() {
                 <li
                   key={w.week}
                   onDragOver={(e) => {
+                    if (readOnly) return; // no drop target: the browser shows the "not allowed" cursor, nothing else
                     e.preventDefault();
                     setOver(w.week);
                   }}
                   onDragLeave={() => setOver((current) => (current === w.week ? null : current))}
                   onDrop={(e) => {
+                    if (readOnly) return;
                     e.preventDefault();
                     setOver(null);
                     const id = e.dataTransfer.getData("text/plain");
@@ -191,10 +200,14 @@ export default function TakvimPage() {
                       return (
                         <li
                           key={item.id}
-                          draggable
-                          onDragStart={(e) => e.dataTransfer.setData("text/plain", item.id)}
+                          draggable={!readOnly}
+                          onDragStart={(e) => {
+                            if (readOnly) return e.preventDefault();
+                            e.dataTransfer.setData("text/plain", item.id);
+                          }}
                           className={cn(
-                            "cursor-grab rounded-lg border p-2 text-xs",
+                            "rounded-lg border p-2 text-xs",
+                            !readOnly && "cursor-grab",
                             moved ? "border-[color:var(--tc-ember)]" : "border-border",
                           )}
                         >
@@ -206,6 +219,7 @@ export default function TakvimPage() {
                             )}
                           </p>
                           <p className="tc-mono m-0 text-muted-foreground">{fmt(item.amountCents / 100)}</p>
+                          {!readOnly && (
                           <div className="mt-1 flex gap-1">
                             <Button
                               variant="outline"
@@ -228,6 +242,7 @@ export default function TakvimPage() {
                               <ArrowRight className="h-4 w-4" aria-hidden="true" />
                             </Button>
                           </div>
+                          )}
                         </li>
                       );
                     })}

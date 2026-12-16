@@ -151,7 +151,8 @@ def currency_note(
         ("revenue_cents", "gelir"), ("expense_cents", "gider"))
     parts = []
     for f in foreign:
-        bits = [f"{f[k] / 100:,.2f} {f['currency']} {word}" for k, word in keys if f.get(k)]
+        # Written as the Turkish text writes an amount (1.234,56), never the English grouping of a Turkish sentence.
+        bits = [f"{fmt_money(int(f[k]), f['currency'])} {word}" for k, word in keys if f.get(k)]
         parts.append(" ve ".join(bits) if bits else f"{f['currency']} hareketi")
     return (
         lead + f"Toplamlar ve oranlar yalnızca {base} tutarlarıyla hesaplandı; ayrıca "

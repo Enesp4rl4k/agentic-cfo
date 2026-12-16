@@ -34,6 +34,18 @@ export const FOCUS_HREFS: ReadonlySet<string> = new Set([
  */
 export const VIEWER_HREFS: ReadonlySet<string> = new Set(["/bu-hafta", "/nakit-radari"]);
 
+/**
+ * Pages a read-only member can still open by typing the address, whose every request the server refuses: they used to
+ * draw a failure text, an empty state ("no report yet", "upload a document") or a form, each of which says something
+ * untrue about the company. The shell shows the permission sentence and the way back to the week instead.
+ */
+export const VIEWER_REFUSED_PAGES: readonly string[] = ["/bekleyen-kayitlar", "/billing", "/reports", "/pnl"];
+
+/** Whether a read-only member is refused this path (the page itself or one below it). */
+export function isViewerRefusedPage(role: string | null | undefined, pathname: string): boolean {
+  return isReadOnlyViewer(role) && VIEWER_REFUSED_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 export type SizeProfile = "micro" | "small" | "medium";
 
 /**

@@ -27,8 +27,8 @@ from app.core.clock import business_today
 from app.core.turkish import lower_first
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.decision_log import DecisionLog
+from app.services import briefing_answer, decisions
 from app.services import briefing_state as bstate
-from app.services import decisions
 from app.services.briefing_answer import existing_log, key_for, same_answer, statement_target
 from app.services.briefing_held import held_caveat, held_only_sentence
 from app.services.briefing_numbers import _date_parts, verify_narrative_numbers
@@ -589,7 +589,7 @@ async def _record_statement(
         ],
         after={
             "action_type": briefing.action_type, "action_title": briefing.action_title[:200],
-            "action_amount_cents": briefing.action_amount_cents,
+            "action_amount_cents": briefing.action_amount_cents, "currency": briefing_answer.action_currency(briefing),
             "verification": "owner_stated" if response == "done" else None,
         },
         supersedes_id=standing[0].id if standing else None,

@@ -36,7 +36,7 @@ describe("bülten e-postasını serbest bırakma", () => {
   it("shows the held state with the week to the accountant", async () => {
     getBriefingDeliveries.mockResolvedValue([row("held")]);
     show();
-    expect(await screen.findByText(/senin onayını bekliyor/)).toBeTruthy();
+    expect(await screen.findByText(/sizin onayınızı bekliyor/)).toBeTruthy();
     expect(screen.getByText(/1–7 Şubat 2025/)).toBeTruthy();
     expect(getBriefingDeliveries).toHaveBeenCalledWith("brief_org1_202505");
   });

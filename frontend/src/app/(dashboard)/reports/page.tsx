@@ -192,9 +192,9 @@ function JsonPreviewModal({
           >
             {rep.close}
           </button>
-          <a
-            href="#"
-            onClick={(e) => { e.preventDefault(); void downloadReport(report.id, report.report_type); }}
+          <button
+            type="button"
+            onClick={() => { void downloadReport(report.id, report.report_type); }}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground",
               "transition-opacity hover:opacity-90",
@@ -203,7 +203,7 @@ function JsonPreviewModal({
           >
             <Download className="h-3 w-3" />
             {rep.downloadJson}
-          </a>
+          </button>
         </div>
       </div>
     </div>
@@ -289,8 +289,8 @@ function ReportCard({ report }: { report: ReportMeta }) {
 
           {/* Download */}
           {report.has_file ? (
-            <a
-              href="#"
+            <button
+              type="button"
               onClick={handleDownload}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
@@ -311,7 +311,7 @@ function ReportCard({ report }: { report: ReportMeta }) {
                 <Download className="h-3 w-3" aria-hidden="true" />
               )}
               {downloaded ? rep.downloaded : downloading ? rep.preparing : rep.download}
-            </a>
+            </button>
           ) : (
             <span className="text-xs text-muted-foreground">{rep.jsonOnly}</span>
           )}

@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { isReadOnlyViewer } from "@/lib/roles";
 import { formatCurrency } from "@/lib/utils";
 
 /** One non-base currency, summed on its own (backend app/core/currency_totals.py). Kuruş. */
@@ -89,6 +91,7 @@ export function BaseCurrencyNotice({
 }) {
   const { t } = useI18n();
   const copy = t.otherCurrency;
+  const { data: session } = useSession();
   if (state !== "single_unconfirmed" && state !== "ambiguous") return null;
   return (
     <div className="space-y-0.5 text-xs text-amber-400" data-testid="base-currency-notice">
@@ -100,9 +103,14 @@ export function BaseCurrencyNotice({
       ) : (
         <p>{copy.unconfirmed.replace("{base}", base ?? "")}</p>
       )}
-      <Link href={confirmPath} className="underline underline-offset-2">
-        {copy.confirmLink}
-      </Link>
+      {/* The confirming screen is not open to a read-only member: a link there would be a dead end. */}
+      {isReadOnlyViewer(session?.user?.role) ? (
+        <p>{copy.confirmByOwner}</p>
+      ) : (
+        <Link href={confirmPath} className="underline underline-offset-2">
+          {copy.confirmLink}
+        </Link>
+      )}
     </div>
   );
 }

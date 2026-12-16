@@ -8,6 +8,7 @@ import {
   Shield, FileSearch, ShieldCheck, Wifi, WifiOff,
 } from "lucide-react";
 import Link from "next/link";
+import { APP_HOME } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
 import { openFeedback, summarizeError } from "@/lib/feedback-bus";
@@ -213,7 +214,7 @@ export default function DashboardError({ error, reset }: ErrorPageProps) {
           )}
 
           <Link
-            href="/"
+            href={APP_HOME}
             className={cn(
               "inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2",
               "text-sm font-medium text-muted-foreground",

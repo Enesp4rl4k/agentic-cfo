@@ -43,6 +43,12 @@ export function homeAfterSignIn(finished: number | null, role?: string | null): 
   return finished === 0 ? FIRST_STEPS_ROUTE : DAILY_ROUTE;
 }
 
+/**
+ * Where an entry of the menu's "Son analizler" list goes, carrying its job id: the reports of that upload. It used to
+ * be "/?job=", the marketing landing page, so a signed-in owner was shown the sign-up page from their own menu.
+ */
+export const RECENT_ANALYSIS_ROUTE = "/reports";
+
 /** Where an upload lands, carrying its job id. */
 export const POST_UPLOAD_ROUTE = "/pnl";
 

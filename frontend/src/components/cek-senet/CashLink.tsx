@@ -39,7 +39,7 @@ export function CashLink({ items }: Readonly<{ items: CekItem[] }>) {
                 <li key={f.week} className="space-y-0.5 text-sm">
                   <p className="m-0 font-medium">{copy.weekFact.replace("{start}", formatDay(f.start, locale)).replace("{end}", formatDay(f.end, locale))}</p>
                   <p className="m-0">
-                    {copy.weekDue}: <span className="tc-mono">{money(f.dueCents)}</span>
+                    {f.week === 1 ? copy.weekDue : copy.weekDueLater}: <span className="tc-mono">{money(f.dueCents)}</span>
                   </p>
                   <p className="m-0">
                     {copy.weekBalance}: <span className="tc-mono">{f.balanceCents === null ? copy.balanceUnknown : money(f.balanceCents)}</span>

@@ -111,9 +111,7 @@ export default function BillingPage() {
           <p className="text-muted-foreground">{t.billing.uploadsLine.replace("{n}", String(uploads))}</p>
         )}
         <p>{t.billing.noCheckout}</p>
-        <p className="font-medium">
-          {supportContact ? t.billing.contactLine.replace("{contact}", supportContact) : t.billing.contactAdmin}
-        </p>
+        {supportContact && <p className="font-medium">{t.billing.contactLine.replace("{contact}", supportContact)}</p>}
       </main>
     );
   }
