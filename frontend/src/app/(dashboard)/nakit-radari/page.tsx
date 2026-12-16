@@ -35,6 +35,7 @@ import { RadarAnswer } from "@/components/radar/RadarAnswer";
 import { BalanceDetails } from "@/components/radar/BalanceDetails";
 import { Runway, Shortfall, StartingCash } from "@/components/radar/CashStatus";
 import { mayShowVerifiedBadge } from "@/lib/radar-evidence";
+import { isStaleVerdict, routeWeeks } from "@/lib/radar-verdict";
 import { WeekDetail } from "@/components/radar/WeekDetail";
 import { BasisSplitLine, hasUnverifiedTax, TaxRulesNote } from "@/components/radar/basis";
 
@@ -204,27 +205,29 @@ function WeekRow({
   const below = known && week.end_balance_cents < 0;
   return (
     <tr className={cn("border-t border-border", gapWeek === week.week && "bg-destructive/5", selected && "bg-muted")}>
-      <td className="px-3 py-1 tabular-nums">
+      <td className="px-1 py-1 tabular-nums sm:px-3">
         <button
           type="button"
           onClick={() => onSelect(week.week)}
           aria-pressed={selected}
           aria-label={pickLabel}
-          className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md px-2 font-medium hover:bg-muted"
+          className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md px-1 font-medium sm:px-2 hover:bg-muted"
         >
           {week.week}
         </button>
+        {/* On a phone the dates column is gone (it pushed the balance off screen): the dates sit under the week. */}
+        <span className="block text-[11px] text-muted-foreground sm:hidden">{formatDateRange(week.start_date, week.end_date, locale)}</span>
       </td>
-      <td className="px-3 py-2 text-xs text-muted-foreground tabular-nums">{formatDateRange(week.start_date, week.end_date, locale)}</td>
-      <td className="px-3 py-2 text-right tabular-nums">
+      <td className="hidden px-3 py-2 text-xs text-muted-foreground tabular-nums sm:table-cell">{formatDateRange(week.start_date, week.end_date, locale)}</td>
+      <td className="px-2 py-2 text-right tabular-nums sm:px-3">
         {week.inflow_cents ? fmt(week.inflow_cents / 100) : "–"}
         <BasisSplitLine split={week.inflow_basis} copy={copy} fmt={fmt} />
       </td>
-      <td className="px-3 py-2 text-right tabular-nums">
+      <td className="px-2 py-2 text-right tabular-nums sm:px-3">
         {week.outflow_cents ? fmt(week.outflow_cents / 100) : "–"}
         <BasisSplitLine split={week.outflow_basis} copy={copy} fmt={fmt} />
       </td>
-      <td className={cn("px-3 py-2 text-right font-medium tabular-nums", below && "text-destructive")}>
+      <td className={cn("sticky right-0 bg-card px-2 py-2 text-right font-medium tabular-nums sm:px-3", below && "text-destructive")} data-testid="balance-cell">
         {fmt(week.end_balance_cents / 100)}
       </td>
     </tr>
@@ -244,27 +247,31 @@ function Weeks({
   selected: number | null;
   onSelect: (week: number) => void;
 }) {
-  const known = radar.starting_cash_cents !== null;
+  // A balance too old to net against is not a balance column: the cumulative movement is shown, and said so.
+  const stale = isStaleVerdict(radar);
+  const known = radar.starting_cash_cents !== null && !stale;
+  const weeks = routeWeeks(radar);
   return (
     <Card className="overflow-x-auto p-0">
       <p className="px-4 pt-4 text-sm font-semibold">{copy.weekly}</p>
-      <table className="mt-2 w-full text-sm">
+      {stale && <p className="m-0 px-4 pt-1 text-xs text-muted-foreground" data-testid="stale-weeks-note">{copy.staleWeeksNote}</p>}
+      <table className="mt-2 w-full text-xs sm:text-sm">
         <thead>
           <tr className="text-left text-xs text-muted-foreground">
-            <th className="px-3 py-2 font-medium">{copy.colWeek}</th>
-            <th className="px-3 py-2 font-medium">{copy.colDates}</th>
-            <th className="px-3 py-2 text-right font-medium">{copy.colIn}</th>
-            <th className="px-3 py-2 text-right font-medium">{copy.colOut}</th>
-            <th className="px-3 py-2 text-right font-medium">{known ? copy.colBalance : copy.colMovement}</th>
+            <th className="px-1 py-2 font-medium sm:px-3">{copy.colWeek}</th>
+            <th className="hidden px-3 py-2 font-medium sm:table-cell">{copy.colDates}</th>
+            <th className="px-2 py-2 text-right font-medium sm:px-3">{copy.colIn}</th>
+            <th className="px-2 py-2 text-right font-medium sm:px-3">{copy.colOut}</th>
+            <th className="sticky right-0 bg-card px-2 py-2 text-right font-medium sm:px-3">{known ? copy.colBalance : copy.colMovement}</th>
           </tr>
         </thead>
         <tbody>
-          {radar.weeks.map((week) => (
+          {weeks.map((week) => (
             <WeekRow
               key={week.week}
               week={week}
               known={known}
-              gapWeek={radar.shortfall?.week ?? null}
+              gapWeek={isStaleVerdict(radar) ? null : (radar.shortfall?.week ?? null)}
               selected={selected === week.week}
               onSelect={onSelect}
               pickLabel={copy.weekPick.replace("{week}", String(week.week))}
@@ -375,13 +382,14 @@ function isEmpty(radar: CashRadar): boolean {
 
 /** The week to open first: the gap's week, otherwise the week the route is lowest. */
 function defaultWeek(radar: CashRadar): number | null {
-  if (radar.shortfall) return radar.shortfall.week;
+  if (radar.shortfall && !isStaleVerdict(radar)) return radar.shortfall.week;
   if (radar.weeks.length === 0) return null;
   return radar.weeks.reduce((low, w) => (w.end_balance_cents < low.end_balance_cents ? w : low), radar.weeks[0]).week;
 }
 
 function Headline({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; fmt: Fmt }) {
-  if (radar.weeks.length === 0) return null;
+  // The two big figures are a verdict on this week's cash: none from a balance that is too old.
+  if (radar.weeks.length === 0 || isStaleVerdict(radar)) return null;
   const known = radar.starting_cash_cents !== null;
   const lowest = Math.min(...radar.weeks.map((w) => w.end_balance_cents));
   const last = radar.weeks[radar.weeks.length - 1].end_balance_cents;
@@ -503,8 +511,8 @@ export default function NakitRadariPage() {
               <>
                 <Card className="overflow-x-auto p-5">
                   <RadarCurve
-                    weeks={radar.weeks}
-                    known={radar.starting_cash_cents !== null}
+                    weeks={routeWeeks(radar)}
+                    known={radar.starting_cash_cents !== null && !isStaleVerdict(radar)}
                     selected={selectedWeek}
                     onSelect={setPickedWeek}
                     copy={copy}

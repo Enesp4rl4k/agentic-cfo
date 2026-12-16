@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/hooks/useI18n";
 import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
+import { isUnpublished } from "./notice-state";
 import { AiEgressCard } from "./AiEgressCard";
 import { CompanyPrivacy } from "./CompanyPrivacy";
 import { RetentionCard } from "./RetentionCard";
-import { detailOf, downloadBlob, safeHref, type NoticeStatus, type PrivacyOverview } from "./types";
+import { detailOf, downloadBlob, safeHref, type AiStatus, type NoticeStatus, type PrivacyOverview } from "./types";
 
 /** Settings > Veri ve gizlilik. One call (`GET /privacy/overview`) feeds every section. */
 export function PrivacyPanel() {
@@ -54,10 +55,16 @@ export function PrivacyPanel() {
           {data.third_parties.map((tp) => (
             <li key={tp.key} className="space-y-1 text-sm">
               <p className="font-medium">{p.thirdParties.items[tp.key]?.name ?? tp.name}</p>
-              <p>{p.thirdParties.items[tp.key]?.sends ?? tp.sends}</p>
-              <p className={tp.masked ? "text-emerald-700" : "text-amber-700"}>
-                {tp.masked ? (tp.key === "llm_provider" ? p.thirdParties.maskedPartly : p.thirdParties.masked) : p.thirdParties.notMasked}
-              </p>
+              {tp.key === "llm_provider" && <AiStatusLine ai={data.ai} />}
+              {/* With the model off nothing is sent: the description of what would go, and its masking, are not said. */}
+              {(tp.key !== "llm_provider" || data.ai?.enabled === true) && (
+                <>
+                  <p>{p.thirdParties.items[tp.key]?.sends ?? tp.sends}</p>
+                  <p className={tp.masked ? "text-emerald-700" : "text-amber-700"}>
+                    {tp.masked ? (tp.key === "llm_provider" ? p.thirdParties.maskedPartly : p.thirdParties.masked) : p.thirdParties.notMasked}
+                  </p>
+                </>
+              )}
             </li>
           ))}
         </ul>
@@ -68,6 +75,19 @@ export function PrivacyPanel() {
   );
 }
 
+/** The one sentence about whether company data goes to a model here: from the server's setting, never from a default. */
+function AiStatusLine({ ai }: { ai: AiStatus | undefined }) {
+  const { t } = useI18n();
+  const p = t.settingsPrivacy;
+  if (!ai) return <p role="status" className="text-muted-foreground">{p.thirdParties.aiStatusLoading}</p>;
+  if (!ai.enabled) return <p className="font-medium" data-testid="ai-status">{p.thirdParties.aiOff}</p>;
+  const mode = p.aiEgress.modes[ai.mode].label;
+  const text = ai.provider_host
+    ? p.thirdParties.aiOn.replace("{mode}", mode).replace("{provider}", ai.provider_host)
+    : p.thirdParties.aiOnNoProvider.replace("{mode}", mode);
+  return <p className="font-medium" data-testid="ai-status">{text}</p>;
+}
+
 function Notices({ notices, locale, onAccepted }: {
   notices: [string, string, NoticeStatus][];
   locale: string;
@@ -76,8 +96,9 @@ function Notices({ notices, locale, onAccepted }: {
   const { t } = useI18n();
   const n = t.settingsPrivacy.notices;
   const [busy, setBusy] = useState(false);
-  const pending = notices.filter(([, , s]) => s.must_accept);
-  const blocked = pending.some(([, , s]) => s.acceptable === false);
+  // Only a published text is asked about; an unpublished one says so and is asked when it is (same rule as the sign-in gate).
+  const pending = notices.filter(([, , s]) => s.must_accept && !isUnpublished(s));
+  const blocked = notices.some(([, , s]) => s.must_accept && s.acceptable === false);
 
   async function accept() {
     setBusy(true);
@@ -102,14 +123,14 @@ function Notices({ notices, locale, onAccepted }: {
             <span className="text-muted-foreground">{n.version.replace("{v}", s.version)}</span>
             {safeHref(s.url) ? <a href={safeHref(s.url) ?? undefined} className="underline" target="_blank" rel="noreferrer">{n.openText}</a> : <span className="text-muted-foreground">{n.noLink.replace("{doc}", label)}</span>}
             {s.must_accept
-              ? <span className="text-amber-700">{n.mustAccept}</span>
+              ? (!isUnpublished(s) && <span className="text-amber-700">{n.mustAccept}</span>)
               : s.accepted_at && <span className="text-muted-foreground">{n.acceptedOn.replace("{date}", new Date(s.accepted_at).toLocaleDateString(locale))}</span>}
           </li>
         ))}
       </ul>
-      {blocked && <p role="alert" className="text-sm text-amber-700">{t.noticeGate.blocked}</p>}
+      {blocked && <p role="alert" className="text-sm text-amber-700">{t.noticeGate.blocked} {t.noticeGate.blockedNext}</p>}
       {pending.length > 0 && (
-        <button type="button" disabled={busy || blocked} onClick={() => void accept()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={() => void accept()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           {busy ? n.saving : n.accept}
         </button>
       )}

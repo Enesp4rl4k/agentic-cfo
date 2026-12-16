@@ -351,4 +351,65 @@ describe("Müşteri ve tedarikçi adlarını gizle", () => {
     const list = await screen.findByRole("region", { name: "Hazırlanan özetler" });
     await within(list).findByText(/Müşteri ve tedarikçi adları gizlendi/);
   });
+
+  describe("an old freshest statement: no verdict anywhere", () => {
+    const account = (name: string, as_of: string, over: Record<string, unknown> = {}) => ({
+      name, as_of, balance_cents: 100_000_00, basis: "known", behind_days: 0, currency: "TRY", currency_assumed: false, gaps: [],
+      identity_uncertain: false, lagging: false, statements: 1, ...over,
+    });
+    const oldRadar = (over: Record<string, unknown> = {}) => radar({
+      anchor_date: "2025-01-10", starting_cash_cents: 100_000_00,
+      opening_cash: { ...openingCashFixture, stale: true, age_days: 273, as_of: "2024-04-12", accounts: [account("Garanti", "2024-04-12")] },
+      weeks: [week(1, { end_balance_cents: 100_000_00 }), week(2, { end_balance_cents: 100_000_00 })], ...over,
+    });
+    const STALE_SENTENCE = "Son ekstre 12 Nisan 2024 — 273 gün önce. Bu haftanın nakit durumu bu veriyle söylenemez.";
+    const noVerdict = (text: string) => {
+      expect(text).toContain(STALE_SENTENCE);
+      expect(text).not.toMatch(/eksiye düşmüyor|eksiye düşüyor|Nakit açığı/);
+    };
+
+    it("/bu-hafta replaces the cash verdict with the missing-data state and an upload link", async () => {
+      getCashRadar.mockResolvedValue(oldRadar());
+      renderWithQuery(<BuHaftaPage />);
+      const section = await screen.findByTestId("stale-verdict");
+      noVerdict(section.closest("section")?.textContent ?? "");
+      expect(within(section).getByRole("link", { name: "Güncel ekstreyi yükleyin" }).getAttribute("href")).toBe("/baglan");
+      expect(screen.getByText("Son bilinen bakiye")).toBeTruthy();
+      expect(screen.queryByText("Başlangıç nakdi")).toBeNull();
+    });
+
+    it("/bu-hafta/yazdir prints the same state, not a verdict", async () => {
+      getCashRadar.mockResolvedValue(oldRadar({ shortfall: { week: 2, week_start: "2025-01-13", week_end: "2025-01-19", shortfall_cents: 5_000_00, driver: "x", actions: [] } }));
+      showPrint();
+      const cash = await within(sheet()).findByRole("region", { name: "Nakit durumu" });
+      await within(cash).findByTestId("stale-verdict");
+      noVerdict(cash.textContent ?? "");
+    });
+
+    it("a current balance still gets its verdict sections (no stale state)", async () => {
+      getCashRadar.mockResolvedValue(radar({ opening_cash: { ...openingCashFixture, accounts: [account("Ana", "2025-01-09")] } }));
+      showPrint();
+      const cash = await within(sheet()).findByRole("region", { name: "Nakit durumu" });
+      expect(within(cash).queryByTestId("stale-verdict")).toBeNull();
+      expect(cash.textContent).toContain("13 hafta içinde bakiye eksiye düşmüyor.");
+    });
+
+    it("lists a stale second account apart, with its date, age and balance, and says it was not added", async () => {
+      const opening = {
+        ...openingCashFixture, balance_cents: 528_578_00, as_of: "2025-01-09",
+        accounts: [account("Garanti", "2025-01-09", { balance_cents: 528_578_00 })],
+        left_out: [{ name: "banka_akbank_csv.csv", job_id: "j2", as_of: "2024-03-24", balance_cents: 5_975_960_13, currency: "TRY", behind_days: 292, age_days: 292 }],
+      };
+      getCashRadar.mockResolvedValue(radar({ starting_cash_cents: 528_578_00, opening_cash: opening }));
+      showPrint();
+      const cash = await within(sheet()).findByRole("region", { name: "Nakit durumu" });
+      const line = await within(cash).findByTestId("left-out-accounts");
+      expect(line.textContent).toContain("banka_akbank_csv.csv: son ekstre 24 Mart 2024 (292 gün önce), bakiyesi");
+      expect(line.textContent).toContain("5.975.960");
+      expect(line.textContent).toContain("güncel olmadığı için kasaya eklenmedi. Güncel ekstreyi yükleyin.");
+      expect(within(line).getByRole("link", { name: "Güncel ekstreyi yükleyin." }).getAttribute("href")).toBe("/baglan");
+      expect(cash.textContent).toContain("1 hesap, 9 Ocak ekstresi");
+      expect(cash.textContent).not.toContain("6.504.538");
+    });
+  });
 });

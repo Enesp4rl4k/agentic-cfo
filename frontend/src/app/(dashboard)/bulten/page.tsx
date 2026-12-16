@@ -25,6 +25,7 @@ import {
 import { getCashRadar, getPossibleDuplicates, getProposedSettlements } from "@/lib/api/ledger";
 import { listPlanChanges } from "@/lib/api/planChanges";
 import { cn } from "@/lib/utils";
+import { isStaleVerdict, routeWeeks } from "@/lib/radar-verdict";
 
 const BRIEFING_KEY = ["monday-briefing"];
 
@@ -52,7 +53,11 @@ function Stats({ briefing, copy, fmt }: Readonly<{ briefing: MondayBriefing; cop
   const { org } = useOrgSettings();
   const known = briefing.balance_known;
   // The opening balance is a statement's, not today's: it is labelled with the statement's day.
-  const cashLabel = briefing.balance_as_of
+  // A balance older than the staleness limit is the "last known" one and has no week-end figure beside it.
+  const stale = briefing.balance_stale;
+  const cashLabel = stale
+    ? t.cashRadar.lastKnownBalance
+    : briefing.balance_as_of
     ? t.cashRadar.cashAsOf.replace("{date}", formatDay(briefing.balance_as_of, org?.locale || "tr-TR"))
     : copy.statToday;
   return (
@@ -61,7 +66,7 @@ function Stats({ briefing, copy, fmt }: Readonly<{ briefing: MondayBriefing; cop
         <Stat label={cashLabel} value={fmt(briefing.starting_cash_cents / 100)} negative={briefing.starting_cash_cents < 0} />
       )}
       <Stat label={copy.statNet} value={fmt(briefing.net_change_cents / 100)} negative={briefing.net_change_cents < 0} />
-      {known && <Stat label={copy.statEnd} value={fmt(briefing.end_balance_cents / 100)} negative={briefing.end_balance_cents < 0} />}
+      {known && !stale && <Stat label={copy.statEnd} value={fmt(briefing.end_balance_cents / 100)} negative={briefing.end_balance_cents < 0} />}
       {briefing.approaching_amount_cents > 0 && (
         <Stat
           label={copy.statNext}
@@ -106,8 +111,8 @@ function Route({ copy, fmt }: Readonly<{ copy: Copy; fmt: Fmt }>) {
         </Link>
       </div>
       <RadarCurve
-        weeks={radar.weeks}
-        known={radar.starting_cash_cents !== null}
+        weeks={routeWeeks(radar)}
+        known={radar.starting_cash_cents !== null && !isStaleVerdict(radar)}
         selected={null}
         onSelect={() => {}}
         copy={t.cashRadar}

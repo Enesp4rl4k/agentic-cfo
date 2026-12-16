@@ -103,34 +103,67 @@ describe("NoticeGate", () => {
     expect(auth.signOut).toHaveBeenCalledWith({ callbackUrl: "/auth/login" });
   });
 
-  it("says plainly when a text has no link yet, and still offers sign-out", async () => {
-    client.get.mockResolvedValue({ data: { data: { ...state(true, false), privacy_notice: doc("taslak-1", true, null) } } });
-    mount();
-    expect(await screen.findByText(tr.noticeGate.noLink.replace("{doc}", tr.settingsPrivacy.notices.privacyNotice))).toBeTruthy();
-    expect(screen.getByRole("button", { name: tr.noticeGate.signOut })).toBeTruthy();
-  });
+  const NOT_PUBLISHED = (label: string) => tr.noticeGate.notPublished.replace("{doc}", label);
+  const PRIVACY = tr.settingsPrivacy.notices.privacyNotice;
+  const unpublished = (extra: Record<string, unknown> = {}) => ({ ...doc("taslak-1", true, null), ...extra });
 
-  it("closes the accept step when the server says the unpublished text may not be accepted here (production)", async () => {
-    client.get.mockResolvedValue({ data: { data: { ...state(true, false), privacy_notice: { ...doc("taslak-1", true, null), acceptable: false }, blocked: true } } });
+  it("asks nobody to confirm a text that is not published: where the app may open it says so plainly and opens", async () => {
+    client.get.mockResolvedValue({ data: { data: { ...state(true, false), privacy_notice: unpublished({ published: false, acceptable: true }) } } });
     mount();
-    expect(await screen.findByText(tr.noticeGate.blocked)).toBeTruthy();
-    expect(screen.getByRole("button", { name: tr.noticeGate.accept })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: tr.noticeGate.accept }));
+    expect(await screen.findByText(APP)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Aydınlatma metni henüz yayımlanmadı; yayımlandığında onayınız istenecek.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: tr.noticeGate.accept })).toBeNull();
     expect(client.post).not.toHaveBeenCalled();
   });
 
-  it("keeps the accept step open where the server allows it (a development host)", async () => {
-    client.get.mockResolvedValue({ data: { data: { ...state(true, false), privacy_notice: { ...doc("taslak-1", true, null), acceptable: true } } } });
+  it("on a production host without a published text it closes the app, says why and what happens next, and offers no accept button", async () => {
+    client.get.mockResolvedValue({ data: { data: { ...state(true, false), privacy_notice: unpublished({ acceptable: false }), blocked: true } } });
     mount();
-    expect(await screen.findByRole("button", { name: tr.noticeGate.accept })).not.toBeDisabled();
-    expect(screen.queryByText(tr.noticeGate.blocked)).toBeNull();
+    expect(await screen.findByText(tr.noticeGate.blocked)).toBeTruthy();
+    expect(screen.getByText(tr.noticeGate.blockedNext)).toBeTruthy();
+    expect(screen.getByText(NOT_PUBLISHED(PRIVACY))).toBeTruthy();
+    expect(screen.queryByRole("button", { name: tr.noticeGate.accept })).toBeNull();
+    expect(screen.queryByText(tr.noticeGate.consequence)).toBeNull();
+    expect(screen.queryByText(APP)).toBeNull();
+    expect(screen.getByRole("button", { name: tr.noticeGate.signOut })).toBeTruthy();
+    expect(client.post).not.toHaveBeenCalled();
+  });
+
+  it("never offers 'Okudum, kabul ediyorum' for an unpublished text, whatever the host", async () => {
+    for (const acceptable of [true, false, undefined]) {
+      client.get.mockResolvedValue({ data: { data: { ...state(true, true), privacy_notice: unpublished({ acceptable }), terms: unpublished({ acceptable }) } } });
+      const { unmount } = mount();
+      await screen.findByRole("status");
+      expect(screen.queryByText("Okudum, kabul ediyorum")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("asks only about the published text and records only that one, then opens with the other said plainly", async () => {
+    client.get.mockResolvedValue({ data: { data: { ...state(true, true), terms: unpublished({ acceptable: true }) } } });
+    client.post.mockResolvedValue({ data: { data: { recorded: ["privacy_notice"], notices: { ...state(false, true), terms: unpublished({ acceptable: true }) } } } });
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: tr.noticeGate.accept }));
+    await waitFor(() => expect(client.post).toHaveBeenCalledWith("/privacy/notices/accept", { privacy_notice: "taslak-1" }));
+    expect(await screen.findByText(APP)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe(NOT_PUBLISHED(tr.settingsPrivacy.notices.terms));
+  });
+
+  it("says why when the server refuses an acceptance (422), not 'try again'", async () => {
+    serve(state(true, false));
+    client.post.mockRejectedValue(Object.assign(new Error("closed"), { status: 422 }));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: tr.noticeGate.accept }));
+    expect(await screen.findByText(tr.noticeGate.blocked)).toBeTruthy();
+    expect(screen.queryByText(tr.noticeGate.acceptFailed)).toBeNull();
   });
 
   it("renders the link only for an http(s) URL, never javascript: or a relative value", async () => {
     for (const bad of ["javascript:alert(1)", "data:text/html,x", "/aydinlatma", "TBD"]) {
       client.get.mockResolvedValue({ data: { data: { ...state(true, false), privacy_notice: doc("taslak-1", true, bad) } } });
       const { unmount } = mount();
-      expect(await screen.findByText(tr.noticeGate.noLink.replace("{doc}", tr.settingsPrivacy.notices.privacyNotice))).toBeTruthy();
+      expect(await screen.findByText(NOT_PUBLISHED(PRIVACY))).toBeTruthy();
       expect(screen.queryByRole("link")).toBeNull();
       unmount();
     }

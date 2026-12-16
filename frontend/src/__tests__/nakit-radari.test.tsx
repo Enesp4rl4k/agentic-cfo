@@ -62,7 +62,7 @@ describe("Nakit Radarı", () => {
     getCashRadar.mockResolvedValue(radar());
     show();
     expect(await screen.findByText("Başlangıç nakdi")).toBeTruthy();
-    expect(screen.getByText("1 Ocak ekstresine göre kasa")).toBeTruthy();
+    expect(screen.getByText("1 hesap, 1 Ocak ekstresi")).toBeTruthy();
     expect(screen.getByText("Bakiye")).toBeTruthy();
     expect(screen.queryByText("Banka bakiyesi bilinmiyor")).toBeNull();
   });

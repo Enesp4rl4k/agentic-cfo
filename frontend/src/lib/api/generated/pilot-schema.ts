@@ -438,6 +438,7 @@ export interface components {
              * @default []
              */
             unproven_statements: components["schemas"]["UnprovenStatementOut"][];
+            verdict: components["schemas"]["VerdictOut"];
             /** Weeks */
             weeks: components["schemas"]["RadarWeekOut"][];
         };
@@ -714,6 +715,32 @@ export interface components {
             /** Rows */
             rows: number;
         };
+        /**
+         * LeftOutAccountOut
+         * @description An account whose last statement is too old against the freshest one: NOT in the starting cash, listed apart.
+         */
+        LeftOutAccountOut: {
+            /**
+             * Age Days
+             * @default 0
+             */
+            age_days: number;
+            /** As Of */
+            as_of: string;
+            /** Balance Cents */
+            balance_cents: number;
+            /**
+             * Behind Days
+             * @default 0
+             */
+            behind_days: number;
+            /** Currency */
+            currency: string;
+            /** Job Id */
+            job_id?: string | null;
+            /** Name */
+            name?: string | null;
+        };
         /** MondayBriefing */
         MondayBriefing: {
             /** Action Amount Cents */
@@ -876,6 +903,11 @@ export interface components {
              * @default false
              */
             identity_uncertain: boolean;
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: components["schemas"]["LeftOutAccountOut"][];
             /** Source Filename */
             source_filename: string | null;
             /** Source Job Id */
@@ -1268,6 +1300,28 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VerdictOut
+         * @description What the radar may say about this week's cash (`services.radar_verdict`): no_balance | stale | gap | clear.
+         */
+        VerdictOut: {
+            /** Age Days */
+            age_days?: number | null;
+            /** As Of */
+            as_of?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_balance" | "stale" | "gap" | "clear";
+            /** Text */
+            text?: string | null;
+            /**
+             * Upload Path
+             * @default /baglan
+             */
+            upload_path: string;
         };
         /** Veri */
         Veri: {

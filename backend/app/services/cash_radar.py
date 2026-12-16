@@ -55,6 +55,7 @@ from app.services.radar_inflow_scope import inflow_scope
 from app.services.radar_items import ASSUMED, ESTIMATED, KNOWN, RadarItem, week_index
 from app.services.radar_obligations import projected_obligations
 from app.services.radar_runway_note import annotate_runway
+from app.services.radar_verdict import cash_verdict
 from app.services.reconciliation import payment_behaviour
 
 HORIZON_WEEKS = 13
@@ -100,6 +101,9 @@ class OpeningCash:
     # (`identity_note` says so) and the owner is asked whether they are one account.
     identity_uncertain: bool = False
     identity_note: str | None = None
+    # Accounts of the radar's currency whose last statement is too old against the freshest one (`bank_accounts.split_stale`):
+    # NOT in `balance_cents`, listed with their own date and balance. {name, as_of, balance_cents, currency, age_days}.
+    left_out: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -166,6 +170,8 @@ class CashRadar:
     ledger_update: str | None = None
     # What the inflows are (`radar_inflow_scope`): said wherever a gap or a negative week is stated.
     inflow_scope: dict[str, Any] | None = None
+    # What the radar may say about this week's cash (`radar_verdict`): no_balance | stale | gap | clear.
+    verdict: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -192,6 +198,9 @@ def _opening_cash(balance: dict[str, Any] | None, anchor: date) -> OpeningCash |
         accounts=[dict(a) for a in balance.get("accounts") or []],
         identity_uncertain=bool(balance.get("uncertain")),
         identity_note=balance.get("identity_note"),
+        left_out=[
+            {**a, "age_days": balance_age(a["as_of"], anchor, limit)[0]} for a in balance.get("left_out") or []
+        ],
     )
 
 
@@ -418,6 +427,7 @@ async def compute_cash_radar(
             actions=_actions(first_gap + 1, lowest, collect, pays, cur),
         )
 
+    opening_cash = _opening_cash(balance, anchor)
     return CashRadar(
         anchor_date=anchor.isoformat(),
         starting_cash_cents=balance["balance_cents"] if balance else None,
@@ -433,7 +443,8 @@ async def compute_cash_radar(
         not_included=not_included,
         recurring_payables_cents=total_recurring_cents,
         tax_obligations_cents=total_tax_cents,
-        opening_cash=_opening_cash(balance, anchor),
+        opening_cash=opening_cash,
+        verdict=cash_verdict(balance["balance_cents"] if balance else None, opening_cash, shortfall),
         other_currency_balances=balances["other_currencies"],
         unproven_statements=balances["excluded"],
         account_questions=balances["questions"],
