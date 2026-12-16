@@ -105,7 +105,7 @@ def test_a_row_with_no_currency_is_unknown_never_the_base_whether_mapping_or_obj
 def test_the_note_says_what_was_left_out_and_nothing_when_nothing_was():
     assert currency_note("TRY", []) is None
     note = currency_note("TRY", [{"currency": "USD", "revenue_cents": 0, "expense_cents": 1_240_000}])
-    assert note is not None and "12,400.00 USD gider" in note and "çevrilmedi" in note
+    assert note is not None and "12.400,00 USD gider" in note and "çevrilmedi" in note
 
 
 # -- the ledger summary -----------------------------------------------------------------------

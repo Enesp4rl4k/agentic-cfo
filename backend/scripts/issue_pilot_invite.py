@@ -23,9 +23,29 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 
+def address_refusal(email: str) -> str | None:
+    """Why this address cannot receive an invitation (the same check the API's e-mail fields make), or None.
+
+    The API refuses such an address when an operator types it; this host command went straight to the invitation and
+    issued a dead one to an address no mail can reach (`.test`, `.invalid`, a missing domain).
+    """
+    from email_validator import EmailNotValidError, validate_email
+
+    try:
+        validate_email(email, check_deliverability=False)
+    except EmailNotValidError as err:
+        return f"NOT CREATED: the address {email!r} is not a valid e-mail address ({err})."
+    return None
+
+
 async def run(email: str, company: str) -> int:
     from app.database import engine, get_session_factory
     from app.services import outbox, pilot_invites
+
+    refusal = address_refusal(email)
+    if refusal:
+        print(refusal)
+        return 1
 
     async with get_session_factory(engine())() as db:
         try:

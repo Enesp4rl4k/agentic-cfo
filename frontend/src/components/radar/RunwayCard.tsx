@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
 
 type Copy = ReturnType<typeof useI18n>["t"]["cashRadar"];
 
+/** A runway explanation longer than this is folded behind "how it was worked out". */
+const RUNWAY_FOLD_CHARS = 240;
+
 /**
  * The measured runway, as the server worded it (backend app/services/runway.py: the forecast's own
  * computation, read by the radar and the Monday briefing). The page computes nothing: a number is
@@ -62,6 +65,9 @@ export function RunwayCard({
   } else if (!measured) {
     value = copy.runwayUnknown;
   }
+  // The figure is in the header; the working behind it (month by month, what was left out) is a long paragraph that
+  // is not read first, so it opens on request. An unknown runway keeps its reason in plain view.
+  const fold = months !== null && text.length > RUNWAY_FOLD_CHARS;
   return (
     <Card
       className={cn("space-y-2 p-4", critical && "border-destructive", attend && "border-2 border-amber-500")}
@@ -86,9 +92,16 @@ export function RunwayCard({
         )}
       </div>
       {basis === "assumed" && <p className="m-0 text-xs text-muted-foreground">{copy.runwayAssumedHint}</p>}
-      <p className="m-0 text-sm text-muted-foreground" data-testid="runway-text">
-        {proseDates(text, locale)}
-      </p>
+      {fold ? (
+        <details className="text-sm text-muted-foreground">
+          <summary className="cursor-pointer">{copy.runwayHow}</summary>
+          <p className="m-0 mt-1" data-testid="runway-text">{proseDates(text, locale)}</p>
+        </details>
+      ) : (
+        <p className="m-0 text-sm text-muted-foreground" data-testid="runway-text">
+          {proseDates(text, locale)}
+        </p>
+      )}
       {methodNote && <p className="m-0 text-xs text-muted-foreground" data-testid="runway-method">{methodNote}</p>}
       {gapNote && <p className="m-0 text-xs font-medium" data-testid="runway-gap-note">{gapNote}</p>}
       {uploadHref && canUpload && (

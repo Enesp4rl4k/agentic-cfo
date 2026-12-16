@@ -17,9 +17,9 @@ interface SemanticMetricsPanelProps {
   maxItems?: number;
 }
 
-function metricLabel(metricId: string): string {
-  const tail = metricId.split(".").pop() ?? metricId;
-  return tail.replace(/_/g, " ");
+/** The owner's word for a metric; one without a Turkish name is called what it is, never by its key. */
+export function metricLabel(metricId: string, names: Record<string, string>, fallback: string): string {
+  return names[metricId] ?? fallback;
 }
 
 export function SemanticMetricsPanel({
@@ -61,8 +61,8 @@ export function SemanticMetricsPanel({
             )}
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs text-muted-foreground capitalize">
-                {metricLabel(m.metric_id)}
+              <p className="text-xs text-muted-foreground">
+                {metricLabel(m.metric_id, t.evidenceUi.metricNames, t.evidenceUi.metricOther)}
               </p>
               <ArrowUpRight
                 className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
@@ -70,10 +70,7 @@ export function SemanticMetricsPanel({
               />
             </div>
             <p className="mt-1 text-lg font-semibold tabular-nums">
-              {formatMetricValue(m)}
-            </p>
-            <p className="mt-1 font-mono text-[10px] text-primary/80">
-              {m.metric_id}
+              {formatMetricValue(m, { yes: t.evidenceUi.yes, no: t.evidenceUi.no })}
             </p>
           </Link>
         ))}

@@ -43,7 +43,7 @@ function HakSatiri({ hak }: Readonly<{ hak: YuklemeHakki }>) {
   return (
     <p data-testid="upload-allowance" className={cn("m-0 text-sm", hak.left === 0 ? "font-medium text-destructive" : "text-muted-foreground")}>
       {text}{" "}
-      {hak.left === 0 && <Link href="/billing" className="underline underline-offset-2">{copy.billingLink}</Link>}
+      {hak.left === 0 && <><Link href="/billing" className="underline underline-offset-2">{copy.billingLink}</Link>.</>}
     </p>
   );
 }
@@ -111,7 +111,12 @@ export default function BaglanPage() {
   }
 
   async function gonder(files: File[], secimler?: Record<string, string>) {
-    if (!files.length || hakBitti) return;
+    if (!files.length) return;
+    if (hakBitti) {
+      // A file dropped on a full month is refused out loud, not ignored.
+      setHata(t.firstRun.uploadAllowance.noneShort);
+      return;
+    }
     setYukleniyor(true);
     setHata(null);
     setDosyalar((d) => ({ ...d, ...Object.fromEntries(files.map((f) => [f.name, f])) }));
@@ -298,23 +303,44 @@ export default function BaglanPage() {
               {baglan.help.body}
             </p>
             <div className="mt-3 space-y-3">
-              {Array.from(gruplu.entries()).map(([alan, liste]) => (
-                <div key={alan}>
-                  <p className="text-xs font-medium">{baglan.areas[alan] ?? alan}</p>
-                  <ul className="mt-0.5 space-y-0.5">
-                    {liste.map((t) => (
-                      <li key={t.tur} className="text-xs text-muted-foreground">{t.etiket}</li>
-                    ))}
-                  </ul>
-                </div>
+              {Array.from(gruplu.entries()).filter(([alan]) => alan === NAKIT_ALANI).map(([alan, liste]) => (
+                <TurGrubu key={alan} baslik={baglan.areas[alan] ?? alan} liste={liste} />
               ))}
             </div>
+            {/* The cash product's own kinds are listed above; the rest only feed the experimental screens and are folded away. */}
+            {Array.from(gruplu.entries()).some(([alan]) => alan !== NAKIT_ALANI) && (
+              <details className="mt-3 text-xs">
+                <summary className="cursor-pointer text-muted-foreground">{baglan.help.otherKinds}</summary>
+                <p className="mt-1 text-muted-foreground">{baglan.help.otherKindsNote}</p>
+                <div className="mt-2 space-y-3">
+                  {Array.from(gruplu.entries()).filter(([alan]) => alan !== NAKIT_ALANI).map(([alan, liste]) => (
+                    <TurGrubu key={alan} baslik={baglan.areas[alan] ?? alan} liste={liste} />
+                  ))}
+                </div>
+              </details>
+            )}
           </Card>
         </aside>
       </div>
 
       {!salt && <RecentUploads version={eklenen.length} />}
       <OodaFooter current={0} />
+    </div>
+  );
+}
+
+/** The one area of kinds the weekly cash route is fed by (the finance kinds). */
+const NAKIT_ALANI = "cfo";
+
+function TurGrubu({ baslik, liste }: Readonly<{ baslik: string; liste: TurSecenegi[] }>) {
+  return (
+    <div>
+      <p className="text-xs font-medium">{baslik}</p>
+      <ul className="mt-0.5 space-y-0.5">
+        {liste.map((t) => (
+          <li key={t.tur} className="text-xs text-muted-foreground">{t.etiket}</li>
+        ))}
+      </ul>
     </div>
   );
 }

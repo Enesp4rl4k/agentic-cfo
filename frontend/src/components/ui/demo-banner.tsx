@@ -5,6 +5,7 @@ import { Zap, X, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
+import { POST_UPLOAD_ROUTE } from "@/lib/routes";
 
 interface DemoBannerProps {
   onDemoStarted?: (jobId: string) => void;
@@ -35,7 +36,7 @@ export function DemoBanner({ onDemoStarted, className }: DemoBannerProps) {
       setVisible(false);
       onDemoStarted?.(jobId);
       // Redirect to dashboard with job
-      window.location.href = `/?job=${jobId}`;
+      window.location.href = `${POST_UPLOAD_ROUTE}?job=${jobId}`;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Demo başlatılamadı");
     } finally {

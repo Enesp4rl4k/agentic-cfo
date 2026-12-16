@@ -69,7 +69,7 @@ export function AccountantInviteCard({ members, currentUserId, onChanged }: Prop
   }
 
   const sees = [a.seesCash, a.seesWeek, a.seesMoney, a.seesBulletin];
-  const cannot = [a.cannotChange, a.cannotApprove, a.cannotUpload];
+  const cannot = [a.cannotChange, a.cannotApprove, a.cannotUpload, a.cannotMonthEnd];
   return (
     <Card className="space-y-4 p-4" data-testid="accountant-invite">
       <div className="space-y-1">

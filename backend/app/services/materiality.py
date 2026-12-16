@@ -147,7 +147,7 @@ def basis_text(applied: dict[str, Any] | None) -> str:
     if source == MEASURED:
         months = basis.get("months") or []
         span = f"son {len(months)} tam ayın" if months else "son tam ayların"
-        text = f"{span} aylık ortalama çıkışı {monthly}'in {pct}'i = {amount}"
+        text = f"{span} aylık ortalama çıkışı (gelirler düşülmeden, toplam ödemeler) {monthly}'in {pct}'i = {amount}"
     else:
         try:
             label = OUTFLOW_BAND_LABELS[OutflowBand(str(basis.get("band")))]

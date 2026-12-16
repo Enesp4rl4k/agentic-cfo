@@ -55,12 +55,13 @@ describe("/billing without a payment provider", () => {
     expect(get).not.toHaveBeenCalledWith("/billing/plans");
   });
 
-  it("sends the person to the platform administrator when no contact is configured", async () => {
+  it("names no administrator and no way to buy when no contact is configured", async () => {
     answer(subscription({ plan: "free", plan_name: "Ücretsiz", limits: { max_uploads_per_month: 3 } }));
     renderPage(<BillingPage />);
     await screen.findByTestId("billing-no-checkout");
     expect(screen.getByRole("heading").textContent).toBe("Planınız: Ücretsiz");
-    expect(screen.getByText(/platform yöneticinizle/)).toBeTruthy();
+    expect(screen.queryByText(/platform yöneticinizle/)).toBeNull(); // no administrator is named: there is none above an owner
+    expect(screen.getByText(/plan bu ekrandan değiştirilemez/)).toBeTruthy();
   });
 });
 

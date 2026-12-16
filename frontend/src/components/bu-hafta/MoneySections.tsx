@@ -38,21 +38,31 @@ export function Group({ title, rows, totalCents, fmt, locale, children, showDue,
   );
 }
 
-/** Week 1's payables (overdue ones are inside it already); the way to propose a new date is the payment calendar. */
+/**
+ * Week 1's payables as the radar holds them: the ones that really fall due this week, and apart from them the ones whose
+ * day has already passed (the radar places those in week 1 because nothing says when they will be paid; they are not
+ * "this week's" and are not presented as such). The way to propose a new date is the payment calendar.
+ */
 export function PayablesSection() {
   const { t } = useI18n();
   const copy = t.buHafta;
   const { query, fmt, locale } = useBuHaftaRadar();
   const canPropose = useCan("propose").allowed; // proposing a date is a company decision: not offered to a read-only member
   const view = query.data ? payablesThisWeek(query.data) : null;
+  const late = view ? view.rows.filter((r) => r.overdue) : [];
+  const due = view ? view.rows.filter((r) => !r.overdue) : [];
+  const total = (rows: ItemRow[]) => rows.reduce((s, r) => s + r.amountCents, 0);
   return (
     <Section title={copy.payablesTitle} link={canPropose ? { href: "/takvim", label: copy.proposeDate } : undefined} query={query} empty={view && view.rows.length === 0 ? copy.payablesEmpty : null}>
       {view && (
-        <Group title={copy.payablesTotal} rows={view.rows} totalCents={view.totalCents} fmt={fmt} locale={locale}>
-          {view.overdueCents > 0 && (
-            <p className="m-0 text-xs text-muted-foreground">{copy.payablesOverdue.replace("{amount}", fmt(view.overdueCents / 100))}</p>
+        <div className="space-y-3">
+          {due.length > 0 && <Group title={copy.payablesDue} rows={due} totalCents={total(due)} fmt={fmt} locale={locale} />}
+          {late.length > 0 && (
+            <Group title={copy.payablesLate} rows={late} totalCents={total(late)} fmt={fmt} locale={locale} showDue>
+              <p className="m-0 text-xs text-muted-foreground">{copy.payablesLateNote}</p>
+            </Group>
           )}
-        </Group>
+        </div>
       )}
     </Section>
   );

@@ -1,6 +1,7 @@
 /**
  * Semantic company model + Decision Brief API client.
  */
+import { formatCurrency } from "@/lib/utils";
 import { apiClient } from "./client";
 
 export interface MetricPoint {
@@ -169,15 +170,16 @@ export function metricSimulationHref(metricId: string): string {
   return "/command-center";
 }
 
-export function formatMetricValue(m: MetricPoint): string {
+export function formatMetricValue(m: MetricPoint, words: { yes: string; no: string } = { yes: "Evet", no: "Hayır" }): string {
   const v = m.value;
   if (v == null) return "—";
-  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (typeof v === "boolean") return v ? words.yes : words.no;
   if (typeof v === "string") return v;
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);
   if (m.unit === "cents") {
-    return `₺${(n / 100).toLocaleString("tr-TR", { maximumFractionDigits: 0 })}`;
+    // The amount's own currency, never a guessed lira: a figure that names none says so ("?" is what the label rule reads as unknown).
+    return formatCurrency(n / 100, m.currency?.trim() || "?", "tr-TR");
   }
   if (m.unit === "ratio" || m.unit === "percent") {
     return `${(n * 100).toFixed(1)}%`;

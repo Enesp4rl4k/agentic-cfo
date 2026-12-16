@@ -133,8 +133,8 @@ async def enqueue_org_invite(
         ]
         if read_only:
             paragraphs.insert(1, "Bu, şirketin haftalık tablosuna salt okunur erişimdir: nakit durumu, bu haftanın işi, "
-                              "ödenecekler ve tahsil edilecekler ile haftalık bülten. Hiçbir şeyi değiştiremez, onay "
-                              "veremez ve dosya yükleyemezsiniz; şirket erişiminizi istediği zaman kaldırabilir.")
+                              "ödenecekler ve tahsil edilecekler ile haftalık bülten. Hiçbir şeyi değiştiremezsiniz, onay "
+                              "veremezsiniz, dosya yükleyemezsiniz ve ay sonu paketini kullanamazsınız; şirket erişiminizi istediği zaman kaldırabilir.")
         why = f"Bu e-postayı, biri bu adresi {brand} üzerinde {name} şirketine davet ettiği için aldınız."
     return await _write(
         db, kind="org_invite", key=f"org_invite:{invite_id}", org_id=org_id, channel="email",

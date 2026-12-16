@@ -36,6 +36,14 @@ def key_for(briefing: Any) -> str:
     return action_key(briefing.action_type, briefing.action_title, briefing.action_amount_cents, ids)
 
 
+def action_currency(briefing: Any) -> str | None:
+    """The currency the action's amount is in, read from the open items it names; None when it names none (never guessed)."""
+    for item in briefing.action_items:
+        if isinstance(item, dict) and isinstance(item.get("currency"), str) and item["currency"].strip():
+            return item["currency"].strip().upper()
+    return None
+
+
 def title_of(log: DecisionLog) -> str:
     topic = log.topic or ""
     return topic[len(TOPIC_PREFIX):] if topic.startswith(TOPIC_PREFIX) else topic

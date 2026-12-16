@@ -11,7 +11,7 @@
  *  - Error message if pipeline fails
  *
  * Usage:
- *   <AgentProgressPanel jobId={jobId} onComplete={(status) => router.push(`/?job=${jobId}`)} />
+ *   <AgentProgressPanel jobId={jobId} onComplete={(status) => router.push(`/reports?job=${jobId}`)} />
  */
 
 import { CheckCircle, XCircle, Loader2, Clock, AlertTriangle, Zap } from "lucide-react";

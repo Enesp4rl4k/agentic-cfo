@@ -167,7 +167,7 @@ describe("Pazartesi bülteni", () => {
     await waitFor(() => expect(respondToMondayBriefing).toHaveBeenCalledTimes(1));
     expect(respondToMondayBriefing).toHaveBeenCalledWith("done", "2025-02-01", "fp-seen");
     // "Yaptım" is the owner's statement: saved as that, not as a proven payment.
-    expect(await screen.findByText(/Yaptığını bildirdin/)).toBeTruthy();
+    expect(await screen.findByText(/Yaptığınızı bildirdiniz/)).toBeTruthy();
     expect(screen.getByText(/banka ekstresi satırı gösterene kadar/)).toBeTruthy();
   });
 
@@ -251,7 +251,7 @@ describe("Pazartesi bülteni", () => {
     getPossibleDuplicates.mockResolvedValue([{ id: "d1" }]);
     listPlanChanges.mockResolvedValue({ changes: [{ id: "c1" }], canDecide: true });
     show();
-    expect(await screen.findByText(/3 kalem senin kararını bekliyor/)).toBeTruthy();
+    expect(await screen.findByText(/3 kalem sizin kararınızı bekliyor/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Onay bekleyenleri incele" }).getAttribute("href")).toBe("/onay");
   });
 
@@ -320,7 +320,7 @@ describe("Cevaplanmış bülten", () => {
     respondToMondayBriefing.mockResolvedValue({ decision_id: "d1", status: "open", chosen_option_label: "Ertele", briefing_id: "brief_org1_202505" });
     show();
     expect(await screen.findByText("Yanıtınız kayıtlı: Yaptım.")).toBeTruthy();
-    expect(screen.getByText(/Yaptığını bildirdin/)).toBeTruthy();
+    expect(screen.getByText(/Yaptığınızı bildirdiniz/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Yaptım" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Gerek yok" })).toBeNull();
 

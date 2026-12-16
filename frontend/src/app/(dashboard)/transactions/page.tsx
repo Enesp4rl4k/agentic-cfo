@@ -23,6 +23,12 @@ const PAGE_SIZE = 50;
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
+/** The net's colour; a net that does not exist (no row in the headline currency) takes neither the good nor the bad one. */
+function netTone(exists: boolean, net: number): string {
+  if (!exists) return "text-muted-foreground";
+  return net >= 0 ? "text-emerald-400" : "text-destructive";
+}
+
 export default function TransactionsPage() {
   const { jobId, loading: jobsLoading } = useAnalysisJob();
   const { org } = useOrgSettings();
@@ -137,6 +143,8 @@ export default function TransactionsPage() {
   const sumOf = (rows: typeof allTransactions, type: string) =>
     rows.filter((t) => t.type === type).reduce((s, t) => s + t.amount_cents, 0);
   const inBase = headline ? allTransactions.filter((t) => currencyOf(t) === headline) : [];
+  // No row in the headline currency is "nothing to add up", which is not a total of zero: the strip says so with a dash.
+  const hasBaseRows = inBase.length > 0;
   const totalIn = sumOf(inBase, "income") / 100;
   const totalOut = sumOf(inBase, "expense") / 100;
   const currenciesPresent = [...new Set(allTransactions.map(currencyOf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -170,13 +178,13 @@ export default function TransactionsPage() {
           <div className="hidden text-right sm:block">
             <p className="text-xs text-muted-foreground">{tp.totalIn}</p>
             <p className="text-sm font-semibold tabular-nums text-emerald-400">
-              {money(totalIn)}
+              {hasBaseRows ? money(totalIn) : "—"}
             </p>
           </div>
           <div className="hidden text-right sm:block">
             <p className="text-xs text-muted-foreground">{tp.totalOut}</p>
             <p className="text-sm font-semibold tabular-nums text-destructive">
-              {money(totalOut)}
+              {hasBaseRows ? money(totalOut) : "—"}
             </p>
           </div>
           <div className="hidden text-right sm:block">
@@ -184,10 +192,10 @@ export default function TransactionsPage() {
             <p
               className={cn(
                 "text-sm font-semibold tabular-nums",
-                totalIn - totalOut >= 0 ? "text-emerald-400" : "text-destructive"
+                netTone(hasBaseRows, totalIn - totalOut)
               )}
             >
-              {money(totalIn - totalOut)}
+              {hasBaseRows ? money(totalIn - totalOut) : "—"}
             </p>
           </div>
           </>)}

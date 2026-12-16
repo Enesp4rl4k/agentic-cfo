@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { APP_HOME } from "@/lib/routes";
 import { useSession } from "next-auth/react";
 import { Users, Trash2, RefreshCw, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -281,7 +282,7 @@ export default function PilotAdminPage() {
       <div className="mx-auto max-w-md space-y-3 p-8 text-center" data-testid="pilot-not-operator">
         <h1 className="text-lg font-semibold tracking-tight">{t.pilot.notOperatorTitle}</h1>
         <p className="text-sm text-muted-foreground">{t.pilot.notOperatorBody}</p>
-        <Link href="/" className="inline-block text-sm font-medium text-primary hover:underline">
+        <Link href={APP_HOME} className="inline-block text-sm font-medium text-primary hover:underline">
           {t.pilot.notOperatorLink}
         </Link>
       </div>

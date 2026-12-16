@@ -214,8 +214,8 @@ describe("getMessages", () => {
 
     expect(tr.integrations.title).toBe("Entegrasyonlar");
     expect(en.integrations.title).toBe("Integrations");
-    expect(tr.intelligence.title).toBe("Öncü Risk Göstergeleri Panosu");
-    expect(en.intelligence.title).toBe("Proactive KRI dashboard");
+    expect(tr.intelligence.title).toBe("Şirket göstergeleri");
+    expect(en.intelligence.title).toBe("Company indicators");
     expect(tr.anomalies.title).toBe("Anomali Tespiti");
     expect(en.anomalies.title).toBe("Anomaly Detection");
     expect(tr.reports.title).toBe("Raporlar");

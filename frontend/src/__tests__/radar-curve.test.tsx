@@ -213,7 +213,7 @@ describe("Nakit Radarı: the Monday answer in one sentence", () => {
   it("says the route stays above zero only when a balance was proven", async () => {
     getCashRadar.mockResolvedValue(radar([week(1, 100_000, { inflow_cents: 1 }), week(2, 120_000)]));
     show();
-    expect(await screen.findByText("Önümüzdeki haftalarda kasan eksiye düşmüyor.")).toBeTruthy();
+    expect(await screen.findByText("Önümüzdeki haftalarda kasanız eksiye düşmüyor.")).toBeTruthy();
   });
 
   it("claims nothing without a starting balance", async () => {

@@ -224,6 +224,7 @@ export type MessageTree = {
     runwayCritical: string;
     runwayWarning: string;
     runwayAssumed: string;
+    runwayHow: string;
     runwayAssumedHint: string;
     runwayDetails: string;
     accountsTitle: string;
@@ -401,8 +402,9 @@ export type MessageTree = {
     briefingNone: string;
     payablesTitle: string;
     payablesEmpty: string;
-    payablesTotal: string;
-    payablesOverdue: string;
+    payablesDue: string;
+    payablesLate: string;
+    payablesLateNote: string;
     proposeDate: string;
     receivablesTitle: string;
     receivablesEmpty: string;
@@ -621,6 +623,7 @@ export type MessageTree = {
     notInNoDate: string;
     notInOther: string;
     weekDue: string;
+    weekDueLater: string;
     balanceUnknown: string;
     noDueSoon: string;
     radarFailed: string;
@@ -889,7 +892,6 @@ export type MessageTree = {
     uploadsLine: string;
     noCheckout: string;
     contactLine: string;
-    contactAdmin: string;
   };
   musavirPaketi: {
     title: string;
@@ -935,6 +937,7 @@ export type MessageTree = {
     needDecide: string;
     forbidden: string;
     noSection: string;
+    backToWeek: string;
     loadFailed: string;
     noSectionRole: string;
     accountantAct: Record<"accountant" | "ownBooks" | "accountantExists" | "noRole", string>;
@@ -960,6 +963,7 @@ export type MessageTree = {
     cannotChange: string;
     cannotApprove: string;
     cannotUpload: string;
+    cannotMonthEnd: string;
     removable: string;
     confirmLabel: string;
     send: string;
@@ -1792,6 +1796,8 @@ export type MessageTree = {
     help: {
       title: string;
       body: string;
+      otherKinds: string;
+      otherKindsNote: string;
     };
     records: string;
     goToPage: string;
@@ -2222,39 +2228,12 @@ export type MessageTree = {
     title: string;
     subtitle: string;
     refresh: string;
-    error: string;
     goldenPath: string;
-    status: {
-      healthy: string;
-      warning: string;
-      critical: string;
-    };
-    kpi: {
-      noHistory: string;
-      trendHeading: string;
-      cashRunway: string;
-      margin: string;
-      threshold: string;
-    };
     empty: {
       heading: string;
-      body: string;
       bodyLong: string;
-      cta: string;
       ctaCommand: string;
     };
-    semantic: {
-      ready: string;
-      link: string;
-    };
-    prereq: { pre: string; link: string; post: string };
-    weekly: {
-      critical: string;
-      warning: string;
-      healthy: string;
-    };
-    recommendations: string;
-    loading: string;
   };
   anomalies: {
     title: string;
@@ -3394,6 +3373,7 @@ export type MessageTree = {
     chooseBody: string;
     chooseBodyShown: string;
     confirmLink: string;
+    confirmByOwner: string;
     leftOut: string;
     perCurrency: string;
     unknown: string;
@@ -3504,6 +3484,7 @@ export type MessageTree = {
     loadFailed: string;
     invitedTo: string;
     forAddress: string;
+    addressFromInvite: string;
     fullName: string;
     password: string;
     passwordHint: string;
@@ -3771,6 +3752,8 @@ export type MessageTree = {
       colShown: string;
       colLater: string;
       shownNone: string;
+      changeRecorded: string;
+      changeWas: string;
       subjectNone: string;
       amountNone: string;
       badgeKnown: string;
@@ -4106,6 +4089,10 @@ export type MessageTree = {
     semantic: string;
     disclaimer: string;
     metricsTitle: string;
+    metricOther: string;
+    yes: string;
+    no: string;
+    metricNames: Record<string, string>;
     period: string;
     decisionBrief: string;
     baselinePrefix: string;
@@ -4211,6 +4198,7 @@ export type MessageTree = {
     uploadAllowance: {
       left: string;
       none: string;
+      noneShort: string;
       billingLink: string;
       unreadable: string;
     };
@@ -4885,6 +4873,7 @@ export const en: MessageTree = {
     runwayCritical: "Critical",
     runwayWarning: "Warning",
     runwayAssumed: "Assumption",
+    runwayHow: "How it was worked out, and the assumption",
     runwayAssumedHint: "Part of this figure rests on an assumption, stated below. It is not a measurement.",
     runwayDetails: "How it was worked out",
     accountsTitle: "Accounts in the starting cash",
@@ -5066,8 +5055,9 @@ export const en: MessageTree = {
     briefingNone: "There is nothing to answer this week.",
     payablesTitle: "Payable this week",
     payablesEmpty: "No payments with a known date.",
-    payablesTotal: "Total",
-    payablesOverdue: "Of this, {amount} is already overdue.",
+    payablesDue: "Falling due this week",
+    payablesLate: "Past due, unpaid",
+    payablesLateNote: "Their day has passed; the document does not say when they will be paid, so the radar puts them all in the first week.",
     proposeDate: "Propose a new date",
     receivablesTitle: "To collect this week",
     receivablesEmpty: "No open invoices.",
@@ -5286,6 +5276,7 @@ export const en: MessageTree = {
     notInOther: "{count} items are beyond the radar's 13-week horizon or an overdue receivable and are not included in this balance.",
     weekBalance: "Projected balance at week end, after these are paid",
     weekDue: "Cheques/notes we gave that fall due this week",
+    weekDueLater: "Cheques/notes we gave that fall due on these dates",
     balanceUnknown: "unknown (no bank balance)",
     noDueSoon: "No cheque or note we gave falls due in the next 30 days.",
     radarFailed: "The cash radar could not be read; this part cannot be shown.",
@@ -5553,9 +5544,8 @@ export const en: MessageTree = {
     perYear: "/yr",
     yourPlan: "Your plan: {plan}",
     uploadsLine: "File uploads per month: {n}",
-    noCheckout: "Online payment is not open at the moment. To change your plan, write to us.",
-    contactLine: "Write to us: {contact}",
-    contactAdmin: "Ask your platform administrator to change your plan.",
+    noCheckout: "Online payment is not open at the moment; the plan cannot be changed on this screen. This page only shows your current plan and upload allowance.",
+    contactLine: "To change your plan, write to us: {contact}",
   },
   musavirPaketi: {
     title: "Month-end package for your accountant",
@@ -5602,6 +5592,7 @@ export const en: MessageTree = {
     forbidden: "Your role is not allowed to do this.",
     loadFailed: "This section could not be loaded.",
     noSection: "You do not have permission to see this section.",
+    backToWeek: "Back to the week",
     noSectionRole: "You do not have permission to see this section — your role: {role}",
     accountantAct: {
       accountant: "",
@@ -5631,6 +5622,7 @@ export const en: MessageTree = {
     cannotChange: "Change anything",
     cannotApprove: "Approve anything",
     cannotUpload: "Upload files",
+    cannotMonthEnd: "Use the month-end package (that screen is for the accountant role)",
     removable: "You can remove their access at any time.",
     confirmLabel: "I have read the above and I agree that my accountant may see this information.",
     send: "Send invitation",
@@ -6322,6 +6314,8 @@ export const en: MessageTree = {
     help: {
       title: "What can I connect?",
       body: "Start with a bank statement or an accounting file; the other files are linked to it.",
+      otherKinds: "Other file kinds",
+      otherKindsNote: "These only feed the screens in the Experimental menu; they are not part of the weekly summary or the cash route.",
     },
     records: "{count} records",
     goToPage: "Go to page →",
@@ -6973,42 +6967,15 @@ export const en: MessageTree = {
     },
   },
   intelligence: {
-    title: "Proactive KRI dashboard",
-    subtitle: "Key Risk Indicators — hourly KRI scans and semantic metrics",
+    title: "Company indicators",
+    subtitle: "Indicators read from the uploaded data; they rest on assumptions",
     refresh: "Refresh",
-    error: "KRI data could not be loaded",
-    goldenPath: "Live sync + semantic brief ready",
-    status: {
-      healthy: "Healthy",
-      warning: "Warning",
-      critical: "Critical",
-    },
-    kpi: {
-      noHistory: "No KRI history",
-      trendHeading: "KRI trend (last 30 days)",
-      cashRunway: "Cash runway (months)",
-      margin: "Margin (%)",
-      threshold: "Threshold: {value}{unit}",
-    },
+    goldenPath: "Live data and decision brief ready",
     empty: {
-      heading: "KRI analysis pending",
-      body: "Run an analysis to see key risk indicators.",
-      bodyLong: "Indicators will appear once financial data is uploaded or live sync completes.",
-      cta: "Go to dashboard",
+      heading: "No indicators yet",
+      bodyLong: "Indicators appear once a bank statement or an open-invoice list has been uploaded.",
       ctaCommand: "Command Center →",
     },
-    semantic: {
-      ready: "Semantic metrics are ready. A CFO analysis must complete for the full KRI trend chart —",
-      link: "Start CFO analysis",
-    },
-    prereq: { pre: "To see the KRI dashboard, a CFO analysis must be ", link: "completed", post: " first." },
-    weekly: {
-      critical: "{count} critical alerts this week",
-      warning: "{count} warnings this week",
-      healthy: "All indicators are healthy",
-    },
-    recommendations: "Recommendations",
-    loading: "Loading…",
   },
   anomalies: {
     title: "Anomaly Detection",
@@ -8353,6 +8320,7 @@ export const en: MessageTree = {
     chooseBody: "There is more than one currency and none is confirmed, so no single total is shown.",
     chooseBodyShown: "More than one currency is present and none is confirmed. The amounts on this page are {base} records only; other currencies are never added to any total and are listed separately.",
     confirmLink: "Confirm the currency",
+    confirmByOwner: "The company currency is confirmed by the company owner or an administrator.",
     leftOut: "{n} foreign-currency transactions are not included ({currencies}).",
     perCurrency: "Totals by currency",
     unknown: "currency unknown",
@@ -8501,6 +8469,7 @@ export const en: MessageTree = {
     loadFailed: "The invitation could not be read. Check your link and try again.",
     invitedTo: "You are invited for {company}. You will be its owner and can invite your team afterwards.",
     forAddress: "This invitation is for {email}.",
+    addressFromInvite: "This address came with the invitation; ask for a new invitation with the right address.",
     fullName: "Full name",
     password: "Password",
     passwordHint: "At least 8 characters",
@@ -8893,6 +8862,8 @@ export const en: MessageTree = {
       colShown: "Shown at the time",
       colLater: "What happened after",
       shownNone: "no record",
+      changeRecorded: "Recorded",
+      changeWas: "Before",
       subjectNone: "No subject recorded",
       amountNone: "no amount recorded",
       badgeKnown: "A later fact is recorded",
@@ -9268,7 +9239,27 @@ export const en: MessageTree = {
     tx: "tx ×{n}",
     semantic: "semantic ×{n}",
     disclaimer: "disclaimer applied",
-    metricsTitle: "Semantic metrics",
+    metricsTitle: "Company indicators",
+    metricOther: "Other indicator",
+    yes: "Yes",
+    no: "No",
+    metricNames: {
+      "finance.runway_months": "Cash runway",
+      "finance.revenue": "Revenue",
+      "finance.operating_cashflow": "Operating cash flow",
+      "finance.net_margin": "Net margin",
+      "finance.gross_margin": "Gross margin",
+      "finance.ebitda": "EBITDA",
+      "finance.critical_anomalies": "Critical anomalies",
+      "finance.canonical_inflow": "Recorded inflow",
+      "finance.canonical_outflow": "Recorded outflow",
+      "finance.canonical_quality_score": "Data quality score",
+      "growth.overall_roas": "Return on ad spend",
+      "growth.blended_cac": "Customer acquisition cost",
+      "risk.overall_score": "Risk score",
+      "people.headcount": "Headcount",
+      "people.attrition_rate": "Attrition rate",
+    },
     period: "Period · {period}",
     decisionBrief: "Decision brief →",
     baselinePrefix: "baseline · {label}",
@@ -9374,6 +9365,7 @@ export const en: MessageTree = {
     uploadAllowance: {
       left: "This plan allows {limit} files a month; you have {left} left.",
       none: "This plan allows {limit} files a month and this month's allowance is used up. It comes back on {date}.",
+      noneShort: "This month's upload allowance is used up; no file was added.",
       billingLink: "See your plan on the Billing page",
       unreadable: "This month's file allowance could not be read just now; you can still try the upload.",
     },
