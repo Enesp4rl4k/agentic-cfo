@@ -93,13 +93,14 @@ async def test_an_account_number_or_bank_name_in_a_description_does_not_either(c
     assert found["opening"]["balance_cents"] == 60_000_00 and len(found["questions"]) == 1
 
 
-async def test_different_ibans_in_the_headers_are_two_accounts_and_add_up(client):
+async def test_different_ibans_in_the_headers_are_two_accounts_but_a_month_old_one_is_not_added(client):
     first = _file(f"IBAN: {OWN}", "02.03.2026;Kira;-100,00;900,00")
     second = _file(f"IBAN: {OTHER}", "02.04.2026;Kira;-100,00;800,00")
     found = await _pair(client, first, second, "s3")
-    assert found["opening"]["balance_cents"] == 150_000_00 and found["questions"] == []
-    # The two statements end a month apart: the sum is as old as its oldest account, so only assumed (and says so).
-    assert found["opening"]["basis"] == "assumed"
+    # Two accounts, but the March one is a month behind the April one: it is not today's cash, so it is listed
+    # apart (`left_out`) and never summed (a current pair adds up: tests/test_radar_verdict.py).
+    assert found["opening"]["balance_cents"] == 60_000_00 and found["questions"] == []
+    assert [a["name"] for a in found["opening"]["left_out"]] == ["mart.pdf"]
     assert sorted(a["identity_hint"] for a in found["accounts"]) == ["IBAN ****1326", "IBAN ****3456"]
     assert all("identity" not in a for a in found["accounts"])  # the raw number never leaves the service
 

@@ -181,6 +181,13 @@ describe("cashView", () => {
     expect(view.mayClaimNoGap).toBe(true);
   });
 
+  it("an old statement may claim neither a gap nor no gap", () => {
+    const view = cashView(radar({ shortfall: { week: 3 }, opening_cash: { stale: true } } as never));
+    expect(view.mayClaimNoGap).toBe(false);
+    expect(view.hasShortfall).toBe(false);
+    expect(cashView(radar({ opening_cash: { stale: true } } as never)).mayClaimNoGap).toBe(false);
+  });
+
   it("a gap is a gap", () => {
     const view = cashView(radar({ shortfall: { week: 3 } }));
     expect(view.hasShortfall).toBe(true);

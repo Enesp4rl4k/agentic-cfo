@@ -12,6 +12,7 @@ import pytest_asyncio
 
 from app.config import get_settings
 from app.services.bank_accounts import split_stale
+from app.services.briefing_delivery import collect_facts
 from app.services.cash_radar import compute_cash_radar
 from app.services.monday_briefing import assemble_monday_briefing
 from app.services.morning_brief import build_facts, facts_lines, template_brief
@@ -147,3 +148,12 @@ async def test_a_current_statement_keeps_the_ordinary_verdict_in_every_surface(c
         briefing = await assemble_monday_briefing(db, org_id, anchor_date=TODAY)
         facts = await build_facts(db, org_id, job_count=0, critical_count=0, high_count=0, today=TODAY)
     assert "Son ekstre" not in briefing.full_text and not facts.stale_line
+
+
+async def test_the_held_mail_records_no_week_end_balance_from_an_old_statement(client) -> None:
+    _, org_id, _ = await kullanici(client, "rv8@example.com")
+    await _account(client, org_id, "banka_akbank_csv.csv", IBAN_2, "2026-03-24", 10_000_00)
+    async with client._maker() as db:
+        briefing = await assemble_monday_briefing(db, org_id, anchor_date=TODAY)
+        facts = await collect_facts(db, org_id, briefing, anchor_date=TODAY, data_date=TODAY)
+    assert facts["end_balance_cents"] is None and facts["opening_as_of"] == "2026-03-24"

@@ -8,8 +8,16 @@ import type { CashRadar } from "@/lib/api/ledger";
  */
 export type VerdictState = "no_balance" | "stale" | "gap" | "clear";
 
-export function verdictState(radar: CashRadar): VerdictState {
-  const given = (radar as { verdict?: { state?: VerdictState } }).verdict?.state;
+/** What the verdict is derived from: the full radar, or the few fields a smaller consumer carries. */
+export type VerdictInput = {
+  starting_cash_cents: number | null;
+  opening_cash?: { stale: boolean } | null;
+  shortfall?: unknown;
+  verdict?: { state?: string };
+};
+
+export function verdictState(radar: VerdictInput): VerdictState {
+  const given = radar.verdict?.state as VerdictState | undefined;
   if (given) return given;
   if (radar.starting_cash_cents === null) return "no_balance";
   if (radar.opening_cash?.stale) return "stale";
@@ -17,7 +25,7 @@ export function verdictState(radar: CashRadar): VerdictState {
 }
 
 /** The freshest statement is too old for any verdict: no headline, no gap, no balance route. */
-export function isStaleVerdict(radar: CashRadar): boolean {
+export function isStaleVerdict(radar: VerdictInput): boolean {
   return verdictState(radar) === "stale";
 }
 

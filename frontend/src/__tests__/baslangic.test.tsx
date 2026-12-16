@@ -269,9 +269,24 @@ describe("Başlangıç", () => {
       radar({ opening_cash: { balance_cents: 1_250_000_00, as_of: "2026-11-14", age_days: 21, stale: true, stale_after_days: 7 } }),
     );
     renderPage();
-    expect(await screen.findByText("Bu bakiye 21 gün önceki ekstreye dayanıyor")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Yeni ekstre yükle" })).toHaveAttribute("href", "/baglan");
+    expect(await screen.findByTestId("stale-verdict")).toHaveTextContent("21 gün önce. Bu haftanın nakit durumu bu veriyle söylenemez.");
+    expect(screen.getByRole("link", { name: "Güncel ekstreyi yükleyin" })).toHaveAttribute("href", "/baglan");
     expect(screen.getByText(/14.11.2026 tarihinde/)).toBeInTheDocument();
+  });
+
+  it("lists a stale second account apart, as the radar does", async () => {
+    api.baslangicDurumu.mockResolvedValue(durum({ tamamlanan_analiz: 1 }));
+    ledgerSpies.getCashRadar.mockResolvedValue(
+      radar({
+        opening_cash: {
+          balance_cents: 1_250_000_00, as_of: "2026-11-14", age_days: 1, stale: false, stale_after_days: 7,
+          left_out: [{ name: "akbank.csv", job_id: "j9", as_of: "2026-03-24", balance_cents: 5_975_960_00, currency: "TRY", behind_days: 235, age_days: 236 }],
+        },
+      }),
+    );
+    renderPage();
+    expect(await screen.findByTestId("left-out-accounts")).toHaveTextContent("güncel olmadığı için kasaya eklenmedi");
+    expect(screen.queryByTestId("stale-verdict")).toBeNull();
   });
 
   it("says nothing about age when the balance is fresh", async () => {
@@ -281,7 +296,7 @@ describe("Başlangıç", () => {
     );
     renderPage();
     await screen.findByText(/14.11.2026 tarihinde/);
-    expect(screen.queryByText(/gün önceki ekstreye dayanıyor/)).toBeNull();
+    expect(screen.queryByTestId("stale-verdict")).toBeNull();
   });
 
   it("waits for the first analysis and does not read the radar before it", async () => {
