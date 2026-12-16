@@ -135,7 +135,7 @@ async def _fetch_lookups(db: AsyncSession, org_id: str, rows: list[Decision]) ->
     briefings: dict[str, dict[str, Any]] = {}
     if briefing_ids:
         found, _ = await briefing_outcomes(db, org_id, limit=SCAN_LIMIT)
-        briefings = {str(b["briefing_id"]): b for b in found if b.get("briefing_id") in briefing_ids}
+        briefings = {str(b["statement_target"]): b for b in found if b.get("statement_target") in briefing_ids}
     return Lookups(items, matches, plans, related, briefings, await svc.superseded_ids(db, org_id, [d.id for d in rows]))
 
 

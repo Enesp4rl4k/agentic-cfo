@@ -782,6 +782,10 @@ export interface components {
             net_change_cents: number;
             /** Org Id */
             org_id: string;
+            /** Previous Answer */
+            previous_answer?: {
+                [key: string]: unknown;
+            } | null;
             /** Promises */
             promises?: {
                 [key: string]: unknown;

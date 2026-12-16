@@ -1579,6 +1579,18 @@
             "title": "Org Id",
             "type": "string"
           },
+          "previous_answer": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Answer"
+          },
           "promises": {
             "anyOf": [
               {

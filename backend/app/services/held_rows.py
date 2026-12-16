@@ -370,8 +370,12 @@ async def resolve_uncommitted(
     currency: str | None = None,
     note: str | None = None,
     staged: dict[str, dict[str, Any]] | None = None,
+    complete_run: bool = False,
 ) -> tuple[dict[str, Any], set[str]]:
-    """`resolve` without the commit: (result, the jobs whose rows were released)."""
+    """`resolve` without the commit: (result, the jobs whose rows were released).
+
+    `complete_run`: the answer of a file's one question (held_direction.answer_file) also completes a run that waited
+    only for its rows (held_run). Any other release leaves the run to its own approval, as it always did."""
     await _check_ids(db, org_id, [*(ids or []), *(corrections or {})])
     picked = await pending_rows(db, org_id, job_id=job_id, reason=reason, document_id=document_id)
     if ids is not None:
@@ -446,7 +450,10 @@ async def resolve_uncommitted(
     # The answers changed the rows a statement's balance chain is read from: read it again, in this
     # transaction, so the radar and the runway see what the owner just settled.
     from app.services.balance_reverify import reverify
+    from app.services.held_run import complete_released_runs
 
+    if complete_run:
+        await complete_released_runs(db, org_id, user_id, jobs)
     return {
         "resolved": resolved,
         "blocked": [{"id": i, "missing": m} for i, m in blocked.items()],
@@ -460,10 +467,17 @@ async def append_released(db: AsyncSession, jobs: set[str]) -> dict[str, Any]:
     appended: dict[str, Any] = {}
     for jid in sorted(jobs):
         job = await db.get(AnalysisJob, jid)
+        if job is not None:
+            await db.refresh(job)      # `complete_released_runs` changed the row with a bulk UPDATE
         if job is not None and job.org_id and job.status == JobStatus.COMPLETED:
             from app.services.ledger import append_job
 
             appended[jid] = await append_job(db, jid)
+            review = (job.result_metadata or {}).get("review") or {}
+            if review.get("rows_released_at") and review.get("devam") == "bekliyor":
+                from app.services.review_continuation import devami_baslat
+
+                await devami_baslat(jid)   # the company view and the chain a completed run owes (durable, as an approval's)
     return appended
 
 

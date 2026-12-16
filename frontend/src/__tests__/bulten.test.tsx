@@ -327,6 +327,48 @@ describe("Cevaplanmış bülten", () => {
     await waitFor(() => expect(respondToMondayBriefing).toHaveBeenCalledWith("deferred", "2025-02-01", "fp-seen"));
   });
 
+  it("shows an answer given to an earlier action as history, never as this action's answer", async () => {
+    getMondayBriefing.mockResolvedValue(
+      briefing({
+        action_title: "Tahsilat takibi: Örnek Müşteri Alfa Ltd.",
+        answer: null,
+        previous_answer: {
+          response: "done",
+          label: "Yaptım (sahibi yaptığını bildirdi)",
+          answered_at: "2025-02-01T09:00:00Z",
+          action_title: "Tahsilatı öne çek: Örnek Müşteri Gama Market",
+          decision_id: "d-gama",
+        },
+      }),
+    );
+    show();
+    expect(await screen.findByRole("button", { name: "Yaptım" })).toBeTruthy();
+    expect(screen.getByTestId("briefing-previous-answer").textContent).toBe(
+      "Önceki öneriye yanıtınız: Yaptım — Örnek Müşteri Gama Market, 1 Şubat 2025.",
+    );
+    expect(screen.queryByText(/Yanıtınız kayıtlı/)).toBeNull();
+    expect(screen.queryByTestId("briefing-recorded")).toBeNull();
+  });
+
+  it("shows no history line when nothing was answered before, nor when this action has its own answer", async () => {
+    getMondayBriefing.mockResolvedValue(briefing({ answer: null, previous_answer: null }));
+    show();
+    expect(await screen.findByRole("button", { name: "Yaptım" })).toBeTruthy();
+    expect(screen.queryByTestId("briefing-previous-answer")).toBeNull();
+  });
+
+  it("shows the answer of the action that came back, without the history line", async () => {
+    getMondayBriefing.mockResolvedValue(
+      briefing({
+        answer: { response: "done", label: "Yaptım", answered_at: "2025-02-01T09:00:00Z", decision_id: "d1" },
+        previous_answer: { response: "deferred", label: "Ertele", answered_at: "2025-02-02T09:00:00Z", action_title: "x: Alfa", decision_id: "d2" },
+      }),
+    );
+    show();
+    expect(await screen.findByText("Yanıtınız kayıtlı: Yaptım.")).toBeTruthy();
+    expect(screen.queryByTestId("briefing-previous-answer")).toBeNull();
+  });
+
   it("asks while nothing is answered", async () => {
     getMondayBriefing.mockResolvedValue(briefing({ answer: null }));
     show();

@@ -4,17 +4,39 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import type { useI18n } from "@/hooks/useI18n";
 import { useCan } from "@/hooks/useCan";
+import { useI18n } from "@/hooks/useI18n";
+import { businessToday } from "@/lib/businessDate";
+import { formatDate } from "@/lib/format-date";
 import { respondToMondayBriefing, type BriefingResponse, type MondayBriefing } from "@/lib/api/briefing";
 
 const BRIEFING_KEY = ["monday-briefing"];
 
 type BultenCopy = ReturnType<typeof useI18n>["t"]["bulten"];
 
+type PreviousAnswer = { response?: BriefingResponse; action_title?: string; answered_at?: string };
+
+/**
+ * An answer given to an EARLIER proposal of the same week, said as history in one plain line. It is never shown as the
+ * answer to the action on screen: the owner answered something else.
+ */
+function previousLine(previous: PreviousAnswer | null | undefined, copy: BultenCopy, locale: string, label?: string) {
+  if (!previous?.response || !label) return null;
+  const title = previous.action_title ?? "";
+  const subject = title.includes(": ") ? title.slice(title.indexOf(": ") + 2) : title;
+  const day = previous.answered_at ? formatDate(businessToday(new Date(previous.answered_at)), locale) : "";
+  return copy.previousAnswer
+    .replace("{answer}", label)
+    .replace("{subject}", subject)
+    .replace("{date}", day)
+    .replace(" — ,", ",")
+    .replace(/, \.$/, ".");
+}
+
 /** The owner's answer to the week's proposed action: Yaptım / Ertele / Gerek yok. Shared by /bulten and /bu-hafta. */
 export function BriefingAnswer({ briefing, copy }: Readonly<{ briefing: MondayBriefing; copy: BultenCopy }>) {
   const queryClient = useQueryClient();
+  const { locale } = useI18n();
   const can = useCan("edit"); // the answer is a writer's (POST /briefing/monday/respond): a read-only member is not shown buttons that 403
   const [changing, setChanging] = useState(false);
   const answer = useMutation({
@@ -53,9 +75,16 @@ export function BriefingAnswer({ briefing, copy }: Readonly<{ briefing: MondayBr
       </Card>
     );
   }
+  const previous = briefing.previous_answer as PreviousAnswer | null | undefined;
+  const history = previousLine(previous, copy, locale, buttons.find(([response]) => response === previous?.response)?.[1]);
   return (
     <Card className="space-y-3 p-5">
       <h2 className="tc-display m-0 text-[22px] leading-tight">{copy.answerTitle}</h2>
+      {history && (
+        <p className="m-0 text-sm text-muted-foreground" data-testid="briefing-previous-answer">
+          {history}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {buttons.map(([response, label], index) => (
           <Button

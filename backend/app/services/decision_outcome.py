@@ -178,6 +178,8 @@ async def briefing_outcomes(
         out.append({
             "decision_id": d.id, "topic": d.topic, "created_at": created.isoformat(),
             "action_type": d.expected.get("action_type"), "briefing_id": d.expected.get("briefing_id"),
+            # The id the owner's statement is recorded under: one per action, the week's id on older records.
+            "statement_target": d.expected.get("statement_target") or d.expected.get("briefing_id"),
             "expected_amount_cents": d.expected.get("expected_amount_cents"),
             # What the owner was shown and the week it covers, both frozen when they answered (null on older records).
             "shown_text": _frozen_text(d.expected, "shown_text"),

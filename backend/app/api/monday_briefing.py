@@ -29,7 +29,7 @@ from app.models.organization import OrgMembership
 from app.models.user import User, UserRole
 from app.services import briefing_delivery
 from app.services.acting_role import acting_role
-from app.services.briefing_answer import current_answer
+from app.services.briefing_answer import current_answer, key_for, previous_answer
 from app.services.monday_briefing import (
     BriefingChanged,
     BriefingNeedsAnalysis,
@@ -89,7 +89,9 @@ async def get_monday_briefing(
 
     briefing = await assemble_monday_briefing(db, org_id, anchor_date=parsed_anchor)
     data = briefing.to_dict()
-    data["answer"] = await current_answer(db, org_id, briefing.briefing_id)
+    key = key_for(briefing)
+    data["answer"] = await current_answer(db, org_id, briefing.briefing_id, key)
+    data["previous_answer"] = await previous_answer(db, org_id, briefing.briefing_id, key)
     if not may_read_decision_kind(await acting_role(db, user), DecisionKind.OWNER_STATEMENT.value):
         data["promises"] = None  # the customers' promised days are the owner's statements: a read-only member is not shown them
     return {"data": data, "error": None}
