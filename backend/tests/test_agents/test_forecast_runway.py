@@ -97,9 +97,10 @@ class TestRunwayFromProvenBalance:
         assert result.needs_review is False
 
     async def test_basis_is_stated_in_the_message(self) -> None:
-        _, fc = await _forecast(_state([-3_000_000] * 3, 11_650_000, as_of="2026-11-19"))
+        _, fc = await _forecast(_state([-3_000_000] * 3, 11_650_000, as_of=_days_ago(3)))
+        stated = business_today() - timedelta(days=3)  # a current statement: the clock moves, the date follows it
         message = fc["runway"]["message"]
-        assert "19 Kasım 2026 ekstresindeki bakiyeye göre kasa ₺116.500,00" in message
+        assert f"{stated.day} {_AYLAR[stated.month - 1]} {stated.year} ekstresindeki bakiyeye göre kasa ₺116.500,00" in message
         assert "Ocak -₺30.000,00, Şubat -₺30.000,00, Mart -₺30.000,00" in message  # the months and their totals
         assert "ortalama aylık net nakit çıkışı ₺30.000,00" in message
 
