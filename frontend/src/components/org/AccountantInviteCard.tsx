@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Eye, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { InviteLinkNotice } from "@/components/org/InviteLinkNotice";
 import { useI18n } from "@/hooks/useI18n";
 import { apiClient, apiErrorMessage } from "@/lib/api/client";
 
@@ -32,6 +33,7 @@ export function AccountantInviteCard({ members, currentUserId, onChanged }: Prop
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [link, setLink] = useState<{ url: string; headline: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const readOnly = members.filter((m) => m.role === READ_ONLY_ROLE && m.user_id !== currentUserId);
 
@@ -40,11 +42,16 @@ export function AccountantInviteCard({ members, currentUserId, onChanged }: Prop
     if (!email || !confirmed || busy) return;
     setBusy(true);
     setNotice(null);
+    setLink(null);
     setError(null);
     try {
       const res = await apiClient.post("/org/invite", { email, role: READ_ONLY_ROLE });
       const sentTo = String(res.data?.data?.email ?? email);
-      if (res.data?.data?.email_sent) setNotice(a.sent.replace("{email}", sentTo));
+      const acceptUrl = res.data?.data?.accept_url;
+      // No mail will reach the accountant: the owner gets the link to pass on (the API gives it to them alone).
+      setLink(acceptUrl ? { url: String(acceptUrl), headline: res.data?.data?.email_sent ? String(res.data?.data?.mail_notice ?? "") : t.inviteLink.createdNotSent } : null);
+      if (acceptUrl) setNotice(null);
+      else if (res.data?.data?.email_sent) setNotice(a.sent.replace("{email}", sentTo));
       else setError(a.failed);
       setEmail("");
       setConfirmed(false);
@@ -109,6 +116,7 @@ export function AccountantInviteCard({ members, currentUserId, onChanged }: Prop
         <Button type="submit" className="min-h-[44px]" disabled={!email || !confirmed || busy}>
           {busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />{a.sending}</> : a.send}
         </Button>
+        {link && <InviteLinkNotice url={link.url} headline={link.headline} />}
         {notice && <p role="status" className="m-0 text-sm">{notice}</p>}
         {error && <p role="alert" className="m-0 text-sm text-destructive">{error}</p>}
       </form>

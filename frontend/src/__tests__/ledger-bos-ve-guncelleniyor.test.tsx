@@ -17,6 +17,10 @@ vi.mock("@/lib/api/ledger", () => ({
   getMondayBriefing: (...a: unknown[]) => getMondayBriefing(...a),
   respondToMondayBriefing: vi.fn(),
 }));
+vi.mock("@/lib/api/briefing", () => ({
+  getMondayBriefing: (...a: unknown[]) => getMondayBriefing(...a),
+  respondToMondayBriefing: vi.fn(),
+}));
 const getJobStatus = vi.fn();
 vi.mock("@/lib/api/cfo", async (orig) => ({ ...(await orig<object>()), getJobStatus: (...a: unknown[]) => getJobStatus(...a) }));
 vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
@@ -83,7 +87,7 @@ describe("a company with no data (finding 2)", () => {
     expect(await screen.findByText(/şirketiniz için henüz veri yok/)).toBeTruthy();
     expect(screen.queryByText("Defterle Doğrulandı")).toBeNull();
     expect(screen.queryByText("Önerilen Aksiyon")).toBeNull();
-    for (const name of ["Yaptım", "Ertele", "Gerek Yok"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    for (const name of ["Yaptım", "Ertele", "Gerek yok"]) expect(screen.queryByRole("button", { name })).toBeNull();
     expect(screen.queryByText(/dengeli/i)).toBeNull();
     expect(screen.getAllByRole("link", { name: "Banka ekstresi yükle" })[0].getAttribute("href")).toBe("/baglan");
   });

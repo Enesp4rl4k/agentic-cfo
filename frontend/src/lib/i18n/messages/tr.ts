@@ -114,10 +114,6 @@ export const tr: MessageTree = {
     briefingSubtitle: "Defter ve radar verilerinden yazılan 3 cümlelik haftalık özet; her sayı bilinen bir kayıttan gelir.",
     briefingVerified: "Defterle Doğrulandı",
     briefingActionLabel: "Önerilen Aksiyon",
-    briefingBtnDone: "Yaptım",
-    briefingBtnDefer: "Ertele",
-    briefingBtnDismiss: "Gerek Yok",
-    briefingRecorded: "Karar defterine işlendi:",
     briefingLoading: "Seyir defteri hazırlanıyor…",
     simTitle: "Ya Olursa? Senaryo Hesaplayıcı",
     simSubtitle: "10.000 rastgele denemeyle nakit açığı riskini ve olası nakit aralığını hesaplayın.",
@@ -725,6 +721,9 @@ export const tr: MessageTree = {
     savedDoneUnverified: "Yaptığınızı bildirdiniz, bu şekilde kaydedildi. Bir banka ekstresi satırı gösterene kadar doğrulanmış sayılmaz.",
     recorded: "Yanıtınız kayıtlı: {answer}.",
     previousAnswer: "Önceki öneriye yanıtınız: {answer} — {subject}, {date}.",
+    lastWeekAnswer: "Geçen hafta yanıtınız: {answer} — {date}.",
+    earlierAnswer: "Bu öneriye daha önce yanıtınız: {answer} — {date}.",
+    carriedAnswer: "Bu öneriye {date} tarihinde bu yanıtı vermiştiniz; öneri bu hafta da geldi, yeniden sormadık.",
     change: "Değiştir",
   },
   reviewQueue: {
@@ -899,6 +898,7 @@ export const tr: MessageTree = {
     uploadsLine: "Aylık dosya yükleme hakkı: {n}",
     noCheckout: "Şu an çevrimiçi ödeme açık değil; plan bu ekrandan değiştirilemez. Bu sayfada yalnızca mevcut planınız ve yükleme hakkınız görünür.",
     contactLine: "Plan değişikliği için bize yazın: {contact}",
+    askInviter: "Planınızı değiştirmek için sizi davet eden kişiyle iletişime geçin.",
   },
   musavirPaketi: {
     title: "Mali müşavire ay sonu paketi",
@@ -3806,6 +3806,14 @@ export const tr: MessageTree = {
     mappingFlagged: "Bir bakiye zinciri bu cevabı geçersiz kıldı",
     fileSuggested: "Tek bir bakiye adımı bu yönü destekliyor. Öneri olarak seçildi, kanıt sayılmaz: lütfen onaylayın.",
   },
+  inviteLink: {
+    createdNotSent: "Davet oluşturuldu; e-posta gönderilemedi.",
+    passItOn: "Bağlantıyı kendiniz iletin:",
+    copy: "Kopyala",
+    copied: "Kopyalandı.",
+    copyFailed: "Kopyalanamadı; bağlantıyı seçip kopyalayın.",
+    linkLabel: "Davet bağlantısı",
+  },
   inviteOnly: {
     title: "Tiphys şu an yalnızca davetle kullanılabiliyor",
     body: "Yeni hesaplar yalnızca davet bağlantısıyla açılır. Davetiniz varsa e-postanızdaki bağlantıyı açın.",
@@ -4382,7 +4390,7 @@ export const tr: MessageTree = {
     dismiss: "Bildirimi kapat",
   },
   entry: {
-    sessionExpired: "Oturumunuzun süresi doldu. Devam etmek için yeniden giriş yapın.",
+    sessionExpired: "Oturumunuzun süresi doldu. Devam etmek için yeniden giriş yapın; girişten sonra aynı sayfaya dönersiniz. Kaydedilmemiş bilgileri (seçtiğiniz dosya, doldurduğunuz form) yeniden girmeniz gerekir.",
     loading: "Yükleniyor…",
     continue: "Devam et",
   },
@@ -4715,10 +4723,12 @@ export const tr: MessageTree = {
       ownerOnly: "Şirket para birimini yalnızca şirketin sahibi ya da yöneticisi onaylayabilir.",
     },
     uploadAllowance: {
-      left: "Bu planda ayda {limit} dosya yükleyebilirsiniz; {left} hakkınız kaldı.",
-      none: "Bu planda ayda {limit} dosya yükleyebilirsiniz ve bu ayki hakkınız doldu. Hakkınız {date} tarihinde yenilenir.",
+      left: "Bu ay {limit} yüklemeden {used} tanesi kullanıldı; {left} hak kaldı.",
+      none: "Bu ay {limit} yüklemenin hepsi kullanıldı; yeni dosya eklenemez.",
+      renews: "{date} tarihinde yenilenir.",
+      askInviter: "Planınızı değiştirmek için sizi davet eden kişiyle iletişime geçin.",
+      askContact: "Ek hak için bize yazın: {contact}",
       noneShort: "Bu ayki yükleme hakkınız doldu; dosya eklenmedi.",
-      billingLink: "Planınızı Faturalama sayfasında görün",
       unreadable: "Bu ayki dosya hakkınız şu an okunamadı; yükleme yine de denenebilir.",
     },
     emptyPages: {
@@ -4749,6 +4759,12 @@ export const tr: MessageTree = {
     sentTitle: "E-postanızı kontrol edin",
     sentBody: "Bu adreste doğrulanmayı bekleyen bir hesap varsa yeni bir bağlantı yolda.",
     tooMany: "Çok fazla deneme yapıldı. Biraz bekleyip yeniden deneyin.",
+    notSent: {
+      title: "E-posta gönderilmedi",
+      body: "Hesabınız oluşturuldu ama doğrulama e-postası gönderilemedi; bağlantı size ulaşmayacak. Giriş yapabilmek için sizi davet eden kişiyle iletişime geçin.",
+      recorded: "Bu ortamda e-posta gönderilmiyor; doğrulama bağlantısı yalnızca kaydedildi. Hesabınız bağlantı açılana kadar etkinleşmez.",
+      noLink: "Şu anda e-posta gönderilemiyor; bağlantı size ulaşmayacak. Hesabınıza girmek için sizi davet eden kişiyle iletişime geçin.",
+    },
     registered: {
       title: "E-postanızı kontrol edin",
       body: "Bu adrese bir e-posta gönderdik. Yeni bir hesap açtıysanız içindeki bağlantıyı açın, sonra giriş yapın; bundan önce giriş yapılamaz. Bu adreste zaten bir hesap varsa e-posta size giriş ve şifre sıfırlama bağlantılarını içerir.",

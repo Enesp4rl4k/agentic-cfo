@@ -79,7 +79,7 @@ describe("Verilerimi Bağla", () => {
       dosyalar: files.map((f) => ({ dosya: f.name, durum: "dogrudan", tanima: tanima({}) })),
     }));
     yuklemeHakki.mockReset();
-    yuklemeHakki.mockResolvedValue({ limit: 3, used: 2, left: 1, resetsOn: "1 Ocak 2027" });
+    yuklemeHakki.mockResolvedValue({ limit: 3, used: 2, left: 1, resetsOn: "1 Ocak 2027", supportContact: null });
     setActiveCFOJob.mockReset();
     listJobs.mockReset();
     listJobs.mockResolvedValue([]);
@@ -358,22 +358,34 @@ describe("Verilerimi Bağla", () => {
 
   it("says what is left of the month's files before a file is picked", async () => {
     render(<BaglanPage />);
-    expect(await screen.findByText("Bu planda ayda 3 dosya yükleyebilirsiniz; 1 hakkınız kaldı.")).toBeInTheDocument();
+    expect((await screen.findByTestId("upload-allowance")).textContent).toBe(
+      "Bu ay 3 yüklemeden 2 tanesi kullanıldı; 1 hak kaldı. 1 Ocak 2027 tarihinde yenilenir.",
+    );
   });
 
   it("blocks before any file is read when the allowance is used up, and says what is true", async () => {
-    yuklemeHakki.mockResolvedValue({ limit: 3, used: 3, left: 0, resetsOn: "1 Ocak 2027" });
+    yuklemeHakki.mockResolvedValue({ limit: 3, used: 3, left: 0, resetsOn: "1 Ocak 2027", supportContact: null });
     render(<BaglanPage />);
     const line = await screen.findByTestId("upload-allowance");
-    expect(line.textContent).toContain("Bu planda ayda 3 dosya yükleyebilirsiniz ve bu ayki hakkınız doldu. Hakkınız 1 Ocak 2027 tarihinde yenilenir.");
-    expect(line.textContent).not.toContain("platform yöneticinizle");
-    expect(screen.getByRole("link", { name: "Planınızı Faturalama sayfasında görün" })).toHaveAttribute("href", "/billing");
+    expect(line.textContent).toContain("Bu ay 3 yüklemenin hepsi kullanıldı; yeni dosya eklenemez. 1 Ocak 2027 tarihinde yenilenir.");
+    // no support contact is configured: no address is invented, the way forward is the person who invited you
+    expect(line.textContent).toContain("Planınızı değiştirmek için sizi davet eden kişiyle iletişime geçin.");
+    expect(line.textContent).not.toMatch(/@|platform yöneticinizle/);
+    expect(screen.queryByRole("link", { name: /Faturalama/ })).toBeNull();
     drop([new File(["x"], "ekstre.csv")]);
     await new Promise((r) => setTimeout(r, 20));
     expect(veriOnizle).not.toHaveBeenCalled();
     expect(veriEkle).not.toHaveBeenCalled();
     // ... and the refusal is said out loud, not swallowed
     expect((await screen.findByRole("alert")).textContent).toBe("Bu ayki yükleme hakkınız doldu; dosya eklenmedi.");
+  });
+
+  it("with a support contact set, the full month shows it as a mailto link", async () => {
+    yuklemeHakki.mockResolvedValue({ limit: 3, used: 3, left: 0, resetsOn: "1 Ocak 2027", supportContact: "destek@ornek.example" });
+    render(<BaglanPage />);
+    const link = await screen.findByRole("link", { name: "destek@ornek.example" });
+    expect(link).toHaveAttribute("href", "mailto:destek@ornek.example");
+    expect(screen.getByTestId("upload-allowance").textContent).not.toContain("davet eden kişiyle");
   });
 
   it("lists the cash kinds in plain view and folds the other kinds away, saying what they feed", async () => {
@@ -391,7 +403,7 @@ describe("Verilerimi Bağla", () => {
   });
 
   it("says nothing about a limit when the plan has none", async () => {
-    yuklemeHakki.mockResolvedValue({ limit: -1, used: 40, left: null, resetsOn: "1 Ocak 2027" });
+    yuklemeHakki.mockResolvedValue({ limit: -1, used: 40, left: null, resetsOn: "1 Ocak 2027", supportContact: null });
     render(<BaglanPage />);
     await waitFor(() => expect(yuklemeHakki).toHaveBeenCalled());
     expect(screen.queryByTestId("upload-allowance")).toBeNull();

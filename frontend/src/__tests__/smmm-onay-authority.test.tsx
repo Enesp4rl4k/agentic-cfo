@@ -12,7 +12,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithQuery } from "./dashboard-mocks";
 
-vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: "viewer" } } }) }));
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: "analyst" } } }) }));
 
 const get = vi.fn();
 const post = vi.fn();
@@ -61,6 +61,19 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+describe("smmm-onay for a read-only member", () => {
+  it("is told so and nothing is asked of the server", async () => {
+    vi.resetModules();
+    vi.doMock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated", data: { user: { role: "viewer" } } }) }));
+    const { default: Page } = await import("@/app/(dashboard)/smmm-onay/page");
+    get.mockClear();
+    renderWithQuery(<Page />);
+    expect((await screen.findByTestId("no-permission")).textContent).toContain("rolünüz: İzleyici");
+    expect(get).not.toHaveBeenCalled();
+    vi.doUnmock("next-auth/react");
+  });
+});
+
 describe("smmm-onay authority", () => {
   it("shows the reason and offers no buttons for an entry this role cannot decide", async () => {
     serve([
@@ -82,10 +95,10 @@ describe("smmm-onay authority", () => {
     }
   });
 
-  it("a role the server refuses (a viewer) is told it has no permission, not that the queue is empty", async () => {
+  it("a role the server refuses is told it has no permission, not that the queue is empty", async () => {
     get.mockRejectedValue(refused("Forbidden"));
     renderWithQuery(<SMMMonayPage />);
-    expect((await screen.findByTestId("no-permission")).textContent).toBe("Bu bölümü görme yetkiniz yok — rolünüz: İzleyici");
+    expect((await screen.findByTestId("no-permission")).textContent).toBe("Bu bölümü görme yetkiniz yok — rolünüz: Analist");
     expect(screen.queryByText(/kuyruk boş/)).toBeNull();
     expect(screen.queryByText("Veriler yüklenemedi")).toBeNull();
   });

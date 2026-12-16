@@ -485,9 +485,7 @@ async def invite_member(
             ),
         )
 
-    if mail_capability.delivery() == "not_configured":
-        # No sender: an invitation would be a row nobody can receive. Say so, create nothing.
-        raise HTTPException(status_code=503, detail=mail_capability.INVITE_NOT_SENT)
+    delivery = mail_capability.delivery()
 
     # Check member limit
     count = len([u for u, _ in await _org_members(db, str(org.id)) if u.is_active])
@@ -521,11 +519,13 @@ async def invite_member(
     from app.services import outbox, outbox_immediate
 
     frontend = get_settings().frontend_url.rstrip("/")
-    await outbox_immediate.enqueue_org_invite(
-        db, invite_id=str(invite.id), org_id=str(org.id), email=invite.email, org_name=org.name or "",
-        role=invite.role, accept_url=f"{frontend}/auth/accept-invite?token={raw_token}",
-        expires_at=invite.expires_at, inviter_name=str(current_user.full_name or ""),
-    )
+    accept_url = f"{frontend}/auth/accept-invite?token={raw_token}"
+    if delivery != "not_configured":
+        await outbox_immediate.enqueue_org_invite(
+            db, invite_id=str(invite.id), org_id=str(org.id), email=invite.email, org_name=org.name or "",
+            role=invite.role, accept_url=accept_url,
+            expires_at=invite.expires_at, inviter_name=str(current_user.full_name or ""),
+        )
     await record_decision(
         db, org_id=str(org.id), kind=DecisionKind.MEMBER_CHANGE, target_type="org_invite",
         target_id=str(invite.id), outcome="invited", decided_via=DecidedVia.HUMAN, decided_by=str(current_user.id),
@@ -535,8 +535,8 @@ async def invite_member(
     await db.refresh(invite)
 
     outbox.kick()
-    email_sent = True  # handed to the outbox; its delivery is recorded there
-    logger.info("Invite queued: %s → %s (role=%s)", org.name, body.email, body.role.value)
+    email_sent = delivery != "not_configured"  # handed to the outbox; its delivery is recorded there. No sender: no mail
+    logger.info("Invite created: %s → %s (role=%s, mail=%s)", org.name, body.email, body.role.value, delivery)
 
     return {
         "data": {
@@ -545,6 +545,12 @@ async def invite_member(
             "role":       invite.role,
             "expires_at": invite.expires_at.isoformat(),
             "email_sent": bool(email_sent),
+            # Only when no mail can leave at all (no sender configured; production refuses to start in that state when
+            # invitations need mail) does the person who made the invitation, an authenticated administrator of this
+            # company, get the link to pass on themselves. Never in an answer to anyone else, never when the mail goes
+            # out, and not for the development recorder either: the token proves the invitee's mailbox, so it is
+            # handed over only where the alternative is a dead invitation (tests/test_invite_security.py).
+            "accept_url": accept_url if delivery == "not_configured" else None,
             **mail_capability.fields(await mail_text.mail_locale(db, str(org.id))),
         },
         "error": None,

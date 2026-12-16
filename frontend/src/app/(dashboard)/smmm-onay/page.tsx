@@ -17,6 +17,7 @@ import { OgrenilmisKurallar } from "@/components/smmm/OgrenilmisKurallar";
 import { DonemKilitleri } from "@/components/smmm/DonemKilitleri";
 import { MusavirPaketi } from "@/components/smmm/MusavirPaketi";
 import { useI18n } from "@/hooks/useI18n";
+import { BeyondViewerOnly } from "@/components/ui/beyond-viewer-only";
 import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
 import { isForbidden } from "@/lib/forbidden";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
@@ -395,7 +396,12 @@ function OnayCard({
 
 // ── Main page ──────────────────────────────────────────────────────────────────
 
+/** A read-only member may not use the accountant's approval queue: the screen says so and asks for nothing. */
 export default function SMMMonayPage() {
+  return <BeyondViewerOnly><SMMMonay /></BeyondViewerOnly>;
+}
+
+function SMMMonay() {
   const { t } = useI18n();
   const st = t.smmmOnay;
   const [kayitlar,  setKayitlar]  = useState<OnayKaydi[]>([]);

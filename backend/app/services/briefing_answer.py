@@ -65,7 +65,8 @@ def statement_target(briefing_id: str, key: str) -> str:
     return f"{briefing_id}:{key}"
 
 
-async def _week_logs(db: AsyncSession, org_id: str, briefing_id: str) -> list[DecisionLog]:
+async def _briefing_logs(db: AsyncSession, org_id: str) -> list[DecisionLog]:
+    """The organisation's recent answers to a briefing's action, newest first (every week)."""
     recent = (
         await db.execute(
             select(DecisionLog)
@@ -74,12 +75,22 @@ async def _week_logs(db: AsyncSession, org_id: str, briefing_id: str) -> list[De
             .limit(200)
         )
     ).scalars()
-    return [
-        d for d in recent
-        if isinstance(d.expected, dict)
-        and d.expected.get("source") == "monday_briefing"
-        and d.expected.get("briefing_id") == briefing_id
-    ]
+    return [d for d in recent if isinstance(d.expected, dict) and d.expected.get("source") == "monday_briefing"]
+
+
+async def _week_logs(db: AsyncSession, org_id: str, briefing_id: str) -> list[DecisionLog]:
+    return [d for d in await _briefing_logs(db, org_id) if d.expected.get("briefing_id") == briefing_id]
+
+
+def _newest(logs: list[DecisionLog]) -> DecisionLog | None:
+    answered = [(a.get("responded_at") or "", d) for d in logs if (a := _valid(d)) is not None]
+    return max(answered, key=lambda pair: pair[0])[1] if answered else None
+
+
+async def earlier_week_log(db: AsyncSession, org_id: str, briefing_id: str, key: str) -> DecisionLog | None:
+    """The newest answer to THIS very action given in an EARLIER week (None when it was never answered before)."""
+    return _newest([d for d in await _briefing_logs(db, org_id)
+                    if d.expected.get("briefing_id") != briefing_id and key_of_log(d) == key])
 
 
 async def existing_log(db: AsyncSession, org_id: str, briefing_id: str, key: str) -> DecisionLog | None:
@@ -97,32 +108,43 @@ def _valid(log: DecisionLog) -> dict[str, Any] | None:
     return actual if actual and actual.get("owner_response") in RESPONSES else None
 
 
-async def current_answer(db: AsyncSession, org_id: str, briefing_id: str, key: str) -> dict[str, Any] | None:
-    """What the owner answered for THIS action, as the screen shows it; None when it was not answered."""
-    log = await existing_log(db, org_id, briefing_id, key)
-    actual = _valid(log) if log is not None else None
-    if log is None or actual is None:
-        return None
-    return {
-        "response": actual["owner_response"],
-        "label": actual.get("owner_response_label"),
-        "answered_at": actual.get("responded_at"),
-        "decision_id": log.id,
-    }
-
-
-async def previous_answer(db: AsyncSession, org_id: str, briefing_id: str, key: str) -> dict[str, Any] | None:
-    """The newest answer given this week to a DIFFERENT action: history only, never shown as this action's answer."""
-    earlier = [(a.get("responded_at") or "", d) for d in await _week_logs(db, org_id, briefing_id)
-               if key_of_log(d) != key and (a := _valid(d)) is not None]
-    if not earlier:
-        return None
-    _, log = max(earlier, key=lambda pair: pair[0])
+def _shown(log: DecisionLog, **extra: Any) -> dict[str, Any]:
     actual = log.actual if isinstance(log.actual, dict) else {}
     return {
         "response": actual["owner_response"],
         "label": actual.get("owner_response_label"),
         "answered_at": actual.get("responded_at"),
-        "action_title": title_of(log),
+        "week_start": log.expected.get("week_start"),
         "decision_id": log.id,
+        **extra,
     }
+
+
+async def current_answer(db: AsyncSession, org_id: str, briefing_id: str, key: str) -> dict[str, Any] | None:
+    """What the owner answered for THIS action, as the screen shows it; None when it was not answered.
+
+    "Gerek yok" given to this same action in an earlier week still stands (`carried`): the owner said it is not needed,
+    so it is not asked blindly again, and the owner can change it. "Yaptım" and "Ertele" do not carry over: the action is
+    proposed again, so it is asked again (see `previous_answer`).
+    """
+    log = await existing_log(db, org_id, briefing_id, key)
+    if log is not None and _valid(log) is not None:
+        return _shown(log, carried=False)
+    earlier = await earlier_week_log(db, org_id, briefing_id, key)
+    if earlier is not None and (_valid(earlier) or {}).get("owner_response") == "dismissed":
+        return _shown(earlier, carried=True)
+    return None
+
+
+async def previous_answer(db: AsyncSession, org_id: str, briefing_id: str, key: str) -> dict[str, Any] | None:
+    """History only, never shown as this action's answer: the newest answer given to a DIFFERENT action this week, or
+    to this same action in an earlier week (`same_action`: it is proposed again, so the owner is asked again)."""
+    own = await existing_log(db, org_id, briefing_id, key)
+    earlier = await earlier_week_log(db, org_id, briefing_id, key) if own is None or _valid(own) is None else None
+    if earlier is not None and (_valid(earlier) or {}).get("owner_response") == "dismissed":
+        earlier = None  # it stands as the answer itself (`current_answer`)
+    others = [d for d in await _week_logs(db, org_id, briefing_id) if key_of_log(d) != key]
+    log = _newest(others + ([earlier] if earlier is not None else []))
+    if log is None:
+        return None
+    return _shown(log, action_title=title_of(log), same_action=log is earlier)

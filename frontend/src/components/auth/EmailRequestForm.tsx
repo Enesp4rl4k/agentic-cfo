@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/hooks/useI18n";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -39,6 +40,9 @@ export function EmailRequestForm({ endpoint, text }: { endpoint: string; text: E
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  // What the API said about the mail sender: "live" | "dev_recorded" | "not_configured" (the same for every address).
+  const [delivery, setDelivery] = useState("live");
+  const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: FormEvent) {
@@ -54,7 +58,11 @@ export function EmailRequestForm({ endpoint, text }: { endpoint: string; text: E
       });
       if (res.status === 429) setError(text.tooMany);
       else if (!res.ok) setError(text.failed);
-      else setSent(true);
+      else {
+        const answer = await res.json().catch(() => null);
+        setDelivery(String(answer?.data?.mail_delivery ?? "live"));
+        setSent(true);
+      }
     } catch {
       setError(text.failed);
     } finally {
@@ -62,6 +70,11 @@ export function EmailRequestForm({ endpoint, text }: { endpoint: string; text: E
     }
   }
 
+  if (sent && delivery !== "live") {
+    // Nothing leaves this deployment: "a link is on its way" would be untrue.
+    const words = t.emailVerification.notSent;
+    return <Notice title={words.title} body={delivery === "dev_recorded" ? words.recorded : words.noLink} role="status" />;
+  }
   if (sent) return <Notice title={text.sentTitle} body={text.sentBody} role="status" />;
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-4" noValidate>

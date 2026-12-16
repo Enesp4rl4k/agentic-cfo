@@ -152,6 +152,19 @@ describe("Çek ve senetler page", () => {
     expect(screen.queryByRole("button", { name: "Çek/senet ekle" })).toBeNull();
   });
 
+  it("an amount the owner typed is shown as typed: kuruş kept, whole lira stay whole", async () => {
+    getCekSenet.mockResolvedValue(listing([
+      item({ id: "k", counterparty: "Kuruşlu Ltd.", amount_cents: 1_250_075 }),
+      item({ id: "w", counterparty: "Tam Ltd.", amount_cents: 3_500_000 }),
+    ], { totals: [{ direction: "payable", currency: "TRY", count: 2, amount_cents: 4_750_075 }] }));
+    show();
+    expect((await screen.findByText(/Kuruşlu Ltd\./)).closest("li, div")?.textContent).toContain("₺12.500,75");
+    expect(screen.queryByText("₺12.501")).toBeNull();
+    expect(document.body.textContent).toContain("₺35.000");
+    expect(document.body.textContent).not.toContain("₺35.000,00");
+    expect(document.body.textContent).toContain("₺47.500,75");
+  });
+
   it("failing: says so with a retry that works", async () => {
     getCekSenet.mockRejectedValueOnce(new Error("boom")).mockResolvedValue(listing([item()]));
     show();

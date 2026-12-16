@@ -2,6 +2,7 @@
 
 import { useId, type ReactNode } from "react";
 import Link from "next/link";
+import { RetryError } from "@/components/ui/retry-error";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/hooks/useI18n";
 
@@ -37,16 +38,7 @@ export function Section({
     body = <Card className="p-4"><p role="status" className="m-0 text-sm text-muted-foreground">{copy.loading}</p></Card>;
   } else if (query.isError) {
     body = (
-      <Card className="space-y-2 p-4" role="alert">
-        <p className="m-0 text-sm font-medium text-destructive">{failedText ?? copy.failed}</p>
-        <button
-          type="button"
-          onClick={() => void query.refetch()}
-          className="inline-flex min-h-[44px] items-center rounded-md border border-border bg-background px-4 text-sm font-medium hover:bg-accent"
-        >
-          {copy.retry}
-        </button>
-      </Card>
+      <Card className="p-4"><RetryError message={failedText ?? copy.failed} onRetry={() => void query.refetch()} /></Card>
     );
   } else if (empty) {
     body = <Card className="p-4"><p className="m-0 text-sm text-muted-foreground">{empty}</p></Card>;
