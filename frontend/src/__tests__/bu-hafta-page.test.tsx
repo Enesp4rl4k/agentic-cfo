@@ -337,6 +337,22 @@ describe("Bu hafta", () => {
     }
   });
 
+  it("an old statement and a changed action on one page: no verdict, and the new action is unanswered with the earlier answer as one history line", async () => {
+    const stale = { ...openingCashFixture, as_of: "2024-05-04", age_days: 250, stale: true };
+    getCashRadar.mockResolvedValue(radar({ opening_cash: stale, starting_cash_as_of: "2024-05-04" }));
+    getMondayBriefing.mockResolvedValue(briefing({
+      action_type: "collect", action_title: "Tahsilat takibi: Alfa Ltd.", action_detail: "x", answer: null,
+      previous_answer: { response: "done", label: "Yaptım", answered_at: "2025-01-03T09:00:00Z", action_title: "Tahsilat takibi: Gama Market", decision_id: "d1" },
+    }));
+    show();
+    const cash = await screen.findByTestId("stale-verdict");
+    expect(cash.textContent).toContain("bu veriyle söylenemez");
+    const line = await screen.findByTestId("briefing-previous-answer");
+    expect(line.textContent).toContain("Önceki öneriye yanıtınız: Yaptım — Gama Market");
+    expect(screen.queryByText(/Yanıtınız kayıtlı/)).toBeNull();
+    expect(screen.getByText("Yaptım")).toBeTruthy();
+  });
+
   it("guard: nothing it renders carries an ISO date, in labels or in the server's own sentences", async () => {
     getCashRadar.mockResolvedValue(radar({
       shortfall: { week: 2, week_start: "2026-12-22", week_end: "2026-12-28", shortfall_cents: 50_000_00, driver: "x", actions: [] },
