@@ -68,10 +68,16 @@ def inflow_scope(
         "included_cents": total,
         "none_recorded": none,
         "statement": STATEMENT,
-        "no_receivables": (held_sentence(held_invoices) if held_invoices else NO_RECEIVABLES) if none else None,
+        "no_receivables": _no_receivables(none, held_invoices),
         "included_line": line,
         "overdue_line": overdue,
         "text": " ".join(
             x for x in ((held_sentence(held_invoices) if held_invoices else NO_RECEIVABLES) if none else None, STATEMENT, line, overdue) if x
         ),
     }
+
+
+def _no_receivables(none: bool, held_invoices: int) -> str | None:
+    if not none:
+        return None
+    return held_sentence(held_invoices) if held_invoices else NO_RECEIVABLES

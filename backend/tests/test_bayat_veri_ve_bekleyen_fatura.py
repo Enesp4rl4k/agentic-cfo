@@ -33,7 +33,8 @@ def test_one_function_decides_whether_balance_figures_exist() -> None:
     assert balance_figures(False, False, None, None)["reason"] == "no_balance"
     assert balance_figures(True, True, "2026-12-08", 8)["available"] is False
     assert balance_figures(True, False, "2026-12-09", 7) == {"available": True, "reason": None, "text": None}
-    assert "bilinmiyor" in runway_unknown_sentence("2026-12-08", 8) and "8 gün önce" in runway_unknown_sentence("2026-12-08", 8)
+    assert "bilinmiyor" in runway_unknown_sentence("2026-12-08", 8)
+    assert "8 gün önce" in runway_unknown_sentence("2026-12-08", 8)
 
 
 async def test_the_boundary_seven_days_is_a_verdict_eight_is_not(client) -> None:
@@ -43,9 +44,11 @@ async def test_the_boundary_seven_days_is_a_verdict_eight_is_not(client) -> None
     async with client._maker() as db:
         seven = await compute_cash_radar(db, org_id, anchor_date=TODAY)
         eight = await compute_cash_radar(db, org_id, anchor_date=date(2026, 12, 17))
-    assert seven.verdict["state"] == GAP and seven.shortfall is not None
+    assert seven.verdict["state"] == GAP
+    assert seven.shortfall is not None
     assert seven.runway["status"] != STALE_BALANCE
-    assert eight.verdict["state"] == STALE and eight.shortfall is None
+    assert eight.verdict["state"] == STALE
+    assert eight.shortfall is None
 
 
 async def test_a_stale_radar_has_no_runway_figure_no_gap_note_and_no_projection(client) -> None:
@@ -55,16 +58,21 @@ async def test_a_stale_radar_has_no_runway_figure_no_gap_note_and_no_projection(
     async with client._maker() as db:
         radar = await compute_cash_radar(db, org_id, anchor_date=TODAY)
     block = radar.runway
-    assert block["status"] == STALE_BALANCE and block["runway_months"] is None and not block.get("gap_note")
+    assert block["status"] == STALE_BALANCE
+    assert block["runway_months"] is None
+    assert not block.get("gap_note")
     assert block["message"].startswith("Nakit pisti: bilinmiyor — son ekstre 8 gün önce")
-    assert runway_line(block) == block["message"] and not can_project(block)
+    assert runway_line(block) == block["message"]
+    assert not can_project(block)
     assert runway_alert(block)["level"] == "info"
 
 
 def test_overdue_rule_is_said_with_counts_and_amounts() -> None:
     line = overdue_line(2, 96_250_00, 1, 54_824_00, "TRY")
-    assert line.startswith("Vadesi geçmiş 2 alacak (") and "girişlere eklenmedi: ne zaman tahsil edileceği bilinmiyor." in line
-    assert "Vadesi geçmiş 1 borç (" in line and line.endswith("bu haftanın çıkışına yazıldı.")
+    assert line.startswith("Vadesi geçmiş 2 alacak (")
+    assert "girişlere eklenmedi: ne zaman tahsil edileceği bilinmiyor." in line
+    assert "Vadesi geçmiş 1 borç (" in line
+    assert line.endswith("bu haftanın çıkışına yazıldı.")
     assert overdue_line(0, 0, 0, 0, "TRY") is None
 
 
@@ -75,7 +83,10 @@ async def test_overdue_receivable_is_outside_the_inflows_overdue_payable_is_in_w
     await _open_item(client, org_id, "payable", date(2026, 12, 2), 54_824_00, "A-1")
     async with client._maker() as db:
         radar = await compute_cash_radar(db, org_id, anchor_date=TODAY)
-    assert len(radar.overdue_receivables) == 1 and radar.weeks[0].inflow_cents == 0
+    assert len(radar.overdue_receivables) == 1
+    assert radar.weeks[0].inflow_cents == 0
     assert radar.weeks[0].outflow_cents == 54_824_00
     line = radar.inflow_scope["overdue_line"]
-    assert "Vadesi geçmiş 1 alacak" in line and "Vadesi geçmiş 1 borç" in line and line in radar.inflow_scope["text"]
+    assert "Vadesi geçmiş 1 alacak" in line
+    assert "Vadesi geçmiş 1 borç" in line
+    assert line in radar.inflow_scope["text"]

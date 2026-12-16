@@ -167,8 +167,10 @@ def test_an_old_balance_is_no_runway_at_all_on_every_surface() -> None:
     old = _block(_opening(7_500_00, 25))
     assert (old["status"], old["runway_months"], old["level"], old["attention"]) == ("stale_balance", None, None, False)
     sentence = "Nakit pisti: bilinmiyor — son ekstre 25 gün önce"
-    assert old["message"].startswith(sentence) and runway_line(old) == old["message"]
-    assert (runway_alert(old) or {})["level"] == "info" and sentence in (runway_alert(old) or {})["message"]
+    assert old["message"].startswith(sentence)
+    assert runway_line(old) == old["message"]
+    assert (runway_alert(old) or {})["level"] == "info"
+    assert sentence in (runway_alert(old) or {})["message"]
     assert not any(ch.isdigit() for ch in runway_for_display({"scenarios": {"base": {"runway_months": 1.5}}, "runway": old}).text().replace("25", ""))
 
 
@@ -195,7 +197,8 @@ async def test_the_reviewers_case_is_the_first_thing_in_the_briefing_and_flagged
     assert b.runway_line.startswith("Nakit pisti: bilinmiyor — son ekstre 25 gün önce")
     async with client._maker() as db:
         radar = await compute_cash_radar(db, org_id, anchor_date=anchor)
-    assert radar.runway["status"] == "stale_balance" and radar.runway["attention"] is False
+    assert radar.runway["status"] == "stale_balance"
+    assert radar.runway["attention"] is False
     assert (runway_alert(radar.runway) or {})["level"] == "info"
 
 

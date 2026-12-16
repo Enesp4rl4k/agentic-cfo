@@ -70,15 +70,16 @@ def cash_verdict(starting_cash_cents: int | None, opening: Any, shortfall: Any) 
     `opening` is the radar's `OpeningCash` (or None), `shortfall` its first gap (or None). `text` is set only when
     the verdict is the missing-data state; the gap and clear sentences are the screens' own (they carry the figures).
     """
+    figures_as_of = opening.as_of if opening is not None else None
+    figures_age = opening.age_days if opening is not None else None
     figures = balance_figures(
-        starting_cash_cents is not None, bool(opening is not None and opening.stale),
-        opening.as_of if opening is not None else None, opening.age_days if opening is not None else None,
+        starting_cash_cents is not None, bool(opening is not None and opening.stale), figures_as_of, figures_age,
     )
     if figures["reason"] == NO_BALANCE:
         return {"state": NO_BALANCE, "as_of": None, "age_days": None, "text": None, "upload_path": UPLOAD_PATH}
     if figures["reason"] == STALE:
         return {
-            "state": STALE, "as_of": opening.as_of, "age_days": opening.age_days,
+            "state": STALE, "as_of": figures_as_of, "age_days": figures_age,
             "text": figures["text"], "upload_path": UPLOAD_PATH,
         }
     state = GAP if shortfall is not None else CLEAR

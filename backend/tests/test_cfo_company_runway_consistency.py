@@ -13,6 +13,7 @@ import pytest_asyncio
 from sqlalchemy import select
 
 from app.agents.forecast_agent import _build_forecast_alerts
+from app.core import clock
 from app.models.analysis_job import AnalysisJob
 from app.models.report import Report, ReportFormat, ReportType
 from app.services.runway import compute_runway, runway_alert
@@ -38,14 +39,16 @@ INVOICE_ROWS = [
 
 @pytest_asyncio.fixture
 async def client():
-    async with bellek_istemcisi() as c:
-        yield c
+    # the statement closes 2026-03-31; today is three days later, so its balance is current (an old one is no runway)
+    with clock.pinned(clock.parse_instant("2026-04-03T10:00:00Z")):
+        async with bellek_istemcisi() as c:
+            yield c
 
 
 async def _store_file_analysis(client, job_id: str) -> None:
     """What the pipeline wrote for the invoice list: its own forecast, runway block and alerts."""
     opening = {  # the company's balance reaches the file's run, its months do not
-        "balance_cents": CLOSING, "as_of": "2026-03-31", "age_days": 255, "stale": True, "stale_after_days": 35,
+        "balance_cents": CLOSING, "as_of": "2026-03-31", "age_days": 3, "stale": False, "stale_after_days": 7,
         "filename": "ekstre.pdf", "basis": "known", "basis_note": None, "accounts": [], "excluded": [],
     }
     months = [{"month": m, "in": 0, "out": 0, "net": 0, "complete": False} for m in ("2026-03",)]

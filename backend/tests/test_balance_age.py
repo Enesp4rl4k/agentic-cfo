@@ -56,7 +56,10 @@ def test_a_ninety_day_old_balance_is_no_runway_and_names_its_age() -> None:
     assert (block["status"], block["runway_months"], block["level"]) == ("stale_balance", None, None)
     assert block["message"].startswith("Nakit pisti: bilinmiyor — son ekstre 90 gün önce (1 Şubat 2026)")
     alert = runway_alert(block)
-    assert alert is not None and alert["level"] == "info"
+    assert alert is not None
+
+    assert alert["level"] == "info"
+
 
 
 def test_a_three_day_old_balance_with_the_same_burn_is_known_and_critical() -> None:
@@ -114,5 +117,8 @@ async def test_one_statement_older_than_the_limit_has_no_runway_with_its_date(cl
     fresh = await _radar(client, org_id, date(2026, 4, 7))                 # 7 days: inside the limit
     assert (fresh.opening_cash.age_days, fresh.opening_cash.basis, fresh.runway["level"]) == (7, "known", "critical")
     old = await _radar(client, org_id, date(2026, 4, 8))                   # 8 days
-    assert old.opening_cash.basis == "assumed" and old.runway["status"] == "stale_balance"
+    assert old.opening_cash.basis == "assumed"
+
+    assert old.runway["status"] == "stale_balance"
+
     assert old.runway["message"].startswith("Nakit pisti: bilinmiyor — son ekstre 8 gün önce (31 Mart 2026)")
