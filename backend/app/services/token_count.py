@@ -13,7 +13,6 @@ the call at all. So:
 """
 from __future__ import annotations
 
-import hashlib
 import logging
 import os
 import tempfile
@@ -27,6 +26,8 @@ logger = logging.getLogger(__name__)
 # Pinned: the Dockerfile fetches exactly this encoding, and a different name would be a different (absent) file.
 ENCODING_NAME = "cl100k_base"
 VOCAB_URL = "https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken"
+# The file name tiktoken gives that URL in its cache (a digest of the URL); a test proves it is the one tiktoken writes.
+VOCAB_CACHE_NAME = "9b5ad71b2ce5302211f9c61530b329a4922fc6a4"
 
 # One slot, filled by the first AI-on call: {"tried": bool, "encoder": object | None}.
 _state: dict[str, Any] = {"tried": False, "encoder": None}
@@ -53,7 +54,7 @@ def vocab_cache_file() -> str | None:
         cache_dir = os.path.join(tempfile.gettempdir(), "data-gym-cache")
     if cache_dir == "":  # caching switched off: tiktoken would download on every build
         return None
-    return os.path.join(cache_dir, hashlib.sha1(VOCAB_URL.encode()).hexdigest())
+    return os.path.join(cache_dir, VOCAB_CACHE_NAME)
 
 
 def _encoder() -> Any | None:
