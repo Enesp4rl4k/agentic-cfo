@@ -715,6 +715,7 @@ export type MessageTree = {
     carpeSub: string;
     savedDoneUnverified: string;
     recorded: string;
+    previousAnswer: string;
     change: string;
   };
   reviewQueue: {
@@ -3436,6 +3437,21 @@ export type MessageTree = {
     fileBodyConvention: string;
     fileBodyInconclusive: string;
     fileConventionQuestion: string;
+    openTitle: string;
+    openQuestionColumn: string;
+    openQuestionValue: string;
+    openQuestionPlain: string;
+    openQuestionAll: string;
+    openBody: string;
+    openExampleColumn: string;
+    openExampleValue: string;
+    openAsRead: string;
+    openAsReadBoth: string;
+    openInverted: string;
+    openInvertedBoth: string;
+    openAllIn: string;
+    openAllOut: string;
+    openNotRemembered: string;
     fileConventionMapping: string;
     fileRememberDenied: string;
     fileBodySign: string;
@@ -5364,6 +5380,7 @@ export const en: MessageTree = {
     carpeSub: "Seize the day.",
     savedDoneUnverified: "Saved as your statement that you did it. It counts as confirmed only once a bank statement line shows it.",
     recorded: "Your answer is on record: {answer}.",
+    previousAnswer: "Your answer to the earlier suggestion: {answer} — {subject}, {date}.",
     change: "Change",
   },
   reviewQueue: {
@@ -8400,6 +8417,21 @@ export const en: MessageTree = {
     fileBodyConvention: "Which party's books the debit/credit words follow differs from bank to bank, and this file has no balance column to check it against. Your one answer applies to every row of the file.",
     fileBodyInconclusive: "The balance column confirms only part of the rows; the file could not be read with confidence.",
     fileConventionQuestion: "In this statement, is \"{label}\" money going OUT of your account?",
+    openTitle: "In this list of open invoices, who pays whom?",
+    openQuestionColumn: "In this list, is the \"{label}\" column an amount that is owed to you, or an amount you have to pay?",
+    openQuestionValue: "In this list, are the rows marked \"{label}\" amounts owed to you, or amounts you have to pay?",
+    openQuestionPlain: "In this list, are the amounts owed to you, or amounts you have to pay?",
+    openQuestionAll: "In this list, are all the amounts owed to you, or are they all amounts you have to pay?",
+    openBody: "The file does not say whose books \"credit\" and \"debit\" are written from, and the system does not guess. Your answer applies to every row of the file. Until you answer, these invoices are not in your open-invoice list or in this week's collections and payments.",
+    openExampleColumn: "An example from the file: {name}, {amount} in the \"{word}\" column",
+    openExampleValue: "An example from the file: {name}, {amount}, marked \"{word}\"",
+    openAsRead: "\"{in}\" is owed to me",
+    openAsReadBoth: "\"{in}\" is owed to me, \"{out}\" is what I have to pay",
+    openInverted: "\"{in}\" is what I have to pay",
+    openInvertedBoth: "\"{in}\" is what I have to pay, \"{out}\" is owed to me",
+    openAllIn: "All of it is owed to me",
+    openAllOut: "All of it is what I have to pay",
+    openNotRemembered: "Your answer applies to this file only; the next list asks again.",
     fileConventionMapping: "Read as: {mapping}",
     fileBodySign: "The amounts carry a minus or plus sign, but nothing in the file proves what the sign means: an expense list with a few reversals looks exactly like a statement that is mostly deposits. The system does not guess. Your one answer applies to every row of the file and, if you choose, to later files of this format.",
     fileNoAccount: "This file does not say which bank account it is from; the answer applies to this file and cannot be remembered for the format.",

@@ -17,6 +17,7 @@ import { DecisionHistoryToggle } from "@/components/decisions/DecisionHistoryTog
 import { BaseCurrencyCard } from "@/components/org/BaseCurrencyCard";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { FileDirectionCard } from "@/components/held-rows/FileDirectionCard";
+import { isOpenItemQuestion, OpenItemDirectionCard } from "@/components/held-rows/OpenItemDirectionCard";
 import {
   answerFileDirection,
   listDirectionMappings,
@@ -111,14 +112,24 @@ export default function BekleyenKayitlarPage() {
 
       {fileList.map((file) => (
         <div key={`${file.job_id}-${file.file_key}`} className="space-y-2">
-          <FileDirectionCard
-            file={file}
-            pending={fileAnswer.isPending}
-            canRemember={canRemember}
-            onAnswer={(answer, remember, standing) =>
-              fileAnswer.mutate({ job_id: file.job_id, file_key: file.file_key, answer, remember, ...(standing ? { standing } : {}) })
-            }
-          />
+          {isOpenItemQuestion(file) ? (
+            <OpenItemDirectionCard
+              file={file}
+              pending={fileAnswer.isPending}
+              onAnswer={(answer, remember) =>
+                fileAnswer.mutate({ job_id: file.job_id, file_key: file.file_key, answer, remember })
+              }
+            />
+          ) : (
+            <FileDirectionCard
+              file={file}
+              pending={fileAnswer.isPending}
+              canRemember={canRemember}
+              onAnswer={(answer, remember, standing) =>
+                fileAnswer.mutate({ job_id: file.job_id, file_key: file.file_key, answer, remember, ...(standing ? { standing } : {}) })
+              }
+            />
+          )}
           <DecisionHistoryToggle targetType="statement_file" targetId={file.file_key} />
         </div>
       ))}

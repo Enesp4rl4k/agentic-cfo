@@ -29,7 +29,7 @@ from app.models.decision import DecidedVia, DecisionKind
 from app.models.decision_log import DecisionLog
 from app.services import briefing_state as bstate
 from app.services import decisions
-from app.services.briefing_answer import existing_log, same_answer
+from app.services.briefing_answer import existing_log, key_for, same_answer, statement_target
 from app.services.briefing_held import held_caveat, held_only_sentence
 from app.services.briefing_numbers import _date_parts, verify_narrative_numbers
 from app.services.briefing_promises import frozen_promises, promise_section, shown_text
@@ -109,9 +109,12 @@ class MondayBriefing:
     ledger_update: str | None = None
     # The customers' promised days (`briefing_promises`); not in the fingerprint, which guards the action answered.
     promises: dict[str, Any] | None = None
-    # What the owner already answered for this briefing (`current_answer`); not in the fingerprint. The screen shows it
-    # instead of asking again; None until an answer is recorded.
+    # What the owner already answered for THIS action (`current_answer`); not in the fingerprint. The screen shows it
+    # instead of asking again; None until an answer is recorded for this very action.
     answer: dict[str, Any] | None = None
+    # The newest answer given this week to a DIFFERENT action (`previous_answer`): history, shown as such, never as this
+    # action's answer. Not in the fingerprint.
+    previous_answer: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -121,7 +124,7 @@ def briefing_fingerprint(briefing: MondayBriefing) -> str:
     import hashlib
     import json
 
-    shown = {k: v for k, v in asdict(briefing).items() if k not in ("fingerprint", "promises", "answer")}
+    shown = {k: v for k, v in asdict(briefing).items() if k not in ("fingerprint", "promises", "answer", "previous_answer")}
     payload = json.dumps(shown, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
 
@@ -462,7 +465,8 @@ async def record_briefing_response(
             if not briefing.has_data
             else "Bu bültende yanıtlanacak bir eylem yok; bir karar kaydı açılmadı."
         )
-    earlier = await existing_log(db, org_id, briefing.briefing_id)
+    key = key_for(briefing)
+    earlier = await existing_log(db, org_id, briefing.briefing_id, key)
     if earlier is not None and same_answer(earlier, response, note):
         # The same answer again (a second click, a stale tab, a retry): what is recorded stays, nothing is added.
         return earlier
@@ -506,6 +510,9 @@ async def record_briefing_response(
     expected = {
         "source": "monday_briefing",
         "briefing_id": briefing.briefing_id,
+        # Which action this answer was given for, and the id its statement is recorded under (one chain per action).
+        "action_key": key,
+        "statement_target": statement_target(briefing.briefing_id, key),
         "week_start": briefing.week_start,
         "action_type": briefing.action_type,
         "expected_amount_cents": briefing.action_amount_cents,
@@ -539,7 +546,7 @@ async def record_briefing_response(
         existing.status = decision_status
         existing.outcome_note = note
         await db.flush()
-        await _record_statement(db, org_id, user_id, briefing, response, note)
+        await _record_statement(db, org_id, user_id, briefing, response, note, key)
         return existing
 
     decision = DecisionLog(
@@ -557,24 +564,24 @@ async def record_briefing_response(
     )
     db.add(decision)
     await db.flush()
-    await _record_statement(db, org_id, user_id, briefing, response, note)
+    await _record_statement(db, org_id, user_id, briefing, response, note, key)
     return decision
 
 
 async def _record_statement(
     db: AsyncSession, org_id: str, user_id: str, briefing: MondayBriefing, response: str,
-    note: str | None,
+    note: str | None, key: str,
 ) -> None:
     """The owner's answer as a human statement in the decision record (same transaction).
 
     Answering again supersedes the earlier statement, so the record reads as a line."""
     standing, _ = await decisions.list_decisions(
         db, org_id, kind=DecisionKind.OWNER_STATEMENT.value, target_type="briefing",
-        target_id=briefing.briefing_id, current_only=True, limit=1,
+        target_id=statement_target(briefing.briefing_id, key), current_only=True, limit=1,
     )
     await decisions.record_decision(
         db, org_id=org_id, kind=DecisionKind.OWNER_STATEMENT, target_type="briefing",
-        target_id=briefing.briefing_id, outcome=_STATEMENT_OUTCOME[response],
+        target_id=statement_target(briefing.briefing_id, key), outcome=_STATEMENT_OUTCOME[response],
         decided_via=DecidedVia.HUMAN, decided_by=user_id, reason=note,
         evidence_refs=[
             {"type": "briefing", "id": briefing.briefing_id},

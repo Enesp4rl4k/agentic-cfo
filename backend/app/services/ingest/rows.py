@@ -219,6 +219,7 @@ def _yukleyenin_kategorisi(raw_cat: str, raw_desc: str, tx_type: str) -> str:
 _FATURA_NO_KOLONLARI = FATURA_NO_ANAHTARLARI
 _CARI_KOLONLARI = CARI_ANAHTARLARI
 _VADE_KOLONLARI = VADE_ANAHTARLARI
+OPEN_ITEMS = "open_items"   # `direction_question["document_kind"]`: the file is a list of invoices, not a bank statement
 
 
 def _fatura_alanlari(tx: dict[str, Any], r_lower: dict[str, str]) -> None:
@@ -443,6 +444,7 @@ def _try_parse_csv(
         # carried balance or a total line is neither evidence nor rewritten.
         satirlari_coz(rows, frozenset(notmoves))
         has_balance = bool(set(names) & {"bakiye", "balance"})
+        invoice_list = bool(names & set(_FATURA_NO_KOLONLARI))
         settled = resolve_file(
             headers, [rows[i] for i in uncoded], frozenset(k for k, i in enumerate(uncoded) if i in notmoves),
             identity or account_identity(raw_text) or "",
@@ -473,7 +475,11 @@ def _try_parse_csv(
             if mark := _dosya_isareti(settled, yonler.get(i), raw_text):
                 tx["direction_file"] = mark
                 if not asked and settled.hold is not None:
-                    tx["direction_question"], asked = settled.hold["question"], True
+                    # A list of invoices (it has a document number column) is asked in the words of an invoice list, not of
+                    # a bank statement: the screen reads `document_kind`.
+                    question = settled.hold["question"]
+                    tx["direction_question"] = {**question, "document_kind": OPEN_ITEMS} if invoice_list else question
+                    asked = True
             transactions.append(tx)
         ledger.emitted += len(transactions)
         return transactions

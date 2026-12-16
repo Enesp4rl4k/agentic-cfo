@@ -125,6 +125,8 @@ export interface FileQuestion {
     suggested?: { answer: FileAnswer; reason: string } | null;
     totals?: { as_read: { income: number; expense: number }; inverted: { income: number; expense: number } };
     uniform?: boolean;
+    /** "open_items": the file is a list of invoices (cari / vade listesi), not a bank statement; asked in its own words. */
+    document_kind?: "open_items";
   } | null;
 }
 

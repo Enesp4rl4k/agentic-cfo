@@ -49,6 +49,7 @@ from app.parsers.direction import (
     NO_SIGNAL,
     SIGN_UNCONFIRMED,
 )
+from app.services import held_direction_flip as flip
 from app.services import held_rows
 from app.services.decisions import record_decision
 from app.services.ingest.hold import row_reasons
@@ -245,12 +246,13 @@ async def answer_file(
     """Apply one answer to every row of a waiting file. One transaction; commits."""
     rows = await _file_rows(db, org_id, job_id, file_key)
     if not rows:
-        raise held_rows.UnknownRows(file_key)
+        return await _answer_again(db, org_id, user_id, job_id, file_key, answer)
     mark = rows[0].payload["direction_file"]
     if answer not in ANSWERS.get(mark["reason"], frozenset()):
         raise AnswerError("Bu dosya için bu yanıt seçilemez.")
     releasable: list[str] = []
     fixes: dict[str, dict[str, Any]] = {}
+    staged: dict[str, dict[str, Any]] = {}
     waiting: dict[str, dict[str, Any]] = {}
     for row in rows:
         direction = _type_for(row.payload, answer)
@@ -264,10 +266,13 @@ async def answer_file(
         else:
             releasable.append(row.id)
             fixes[row.id] = fix
+            # The released row remembers which question settled it, so a later change of the answer finds it again.
+            own = row.payload["direction_file"]
+            staged[row.id] = {**row.payload, flip.MARK: {k: own.get(k) for k in ("key", "reason", "read", "balance")}}
     await held_rows.update_waiting(db, org_id, user_id, waiting, f"file direction: {answer}")
     result, jobs = await held_rows.resolve_uncommitted(
         db, org_id, user_id=user_id, release=True, ids=releasable, corrections=fixes,
-        note=note or f"file direction: {answer}",
+        note=note or f"file direction: {answer}", staged=staged, complete_run=True,
     ) if releasable else ({"resolved": 0, "blocked": [], "already_resolved": 0, "balance_proof": []}, set())
     can_store = (mark["reason"], answer) in REMEMBERABLE and (
         mark["reason"] not in NEEDS_IDENTITY or bool(mark.get("identity"))
@@ -295,6 +300,30 @@ async def answer_file(
     result["ledger"] = await held_rows.append_released(db, jobs)
     result["remembered"] = remembered
     return result
+
+
+async def _answer_again(
+    db: AsyncSession, org_id: str, user_id: str, job_id: str, file_key: str, answer: str,
+) -> dict[str, Any]:
+    """The file has no row waiting: it was answered. The same answer changes nothing; another one turns the kalemler."""
+    settled = await flip.released_rows(db, org_id, job_id, file_key)
+    earlier = await flip.last_answer(db, org_id, file_key) if settled else None
+    if earlier is None:
+        raise held_rows.UnknownRows(file_key)
+    out: dict[str, Any] = {"resolved": 0, "blocked": [], "already_resolved": len(settled), "balance_proof": [],
+                           "still_waiting": await held_rows.pending_count(db, org_id), "ledger": {}, "remembered": None}
+    if earlier.outcome == answer:
+        return {**out, "already_answered": True}
+    if answer not in ANSWERS.get(settled[0].payload[flip.MARK]["reason"], frozenset()):
+        raise AnswerError("Bu dosya için bu yanıt seçilemez.")
+    try:
+        changed = await flip.flip(db, org_id, user_id, job_id, file_key, answer, _type_for)
+    except flip.FlipRefused as exc:
+        await db.rollback()
+        raise AnswerError(str(exc)) from exc
+    await flip.record_flip(db, org_id, user_id, job_id, file_key, answer, earlier, changed["flipped"])
+    await db.commit()
+    return {**out, "already_answered": False, "changed": True, **changed}
 
 
 # ── remembered mappings ──────────────────────────────────────────────────────
