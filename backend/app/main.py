@@ -12,6 +12,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.api.registry import register_routers
 from app.config import get_settings
 from app.core.docs_exposure import docs_urls
+from app.core.log_safe import exc_summary, validation_summary
 from app.middleware.audit import AuditLogMiddleware
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.request_id import (
@@ -245,7 +246,8 @@ from app.services.pdf import PDFRenderError
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    logger.warning("Validation error on %s %s: %s", request.method, request.url.path, exc.errors())
+    # Where and which rule only: `errors()` carries the rejected input (a row, a name, an amount).
+    logger.warning("Validation error on %s %s: %s", request.method, request.url.path, validation_summary(exc.errors()))
     return JSONResponse(
         status_code=422,
         content={
@@ -340,7 +342,7 @@ DB_UNAVAILABLE_MESSAGE = (
 
 def _db_unavailable(request: Request, exc: Exception) -> JSONResponse:
     rid = bind_request_id(request.scope)
-    logger.error("Database unavailable on %s %s: %s", request.method, request.url.path, exc)
+    logger.error("Database unavailable on %s %s: %s", request.method, request.url.path, exc_summary(exc))
     return JSONResponse(
         status_code=503,
         content={
@@ -372,7 +374,8 @@ async def db_interface_error_handler(request: Request, exc: sa_exc.InterfaceErro
 async def global_unhandled_exception_handler(request: Request, exc: Exception):
     # Runs in ServerErrorMiddleware, outside RequestIDMiddleware: re-bind the ID for the log line and add the header.
     rid = bind_request_id(request.scope)
-    logger.exception("CRITICAL UNHANDLED ERROR on %s %s: %s", request.method, request.url.path, exc)
+    # Class and frames, not the message or the traceback text: a parser or a statement builds its message from the row.
+    logger.error("CRITICAL UNHANDLED ERROR on %s %s: %s", request.method, request.url.path, exc_summary(exc))
     contact = get_settings().support_contact.strip()  # an address or URL when the operator set one; never invented
     message = "Beklenmeyen bir hata oluştu. Lütfen biraz sonra tekrar deneyin; sorun sürerse bize yazın."
     if contact:

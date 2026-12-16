@@ -30,6 +30,7 @@ from arq.connections import ArqRedis, RedisSettings
 from redis import exceptions as redis_exc
 
 from app.config import get_settings
+from app.core.log_safe import exc_summary
 from app.core.preflight import enforce_or_exit
 from app.core.tenancy import set_current_tenant
 
@@ -71,7 +72,7 @@ def _log_inline_failure(task: asyncio.Task[Any]) -> None:
         return
     exc = task.exception()
     if exc is not None:
-        logger.exception("Inline CFO analysis failed", exc_info=exc)
+        logger.error("Inline CFO analysis failed: %s", exc_summary(exc))
 
 
 # Broker faults worth running inline for: the queue is unreachable right now.
@@ -229,8 +230,8 @@ async def run_ceo_analysis(
 
         return {"ok": True, "job_id": job_id}
 
-    except Exception:
-        logger.exception("ARQ worker: CEO job=%s failed", job_id)
+    except Exception as exc:
+        logger.error("ARQ worker: CEO job=%s failed: %s", job_id, exc_summary(exc))
         pool = await get_arq_pool()
         import json
 
@@ -734,10 +735,10 @@ async def run_cfo_analysis(
 
                 try:
                     await devam_et(str(job_id))
-                except Exception:
-                    logger.exception(
+                except Exception as exc:
+                    logger.error(
                         "ARQ worker: job=%s completed, continuation failed — left owed; "
-                        "the reaper dispatches it again", job_id,
+                        "the reaper dispatches it again (%s)", job_id, exc_summary(exc),
                     )
 
             return {"ok": True, "job_id": job_id, "status": str(terminal)}
@@ -750,7 +751,7 @@ async def run_cfo_analysis(
             logger.warning("ARQ worker: job=%s stopped: its organisation is being erased; nothing persisted", job_id)
             return {"ok": False, "job_id": job_id, "erased": True, "retryable": False}
         except Exception as exc:
-            logger.exception("ARQ worker: job=%s failed", job_id)
+            logger.error("ARQ worker: job=%s failed: %s", job_id, exc_summary(exc))
             transient = _is_transient_error(exc)
             # Discard first, then record the failure. Committing on this
             # session used to persist every half-written row alongside the

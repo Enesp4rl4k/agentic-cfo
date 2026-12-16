@@ -50,6 +50,7 @@ from collections.abc import Callable
 from typing import Any
 
 from app.core.log_redaction import RedactingFilter, redact
+from app.core.log_safe import clamp_parameter_loggers, exc_summary
 
 # ── Structured JSON Log Formatter ─────────────────────────────────────────────
 
@@ -254,7 +255,6 @@ def trace_agent(agent_name: str) -> Callable:
                     # Extract confidence from SkillResult
                     confidence = getattr(result, "confidence", None)
                     ok = getattr(result, "ok", True)
-                    detail = getattr(result, "detail", "")
 
                     span.set_attribute("agent.ok", ok)
                     span.set_attribute("agent.duration_ms", duration_ms)
@@ -269,7 +269,6 @@ def trace_agent(agent_name: str) -> Callable:
                             "ok": ok,
                             "duration_ms": duration_ms,
                             "confidence": confidence,
-                            "detail": detail,
                             "event": "agent.complete",
                         }
                     )
@@ -277,11 +276,12 @@ def trace_agent(agent_name: str) -> Callable:
 
                 except Exception as exc:
                     duration_ms = round(time.monotonic() * 1000 - start_ms)
-                    span.record_exception(exc)
+                    # the span carries the class and frames, never the message (it can quote a row)
+                    span.set_attribute("exception.summary", exc_summary(exc))
 
                     try:
                         from opentelemetry.trace import Status, StatusCode
-                        span.set_status(Status(StatusCode.ERROR, str(exc)))
+                        span.set_status(Status(StatusCode.ERROR, type(exc).__name__))
                     except ImportError:
                         pass
 
@@ -290,11 +290,10 @@ def trace_agent(agent_name: str) -> Callable:
                         extra={
                             "agent": agent_name,
                             "job_id": job_id,
-                            "error": str(exc),
+                            "error": exc_summary(exc),  # class and frames: the message can quote a row
                             "duration_ms": duration_ms,
                             "event": "agent.error",
                         },
-                        exc_info=True,
                     )
                     raise
 
@@ -454,6 +453,7 @@ def initialize_telemetry(log_level: str = "INFO", json_logs: bool = True) -> Non
         log_level: Python log level (DEBUG, INFO, WARNING, ERROR)
         json_logs: If True, format logs as JSON (default: True in production)
     """
+    clamp_parameter_loggers()
     if json_logs:
         setup_json_logging(log_level)
     else:

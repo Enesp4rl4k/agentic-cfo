@@ -16,6 +16,7 @@ import uuid
 from typing import Any
 
 from app.core.clock import business_month
+from app.core.log_safe import exc_summary
 
 logger = logging.getLogger(__name__)
 
@@ -86,8 +87,8 @@ async def continue_after_completion(
 
     try:
         await append_job(db, job_id)
-    except Exception:
-        logger.exception("Ledger append failed for job=%s", _clean_id(job_id))
+    except Exception as exc:
+        logger.error("Ledger append failed for job=%s: %s", _clean_id(job_id), exc_summary(exc))
         await db.rollback()
         raise
 
@@ -240,8 +241,8 @@ async def refresh_company_view(
             return False
         reason, active, chain = await _ledger_view_reason(org_id, db, job_id, view)
         await _note_company_view(db, job_id, reason == "ledger", reason)
-    except Exception:
-        logger.exception("Company view from the ledger failed for org=%s", org_id)
+    except Exception as exc:
+        logger.error("Company view from the ledger failed for org=%s: %s", org_id, exc_summary(exc))
         await db.rollback()
         await _note_company_view(db, job_id, False, "ledger_view_failed")
         return False
@@ -307,7 +308,7 @@ async def apply_company_view(
     except Exception as exc:
         # Not applied: running the auto-chain on a context that was not
         # written would synthesise from the old view as if it were new.
-        logger.warning("ARQ worker: context/semantic persist failed (non-fatal): %s", exc)
+        logger.warning("ARQ worker: context/semantic persist failed (non-fatal): %s", exc_summary(exc))
         return False
     return True
 

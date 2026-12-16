@@ -13,9 +13,9 @@ Design:
   - Deterministic: same input → same output (no random sampling)
   - Observable: returns ContextResult with token counts for telemetry
 
-Token counting strategy:
-  - Exact tiktoken (cl100k_base) when available
-  - Character-based fallback: 1 token ≈ 4 chars (safe approximation)
+Token counting strategy (app/services/token_count.py):
+  - Exact tiktoken (cl100k_base, vocabulary baked into the image) only when the AI is on and the file is there
+  - Character-based estimate otherwise: 1 token ≈ 4 chars (AI off, no file, any load failure; never a download)
 
 Usage:
     ctx = ContextBuilder(budget=4096)
@@ -32,22 +32,14 @@ from typing import Any
 
 from app.core.currency_totals import fmt_amount, fmt_percent
 from app.services.runway_display import runway_for_display
+from app.services.token_count import count_tokens
 
 logger = logging.getLogger(__name__)
 
 # ── Token counting ────────────────────────────────────────────────────────────
-
-try:
-    import tiktoken
-    _ENC = tiktoken.get_encoding("cl100k_base")
-
-    def _count_tokens(text: str) -> int:
-        return len(_ENC.encode(text))
-
-except ImportError:
-    def _count_tokens(text: str) -> int:
-        # Safe fallback: 1 token ≈ 4 characters
-        return max(1, len(text) // 4)
+# Exact (tiktoken, vocabulary baked into the image) only when a model call could happen; otherwise, or on any load
+# failure, the 1 token ~ 4 characters estimate. Never a download. See app/services/token_count.py.
+_count_tokens = count_tokens
 
 
 # ── Result type ───────────────────────────────────────────────────────────────
