@@ -267,13 +267,25 @@ class InflowScopeOut(BaseModel):
     statement: str
     no_receivables: str | None = None
     included_line: str
+    # Past-due receivables (not an inflow: no day to collect) and payables (written into week 1), with counts and amounts.
+    overdue_line: str | None = None
     text: str
+
+
+class HeldOpenInvoicesOut(BaseModel):
+    """Open invoices uploaded but held for the "who pays whom?" answer: in no figure; `text` says so, `path` is the question."""
+
+    count: int
+    files: int
+    text: str
+    path: str
 
 
 class CashRadarOut(BaseModel):
     # "guncelleniyor" while an upload's ledger write is running, "takildi" when it is owed but stuck, else None.
     ledger_update: str | None = None
     inflow_scope: InflowScopeOut | None = None
+    held_open_invoices: HeldOpenInvoicesOut | None = None
     anchor_date: str
     starting_cash_cents: int | None
     starting_cash_as_of: str | None

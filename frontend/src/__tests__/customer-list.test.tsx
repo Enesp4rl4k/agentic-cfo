@@ -12,6 +12,8 @@ import { listRowFixture } from "./helpers/customer-fixtures";
 const getCustomers = vi.fn();
 const getReceivableChases = vi.fn();
 
+// The radar is read for held open invoices (never "no customer" while an answer is pending): mocked like every API module.
+vi.mock("@/lib/api/ledger", () => ({ getCashRadar: () => Promise.resolve({ currency: "TRY", held_open_invoices: null, ledger_update: null }) }));
 vi.mock("@/lib/api/customers", () => ({ getCustomers: (...a: unknown[]) => getCustomers(...a), getCustomerCard: vi.fn() }));
 vi.mock("@/lib/api/receivable-chase", () => ({
   getReceivableChases: (...a: unknown[]) => getReceivableChases(...a),

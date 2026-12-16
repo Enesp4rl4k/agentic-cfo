@@ -44,9 +44,15 @@ def block(waiting_rows: int, held: Any | None, held_text: str) -> AwaitingDecisi
     return AwaitingDecisions(rows, documents) if rows or documents else None
 
 
-def briefing_note(waiting_rows: int, documents_count: int, documents_already_said: bool) -> str:
+def briefing_note(
+    waiting_rows: int, documents_count: int, documents_already_said: bool, held_invoices: dict[str, Any] | None = None
+) -> str:
     """The briefing's closing sentence: both queues, once. Documents are not repeated when the
-    headline caveat (`monday_briefing.held_caveat`) already said them."""
+    headline caveat (`monday_briefing.held_caveat`) already said them. Open invoices that wait for their direction
+    answer (`held_open_invoices`) are said as that, with their count, and are not counted again among the rows."""
+    if held_invoices:
+        rest = briefing_note(max(0, waiting_rows - int(held_invoices["count"])), documents_count, documents_already_said)
+        return f" Not: {held_invoices['text']}" + rest.replace(" Not:", " Ayrıca:", 1)
     say_documents = documents_count and not documents_already_said
     if waiting_rows and say_documents:
         return (f" Not: {waiting_rows} kayıt incelemenizi bekliyor ve {documents_count} belge kararınızı bekliyor;"
@@ -62,4 +68,7 @@ async def closing_note(db: AsyncSession, org_id: str, radar: Any, documents_alre
     from app.services.held_rows import pending_count
 
     held = getattr(radar, "held_documents", None)
-    return briefing_note(await pending_count(db, org_id), held.count if held else 0, documents_already_said)
+    return briefing_note(
+        await pending_count(db, org_id), held.count if held else 0, documents_already_said,
+        getattr(radar, "held_open_invoices", None),
+    )

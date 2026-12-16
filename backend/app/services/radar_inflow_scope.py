@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.core.currency_totals import fmt_money
+from app.services.held_open_invoices import sentence as held_sentence_of
 from app.services.radar_items import RadarItem
 
 STATEMENT = (
@@ -23,8 +24,36 @@ STATEMENT = (
 NO_RECEIVABLES = "Kayıtlı alacak yok; yalnızca bilinen ödemeler düşüldü."
 
 
-def inflow_scope(receivables: list[list[RadarItem]], currency: str) -> dict[str, Any]:
-    """The inflows the weeks include: how many, how much (in the radar's currency, never summed with another)."""
+def held_sentence(count: int) -> str:
+    """"No receivables" is not true while invoices wait for their direction answer: say that instead."""
+    return f"{held_sentence_of(count)} Yalnızca bilinen ödemeler düşüldü."
+
+
+def overdue_line(rec_count: int, rec_cents: int, pay_count: int, pay_cents: int, currency: str) -> str | None:
+    """The rule for items whose day has passed, said with its counts and amounts (None when there are none).
+
+    A past-due payable is owed now, so the radar writes it into week 1; a past-due receivable has no day it will be
+    collected (the documents do not say), so it is not an inflow in any week: it is listed apart and called about.
+    """
+    parts = []
+    if rec_count:
+        parts.append(
+            f"Vadesi geçmiş {rec_count} alacak ({fmt_money(rec_cents, currency)}) girişlere eklenmedi: "
+            "ne zaman tahsil edileceği bilinmiyor."
+        )
+    if pay_count:
+        parts.append(f"Vadesi geçmiş {pay_count} borç ({fmt_money(pay_cents, currency)}) bu haftanın çıkışına yazıldı.")
+    return " ".join(parts) or None
+
+
+def inflow_scope(
+    receivables: list[list[RadarItem]], currency: str, held_invoices: int = 0, overdue: str | None = None
+) -> dict[str, Any]:
+    """The inflows the weeks include: how many, how much (in the radar's currency, never summed with another).
+
+    `held_invoices`: open invoices uploaded but waiting for the direction answer; "no receivables" is then not said,
+    the held sentence is. `overdue`: `overdue_line`, the rule for past-due receivables and payables.
+    """
     items = [r for week in receivables for r in week]
     count, total = len(items), sum(r.amount_cents for r in items)
     none = count == 0
@@ -39,7 +68,10 @@ def inflow_scope(receivables: list[list[RadarItem]], currency: str) -> dict[str,
         "included_cents": total,
         "none_recorded": none,
         "statement": STATEMENT,
-        "no_receivables": NO_RECEIVABLES if none else None,
+        "no_receivables": (held_sentence(held_invoices) if held_invoices else NO_RECEIVABLES) if none else None,
         "included_line": line,
-        "text": f"{NO_RECEIVABLES} {STATEMENT} {line}" if none else f"{STATEMENT} {line}",
+        "overdue_line": overdue,
+        "text": " ".join(
+            x for x in ((held_sentence(held_invoices) if held_invoices else NO_RECEIVABLES) if none else None, STATEMENT, line, overdue) if x
+        ),
     }

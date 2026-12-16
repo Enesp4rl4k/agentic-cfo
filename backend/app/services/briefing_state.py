@@ -42,13 +42,20 @@ def classify(radar: Any, *, has_radar_data: bool, held_only: bool, ledger_update
     return COMPUTED
 
 
-def empty_sentences(state: str) -> tuple[str, str, str] | None:
+def empty_sentences(state: str, held_invoices: dict[str, Any] | None = None) -> tuple[str, str, str] | None:
     """The three sentences of a briefing with nothing to compute from, or None when the radar's own are used."""
     if state == LEDGER_UPDATING:
         return (
             "Yüklediğiniz dosyanın kayıtları deftere yazılıyor; bu birkaç dakika sürebilir.",
             "",
             "Sayfayı biraz sonra yenileyin: bülten defter güncellendikten sonra hazırlanır.",
+        )
+    if state == NO_DATA and held_invoices:
+        # Uploaded but waiting for their direction: "no data" would be a "no" about something that only awaits an answer.
+        return (
+            f"Bülten hazırlanamadı: {held_invoices['text']}",
+            "",
+            "Faturaların kimin ödeyeceği sorusunu yanıtlayın: bülten ondan sonra hazırlanır.",
         )
     if state == NO_DATA:
         return (

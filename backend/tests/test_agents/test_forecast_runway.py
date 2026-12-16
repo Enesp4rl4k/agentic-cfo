@@ -139,7 +139,9 @@ class TestRunwayFromProvenBalance:
     async def test_a_stale_balance_is_labelled_not_hidden(self) -> None:
         _, fc = await _forecast(_state([-3_000_000] * 3, 11_650_000, as_of=_days_ago(40)))
         assert fc["runway"]["stale"] is True
-        assert "gün önceki ekstreden" in fc["runway"]["message"]
+        # An old balance is no runway: unknown, with its age, never a number (`radar_verdict.balance_figures`).
+        assert (fc["runway"]["status"], fc["runway"]["runway_months"]) == ("stale_balance", None)
+        assert fc["runway"]["message"].startswith("Nakit pisti: bilinmiyor — son ekstre 40 gün önce")
 
 
 @pytest.mark.usefixtures("_no_model")

@@ -13,6 +13,8 @@ const getCustomerCard = vi.fn();
 const getReceivableChases = vi.fn();
 const params = { key: "o1" };
 
+// The radar is read for held open invoices (never "no customer" while an answer is pending): mocked like every API module.
+vi.mock("@/lib/api/ledger", () => ({ getCashRadar: () => Promise.resolve({ currency: "TRY", held_open_invoices: null, ledger_update: null }) }));
 vi.mock("next/navigation", () => ({ useParams: () => params, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/musteriler" }));
 vi.mock("@/lib/api/customers", () => ({
   getCustomers: (...a: unknown[]) => getCustomers(...a),

@@ -391,6 +391,7 @@ export interface components {
              */
             currency: string;
             held_documents?: components["schemas"]["HeldDocumentsOut"] | null;
+            held_open_invoices?: components["schemas"]["HeldOpenInvoicesOut"] | null;
             inflow_scope?: components["schemas"]["InflowScopeOut"] | null;
             /** Ledger Update */
             ledger_update?: string | null;
@@ -577,6 +578,20 @@ export interface components {
             /** Weeks */
             weeks: components["schemas"]["HeldWeekOut"][];
         };
+        /**
+         * HeldOpenInvoicesOut
+         * @description Open invoices uploaded but held for the "who pays whom?" answer: in no figure; `text` says so, `path` is the question.
+         */
+        HeldOpenInvoicesOut: {
+            /** Count */
+            count: number;
+            /** Files */
+            files: number;
+            /** Path */
+            path: string;
+            /** Text */
+            text: string;
+        };
         /** HeldWeekOut */
         HeldWeekOut: {
             /** Payable Cents */
@@ -603,6 +618,8 @@ export interface components {
             no_receivables?: string | null;
             /** None Recorded */
             none_recorded: boolean;
+            /** Overdue Line */
+            overdue_line?: string | null;
             /** Statement */
             statement: string;
             /** Text */

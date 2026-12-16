@@ -51,13 +51,12 @@ def _block(age: int):
     return compute_runway(opening, {"monthly_series": series}, "TRY")
 
 
-def test_a_ninety_day_old_balance_is_assumed_not_critical_and_names_its_age() -> None:
+def test_a_ninety_day_old_balance_is_no_runway_and_names_its_age() -> None:
     block = _block(90)
-    assert (block["status"], block["runway_months"]) == ("computed", 2.0)
-    assert block["balance_basis"] == "assumed" and block["basis"] == "assumed" and block["level"] == "warning"
-    assert "Bu bakiye 90 gün önceki ekstreden (1 Şubat 2026)" in block["message"]
+    assert (block["status"], block["runway_months"], block["level"]) == ("stale_balance", None, None)
+    assert block["message"].startswith("Nakit pisti: bilinmiyor — son ekstre 90 gün önce (1 Şubat 2026)")
     alert = runway_alert(block)
-    assert alert is not None and alert["level"] == "warning"
+    assert alert is not None and alert["level"] == "info"
 
 
 def test_a_three_day_old_balance_with_the_same_burn_is_known_and_critical() -> None:
@@ -65,20 +64,21 @@ def test_a_three_day_old_balance_with_the_same_burn_is_known_and_critical() -> N
     assert (block["balance_basis"], block["basis"], block["level"]) == ("known", "known", "critical")
 
 
-def test_every_age_past_the_limit_is_assumed_and_never_critical() -> None:
+def test_every_age_past_the_limit_has_no_runway_and_the_limit_itself_still_has_one() -> None:
     for age in (LIMIT, LIMIT + 1, 30, 93, 94):
         block = _block(age)
-        assert block["level"] == ("critical" if age == LIMIT else "warning"), age
-        assert block["balance_basis"] == ("known" if age == LIMIT else "assumed"), age
+        if age == LIMIT:
+            assert (block["status"], block["level"], block["balance_basis"]) == ("computed", "critical", "known"), age
+        else:
+            assert (block["status"], block["runway_months"], block["level"]) == ("stale_balance", None, None), age
 
 
-def test_every_surface_reads_the_same_basis() -> None:
+def test_every_surface_reads_the_same_unknown() -> None:
     block = _block(90)
     view = runway_for_display({"scenarios": {"base": {"runway_months": 2.0}}, "runway": block})
-    assert view.basis == "assumed" and not view.proven and view.cap("critical") == "high"
-    assert "Bu bakiye 90 gün önceki ekstreden" in view.text() and "zayıf kanıt" not in view.text()
+    assert view.text() == "bilinmiyor" or "bilinmiyor" in view.text()
     _, basis = baseline_from(block)
-    assert basis.balance_basis == "assumed" and not basis.proven
+    assert not basis.proven
 
 
 async def _radar(client, org_id: str, anchor: date):
@@ -108,11 +108,11 @@ async def test_accounts_within_the_limit_stay_known(client) -> None:
     assert radar.opening_cash.basis == "known" and radar.runway["balance_basis"] == "known"
 
 
-async def test_one_statement_older_than_the_limit_is_assumed_with_its_date(client) -> None:
+async def test_one_statement_older_than_the_limit_has_no_runway_with_its_date(client) -> None:
     _, org_id, _ = await kullanici(client, "age3@example.com")
     await upload(client, org_id, *BURN, meta=_stmt("2026-01-01", "2026-03-31", 170_000_00, 80_000_00, identity=IBAN_A))
     fresh = await _radar(client, org_id, date(2026, 4, 7))                 # 7 days: inside the limit
     assert (fresh.opening_cash.age_days, fresh.opening_cash.basis, fresh.runway["level"]) == (7, "known", "critical")
     old = await _radar(client, org_id, date(2026, 4, 8))                   # 8 days
-    assert (old.opening_cash.basis, old.runway["balance_basis"]) == ("assumed", "assumed")
-    assert old.runway["level"] != "critical" and "Bu bakiye 8 gün önceki ekstreden (31 Mart 2026)" in old.runway["message"]
+    assert old.opening_cash.basis == "assumed" and old.runway["status"] == "stale_balance"
+    assert old.runway["message"].startswith("Nakit pisti: bilinmiyor — son ekstre 8 gün önce (31 Mart 2026)")

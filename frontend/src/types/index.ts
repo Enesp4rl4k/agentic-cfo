@@ -82,7 +82,7 @@ export interface CashFlowData {
 
 /** Cash runway from the balance a bank statement proves (backend `app.services.runway`). */
 export interface RunwayBlock {
-  status: "computed" | "not_burning" | "no_balance" | "insufficient_history" | "not_cash_basis" | "coverage_unknown";
+  status: "computed" | "not_burning" | "no_balance" | "stale_balance" | "insufficient_history" | "not_cash_basis" | "coverage_unknown";
   opening_cash_cents: number | null;
   as_of: string | null;
   age_days: number | null;

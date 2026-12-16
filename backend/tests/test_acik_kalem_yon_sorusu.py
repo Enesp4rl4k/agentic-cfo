@@ -239,3 +239,19 @@ async def test_the_answer_cannot_be_changed_once_a_payment_is_matched_to_an_item
     assert res.status_code == 422
     assert "eşleşmiş bir ödeme" in res.text, res.text
     assert await sayilar(client, org_id) == before
+
+
+async def test_while_the_question_is_open_the_radar_and_the_briefing_say_held_not_none(env, monkeypatch):
+    """Cevaplanmamış yön sorusu: radar ve bülten "yok" demez; yüklenen fatura sayısını ve nedenini söyler."""
+    client, _ = env
+    headers, _org_id, job_id, soru = await hazir(env, monkeypatch, "rapor_duzeni_1_cari_unvan_tur_alacak_borc.xlsx", "h")
+    assert soru is not None
+    radar = (await client.get("/api/v1/ledger/cash-radar", params={"anchor_date": "2026-11-20"}, headers=headers)).json()["data"]
+    expected = "16 fatura yüklendi; yönü belirtilmediği için hesaba katılmadı."
+    assert radar["held_open_invoices"] == {"count": 16, "files": 1, "text": expected, "path": "/bekleyen-kayitlar"}
+    assert radar["inflow_scope"]["no_receivables"].startswith(expected)
+    brief = (await client.get("/api/v1/briefing/monday", params={"anchor_date": "2026-11-20"}, headers=headers)).json()["data"]
+    assert expected in brief["full_text"] and "henüz veri yok" not in brief["full_text"]
+    assert (await yanitla(client, headers, job_id, soru, "as_read")).status_code == 200
+    after = (await client.get("/api/v1/ledger/cash-radar", params={"anchor_date": "2026-11-20"}, headers=headers)).json()["data"]
+    assert after["held_open_invoices"] is None

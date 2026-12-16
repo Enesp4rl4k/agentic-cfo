@@ -12,6 +12,8 @@ import { fill, fold, moneyList } from "@/components/musteri/format";
 import { SORT_KEYS, sortRows, type SortKey } from "@/components/musteri/sort";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { HeldInvoicesNote } from "@/components/radar/HeldInvoicesNote";
+import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
 import { getCustomers, type CustomerListRow } from "@/lib/api/customers";
 import { getReceivableChases } from "@/lib/api/receivable-chase";
 import { isForbidden } from "@/lib/forbidden";
@@ -107,7 +109,8 @@ export function CustomerList() {
   const refused = (chases.isSuccess && !allowed) || isForbidden(list.error);
   const all = list.data?.customers ?? [];
   let note: string | null = null;
-  if (list.isSuccess && all.length === 0) note = copy.empty;
+  const held = useBuHaftaRadar().query.data?.held_open_invoices ?? null; // waiting invoices are not "no customer"
+  if (list.isSuccess && all.length === 0) note = held ? null : copy.empty;
   else if (list.isSuccess && rows.length === 0) note = copy.noMatch;
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
@@ -127,6 +130,7 @@ export function CustomerList() {
         </>
       )}
       {list.data?.truncated && <p role="note" className="m-0 text-xs text-muted-foreground">{copy.truncated}</p>}
+      {list.isSuccess && all.length === 0 && held && <Card className="p-4"><HeldInvoicesNote held={held} /></Card>}
       {note && <Card className="p-4"><p className="m-0 text-sm text-muted-foreground">{note}</p></Card>}
       {list.isSuccess && rows.length > 0 && <Card className="p-2 sm:p-4"><Table rows={rows} locale={locale} /></Card>}
     </div>

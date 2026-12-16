@@ -9,6 +9,8 @@ import { ReminderDialog, type ReminderTarget } from "@/components/bu-hafta/Remin
 import { REMINDER_CUSTOMERS_KEY } from "@/components/bu-hafta/ReminderDraftPanel";
 import { useMoney } from "@/components/bu-hafta/ReminderBasis";
 import { CustomerLink } from "@/components/musteri/CustomerLink";
+import { HeldInvoicesNote } from "@/components/radar/HeldInvoicesNote";
+import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
 import { Section } from "@/components/bu-hafta/Section";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
@@ -67,10 +69,13 @@ export function ReminderSection() {
   const refused = chases.isSuccess && !allowed;
   const loader = allowed ? list : chases;
   const query = refused ? { isLoading: false, isError: false, refetch: chases.refetch } : loader;
-  const empty = list.isSuccess && rows.length === 0 ? copy.empty : null;
+  const held = useBuHaftaRadar().query.data?.held_open_invoices ?? null;
+  // Invoices that wait for their direction answer are not "no customer to call": said as waiting, with the question.
+  const empty = list.isSuccess && rows.length === 0 && !held ? copy.empty : null;
   return (
     <Section title={copy.sectionTitle} query={query} empty={empty}>
       {refused && <NoPermissionNotice />}
+      {list.isSuccess && rows.length === 0 && <HeldInvoicesNote held={held} />}
       {list.isSuccess && rows.length > 0 && (
         <Card className="space-y-2 p-4" data-testid="reminder-customers">
           <p className="m-0 text-xs text-muted-foreground">{copy.sectionNote}</p>
