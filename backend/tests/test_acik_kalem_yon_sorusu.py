@@ -251,7 +251,7 @@ async def test_while_the_question_is_open_the_radar_and_the_briefing_say_held_no
     assert radar["held_open_invoices"] == {"count": 16, "files": 1, "text": expected, "path": "/bekleyen-kayitlar"}
     assert radar["inflow_scope"]["no_receivables"].startswith(expected)
     brief = (await client.get("/api/v1/briefing/monday", params={"anchor_date": "2026-11-20"}, headers=headers)).json()["data"]
-    assert expected in brief["full_text"] and "henüz veri yok" not in brief["full_text"]
+    assert brief["full_text"].count(expected) == 1 and "henüz veri yok" not in brief["full_text"]
     assert (await yanitla(client, headers, job_id, soru, "as_read")).status_code == 200
     after = (await client.get("/api/v1/ledger/cash-radar", params={"anchor_date": "2026-11-20"}, headers=headers)).json()["data"]
     assert after["held_open_invoices"] is None

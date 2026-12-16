@@ -53,7 +53,7 @@ def empty_sentences(state: str, held_invoices: dict[str, Any] | None = None) -> 
     if state == NO_DATA and held_invoices:
         # Uploaded but waiting for their direction: "no data" would be a "no" about something that only awaits an answer.
         return (
-            f"Bülten hazırlanamadı: {held_invoices['text']}",
+            "Bülten hazırlanamadı: yüklediğiniz faturaların yönü sorusu cevabınızı bekliyor.",
             "",
             "Faturaların kimin ödeyeceği sorusunu yanıtlayın: bülten ondan sonra hazırlanır.",
         )
