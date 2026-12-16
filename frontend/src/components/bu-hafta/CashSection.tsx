@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Section } from "@/components/bu-hafta/Section";
 import { Runway, Shortfall, StartingCash } from "@/components/radar/CashStatus";
+import { StaleVerdict } from "@/components/radar/RadarAnswer";
+import { isStaleVerdict } from "@/lib/radar-verdict";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
 import { useI18n } from "@/hooks/useI18n";
 import { cashView } from "@/lib/bu-hafta";
@@ -18,6 +20,7 @@ export function CashSection() {
     <Section title={copy.cashTitle} link={{ href: "/nakit-radari", label: copy.cashOpenRadar }} query={query}>
       {radar && view && (
         <div className="space-y-3">
+          {isStaleVerdict(radar) && <StaleVerdict radar={radar} copy={t.cashRadar} locale={locale} />}
           <StartingCash radar={radar} copy={t.cashRadar} fmt={fmt} locale={locale} />
           {!view.balanceKnown && (
             <div className="space-y-2">

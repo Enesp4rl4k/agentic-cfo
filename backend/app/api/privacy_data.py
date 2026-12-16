@@ -91,6 +91,8 @@ async def overview(current_user: User = Depends(get_current_user), db: AsyncSess
         },
         "export": None,
         "ai_egress": None,
+        # Whether a language model runs here, in which mode and with which provider: every sentence about it derives from this.
+        "ai": await ai_egress.status(str(org.id)) if org is not None else {"enabled": False, "mode": "off", "provider_host": None, "provider_is_local": False},
     }
     if role == "owner" and org is not None:
         data["ai_egress"] = await ai_egress.view(db, org)

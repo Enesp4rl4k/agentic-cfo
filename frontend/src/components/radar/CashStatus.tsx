@@ -2,10 +2,13 @@
 
 import { formatDateRange, proseDates } from "@/lib/format-date";
 import { Card } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useI18n } from "@/hooks/useI18n";
 import type { CashRadar } from "@/lib/api/ledger";
 import { RunwayCard } from "@/components/radar/RunwayCard";
-import { formatDay, StaleBalanceNotice } from "@/components/radar/basis";
+import Link from "next/link";
+import { formatDay, formatDayYear, StaleBalanceNotice } from "@/components/radar/basis";
+import { isStaleVerdict } from "@/lib/radar-verdict";
 
 type Copy = ReturnType<typeof useI18n>["t"]["cashRadar"];
 type Fmt = (value: number) => string;
@@ -21,24 +24,59 @@ export function StartingCash({ radar, copy, fmt, locale }: { radar: CashRadar; c
     );
   }
   const opening = radar.opening_cash;
+  const stale = isStaleVerdict(radar);
   return (
     <div className="space-y-2">
       <Card className="p-4">
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <dt className="text-xs text-muted-foreground">{copy.startingCash}</dt>
+            <dt className="text-xs text-muted-foreground">{stale ? copy.lastKnownBalance : copy.startingCash}</dt>
             <dd className="text-lg font-semibold tabular-nums">{fmt(radar.starting_cash_cents / 100)}</dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">{copy.asOf}</dt>
-            <dd className="font-medium">
-              {opening ? copy.cashAsOf.replace("{date}", formatDay(opening.as_of, locale)) : radar.starting_cash_as_of}
-            </dd>
+            <dd className="font-medium">{opening ? statementLabel(opening, stale, copy, locale) : radar.starting_cash_as_of}</dd>
           </div>
         </dl>
       </Card>
-      {opening?.stale && <StaleBalanceNotice asOf={opening.as_of} ageDays={opening.age_days} locale={locale} />}
+      {stale && opening && <StaleBalanceNotice asOf={opening.as_of} ageDays={opening.age_days} locale={locale} />}
+      <LeftOutAccounts radar={radar} copy={copy} fmt={fmt} locale={locale} />
     </div>
+  );
+}
+
+/** What exactly the starting cash adds up: "1 hesap, 15 Aralık ekstresi"; when the balance is too old, only its date and age. */
+function statementLabel(opening: NonNullable<CashRadar["opening_cash"]>, stale: boolean, copy: Copy, locale: string): string {
+  if (stale) return copy.lastKnownAsOf.replace("{date}", formatDayYear(opening.as_of, locale)).replace("{days}", String(opening.age_days));
+  return copy.cashAsOfAccounts.replace("{n}", String(Math.max(1, opening.accounts?.length ?? 1))).replace("{date}", formatDay(opening.as_of, locale));
+}
+
+/**
+ * Accounts whose last statement is too old against the freshest one: listed apart with their own date and balance,
+ * NOT in the starting cash above. The only way back in is a current statement (no confirm button: none exists).
+ */
+export function LeftOutAccounts({ radar, copy, fmt, locale }: { radar: CashRadar; copy: Copy; fmt: Fmt; locale: string }) {
+  const left = radar.opening_cash?.left_out ?? [];
+  if (left.length === 0) return null;
+  return (
+    <ul className="m-0 list-none space-y-2 p-0" data-testid="left-out-accounts">
+      {left.map((a) => (
+        <li key={`${a.job_id}-${a.as_of}`}>
+          <Alert variant="warning">
+            <AlertDescription>
+          {copy.leftOutLine
+            .replace("{account}", a.name ?? copy.leftOutUnnamed)
+            .replace("{date}", formatDayYear(a.as_of, locale))
+            .replace("{days}", String(a.age_days))
+            .replace("{amount}", fmt(a.balance_cents / 100))}{" "}
+          <Link href="/baglan" className="inline-flex min-h-[44px] items-center font-medium text-primary underline underline-offset-4">
+            {copy.leftOutUpload}
+          </Link>
+            </AlertDescription>
+          </Alert>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -78,6 +116,8 @@ export function InflowScopeNote({ radar }: Readonly<{ radar: CashRadar }>) {
 
 export function Shortfall({ radar, copy, fmt, locale }: { radar: CashRadar; copy: Copy; fmt: Fmt; locale: string }) {
   const gap = radar.shortfall;
+  // A route from a balance that is too old is no verdict: neither a gap nor the absence of one is said.
+  if (isStaleVerdict(radar)) return null;
   if (gap === null) {
     // No gap is only a claim when a balance was proven.
     return radar.starting_cash_cents === null ? null : (

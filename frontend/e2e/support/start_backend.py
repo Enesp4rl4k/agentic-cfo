@@ -76,6 +76,10 @@ def main() -> None:
             # Nothing is sent anywhere: no SMTP, so the outbox keeps what would have gone out.
             "SMTP_HOST": "",
             "SMTP_USER": "",
+            # The journey accepts a PUBLISHED notice (the prompt links the text and asks once). Without these two links the
+            # app asks nobody to confirm a text that does not exist (`NoticeGate`: tests/notice-gate.test.tsx).
+            "PRIVACY_NOTICE_URL": "https://example.test/aydinlatma",
+            "TERMS_URL": "https://example.test/kosullar",
             "PYTHONPATH": str(BACKEND) + os.pathsep + env.get("PYTHONPATH", ""),
         }
     )

@@ -168,9 +168,12 @@ async def test_answering_different_accounts_adds_them_and_the_answer_can_be_chan
     await upload(client, org_id, meta=_stmt("2026-03-01", "2026-03-31", 70_000_00, 60_000_00), filename="mart.pdf")
     assert (await _answer(client, headers, "different", await _balances(client, org_id))).status_code == 200
     radar = await _radar(client, org_id)
-    assert radar.starting_cash_cents == 150_000_00 and radar.account_questions == []
-    # The January account is 59 days behind March's: the summed cash is as old as its oldest account, so only assumed.
-    assert radar.opening_cash.basis == "assumed" and "bakiye 59 gün önceki ekstreye ait (2026-01-31)" in radar.opening_cash.basis_note
+    assert radar.account_questions == []
+    # The January account is 59 days behind March's: a balance is a fact about its own day, so it is NOT added to
+    # today's cash; it is listed apart with its date and balance (`radar_verdict` / `bank_accounts.split_stale`).
+    assert radar.starting_cash_cents == 60_000_00
+    assert [(a["name"], a["balance_cents"], a["behind_days"]) for a in radar.opening_cash.left_out] == [("ocak.pdf", 90_000_00, 59)]
+    assert [a["name"] for a in radar.opening_cash.accounts] == ["mart.pdf"]
     # Reversal: the owner changes the answer; the cash is recomputed and the first decision is superseded, not erased.
     accounts = (await _balances(client, org_id))["accounts"]
     ids = {a["name"]: a["job_id"] for a in accounts}
@@ -231,10 +234,12 @@ async def test_an_account_whose_latest_balance_is_old_says_its_date(client):
     await upload(client, org_id, meta=_stmt("2025-12-01", "2026-02-10", 30_000_00, 25_000_00, identity="iban:TR000000000000000000000001"),
                  filename="eski-banka.pdf")
     radar = await _radar(client, org_id)
-    old = next(a for a in radar.opening_cash.accounts if a["name"] == "eski-banka.pdf")
-    assert (old["as_of"], old["behind_days"], old["lagging"]) == ("2026-02-10", 49, True)
-    assert radar.starting_cash_cents == 145_000_00
-    assert "eski-banka.pdf bakiyesi 10 Şubat 2026 tarihli, diğerlerinden 49 gün eski" in radar.runway["message"]
+    (old,) = radar.opening_cash.left_out
+    assert (old["name"], old["as_of"], old["behind_days"], old["balance_cents"]) == ("eski-banka.pdf", "2026-02-10", 49, 25_000_00)
+    assert old["age_days"] >= 49
+    # Left out of today's cash, not summed: only the two current accounts are.
+    assert radar.starting_cash_cents == 120_000_00
+    assert "eski-banka.pdf" not in [a["name"] for a in radar.opening_cash.accounts]
 
 
 async def test_an_unverified_account_is_left_out_and_named(client):

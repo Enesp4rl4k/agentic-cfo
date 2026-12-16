@@ -20,9 +20,11 @@ import { baslangicDurumu, firmaOlustur, type BaslangicDurumu } from "@/lib/api/b
 import { HeldReasons } from "@/components/held-analyses/HeldReasons";
 import { PageHead } from "@/components/brand-app/PageHead";
 import { SailMark } from "@/components/brand-landing/SailMark";
-import { StaleBalanceNotice } from "@/components/radar/basis";
+import { LeftOutAccounts } from "@/components/radar/CashStatus";
+import { StaleVerdict } from "@/components/radar/RadarAnswer";
+import { isStaleVerdict } from "@/lib/radar-verdict";
 import { getCashRadar, type CashRadar } from "@/lib/api/ledger";
-import { useCentsFormat } from "@/hooks/useCurrencyFormat";
+import { useCentsFormat, useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
@@ -297,7 +299,7 @@ function Adimlar({
         >
           <RadarAdimi durum={durum} radar={radar} />
         </Adim>
-        {radarTamam && radar.data?.opening_cash?.stale && <RadarEskiBakiye opening={radar.data.opening_cash} />}
+        {radarTamam && radar.data && <RadarEskiBakiye radar={radar.data} />}
         </>
 
         <Adim
@@ -394,10 +396,17 @@ function RadarOzeti({ radar }: { radar: CashRadar }) {
   );
 }
 
-/** The radar page's own warning, when the statement the balance rests on is old. */
-function RadarEskiBakiye({ opening }: { opening: NonNullable<CashRadar["opening_cash"]> }) {
+/** The radar page's own verdict rule: an old statement says nothing about this week; an old second account is listed, not summed. */
+function RadarEskiBakiye({ radar }: { radar: CashRadar }) {
+  const { t } = useI18n();
+  const fmt = useCurrencyFormat();
   const { locale } = useOrgSettings();
-  return <StaleBalanceNotice asOf={opening.as_of} ageDays={opening.age_days} locale={locale} />;
+  return (
+    <div className="space-y-3">
+      {isStaleVerdict(radar) && <StaleVerdict radar={radar} copy={t.cashRadar} locale={locale} />}
+      <LeftOutAccounts radar={radar} copy={t.cashRadar} fmt={fmt} locale={locale} />
+    </div>
+  );
 }
 
 /**

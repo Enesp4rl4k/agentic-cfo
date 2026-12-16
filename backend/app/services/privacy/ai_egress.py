@@ -59,6 +59,21 @@ def allowed_modes() -> list[str]:
     return [m.value for m in DataMode if relax or _STRICTNESS[m] <= _STRICTNESS[ceiling]]
 
 
+async def status(org_id: str) -> dict[str, Any]:
+    """What every member may be told about the language model: is any running here, in which mode, and which provider.
+
+    The one source for every sentence that says whether company data goes to a model (`LLM_DATA_MODE` and the company's
+    own choice, the same decision `/org/me` reports as `ai_enabled`). The provider host is named only when a model is on:
+    when it is off nothing is sent anywhere, so no provider is named."""
+    decision = await policy.effective_mode(org_id)
+    on = decision.mode != DataMode.OFF
+    host = policy.provider_host() if on else None
+    return {
+        "enabled": on, "mode": decision.mode.value, "provider_host": host,
+        "provider_is_local": policy.is_local_provider(host) if host else False,
+    }
+
+
 async def view(db: AsyncSession, org: Organization) -> dict[str, Any]:
     policy.forget_choice(str(org.id))
     decision = await policy.effective_mode(str(org.id))

@@ -172,9 +172,10 @@ async def test_the_briefing_qualifies_a_stale_balance(client):
         briefing = await assemble_monday_briefing(db, org_id, anchor_date=ANCHOR)
 
     assert briefing.balance_stale and briefing.balance_as_of == "2024-12-23"
-    assert "23 Aralık tarihli ekstreye göre, 40 gün önceki bakiye" in briefing.sentence_radar
-    assert "yeni ekstre yükleyin" in briefing.sentence_action
-    assert "güncel olmayabilecek" in briefing.sentence_action
+    # No verdict from a balance this old: the missing-data sentence replaces the week-end balance (`radar_verdict`).
+    assert briefing.sentence_radar.startswith("Son ekstre 23 Aralık 2024 — 40 gün önce. Bu haftanın nakit durumu bu veriyle söylenemez.")
+    assert "güncel ekstreyi yükleyin" in briefing.sentence_action
+    assert "açığı eylemi gerekmiyor" not in briefing.full_text
 
 
 async def test_the_briefing_does_not_cry_wolf_on_a_fresh_balance(client):

@@ -25,6 +25,16 @@ export function formatDay(iso: string, locale: string): string {
   });
 }
 
+/** A day with its year ("24 Mart 2026"): an old statement's year is the point of saying its date. */
+export function formatDayYear(iso: string, locale: string): string {
+  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString(locale, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 const num = (inputs: RadarItem["basis_inputs"], key: string): number => Number(inputs?.[key] ?? 0);
 const text = (inputs: RadarItem["basis_inputs"], key: string, locale: string): string =>
   formatDay(String(inputs?.[key] ?? ""), locale);

@@ -37,6 +37,7 @@ from app.services import decisions, mail_text, outbox
 from app.services.briefing_promises import section_lines
 from app.services.cash_radar import _fmt, compute_cash_radar
 from app.services.monday_briefing import MondayBriefing, assemble_monday_briefing
+from app.services.radar_verdict import STALE
 from app.services.weekly_change import compute_weekly_change
 from app.services.weekly_change_mail import change_lines
 
@@ -140,7 +141,8 @@ async def collect_facts(
         "inflow_cents": week.inflow_cents if week else 0,
         "outflow_cents": week.outflow_cents if week else 0,
         "net_change_cents": briefing.net_change_cents,
-        "end_balance_cents": briefing.end_balance_cents,
+        # An old statement gives no week-end balance (the radar's one verdict rule): the held mail records none either.
+        "end_balance_cents": None if radar.verdict.get("state") == STALE else briefing.end_balance_cents,
         "receivable_count": len(receivable_ids),
         "payable_count": len(payable_ids),
         "items_sha": _sha([receivable_ids, payable_ids]),

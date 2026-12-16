@@ -38,6 +38,7 @@ from app.services.briefing_text import balance_note as _balance_note
 from app.services.briefing_text import tr_date as _tr_date
 from app.services.cash_radar import _fmt, compute_cash_radar
 from app.services.radar_runway_note import with_notes
+from app.services.radar_verdict import STALE, stale_sentence
 from app.services.runway import runway_line
 
 
@@ -180,7 +181,12 @@ def _generate_deterministic_sentences(
         move = None
     note = _balance_note(balance_as_of, balance_age_days, balance_stale)
     note = f"; {note}" if note else ""
-    if balance_known and move:
+    if balance_known and balance_stale and balance_as_of:
+        # The freshest statement is too old: no week-end balance and no verdict (`radar_verdict`), only what is missing.
+        sentence_1 = stale_sentence(balance_as_of, balance_age_days)
+        if move:
+            sentence_1 += f" Radarda bilinen kalemlerden bu hafta {move}; bu, güncel bir bakiyeye karşı hesaplanmadı."
+    elif balance_known and move:
         sentence_1 = (
             f"Bu hafta net nakit pozisyonunuzda {move} "
             f"(tahmini hafta sonu bakiyesi: {_fmt(end_balance_cents, currency)}{note})."
@@ -225,13 +231,10 @@ def _generate_deterministic_sentences(
             "Başlangıç bakiyesi bilinmediği için nakit açığı hesaplanamadı; "
             "son banka ekstrenizi yükleyin."
         )
+    elif balance_stale:
+        sentence_3 = "Güncel bir ekstre olmadan bu hafta için nakit açığı yargısı verilemez; güncel ekstreyi yükleyin."
     else:
         sentence_3 = "Radarda görünen kalemlerle bu hafta acil bir nakit açığı eylemi gerekmiyor."
-        if balance_stale:
-            sentence_3 += (
-                " Ancak bu, güncel olmayabilecek eski bir ekstre bakiyesine dayanıyor; "
-                "yeni ekstre yükleyin."
-            )
         if horizon_estimated_share > ESTIMATED_MAJORITY:
             sentence_3 += " Beklenen girişlerin çoğu tahmine dayandığı için bu kesin değildir."
         if not_included:
@@ -277,7 +280,8 @@ async def assemble_monday_briefing(
 
     # Top single action
     action_items: list[dict[str, Any]] = []
-    if radar.shortfall and radar.shortfall.actions:
+    # A gap computed from a balance that is too old is no verdict (`radar_verdict`): it proposes no action.
+    if radar.shortfall and radar.shortfall.actions and radar.verdict.get("state") != STALE:
         top_act = radar.shortfall.actions[0]
         action_type = top_act.get("type", "shortfall_action")
         action_title = top_act.get("title", "Nakit açığı önlemi")
@@ -314,7 +318,7 @@ async def assemble_monday_briefing(
         horizon_estimated_share=_inflow_estimated_share([w.inflow_basis for w in radar.weeks]),
         held_caveat=caveat,
         currency=radar.currency,
-        inflow_note=(radar.inflow_scope or {}).get("text", "") if radar.shortfall else "",
+        inflow_note=(radar.inflow_scope or {}).get("text", "") if radar.shortfall and radar.verdict.get("state") != STALE else "",
     )
     # A company whose every document is held has an empty radar for a reason a person can fix:
     # saying "nothing to report" (or sending no briefing at all) would hide the queue.

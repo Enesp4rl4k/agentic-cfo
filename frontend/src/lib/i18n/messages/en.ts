@@ -199,7 +199,15 @@ export type MessageTree = {
     staleTitle: string;
     staleBody: string;
     staleUpload: string;
-    answerStaleCaveat: string;
+    cashAsOfAccounts: string;
+    lastKnownBalance: string;
+    lastKnownAsOf: string;
+    staleVerdict: string;
+    staleVerdictUpload: string;
+    staleWeeksNote: string;
+    leftOutLine: string;
+    leftOutUpload: string;
+    leftOutUnnamed: string;
     basisKnown: string;
     basisEstimated: string;
     basisAssumed: string;
@@ -4262,11 +4270,14 @@ export type MessageTree = {
   notFound: { title: string; body: string; home: string };
   /** The blocking prompt after sign-in while a current notice version is not accepted. */
   noticeGate: {
-    title: string; intro: string; version: string; open: string; noLink: string; consequence: string;
+    title: string; intro: string; version: string; open: string; notPublished: string; consequence: string;
     accept: string; accepting: string; signOut: string; acceptFailed: string; stale: string;
     loading: string; loadFailed: string; retry: string;
     /** The text is not published and acceptance is closed on this host. */
     blocked: string;
+    blockedTitle: string;
+    blockedIntro: string;
+    blockedNext: string;
   };
   /** Screens that would call a language model, where none runs (LLM_DATA_MODE=off): said, not failed. */
   aiOff: { title: string; body: string };
@@ -4335,7 +4346,7 @@ export type MessageTree = {
         contactWith: string; contactNone: string; reference: string;
       };
     };
-    thirdParties: { title: string; intro: string; masked: string; maskedPartly: string; notMasked: string; reaches: string; items: Record<string, { name: string; sends: string }> };
+    thirdParties: { title: string; intro: string; masked: string; maskedPartly: string; aiOff: string; aiOn: string; aiOnNoProvider: string; aiStatusLoading: string; notMasked: string; reaches: string; items: Record<string, { name: string; sends: string }> };
     /** "Yapay zekâya giden veri" (owner only): provider, mode, categories sent, 30-day counters. */
     aiEgress: {
       title: string; intro: string; provider: string; providerDefault: string; local: string; outside: string;
@@ -4849,7 +4860,15 @@ export const en: MessageTree = {
     staleTitle: "This balance rests on a statement {days} days old",
     staleBody: "Movements since {date} are not in the balance; your real cash may differ.",
     staleUpload: "Upload a newer statement",
-    answerStaleCaveat: "This answer rests on the balance of an old statement dated {date}.",
+    cashAsOfAccounts: "{n} account(s), statement of {date}",
+    lastKnownBalance: "Last known balance",
+    lastKnownAsOf: "According to the {date} statement ({days} days ago)",
+    staleVerdict: "Last statement {date} — {days} days ago. This week's cash position cannot be stated from this data.",
+    staleVerdictUpload: "Upload a current statement",
+    staleWeeksNote: "These are only the known scheduled obligations; they are not netted against a current balance.",
+    leftOutLine: "{account}: last statement {date} ({days} days ago), balance {amount} — not added to the cash because it is not current.",
+    leftOutUpload: "Upload a current statement.",
+    leftOutUnnamed: "Unnamed account",
     basisKnown: "documented",
     basisEstimated: "estimated",
     basisAssumed: "assumed",
@@ -8289,7 +8308,7 @@ export const en: MessageTree = {
       items: [
         {
           q: "Is my data safe? Is it GDPR/KVKK compliant?",
-          a: "We do not say “KVKK compliant”: that is a lawyer's opinion and we do not have one yet. What we can say: you upload the files yourself, we do not ask for your bank password or account access, and we send no message on your behalf. Access is role-based (you can invite your accountant read-only), the tools to delete your account and your company's data are on the “Data and privacy” screen, the AI service is off by default, and names can be hidden in printed output.",
+          a: "We do not say “KVKK compliant”: that is a lawyer's opinion and we do not have one yet. What we can say: you upload the files yourself, we do not ask for your bank password or account access, and we send no message on your behalf. Access is role-based (you can invite your accountant read-only), the tools to delete your account and your company's data are on the “Data and privacy” screen, AI features run only when whoever operates this installation turns them on (with them off your company data is sent to no model), and names can be hidden in printed output.",
         },
         {
           q: "I already have accounting software and an accountant; what does Tiphys add?",
@@ -8305,7 +8324,7 @@ export const en: MessageTree = {
         },
         {
           q: "Does an AI decide?",
-          a: "No. Figures come from rules and arithmetic, the decision is yours. The AI service is off by default, and with it off the screens show the same figures.",
+          a: "No. Figures come from rules and arithmetic, the decision is yours. AI features run only when whoever operates this installation turns them on; with them off your company data is sent to no model and the screens show the same figures.",
         },
         {
           q: "What does it cost?",
@@ -9488,7 +9507,7 @@ export const en: MessageTree = {
     intro: "The current version of the privacy notice and the terms of use has not been accepted on your account yet. The version you accept and the date are recorded.",
     version: "Version {v}",
     open: "Open the full text (new tab)",
-    noLink: "{doc} has not been published yet.",
+    notPublished: "{doc} has not been published yet; you will be asked to accept it once it is.",
     consequence: "If you do not accept, the app stays closed to you. You can sign out at any time.",
     accept: "I have read it, I accept",
     accepting: "Saving…",
@@ -9498,7 +9517,10 @@ export const en: MessageTree = {
     loading: "Loading…",
     loadFailed: "Your notice status could not be loaded just now.",
     retry: "Try again",
-    blocked: "Accepting is closed on this installation until the text is published, because an acceptance of a text nobody can read proves nothing. Ask the operator of this installation.",
+    blockedTitle: "The app cannot open on this installation yet",
+    blockedIntro: "The privacy notice and the terms of use have not been published on this installation yet.",
+    blocked: "Accepting a text nobody can read proves nothing, so accepting is closed and the app stays closed on this installation until the text is published.",
+    blockedNext: "There is nothing for you to do: once the text is published you will be asked to accept it at your next sign-in and the app will open. Ask whoever operates this installation when that will be.",
   },
   aiOff: {
     title: "Switched off in this environment",
@@ -9519,7 +9541,7 @@ export const en: MessageTree = {
       mustAccept: "You need to accept the new version.",
       accept: "I have read it and accept",
       saving: "Saving…",
-      noLink: "{doc} has not been published yet.",
+      noLink: "{doc} has not been published yet; you will be asked to accept it once it is.",
       openText: "Open the text",
     },
     mine: {
@@ -9581,11 +9603,15 @@ export const en: MessageTree = {
       masked: "Masked before it is sent",
       notMasked: "Not masked before it is sent",
       maskedPartly: "Identifiers and the names we hold are replaced before sending; free text can remain (see the section below)",
+      aiOff: "AI is off in this environment; your company data is not sent to any model.",
+      aiOn: "AI is on in this environment. Mode: {mode}. Provider: {provider}.",
+      aiOnNoProvider: "AI is on in this environment. Mode: {mode}. No provider address is configured.",
+      aiStatusLoading: "Could not read whether AI is on in this environment.",
       reaches: "It can come from these records",
       items: {
         llm_provider: {
-          name: "AI provider (default DeepSeek, an OpenAI-compatible server)",
-          sends: "Depends on the mode the company chose (default: masked). Figures, dates and currencies go as they are in the books; counterparty, vendor, company, member and accountant names, and IBAN, TCKN, VKN, card, phone and e-mail patterns, are replaced by placeholders and restored in the reply. Transaction descriptions, uploaded-document text and chat questions go with only those replacements, so free text can still hold personal data that neither the patterns nor the known names catch. \u201cAs written\u201d sends everything as it is; \u201coff\u201d sends nothing.",
+          name: "AI provider",
+          sends: "Only when AI is on in this environment, and in the mode the company chose. Figures, dates and currencies go as they are in the books; counterparty, vendor, company, member and accountant names, and IBAN, TCKN, VKN, card, phone and e-mail patterns, are replaced by placeholders and restored in the reply. Transaction descriptions, uploaded-document text and chat questions go with only those replacements, so free text can still hold personal data that neither the patterns nor the known names catch. \u201cAs written\u201d sends everything as it is; \u201coff\u201d sends nothing.",
         },
         smtp_provider: {
           name: "E-mail provider (SMTP)",

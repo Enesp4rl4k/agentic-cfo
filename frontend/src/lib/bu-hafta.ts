@@ -6,6 +6,7 @@
  * base currency; other currencies come as their own per-currency lines and stay that way.
  */
 import type { CashRadar, RadarItem } from "@/lib/api/ledger";
+import { verdictState } from "@/lib/radar-verdict";
 
 const DAY_MS = 86_400_000;
 
@@ -234,8 +235,8 @@ export function cashView(radar: CashRadar): CashView {
   return {
     balanceKnown,
     unproven: (radar.unproven_statements ?? []).map((s) => ({ filename: s.filename ?? null, reason: s.reason })),
-    mayClaimNoGap: balanceKnown && radar.shortfall === null,
-    hasShortfall: radar.shortfall !== null,
+    mayClaimNoGap: verdictState(radar) === "clear",
+    hasShortfall: verdictState(radar) === "gap",
   };
 }
 

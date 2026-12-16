@@ -124,7 +124,9 @@ describe("Pazartesi bülteni", () => {
 
     getMondayBriefing.mockResolvedValue(briefing({ balance_as_of: "2024-12-23", balance_age_days: 40, balance_stale: true }));
     show();
-    expect(await screen.findByText("23 Aralık ekstresine göre kasa")).toBeTruthy();
+    expect(await screen.findByText("Son bilinen bakiye")).toBeTruthy();
+    // An old balance is the last known one and has no week-end figure beside it (no verdict from it).
+    expect(screen.queryByText("Hafta sonu kasa")).toBeNull();
     expect(screen.getByText("Bu bakiye 40 gün önceki ekstreye dayanıyor")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Yeni ekstre yükle" }).getAttribute("href")).toBe("/baglan");
   });

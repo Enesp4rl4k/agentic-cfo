@@ -17,9 +17,13 @@ export function awaitingLines(radar: CashRadar): string[] {
 export function staleAccounts(radar: CashRadar): StaleAccount[] {
   const opening = radar.opening_cash;
   if (!opening) return [];
-  return (opening.accounts ?? []).flatMap((account, index) => {
+  // Accounts left out of the starting cash because they are too old are the paper's unknowns too.
+  const leftOut = (opening.left_out ?? []).map((a, index) => ({
+    key: `left-${a.name ?? "hesap"}-${a.as_of}-${index}`, name: a.name ?? null, asOf: a.as_of, days: a.age_days,
+  }));
+  return [...leftOut, ...(opening.accounts ?? []).flatMap((account, index) => {
     const days = daysBetween(account.as_of, radar.anchor_date);
     if (days === null || (days <= opening.stale_after_days && !account.lagging)) return [];
     return [{ key: `${account.name ?? "hesap"}-${account.as_of}-${index}`, name: account.name ?? null, asOf: account.as_of, days }];
-  });
+  })];
 }

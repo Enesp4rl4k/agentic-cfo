@@ -8,7 +8,10 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CanButton } from "@/components/ui/can-button";
 import { Card } from "@/components/ui/card";
-import { BasisTag, formatDay, StaleBalanceNotice } from "@/components/radar/basis";
+import { BasisTag, formatDay } from "@/components/radar/basis";
+import { LeftOutAccounts } from "@/components/radar/CashStatus";
+import { StaleVerdict } from "@/components/radar/RadarAnswer";
+import { isStaleVerdict } from "@/lib/radar-verdict";
 import { PageHead } from "@/components/brand-app/PageHead";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import { canMoveEarlier, canMoveLater, clampWeek, payables, runScenario, shiftDate, weekOf, WEEKS, type Moves } from "@/components/calendar/scenario";
@@ -79,6 +82,8 @@ export default function TakvimPage() {
 
   const items = radar ? payables(radar) : [];
   const result = radar ? runScenario(radar, moves) : null;
+  // An old statement says nothing about this week's cash: the board stays (scheduled payments, moves), the balances go.
+  const stale = radar ? isStaleVerdict(radar) : false;
   const movedCount = Object.keys(moves).length;
 
   function move(id: string, to: number) {
@@ -109,16 +114,16 @@ export default function TakvimPage() {
         </Card>
       )}
 
-      {radar?.opening_cash?.stale && (
-        <StaleBalanceNotice asOf={radar.opening_cash.as_of} ageDays={radar.opening_cash.age_days} locale={locale} />
-      )}
+      {radar && stale && <StaleVerdict radar={radar} copy={weekCopy} locale={locale} />}
+      {radar && !stale && <LeftOutAccounts radar={radar} copy={weekCopy} fmt={fmt} locale={locale} />}
 
       {radar && result && (
         <>
-          {radar.opening_cash && (
+          {radar.opening_cash && !stale && (
             <p className="m-0 text-xs text-muted-foreground">{weekCopy.cashAsOf.replace("{date}", formatDay(radar.opening_cash.as_of, locale))}</p>
           )}
           <div className="flex flex-wrap items-end justify-between gap-4">
+{!stale && (
             <dl className="flex flex-wrap gap-6">
               <div>
                 <dt className="text-[12.5px] text-muted-foreground">{copy.lowestBase}</dt>
@@ -133,6 +138,7 @@ export default function TakvimPage() {
                 <dd className="tc-mono text-[22px]">{fmt((result.lowScenario - result.lowBase) / 100)}</dd>
               </div>
             </dl>
+            )}
             <div className="flex items-center gap-3">
               {movedCount > 0 && <span className="text-sm text-muted-foreground">{copy.moved.replace("{n}", String(movedCount))}</span>}
               <Button variant="outline" className="min-h-[44px]" disabled={movedCount === 0} onClick={() => setMoves({})}>
@@ -170,10 +176,12 @@ export default function TakvimPage() {
                     <p className="tc-mono m-0 text-[11px] text-muted-foreground">
                       {formatDateRange(w.start_date, w.end_date, locale)}
                     </p>
-                    <p className="m-0 text-xs text-muted-foreground">
-                      {copy.closing}{" "}
-                      <span className={cn("tc-mono", closing < 0 ? "text-destructive" : "text-foreground")}>{fmt(closing / 100)}</span>
-                    </p>
+                    {!stale && (
+                      <p className="m-0 text-xs text-muted-foreground">
+                        {copy.closing}{" "}
+                        <span className={cn("tc-mono", closing < 0 ? "text-destructive" : "text-foreground")}>{fmt(closing / 100)}</span>
+                      </p>
+                    )}
                   </div>
                   <ul className="flex flex-1 flex-col gap-2">
                     {here.length === 0 && <li className="text-xs text-muted-foreground">{copy.noPayables}</li>}
