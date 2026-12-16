@@ -138,6 +138,28 @@ class RunwayOut(BaseModel):
     gap_before_runway: bool = False
 
 
+class LeftOutAccountOut(BaseModel):
+    """An account whose last statement is too old against the freshest one: NOT in the starting cash, listed apart."""
+
+    name: str | None = None
+    job_id: str | None = None
+    as_of: str
+    balance_cents: int
+    currency: str
+    behind_days: int = 0
+    age_days: int = 0
+
+
+class VerdictOut(BaseModel):
+    """What the radar may say about this week's cash (`services.radar_verdict`): no_balance | stale | gap | clear."""
+
+    state: Literal["no_balance", "stale", "gap", "clear"]
+    as_of: str | None = None
+    age_days: int | None = None
+    text: str | None = None
+    upload_path: str = "/baglan"
+
+
 class OpeningCashOut(BaseModel):
     balance_cents: int
     as_of: str
@@ -152,6 +174,7 @@ class OpeningCashOut(BaseModel):
     accounts: list[BalanceAccountOut] = []
     identity_uncertain: bool = False
     identity_note: str | None = None
+    left_out: list[LeftOutAccountOut] = []
 
 
 class RadarWeekOut(BaseModel):
@@ -277,3 +300,4 @@ class CashRadarOut(BaseModel):
     unproven_statements: list[UnprovenStatementOut] = []
     account_questions: list[AccountQuestionOut] = []
     runway: RunwayOut | None = None
+    verdict: VerdictOut

@@ -1,4 +1,5 @@
 import type { CekGroup, CekItem } from "@/lib/api/cek-senet";
+import { verdictState, type VerdictInput } from "@/lib/radar-verdict";
 import type { CashRadar } from "@/lib/api/ledger";
 
 /** The order the groups are shown in. Past due first: it is the one that needs a look today. */
@@ -45,7 +46,7 @@ const days = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) / DAY;
  * balance at the week's end (which already has them subtracted). The two are not compared; nothing is forecast here. Only weeks with something due are returned.
  * Items in another currency than the radar's, matched ones and those without a due date are not in the figure.
  */
-export function weekFacts(items: readonly CekItem[], radar: Pick<CashRadar, "weeks" | "currency" | "starting_cash_cents" | "anchor_date">): WeekFact[] {
+export function weekFacts(items: readonly CekItem[], radar: Pick<CashRadar, "weeks" | "currency" | "starting_cash_cents" | "anchor_date"> & VerdictInput): WeekFact[] {
   const anchor = days(radar.anchor_date);
   return radar.weeks
     .filter((w: Week) => days(w.start_date) - anchor <= 29)
@@ -59,7 +60,8 @@ export function weekFacts(items: readonly CekItem[], radar: Pick<CashRadar, "wee
           return d >= start && d <= end;
         })
         .reduce((sum, i) => sum + i.amount_cents, 0);
-      const balanceCents = radar.starting_cash_cents == null ? null : w.end_balance_cents;
+      // No balance is printed against an old statement (the radar's one verdict rule): it reads "unknown", not a figure.
+      const balanceCents = radar.starting_cash_cents == null || verdictState(radar) === "stale" ? null : w.end_balance_cents;
       return {
         week: w.week, start: w.start_date, end: w.end_date, balanceCents, dueCents,
         negative: balanceCents !== null && balanceCents < 0,

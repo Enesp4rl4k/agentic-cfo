@@ -86,16 +86,17 @@ async def _radar(client, org_id: str, anchor: date):
         return await compute_cash_radar(db, org_id, anchor_date=anchor)
 
 
-async def test_two_accounts_one_stale_the_oldest_decides_and_is_named(client) -> None:
+async def test_two_accounts_one_stale_the_stale_one_is_left_out_and_named(client) -> None:
     _, org_id, _ = await kullanici(client, "age1@example.com")
     await _two_banks(client, org_id)
     await upload(client, org_id, filename="eski-banka.pdf", meta=_stmt(
         "2025-12-01", "2026-02-10", 30_000_00, 25_000_00, identity="iban:TR000000000000000000000001"))
     radar = await _radar(client, org_id, date(2026, 4, 3))
-    assert radar.opening_cash.basis == "assumed" and "bakiye 49 gün önceki ekstreye ait (2026-02-10)" in radar.opening_cash.basis_note
-    block = radar.runway
-    assert block["balance_basis"] == "assumed" and block["level"] != "critical"
-    assert "eski-banka.pdf bakiyesi 10 Şubat 2026 tarihli, diğerlerinden 49 gün eski" in block["message"]
+    # The old account is not today's cash: it is not summed, so the balance that is summed stays as known as its own proof.
+    assert radar.opening_cash.basis == "known" and radar.starting_cash_cents == 120_000_00
+    (old,) = radar.opening_cash.left_out
+    assert (old["name"], old["as_of"], old["behind_days"], old["age_days"]) == ("eski-banka.pdf", "2026-02-10", 49, 52)
+    assert all("eski-banka.pdf" not in str(v) for v in radar.runway["accounts"])
 
 
 async def test_accounts_within_the_limit_stay_known(client) -> None:

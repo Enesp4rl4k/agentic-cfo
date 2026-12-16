@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.cash_radar import _fmt, compute_cash_radar
 from app.services.ledger import ledger_summary
 from app.services.monday_briefing import _tr_date, verify_narrative_numbers
+from app.services.radar_verdict import STALE
 
 SOURCE = "ledger+radar"
 
@@ -40,6 +41,8 @@ class MorningFacts:
     week_net_cents: int | None = None
     week_end_balance_cents: int | None = None
     shortfall_cents: int | None = None
+    # Set when the freshest statement is too old for any verdict (`radar_verdict`): the line that says so.
+    stale_line: str = ""
     inflow_note: str = ""  # what the radar's inflows are, said with a gap (`radar_inflow_scope`)
     # (currency, revenue, expense) of every other currency in the period: never added to the
     # lira figures, and said so in a line of their own.
@@ -79,6 +82,7 @@ class MorningFacts:
         for day in (self.period_start, self.period_end, self.opening_as_of, self.data_date):
             if day:
                 plain.update(int(p) for p in re.findall(r"\d+", day))
+        plain.update(int(p) for p in re.findall(r"\d+", self.stale_line))
         return plain
 
 
@@ -114,12 +118,15 @@ async def build_facts(
             opening_cash_cents=radar.opening_cash.balance_cents,
             opening_as_of=radar.opening_cash.as_of,
         )
+    stale = radar.verdict.get("state") == STALE
+    if stale:
+        fields["stale_line"] = str(radar.verdict["text"])
     if radar.weeks:
         week = radar.weeks[0]
         fields["week_net_cents"] = week.net_cents
-        if radar.starting_cash_cents is not None:
+        if radar.starting_cash_cents is not None and not stale:
             fields["week_end_balance_cents"] = week.end_balance_cents
-    if radar.shortfall is not None:
+    if radar.shortfall is not None and not stale:
         fields["shortfall_cents"] = radar.shortfall.shortfall_cents
         fields["inflow_note"] = (radar.inflow_scope or {}).get("text", "")
     return MorningFacts(
@@ -171,6 +178,8 @@ def facts_lines(facts: MorningFacts) -> list[str]:
             f"Banka bakiyesi {_fmt(facts.opening_cash_cents, _radar_cur(facts))} "
             f"({_tr_date(facts.opening_as_of)} ekstresine göre)."
         )
+    if facts.stale_line:
+        lines.append(facts.stale_line)
     if facts.week_net_cents:
         word = "giriş" if facts.week_net_cents > 0 else "çıkış"
         lines.append(f"Bu hafta radarda {_fmt(abs(facts.week_net_cents), _radar_cur(facts))} net {word} bekleniyor.")

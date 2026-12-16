@@ -67,6 +67,9 @@ export type AiEgressView = {
   embeddings: { pending_reindex: number };
 };
 
+/** Whether a language model runs here, and how (`GET /privacy/overview` `ai`, from LLM_DATA_MODE and the company's choice). */
+export type AiStatus = { enabled: boolean; mode: "off" | "masked" | "raw"; provider_host: string | null; provider_is_local: boolean };
+
 export type PrivacyOverview = {
   role: string | null;
   third_parties: ThirdParty[];
@@ -78,6 +81,8 @@ export type PrivacyOverview = {
   export: ExportState | null;
   /** The owner's "Yapay zekâya giden veri" view; null for everyone else. */
   ai_egress: AiEgressView | null;
+  /** Plain yes/no and mode for everyone: every sentence about the model derives from it. */
+  ai: AiStatus;
 };
 
 export type ErasureRequestRow = {

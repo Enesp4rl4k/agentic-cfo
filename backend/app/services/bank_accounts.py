@@ -19,8 +19,10 @@ are never summed. Until a person answers, the opening cash is the single newest 
 basis `assumed`, and `questions` lists the pair for the owner to answer ("Bu ekstreler aynı banka
 hesabına mı ait?"). The runway built on it is capped at a warning: the cash is not measured.
 
-The company's opening cash, in its effective base currency, is the sum over its accounts of each
-account's newest proven balance. A balance is a fact about one day, so a missing statement between two
+The company's opening cash, in its effective base currency, is the sum over its CURRENT accounts of each
+account's newest proven balance. An account whose newest statement is more than
+`radar_balance_stale_after_days` older than the freshest account's is not today's cash: it is left out of
+the sum and listed apart (`left_out`, `split_stale`) for the owner to refresh. A balance is a fact about one day, so a missing statement between two
 statements of one account does not change the account's balance; it is named (`gaps`) and the burn treats
 its months as missing (`app.services.company_runway`). Other currencies are listed with their own totals,
 never converted. An unproven statement is left out and named with the reason.
@@ -231,6 +233,28 @@ def _union_extent(group: list[dict[str, Any]], name: str | None) -> dict[str, An
     }
 
 
+def split_stale(accounts: list[dict[str, Any]], limit: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """(accounts the starting cash adds up, accounts left out as stale).
+
+    The one rule for a second account's old balance: a balance is a fact about its own day, so an account whose last
+    statement is more than `limit` days (`radar_balance_stale_after_days`, the limit every surface reads) older than the
+    freshest account's is NOT today's cash and is never added to it; it is listed apart, with its date. No owner-confirm
+    mechanism exists for a balance, so none is offered: the account stays listed until a current statement arrives."""
+    if not accounts:
+        return [], []
+    newest = max(a["as_of"] for a in accounts)
+    behind = {id(a): (date.fromisoformat(newest) - date.fromisoformat(a["as_of"])).days for a in accounts}
+    return [a for a in accounts if behind[id(a)] <= limit], [a for a in accounts if behind[id(a)] > limit]
+
+
+def _left_out(a: dict[str, Any], freshest: str) -> dict[str, Any]:
+    return {
+        "name": a["name"], "job_id": a["job_id"], "as_of": a["as_of"], "balance_cents": a["balance_cents"],
+        "currency": a["currency"],
+        "behind_days": (date.fromisoformat(freshest) - date.fromisoformat(a["as_of"])).days,
+    }
+
+
 def _account(group: list[dict[str, Any]], newest: str, limit: int, names: dict[str, str]) -> dict[str, Any]:
     last = max(group, key=lambda r: (r["date"], r["job_id"]))
     ident = next((r["identity"] for r in group if _stated(r)), None)
@@ -318,7 +342,8 @@ async def proven_balances(db: AsyncSession, org_id: str, currency: str | None = 
         for a in accounts:
             a["currency_assumed"] = not a["currency"]
             a["currency"] = a["currency"] or base
-    mine = [a for a in accounts if a["currency"] == base]
+    in_base = [a for a in accounts if a["currency"] == base]
+    mine, left_out = split_stale(in_base, limit)
     others: dict[str, dict[str, Any]] = {}
     for a in accounts:
         if a["currency"] != base:
@@ -339,6 +364,8 @@ async def proven_balances(db: AsyncSession, org_id: str, currency: str | None = 
             "extents": [a["extent"] for a in mine if a["extent"]],
             "uncertain": uncertain, "identity_note": "; ".join(notes) or None,
             "gaps": {a["name"]: a["gaps"] for a in mine if a["gaps"]},
+            # Accounts whose last statement is older than the staleness limit against the freshest one: listed, not summed.
+            "left_out": [_left_out(a, top["as_of"]) for a in left_out],
         }
     return {
         "currency": base, "opening": opening, "accounts": shown, "excluded": excluded,

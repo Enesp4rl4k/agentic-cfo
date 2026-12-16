@@ -140,11 +140,18 @@ describe("Ödeme takvimi: how each payment is known", () => {
     expect(screen.getByRole("button", { name: /Onaylanan ödeme planı değişikliği/ })).toHaveTextContent("varsayım");
   });
 
-  it("states the balance's statement date, and warns when it is stale", async () => {
+  it("states the balance's statement date when fresh, and gives the verdict-free state when it is stale", async () => {
+    getCashRadar.mockResolvedValue(withP({}, { as_of: "2026-11-12", age_days: 1, stale: false }));
+    show();
+    expect(await screen.findByText("12 Kasım ekstresine göre kasa")).toBeInTheDocument();
+    expect(screen.queryByTestId("stale-verdict")).toBeNull();
+  });
+
+  it("an old statement gets the one stale state, not the old warning", async () => {
     getCashRadar.mockResolvedValue(withP({}, { as_of: "2026-11-12", age_days: 20, stale: true }));
     show();
-    expect(await screen.findByText("Bu bakiye 20 gün önceki ekstreye dayanıyor")).toBeInTheDocument();
-    expect(screen.getByText("12 Kasım ekstresine göre kasa")).toBeInTheDocument();
+    expect(await screen.findByTestId("stale-verdict")).toHaveTextContent("20 gün önce. Bu haftanın nakit durumu bu veriyle söylenemez.");
+    expect(screen.queryByText(/gün önceki ekstreye dayanıyor/)).toBeNull();
   });
 
   it("does not warn about a fresh balance", async () => {
@@ -193,6 +200,32 @@ describe("Ödeme takvimi", () => {
     show();
     expect(await screen.findByText(/kanıtlanmış bir banka bakiyesi gerekir/)).toBeInTheDocument();
     expect(screen.queryByText("Senaryoda en düşük kasa")).toBeNull();
+  });
+
+  it("says nothing about this week's cash when the statement is old: no lowest cash, no closing balances, the payments stay", async () => {
+    getCashRadar.mockResolvedValue(
+      radar({ opening_cash: { ...openingCashFixture, as_of: "2024-05-04", age_days: 274, stale: true } } as Partial<CashRadar>),
+    );
+    show();
+    expect(await screen.findByTestId("stale-verdict")).toHaveTextContent("Bu haftanın nakit durumu bu veriyle söylenemez.");
+    expect(screen.getByText("Ana Tedarikçi")).toBeInTheDocument();
+    expect(screen.queryByText("Senaryoda en düşük kasa")).toBeNull();
+    expect(screen.queryByText(/Hafta sonu kasa|Kapanış/)).toBeNull();
+    expect(screen.queryByText(/ekstresine göre/)).toBeNull();
+  });
+
+  it("lists a stale second account apart and keeps the route for the current one", async () => {
+    getCashRadar.mockResolvedValue(
+      radar({
+        opening_cash: {
+          ...openingCashFixture,
+          left_out: [{ name: "akbank.csv", job_id: "j9", as_of: "2026-03-24", balance_cents: 5_975_960_00, currency: "TRY", behind_days: 266, age_days: 267 }],
+        },
+      } as unknown as Partial<CashRadar>),
+    );
+    show();
+    expect(await screen.findByTestId("left-out-accounts")).toHaveTextContent("güncel olmadığı için kasaya eklenmedi");
+    expect(screen.getByText("Senaryoda en düşük kasa")).toBeInTheDocument();
   });
 
   it("calls the radar only to read it", async () => {

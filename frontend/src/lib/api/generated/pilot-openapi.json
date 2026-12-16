@@ -657,6 +657,9 @@
             "title": "Unproven Statements",
             "type": "array"
           },
+          "verdict": {
+            "$ref": "#/components/schemas/VerdictOut"
+          },
           "weeks": {
             "items": {
               "$ref": "#/components/schemas/RadarWeekOut"
@@ -677,7 +680,8 @@
           "undated_payables_cents",
           "beyond_horizon_cents",
           "other_currency_items",
-          "not_included"
+          "not_included",
+          "verdict"
         ],
         "title": "CashRadarOut",
         "type": "object"
@@ -1450,6 +1454,62 @@
         "title": "LedgerSummaryOut",
         "type": "object"
       },
+      "LeftOutAccountOut": {
+        "description": "An account whose last statement is too old against the freshest one: NOT in the starting cash, listed apart.",
+        "properties": {
+          "age_days": {
+            "default": 0,
+            "title": "Age Days",
+            "type": "integer"
+          },
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "balance_cents": {
+            "title": "Balance Cents",
+            "type": "integer"
+          },
+          "behind_days": {
+            "default": 0,
+            "title": "Behind Days",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "as_of",
+          "balance_cents",
+          "currency"
+        ],
+        "title": "LeftOutAccountOut",
+        "type": "object"
+      },
       "MondayBriefing": {
         "properties": {
           "action_amount_cents": {
@@ -1805,6 +1865,14 @@
             "default": false,
             "title": "Identity Uncertain",
             "type": "boolean"
+          },
+          "left_out": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LeftOutAccountOut"
+            },
+            "title": "Left Out",
+            "type": "array"
           },
           "source_filename": {
             "anyOf": [
@@ -2885,6 +2953,64 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VerdictOut": {
+        "description": "What the radar may say about this week's cash (`services.radar_verdict`): no_balance | stale | gap | clear.",
+        "properties": {
+          "age_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Days"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "state": {
+            "enum": [
+              "no_balance",
+              "stale",
+              "gap",
+              "clear"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "upload_path": {
+            "default": "/baglan",
+            "title": "Upload Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "VerdictOut",
         "type": "object"
       },
       "Veri": {

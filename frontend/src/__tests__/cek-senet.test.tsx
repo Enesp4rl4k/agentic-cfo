@@ -97,6 +97,13 @@ describe("lib/cek-senet", () => {
     expect(weekFacts([item({ due_date: "2025-01-12" })], radar({ starting_cash_cents: null }))[0].balanceCents).toBeNull();
   });
 
+  it("prints no balance beside what falls due when the statement is old (the radar's one verdict rule)", () => {
+    const r = radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { end_balance_cents: -5_00 })], opening_cash: { stale: true } as never });
+    const [fact] = weekFacts([item({ due_date: "2025-01-12" })], r);
+    expect(fact.balanceCents).toBeNull();
+    expect(fact.negative).toBe(false);
+  });
+
   it("says why the radar does not hold an open item", () => {
     const r = radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { payables: [{ id: "a" }] })] });
     const items = [item({ id: "a" }), item({ id: "z" }), item({ id: "m", status: "matched" }), item({ id: "u", currency: "USD" }), item({ id: "n", due_date: null })];

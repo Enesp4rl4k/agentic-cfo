@@ -200,7 +200,15 @@ export const tr: MessageTree = {
     staleTitle: "Bu bakiye {days} gün önceki ekstreye dayanıyor",
     staleBody: "{date} tarihinden bu yana olan hareketler bakiyeye yansımadı; gerçek kasanız farklı olabilir.",
     staleUpload: "Yeni ekstre yükle",
-    answerStaleCaveat: "Bu cevap {date} tarihli eski bir ekstre bakiyesine dayanıyor.",
+    cashAsOfAccounts: "{n} hesap, {date} ekstresi",
+    lastKnownBalance: "Son bilinen bakiye",
+    lastKnownAsOf: "{date} ekstresine göre ({days} gün önce)",
+    staleVerdict: "Son ekstre {date} — {days} gün önce. Bu haftanın nakit durumu bu veriyle söylenemez.",
+    staleVerdictUpload: "Güncel ekstreyi yükleyin",
+    staleWeeksNote: "Aşağıdakiler yalnızca bilinen planlı yükümlülüklerdir; güncel bir bakiyeye karşı hesaplanmadı.",
+    leftOutLine: "{account}: son ekstre {date} ({days} gün önce), bakiyesi {amount} — güncel olmadığı için kasaya eklenmedi.",
+    leftOutUpload: "Güncel ekstreyi yükleyin.",
+    leftOutUnnamed: "Adsız hesap",
     basisKnown: "belgeli",
     basisEstimated: "tahmini",
     basisAssumed: "varsayım",
@@ -3636,7 +3644,7 @@ export const tr: MessageTree = {
       items: [
         {
           q: "Verilerim güvende mi? KVKK uyumlu mu?",
-          a: "Size “KVKK uyumlu” demiyoruz: bu bir hukukçu görüşüdür ve henüz yok. Şunu söyleyebiliriz: dosyaları siz yüklersiniz, banka şifrenizi ya da hesap erişiminizi istemeyiz, hiçbir mesajı sizin yerinize göndermeyiz. Erişim rol bazlıdır (müşavirinizi salt okunur davet edebilirsiniz), hesabınızı ve şirket verinizi silme araçları “Veri ve gizlilik” ekranındadır, yapay zekâ servisi varsayılan olarak kapalıdır ve çıktıda isimleri gizleyebilirsiniz.",
+          a: "Size “KVKK uyumlu” demiyoruz: bu bir hukukçu görüşüdür ve henüz yok. Şunu söyleyebiliriz: dosyaları siz yüklersiniz, banka şifrenizi ya da hesap erişiminizi istemeyiz, hiçbir mesajı sizin yerinize göndermeyiz. Erişim rol bazlıdır (müşavirinizi salt okunur davet edebilirsiniz), hesabınızı ve şirket verinizi silme araçları “Veri ve gizlilik” ekranındadır, yapay zekâ özellikleri yalnızca kurulumu işleten açtığında çalışır (kapalıyken şirket veriniz hiçbir modele gönderilmez) ve çıktıda isimleri gizleyebilirsiniz.",
         },
         {
           q: "Muhasebe programım ve müşavirim var; Tiphys ne ekliyor?",
@@ -3652,7 +3660,7 @@ export const tr: MessageTree = {
         },
         {
           q: "Yapay zekâ mı karar veriyor?",
-          a: "Hayır. Rakamlar kural ve hesapla çıkar, karar sizde. Yapay zekâ servisi varsayılan olarak kapalıdır ve kapalıyken de ekranlar aynı rakamları gösterir.",
+          a: "Hayır. Rakamlar kural ve hesapla çıkar, karar sizde. Yapay zekâ özellikleri yalnızca kurulumu işleten açtığında çalışır; kapalıyken şirket veriniz hiçbir modele gönderilmez ve ekranlar aynı rakamları gösterir.",
         },
         {
           q: "Fiyatı ne?",
@@ -4821,7 +4829,7 @@ export const tr: MessageTree = {
     intro: "Aydınlatma metninin ve kullanım koşullarının güncel sürümü hesabınızda henüz kabul edilmemiş. Kabul ettiğiniz sürüm ve tarih kaydedilir.",
     version: "Sürüm {v}",
     open: "Metnin tamamını aç (yeni sekme)",
-    noLink: "{doc} henüz yayımlanmadı.",
+    notPublished: "{doc} henüz yayımlanmadı; yayımlandığında onayınız istenecek.",
     consequence: "Kabul etmezseniz uygulama sizin için kapalı kalır. İstediğiniz an çıkış yapabilirsiniz.",
     accept: "Okudum, kabul ediyorum",
     accepting: "Kaydediliyor…",
@@ -4831,7 +4839,10 @@ export const tr: MessageTree = {
     loading: "Yükleniyor…",
     loadFailed: "Bildirim durumunuz şu an yüklenemedi.",
     retry: "Yeniden dene",
-    blocked: "Metin yayımlanana kadar bu kurulumda kabul adımı kapalıdır: kimsenin okuyamadığı bir metnin kabulü hiçbir şeyi kanıtlamaz. Bu kurulumu işleten kişiye yazın.",
+    blockedTitle: "Uygulama bu kurulumda henüz açılamıyor",
+    blockedIntro: "Bu kurulumda aydınlatma metni ve kullanım koşulları henüz yayımlanmadı.",
+    blocked: "Okunamayan bir metnin kabulü hiçbir şeyi kanıtlamaz; bu yüzden metin yayımlanana kadar bu kurulumda kabul adımı kapalıdır ve uygulama açılmaz.",
+    blockedNext: "Sizin yapmanız gereken bir şey yok: metin yayımlandığında bir sonraki girişinizde onayınız istenecek ve uygulama açılacak. Ne zaman yayımlanacağını bu kurulumu işleten kişiye sorun.",
   },
   aiOff: {
     title: "Bu ortamda kapalı",
@@ -4852,7 +4863,7 @@ export const tr: MessageTree = {
       mustAccept: "Yeni sürümü kabul etmeniz gerekiyor.",
       accept: "Okudum, kabul ediyorum",
       saving: "Kaydediliyor…",
-      noLink: "{doc} henüz yayımlanmadı.",
+      noLink: "{doc} henüz yayımlanmadı; yayımlandığında onayınız istenecek.",
       openText: "Metni aç",
     },
     mine: {
@@ -4914,11 +4925,15 @@ export const tr: MessageTree = {
       masked: "Gönderilmeden önce maskelenir",
       notMasked: "Gönderilmeden önce maskelenmez",
       maskedPartly: "Kimlikler ve defterlerdeki adlar gönderilmeden önce değiştirilir; serbest metin kalabilir (aşağıdaki bölüme bakın)",
+      aiOff: "Yapay zekâ bu ortamda kapalı; şirket veriniz hiçbir modele gönderilmiyor.",
+      aiOn: "Yapay zekâ bu ortamda açık. Kip: {mode}. Sağlayıcı: {provider}.",
+      aiOnNoProvider: "Yapay zekâ bu ortamda açık. Kip: {mode}. Sağlayıcı adresi tanımlı değil.",
+      aiStatusLoading: "Yapay zekânın bu ortamda açık olup olmadığı okunamadı.",
       reaches: "Şu kayıtlardan ulaşabilir",
       items: {
         llm_provider: {
-          name: "Yapay zekâ sağlayıcısı (varsayılan: DeepSeek, OpenAI uyumlu bir sunucu)",
-          sends: "Şirketin seçtiği kipe göre (varsayılan: maskeli). Rakamlar, tarihler ve para birimleri defterdeki gibi gider; defterlerdeki karşı taraf, tedarikçi, şirket, üye ve mali müşavir adları ile IBAN, TCKN, VKN, kart, telefon ve e-posta kalıpları yer tutucularla değiştirilir, yanıtta geri çevrilir. İşlem açıklamaları, yüklenen belgelerin metni ve sohbet soruları yalnızca bu değişikliklerle gider; bu yüzden serbest metin, kalıpların ve bilinen adların yakalayamadığı kişisel veri içerebilir. \u201cOlduğu gibi\u201d kipi her şeyi yazıldığı gibi, \u201ckapalı\u201d kipi hiçbir şey göndermez.",
+          name: "Yapay zekâ sağlayıcısı",
+          sends: "Yalnızca yapay zekâ bu ortamda açıksa ve şirketin seçtiği kipe göre. Rakamlar, tarihler ve para birimleri defterdeki gibi gider; defterlerdeki karşı taraf, tedarikçi, şirket, üye ve mali müşavir adları ile IBAN, TCKN, VKN, kart, telefon ve e-posta kalıpları yer tutucularla değiştirilir, yanıtta geri çevrilir. İşlem açıklamaları, yüklenen belgelerin metni ve sohbet soruları yalnızca bu değişikliklerle gider; bu yüzden serbest metin, kalıpların ve bilinen adların yakalayamadığı kişisel veri içerebilir. \u201cOlduğu gibi\u201d kipi her şeyi yazıldığı gibi, \u201ckapalı\u201d kipi hiçbir şey göndermez.",
         },
         smtp_provider: {
           name: "E-posta sağlayıcısı (SMTP)",

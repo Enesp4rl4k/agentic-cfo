@@ -69,17 +69,17 @@ describe("Nakit Radarı: how well each figure is known", () => {
   it("warns that a 40-day-old balance is old, names its date and links to an upload", async () => {
     ledgerSpies.getCashRadar.mockResolvedValue(radar({ as_of: "2024-12-23", age_days: 40, stale: true }));
     renderWithQuery(<NakitRadariPage />);
-    expect(await screen.findByText("23 Aralık ekstresine göre kasa")).toBeTruthy();
+    expect(await screen.findByText("23 Aralık 2024 ekstresine göre (40 gün önce)")).toBeTruthy();
     expect(screen.getByText("Bu bakiye 40 gün önceki ekstreye dayanıyor")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Yeni ekstre yükle" }).getAttribute("href")).toBe("/baglan");
-    // The headline answer carries the caveat too, not only the card further down.
-    expect(screen.getByText("Bu cevap 23 Aralık tarihli eski bir ekstre bakiyesine dayanıyor.")).toBeTruthy();
+    // The headline says what is missing instead of a verdict (the rule is tested in radar-stale-verdict.test.tsx).
+    expect(screen.getByText("Son ekstre 23 Aralık 2024 — 40 gün önce. Bu haftanın nakit durumu bu veriyle söylenemez.")).toBeTruthy();
   });
 
   it("shows no warning for a fresh balance", async () => {
     ledgerSpies.getCashRadar.mockResolvedValue(radar({ as_of: "2025-01-30", age_days: 2, stale: false }));
     renderWithQuery(<NakitRadariPage />);
-    expect(await screen.findByText("30 Ocak ekstresine göre kasa")).toBeTruthy();
+    expect(await screen.findByText("1 hesap, 30 Ocak ekstresi")).toBeTruthy();
     expect(screen.queryByText(/gün önceki ekstreye dayanıyor/)).toBeNull();
     expect(screen.queryByRole("link", { name: "Yeni ekstre yükle" })).toBeNull();
   });

@@ -45,13 +45,15 @@ export function AiEgressCard({ view, onChanged }: { view: AiEgressView; onChange
       <p className="text-sm text-muted-foreground">{a.intro}</p>
 
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-muted-foreground">{a.provider}</dt>
-          <dd className="font-medium">{view.provider_host ?? a.providerDefault} · {(view.models?.length ? view.models : [view.model]).join(", ")}</dd>
-          <dd className={view.provider_is_local ? "text-emerald-700" : "text-amber-700"}>
-            {view.provider_is_local ? a.local : a.outside}
-          </dd>
-        </div>
+        {view.mode !== "off" && (
+          <div>
+            <dt className="text-muted-foreground">{a.provider}</dt>
+            <dd className="font-medium">{view.provider_host ?? a.providerDefault} · {(view.models?.length ? view.models : [view.model]).join(", ")}</dd>
+            <dd className={view.provider_is_local ? "text-emerald-700" : "text-amber-700"}>
+              {view.provider_is_local ? a.local : a.outside}
+            </dd>
+          </div>
+        )}
         <div>
           <dt className="text-muted-foreground">{a.current}</dt>
           <dd className="font-medium">{a.modes[view.mode].label}</dd>

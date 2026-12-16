@@ -11,8 +11,8 @@ vi.mock("@/lib/api/client", () => ({ apiClient: client }));
 vi.mock("@/hooks/useI18n", () => ({ useI18n: () => ({ locale: "tr", t: tr }) }));
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: "viewer" } } }) }));
 
-const notice = (version: string, must: boolean) => ({
-  version, url: null, accepted_version: must ? null : version, accepted_at: must ? null : "2026-11-01T10:00:00Z", must_accept: must,
+const notice = (version: string, must: boolean, url: string | null = "https://example.test/metin") => ({
+  version, url, accepted_version: must ? null : version, accepted_at: must ? null : "2026-11-01T10:00:00Z", must_accept: must,
 });
 
 function overview(over: Partial<PrivacyOverview> = {}): PrivacyOverview {
@@ -34,6 +34,7 @@ function overview(over: Partial<PrivacyOverview> = {}): PrivacyOverview {
     },
     export: null,
     ai_egress: aiView(),
+    ai: { enabled: true, mode: "masked", provider_host: "api.deepseek.com", provider_is_local: false },
     ...over,
   };
 }
@@ -112,6 +113,42 @@ describe("Veri ve gizlilik", () => {
     expect(screen.getByText(/deepseek-chat, deepseek-reasoner/)).toBeTruthy();
     expect(screen.getByText(a.refused.replace("{n}", "3").replace("{context}", "2").replace("{dictionary}", "1"))).toBeTruthy();
     expect(screen.getByText(a.reindexPending.replace("{n}", "17"))).toBeTruthy();
+  });
+
+  it("says the AI is off when the server says so, and names no provider, mode default or masking", async () => {
+    serve(overview({ ai: { enabled: false, mode: "off", provider_host: null, provider_is_local: false }, ai_egress: null }));
+    render(<PrivacyPanel />);
+    expect(await screen.findByTestId("ai-status")).toHaveTextContent("Yapay zekâ bu ortamda kapalı; şirket veriniz hiçbir modele gönderilmiyor.");
+    expect(screen.queryByText(tr.settingsPrivacy.thirdParties.items.llm_provider.sends)).toBeNull();
+    expect(screen.queryByText(tr.settingsPrivacy.thirdParties.maskedPartly)).toBeNull();
+    expect(screen.queryByText(tr.settingsPrivacy.thirdParties.notMasked)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/deepseek|openai|varsayılan: maskeli/i);
+  });
+
+  it("the owner's egress card names no provider or model while the mode is off", async () => {
+    serve(overview({
+      ai: { enabled: false, mode: "off", provider_host: null, provider_is_local: false },
+      ai_egress: aiView({ mode: "off", platform_mode: "off" }),
+    }));
+    render(<PrivacyPanel />);
+    expect(await screen.findByTestId("ai-status")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/deepseek/i);
+  });
+
+  it("states the mode and provider as the server configured them when the AI is on", async () => {
+    serve(overview({ ai: { enabled: true, mode: "raw", provider_host: "llm.example.test", provider_is_local: false }, ai_egress: null }));
+    render(<PrivacyPanel />);
+    expect(await screen.findByTestId("ai-status")).toHaveTextContent("Yapay zekâ bu ortamda açık. Kip: Olduğu gibi. Sağlayıcı: llm.example.test.");
+    expect(document.body.textContent).not.toMatch(/deepseek/i);
+  });
+
+  it("does not ask for acceptance of an unpublished text; it says it will be asked when published", async () => {
+    serve(overview({ notices: { privacy_notice: notice("taslak-1", true, null), terms: notice("taslak-1", true, null), must_accept: true } }));
+    render(<PrivacyPanel />);
+    expect(await screen.findByText("Aydınlatma metni henüz yayımlanmadı; yayımlandığında onayınız istenecek.")).toBeTruthy();
+    expect(screen.getByText("Kullanım koşulları henüz yayımlanmadı; yayımlandığında onayınız istenecek.")).toBeTruthy();
+    expect(screen.queryByText(tr.settingsPrivacy.notices.accept)).toBeNull();
+    expect(screen.queryByText(tr.settingsPrivacy.notices.mustAccept)).toBeNull();
   });
 
   it("is absent for anyone but the owner", async () => {
