@@ -78,7 +78,7 @@ describe("the runway card", () => {
   const long = "15 Aralık 2026 ekstresindeki bakiyeye göre kasa ₺528.578,00; Eylül -₺241.869,00, Ekim -₺322.044,00, Kasım -₺154.242,00 → ortalama aylık net nakit çıkışı ₺239.385,00. Bu hızla nakit yaklaşık 2,2 ay yeter. Not: 30 Eylül 2026 tarihli çıkış, bu aylardaki net çıkışın yarısından fazlası.";
 
   it("keeps the figure in view and folds a long working behind a summary", () => {
-    render(<RunwayCard {...props} text={long} />);
+    render(<RunwayCard {...props} text={long} foldLong />);
     expect(screen.getByTestId("runway-value").textContent).toBe("2,2 ay");
     const details = screen.getByText(tr.cashRadar.runwayHow).closest("details") as HTMLElement;
     expect(details).not.toHaveAttribute("open");
@@ -89,7 +89,13 @@ describe("the runway card", () => {
     const first = render(<RunwayCard {...props} text="Bu hızla nakit yaklaşık 2,2 ay yeter." />);
     expect(screen.queryByText(tr.cashRadar.runwayHow)).toBeNull();
     first.unmount();
-    render(<RunwayCard {...props} months={null} status="unknown" text={long} />);
+    render(<RunwayCard {...props} months={null} status="unknown" text={long} foldLong />);
+    expect(screen.queryByText(tr.cashRadar.runwayHow)).toBeNull();
+    expect(screen.getByTestId("runway-text").closest("details")).toBeNull();
+  });
+
+  it("is never folded where it is not asked to be (the radar and the forecast state the working in full)", () => {
+    render(<RunwayCard {...props} text={long} />);
     expect(screen.queryByText(tr.cashRadar.runwayHow)).toBeNull();
     expect(screen.getByTestId("runway-text").closest("details")).toBeNull();
   });

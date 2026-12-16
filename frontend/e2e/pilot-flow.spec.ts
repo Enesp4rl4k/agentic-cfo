@@ -459,7 +459,7 @@ test.describe("Pilot flow", () => {
   test("11. the accountant sees the held briefing and releases it; the outbox holds it with the data date", async ({ browser }) => {
     await inNewContext(browser, ACCOUNTANT, async (page) => {
       await page.goto("/bulten");
-      await expect(screen(page).getByText(/Bu haftanın e-postası senin onayını bekliyor/)).toBeVisible({ timeout: 60_000 });
+      await expect(screen(page).getByText(/Bu haftanın e-postası sizin onayınızı bekliyor/)).toBeVisible({ timeout: 60_000 });
       await screen(page).getByRole("button", { name: "E-postayı serbest bırak" }).click();
       await page.getByRole("button", { name: "Evet, gönder" }).click();
       await expect(screen(page).getByText("Onaylandı, e-posta gönderiliyor.")).toBeVisible({ timeout: 30_000 });

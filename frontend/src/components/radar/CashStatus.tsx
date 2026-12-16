@@ -80,7 +80,9 @@ export function LeftOutAccounts({ radar, copy, fmt, locale }: { radar: CashRadar
   );
 }
 
-export function Runway({ radar, copy, locale }: { radar: CashRadar; copy: Copy; locale: string }) {
+export function Runway({
+  radar, copy, locale, foldLong = false,
+}: { radar: CashRadar; copy: Copy; locale: string; foldLong?: boolean }) {
   const runway = radar.runway;
   if (!runway) return null;
   return (
@@ -95,6 +97,7 @@ export function Runway({ radar, copy, locale }: { radar: CashRadar; copy: Copy; 
       uploadHref={runway.stale ? runway.upload_path : null}
       methodNote={runway.method_note ?? null}
       gapNote={runway.gap_note ?? null}
+      foldLong={foldLong}
       copy={copy}
       locale={locale}
     />

@@ -32,6 +32,7 @@ export function RunwayCard({
   uploadHref = null,
   methodNote = null,
   gapNote = null,
+  foldLong = false,
 }: Readonly<{
   status: string;
   level: string | null;
@@ -45,6 +46,8 @@ export function RunwayCard({
   methodNote?: string | null;
   /** Where the dated payments disagree with the figure (server): the week the balance goes below zero. */
   gapNote?: string | null;
+  /** Fold a long working behind "how it was worked out": only on the weekly summary, where it is a side note. The radar and the forecast state it in full. */
+  foldLong?: boolean;
   basis: string | null;
   months: number | null;
   text: string;
@@ -67,7 +70,7 @@ export function RunwayCard({
   }
   // The figure is in the header; the working behind it (month by month, what was left out) is a long paragraph that
   // is not read first, so it opens on request. An unknown runway keeps its reason in plain view.
-  const fold = months !== null && text.length > RUNWAY_FOLD_CHARS;
+  const fold = foldLong && months !== null && text.length > RUNWAY_FOLD_CHARS;
   return (
     <Card
       className={cn("space-y-2 p-4", critical && "border-destructive", attend && "border-2 border-amber-500")}
