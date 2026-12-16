@@ -24,6 +24,7 @@ from app.agents.ingest_refusal import okunamadi
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
 from app.core import tdhp
+from app.core.log_safe import exc_summary
 from app.core.row_confidence import parse_confidence
 from app.parsers.base import ParsedStatement
 from app.parsers.invoice import TurkishInvoiceParser
@@ -162,10 +163,8 @@ def _csv_sonucu(
         notlar.append(f"{len(celisen)} rows whose category contradicts their direction")
     if atlanan:
         notlar.append(f"{len(atlanan)} transfer/closing postings not read")
-    logger.info(
-        "job=%s — deterministic CSV parser: %d transactions (%s)",
-        job_id, len(csv_txs), "; ".join(notlar),
-    )
+    logger.info("job=%s — deterministic CSV parser: %d transactions (%d well-formed, %d unmapped, %d skipped)",
+                job_id, len(csv_txs), well_formed, len(tanimsiz), len(atlanan))
     return SkillResult(
         ok=True,
         patch={"raw_text": belge_metni(raw_text), "transactions": csv_txs},
@@ -504,10 +503,8 @@ async def _belgeyi_oku(
                     f"({parseable} fully parsed, confidence={overall_confidence:.2f})"
                 ) + (PDF_ONERISI if file_type == "pdf" else "")
                 if statement.parse_warnings:
-                    logger.warning(
-                        "job=%s — parser warnings: %s",
-                        state.get("job_id"), statement.parse_warnings,
-                    )
+                    # a count: a warning can quote what the parser failed on
+                    logger.warning("job=%s — parser warnings: %d", state.get("job_id"), len(statement.parse_warnings))
                 return SkillResult(
                     ok=True,
                     patch={"raw_text": raw_text, "transactions": transactions},
@@ -596,5 +593,5 @@ async def _belgeyi_oku(
         ), kismi, file_path)
 
     except Exception as exc:
-        logger.exception("Data ingestion failed for job=%s", state.get("job_id"))
+        logger.error("Data ingestion failed for job=%s: %s", state.get("job_id"), exc_summary(exc))
         return SkillResult(ok=False, detail=ingest_hata_metni(exc), halt=True)

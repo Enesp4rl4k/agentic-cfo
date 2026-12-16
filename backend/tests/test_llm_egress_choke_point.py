@@ -82,6 +82,7 @@ API_KEY_READERS: dict[str, str] = {
     "services/sentry_monitoring.py": "scrubs the key out of error events",
     "api/chat.py": "refuses a question early when the key is a placeholder",
     "api/ws_stream.py": "answers 'not configured' when the key is a placeholder",
+    "services/token_count.py": "counts tokens by estimate (no tokenizer, no download) while the key is a placeholder",
     "services/llm_structured.py": "falls back to the deterministic path when the key is a placeholder",
     "services/negotiation/boardroom.py": "falls back to the scripted debate when the key is a placeholder",
     "agents/chro/compensation_agent.py": "chooses the template narrative when there is no key",

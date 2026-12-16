@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.log_safe import exc_summary
 from app.models.cash_radar_snapshot import CashRadarSnapshot
 from app.services.cash_radar import CashRadar, compute_cash_radar
 
@@ -135,7 +136,7 @@ async def record_daily_forecasts(db: AsyncSession, *, today: date) -> int:
                 continue
             if await record_forecast(db, org_id, radar, today=today) is not None:
                 written += 1
-        except Exception:
-            # One company's broken data must not stop the others' forecasts; it is logged.
-            logger.exception("radar forecast log failed for org %s", org_id)
+        except Exception as exc:
+            # One company's broken data must not stop the others' forecasts; it is logged (class and frames: no amounts).
+            logger.error("radar forecast log failed for org %s: %s", org_id, exc_summary(exc))
     return written

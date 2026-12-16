@@ -28,6 +28,7 @@ PROCESS_ENV = {
     "LANGSMITH_PROJECT", "LANGCHAIN_TRACING_V2", "LANGCHAIN_API_KEY", "LANGCHAIN_ENDPOINT",
     "LANGCHAIN_PROJECT", "CSUITE_URL", "CSUITE_API_KEY",
     "BUSINESS_TIMEZONE",  # app/core/clock.py business_tz() (the customer's calendar; default Europe/Istanbul)
+    "TIKTOKEN_CACHE_DIR", "DATA_GYM_CACHE_DIR",  # app/services/token_count.py: where the baked tokenizer vocabulary is read
     "APP_CLOCK_START",  # app/core/clock.py reads it through the CLOCK_ENV constant (test-only; refused in production)
 }
 

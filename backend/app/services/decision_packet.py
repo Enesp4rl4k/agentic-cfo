@@ -311,7 +311,7 @@ async def build_precedent(db: AsyncSession, job: AnalysisJob) -> dict[str, Any]:
             for r in rows
         ]
     except Exception as exc:
-        logger.debug("Decision packet: decision ledger unavailable: %s", exc)
+        logger.debug("Decision packet: decision ledger unavailable: %s", type(exc).__name__)
 
     boardroom: list[dict[str, Any]] = []
     pending_actions = 0
@@ -322,7 +322,7 @@ async def build_precedent(db: AsyncSession, job: AnalysisJob) -> dict[str, Any]:
         boardroom = memory.list_recent_decisions(job.org_id, max_records=3)
         pending_actions = len(memory.list_pending_actions(job.org_id))
     except Exception as exc:
-        logger.debug("Decision packet: precedent unavailable: %s", exc)
+        logger.debug("Decision packet: precedent unavailable: %s", type(exc).__name__)
 
     merged = sorted(
         [*ledger, *boardroom],
@@ -346,7 +346,7 @@ async def build_evidence(
             db, org_id=job.org_id, query=query, job_id=job.id, top_k=3
         )
     except Exception as exc:
-        logger.debug("Decision packet: evidence unavailable: %s", exc)
+        logger.debug("Decision packet: evidence unavailable: %s", type(exc).__name__)
         return ""
 
 

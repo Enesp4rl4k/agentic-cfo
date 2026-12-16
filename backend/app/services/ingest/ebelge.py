@@ -53,7 +53,7 @@ def _try_parse_ubl_xml(
             # used to stop here as "not an invoice, skipped". e-İrsaliye,
             # uygulama yanıtı and the like are neither and are still skipped —
             # they carry no monetary total and once parsed into a 0,00 TL sale.
-            logger.info("UBL belgesi fatura değil, makbuz olarak deneniyor: %s", exc)
+            logger.info("UBL belgesi fatura değil, makbuz olarak deneniyor: %s", type(exc).__name__)
             return _try_parse_makbuz(raw_text, own_vkn)
 
         # What it does to our books: the side we are on, except for a return, which
@@ -162,7 +162,7 @@ def _try_parse_makbuz(
                 raw_text, own_vkn=get_settings().gib_vkn if own_vkn is None else own_vkn
             )
         except NotAMakbuzError as exc:
-            logger.info("e-Arşiv belgesi müstahsil/SMM değil, atlandı: %s", exc)
+            logger.info("e-Arşiv belgesi müstahsil/SMM değil, atlandı: %s", type(exc).__name__)
             return None
 
         is_income = m.direction == "sale"

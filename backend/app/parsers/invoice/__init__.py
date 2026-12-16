@@ -35,6 +35,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
+from app.core.log_safe import exc_summary, file_tag
 from app.parsers.base import BankParser, ParsedStatement, ParsedTransaction
 from app.services.ocr_service import extract_invoice_fields, extract_text_from_pdf
 
@@ -376,7 +377,7 @@ class TurkishInvoiceParser(BankParser):
             return statement
 
         except Exception as exc:
-            logger.exception("Invoice parse_file failed for %s: %s", file_path, exc)
+            logger.error("Invoice parse_file failed for %s: %s", file_tag(file_path), exc_summary(exc))
             error_stmt = ParsedStatement(
                 bank_name=self.bank_display_name,
                 account_number=None,

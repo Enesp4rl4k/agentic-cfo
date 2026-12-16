@@ -18,6 +18,18 @@ COPY requirements.txt constraints.txt ./
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt -c constraints.txt
 
+# The token-counting vocabulary (tiktoken, encoding pinned to ENCODING_NAME in app/services/token_count.py) is fetched
+# HERE, once, and travels in the image: the running container never downloads it (restricted egress, AI off). The
+# download is hash-checked by tiktoken itself, and a failed fetch fails the build. A builder with no route to
+# openaipublic.blob.core.windows.net can pass `--build-arg FETCH_TIKTOKEN_VOCAB=false`: the image then counts tokens
+# by the 4-characters estimate and logs one warning when the AI is on.
+ARG FETCH_TIKTOKEN_VOCAB=true
+ENV TIKTOKEN_CACHE_DIR=/opt/tiktoken
+RUN mkdir -p "$TIKTOKEN_CACHE_DIR" && \
+    if [ "$FETCH_TIKTOKEN_VOCAB" = "true" ]; then \
+        python -c "import tiktoken; tiktoken.get_encoding('cl100k_base')"; \
+    fi
+
 # ── Stage 2: runtime image ─────────────────────────────────────────────────────
 FROM python:3.12-slim AS runner
 
@@ -41,7 +53,9 @@ WORKDIR /app
 
 # Copy the pre-built virtualenv from builder
 COPY --from=builder /opt/venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
+# World-readable, written by nobody at runtime (see the builder stage); tiktoken reads it from here.
+COPY --from=builder /opt/tiktoken /opt/tiktoken
+ENV PATH="/opt/venv/bin:$PATH" TIKTOKEN_CACHE_DIR=/opt/tiktoken
 
 # Only what the API and workers run: the code and the migrations. A recursive
 # copy of the build context took whatever lay beside it — a developer's SQLite

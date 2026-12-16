@@ -259,6 +259,7 @@ ALLOWED: dict[str, tuple[str, str]] = {
     "app/services/tcmb_macro.py::TCMBMacroService._try_redis_cache#1": ("C", "Redis/cache layer is optional; the authoritative store is read next"),
     "app/services/tcmb_macro.py::TCMBMacroService.get_exchange_rate_trend#1": ("B", "TCMB HTTP/Redis: external, logged; callers show the figure as unavailable"),
     "app/services/telemetry.py::setup_langsmith#1": ("C", "optional tracing setup"),
+    "app/services/token_count.py::_encoder#1": ("B", "tokenizer vocabulary load (file, package, network): logged once at WARNING, the estimate is used"),
     "app/services/triggers/engine.py::_handle_one#1": ("B", "trigger engine records the failed outcome"),
     "app/services/triggers/sources.py::emit_schedule_tick#1": ("B", "trigger engine records the failed outcome"),
     "app/services/usage_meter.py::prune_old_usage_events#1": ("C", "cleanup / best-effort, harmless"),
