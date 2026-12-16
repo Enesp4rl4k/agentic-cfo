@@ -144,3 +144,23 @@ describe("words", () => {
     expect(tr.baslangic.progress.count).toBe("Gerekli {total} adımdan {done}'i tamam; beşinci adım isteğe bağlı, sayıya girmez");
   });
 });
+
+describe("no link that goes nowhere", () => {
+  it("the report downloads are buttons that fetch with the session, not '#' links", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    for (const file of ["app/(dashboard)/reports/page.tsx", "app/(dashboard)/cfo/page.tsx", "app/auth/register/page.tsx"]) {
+      expect(fs.readFileSync(path.resolve(__dirname, "..", file), "utf8"), file).not.toMatch(/href="#"/);
+    }
+  });
+
+  it("the sign-up page says the terms are not published instead of linking to nothing", async () => {
+    const { default: RegisterPage } = await import("@/app/auth/register/page");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: { open: true } }) }));
+    render(<RegisterPage />);
+    await screen.findByRole("heading", { name: "Hesap Oluştur" });
+    expect(screen.getByText("Kullanım koşulları ve aydınlatma metni henüz yayımlanmadı; yayımlandığında onayınız istenecek.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Kullanım Şartları|Gizlilik Politikası/ })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+});

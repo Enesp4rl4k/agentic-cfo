@@ -262,6 +262,7 @@ export const tr: MessageTree = {
     lowestScenario: "Senaryoda en düşük kasa",
     difference: "Fark",
     moved: "{n} ödeme taşındı",
+    readOnlyHint: "Salt okunur erişimde ödeme tarihleri taşınamaz; bu ekran haftaları yalnızca gösterir.",
     dragHint: "Ödemeyi sürükleyip başka haftaya bırakabilir ya da düğmelerle bir hafta kaydırabilirsiniz.",
     toRoute: "Nakit rotasına dön",
     byPlan: "onaylanan plana göre",
@@ -4682,6 +4683,7 @@ export const tr: MessageTree = {
   },
   firstRun: {
     registerSteps: {
+      termsNotPublished: "Kullanım koşulları ve aydınlatma metni henüz yayımlanmadı; yayımlandığında onayınız istenecek.",
       account: "Hesap",
       company: "Şirket",
       companyTitle: "Şirketinizi Oluşturun",

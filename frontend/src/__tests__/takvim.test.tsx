@@ -8,7 +8,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useSession } from "next-auth/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -345,5 +345,55 @@ describe("Ödeme takvimi: the accountant advises, the company proposes", () => {
     expect(send).not.toHaveAttribute("aria-disabled");
     await user.click(send);
     expect(proposePlanChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Ödeme takvimi: a read-only member", () => {
+  const asRole = (role: string) =>
+    vi.mocked(useSession).mockReturnValue({
+      data: { user: { id: "u1", email: "a@b.c", role, orgId: "org1" }, accessToken: "tok" },
+      status: "authenticated",
+    } as never);
+
+  it("is offered no drag and no move buttons, and is told why", async () => {
+    asRole("viewer");
+    getCashRadar.mockResolvedValue(radar());
+    show();
+    const card = (await screen.findByText("Ana Tedarikçi")).closest("li") as HTMLElement;
+    expect(card).toHaveAttribute("draggable", "false");
+    expect(card.className).not.toContain("cursor-grab");
+    expect(screen.queryByRole("button", { name: /haftaya|Ana Tedarikçi.*(daha|ertele)/i })).toBeNull();
+    expect(within(card).queryAllByRole("button").filter((b) => b.getAttribute("aria-label")?.includes("Ana Tedarikçi"))).toEqual([]);
+    expect(screen.getByText("Salt okunur erişimde ödeme tarihleri taşınamaz; bu ekran haftaları yalnızca gösterir.")).toBeInTheDocument();
+    expect(screen.queryByText(/sürükleyip başka haftaya/)).toBeNull();
+  });
+
+  it("a drop attempt changes nothing and shows no error or message", async () => {
+    asRole("viewer");
+    getCashRadar.mockResolvedValue(radar());
+    show();
+    const card = (await screen.findByText("Ana Tedarikçi")).closest("li") as HTMLElement;
+    const weekFour = screen.getAllByRole("heading", { level: 2 }).find((h) => /4/.test(h.textContent ?? ""))!.closest("li") as HTMLElement;
+    const data = { getData: () => "p1", setData: vi.fn() };
+    fireEvent.dragStart(card, { dataTransfer: data });
+    fireEvent.dragOver(weekFour, { dataTransfer: data });
+    fireEvent.drop(weekFour, { dataTransfer: data });
+    expect(data.setData).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(/taşındı/)).toBeNull();
+    expect(proposePlanChange).not.toHaveBeenCalled();
+    expect(screen.queryByText("1 ödeme taşındı")).toBeNull(); // nothing moved
+  });
+
+  it("still lets a proposer drag and drop (the same drop does move the payment)", async () => {
+    asRole("admin");
+    getCashRadar.mockResolvedValue(radar());
+    show();
+    const card = (await screen.findByText("Ana Tedarikçi")).closest("li") as HTMLElement;
+    expect(card).toHaveAttribute("draggable", "true");
+    const weekFour = screen.getAllByRole("heading", { level: 2 }).find((h) => /4/.test(h.textContent ?? ""))!.closest("li") as HTMLElement;
+    fireEvent.drop(weekFour, { dataTransfer: { getData: () => "p1" } });
+    expect(await screen.findByText("1 ödeme taşındı")).toBeInTheDocument();
   });
 });

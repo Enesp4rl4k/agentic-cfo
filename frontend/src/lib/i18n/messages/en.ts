@@ -261,6 +261,7 @@ export type MessageTree = {
     lowestScenario: string;
     difference: string;
     moved: string;
+    readOnlyHint: string;
     dragHint: string;
     toRoute: string;
     byPlan: string;
@@ -4165,6 +4166,7 @@ export type MessageTree = {
   };
   firstRun: {
     registerSteps: {
+      termsNotPublished: string;
       account: string;
       company: string;
       companyTitle: string;
@@ -4910,6 +4912,7 @@ export const en: MessageTree = {
     lowestScenario: "Lowest cash in the scenario",
     difference: "Difference",
     moved: "{n} payments moved",
+    readOnlyHint: "With read-only access payment dates cannot be moved; this screen only shows the weeks.",
     dragHint: "Drag a payment to another week, or shift it one week with the buttons.",
     toRoute: "Back to the cash route",
     byPlan: "per approved plan",
@@ -9332,6 +9335,7 @@ export const en: MessageTree = {
   },
   firstRun: {
     registerSteps: {
+      termsNotPublished: "The terms of use and the privacy notice have not been published yet; you will be asked to accept them once they are.",
       account: "Account",
       company: "Company",
       companyTitle: "Create your company",

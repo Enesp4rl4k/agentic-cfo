@@ -481,10 +481,10 @@ function ReportsSection({ jobId }: { jobId: string }) {
               </p>
             </div>
           </div>
-          <a
-            href="#"
-            // A plain link cannot carry the session the download now requires.
-            onClick={(e) => { e.preventDefault(); void downloadReport(r.id, r.report_type); }}
+          <button
+            type="button"
+            // The download needs the session: a button that fetches with it, not a link to nowhere.
+            onClick={() => { void downloadReport(r.id, r.report_type); }}
             className={cn(
               "ml-3 flex shrink-0 items-center gap-1.5 rounded-md border border-border",
               "px-3 py-1.5 text-xs font-medium text-muted-foreground",
@@ -494,7 +494,7 @@ function ReportsSection({ jobId }: { jobId: string }) {
           >
             <Download className="h-3 w-3" aria-hidden="true" />
             {cfo.body.download}
-          </a>
+          </button>
         </div>
       ))}
     </div>
