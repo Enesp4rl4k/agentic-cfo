@@ -66,6 +66,7 @@ FIELD_LABELS: dict[str, str] = {
     "executed": "Yürütüldü mü",
     "cancelled": "İptal edildi mi",
     "changed": "Değişti mi",
+    "flipped": "Yönü çevrilen satır sayısı",
     "restored": "Geri yüklendi mi",
     "item_count": "Kalem sayısı",
     "rows": "Satır sayısı",
