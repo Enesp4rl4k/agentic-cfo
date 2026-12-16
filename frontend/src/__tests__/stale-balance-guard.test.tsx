@@ -11,6 +11,7 @@ import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const getCashRadar = vi.fn();
+const getReceivableChases = vi.fn();
 vi.mock("@/lib/api/ledger", () => ({
   getCashRadar: (...a: unknown[]) => getCashRadar(...a),
   getMondayBriefing: vi.fn().mockResolvedValue(null),
@@ -20,7 +21,7 @@ vi.mock("@/lib/api/ledger", () => ({
 }));
 vi.mock("@/lib/api/briefing", () => ({ getMondayBriefing: vi.fn().mockResolvedValue(null), respondToMondayBriefing: vi.fn() }));
 vi.mock("@/lib/api/receivable-chase", () => ({
-  getReceivableChases: vi.fn().mockResolvedValue({ can_mark: true, marks: [], customer_delays: [] }),
+  getReceivableChases: (...a: unknown[]) => getReceivableChases(...a),
   markReceivableChased: vi.fn(), undoReceivableChase: vi.fn(),
 }));
 vi.mock("@/lib/api/reminder-drafts", () => ({ getReminderCustomers: vi.fn().mockResolvedValue([]) }));
@@ -49,6 +50,7 @@ const payable = {
   id: "p1", counterparty: "Ana Tedarikçi", description: null, amount_cents: 700_000_00, due_date: "2026-12-30", expected_date: "2026-12-30",
   delay_days: 0, is_overdue: false, basis: "known", basis_reason: "document_due_date", basis_inputs: {}, instrument: "invoice", rules_verified: null,
 };
+const HELD = "16 fatura yüklendi; yönü belirtilmediği için hesaba katılmadı.";
 const SENTENCE = "Son ekstre 15 Aralık 2026 — 8 gün önce. Bu haftanın nakit durumu bu veriyle söylenemez.";
 
 /** A stale radar as the OLD server sent it: the verdict says stale, but the runway, the gap and the balances are still in the payload. */
@@ -81,7 +83,10 @@ const SURFACES: [string, () => React.ReactElement, RegExp][] = [
 ];
 
 describe("a stale balance shows no figure that starts from it", () => {
-  beforeEach(() => getCashRadar.mockReset().mockResolvedValue(leaking));
+  beforeEach(() => {
+    getCashRadar.mockReset().mockResolvedValue(leaking);
+    getReceivableChases.mockReset().mockResolvedValue({ can_mark: true, marks: [], customer_delays: [] });
+  });
 
   it.each(SURFACES)("%s", async (_name, page, missing) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -96,5 +101,17 @@ describe("a stale balance shows no figure that starts from it", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}>{<TakvimPage />}</QueryClientProvider>);
     expect(await screen.findByText("Ana Tedarikçi")).toBeTruthy();
+  });
+
+  it("the held-invoice sentence and a failing section's retry state coexist with the stale sentence, with no balance figure", async () => {
+    getCashRadar.mockResolvedValue({ ...leaking, held_open_invoices: { count: 16, files: 1, text: HELD, path: "/bekleyen-kayitlar" } });
+    getReceivableChases.mockRejectedValue(new Error("down"));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}>{<BuHaftaPage />}</QueryClientProvider>);
+    expect((await screen.findAllByText(HELD)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Nakit pisti: bilinmiyor/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByRole("button", { name: /yeniden dene|tekrar dene/i })).length).toBeGreaterThan(0);
+    const text = document.body.textContent ?? "";
+    for (const figure of BALANCE_DERIVED) expect(text, String(figure)).not.toMatch(figure);
   });
 });

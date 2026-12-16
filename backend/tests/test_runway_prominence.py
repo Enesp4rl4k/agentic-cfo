@@ -195,6 +195,9 @@ async def test_the_reviewers_case_is_the_first_thing_in_the_briefing_and_flagged
     # An old statement is no runway: unknown, with its age, never "1,5 ay" (the statement is 25 days old).
     assert (b.runway_level, b.runway_attention, b.runway_months) == (None, False, None)
     assert b.runway_line.startswith("Nakit pisti: bilinmiyor — son ekstre 25 gün önce")
+    # the answer card of the briefing carries no action sized by the (unknown) gap: no financing/shortfall action, no amount
+    assert b.action_type not in ("shortfall_action", "financing")
+    assert b.action_amount_cents == 0 or b.action_type == "collection_followup"
     async with client._maker() as db:
         radar = await compute_cash_radar(db, org_id, anchor_date=anchor)
     assert radar.runway["status"] == "stale_balance"
