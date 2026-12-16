@@ -18,7 +18,6 @@ from app.services.monday_briefing import assemble_monday_briefing
 from app.services.runway import (
     RUNWAY_ATTENTION_MONTHS,
     RUNWAY_CRITICAL_MONTHS,
-    UPLOAD_PROMPT,
     compute_runway,
     runway_alert,
     runway_line,
@@ -28,7 +27,7 @@ from tests.api_helpers import bellek_istemcisi, kullanici
 from tests.radar_helpers import BURN, statement_meta, upload
 
 LIMIT = get_settings().radar_balance_stale_after_days
-FORBIDDEN = ("kritik", "kanıtlı", "zayıf kanıt")
+FORBIDDEN = ("kritik", "kanıtlı")  # an assumed (thin-proof) runway may say "zayıf kanıt"; it is never "kritik" or "kanıtlı"
 
 
 @pytest_asyncio.fixture
@@ -50,6 +49,11 @@ def _opening(cents: int, age: int, *, basis: str | None = "known", note: str | N
             "filename": "e.csv", "basis": b, "basis_note": n, "accounts": [], **extra}
 
 
+def _assumed(cents: int) -> dict[str, Any]:
+    """A current balance whose proof is thin: the runway on it is an assumption (an OLD balance is no runway at all)."""
+    return _opening(cents, 3, basis="assumed", note="yalnızca 2 bakiye adımıyla doğrulandı")
+
+
 def _block(opening: dict[str, Any], series: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     return compute_runway(opening, {"monthly_series": series or _series()}, "TRY")
 
@@ -63,11 +67,11 @@ def test_one_constant_for_attention_and_the_cap_is_still_certainty() -> None:
 
 
 def test_a_low_runway_on_an_old_balance_is_attention_never_critical_and_is_sent() -> None:
-    block = _block(_opening(7_500_00, 25))                                  # 1,5 months of cash, balance 25 days old
+    block = _block(_assumed(7_500_00))                                  # 1,5 months of cash, balance 25 days old
     assert (block["runway_months"], block["level"], block["attention"], block["balance_basis"]) == (1.5, "warning", True, "assumed")
     line = runway_line(block)
     assert line.startswith("DİKKAT: Son ekstreye göre nakit pisti yaklaşık 1,5 ay")
-    assert "Bu bakiye 25 gün önceki ekstreden (31 Mart 2026)" in line and UPLOAD_PROMPT in line
+    assert "Bakiye zayıf kanıta dayanıyor (yalnızca 2 bakiye adımıyla doğrulandı)" in line
     _clean(line)
     assert runway_alert(block) == {"level": "warning", "message": line, "basis": "runway"}   # not silent, capped, same text
 
@@ -80,15 +84,15 @@ def test_a_known_current_low_runway_is_critical_and_first() -> None:
 
 
 def test_a_long_assumed_runway_is_not_promoted() -> None:
-    block = _block(_opening(50_000_00, 25))                                  # 10 months
+    block = _block(_assumed(50_000_00))                                  # 10 months
     assert (block["runway_months"], block["attention"]) == (10.0, False)
     assert not runway_line(block).startswith(("DİKKAT", "KRİTİK"))
     assert block["level"] is None
 
 
 def test_the_boundary_is_three_months() -> None:
-    assert _block(_opening(15_000_00, 25))["attention"] is True               # exactly 3,0 months
-    assert _block(_opening(15_500_00, 25))["attention"] is False
+    assert _block(_assumed(15_000_00))["attention"] is True               # exactly 3,0 months
+    assert _block(_assumed(15_500_00))["attention"] is False
 
 
 def test_the_class_follows_the_figure_as_printed() -> None:
@@ -100,7 +104,7 @@ def test_the_class_follows_the_figure_as_printed() -> None:
     over = _block(_opening(15_300_00, 3))
     assert over["runway_months"] == 3.1 and (over["level"], over["attention"]) == ("warning", False)
     # the standing rule: an assumed balance at the same figure is capped, worded DİKKAT, never kritik/kanıtlı
-    assumed = _block(_opening(15_200_00, 25))
+    assumed = _block(_assumed(15_200_00))
     assert (assumed["level"], assumed["attention"]) == ("warning", True)
     line = runway_line(assumed)
     assert line.startswith("DİKKAT: Son ekstreye göre nakit pisti yaklaşık 3,0 ay")
@@ -116,7 +120,7 @@ def test_a_runway_under_a_month_is_said_as_that_not_as_zero() -> None:
     half = _block(_opening(2_500_00, 3))                                      # half a month of cash
     assert "1 aydan az (yaklaşık 15 gün)" in half["message"]
     assert runway_line(half).startswith("KRİTİK: Nakit pisti 1 aydan az (yaklaşık 15 gün)")
-    old = _block(_opening(2_500_00, 25))                                      # same on an old balance
+    old = _block(_assumed(2_500_00))                                      # same on an old balance
     line = runway_line(old)
     assert line.startswith("DİKKAT: Son ekstreye göre nakit pisti 1 aydan az (yaklaşık 15 gün)") and old["level"] == "warning"
     _clean(line)
@@ -131,7 +135,6 @@ def test_unknown_stays_unknown_with_no_number() -> None:
 
 # Each reason has its OWN sentence, on every surface that reads the block.
 CASES = {
-    "old_balance": (lambda: _block(_opening(7_500_00, 25)), "Bu bakiye 25 gün önceki ekstreden"),
     "thin_proof": (lambda: _block(_opening(7_500_00, 3, basis="assumed", note="yalnızca 2 bakiye adımıyla doğrulandı")),
                    "Bakiye zayıf kanıta dayanıyor (yalnızca 2 bakiye adımıyla doğrulandı)"),
     "identity_unresolved": (lambda: _block(_opening(7_500_00, 3, basis="assumed", uncertain=True,
@@ -158,9 +161,17 @@ def test_each_assumption_reason_has_its_own_sentence_on_every_surface() -> None:
         if code != "thin_proof":
             for text in surfaces.values():
                 assert "Bakiye zayıf kanıta dayanıyor" not in text, code   # "zayıf kanıt" is the thin-proof reason only
-    old = CASES["old_balance"][0]()
-    assert UPLOAD_PROMPT in old["message"] and UPLOAD_PROMPT in runway_line(old)
-    assert "zayıf kanıt" not in runway_for_display({"scenarios": {"base": {"runway_months": 1.5}}, "runway": old}).text()
+
+
+def test_an_old_balance_is_no_runway_at_all_on_every_surface() -> None:
+    old = _block(_opening(7_500_00, 25))
+    assert (old["status"], old["runway_months"], old["level"], old["attention"]) == ("stale_balance", None, None, False)
+    sentence = "Nakit pisti: bilinmiyor — son ekstre 25 gün önce"
+    assert old["message"].startswith(sentence)
+    assert runway_line(old) == old["message"]
+    assert (runway_alert(old) or {})["level"] == "info"
+    assert sentence in (runway_alert(old) or {})["message"]
+    assert not any(ch.isdigit() for ch in runway_for_display({"scenarios": {"base": {"runway_months": 1.5}}, "runway": old}).text().replace("25", ""))
 
 
 # ── through the real briefing and radar ──────────────────────────────────────────────────────────────────────────
@@ -181,14 +192,17 @@ async def test_the_reviewers_case_is_the_first_thing_in_the_briefing_and_flagged
     org_id = await _company(client, "p1", 45_000_00)                         # 1,5 months of a 30.000 burn
     anchor = date(2026, 4, 25)                                              # the statement is 25 days old
     b = await _briefing(client, org_id, anchor)
-    assert (b.runway_level, b.runway_attention, b.runway_basis) == ("warning", True, "assumed")
-    assert b.full_text.startswith(b.runway_line) and b.runway_line.startswith("DİKKAT: Son ekstreye göre nakit pisti yaklaşık 1,5 ay")
-    assert "25 gün önceki ekstreden" in b.runway_line and UPLOAD_PROMPT in b.runway_line
-    _clean(b.runway_line)
+    # An old statement is no runway: unknown, with its age, never "1,5 ay" (the statement is 25 days old).
+    assert (b.runway_level, b.runway_attention, b.runway_months) == (None, False, None)
+    assert b.runway_line.startswith("Nakit pisti: bilinmiyor — son ekstre 25 gün önce")
+    # the answer card of the briefing carries no action sized by the (unknown) gap: no financing/shortfall action, no amount
+    assert b.action_type not in ("shortfall_action", "financing")
+    assert b.action_amount_cents == 0 or b.action_type == "collection_followup"
     async with client._maker() as db:
         radar = await compute_cash_radar(db, org_id, anchor_date=anchor)
-    assert radar.runway["attention"] is True and radar.runway["level"] == "warning" and radar.runway["upload_path"] == "/upload"
-    assert (runway_alert(radar.runway) or {})["level"] == "warning"
+    assert radar.runway["status"] == "stale_balance"
+    assert radar.runway["attention"] is False
+    assert (runway_alert(radar.runway) or {})["level"] == "info"
 
 
 async def test_a_known_current_runway_of_the_same_size_is_critical_and_first(client) -> None:
@@ -201,5 +215,5 @@ async def test_a_known_current_runway_of_the_same_size_is_critical_and_first(cli
 async def test_a_long_assumed_runway_in_the_briefing_is_not_first(client) -> None:
     org_id = await _company(client, "p3", 300_000_00)                        # ten months
     b = await _briefing(client, org_id, date(2026, 4, 25))
-    assert (b.runway_basis, b.runway_attention) == ("assumed", False)
+    assert (b.runway_basis, b.runway_attention, b.runway_months) == (None, False, None)   # old balance: unknown, not "10 ay"
     assert not b.full_text.startswith(b.runway_line)

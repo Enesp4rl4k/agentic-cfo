@@ -520,6 +520,16 @@
               }
             ]
           },
+          "held_open_invoices": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeldOpenInvoicesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "inflow_scope": {
             "anyOf": [
               {
@@ -1087,6 +1097,35 @@
         "title": "HeldDocumentsOut",
         "type": "object"
       },
+      "HeldOpenInvoicesOut": {
+        "description": "Open invoices uploaded but held for the \"who pays whom?\" answer: in no figure; `text` says so, `path` is the question.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "files",
+          "text",
+          "path"
+        ],
+        "title": "HeldOpenInvoicesOut",
+        "type": "object"
+      },
       "HeldWeekOut": {
         "properties": {
           "payable_cents": {
@@ -1143,6 +1182,17 @@
           "none_recorded": {
             "title": "None Recorded",
             "type": "boolean"
+          },
+          "overdue_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overdue Line"
           },
           "statement": {
             "title": "Statement",

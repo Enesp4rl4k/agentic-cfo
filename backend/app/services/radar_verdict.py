@@ -41,18 +41,46 @@ def stale_sentence(as_of: str, age_days: int) -> str:
     )
 
 
+def runway_unknown_sentence(as_of: str, age_days: int) -> str:
+    """The runway of a balance that is too old: said as unknown, never as a number (the same words every screen carries)."""
+    return (
+        f"Nakit pisti: bilinmiyor — son ekstre {age_days} gün önce ({_date_tr(as_of)}). "
+        "Güncel bir ekstre yüklenince hesaplanır."
+    )
+
+
+def balance_figures(known: bool, stale: bool, as_of: str | None, age_days: int | None) -> dict[str, Any]:
+    """THE one question every figure that starts from the balance asks: {"available", "reason", "text"}.
+
+    Runway months, the week the route goes below zero, the lowest balance, the financing need, the proposals sized by
+    the gap and every week-end balance are derived from the starting balance; none of them may be stated while
+    `available` is False (`reason`: ``no_balance`` or ``stale``, `text` the sentence that replaces them). What does
+    not depend on the balance (dated payments, open invoices with their days, whom to call) stays and is labelled as such.
+    """
+    if not known:
+        return {"available": False, "reason": NO_BALANCE, "text": None}
+    if stale and as_of is not None and age_days is not None:
+        return {"available": False, "reason": STALE, "text": stale_sentence(as_of, age_days)}
+    return {"available": True, "reason": None, "text": None}
+
+
 def cash_verdict(starting_cash_cents: int | None, opening: Any, shortfall: Any) -> dict[str, Any]:
     """{"state", "as_of", "age_days", "text", "upload_path"}: what the radar may say about this week's cash.
 
     `opening` is the radar's `OpeningCash` (or None), `shortfall` its first gap (or None). `text` is set only when
     the verdict is the missing-data state; the gap and clear sentences are the screens' own (they carry the figures).
     """
-    if starting_cash_cents is None:
+    figures_as_of = opening.as_of if opening is not None else None
+    figures_age = opening.age_days if opening is not None else None
+    figures = balance_figures(
+        starting_cash_cents is not None, bool(opening is not None and opening.stale), figures_as_of, figures_age,
+    )
+    if figures["reason"] == NO_BALANCE:
         return {"state": NO_BALANCE, "as_of": None, "age_days": None, "text": None, "upload_path": UPLOAD_PATH}
-    if opening is not None and opening.stale:
+    if figures["reason"] == STALE:
         return {
-            "state": STALE, "as_of": opening.as_of, "age_days": opening.age_days,
-            "text": stale_sentence(opening.as_of, opening.age_days), "upload_path": UPLOAD_PATH,
+            "state": STALE, "as_of": figures_as_of, "age_days": figures_age,
+            "text": figures["text"], "upload_path": UPLOAD_PATH,
         }
     state = GAP if shortfall is not None else CLEAR
     return {

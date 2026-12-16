@@ -101,7 +101,7 @@ async def test_every_account_stale_there_is_no_verdict_and_the_gap_is_not_stated
     await _open_item(client, org_id, "payable", date(2026, 12, 18), 500_000_00, "F-1")   # would be a gap on that balance
     radar = await _radar(client, org_id)
     assert radar.verdict["state"] == STALE and radar.verdict["text"] == STALE_SENTENCE
-    assert radar.opening_cash.stale and radar.shortfall is not None  # the arithmetic is still there for the table; the verdict is not
+    assert radar.opening_cash.stale and radar.shortfall is None  # no gap, no deepest balance, no proposals sized by it
 
 
 async def test_the_api_carries_the_verdict_and_the_left_out_accounts(client) -> None:

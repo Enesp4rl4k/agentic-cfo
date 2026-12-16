@@ -99,7 +99,8 @@ class TestThroughThePipeline:
         assert runway["status"] == "computed" and runway["basis"] == "known" and "varsayım" not in runway["message"]
         assert runway["months_used"] == 3
 
-    async def test_a_header_the_rows_do_not_reach_is_not_trusted(self, tmp_path: Path) -> None:
+    async def test_a_header_the_rows_do_not_reach_is_not_trusted(self, tmp_path: Path, monkeypatch) -> None:
+        monkeypatch.setattr(get_settings(), "radar_balance_stale_after_days", 10_000)   # the corpus statement ends in March
         # The header says through 31 March; the rows stop on 10 March (a truncated export).
         text = (CORPUS / "banka_ekstresi_donemli_2026.csv").read_text(encoding="utf-8")
         cut = "".join(line for line in text.splitlines(keepends=True) if not line.startswith(("30.03.2026",)))

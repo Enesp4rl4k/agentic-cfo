@@ -298,7 +298,7 @@ def _pist(rows: list[dict[str, Any]]) -> dict[str, Any]:
     seri = [{**m, "complete": True} for m in monthly_series(rows, "TRY")]
     kapanis = closing_balance(rows)
     acilis = opening_of({"balance_cents": kapanis["balance_cents"], "date": kapanis["date"], "basis": "known"},
-                        date(2026, 6, 1), []) if kapanis else None
+                        date.fromisoformat(str(kapanis["date"])[:10]), []) if kapanis else None
     return {"seri": seri, "kapanis": kapanis, "pist": compute_runway(acilis, {"monthly_series": seri}, "TRY")}
 
 

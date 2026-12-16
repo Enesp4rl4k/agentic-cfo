@@ -193,19 +193,20 @@ def _forecast(block: dict[str, Any]) -> dict[str, Any]:
 # name -> (block, expected class, expected word, expected months printed)
 MATRIX: dict[str, tuple[dict[str, Any], str | None, str]] = {
     "known 1.5": (_case(7_500_00), "critical", "kritik"),
-    "assumed 1.5 (25 days old)": (_case(7_500_00, 25), "warning", "dikkat"),
+    "assumed 1.5 (thin proof)": (_case(7_500_00, 3, basis="assumed"), "warning", "dikkat"),
+    "old balance (25 days): no runway": (_case(7_500_00, 25), None, ""),
     "known 3.0": (_case(15_000_00), "critical", "kritik"),
     "known 3.04": (_case(15_200_00), "critical", "kritik"),
     "known 3.05": (_case(15_250_00), "critical", "kritik"),
     "known 3.06": (_case(15_300_00), "warning", "uyarı"),
-    "assumed 3.04": (_case(15_200_00, 25), "warning", "dikkat"),
-    "assumed 10": (_case(50_000_00, 25), None, ""),
+    "assumed 3.04": (_case(15_200_00, 3, basis="assumed"), "warning", "dikkat"),
+    "assumed 10": (_case(50_000_00, 3, basis="assumed"), None, ""),
     "known 10": (_case(50_000_00), None, ""),
     "unknown balance": (_case(None), None, ""),
     "zero burn": (_case(7_500_00, net=0), None, ""),
     "positive cash flow": (_case(7_500_00, net=BURN), None, ""),
     "negative cash, known": (_case(-1_000_00), "critical", "kritik"),
-    "negative cash, assumed": (_case(-1_000_00, 25), "warning", "dikkat"),
+    "negative cash, assumed": (_case(-1_000_00, 3, basis="assumed"), "warning", "dikkat"),
 }
 
 
@@ -294,7 +295,7 @@ def test_cash_already_gone_is_not_one_month_less() -> None:
     view = runway_for_display(forecast)
     for text in (known["message"], runway_line(known), view.text(), view.short()):
         assert "nakit bitmiş" in text and "aydan az" not in text and "2 günden az" not in text, text
-    assumed = _case(-1_000_00, 25)
+    assumed = _case(-1_000_00, 3, basis="assumed")
     aview = runway_for_display(_forecast(assumed))
     for text in (assumed["message"], runway_line(assumed), aview.text(), aview.short()):
         assert "son ekstreye göre nakit bitmiş görünüyor" in fold(text) and "aydan az" not in text, text

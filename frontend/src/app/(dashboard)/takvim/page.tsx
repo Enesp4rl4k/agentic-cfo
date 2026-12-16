@@ -14,6 +14,7 @@ import { Card } from "@/components/ui/card";
 import { BasisTag, formatDay } from "@/components/radar/basis";
 import { LeftOutAccounts } from "@/components/radar/CashStatus";
 import { StaleVerdict } from "@/components/radar/RadarAnswer";
+import { HeldInvoicesNote } from "@/components/radar/HeldInvoicesNote";
 import { isStaleVerdict } from "@/lib/radar-verdict";
 import { PageHead } from "@/components/brand-app/PageHead";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
@@ -124,6 +125,7 @@ export default function TakvimPage() {
         </Card>
       )}
 
+      {radar && <HeldInvoicesNote held={radar.held_open_invoices} />}
       {radar && stale && <StaleVerdict radar={radar} copy={weekCopy} locale={locale} />}
       {radar && !stale && <LeftOutAccounts radar={radar} copy={weekCopy} fmt={fmt} locale={locale} />}
 

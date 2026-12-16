@@ -97,9 +97,10 @@ class TestRunwayFromProvenBalance:
         assert result.needs_review is False
 
     async def test_basis_is_stated_in_the_message(self) -> None:
-        _, fc = await _forecast(_state([-3_000_000] * 3, 11_650_000, as_of="2026-11-19"))
+        _, fc = await _forecast(_state([-3_000_000] * 3, 11_650_000, as_of=_days_ago(3)))
+        stated = business_today() - timedelta(days=3)  # a current statement: the clock moves, the date follows it
         message = fc["runway"]["message"]
-        assert "19 Kasım 2026 ekstresindeki bakiyeye göre kasa ₺116.500,00" in message
+        assert f"{stated.day} {_AYLAR[stated.month - 1]} {stated.year} ekstresindeki bakiyeye göre kasa ₺116.500,00" in message
         assert "Ocak -₺30.000,00, Şubat -₺30.000,00, Mart -₺30.000,00" in message  # the months and their totals
         assert "ortalama aylık net nakit çıkışı ₺30.000,00" in message
 
@@ -139,7 +140,9 @@ class TestRunwayFromProvenBalance:
     async def test_a_stale_balance_is_labelled_not_hidden(self) -> None:
         _, fc = await _forecast(_state([-3_000_000] * 3, 11_650_000, as_of=_days_ago(40)))
         assert fc["runway"]["stale"] is True
-        assert "gün önceki ekstreden" in fc["runway"]["message"]
+        # An old balance is no runway: unknown, with its age, never a number (`radar_verdict.balance_figures`).
+        assert (fc["runway"]["status"], fc["runway"]["runway_months"]) == ("stale_balance", None)
+        assert fc["runway"]["message"].startswith("Nakit pisti: bilinmiyor — son ekstre 40 gün önce")
 
 
 @pytest.mark.usefixtures("_no_model")

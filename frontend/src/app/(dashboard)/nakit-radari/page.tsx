@@ -36,6 +36,7 @@ import { RadarAnswer } from "@/components/radar/RadarAnswer";
 import { BalanceDetails } from "@/components/radar/BalanceDetails";
 import { Runway, Shortfall, StartingCash } from "@/components/radar/CashStatus";
 import { mayShowVerifiedBadge } from "@/lib/radar-evidence";
+import { HeldInvoicesNote } from "@/components/radar/HeldInvoicesNote";
 import { isStaleVerdict, routeWeeks } from "@/lib/radar-verdict";
 import { WeekDetail } from "@/components/radar/WeekDetail";
 import { BasisSplitLine, hasUnverifiedTax, TaxRulesNote } from "@/components/radar/basis";
@@ -250,6 +251,7 @@ function NotCounted({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; fmt: F
   return (
     <Card className="space-y-2 p-4">
       <p className="text-sm font-semibold">{copy.notCountedTitle}</p>
+      <HeldInvoicesNote held={radar.held_open_invoices} />
       <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
         {radar.not_included.filter((line) => !inBlock.has(line)).map((line) => (
           <li key={line}>{proseDates(line, locale)}</li>
@@ -300,6 +302,9 @@ function NotCounted({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; fmt: F
           </div>
         )}
       </dl>
+      {radar.inflow_scope?.overdue_line && (
+        <p className="m-0 text-sm" data-testid="overdue-scope">{radar.inflow_scope.overdue_line}</p>
+      )}
       {radar.overdue_receivables.length > 0 && (
         <div>
           <p className="text-xs font-medium text-muted-foreground">{copy.overdueReceivables}</p>
@@ -446,7 +451,7 @@ export default function NakitRadariPage() {
             <BalanceDetails radar={radar} copy={copy} fmt={fmt} locale={locale} />
             {isEmpty(radar) ? (
               <Card className="space-y-2 p-4">
-                <p className="text-sm text-muted-foreground">{copy.emptyBody}</p>
+                {radar.held_open_invoices ? <HeldInvoicesNote held={radar.held_open_invoices} /> : <p className="text-sm text-muted-foreground">{copy.emptyBody}</p>}
                 {canUpload && (
                   <Link href="/baglan" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
                     {copy.connect}

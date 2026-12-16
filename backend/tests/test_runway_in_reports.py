@@ -22,7 +22,7 @@ from app.services.runway_display import (
 from tests.test_runway_single_source import BURN, _case, _forecast
 
 RADAR = _case(105_000_00)            # 21 months of burn, a proven balance
-RUN_OWN = _case(20_000_00, 25)       # the run's own inputs: 4 months, assumed
+RUN_OWN = _case(20_000_00, 3, basis="assumed")       # the run's own inputs: 4 months, assumed
 GENERATED = "2026-03-31T10:00:00+00:00"
 
 

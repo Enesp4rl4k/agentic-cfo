@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { ChaseMark, CHASES_KEY } from "@/components/bu-hafta/ChaseMark";
 import { CustomerDelayLine } from "@/components/bu-hafta/PromiseLines";
 import { ReminderButton } from "@/components/bu-hafta/ReminderButton";
+import { HeldInvoicesNote } from "@/components/radar/HeldInvoicesNote";
 import { ItemList } from "@/components/bu-hafta/ItemList";
 import { Section } from "@/components/bu-hafta/Section";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
@@ -77,7 +78,9 @@ export function ReceivablesSection({ part = "all", title }: Readonly<{ part?: Re
   const scoped = query.data ? scopeReceivables(query.data, part) : null; // the print view asks for one half at a time
   const view = scoped ? receivablesThisWeek(scoped) : null;
   const ageing = scoped ? receivablesAgeing(scoped) : null;
-  const none = view && ageing && view.weekRows.length === 0 && !ageing.hasAny;
+  const held = query.data?.held_open_invoices ?? null; // uploaded, waiting for their direction: not "no open invoices"
+  const none = view && ageing && view.weekRows.length === 0 && !ageing.hasAny && !held;
+  const overdueScope = part === "week" ? null : (query.data?.inflow_scope?.overdue_line ?? null);
   const bucketTitle = { late1to30: copy.ageing1, late31to60: copy.ageing2, lateOver60: copy.ageing3 };
   const countText = (b: AgeingBucket) => (b.count === 1 ? copy.ageingCountOne : copy.ageingCount.replace("{n}", String(b.count)));
   const anchor = query.data?.anchor_date ?? "";
@@ -96,6 +99,8 @@ export function ReceivablesSection({ part = "all", title }: Readonly<{ part?: Re
       {view && ageing && (
         <div className="space-y-3">
           {chases.isError && <p role="alert" className="m-0 text-xs text-destructive">{copy.chasesFailed}</p>}
+          <HeldInvoicesNote held={held} />
+          {overdueScope && <p className="m-0 text-xs text-muted-foreground" data-testid="overdue-scope">{overdueScope}</p>}
           {ageing.hasAny && marks.some((m) => m.promised_on) && (
             <button
               type="button"

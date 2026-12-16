@@ -341,7 +341,7 @@ async def assemble_monday_briefing(
         # "Balanced" is said only when it was computed: a proven, fresh balance in a confirmed currency, no gap.
         action_type, action_title = "monitor", "Nakit takibi"
         action_detail = "Radardaki kalemlerle bu hafta nakit açığı görünmüyor."
-    empty = bstate.empty_sentences(state)  # nothing to compute from: say so, offer no action
+    empty = bstate.empty_sentences(state, radar.held_open_invoices)  # nothing to compute from: say so, offer no action
     if empty:
         s1, s2, s3 = empty
     deterministic_full_text = " ".join(x for x in (s1, s2, s3) if x)

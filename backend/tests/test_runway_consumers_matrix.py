@@ -56,7 +56,7 @@ def cls_only(c: str | None) -> str | None:
 
 
 def _build(months: float | None, proven: bool) -> tuple[dict[str, Any], dict[str, Any]]:
-    block = _case(None if months is None else int(months * BURN), 3 if proven else 25)
+    block = _case(None if months is None else int(months * BURN), 3, basis="known" if proven else "assumed")
     return block, _forecast(block)
 
 
@@ -229,7 +229,8 @@ def test_the_class_itself_reaches_the_models_input() -> None:
 
 def test_the_fallback_narrative_carries_the_measured_class_and_cash_gone() -> None:
     def risks(months: float | None, proven: bool, cents: int | None = None) -> list[Any]:
-        block = _case(cents if cents is not None else (None if months is None else int(months * BURN)), 3 if proven else 25)
+        block = _case(cents if cents is not None else (None if months is None else int(months * BURN)), 3,
+                     basis="known" if proven else "assumed")
         fc = _forecast(block)
         fc["scenarios"]["pessimistic"] = {"runway_months": None, "twelve_month_net": 0}
         return _forecast_narrative_template(fc).risks

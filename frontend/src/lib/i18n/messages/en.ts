@@ -217,6 +217,7 @@ export type MessageTree = {
     runwayMonths: string;
     runwayBeyond: string;
     runwayUnknown: string;
+    runwayStaleText: string;
     runwayCritical: string;
     runwayWarning: string;
     runwayAssumed: string;
@@ -405,6 +406,8 @@ export type MessageTree = {
     proposeDate: string;
     receivablesTitle: string;
     receivablesEmpty: string;
+    heldInvoicesAnswer: string;
+    overdueNotCounted: string;
     receivablesWeek: string;
     receivablesOverdue: string;
     daysLate: string;
@@ -4879,6 +4882,7 @@ export const en: MessageTree = {
     runwayMonths: "{n} months",
     runwayBeyond: "longer than {n} months",
     runwayUnknown: "Unknown",
+    runwayStaleText: "Cash runway: unknown — the last statement is {n} days old. It is worked out once a current statement is uploaded.",
     runwayCritical: "Critical",
     runwayWarning: "Warning",
     runwayAssumed: "Assumption",
@@ -5071,6 +5075,8 @@ export const en: MessageTree = {
     proposeDate: "Propose a new date",
     receivablesTitle: "To collect this week",
     receivablesEmpty: "No open invoices.",
+    heldInvoicesAnswer: "Answer the question",
+    overdueNotCounted: "Overdue receivables not counted",
     receivablesWeek: "Expected this week",
     receivablesOverdue: "Overdue receivables",
     daysLate: "{n} days late",

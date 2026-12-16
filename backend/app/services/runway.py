@@ -30,6 +30,7 @@ from app.services.bank_balance import (
 )
 from app.services.coverage import gaps, usable_months
 from app.services.gap_proposals import repeats_by_nature
+from app.services.radar_verdict import balance_figures, runway_unknown_sentence
 
 RUNWAY_MIN_MONTHS = 3  # months of cash movement the burn average needs (the forecast's baseline window)
 RUNWAY_CRITICAL_MONTHS = 3
@@ -152,6 +153,7 @@ UPLOAD_PATH = "/upload"
 COMPUTED = "computed"
 NOT_BURNING = "not_burning"
 NO_BALANCE = "no_balance"
+STALE_BALANCE = "stale_balance"  # the freshest statement is older than the limit: no runway, said as unknown
 INSUFFICIENT_HISTORY = "insufficient_history"
 NOT_CASH_BASIS = "not_cash_basis"
 COVERAGE_UNKNOWN = "coverage_unknown"
@@ -415,10 +417,11 @@ def compute_runway(
             None,
         )
     basis = f"{_date_tr(opening['as_of'])} ekstresindeki bakiyeye göre kasa {money(opening['balance_cents'])}"
-    stale_note = (
-        f" Bu bakiye {opening['age_days']} gün önceki ekstreden ({_date_tr(opening['as_of'])}); güncel olmayabilir. {UPLOAD_PROMPT}"
-        if opening["stale"] else ""
-    ) + _balance_notes(opening, money)
+    figures = balance_figures(True, bool(opening["stale"]), opening["as_of"], opening["age_days"])
+    if not figures["available"]:
+        # A balance of a past day says nothing about the months this cash lasts: unknown, not an assumed number.
+        return _block(STALE_BALANCE, runway_unknown_sentence(opening["as_of"], opening["age_days"]), opening)
+    stale_note = _balance_notes(opening, money)
     if cashflow.get("esas") == "tahakkuk":
         return _block(
             NOT_CASH_BASIS,
@@ -515,7 +518,7 @@ def runway_alert(runway: dict[str, Any]) -> dict[str, str] | None:
         # A low runway on an assumption is still sent: at the capped severity, with the sentence that says why.
         text = runway_line(runway) if runway.get("attention") and runway["level"] != "critical" else runway["message"]
         return {"level": runway["level"], "message": text, "basis": "runway"}
-    if status in (NO_BALANCE, INSUFFICIENT_HISTORY, NOT_CASH_BASIS, COVERAGE_UNKNOWN):
+    if status in (NO_BALANCE, STALE_BALANCE, INSUFFICIENT_HISTORY, NOT_CASH_BASIS, COVERAGE_UNKNOWN):
         return {"level": "info", "message": runway["message"], "basis": "runway"}
     return None
 
@@ -541,7 +544,7 @@ def runway_line(block: dict[str, Any]) -> str:
     """
     status = block["status"]
     cur = block.get("currency")
-    if status == NO_BALANCE:
+    if status in (NO_BALANCE, STALE_BALANCE):
         return str(block["message"])
     if status == INSUFFICIENT_HISTORY:
         return (

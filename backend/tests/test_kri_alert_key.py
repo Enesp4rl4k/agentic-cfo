@@ -77,8 +77,8 @@ async def test_an_assumed_low_runway_is_alerted_as_attention_capped_and_a_known_
     from app.services.bank_balance import aged_basis
     from app.services.runway import compute_runway
 
-    def forecast(age: int) -> dict[str, Any]:
-        basis, note = aged_basis("known", None, age, "2026-03-31")
+    def forecast(age: int, base: str = "known") -> dict[str, Any]:
+        basis, note = aged_basis(base, "yalnızca 2 bakiye adımıyla doğrulandı" if base == "assumed" else None, age, "2026-03-31")
         opening = {"balance_cents": 7_500_00, "as_of": "2026-03-31", "age_days": age, "stale": age > 7,
                    "stale_after_days": 7, "filename": "e.csv", "basis": basis, "basis_note": note, "accounts": []}
         series = [{"month": f"2026-0{m}", "in": 0, "out": 5_000_00, "net": -5_000_00, "complete": True} for m in (1, 2, 3)]
@@ -103,8 +103,8 @@ async def test_an_assumed_low_runway_is_alerted_as_attention_capped_and_a_known_
                      ("_run_cascade_and_alert", no_cascade)):
         monkeypatch.setattr(ProactiveAlertOrchestrator, name, fn)
 
-    for age, severity in ((25, "high"), (3, "critical")):
-        kris, posture = gercek_kri(None, forecast(age), None)
+    for base, severity in (("assumed", "high"), ("known", "critical")):
+        kris, posture = gercek_kri(None, forecast(3, base), None)
 
         async def current(self, org_id, _p=posture, _k=kris):
             return {"posture": _p, "kris": _k}
@@ -113,7 +113,7 @@ async def test_an_assumed_low_runway_is_alerted_as_attention_capped_and_a_known_
         sent.clear()
         await ProactiveAlertOrchestrator(db=None, slot="2025-02-03T09").scan_and_alert("org-1")
         breach = [a for a in sent if a.trigger == "kri_breach"]
-        assert [a.severity for a in breach] == [severity], (age, [(a.trigger, a.severity) for a in sent])
+        assert [a.severity for a in breach] == [severity], (base, [(a.trigger, a.severity) for a in sent])
         text = (breach[0].title + breach[0].body).replace("İ", "i").lower()
         assert ("dikkat" in text) == (severity == "high")
         if severity == "high":

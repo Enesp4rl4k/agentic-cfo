@@ -48,14 +48,15 @@ from app.services.gap_proposals import (
     financing_action,
     payment_action,
 )
+from app.services.held_open_invoices import held_open_invoices
 from app.services.payment_plan import effective_dates
 from app.services.radar_currency import other_currency_projections
 from app.services.radar_held import BasisSplit, HeldDocuments, held_documents
-from app.services.radar_inflow_scope import inflow_scope
+from app.services.radar_inflow_scope import inflow_scope, overdue_line
 from app.services.radar_items import ASSUMED, ESTIMATED, KNOWN, RadarItem, week_index
 from app.services.radar_obligations import projected_obligations
 from app.services.radar_runway_note import annotate_runway
-from app.services.radar_verdict import cash_verdict
+from app.services.radar_verdict import STALE, cash_verdict
 from app.services.reconciliation import payment_behaviour
 
 HORIZON_WEEKS = 13
@@ -172,6 +173,8 @@ class CashRadar:
     inflow_scope: dict[str, Any] | None = None
     # What the radar may say about this week's cash (`radar_verdict`): no_balance | stale | gap | clear.
     verdict: dict[str, Any] = field(default_factory=dict)
+    # Open invoices uploaded but held for the "who pays whom?" answer (`held_open_invoices`): in no figure, and said.
+    held_open_invoices: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -296,7 +299,7 @@ async def compute_cash_radar(
     receivables: list[list[RadarItem]] = [[] for _ in ranges]
     payables: list[list[RadarItem]] = [[] for _ in ranges]
     overdue_receivables: list[dict[str, Any]] = []
-    overdue_payables = undated_rec = undated_pay = beyond = other_currency = 0
+    overdue_payables = overdue_payable_count = undated_rec = undated_pay = beyond = other_currency = 0
     foreign_items: dict[str, dict[str, int]] = {}
     has_cheques = False
 
@@ -349,6 +352,7 @@ async def compute_cash_radar(
             overdue_receivables.append(asdict(entry))
         elif expected < anchor:
             overdue_payables += remaining
+            overdue_payable_count += 1
             payables[0].append(entry)
         else:
             index = week_index(expected, anchor)
@@ -428,6 +432,13 @@ async def compute_cash_radar(
         )
 
     opening_cash = _opening_cash(balance, anchor)
+    held_invoices = await held_open_invoices(db, org_id)
+    verdict = cash_verdict(balance["balance_cents"] if balance else None, opening_cash, shortfall)
+    if verdict["state"] == STALE:
+        # A week-end balance that starts from a past day's balance is no gap and no financing need: the proposals
+        # sized by it go too (`radar_verdict.balance_figures`). The weeks keep their movements; the screens print them
+        # as movements (`routeWeeks`), not as balances.
+        shortfall = None
     return CashRadar(
         anchor_date=anchor.isoformat(),
         starting_cash_cents=balance["balance_cents"] if balance else None,
@@ -444,7 +455,7 @@ async def compute_cash_radar(
         recurring_payables_cents=total_recurring_cents,
         tax_obligations_cents=total_tax_cents,
         opening_cash=opening_cash,
-        verdict=cash_verdict(balance["balance_cents"] if balance else None, opening_cash, shortfall),
+        verdict=verdict,
         other_currency_balances=balances["other_currencies"],
         unproven_statements=balances["excluded"],
         account_questions=balances["questions"],
@@ -460,5 +471,12 @@ async def compute_cash_radar(
         base_state=effective.state,
         other_currency_totals=[{"currency": c, **v} for c, v in sorted(foreign_items.items())],
         awaiting_decision=block(waiting, held, _held_line(held, cur) if held else ""),
-        inflow_scope=inflow_scope(receivables, cur),
+        inflow_scope=inflow_scope(
+            receivables, cur, held_invoices["count"] if held_invoices else 0,
+            overdue_line(
+                len(overdue_receivables), sum(r["amount_cents"] for r in overdue_receivables),
+                overdue_payable_count, overdue_payables, cur,
+            ),
+        ),
+        held_open_invoices=held_invoices,
     )

@@ -14,6 +14,8 @@ const getReminderDraft = vi.fn();
 const recordReminderPrepared = vi.fn();
 const getReceivableChases = vi.fn();
 
+// The radar is read for held open invoices (never "no customer" while an answer is pending): mocked like every API module.
+vi.mock("@/lib/api/ledger", () => ({ getCashRadar: () => Promise.resolve({ currency: "TRY", held_open_invoices: null, ledger_update: null }) }));
 vi.mock("@/lib/api/reminder-drafts", () => ({
   getReminderCustomers: (...a: unknown[]) => getReminderCustomers(...a),
   getReminderDraft: (...a: unknown[]) => getReminderDraft(...a),

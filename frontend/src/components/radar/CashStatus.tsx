@@ -85,18 +85,22 @@ export function Runway({
 }: { radar: CashRadar; copy: Copy; locale: string; foldLong?: boolean }) {
   const runway = radar.runway;
   if (!runway) return null;
+  // The server decides (`radar_verdict.balance_figures`); a payload that still carries a runway figure beside a stale
+  // verdict is not shown: a runway from a balance of a past day is unknown, whoever computed it.
+  const stale = isStaleVerdict(radar);
+  const ageDays = radar.opening_cash?.age_days ?? runway.age_days ?? 0;
   return (
     <RunwayCard
-      status={runway.status}
-      level={runway.level ?? null}
-      basis={runway.basis ?? null}
-      months={runway.runway_months ?? null}
-      text={runway.message}
-      attention={runway.attention}
-      cashGone={runway.cash_gone}
-      uploadHref={runway.stale ? runway.upload_path : null}
-      methodNote={runway.method_note ?? null}
-      gapNote={runway.gap_note ?? null}
+      status={stale ? "stale_balance" : runway.status}
+      level={stale ? null : (runway.level ?? null)}
+      basis={stale ? null : (runway.basis ?? null)}
+      months={stale ? null : (runway.runway_months ?? null)}
+      text={stale && runway.status !== "stale_balance" ? copy.runwayStaleText.replace("{n}", String(ageDays)) : runway.message}
+      attention={stale ? false : runway.attention}
+      cashGone={stale ? false : runway.cash_gone}
+      uploadHref={runway.stale || stale ? runway.upload_path : null}
+      methodNote={stale ? null : (runway.method_note ?? null)}
+      gapNote={stale ? null : (runway.gap_note ?? null)}
       foldLong={foldLong}
       copy={copy}
       locale={locale}
@@ -113,6 +117,7 @@ export function InflowScopeNote({ radar }: Readonly<{ radar: CashRadar }>) {
       {scope.no_receivables && <p className="m-0 font-medium text-foreground">{scope.no_receivables}</p>}
       <p className="m-0">{scope.statement}</p>
       <p className="m-0 tabular-nums">{scope.included_line}</p>
+      {scope.overdue_line && <p className="m-0">{scope.overdue_line}</p>}
     </div>
   );
 }
