@@ -20,6 +20,11 @@ vi.mock("@/lib/api/ledger", () => ({
   getMondayBriefing: (...args: unknown[]) => getMondayBriefing(...args),
   respondToMondayBriefing: (...args: unknown[]) => respondToMondayBriefing(...args),
 }));
+// The answer card is the one /bu-hafta uses (BriefingAnswer): it reads and writes through the briefing client.
+vi.mock("@/lib/api/briefing", () => ({
+  getMondayBriefing: (...args: unknown[]) => getMondayBriefing(...args),
+  respondToMondayBriefing: (...args: unknown[]) => respondToMondayBriefing(...args),
+}));
 
 vi.mock("@/hooks/useOrgSettings", () => ({
   useOrgSettings: () => ({
@@ -170,6 +175,10 @@ describe("Nakit Radarı", () => {
     getCashRadar.mockRejectedValue(new Error("boom"));
     show();
     expect(await screen.findByText("Nakit radarı yüklenemedi.")).toBeTruthy();
+    // ... and it can be asked again
+    getCashRadar.mockResolvedValue(radar());
+    fireEvent.click(screen.getAllByRole("button", { name: "Yeniden dene" })[0]);
+    await waitFor(() => expect(screen.queryByText("Nakit radarı yüklenemedi.")).toBeNull());
   });
 
   it("renders the logbook (Seyir Defteri) when available", async () => {
@@ -195,7 +204,7 @@ describe("Nakit Radarı", () => {
     expect(screen.getByText(/Bu hafta net nakit pozisyonunuzda/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Yaptım" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ertele" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Gerek Yok" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Gerek yok" })).toBeTruthy();
   });
 
   it("answers the briefing it shows, fingerprint and all", async () => {
@@ -238,12 +247,52 @@ describe("Nakit Radarı", () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Yaptım" }));
     expect(await screen.findByText(/Yanıt kaydedilemedi/)).toBeTruthy();
-    expect(screen.queryByText(/Karar defterine işlendi/)).toBeNull();
+    expect(screen.queryByText(/Yanıtınız kayıtlı/)).toBeNull();
     expect((screen.getByRole("button", { name: "Yaptım" }) as HTMLButtonElement).disabled).toBe(false);
     respondToMondayBriefing.mockResolvedValueOnce({ decision_id: "d", chosen_option_label: "Yaptım" });
     fireEvent.click(screen.getByRole("button", { name: "Yaptım" }));
-    expect(await screen.findByText(/Karar defterine işlendi/)).toBeTruthy();
-    expect(screen.queryByText(/Yanıt kaydedilemedi/)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(/Yanıt kaydedilemedi/)).toBeNull());
+  });
+
+  const withAnswer = (over: Record<string, unknown>) => ({
+    briefing_id: "brief_123", org_id: "org1", full_text: "Metin.", action_title: "Tahsilat Takibi: Gama Market",
+    action_detail: "", action_amount_cents: 0, verified: true, fallback_used: false, action_type: "collection_followup",
+    week_start: "2025-02-03", fingerprint: "fp-radar", ...over,
+  });
+
+  it("shows the stored answer instead of asking again: same card, same words as /bu-hafta, after a reload too", async () => {
+    getCashRadar.mockResolvedValue(radar());
+    getMondayBriefing.mockResolvedValue(withAnswer({ answer: { response: "deferred", decision_id: "d1", answered_at: "2025-02-04T09:00:00Z" } }));
+    show();
+    expect(await screen.findByText("Yanıtınız kayıtlı: Ertele.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Değiştir" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Yaptım" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Değiştir" }));
+    expect(await screen.findByRole("button", { name: "Gerek yok" })).toBeTruthy();
+  });
+
+  it("the same action asked again next week: last week's answer is history, the buttons are back", async () => {
+    getCashRadar.mockResolvedValue(radar());
+    getMondayBriefing.mockResolvedValue(withAnswer({
+      week_start: "2025-02-10",
+      previous_answer: { response: "deferred", same_action: true, week_start: "2025-02-03", answered_at: "2025-02-04T09:00:00Z", action_title: "Tahsilat Takibi: Gama Market" },
+    }));
+    show();
+    expect(await screen.findByTestId("briefing-previous-answer")).toBeTruthy();
+    expect(screen.getByTestId("briefing-previous-answer").textContent).toBe("Geçen hafta yanıtınız: Ertele — 4 Şubat 2025.");
+    expect(screen.getByRole("button", { name: "Ertele" })).toBeTruthy();
+  });
+
+  it("'Gerek yok' given to the same action earlier still stands and can be changed", async () => {
+    getCashRadar.mockResolvedValue(radar());
+    getMondayBriefing.mockResolvedValue(withAnswer({
+      week_start: "2025-02-10",
+      answer: { response: "dismissed", carried: true, week_start: "2025-02-03", answered_at: "2025-02-04T09:00:00Z" },
+    }));
+    show();
+    expect(await screen.findByText("Yanıtınız kayıtlı: Gerek yok.")).toBeTruthy();
+    expect(screen.getByTestId("briefing-carried").textContent).toContain("4 Şubat 2025");
+    expect(screen.getByRole("button", { name: "Değiştir" })).toBeTruthy();
   });
 
   it("shows the measured runway in the summary, and a critical one before the answer", async () => {

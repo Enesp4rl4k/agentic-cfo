@@ -291,10 +291,12 @@ export interface YuklemeHakki {
   used: number;
   left: number | null;
   resetsOn: string | null;
+  /** The operator's support contact (SUPPORT_CONTACT) when one is set; null: none configured, nothing is invented. */
+  supportContact: string | null;
 }
 
 export async function yuklemeHakki(): Promise<YuklemeHakki> {
-  const res = await apiClient.get<{ data: { resets_on?: string; resources?: { upload?: { used: number; limit: number; unlimited: boolean } } } }>("/billing/usage");
+  const res = await apiClient.get<{ data: { resets_on?: string; support_contact?: string | null; resources?: { upload?: { used: number; limit: number; unlimited: boolean } } } }>("/billing/usage");
   const upload = res.data.data.resources?.upload;
   if (!upload) throw new Error("no upload usage");
   return {
@@ -302,5 +304,6 @@ export async function yuklemeHakki(): Promise<YuklemeHakki> {
     used: upload.used,
     left: upload.unlimited ? null : Math.max(0, upload.limit - upload.used),
     resetsOn: res.data.data.resets_on ?? null,
+    supportContact: res.data.data.support_contact ?? null,
   };
 }

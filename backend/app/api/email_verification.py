@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.password_reset import _client_ip, address_allowed, hold_to_floor
 from app.core.email_address import normalize_email
 from app.database import get_db
-from app.services import email_verification, outbox
+from app.services import email_verification, mail_capability, outbox
 
 router = APIRouter()
 
@@ -56,7 +56,7 @@ async def resend_verification(
     if outcome == "sent":
         outbox.kick()
     await hold_to_floor(started)
-    return {"data": {"accepted": True}, "error": None}
+    return {"data": {"accepted": True, **mail_capability.fields()}, "error": None}
 
 
 @router.post("/auth/verify-email", response_model=None)

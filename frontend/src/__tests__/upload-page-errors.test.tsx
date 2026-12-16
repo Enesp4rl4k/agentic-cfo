@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const { state } = vi.hoisted(() => ({ state: { fail: null as Error | null, calls: 0, result: {} as Record<string, unknown> } }));
@@ -24,10 +24,12 @@ vi.mock("@/components/upload/MultiBatchUpload", () => ({ MultiBatchUpload: () =>
 vi.mock("@/components/demo/QuickDemoBanner", () => ({ QuickDemoBanner: () => null }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn() } }));
 vi.mock("@/lib/api/cfo", () => ({ getJobStatus: vi.fn() }));
+const yuklemeHakki = vi.fn();
+vi.mock("@/lib/api/veri", () => ({ yuklemeHakki: () => yuklemeHakki() }));
 
 import UploadPage from "@/app/(dashboard)/upload/page";
 
-const QUOTA = "Aylık dosya yükleme limitiniz doldu (3/3, paket: Ücretsiz). Kota 1 Ocak tarihinde yenilenir. Ek kota için platform yöneticinizle iletişime geçin.";
+const QUOTA = "Aylık dosya yükleme limitiniz doldu (3/3, paket: Ücretsiz). Kota 1 Ocak tarihinde yenilenir. Planınızı değiştirmek için sizi davet eden kişiyle iletişime geçin.";
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -40,16 +42,49 @@ const file = (name: string) => new File(["a,b\n1,2\n"], name, { type: "text/plai
 /** A refusal as a thenable: the spy library re-throws a rejected native promise as an unhandled rejection. */
 const refuseWith = (error: Error) => { state.fail = error; };
 
-beforeEach(() => validateAndUpload.mockReset());
+beforeEach(() => {
+  validateAndUpload.mockReset();
+  yuklemeHakki.mockReset();
+  yuklemeHakki.mockResolvedValue({ limit: 3, used: 2, left: 1, resetsOn: "1 Ocak 2027", supportContact: null });
+});
 
 describe("upload screen", () => {
+  it("says what is left of the month where the file is chosen", async () => {
+    renderPage();
+    expect((await screen.findByTestId("upload-allowance")).textContent).toBe(
+      "Bu ay 3 yüklemeden 2 tanesi kullanıldı; 1 hak kaldı. 1 Ocak 2027 tarihinde yenilenir.",
+    );
+  });
+
+  it("a full month says when it renews and who to ask, without inventing an address", async () => {
+    yuklemeHakki.mockResolvedValue({ limit: 3, used: 3, left: 0, resetsOn: "1 Ocak 2027", supportContact: null });
+    renderPage();
+    const note = await screen.findByTestId("upload-allowance");
+    expect(note.textContent).toContain("Bu ay 3 yüklemenin hepsi kullanıldı; yeni dosya eklenemez. 1 Ocak 2027 tarihinde yenilenir.");
+    expect(note.textContent).toContain("Planınızı değiştirmek için sizi davet eden kişiyle iletişime geçin.");
+    expect(note.querySelector("a")).toBeNull();
+  });
+
+  it("a configured support contact is a link (mail and phone)", async () => {
+    yuklemeHakki.mockResolvedValue({ limit: 3, used: 3, left: 0, resetsOn: "1 Ocak 2027", supportContact: "+90 212 555 01 02" });
+    renderPage();
+    expect((await screen.findByRole("link", { name: "+90 212 555 01 02" })).getAttribute("href")).toBe("tel:+902125550102");
+  });
+
+  it("no note at all on a plan without a limit", async () => {
+    yuklemeHakki.mockResolvedValue({ limit: -1, used: 4, left: null, resetsOn: "1 Ocak 2027", supportContact: null });
+    renderPage();
+    await waitFor(() => expect(yuklemeHakki).toHaveBeenCalled());
+    expect(screen.queryByTestId("upload-allowance")).toBeNull();
+  });
+
   it("shows the quota sentence on a 402, and no list of formats", async () => {
     refuseWith(Object.assign(new Error(QUOTA), { status: 402 }));
     renderPage();
     await act(async () => { fireEvent.change(fileInput(), { target: { files: [file("ekstre.csv")] } }); });
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("limitiniz doldu (3/3");
-    expect(alert.textContent).toContain("platform yöneticinizle iletişime geçin");
+    expect(alert.textContent).toContain("sizi davet eden kişiyle iletişime geçin");
     expect(alert.textContent).not.toMatch(/Desteklenen formatlar|İstek hatası/);
   });
 

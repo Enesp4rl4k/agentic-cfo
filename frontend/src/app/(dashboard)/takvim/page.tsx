@@ -4,6 +4,8 @@ import { formatDate, formatDateRange, proseDates } from "@/lib/format-date";
 import { useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
+import { useBeyondViewerScope } from "@/hooks/useBeyondViewerScope";
+import { RetryError } from "@/components/ui/retry-error";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,9 +46,10 @@ export default function TakvimPage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
-  const { data: radar, isLoading, isError } = useQuery({ queryKey: ["cash-radar"], queryFn: getCashRadar });
+  const beyondViewer = useBeyondViewerScope();
+  const { data: radar, isLoading, isError, refetch: retryRadar } = useQuery({ queryKey: ["cash-radar"], queryFn: getCashRadar });
 
-  const { data: pending } = useQuery({ queryKey: ["plan-changes", "pending"], queryFn: () => listPlanChanges("pending") });
+  const { data: pending } = useQuery({ queryKey: ["plan-changes", "pending"], queryFn: () => listPlanChanges("pending"), enabled: beyondViewer }); // a read-only member may not read it (403)
   const canDecide = Boolean(pending?.canDecide);
   const selfDecision = t.scale.selfDecision;
   const selfAck = pending?.selfDecisionAck ?? "";
@@ -111,7 +114,7 @@ export default function TakvimPage() {
       <PageHead step={1} title={copy.title} subtitle={copy.subtitle} />
 
       {isLoading && <p className="text-sm text-muted-foreground">{weekCopy.loading}</p>}
-      {isError && <p role="alert" className="text-sm text-destructive">{copy.failed}</p>}
+      {isError && <RetryError message={copy.failed} onRetry={() => void retryRadar()} />}
 
       {radar && radar.starting_cash_cents === null && (
         <Card className="space-y-2 p-4">

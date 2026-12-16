@@ -5,7 +5,7 @@ import { formatDate, proseDates } from "@/lib/format-date";
 import { formatDateRange } from "@/lib/format-date";
 import { useState } from "react";
 import Link from "next/link";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Calendar, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
@@ -17,7 +17,6 @@ import { useOrgSettings } from "@/hooks/useOrgSettings";
 import {
   getCashRadar,
   getMondayBriefing,
-  respondToMondayBriefing,
   type CashRadar,
   type RadarWeek,
 } from "@/lib/api/ledger";
@@ -31,6 +30,8 @@ import { getConsolidatedRadar } from "@/lib/api/consolidation";
 import { GuestSampleBadge } from "@/components/demo/GuestSampleBadge";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import { RadarCurve } from "@/components/radar/RadarCurve";
+import { RetryError } from "@/components/ui/retry-error";
+import { BriefingAnswer } from "@/components/bulten/BriefingAnswer";
 import { RadarAnswer } from "@/components/radar/RadarAnswer";
 import { BalanceDetails } from "@/components/radar/BalanceDetails";
 import { Runway, Shortfall, StartingCash } from "@/components/radar/CashStatus";
@@ -49,9 +50,6 @@ type Fmt = (value: number) => string;
 function MondayBriefingSection({ copy }: { copy: Copy }) {
   const { t } = useI18n();
   const locale = useOrgLocale();
-  const queryClient = useQueryClient();
-  const [recordedDecision, setRecordedDecision] = useState<string | null>(null);
-  const canAnswer = useCan("edit").allowed; // the answer buttons are a writer's: the server refuses a viewer
   const canUpload = useCan("upload").allowed;
   // The evidence level is the radar's (`opening_cash.basis`); a "verified" badge never sits next to a weak-evidence sentence.
   const { data: evidenceRadar } = useQuery({ queryKey: RADAR_KEY, queryFn: getCashRadar });
@@ -59,21 +57,6 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
     queryKey: BRIEFING_KEY,
     queryFn: () => getMondayBriefing(),
     refetchInterval: (q) => refetchWhilePending(q.state.data?.ledger_update === "guncelleniyor"),
-  });
-
-  const respondMutation = useMutation({
-    // The answer carries the briefing it is about: its week and fingerprint.
-    mutationFn: (resp: "done" | "deferred" | "dismissed") => {
-      if (!briefing) throw new Error("briefing not loaded");
-      return respondToMondayBriefing(resp, briefing.week_start, briefing.fingerprint);
-    },
-    onSuccess: (data) => {
-      setRecordedDecision(data.chosen_option_label);
-    },
-    // 409: the briefing changed after it was loaded. Load the current one so the owner answers what is true now.
-    onError: (error) => {
-      if ((error as { status?: number }).status === 409) void queryClient.invalidateQueries({ queryKey: BRIEFING_KEY });
-    },
   });
 
   if (isLoading) {
@@ -138,45 +121,8 @@ function MondayBriefingSection({ copy }: { copy: Copy }) {
           <p className="text-sm font-medium text-foreground">{proseDates(briefing.action_title, locale)}</p>
           <p className="text-xs text-muted-foreground">{proseDates(briefing.action_detail ?? "", locale)}</p>
 
-          <div className="pt-2">
-            {!canAnswer ? null : recordedDecision ? (
-              <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                {copy.briefingRecorded} <span className="font-semibold">{recordedDecision}</span>
-              </p>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={respondMutation.isPending}
-                  onClick={() => respondMutation.mutate("done")}
-                  className="inline-flex min-h-[44px] items-center rounded-md bg-emerald-700 px-4 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50"
-                >
-                  {copy.briefingBtnDone}
-                </button>
-                <button
-                  type="button"
-                  disabled={respondMutation.isPending}
-                  onClick={() => respondMutation.mutate("deferred")}
-                  className="inline-flex min-h-[44px] items-center rounded-md border border-border bg-background px-4 py-1.5 text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50"
-                >
-                  {copy.briefingBtnDefer}
-                </button>
-                <button
-                  type="button"
-                  disabled={respondMutation.isPending}
-                  onClick={() => respondMutation.mutate("dismissed")}
-                  className="inline-flex min-h-[44px] items-center rounded-md px-4 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
-                >
-                  {copy.briefingBtnDismiss}
-                </button>
-                {respondMutation.isError && (
-                  <p role="alert" className="m-0 basis-full text-sm text-destructive">
-                    {t.bulten.saveFailed} {respondMutation.error instanceof Error ? respondMutation.error.message : ""}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+          {/* The answer is the one the Bu hafta screen shows: same stored answer, same record (BriefingAnswer). */}
+          <BriefingAnswer briefing={briefing} copy={t.bulten} />
         </div>
       )}
     </Card>
@@ -423,7 +369,7 @@ export default function NakitRadariPage() {
   const [pickedWeek, setPickedWeek] = useState<number | null>(null);
   const canUpload = useCan("upload").allowed;
 
-  const { data: radar, isLoading, isError } = useQuery({
+  const { data: radar, isLoading, isError, refetch: retryRadar } = useQuery({
     queryKey: RADAR_KEY,
     queryFn: getCashRadar,
     // The ledger is written some seconds after an upload reads "completed": ask again until it is.
@@ -485,7 +431,7 @@ export default function NakitRadariPage() {
         </div>
 
         {isLoading && <p className="text-sm text-muted-foreground">{copy.loading}</p>}
-        {isError && <p className="text-sm text-destructive">{copy.failed}</p>}
+        {isError && <RetryError message={copy.failed} onRetry={() => void retryRadar()} />}
 
         {viewMode === "consolidated" && consolidatedRadar && (
           <ConsolidatedRadarView radar={consolidatedRadar} copy={copy} fmt={fmt} />

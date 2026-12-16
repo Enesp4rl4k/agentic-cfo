@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { AuthBrandPanel } from "@/components/auth/AuthBrandPanel";
 import { Logo } from "@/components/ui/logo";
 import { InviteOnlyNotice } from "@/components/auth/InviteOnlyNotice";
+import { RegistrationUnavailable } from "@/components/auth/RegistrationUnavailable";
 import { useI18n } from "@/hooks/useI18n";
 import { rememberCompanyName } from "@/lib/pendingCompanyName";
 import {
@@ -42,9 +43,11 @@ export default function RegisterPage() {
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState<string | null>(null);
   // Who may sign up (REGISTRATION_MODE). Unknown (the call failed) shows the form: the API refuses anyway.
-  const [policy, setPolicy]     = useState<{ open: boolean; contact: string | null } | null>(null);
+  const [policy, setPolicy]     = useState<{ open: boolean; contact: string | null; unavailable: string | null } | null>(null);
   // Said by the API when no e-mail can really be delivered (development recording, no mail sender).
   const [mailNotice, setMailNotice] = useState<string | null>(null);
+  // "live" | "dev_recorded" | "not_configured": whether the verification e-mail really leaves (the API's own fact).
+  const [mailDelivery, setMailDelivery] = useState<string>("live");
   // What the API (or the page, before sending) said about each field, and the field to put the cursor in.
   const [fieldErrors, setFieldErrors] = useState<RegisterFailure["fields"]>({});
   const [focusField, setFocusField] = useState<RegisterField | null>(null);
@@ -72,7 +75,7 @@ export default function RegisterPage() {
     fetch(`${API_BASE}/api/v1/auth/registration`)
       .then((res) => res.json())
       .then((body) => {
-        if (!cancelled && body?.data) setPolicy({ open: Boolean(body.data.open), contact: body.data.contact ?? null });
+        if (!cancelled && body?.data) setPolicy({ open: Boolean(body.data.open), contact: body.data.contact ?? null, unavailable: body.data.unavailable ?? null });
       })
       .catch(() => {});
     return () => {
@@ -109,6 +112,16 @@ export default function RegisterPage() {
         // not submit privilege fields during public registration.
         body: JSON.stringify({ email, password, full_name: fullName }),
       });
+      if (regRes.status === 503) {
+        // The server cannot send the verification e-mail: nothing was created, and the page says so in its words.
+        const refused = await regRes.json().catch(() => null);
+        if (refused?.data?.state === "mail_unavailable" && refused?.error) {
+          setPolicy({ open: false, contact: null, unavailable: String(refused.error) });
+          return;
+        }
+        showFailure(registerFailure(regRes.status, refused));
+        return;
+      }
       if (!regRes.ok) {
         showFailure(registerFailure(regRes.status, await regRes.json().catch(() => null)));
         return;
@@ -119,6 +132,7 @@ export default function RegisterPage() {
         // The account cannot sign in before its address is verified: the workspace is created on the
         // first sign-in after that (the onboarding page does it).
         setMailNotice(registered?.data?.mail_notice ?? null);
+        setMailDelivery(String(registered?.data?.mail_delivery ?? "live"));
         // Kept in this browser for the setup page, which asks for the company name after the first sign-in.
         rememberCompanyName(orgName);
         setStep("verify");
@@ -170,7 +184,7 @@ export default function RegisterPage() {
         <AuthBrandPanel items={BRAND_FEATURES} />
         <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 sm:px-8">
           <div className="w-full max-w-sm">
-            <InviteOnlyNotice contact={policy.contact} />
+            {policy.unavailable ? <RegistrationUnavailable message={policy.unavailable} /> : <InviteOnlyNotice contact={policy.contact} />}
           </div>
         </div>
       </div>
@@ -356,12 +370,24 @@ export default function RegisterPage() {
           {/* Step 2: workspace */}
           {step === "verify" && (
             <div role="status" className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
-              <p className="m-0 text-sm font-semibold">{t.emailVerification.registered.title}</p>
-              <p className="m-0 text-sm text-muted-foreground">{t.emailVerification.registered.body}</p>
-              {mailNotice && <p role="alert" className="m-0 text-sm font-medium text-destructive">{mailNotice}</p>}
-              <Link href="/auth/verify-email" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">
-                {t.emailVerification.registered.resend}
-              </Link>
+              {mailDelivery === "live" ? (
+                <>
+                  <p className="m-0 text-sm font-semibold">{t.emailVerification.registered.title}</p>
+                  <p className="m-0 text-sm text-muted-foreground">{t.emailVerification.registered.body}</p>
+                  <Link href="/auth/verify-email" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">
+                    {t.emailVerification.registered.resend}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  {/* No mail leaves this deployment: "we sent" is never said, and the link is not offered again. */}
+                  <p className="m-0 text-sm font-semibold">{t.emailVerification.notSent.title}</p>
+                  <p className="m-0 text-sm text-muted-foreground">
+                    {mailDelivery === "dev_recorded" ? t.emailVerification.notSent.recorded : t.emailVerification.notSent.body}
+                  </p>
+                  {mailNotice && <p className="m-0 text-sm font-medium">{mailNotice}</p>}
+                </>
+              )}
             </div>
           )}
 

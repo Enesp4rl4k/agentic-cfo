@@ -11,7 +11,7 @@ import { DirectionBlock } from "@/components/cek-senet/DirectionBlock";
 import { useCekSenet } from "@/hooks/useCekSenet";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrencyExact } from "@/lib/utils";
 
 /**
  * Çek ve senetler: what the owner says they gave and received, by due day, with what the data says about each.
@@ -23,7 +23,7 @@ export default function CekSenetPage() {
   const query = useCekSenet();
   const { org } = useOrgSettings();
   const locale = org?.locale || "tr-TR";
-  const fmt = (cents: number, currency: string) => formatCurrency(cents / 100, currency, locale);
+  const fmt = (cents: number, currency: string) => formatCurrencyExact(cents / 100, currency, locale);
   const data = query.data;
   const items = data?.items ?? [];
   const side = (direction: string) => ({

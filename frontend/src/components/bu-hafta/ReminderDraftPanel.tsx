@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RetryError } from "@/components/ui/retry-error";
 import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
 import { ReminderRecipient } from "@/components/bu-hafta/ReminderRecipient";
 import { ReminderBasis, ReminderHistory, ReminderPromiseBanner, ReminderUnknowns } from "@/components/bu-hafta/ReminderBasis";
@@ -16,11 +17,13 @@ const TONES: ReminderTone[] = ["nazik", "ikinci", "son"];
 const buttonClass =
   "inline-flex min-h-[44px] items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-accent disabled:opacity-50";
 
-function DraftError({ error }: Readonly<{ error: unknown }>) {
+function DraftError({ error, onRetry }: Readonly<{ error: unknown; onRetry: () => void }>) {
   const { t } = useI18n();
   if (isForbidden(error)) return <NoPermissionNotice />;
   const missing = (error as { status?: number } | null)?.status === 404;
-  return <p role="alert" className="m-0 text-sm text-destructive">{missing ? t.reminder.noCustomer : t.reminder.draftFailed}</p>;
+  // A customer that is not there is not fixed by asking again; every other failure can be asked again.
+  if (missing) return <p role="alert" className="m-0 text-sm text-destructive">{t.reminder.noCustomer}</p>;
+  return <RetryError message={t.reminder.draftFailed} onRetry={onRetry} />;
 }
 
 function TonePicker({ tone, onChange }: Readonly<{ tone: ReminderTone; onChange: (tone: ReminderTone) => void }>) {
@@ -151,7 +154,7 @@ export function ReminderDraftPanel({ itemId }: Readonly<{ itemId: string }>) {
   const query = useQuery({ queryKey: ["reminder-draft", itemId, tone], queryFn: () => getReminderDraft(itemId, tone), retry: false, placeholderData: keepPreviousData });
   const draft = query.data;
   if (query.isLoading) return <p role="status" className="m-0 text-sm text-muted-foreground">{t.reminder.loading}</p>;
-  if (query.isError || !draft) return <DraftError error={query.error} />;
+  if (query.isError || !draft) return <DraftError error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <div className="min-w-0 space-y-3">
       <p className="m-0 break-words text-base font-medium">{draft.customer}</p>

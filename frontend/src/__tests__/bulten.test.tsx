@@ -329,6 +329,18 @@ describe("Cevaplanmış bülten", () => {
     await waitFor(() => expect(respondToMondayBriefing).toHaveBeenCalledWith("deferred", "2025-02-01", "fp-seen"));
   });
 
+  it("the same action returning in a later week: older answer is history ('daha önce'), buttons are back", async () => {
+    getMondayBriefing.mockResolvedValue(
+      briefing({
+        answer: null,
+        previous_answer: { response: "deferred", same_action: true, week_start: "2025-01-04", answered_at: "2025-01-05T09:00:00Z", action_title: "x: Alfa", decision_id: "d3" },
+      }),
+    );
+    show();
+    expect(await screen.findByRole("button", { name: "Yaptım" })).toBeTruthy();
+    expect(screen.getByTestId("briefing-previous-answer").textContent).toBe("Bu öneriye daha önce yanıtınız: Ertele — 5 Ocak 2025.");
+  });
+
   it("shows an answer given to an earlier action as history, never as this action's answer", async () => {
     getMondayBriefing.mockResolvedValue(
       briefing({

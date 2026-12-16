@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { UploadAllowanceNote, useUploadAllowance } from "@/components/upload/UploadAllowance";
 import { cn } from "@/lib/utils";
 import { useSession } from "next-auth/react";
 import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
@@ -15,7 +16,7 @@ import { isReadOnlyViewer } from "@/lib/roles";
 import { useI18n } from "@/hooks/useI18n";
 import { useCompanyContextStore } from "@/store/companyContext";
 import {
-  veriEkle, veriOnizle, veriTurleri, yuklemeHakki, type DosyaSonucu, type OnizlemeSonucu, type TurSecenegi, type YuklemeHakki,
+  veriEkle, veriOnizle, veriTurleri, type DosyaSonucu, type OnizlemeSonucu, type TurSecenegi,
 } from "@/lib/api/veri";
 import { OnizlemeKarti } from "@/components/veri/OnizlemeKarti";
 import { EpostaKutusu } from "@/components/veri/EpostaKutusu";
@@ -31,21 +32,6 @@ function omit<T>(kayitlar: Record<string, T>, anahtar: string): Record<string, T
   const kopya = { ...kayitlar };
   delete kopya[anahtar];
   return kopya;
-}
-
-/** "Bu planda ayda 3 dosya yükleyebilirsiniz; 1 hakkınız kaldı." — before a file is picked; nothing when there is no limit. */
-function HakSatiri({ hak }: Readonly<{ hak: YuklemeHakki }>) {
-  const { t } = useI18n();
-  const copy = t.firstRun.uploadAllowance;
-  if (hak.left === null) return null;
-  const text = (hak.left === 0 ? copy.none : copy.left)
-    .replace("{limit}", String(hak.limit)).replace("{left}", String(hak.left)).replace("{date}", hak.resetsOn ?? "");
-  return (
-    <p data-testid="upload-allowance" className={cn("m-0 text-sm", hak.left === 0 ? "font-medium text-destructive" : "text-muted-foreground")}>
-      {text}{" "}
-      {hak.left === 0 && <><Link href="/billing" className="underline underline-offset-2">{copy.billingLink}</Link>.</>}
-    </p>
-  );
 }
 
 /**
@@ -76,15 +62,7 @@ export default function BaglanPage() {
   const salt = isReadOnlyViewer(session?.user?.role);
   const sorabilir = useBeyondViewerScope();
   // What is left of this month's files, known before a file is picked. null: not known (no limit, or unreadable).
-  const [hak, setHak] = useState<YuklemeHakki | null>(null);
-  const [hakOkunamadi, setHakOkunamadi] = useState(false);
-  const hakiOku = () => {
-    yuklemeHakki().then((h) => { setHak(h); setHakOkunamadi(false); }).catch(() => setHakOkunamadi(true));
-  };
-  useEffect(() => {
-    if (sorabilir) hakiOku();
-  }, [sorabilir]);
-  const hakBitti = hak?.left === 0;
+  const { hak, unreadable: hakOkunamadi, refresh: hakiOku, full: hakBitti } = useUploadAllowance(sorabilir);
 
   useEffect(() => {
     if (!sorabilir) return;
@@ -198,7 +176,7 @@ export default function BaglanPage() {
               </p>
             </>
           )}
-          {!salt && hak && <HakSatiri hak={hak} />}
+          {!salt && hak && <UploadAllowanceNote hak={hak} />}
           {!salt && hakOkunamadi && !hak && <p className="m-0 text-xs text-muted-foreground">{t.firstRun.uploadAllowance.unreadable}</p>}
           {!salt && <div
             role="button"

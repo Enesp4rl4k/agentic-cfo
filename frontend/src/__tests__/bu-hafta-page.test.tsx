@@ -353,6 +353,27 @@ describe("Bu hafta", () => {
     expect(screen.getByText("Yaptım")).toBeTruthy();
   });
 
+  it("next week the same action is asked again with last week's answer as history; 'Gerek yok' stands and can be changed", async () => {
+    getCashRadar.mockResolvedValue(radar());
+    getMondayBriefing.mockResolvedValue(briefing({
+      action_type: "collect", action_title: "Tahsilat takibi: Gama Market", action_detail: "x", answer: null,
+      week_start: "2025-01-13",
+      previous_answer: { response: "deferred", same_action: true, week_start: "2025-01-06", answered_at: "2025-01-07T09:00:00Z", action_title: "Tahsilat takibi: Gama Market" },
+    }));
+    const first = show();
+    expect((await screen.findByTestId("briefing-previous-answer")).textContent).toBe("Geçen hafta yanıtınız: Ertele — 7 Ocak 2025.");
+    expect(screen.getByText("Yaptım")).toBeTruthy();
+    first.unmount();
+    getMondayBriefing.mockResolvedValue(briefing({
+      action_type: "collect", action_title: "Tahsilat takibi: Gama Market", action_detail: "x", week_start: "2025-01-13",
+      answer: { response: "dismissed", carried: true, week_start: "2025-01-06", answered_at: "2025-01-07T09:00:00Z" },
+      previous_answer: null,
+    }));
+    show();
+    expect(await screen.findByText("Yanıtınız kayıtlı: Gerek yok.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Değiştir" })).toBeTruthy();
+  });
+
   it("guard: nothing it renders carries an ISO date, in labels or in the server's own sentences", async () => {
     getCashRadar.mockResolvedValue(radar({
       shortfall: { week: 2, week_start: "2026-12-22", week_end: "2026-12-28", shortfall_cents: 50_000_00, driver: "x", actions: [] },

@@ -14,17 +14,52 @@ const BRIEFING_KEY = ["monday-briefing"];
 
 type BultenCopy = ReturnType<typeof useI18n>["t"]["bulten"];
 
-type PreviousAnswer = { response?: BriefingResponse; action_title?: string; answered_at?: string };
+type PreviousAnswer = {
+  response?: BriefingResponse;
+  action_title?: string;
+  answered_at?: string;
+  week_start?: string;
+  same_action?: boolean;
+};
+
+const DAY_MS = 24 * 3600 * 1000;
+
+function answerDay(answeredAt: string | undefined, locale: string): string {
+  return answeredAt ? formatDate(businessToday(new Date(answeredAt)), locale) : "";
+}
+
+/** The Monday of the calendar week a day (YYYY-MM-DD) falls in, as a day number. */
+function mondayOf(day: string): number {
+  const ms = Date.parse(`${day.slice(0, 10)}T00:00:00Z`);
+  return Math.floor(ms / DAY_MS) - ((new Date(ms).getUTCDay() + 6) % 7);
+}
+
+/** True when the earlier answer was given in the calendar week right before the briefing's week. */
+function isLastWeek(answeredAt: string | undefined, weekStart: string): boolean {
+  if (!answeredAt || Number.isNaN(Date.parse(weekStart))) return false;
+  return mondayOf(weekStart) - mondayOf(businessToday(new Date(answeredAt))) === 7;
+}
 
 /**
- * An answer given to an EARLIER proposal of the same week, said as history in one plain line. It is never shown as the
- * answer to the action on screen: the owner answered something else.
+ * An answer given before, said as history in one plain line. It is never shown as the answer to the action on screen
+ * when the action is asked again: an earlier proposal of the week ("Önceki öneriye…"), or the same action in an earlier
+ * week ("Geçen hafta yanıtınız…": it came back, so it is asked again).
  */
-function previousLine(previous: PreviousAnswer | null | undefined, copy: BultenCopy, locale: string, label?: string) {
+function previousLine(
+  previous: PreviousAnswer | null | undefined,
+  copy: BultenCopy,
+  locale: string,
+  weekStart: string,
+  label?: string,
+) {
   if (!previous?.response || !label) return null;
+  const day = answerDay(previous.answered_at, locale);
+  if (previous.same_action) {
+    const template = isLastWeek(previous.answered_at, weekStart) ? copy.lastWeekAnswer : copy.earlierAnswer;
+    return template.replace("{answer}", label).replace("{date}", day);
+  }
   const title = previous.action_title ?? "";
   const subject = title.includes(": ") ? title.slice(title.indexOf(": ") + 2) : title;
-  const day = previous.answered_at ? formatDate(businessToday(new Date(previous.answered_at)), locale) : "";
   return copy.previousAnswer
     .replace("{answer}", label)
     .replace("{subject}", subject)
@@ -61,7 +96,8 @@ export function BriefingAnswer({ briefing, copy }: Readonly<{ briefing: MondayBr
     ["dismissed", copy.dismissed],
   ];
   if (!can.allowed) return null;
-  const recorded = (briefing.answer as { response?: BriefingResponse } | null | undefined)?.response;
+  const stored = briefing.answer as { response?: BriefingResponse; carried?: boolean; answered_at?: string } | null | undefined;
+  const recorded = stored?.response;
   const recordedLabel = buttons.find(([response]) => response === recorded)?.[1];
   if (recordedLabel && !changing) {
     // Answered: say what is on record, once. Nothing asks again; changing it is the person's own step.
@@ -69,6 +105,11 @@ export function BriefingAnswer({ briefing, copy }: Readonly<{ briefing: MondayBr
       <Card className="space-y-2 p-5" data-testid="briefing-recorded">
         <p className="m-0 text-sm font-medium">{copy.recorded.replace("{answer}", recordedLabel)}</p>
         {recorded === "done" && <p className="m-0 text-sm text-muted-foreground">{copy.savedDoneUnverified}</p>}
+        {stored?.carried && (
+          <p className="m-0 text-sm text-muted-foreground" data-testid="briefing-carried">
+            {copy.carriedAnswer.replace("{date}", answerDay(stored.answered_at, locale))}
+          </p>
+        )}
         <Button type="button" variant="outline" className="min-h-[44px]" onClick={() => setChanging(true)}>
           {copy.change}
         </Button>
@@ -76,7 +117,7 @@ export function BriefingAnswer({ briefing, copy }: Readonly<{ briefing: MondayBr
     );
   }
   const previous = briefing.previous_answer as PreviousAnswer | null | undefined;
-  const history = previousLine(previous, copy, locale, buttons.find(([response]) => response === previous?.response)?.[1]);
+  const history = previousLine(previous, copy, locale, briefing.week_start, buttons.find(([response]) => response === previous?.response)?.[1]);
   return (
     <Card className="space-y-3 p-5">
       <h2 className="tc-display m-0 text-[22px] leading-tight">{copy.answerTitle}</h2>

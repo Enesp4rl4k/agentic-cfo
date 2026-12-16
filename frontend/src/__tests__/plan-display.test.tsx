@@ -31,6 +31,9 @@ function answer(sub: Record<string, unknown>) {
       return { data: { data: { plans: [{ id: "pro", name: "Pro", price_monthly_try: 990, price_yearly_try: 9900,
         yearly_savings_pct: 17, max_orgs: 1, max_uploads_per_month: null, max_users: 5, features: ["Hepsi"] }] } } };
     }
+    if (url === "/billing/usage") {
+      return { data: { data: { resets_on: "1 Ocak 2027", resources: { upload: { used: 3, limit: 3, unlimited: false } } } } };
+    }
     return { data: { data: null } }; // anything else the shell asks (e.g. the i18n locale): nothing
   });
 }
@@ -62,6 +65,17 @@ describe("/billing without a payment provider", () => {
     expect(screen.getByRole("heading").textContent).toBe("Planınız: Ücretsiz");
     expect(screen.queryByText(/platform yöneticinizle/)).toBeNull(); // no administrator is named: there is none above an owner
     expect(screen.getByText(/plan bu ekrandan değiştirilemez/)).toBeTruthy();
+    // a way forward that exists: the person who invited you; no address is made up
+    expect(screen.getByText("Planınızı değiştirmek için sizi davet eden kişiyle iletişime geçin.")).toBeTruthy();
+    expect((await screen.findByTestId("upload-allowance")).textContent).toBe("Bu ay 3 yüklemenin hepsi kullanıldı; yeni dosya eklenemez. 1 Ocak 2027 tarihinde yenilenir.");
+    expect(document.querySelector("a[href^='mailto:']")).toBeNull();
+  });
+
+  it("shows a configured contact as a mailto link", async () => {
+    answer(subscription({ plan: "free", plan_name: "Ücretsiz", limits: { max_uploads_per_month: 3 }, support_contact: "destek@tiphys.example" }));
+    renderPage(<BillingPage />);
+    const link = await screen.findByRole("link", { name: "destek@tiphys.example" });
+    expect(link.getAttribute("href")).toBe("mailto:destek@tiphys.example");
   });
 });
 

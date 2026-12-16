@@ -29,6 +29,7 @@ import {
 } from "@/hooks/useNotifications";
 import { rebuildSemantic } from "@/lib/api/semantic";
 import { useI18n } from "@/hooks/useI18n";
+import { InviteLinkNotice } from "@/components/org/InviteLinkNotice";
 import { AccountantInviteCard } from "@/components/org/AccountantInviteCard";
 import { BriefingRecipientsCard } from "@/components/org/BriefingRecipientsCard";
 import { MaterialityCard } from "@/components/org/MaterialityCard";
@@ -620,6 +621,15 @@ function SemanticModelPanel({ isAdmin }: { isAdmin: boolean }) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
+/** What the invitation answer says about the mail: sent (live), recorded only (development), or not sent. */
+function inviteSentText(
+  data: { email: string; email_sent?: boolean; mail_delivery?: string; mail_notice?: string | null },
+  words: { sent: string; notSent: string },
+): string {
+  if (data.mail_delivery === "dev_recorded" && data.mail_notice) return data.mail_notice;
+  return data.email_sent ? words.sent.replace("{email}", data.email) : words.notSent;
+}
+
 export default function WorkspaceSettingsPage() {
   const { t, locale } = useI18n();
   const { planName } = usePlan();
@@ -643,6 +653,7 @@ export default function WorkspaceSettingsPage() {
   const [inviting, setInviting]       = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviteNotice, setInviteNotice] = useState<string | null>(null);
+  const [inviteLink, setInviteLink] = useState<{ url: string; headline: string } | null>(null);
 
   async function headers() {
     return {
@@ -693,6 +704,7 @@ export default function WorkspaceSettingsPage() {
     setInviting(true);
     setInviteError(null);
     setInviteNotice(null);
+    setInviteLink(null);
     try {
       const res = await fetch(`${API_BASE}/api/v1/org/invite`, {
         method: "POST",
@@ -714,9 +726,11 @@ export default function WorkspaceSettingsPage() {
         ...prev,
       ]);
 
-      // The invitation link is only ever e-mailed to the invitee: it is not shown or copied here.
+      // The link is only ever e-mailed to the invitee. When no mail will reach them (no sender, or the development
+      // recorder) the API gives this administrator the link to pass on, and the page says the mail was not sent.
+      setInviteLink(data.data.accept_url ? { url: String(data.data.accept_url), headline: data.data.email_sent ? String(data.data.mail_notice ?? "") : t.inviteLink.createdNotSent } : null);
       setInviteNotice(
-        data.data.email_sent ? ws.invite.sent.replace("{email}", data.data.email) : ws.invite.notSent,
+        data.data.accept_url ? null : inviteSentText(data.data, ws.invite),
       );
       setInviteEmail("");
     } catch (err) {
@@ -919,6 +933,7 @@ export default function WorkspaceSettingsPage() {
             </button>
           </form>
 
+          {inviteLink && <div className="mt-2"><InviteLinkNotice url={inviteLink.url} headline={inviteLink.headline} /></div>}
           {inviteNotice && (
             <p role="status" className="mt-2 text-xs text-foreground">{inviteNotice}</p>
           )}

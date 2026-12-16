@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/hooks/useI18n";
 import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
+import { BeyondViewerOnly } from "@/components/ui/beyond-viewer-only";
 import { SmmmTakvim } from "@/components/smmm/SmmmTakvim";
 import { SmmmWorkload } from "@/components/smmm/SmmmWorkload";
 
@@ -380,7 +381,12 @@ function ClientRow({
 
 // ── Main page ──────────────────────────────────────────────────────────────────
 
+/** A read-only member may not use the accountant's workspace: the screen says so and asks for nothing. */
 export default function SMMMMuhasebecPage() {
+  return <BeyondViewerOnly><SMMMMuhasebec /></BeyondViewerOnly>;
+}
+
+function SMMMMuhasebec() {
   const { t } = useI18n();
   const s = t.smmm;
   const [profile,    setProfile]    = useState<SMMMMuhasebeci | null>(null);
