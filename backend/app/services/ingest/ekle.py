@@ -143,9 +143,10 @@ async def _finansal_ekle(
                             original_name=dosya_adi),
         user_id=sahip.user_id, org_id=sahip.org_id, db=db,
     )
-    if besleme:
-        job.result_metadata = {**(job.result_metadata or {}), "feed": besleme}
-        await db.commit()
+    # What the file was recognised as: a list of what is still unpaid and an invoice itself read differently
+    # (`revenue_split`: only an invoice document can be paid by a bank line the ledger does not know about).
+    job.result_metadata = {**(job.result_metadata or {}), "source_kind": tanima.tur, **({"feed": besleme} if besleme else {})}
+    await db.commit()
     if sahip.org_id:
         await meter_upload(db, str(sahip.org_id), str(job.id))
 

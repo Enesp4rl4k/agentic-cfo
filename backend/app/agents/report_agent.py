@@ -37,6 +37,11 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def _parts_lira(parts: dict[str, Any] | None) -> dict[str, float] | None:
+    """A revenue/expense split (`revenue_split`) from kuruş to lira; None where there is none."""
+    return None if not parts else {k.removesuffix("_cents"): v / 100 for k, v in parts.items()}
+
+
 def _lira(section: dict[str, Any], key: str) -> float | None:
     """A kuruş figure of an agent's result as lira, or None when it was never computed.
 
@@ -176,6 +181,13 @@ def _build_dashboard_json(state: CFOState) -> dict[str, Any]:
             "base_state": pnl.get("base_state"),
             "other_currencies": pnl.get("other_currencies", []),
             "currency_note": pnl.get("currency_note"),
+            # What the revenue / expense are made of, in lira (None for an analysis of one file): see `revenue_split`.
+            "revenue_parts": _parts_lira(pnl.get("revenue_parts")),
+            "expense_parts": _parts_lira(pnl.get("expense_parts")),
+            "double_count": [
+                {**d, **{k.removesuffix("_cents"): d[k] / 100 for k in ("open_cents", "bank_cents", "at_most_cents")}}
+                for d in pnl.get("double_count") or []
+            ],
         },
         "cashflow": {
             "computed": cashflow.get("computed", True),

@@ -10,10 +10,8 @@ import { formatCurrency } from "@/lib/utils";
 /** One non-base currency, summed on its own (backend app/core/currency_totals.py). Kuruş. */
 export interface OtherCurrency {
   currency: string;
-  revenue_cents?: number | null;
-  expense_cents?: number | null;
-  /** True when revenue/expense are left out because they may count one sale twice. */
-  profit_overlap?: boolean;
+  revenue_cents?: number;
+  expense_cents?: number;
   cash_in_cents?: number;
   cash_out_cents?: number;
   rows?: number;
@@ -63,15 +61,6 @@ export function OtherCurrencyLines({
                 item.revenue_cents ? copy.revenueOf.replace("{amount}", money(item.revenue_cents, item.currency)) : null,
                 item.expense_cents ? copy.expenseOf.replace("{amount}", money(item.expense_cents, item.currency)) : null,
               ];
-        // A masked revenue/expense (null) is said to be not calculated: never dropped as if the currency had none.
-        const masked = kind === "profit" && item.profit_overlap && (item.revenue_cents == null || item.expense_cents == null);
-        if (masked) {
-          return (
-            <p key={item.currency}>
-              {shownCode(item.currency, copy.unknown)}: {copy.notCalculated}
-            </p>
-          );
-        }
         const amounts = parts.filter(Boolean).join(", ") || shownCode(item.currency, copy.unknown);
         return (
           <p key={item.currency}>

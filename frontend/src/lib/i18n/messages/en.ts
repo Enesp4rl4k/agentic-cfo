@@ -34,7 +34,6 @@ export type MessageTree = {
     rows: string;
     revenue: string;
     expense: string;
-    figureMissing: string;
     duplicatesTitle: string;
     alreadyThere: string;
     lastUpload: string;
@@ -3381,8 +3380,18 @@ export type MessageTree = {
     footer: { sample: string; carpe: string; carpeSub: string };
   };
   // Amounts in other currencies are never added to the base total (no exchange-rate source).
+  figureParts: {
+    incomeCash: string;
+    incomeOpen: string;
+    expenseCash: string;
+    expenseOpen: string;
+    book: string;
+    unknown: string;
+    twice: string;
+    proposedIncome: string;
+    proposedExpense: string;
+  };
   otherCurrency: {
-    notCalculated: string;
     notConverted: string;
     revenueOf: string;
     expenseOf: string;
@@ -4753,7 +4762,6 @@ export const en: MessageTree = {
     rows: "Records",
     revenue: "Revenue",
     expense: "Expenses",
-    figureMissing: "Not calculated: an open invoice and a bank line of the same customer may be the same sale",
     duplicatesTitle: "{n} records may be the same payment: left out of the totals until you decide",
     alreadyThere: "Already in the ledger: {description}",
     lastUpload: "Last upload ({file}): {new} new, {already} already in the ledger, {possible} possible duplicates.",
@@ -8404,8 +8412,18 @@ export const en: MessageTree = {
     },
     footer: { sample: "The company, names and figures on the screens are samples and fictional", carpe: "Carpe diem.", carpeSub: "SEIZE THE DAY" },
   },
+  figureParts: {
+    incomeCash: "{amount} came into the bank",
+    incomeOpen: "{amount} not yet collected",
+    expenseCash: "{amount} paid",
+    expenseOpen: "{amount} not yet paid",
+    book: "{amount} from the books",
+    unknown: "{amount} invoiced, not known whether paid",
+    twice: "Up to {amount} of this may be counted twice: for {names} there is both an invoice and a later bank line, and they are not tied together. The figure is unchanged.",
+    proposedIncome: "{amount} of the not-yet-collected part may already have been collected, according to a matching question waiting for your answer (in the matching section of this card). The total does not change.",
+    proposedExpense: "{amount} of the not-yet-paid part may already have been paid, according to a matching question waiting for your answer (in the matching section of this card). The total does not change.",
+  },
   otherCurrency: {
-    notCalculated: "revenue and expense not calculated: an open invoice and a bank line of the same customer may be the same sale",
     notConverted: "Also: {amounts}, not converted to {base}.",
     revenueOf: "{amount} revenue",
     expenseOf: "{amount} expenses",

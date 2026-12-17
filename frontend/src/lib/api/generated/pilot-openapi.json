@@ -801,6 +801,46 @@
         "title": "CashRadarOut",
         "type": "object"
       },
+      "CurrencyPartsOut": {
+        "properties": {
+          "at_most": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "At Most",
+            "type": "object"
+          },
+          "double_count": {
+            "items": {
+              "$ref": "#/components/schemas/DoubleCountOut"
+            },
+            "title": "Double Count",
+            "type": "array"
+          },
+          "expense": {
+            "$ref": "#/components/schemas/FigurePartsOut"
+          },
+          "income": {
+            "$ref": "#/components/schemas/FigurePartsOut"
+          },
+          "may_be_paid": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "May Be Paid",
+            "type": "object"
+          }
+        },
+        "required": [
+          "income",
+          "expense",
+          "double_count",
+          "at_most",
+          "may_be_paid"
+        ],
+        "title": "CurrencyPartsOut",
+        "type": "object"
+      },
       "CurrencySubtotalOut": {
         "description": "One non-base currency, summed on its own. Never added to the base figures.",
         "properties": {
@@ -822,31 +862,12 @@
             "type": "string"
           },
           "expense_cents": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expense Cents"
-          },
-          "profit_overlap": {
-            "default": false,
-            "title": "Profit Overlap",
-            "type": "boolean"
+            "title": "Expense Cents",
+            "type": "integer"
           },
           "revenue_cents": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revenue Cents"
+            "title": "Revenue Cents",
+            "type": "integer"
           },
           "rows": {
             "title": "Rows",
@@ -855,6 +876,8 @@
         },
         "required": [
           "currency",
+          "revenue_cents",
+          "expense_cents",
           "cash_in_cents",
           "cash_out_cents",
           "rows"
@@ -890,6 +913,50 @@
           }
         },
         "title": "DecisionRequest",
+        "type": "object"
+      },
+      "DoubleCountOut": {
+        "description": "An open invoice that a bank line nobody has tied to it may already have paid (`revenue_split`).",
+        "properties": {
+          "at_most_cents": {
+            "title": "At Most Cents",
+            "type": "integer"
+          },
+          "bank_cents": {
+            "title": "Bank Cents",
+            "type": "integer"
+          },
+          "counted_twice": {
+            "title": "Counted Twice",
+            "type": "boolean"
+          },
+          "counterparty": {
+            "title": "Counterparty",
+            "type": "string"
+          },
+          "direction": {
+            "title": "Direction",
+            "type": "string"
+          },
+          "open_cents": {
+            "title": "Open Cents",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction",
+          "counterparty",
+          "reason",
+          "open_cents",
+          "bank_cents",
+          "at_most_cents",
+          "counted_twice"
+        ],
+        "title": "DoubleCountOut",
         "type": "object"
       },
       "Envelope_Baslangic_": {
@@ -1100,6 +1167,40 @@
           "data"
         ],
         "title": "Envelope[PlanChangeView]",
+        "type": "object"
+      },
+      "FigurePartsOut": {
+        "description": "What one revenue (or expense) figure is made of: the parts add up to `total_cents`.",
+        "properties": {
+          "book_cents": {
+            "title": "Book Cents",
+            "type": "integer"
+          },
+          "cash_cents": {
+            "title": "Cash Cents",
+            "type": "integer"
+          },
+          "open_cents": {
+            "title": "Open Cents",
+            "type": "integer"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          },
+          "unknown_cents": {
+            "default": 0,
+            "title": "Unknown Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_cents",
+          "cash_cents",
+          "open_cents",
+          "book_cents"
+        ],
+        "title": "FigurePartsOut",
         "type": "object"
       },
       "Firma": {
@@ -1550,15 +1651,8 @@
             "type": "array"
           },
           "expense_cents": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expense Cents"
+            "title": "Expense Cents",
+            "type": "integer"
           },
           "last_upload": {
             "anyOf": [
@@ -1598,6 +1692,14 @@
             "title": "Other Currencies",
             "type": "array"
           },
+          "parts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CurrencyPartsOut"
+            },
+            "default": {},
+            "title": "Parts",
+            "type": "object"
+          },
           "period": {
             "$ref": "#/components/schemas/LedgerPeriodOut"
           },
@@ -1605,24 +1707,9 @@
             "title": "Possible Duplicates",
             "type": "integer"
           },
-          "profit_overlap": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ProfitOverlapOut"
-            },
-            "title": "Profit Overlap",
-            "type": "array"
-          },
           "revenue_cents": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revenue Cents"
+            "title": "Revenue Cents",
+            "type": "integer"
           },
           "rows": {
             "title": "Rows",
@@ -2443,50 +2530,6 @@
           "decision_note"
         ],
         "title": "PlanChangeView",
-        "type": "object"
-      },
-      "ProfitOverlapOut": {
-        "description": "A customer or supplier with an open invoice AND an unmatched bank line in the profit view:\nthe sums cannot tell it from one sale counted twice, so revenue and expense are not computed.",
-        "properties": {
-          "cash_cents": {
-            "title": "Cash Cents",
-            "type": "integer"
-          },
-          "cash_rows": {
-            "title": "Cash Rows",
-            "type": "integer"
-          },
-          "counterparty": {
-            "title": "Counterparty",
-            "type": "string"
-          },
-          "currency": {
-            "title": "Currency",
-            "type": "string"
-          },
-          "direction": {
-            "title": "Direction",
-            "type": "string"
-          },
-          "open_cents": {
-            "title": "Open Cents",
-            "type": "integer"
-          },
-          "open_rows": {
-            "title": "Open Rows",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "direction",
-          "currency",
-          "counterparty",
-          "open_cents",
-          "open_rows",
-          "cash_cents",
-          "cash_rows"
-        ],
-        "title": "ProfitOverlapOut",
         "type": "object"
       },
       "ProposeRequest": {
