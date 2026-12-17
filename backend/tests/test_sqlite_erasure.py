@@ -56,6 +56,7 @@ def test_the_scan_sees_names_after_a_plain_delete_so_the_erasure_test_is_not_bli
     _plant_checkpoints(path, org, job, ERASED_NAMES)
     assert all(n.encode() in _bytes(path) for n in ERASED_NAMES)
     conn = sqlite3.connect(path)
+    conn.execute("PRAGMA secure_delete=OFF")  # some builds (Debian's) default to ON; the control must not depend on it
     conn.execute("DELETE FROM checkpoints")
     conn.execute("DELETE FROM writes")
     conn.commit()
