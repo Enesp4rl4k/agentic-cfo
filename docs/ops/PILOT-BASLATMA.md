@@ -1,6 +1,6 @@
 # Tiphys pilotu: başlatma rehberi (1 sayfa)
 
-Tiphys bu bilgisayarda çalışır; verileriniz bu bilgisayardan dışarı çıkmaz. Terminal açmanız gerekmez.
+Tiphys bu bilgisayarda çalışır. Pilot kipinde Tiphys verilerinizi kendisi dışarı göndermez: yapay zekâ servisi, e-posta, hata izleme ve kur servisi kapalıdır; veritabanı bu bilgisayardaki dosyadır. İki küçük istisna: (1) ilk kurulumda programlar internetten indirilir; (2) tarayıcınız bazı ekranlardaki küçük animasyonları lottie.host sitesinden indirir (verileriniz gitmez, ama o site bilgisayarınızın internet adresini görür). Ayarlar'dan Slack, GİB, banka gibi bir bağlantıyı siz kurmazsanız başka hiçbir yere bağlanmaz. Terminal açmanız gerekmez.
 
 ## Pilottan bir gün önce (yaklaşık 30 dakika, internet gerekir)
 

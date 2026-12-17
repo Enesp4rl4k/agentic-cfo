@@ -37,3 +37,15 @@ Sınırlar (dürüstçe): `LOCAL_PILOT_BIND` bir beyandır, ağ yığınından o
 - Şirket silme işi (7 gün sonra) artık SQLite dosyalarını da temizler: `checkpoint_data.erase_org_checkpoints_file` (LangGraph `checkpoints`/`writes`) ve `sqlite_erasure.erase_org_agent_memory_file` (`agent_memory.db`). Silme `secure_delete=ON` ile yapılır, WAL katlanır, dosya `VACUUM` edilir; boş sayfalarda isim kalmaz (`tests/test_sqlite_erasure.py` dosyayı baytlarıyla tarar). Postgres yolu zaten işlem içinde siliyordu (`erase_org_checkpoints`).
 - "Bütün pilot verisini sil": `Tiphys-Pilot-Verisini-Sil.cmd`. Neyi sileceğini listeler, `SIL` yazdırır, yalnızca `<depo>\pilot-*` altındaki, işaret dosyası (`.tiphys-pilot-veri`) olan, bağlantı (junction/symlink) içermeyen klasörü siler, sonra yok olduğunu doğrular (`tests/test_pilot_wipe_script.py`).
 - Denetim günlüğü (`audit_logs`): bkz. PR açıklaması. Satır kalır, e-posta/IP/gövde silinir (`org_erasure.RETAINED`, 5 yıl, "never deleted" kararı).
+
+## Dışarı giden yollar (pilot kipinde)
+
+Betik, derlemeden sonra kendi ortamından kullanıcının bütün değişkenlerini siler (yalnızca Windows'un gerektirdikleri kalır: PATH, SystemRoot, TEMP, ...), sonra kendi değerlerini koyar. Böylece kullanıcının `OPENAI_API_KEY`, `DATABASE_URL`, `SENTRY_DSN`, `OTEL_*`, `SMTP_*`, proxy, `REDIS_URL`, `PYTHONPATH` gibi değişkenleri arka uca ve ekrana geçmez. Çalışma klasörü `pilot-veri\veri` olduğu için `.env` yüklenmez (orada yok). Ayrıca: `LLM_DATA_MODE=off`, `LLM_ORG_MAY_RELAX=false`, `SMTP_HOST=`, `SENTRY_DSN=`, `TCMB_API_KEY=`, `OTEL_SDK_DISABLED=true`, `OUTBOX_TRANSPORT=noop`, `NEXT_TELEMETRY_DISABLED=1`.
+
+Açıkken kalan yollar:
+1. Kurulum (yalnızca ilk seferde ve paket değişince): pip/npm paket indirir (PyPI, npm kayıt defteri). Kullanıcı verisi yok.
+2. Tarayıcı: `frontend/src/components/ui/lottie-player.tsx` animasyonları `https://lottie.host/...` adresinden alır (GET; veri gönderilmez, IP görünür). Ürün ekranına dokunmadım; istenirse ayrı iş.
+3. Kullanıcının kendi kurduğu bağlantılar (Ayarlar/Entegrasyonlar: Slack/Teams/özel webhook, GİB, açık bankacılık, GitHub, Parasut): yalnızca sahip bir adres/anahtar girerse ve ilgili ekranı kullanırsa. Anahtarsız hiçbiri çağrılmaz.
+4. Kur servisi (TCMB EVDS) anahtar ister (`TCMB_API_KEY`); anahtar temizlenir, çağrı yapılmaz. LLM `off` modunda hiçbir LLM/gömme çağrısı yapılmaz (`platform/llm_egress/policy.py`).
+
+Ölçüm: çalışan arka uç ve ekran süreçlerinin açık TCP bağlantıları yalnızca 127.0.0.1 idi (dinleyenler 127.0.0.1:8000 ve :3000).

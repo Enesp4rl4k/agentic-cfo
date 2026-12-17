@@ -40,6 +40,22 @@ function Baslik($m) { Write-Host ""; Write-Host ("== " + $m) -ForegroundColor Cy
 function Hata($m) { Write-Host ""; Write-Host ("HATA: " + $m) -ForegroundColor Red }
 function Bitir($kod) { exit $kod }
 
+function Join-Args($liste) {
+    # Windows PowerShell 5.1 Start-Process -ArgumentList birlestirirken tirnak EKLEMEZ: bosluklu ya da Turkce harfli bir yol
+    # (C:\Users\Ali Veli\...) tek bir arguman olarak gitmez. Bosluk, tirnak ya da ASCII disi harf iceren her arguman tirnaklanir.
+    $parcalar = @()
+    foreach ($a in $liste) {
+        $t = "" + $a
+        if ($t -eq "" -or $t -match '[\s"&|<>^%()!]' -or $t -match '[^\x20-\x7E]') {
+            $t = $t -replace '(\\*)"', '$1$1\"'
+            $t = $t -replace '(\\+)$', '$1$1'
+            $t = '"' + $t + '"'
+        }
+        $parcalar += $t
+    }
+    return ($parcalar -join " ")
+}
+
 # ---------------------------------------------------------------- yardımcılar
 
 function Get-DosyaOzeti($yollar) {
@@ -114,6 +130,51 @@ function Test-KayitliIslemCanli($kayit) {
     return ($cim.CreationDate.ToUniversalTime().ToString("o") -eq $kayit.basladi)
 }
 
+function Clear-Ortam {
+    # Alt islemler (arka uc, ekran) kullanicinin ortam degiskenlerini MIRAS ALMAZ: ayarli bir LLM/SMTP/Sentry/OTel anahtari,
+    # DATABASE_URL, REDIS_URL, proxy vb. veri disari cikarmasin ya da baska bir veritabanina baglanmasin. Yalnizca Windows'un
+    # calismak icin gerektirdigi degiskenler kalir. Etki: yalnizca bu betik sureci ve cocuklari (sistemi/kullaniciyi degistirmez).
+    $kalsin = @("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATH", "PATHEXT", "TEMP", "TMP", "USERPROFILE", "APPDATA",
+        "LOCALAPPDATA", "HOMEDRIVE", "HOMEPATH", "USERNAME", "USERDOMAIN", "COMPUTERNAME", "OS", "NUMBER_OF_PROCESSORS",
+        "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER", "PROCESSOR_LEVEL", "PROCESSOR_REVISION", "PROGRAMFILES",
+        "PROGRAMFILES(X86)", "PROGRAMW6432", "PROGRAMDATA", "COMMONPROGRAMFILES", "COMMONPROGRAMFILES(X86)", "COMMONPROGRAMW6432",
+        "ALLUSERSPROFILE", "PUBLIC", "LOGONSERVER", "SESSIONNAME", "DRIVERDATA", "PSMODULEPATH")
+    $silinen = @()
+    foreach ($ad in @([System.Environment]::GetEnvironmentVariables("Process").Keys)) {
+        if ($kalsin -notcontains ("" + $ad).ToUpperInvariant()) {
+            [System.Environment]::SetEnvironmentVariable($ad, $null, "Process")
+            $silinen += $ad
+        }
+    }
+    return $silinen
+}
+
+function Save-Islemler($bilgi) {
+    $bilgi | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $PidDosyasi -Encoding ASCII
+}
+
+function Start-Kayitli($grup, $exe, $argumanlar, $calismaYeri, $out, $err, $adres) {
+    # Islemi baslatir ve HEMEN (saglikli olmasini beklemeden) kayda yazar: pencere kapanirsa da Durdur/Sil bu islemi bulur.
+    $p = Start-Process -FilePath $exe -ArgumentList (Join-Args $argumanlar) -WorkingDirectory $calismaYeri -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput $out -RedirectStandardError $err
+    $bilgi = Read-Islemler
+    $yeni = @{ adres = $adres; arkaAdres = ""; arkauc = @(); onuc = @(); basladi = (Get-Date).ToUniversalTime().ToString("o") }
+    if ($bilgi) { foreach ($k in @("adres", "arkaAdres", "arkauc", "onuc", "basladi")) { if ($null -ne $bilgi.$k) { $yeni[$k] = $bilgi.$k } } }
+    $yeni[$grup] = @(Get-IslemAgaci $p.Id)
+    Save-Islemler $yeni
+    return $p
+}
+
+function Update-Kayit($grup, $kokPid) {
+    $bilgi = Read-Islemler
+    if (-not $bilgi) { return @() }
+    $yeni = @{ adres = $bilgi.adres; arkaAdres = $bilgi.arkaAdres; arkauc = @($bilgi.arkauc); onuc = @($bilgi.onuc); basladi = $bilgi.basladi }
+    $agac = @(Get-IslemAgaci $kokPid)
+    $yeni[$grup] = $agac
+    Save-Islemler $yeni
+    return $agac
+}
+
 function Read-Islemler {
     if (-not (Test-Path -LiteralPath $PidDosyasi)) { return $null }
     try { return (Get-Content -LiteralPath $PidDosyasi -Raw | ConvertFrom-Json) } catch { return $null }
@@ -129,7 +190,14 @@ function Stop-KayitliIslemler($bilgi) {
     # Yalnızca kayıtlı (pid, başlama zamanı) çifti hâlâ eşleşiyorsa durdurur. Torunlar önce (büyük PID'den küçüğe).
     foreach ($grup in @($bilgi.arkauc, $bilgi.onuc)) {
         if (-not $grup) { continue }
-        foreach ($k in (@($grup) | Sort-Object { [int]$_.pid } -Descending)) {
+        $kayitli = @($grup)
+        # Kayit alindiktan sonra dogan torunlar (venv launcher'in gercek yorumlayicisi) kokten yeniden bulunur; kok pid+zaman eslesmeli.
+        if ($kayitli.Count -gt 0 -and (Test-KayitliIslemCanli $kayitli[0])) {
+            $bilinen = @{}
+            foreach ($k in $kayitli) { $bilinen[[int]$k.pid] = $true }
+            foreach ($k in @(Get-IslemAgaci ([int]$kayitli[0].pid))) { if (-not $bilinen.ContainsKey([int]$k.pid)) { $kayitli += $k } }
+        }
+        foreach ($k in ($kayitli | Sort-Object { [int]$_.pid } -Descending)) {
             if (Test-KayitliIslemCanli $k) { try { Stop-Process -Id ([int]$k.pid) -Force -ErrorAction Stop } catch { } }
         }
     }
@@ -296,7 +364,7 @@ function Read-GizliDosya {
 function Invoke-Adim($ad, $exe, $argumanlar, $calismaYeri, $kayitAdi) {
     $log = Join-Path $Kayit $kayitAdi
     $hataLog = $log + ".hata"
-    $p = Start-Process -FilePath $exe -ArgumentList $argumanlar -WorkingDirectory $calismaYeri -NoNewWindow -Wait -PassThru `
+    $p = Start-Process -FilePath $exe -ArgumentList (Join-Args $argumanlar) -WorkingDirectory $calismaYeri -NoNewWindow -Wait -PassThru `
         -RedirectStandardOutput $log -RedirectStandardError $hataLog
     if ($p.ExitCode -ne 0) {
         Hata "$ad başarısız oldu (çıkış kodu $($p.ExitCode))."
@@ -378,16 +446,24 @@ function Invoke-Baslat {
         Invoke-Adim "Python paketlerinin kurulumu" $venvPy @("-m", "pip", "install", "--disable-pip-version-check", "-r", "requirements.txt", "-c", "constraints.txt") $ArkaUc "kurulum-pip.log"
         Set-Content -LiteralPath $damgaPy -Value $gerekenler -Encoding ASCII
     }
-    $npmCmd = Join-Path (Split-Path $node.yol -Parent) "npm.cmd"
-    if (-not (Test-Path -LiteralPath $npmCmd)) { $npmCmd = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source }
+    # npm, cmd.exe araciligi olmadan dogrudan node ile calistirilir (C:\Program Files\nodejs gibi bosluklu yollarda .cmd tirnak sorunu cikarir).
+    $npmJs = Join-Path (Split-Path $node.yol -Parent) "node_modules\npm\bin\npm-cli.js"
+    if (-not (Test-Path -LiteralPath $npmJs)) {
+        Hata "npm bulunamadi ($npmJs). Node.js'i https://nodejs.org adresinden yeniden kurun."
+        Bitir 1
+    }
     $kilit = Get-DosyaOzeti @((Join-Path $OnUc "package-lock.json"))
     $damgaNpm = Join-Path $OnUc "node_modules\.pilot-kurulum"
     $nodeKurulu = (Test-Path -LiteralPath $damgaNpm) -and ((Get-Content -LiteralPath $damgaNpm -Raw).Trim() -eq $kilit)
     if ($nodeKurulu) { Yaz "  Ekran paketleri kurulu." } else {
         Yaz "  Ekran paketleri indiriliyor ve kuruluyor (birkaç dakika)..."
-        Invoke-Adim "Ekran paketlerinin kurulumu" $npmCmd @("ci", "--no-audit", "--no-fund") $OnUc "kurulum-npm.log"
+        Invoke-Adim "Ekran paketlerinin kurulumu" $node.yol @($npmJs, "ci", "--no-audit", "--no-fund") $OnUc "kurulum-npm.log"
         Set-Content -LiteralPath $damgaNpm -Value $kilit -Encoding ASCII
     }
+
+    # Buradan sonrasi (derleme, arka uc, ekran) kullanicinin ortamini miras almaz.
+    $temizlenen = Clear-Ortam
+    Yaz "  Ortam temizlendi: $($temizlenen.Count) değişken alt işlemlere GEÇMEZ (anahtarlar, DATABASE_URL, proxy vb.)."
 
     # 4) Kapılar ve ekran derlemesi
     Baslik "4/6  Kapılar ve ekran derlemesi"
@@ -407,7 +483,7 @@ function Invoke-Baslat {
         $env:NEXTAUTH_URL = $onAdres
         $env:NEXTAUTH_SECRET = $g["NEXTAUTH_SECRET"]
         $env:NEXT_TELEMETRY_DISABLED = "1"
-        Invoke-Adim "Ekran derlemesi" $npmCmd @("run", "build") $OnUc "kurulum-derleme.log"
+        Invoke-Adim "Ekran derlemesi" $node.yol @($npmJs, "run", "build") $OnUc "kurulum-derleme.log"
         Set-Content -LiteralPath $derlemeDamga -Value $beklenen -Encoding ASCII
     }
 
@@ -432,10 +508,22 @@ function Invoke-Baslat {
     $env:NEXTAUTH_URL = $onAdres
     $env:BACKEND_INTERNAL_URL = $arkaAdres
     $env:PYTHONUTF8 = "1"
+    # Veri disari cikmasin: dil modeli kapali, e-posta/hata izleme/telemetri/kur servisi anahtarsiz.
+    $env:NEXT_TELEMETRY_DISABLED = "1"
+    $env:LLM_DATA_MODE = "off"
+    $env:LLM_ORG_MAY_RELAX = "false"
+    $env:SMTP_HOST = ""
+    $env:SENTRY_DSN = ""
+    $env:TCMB_API_KEY = ""
+    $env:OTEL_SDK_DISABLED = "true"
+    $env:DATABASE_URL_OVERRIDE = ""
     $arkaOut = Join-Path $Kayit "arkauc.log"
     $arkaErr = Join-Path $Kayit "arkauc.hata.log"
-    $arka = Start-Process -FilePath $venvPy -ArgumentList @("-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "$arkaKapi", "--app-dir", $ArkaUc) `
-        -WorkingDirectory $Calisma -WindowStyle Hidden -PassThru -RedirectStandardOutput $arkaOut -RedirectStandardError $arkaErr
+    $arka = Start-Kayitli "arkauc" $venvPy @("-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "$arkaKapi", "--app-dir", $ArkaUc) `
+        $Calisma $arkaOut $arkaErr $onAdres
+    $bilgiA = Read-Islemler
+    $bilgiA.arkaAdres = $arkaAdres
+    Save-Islemler $bilgiA
     $saglikli = $false
     for ($i = 0; $i -lt 180; $i++) {
         Start-Sleep -Seconds 1
@@ -443,7 +531,7 @@ function Invoke-Baslat {
         if (Test-Url "$arkaAdres/health" 3) { $saglikli = $true; break }
         if (($i % 15) -eq 14) { Yaz "  hâlâ açılıyor ($($i + 1) sn)..." }
     }
-    $arkaAgac = @(Get-IslemAgaci $arka.Id)
+    $arkaAgac = @(Update-Kayit "arkauc" $arka.Id)
     if (-not $saglikli) {
         Hata "Arka uç açılamadı."
         Yaz "Son satırlar:"
@@ -451,6 +539,7 @@ function Invoke-Baslat {
         Yaz ""
         Yaz "Ne yapmalı: bu pencereyi ve yukarıdaki satırları ekran görüntüsü olarak gönderin. Kayıt dosyası: $arkaErr"
         foreach ($k in $arkaAgac) { if (Test-KayitliIslemCanli $k) { Stop-Process -Id ([int]$k.pid) -Force -ErrorAction SilentlyContinue } }
+        Remove-Item -LiteralPath $PidDosyasi -Force -ErrorAction SilentlyContinue
         Bitir 1
     }
     Yaz "  Arka uç hazır ($arkaAdres)."
@@ -462,15 +551,14 @@ function Invoke-Baslat {
     $onErr = Join-Path $Kayit "ekran.hata.log"
     $env:PORT = "$onKapi"
     $env:HOSTNAME = "127.0.0.1"
-    $on = Start-Process -FilePath $node.yol -ArgumentList @($nextBin, "start", "-H", "127.0.0.1", "-p", "$onKapi") `
-        -WorkingDirectory $OnUc -WindowStyle Hidden -PassThru -RedirectStandardOutput $onOut -RedirectStandardError $onErr
+    $on = Start-Kayitli "onuc" $node.yol @($nextBin, "start", "-H", "127.0.0.1", "-p", "$onKapi") $OnUc $onOut $onErr $onAdres
     $onSaglikli = $false
     for ($i = 0; $i -lt 90; $i++) {
         Start-Sleep -Seconds 1
         if ($on.HasExited) { break }
         if (Test-Url "$onAdres/" 5) { $onSaglikli = $true; break }
     }
-    $onAgac = @(Get-IslemAgaci $on.Id)
+    $onAgac = @(Update-Kayit "onuc" $on.Id)
     if (-not $onSaglikli) {
         Hata "Ekran açılamadı."
         Yaz (Get-SonSatirlar (Get-Content -LiteralPath $onErr -ErrorAction SilentlyContinue) 12)
@@ -478,10 +566,9 @@ function Invoke-Baslat {
         Yaz ""
         Yaz "Ne yapmalı: bu yazıyı bana gönderin; arka uç kapatılıyor. Kayıt dosyası: $onErr"
         foreach ($k in ($onAgac + $arkaAgac)) { if (Test-KayitliIslemCanli $k) { Stop-Process -Id ([int]$k.pid) -Force -ErrorAction SilentlyContinue } }
+        Remove-Item -LiteralPath $PidDosyasi -Force -ErrorAction SilentlyContinue
         Bitir 1
     }
-    $kayitJson = @{ adres = $onAdres; arkaAdres = $arkaAdres; arkauc = $arkaAgac; onuc = $onAgac; basladi = (Get-Date).ToUniversalTime().ToString("o") }
-    $kayitJson | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $PidDosyasi -Encoding ASCII
     $sure = [Math]::Round(((Get-Date) - $baslama).TotalSeconds)
     Baslik "HAZIR ($sure sn)"
     Yaz "  Tarayıcıda açılacak adres: $onAdres"
@@ -489,6 +576,8 @@ function Invoke-Baslat {
     Yaz "  İşiniz bitince Tiphys-Durdur dosyasına çift tıklayın. Veriler silinmez."
     if (-not $TarayiciAcma) { Start-Process $onAdres }
 }
+
+if ($env:TIPHYS_PILOT_YARDIMCI_TEST -eq "1") { return }   # testler: yalnizca islevleri yukler
 
 switch ($Islem) {
     "baslat" { Invoke-Baslat }
