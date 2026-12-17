@@ -231,12 +231,12 @@ export function LedgerCard() {
             <>
               <div>
                 <dt className="text-xs text-muted-foreground">{copy.revenue}</dt>
-                <dd className="font-medium tabular-nums">{fmtIn(summary.revenue_cents / 100, summary.currency)}</dd>
+                <dd className="font-medium tabular-nums">{summary.revenue_cents == null ? copy.figureMissing : fmtIn(summary.revenue_cents / 100, summary.currency)}</dd>
                 {periodNote}
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">{copy.expense}</dt>
-                <dd className="font-medium tabular-nums">{fmtIn(summary.expense_cents / 100, summary.currency)}</dd>
+                <dd className="font-medium tabular-nums">{summary.expense_cents == null ? copy.figureMissing : fmtIn(summary.expense_cents / 100, summary.currency)}</dd>
                 {periodNote}
               </div>
             </>

@@ -166,6 +166,34 @@ describe("Karar Paketi paneli", () => {
     expect(optionsSection.getByText("Hesaplanamadı")).toBeInTheDocument();
   });
 
+  it("writes every amount in the report's own currency, says what months it covers and never a raw category key", async () => {
+    // The rehearsal's mixed file: one month, five rows, euro amounts: "₺7.000" and "other_expense ₺1.251" before.
+    packet.getDecisionPacket.mockResolvedValue({
+      ...full,
+      situation: {
+        ...full.situation,
+        currency: "EUR",
+        currency_note: "Ayrıca ₺7.500,00 gelir var, EUR'ye çevrilmedi.",
+        period_months: 1,
+        period_from: "2026-12",
+        period_to: "2026-12",
+        revenue_12m: null,
+        revenue_period: 700_000,
+        top_opex_category: "other_expense",
+        top_opex_amount: 125_050,
+      },
+    });
+    renderWithQuery(<DecisionPacketPanel jobId="job-1" />);
+    const situation = within(await screen.findByLabelText("Durum"));
+    expect(situation.getByText(/Gelir \(Aralık 2026\)/)).toBeInTheDocument();
+    expect(situation.getByText(/€7\.000/)).toBeInTheDocument();
+    expect(situation.getByText(/Diğer gider/)).toHaveTextContent("€1.251");
+    expect(situation.queryByText(/12 aylık gelir/)).toBeNull();
+    expect(situation.queryByText(/other_expense/)).toBeNull();
+    expect(situation.queryByText(/₺7\.000/)).toBeNull();
+    expect(situation.getByText(/₺7\.500,00 gelir var, EUR'ye çevrilmedi/)).toBeInTheDocument();
+  });
+
   it("answers the four questions on one screen", async () => {
     packet.getDecisionPacket.mockResolvedValue(full);
     renderWithQuery(<DecisionPacketPanel jobId="job-1" />);
@@ -178,7 +206,7 @@ describe("Karar Paketi paneli", () => {
 
     // 1. Ne oldu?
     expect(screen.getByText("9.5 ay")).toBeInTheDocument();
-    expect(screen.getByText(/salary ·/)).toBeInTheDocument();
+    expect(screen.getByText(/Maaşlar ·/)).toBeInTheDocument();
 
     // 2. Seçenekler + sonuçları (baseline referans, preset sonuçlu).
     //    Recorder'ın <select> de aynı seçenek adlarını taşıdığı için

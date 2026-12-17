@@ -10,8 +10,10 @@ import { formatCurrency } from "@/lib/utils";
 /** One non-base currency, summed on its own (backend app/core/currency_totals.py). Kuruş. */
 export interface OtherCurrency {
   currency: string;
-  revenue_cents?: number;
-  expense_cents?: number;
+  revenue_cents?: number | null;
+  expense_cents?: number | null;
+  /** True when revenue/expense are left out because they may count one sale twice. */
+  profit_overlap?: boolean;
   cash_in_cents?: number;
   cash_out_cents?: number;
   rows?: number;

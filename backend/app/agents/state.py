@@ -34,6 +34,9 @@ class StepLog:
     ok: bool
     detail: str | None = None
     confidence: float | None = None  # 0–1
+    # None: read `ok`. "skipped": the step did not run by choice (e.g. AI is off), which is not a failure.
+    # "held": the step is the gate itself and asked for a person (the verifier): a question for the owner, not a fault.
+    status: str | None = None
 
 
 # ---------------------------------------------------------------------------

@@ -576,6 +576,11 @@ async def ledger_summary(db: AsyncSession, org_id: str, period: Period | None = 
         key = "cash_in_cents" if r.direction == "income" else "cash_out_cents"
         months[month_of(r.transaction_date)][key] += r.amount_cents
     earned = [r for r in profit if r.category not in BILANCO_KATEGORILERI]
+    from app.services.profit_overlap import mask_overlaps, profit_overlaps
+
+    # A pair the sums cannot tell from a double count (`profit_overlap`): no revenue or expense figure, not a guess.
+    every = await profit_overlaps(db, org_id, view.profit)
+    overlap = [o for o in every if o["currency"] == headline] if headline else []
     return {
         "last_upload": await _last_upload(db, org_id),
         "open_items": await _open_items_summary(db, org_id, view.base_currency),
@@ -584,10 +589,11 @@ async def ledger_summary(db: AsyncSession, org_id: str, period: Period | None = 
         "base_state": eb.state,
         "base_confirmed": eb.confirmed,
         "confirm_path": eb.confirm_path,
-        "revenue_cents": sum(r.amount_cents for r in earned if r.direction == "income"),
-        "expense_cents": sum(r.amount_cents for r in earned if r.direction != "income"),
-        "other_currencies": foreign_summaries(view.profit, view.cash, headline),
-        "currency_totals": foreign_summaries(view.profit, view.cash, None),
+        "revenue_cents": None if overlap else sum(r.amount_cents for r in earned if r.direction == "income"),
+        "expense_cents": None if overlap else sum(r.amount_cents for r in earned if r.direction != "income"),
+        "profit_overlap": every,
+        "other_currencies": mask_overlaps(foreign_summaries(view.profit, view.cash, headline), every),
+        "currency_totals": mask_overlaps(foreign_summaries(view.profit, view.cash, None), every),
         "possible_duplicates": view.possible_duplicates,
         "period": view.period.as_dict(),
         "months": [{"month": m, **months[m]} for m in view.months],

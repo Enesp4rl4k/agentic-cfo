@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.currency_totals import foreign_summaries, split_by_currency
 from app.services.ledger import Period, company_rows, day_of
+from app.services.profit_overlap import profit_overlaps
 
 _MONTH = re.compile(r"^\d{4}-\d{2}$")
 
@@ -47,12 +48,16 @@ class LedgerView:
     # How `base_currency` was decided (`core/currency_totals.effective_base`): confirmed, single_unconfirmed,
     # or ambiguous (the dominant currency by row count, labelled as such: no single headline exists).
     base_state: str = "confirmed"
+    # Pairs (an invoice still open + a bank line of the same party) the profit figures cannot tell from a double
+    # count (`profit_overlap`): while any stands, the P&L says "not computed" instead of a sum that may count twice.
+    profit_overlap: list[dict[str, Any]] | None = None
 
     def for_pipeline(self) -> dict[str, Any]:
         return {
             "profit": self.profit, "cash": self.cash,
             "base_currency": self.base_currency, "foreign": self.foreign or [],
             "base_state": self.base_state,
+            "profit_overlap": self.profit_overlap or [],
         }
 
 
@@ -106,6 +111,7 @@ async def ledger_view(db: AsyncSession, org_id: str, period: Period | None = Non
     profit, _ = split_by_currency(rows.profit, base)
     cash, _ = split_by_currency(rows.cash, base)
     foreign = foreign_summaries(rows.profit, rows.cash, base)
+    overlap = [o for o in await profit_overlaps(db, org_id, rows.profit) if o["currency"] == base]
     return LedgerView(
         profit=[_as_transaction(r, rows.reclass_of_period.get(r.id)) for r in profit],
         cash=[_as_transaction(r) for r in cash],
@@ -114,6 +120,7 @@ async def ledger_view(db: AsyncSession, org_id: str, period: Period | None = Non
         base_currency=base,
         foreign=foreign,
         base_state=rows.effective.state,
+        profit_overlap=overlap,
     )
 
 
