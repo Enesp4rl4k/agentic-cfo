@@ -144,7 +144,7 @@ describe("which account, and the sign question", () => {
           options: ["sign_correct", "sign_inverted", "mixed"],
           question: {
             ...fileQuestionFixture.question,
-            totals: { as_read: { income: 270000, expense: 30000 }, inverted: { income: 30000, expense: 270000 } },
+            totals_by_currency: [{ currency: "", as_read: { income: 270000, expense: 30000 }, inverted: { income: 30000, expense: 270000 } }],
             uniform: false,
           },
         },
@@ -303,5 +303,44 @@ describe("hatırlanan ekstre yönleri", () => {
     expect(screen.getByRole("button", { name: "Karar geçmişi" })).toHaveAttribute("aria-expanded", "false");
     await user.click(screen.getByRole("button", { name: "Karar geçmişi" }));
     expect(screen.getByRole("button", { name: "Karar geçmişi" })).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+
+describe("the sign question of a list of invoices", () => {
+  const invoiceList = {
+    ...fileQuestionFixture,
+    reason: "sign_unconfirmed" as const,
+    identity: false,
+    options: ["sign_correct", "sign_inverted", "mixed"] as const,
+    question: {
+      ...fileQuestionFixture.question,
+      document_kind: "open_items" as const,
+      uniform: true,
+      totals_by_currency: [
+        { currency: "TRY", as_read: { income: 50_065_000, expense: 0 }, inverted: { income: 0, expense: 50_065_000 } },
+        { currency: "USD", as_read: { income: 480_000, expense: 0 }, inverted: { income: 0, expense: 480_000 } },
+      ],
+    },
+  };
+
+  it("totals each currency on its own line and never adds lira and dollars into one number", async () => {
+    listFileQuestions.mockResolvedValue({ files: [invoiceList], canRemember: true });
+    renderWithQuery(<BekleyenKayitlarPage />);
+    const box = await screen.findByTestId("sign-totals");
+    expect(box.textContent).toContain("500.650,00 TRY alacak");
+    expect(box.textContent).toContain("4.800,00 USD alacak");
+    expect(document.body.textContent).not.toContain("505.450");
+  });
+
+  it("speaks of invoices (alacak, borç), not of a bank statement (giriş, çıkış), and offers no remembered format", async () => {
+    listFileQuestions.mockResolvedValue({ files: [invoiceList], canRemember: true });
+    renderWithQuery(<BekleyenKayitlarPage />);
+    expect(await screen.findByText("Bu açık fatura listesinde kim kime ödeyecek?")).toBeInTheDocument();
+    expect(screen.getByText(/artı tutarlar size ödenecek \(alacak\)/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Evet: artı = bana ödenecek \(alacak\)/ })).toBeInTheDocument();
+    const card = screen.getByTestId("sign-totals").closest("div")!.parentElement!;
+    expect(card.textContent).not.toMatch(/giriş|çıkış|ekstre/);
+    expect(screen.queryByLabelText("Bu ekstre biçimi için cevabımı hatırla")).toBeNull();
   });
 });
