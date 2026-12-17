@@ -168,8 +168,12 @@ def scrub_exception(exc: BaseException | None, _memo: dict[int, BaseException] |
     memo[id(exc)] = new
     new.__traceback__ = exc.__traceback__
     if _depth < _MAX_CHAIN:
-        new.__cause__ = scrub_exception(exc.__cause__, memo, _depth + 1)
-        new.__context__ = scrub_exception(exc.__context__, memo, _depth + 1)
+        cause = scrub_exception(exc.__cause__, memo, _depth + 1)
+        if isinstance(cause, BaseException):
+            new.__cause__ = cause
+        context = scrub_exception(exc.__context__, memo, _depth + 1)
+        if isinstance(context, BaseException):
+            new.__context__ = context
     new.__suppress_context__ = exc.__suppress_context__  # last: assigning `__cause__` sets it
     return new
 
