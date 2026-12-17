@@ -476,6 +476,21 @@ export interface components {
             /** Weeks */
             weeks: components["schemas"]["RadarWeekOut"][];
         };
+        /** CurrencyPartsOut */
+        CurrencyPartsOut: {
+            /** At Most */
+            at_most: {
+                [key: string]: number;
+            };
+            /** Double Count */
+            double_count: components["schemas"]["DoubleCountOut"][];
+            expense: components["schemas"]["FigurePartsOut"];
+            income: components["schemas"]["FigurePartsOut"];
+            /** May Be Paid */
+            may_be_paid: {
+                [key: string]: number;
+            };
+        };
         /**
          * CurrencySubtotalOut
          * @description One non-base currency, summed on its own. Never added to the base figures.
@@ -493,14 +508,9 @@ export interface components {
             /** Currency */
             currency: string;
             /** Expense Cents */
-            expense_cents?: number | null;
-            /**
-             * Profit Overlap
-             * @default false
-             */
-            profit_overlap: boolean;
+            expense_cents: number;
             /** Revenue Cents */
-            revenue_cents?: number | null;
+            revenue_cents: number;
             /** Rows */
             rows: number;
         };
@@ -510,6 +520,26 @@ export interface components {
             note?: string | null;
             /** Self Decision Ack */
             self_decision_ack?: string | null;
+        };
+        /**
+         * DoubleCountOut
+         * @description An open invoice that a bank line nobody has tied to it may already have paid (`revenue_split`).
+         */
+        DoubleCountOut: {
+            /** At Most Cents */
+            at_most_cents: number;
+            /** Bank Cents */
+            bank_cents: number;
+            /** Counted Twice */
+            counted_twice: boolean;
+            /** Counterparty */
+            counterparty: string;
+            /** Direction */
+            direction: string;
+            /** Open Cents */
+            open_cents: number;
+            /** Reason */
+            reason: string;
         };
         /** Envelope[Baslangic] */
         Envelope_Baslangic_: {
@@ -570,6 +600,20 @@ export interface components {
             meta?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * FigurePartsOut
+         * @description What one revenue (or expense) figure is made of: the three parts add up to `total_cents`.
+         */
+        FigurePartsOut: {
+            /** Book Cents */
+            book_cents: number;
+            /** Cash Cents */
+            cash_cents: number;
+            /** Open Cents */
+            open_cents: number;
+            /** Total Cents */
+            total_cents: number;
         };
         /** Firma */
         Firma: {
@@ -753,7 +797,7 @@ export interface components {
             /** Currency Totals */
             currency_totals: components["schemas"]["CurrencySubtotalOut"][];
             /** Expense Cents */
-            expense_cents: number | null;
+            expense_cents: number;
             last_upload: components["schemas"]["LastUploadOut"] | null;
             /** Ledger Update */
             ledger_update?: string | null;
@@ -762,16 +806,18 @@ export interface components {
             open_items: components["schemas"]["OpenItemsOut"];
             /** Other Currencies */
             other_currencies: components["schemas"]["CurrencySubtotalOut"][];
+            /**
+             * Parts
+             * @default {}
+             */
+            parts: {
+                [key: string]: components["schemas"]["CurrencyPartsOut"];
+            };
             period: components["schemas"]["LedgerPeriodOut"];
             /** Possible Duplicates */
             possible_duplicates: number;
-            /**
-             * Profit Overlap
-             * @default []
-             */
-            profit_overlap: components["schemas"]["ProfitOverlapOut"][];
             /** Revenue Cents */
-            revenue_cents: number | null;
+            revenue_cents: number;
             /** Rows */
             rows: number;
         };
@@ -1102,27 +1148,6 @@ export interface components {
             threshold_changed_by_proposer: boolean;
             /** To Date */
             to_date: string;
-        };
-        /**
-         * ProfitOverlapOut
-         * @description A customer or supplier with an open invoice AND an unmatched bank line in the profit view:
-         *     the sums cannot tell it from one sale counted twice, so revenue and expense are not computed.
-         */
-        ProfitOverlapOut: {
-            /** Cash Cents */
-            cash_cents: number;
-            /** Cash Rows */
-            cash_rows: number;
-            /** Counterparty */
-            counterparty: string;
-            /** Currency */
-            currency: string;
-            /** Direction */
-            direction: string;
-            /** Open Cents */
-            open_cents: number;
-            /** Open Rows */
-            open_rows: number;
         };
         /** ProposeRequest */
         ProposeRequest: {

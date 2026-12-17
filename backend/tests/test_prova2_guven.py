@@ -17,7 +17,6 @@ from typing import Any
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import select
 
 from app.core import clock as _clock
 from app.models.agent_job import AgentJob
@@ -124,51 +123,6 @@ async def test_a_real_failure_is_listed_by_step_so_the_notice_can_name_it(env):
         await db.commit()
     (item,) = await kuyruk(client, headers)
     assert item["technical"] is True and item["failed_steps"] == ["cashflow"]
-
-
-# ── 3. one sale is not counted twice ─────────────────────────────────────────────────────────────────────────────
-
-async def test_bank_receipts_plus_open_invoices_of_the_same_customers_make_revenue_missing_not_a_double_sum(env):
-    from app.services.company_view import ledger_view
-    from app.services.ledger import ledger_summary
-
-    client, _, org_id, _ = env
-    await yukle(env, "banka-tl-ekstre.csv")
-    async with client._maker() as db:
-        alone = await ledger_summary(db, org_id)
-    assert alone["revenue_cents"] == 125_270_050 and alone["profit_overlap"] == []     # receipts alone: a plain figure
-
-    await yukle(env, "acik-alacaklar.csv")
-    await yukle(env, "acik-borclar.csv", yon="sign_inverted")
-    async with client._maker() as db:
-        both = await ledger_summary(db, org_id)
-        view = await ledger_view(db, org_id)
-    # Before: 175_335_050 = 125_270_050 receipts + 50_065_000 open invoices, and a net profit of 331.299,75.
-    (tl,) = [c for c in both["currency_totals"] if c["currency"] == "TRY"]
-    assert tl["revenue_cents"] is None and tl["expense_cents"] is None
-    assert {o["counterparty"] for o in both["profit_overlap"]} >= {"ÖRNEK MARKET ZİNCİRİ A.Ş."}
-    assert view is not None and view.profit_overlap
-
-    async with client._maker() as db:
-        jobs = (await db.execute(select(AgentJob).where(AgentJob.agent_type == "cfo"))).scalars().all()
-    held = [j for j in jobs if str(j.status) == "awaiting_review"][-1]
-    pnl = held.result_json["dashboard"]["pnl"] if "dashboard" in held.result_json else held.result_json["dashboard_json"]["pnl"]
-    assert pnl["computed"] is False and pnl["revenue"] is None and pnl["net_income"] is None
-    assert "aynı satış iki kez sayılırdı" in pnl["not_computed_reason"]
-    cash = held.result_json["dashboard"]["cashflow"] if "dashboard" in held.result_json else held.result_json["dashboard_json"]["cashflow"]
-    assert cash["net_change"] == -237_700.5                              # cash is untouched: it reads bank rows only
-
-
-def test_pnl_with_an_overlap_sums_nothing():
-    from app.agents.pnl_agent import _compute_pnl
-
-    rows = [{"amount_cents": 33_500_000, "currency": "TRY", "type": "income", "category": "revenue", "ledger_basis": "cash"},
-            {"amount_cents": 19_000_000, "currency": "TRY", "type": "income", "category": "revenue", "ledger_basis": "document"}]
-    overlap = [{"direction": "income", "currency": "TRY", "counterparty": "ÖRNEK MARKET", "open_cents": 1, "cash_cents": 1,
-                "open_rows": 1, "cash_rows": 1}]
-    assert _compute_pnl(rows, "TRY")["revenue"] == 52_500_000                 # the old sum
-    pnl = _compute_pnl(rows, "TRY", profit_overlap=overlap)
-    assert pnl["computed"] is False and pnl["revenue"] == 0 and "ÖRNEK MARKET" in pnl["not_computed_reason"]
 
 
 # ── 1. the decision packet ───────────────────────────────────────────────────────────────────────────────────────
@@ -283,75 +237,6 @@ async def test_a_duplicate_of_a_first_upload_that_still_awaits_approval_does_not
     assert (await _durum(env, first))[:2] == ("awaiting_review", True)
     kopya = await _bank(env, "banka-tl-kopya.csv", dublikat=True)
     assert await _durum(env, kopya) == ("awaiting_review", True, None)
-
-# ── the endpoint itself: a masked figure must pass the response model (it was a 500) ─────────────────────────────
-
-async def test_the_ledger_summary_endpoint_answers_with_missing_revenue_before_and_after_the_currency_is_chosen(env):
-    client, headers, _, _ = env
-    await yukle(env, "banka-tl-ekstre.csv")
-    await yukle(env, "acik-alacaklar.csv")
-
-    r = await client.get("/api/v1/ledger/summary", headers=headers)
-    assert r.status_code == 200, r.text                       # before the fix: ResponseValidationError (500)
-    before = r.json()["data"]
-    assert before["base_state"] == "ambiguous" and before["currency"] is None
-    (tl,) = [c for c in before["currency_totals"] if c["currency"] == "TRY"]
-    assert tl["revenue_cents"] is None and tl["expense_cents"] is None and tl["profit_overlap"] is True
-    assert tl["cash_in_cents"] == 125_270_050                 # the bank movements are untouched
-    assert {o["counterparty"] for o in before["profit_overlap"]} >= {"ÖRNEK MARKET ZİNCİRİ A.Ş."}
-
-    r = await client.post("/api/v1/org/base-currency", headers=headers, json={"currency": "TRY"})
-    assert r.status_code == 200, r.text
-    r = await client.get("/api/v1/ledger/summary", headers=headers)
-    assert r.status_code == 200, r.text
-    after = r.json()["data"]
-    assert after["base_state"] == "confirmed" and after["currency"] == "TRY"
-    assert after["revenue_cents"] is None and after["expense_cents"] is None       # missing, not 0
-    assert after["profit_overlap"] and after["profit_overlap"][0]["currency"] == "TRY"
-    assert after["open_items"]["receivable_cents"] == 50_065_000
-
-
-# ── the readers of a P&L that was not computed: each answers, and none writes 0 for the missing revenue ──────────
-
-async def test_every_reader_of_the_company_pnl_answers_and_shows_revenue_as_missing(env):
-    from app.agents.chat_agent import _build_executive_context
-
-    client, headers, _, _ = env
-    r = await client.post("/api/v1/org/base-currency", headers=headers, json={"currency": "TRY"})
-    assert r.status_code == 200, r.text
-    await yukle(env, "banka-tl-ekstre.csv")
-    await yukle(env, "acik-alacaklar.csv")
-
-    async def get(url):
-        r = await client.get(url, headers=headers)
-        assert r.status_code == 200, (url, r.status_code, r.text[:300])
-        return r.json()["data"]
-
-    summary = await get("/api/v1/ledger/summary")
-    assert summary["revenue_cents"] is None and summary["expense_cents"] is None
-    unified = await get("/api/v1/reports/unified/summary")
-    assert unified["executive_summary"]["headline_revenue"] == "—"                       # not "₺0"
-    cfo = next(s for s in unified["sections"] if s["section"].startswith("CFO"))
-    assert cfo["metrics"]["revenue"] == "—" and cfo["metrics"]["net_income"] == "—"
-    for url in ("/api/v1/briefing/monday", "/api/v1/briefing/weekly-change", "/api/v1/brief/morning",
-                "/api/v1/musavir-paketi/onizleme?ay=2026-12", "/api/v1/weekly-summary/prepared",
-                "/api/v1/agent-jobs/review-queue"):
-        await get(url)
-    r = await client.post("/api/v1/musavir-paketi/indir", headers=headers, json={"ay": "2026-12"})
-    assert r.status_code == 200 and r.content[:2] == b"PK"                                   # the workbook opens
-    from app.services.weekly_summary import SECTION_IDS
-
-    r = await client.post("/api/v1/weekly-summary/prepared", headers=headers,
-                          json={"included": list(SECTION_IDS), "hidden": [], "names_hidden": False})
-    assert r.status_code == 200, r.text
-    r = await client.post("/api/v1/ceo/synthesize", headers=headers, json={})
-    assert r.status_code == 200, r.text
-    fin = r.json()["data"]["financial_summary"]
-    assert {"revenue", "net_income"} <= set(fin["figures_not_computed"])
-    text = _build_executive_context(ceo_result={"financial_summary": fin})
-    assert "Revenue: hesaplanmadı" in text and "Net Income: hesaplanmadı" in text          # what the chat model reads
-    assert "Revenue: ₺0" not in text
-
 
 def test_the_chat_context_writes_a_computed_zero_as_zero_and_a_missing_figure_as_missing():
     from app.agents.chat_agent import _build_executive_context

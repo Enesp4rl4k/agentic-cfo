@@ -30,7 +30,9 @@ import {
   getProposedSettlements,
   resolveDuplicate,
   resolveSettlement,
+  type LedgerSummary,
 } from "@/lib/api/ledger";
+import { FigureSplit } from "@/components/ledger/FigureParts";
 
 import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
 import { refetchWhilePending, useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
@@ -39,6 +41,24 @@ const SUMMARY_KEY = ["ledger-summary"];
 const DUPLICATES_KEY = ["ledger-duplicates"];
 const SETTLEMENTS_KEY = ["ledger-settlements"];
 const INVALID_ID = "ledger-period-invalid";
+
+/** One currency's split of revenue or expense, in major units, with the notes of its own direction only. */
+function splitProps(summary: LedgerSummary, currency: string, kind: "income" | "expense") {
+  const mine = summary.parts?.[currency];
+  const p = mine?.[kind];
+  return {
+    parts: p ? { total: p.total_cents / 100, cash: p.cash_cents / 100, open: p.open_cents / 100, book: p.book_cents / 100 } : null,
+    notes: (mine?.double_count ?? [])
+      .filter((d) => d.direction === kind)
+      .map((d) => ({
+        direction: d.direction,
+        counterparty: d.counterparty,
+        reason: d.reason,
+        atMost: d.at_most_cents / 100,
+        countedTwice: d.counted_twice,
+      })),
+  };
+}
 
 /** The company's one record of its money, and the rows waiting for a person. */
 export function LedgerCard() {
@@ -231,12 +251,14 @@ export function LedgerCard() {
             <>
               <div>
                 <dt className="text-xs text-muted-foreground">{copy.revenue}</dt>
-                <dd className="font-medium tabular-nums">{summary.revenue_cents == null ? copy.figureMissing : fmtIn(summary.revenue_cents / 100, summary.currency)}</dd>
+                <dd className="font-medium tabular-nums">{fmtIn(summary.revenue_cents / 100, summary.currency)}</dd>
+                <FigureSplit kind="income" currency={summary.currency} {...splitProps(summary, summary.currency, "income")} />
                 {periodNote}
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">{copy.expense}</dt>
-                <dd className="font-medium tabular-nums">{summary.expense_cents == null ? copy.figureMissing : fmtIn(summary.expense_cents / 100, summary.currency)}</dd>
+                <dd className="font-medium tabular-nums">{fmtIn(summary.expense_cents / 100, summary.currency)}</dd>
+                <FigureSplit kind="expense" currency={summary.currency} {...splitProps(summary, summary.currency, "expense")} />
                 {periodNote}
               </div>
             </>
@@ -250,9 +272,11 @@ export function LedgerCard() {
             <div key={c.currency} className="rounded-md border border-border p-2">
               <dt className="text-xs font-medium text-muted-foreground">{shownCode(c.currency, t.otherCurrency.unknown)}</dt>
               <dd className="tabular-nums">
-                {copy.revenue}: {c.revenue_cents == null ? copy.figureMissing : fmtIn(c.revenue_cents / 100, c.currency)} ·{" "}
-                {copy.expense}: {c.expense_cents == null ? copy.figureMissing : fmtIn(c.expense_cents / 100, c.currency)}
+                {copy.revenue}: {fmtIn((c.revenue_cents ?? 0) / 100, c.currency)} · {copy.expense}:{" "}
+                {fmtIn((c.expense_cents ?? 0) / 100, c.currency)}
               </dd>
+              <FigureSplit kind="income" currency={c.currency} {...splitProps(summary, c.currency, "income")} />
+              <FigureSplit kind="expense" currency={c.currency} {...splitProps(summary, c.currency, "expense")} />
               {periodNote}
             </div>
           ))}

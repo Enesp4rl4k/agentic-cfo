@@ -104,10 +104,9 @@ async def build_facts(
             other_currencies=tuple(
                 (o["currency"], int(o["revenue_cents"]), int(o["expense_cents"]))
                 for o in (summary["other_currencies"] if headline else summary["currency_totals"])
-                if o["revenue_cents"] is not None  # None: a pair that may count twice; no figure rather than a guess
             ),
         )
-        if headline and summary["revenue_cents"] is not None and summary["expense_cents"] is not None:  # None: a pair that may count twice (`profit_overlap`)
+        if headline:
             fields.update(
                 revenue_cents=int(summary["revenue_cents"]), expense_cents=int(summary["expense_cents"]),
             )

@@ -271,37 +271,56 @@ describe("LedgerCard period", () => {
   });
 });
 
-describe("a revenue the records cannot tell from a double count is missing, never 0", () => {
-  const masked = { revenue_cents: null, expense_cents: null, profit_overlap: true };
+describe("what the revenue is made of", () => {
+  const parts = (over: Record<string, unknown> = {}) => ({
+    TRY: {
+      income: { total_cents: 175_335_050, cash_cents: 125_270_050, open_cents: 50_065_000, book_cents: 0 },
+      expense: { total_cents: 56_000_000, cash_cents: 50_000_000, open_cents: 6_000_000, book_cents: 0 },
+      double_count: [], at_most: { income: 0, expense: 0 }, may_be_paid: { income: 0, expense: 0 },
+      ...over,
+    },
+  });
 
-  it("no currency chosen: each currency's block says the figure is not calculated, not ₺0", async () => {
+  it("says received in the bank vs still uncollected, parts adding up to the figure", async () => {
+    serve(() => summary({ revenue_cents: 175_335_050, expense_cents: 56_000_000, parts: parts() }));
+    wrap();
+    const income = await screen.findByTestId("figure-split-income");
+    expect(income).toHaveTextContent("₺1.252.700,50 bankaya girdi, ₺500.650,00 henüz tahsil edilmedi");
+    expect(screen.getByTestId("figure-split-expense")).toHaveTextContent("₺500.000,00 ödendi, ₺60.000,00 henüz ödenmedi");
+    expect(screen.queryByTestId("double-count-income")).toBeNull();
+  });
+
+  it("an income double-count note names the amount and leaves expense alone", async () => {
+    const note = { direction: "income", counterparty: "Beta Holding A.S.", reason: "invoice_before_receipt", open_cents: 12_000_000,
+      bank_cents: 3_000_000, at_most_cents: 3_000_000, counted_twice: true };
+    serve(() => summary({ parts: parts({ double_count: [note], at_most: { income: 3_000_000, expense: 0 } }) }));
+    wrap();
+    expect(await screen.findByTestId("double-count-income")).toHaveTextContent("en çok ₺30.000,00 kadarı iki kez sayılmış olabilir");
+    expect(screen.getByTestId("double-count-income")).toHaveTextContent("Beta Holding A.S.");
+    expect(screen.queryByTestId("double-count-expense")).toBeNull();
+  });
+
+  it("a pending proposal says what may already be paid and that the total does not change", async () => {
+    const note = { direction: "income", counterparty: "KÜÇÜK BÜFE", reason: "proposal", open_cents: 2_450_000, bank_cents: 2_450_000,
+      at_most_cents: 2_450_000, counted_twice: false };
+    serve(() => summary({ parts: parts({ double_count: [note], may_be_paid: { income: 2_450_000, expense: 0 } }) }));
+    wrap();
+    const el = await screen.findByTestId("may-be-paid-income");
+    expect(el).toHaveTextContent("₺24.500,00 kadarı");
+    expect(el).toHaveTextContent("Toplam değişmez");
+    expect(screen.queryByTestId("double-count-income")).toBeNull();
+  });
+
+  it("no currency chosen: each currency block carries its own split", async () => {
     serve(() =>
       summary({
-        currency: null, base_state: "ambiguous", base_confirmed: false, revenue_cents: null, expense_cents: null,
-        currency_totals: [{ currency: "TRY", ...masked, cash_in_cents: 12_527_005_0, cash_out_cents: 0, rows: 27 }],
+        currency: null, base_state: "ambiguous", base_confirmed: false, revenue_cents: 0, expense_cents: 0,
+        currency_totals: [{ currency: "TRY", revenue_cents: 175_335_050, expense_cents: 56_000_000, cash_in_cents: 1, cash_out_cents: 1, rows: 3 }],
+        parts: parts(),
       }),
     );
     wrap();
     const block = await screen.findByTestId("per-currency-totals");
-    expect(block).toHaveTextContent("Gelir: Hesaplanmadı");
-    expect(block).toHaveTextContent("Gider: Hesaplanmadı");
-    expect(block).not.toHaveTextContent("₺0");
-  });
-
-  it("currency confirmed: the headline revenue and expense say so", async () => {
-    serve(() => summary({ revenue_cents: null, expense_cents: null, profit_overlap: [{ currency: "TRY", counterparty: "X" }] }));
-    wrap();
-    const missing = await screen.findAllByText(/Hesaplanmadı: aynı müşterinin açık faturası/);
-    expect(missing).toHaveLength(2);
-    for (const el of missing) expect(el.closest("div")).not.toHaveTextContent(/₺0(?![\d.,])/);
-  });
-
-  it("another currency with a masked revenue is listed as not calculated, not left out", async () => {
-    serve(() =>
-      summary({ other_currencies: [{ currency: "USD", ...masked, cash_in_cents: 100, cash_out_cents: 0, rows: 3 }] }),
-    );
-    wrap();
-    const lines = await screen.findByTestId("other-currency-lines");
-    expect(lines).toHaveTextContent("USD: gelir ve gider hesaplanmadı");
+    expect(block).toHaveTextContent("₺1.252.700,50 bankaya girdi, ₺500.650,00 henüz tahsil edilmedi");
   });
 });
