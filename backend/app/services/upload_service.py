@@ -110,6 +110,9 @@ class UploadResult:
     # "document.xlsx", so a job list, the setup page and an accountant's
     # client screen all showed the same word for every upload.
     original_name: str | None = None
+    # What the file was recognised as (`ingest.schemas`), kept on the job: a list of what is still unpaid and an
+    # invoice itself read differently (`revenue_split`). None where the caller does not recognise the file.
+    source_kind: str | None = None
 
 
 async def stream_to_disk(upload: UploadFile, ext: str, max_mb: int) -> UploadResult:
@@ -232,6 +235,7 @@ async def create_analysis_job(
         user_id=user_id,
         org_id=org_id,
         smmm_client_id=smmm_client_id,
+        result_metadata={"source_kind": result.source_kind} if result.source_kind else None,
     )
     db.add(job)
     if commit:
