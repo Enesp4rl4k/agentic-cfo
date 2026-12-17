@@ -146,6 +146,16 @@ async def delete_alias(
     return {"data": done, "error": None}
 
 
+@router.get("/ledger/settlements/assumed")
+async def get_assumed_settlements(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Invoices a built-in rule counted as paid (no person answered), newest first: what the owner may take back."""
+    from app.services.settlement_assumed import assumed_paid
+
+    return {"data": await assumed_paid(db, _org(user)), "error": None}
+
+
 @router.post(
     "/ledger/settlements/{match_id}/undo",
     dependencies=[Depends(require_writer)],

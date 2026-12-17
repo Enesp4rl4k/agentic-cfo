@@ -36,6 +36,7 @@ from app.core.currency_totals import (
     normalise,
 )
 from app.models.open_item import OpenItem
+from app.models.open_item_match import OpenItemMatch
 from app.services.bank_accounts import proven_balances
 from app.services.bank_balance import aged_basis, balance_age
 from app.services.briefing_held import held_line as _held_line
@@ -175,6 +176,10 @@ class CashRadar:
     verdict: dict[str, Any] = field(default_factory=dict)
     # Open invoices uploaded but held for the "who pays whom?" answer (`held_open_invoices`): in no figure, and said.
     held_open_invoices: dict[str, Any] | None = None
+    # Open invoices a bank movement may have paid (a proposal nobody answered): shown, and left out of the weeks so the
+    # same money is not forecast a second time. `bank_matched_line` says it in one sentence.
+    bank_matched: list[dict[str, Any]] = field(default_factory=list)
+    bank_matched_line: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -264,6 +269,21 @@ def _actions(
     return actions
 
 
+def _bank_matched_line(matched: list[dict[str, Any]], currency: str) -> str | None:
+    """One sentence for invoices with an unanswered bank match: count, amounts by direction, and what it did to the weeks."""
+    if not matched:
+        return None
+    inflow = sum(m["amount_cents"] for m in matched if m["direction"] == RECEIVABLE)
+    outflow = sum(m["amount_cents"] for m in matched if m["direction"] != RECEIVABLE)
+    parts = [x for x in (
+        f"{_fmt(inflow, currency)} alacak" if inflow else "", f"{_fmt(outflow, currency)} borç" if outflow else "") if x]
+    return (
+        f"Bankada eşleşen ödeme var, onaylayın: {len(matched)} faturanın ({' ve '.join(parts)}) bir banka hareketiyle "
+        "eşleşme önerisi bekliyor. Faturalar listede duruyor; ödeme banka bakiyesinde zaten olabileceği için bu tutarlar "
+        "haftalara ikinci kez eklenmedi. Eşleşme yanlışsa bu tutar hâlâ ödenecek ya da tahsil edilecek durumdadır."
+    )
+
+
 async def compute_cash_radar(
     db: AsyncSession,
     org_id: str,
@@ -296,6 +316,13 @@ async def compute_cash_radar(
         .all()
     )
 
+    proposed: dict[str, list[OpenItemMatch]] = {}
+    for m in (await db.execute(
+        select(OpenItemMatch).where(OpenItemMatch.org_id == org_id, OpenItemMatch.status == "proposed")
+    )).scalars():
+        proposed.setdefault(m.open_item_id, []).append(m)
+    bank_matched: list[dict[str, Any]] = []
+
     receivables: list[list[RadarItem]] = [[] for _ in ranges]
     payables: list[list[RadarItem]] = [[] for _ in ranges]
     overdue_receivables: list[dict[str, Any]] = []
@@ -315,6 +342,19 @@ async def compute_cash_radar(
             continue
         if item.instrument in ("cheque", "promissory_note"):
             has_cheques = True
+        if mine := proposed.get(item.id):
+            # A bank movement may have paid this invoice (nobody has answered): the money is likely already in the
+            # balance the weeks start from, so it is not forecast again. It stays on screen, named, until it is answered.
+            matched = sum(int(m.amount_cents) for m in mine)
+            bank_matched.append({
+                "id": item.id, "counterparty": item.counterparty, "document_id": item.document_id,
+                "direction": item.direction, "amount_cents": min(matched, remaining), "currency": cur,
+                "matched_on": max(m.matched_on for m in mine).isoformat(),
+                "due_date": item.due_date.isoformat() if item.due_date else None, "match_ids": [m.id for m in mine],
+            })
+            remaining -= matched
+            if remaining <= 0:
+                continue
 
         receivable = item.direction == RECEIVABLE
         if item.due_date is None:
@@ -479,4 +519,6 @@ async def compute_cash_radar(
             ),
         ),
         held_open_invoices=held_invoices,
+        bank_matched=bank_matched,
+        bank_matched_line=_bank_matched_line(bank_matched, cur),
     )
