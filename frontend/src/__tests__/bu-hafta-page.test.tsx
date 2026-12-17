@@ -8,6 +8,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const getCashRadar = vi.fn();
+const getAssumedSettlements = vi.fn();
+const undoSettlement = vi.fn();
 const getMondayBriefing = vi.fn();
 const getPossibleDuplicates = vi.fn();
 const getProposedSettlements = vi.fn();
@@ -28,6 +30,8 @@ vi.mock("@/lib/api/ledger", () => ({
   getCashRadar: (...a: unknown[]) => getCashRadar(...a),
   getPossibleDuplicates: (...a: unknown[]) => getPossibleDuplicates(...a),
   getProposedSettlements: (...a: unknown[]) => getProposedSettlements(...a),
+  getAssumedSettlements: (...a: unknown[]) => getAssumedSettlements(...a),
+  undoSettlement: (...a: unknown[]) => undoSettlement(...a),
 }));
 vi.mock("@/lib/api/briefing", () => ({
   getMondayBriefing: (...a: unknown[]) => getMondayBriefing(...a),
@@ -88,6 +92,8 @@ beforeEach(() => {
   }
   getPossibleDuplicates.mockResolvedValue([]);
   getProposedSettlements.mockResolvedValue([]);
+  getAssumedSettlements.mockReset().mockResolvedValue([]);
+  undoSettlement.mockReset().mockResolvedValue(undefined);
   listHeldAnalyses.mockResolvedValue([]);
   listHeldRows.mockResolvedValue([]);
   getReviewQueue.mockResolvedValue([]);
@@ -189,6 +195,20 @@ describe("Bu hafta", () => {
     expect(text).toContain("Vadesi bilinmiyor");
     expect(within(recv).getByText("Vadesi bilinmiyor").closest("div")?.textContent).toContain("750");
     expect(within(recv).queryByText("Müşteri Dört")).toBeNull();
+  });
+
+  it("states the call order in one line and sorts a group by it: the largest amount first, then the most days late", async () => {
+    getCashRadar.mockResolvedValue(radar({
+      overdue_receivables: [lateItem("a", "Küçük Büfe", "2025-01-05", 1_000_00), lateItem("b", "Örnek Market", "2025-01-02", 9_000_00), lateItem("c", "Restoran", "2025-01-02", 1_000_00)],
+    }));
+    getMondayBriefing.mockResolvedValue(briefing());
+    show();
+    const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
+    await within(recv).findByText("Örnek Market");
+    expect(within(recv).getByTestId("overdue-order-rule").textContent).toBe("Her grupta arama sırası: önce en büyük tutar, eşitse en çok gün geciken.");
+    const text = recv.textContent ?? "";
+    expect(text.indexOf("Örnek Market")).toBeLessThan(text.indexOf("Restoran"));
+    expect(text.indexOf("Restoran")).toBeLessThan(text.indexOf("Küçük Büfe"));
   });
 
   it("marks a receivable as chased, says it is the owner's statement, and undoes it; the radar is not asked again", async () => {
@@ -432,5 +452,50 @@ describe("Bu hafta", () => {
     show();
     expect(await screen.findByText("Geçen haftayla karşılaştırma yüklenemedi")).toBeTruthy();
     expect(screen.queryAllByText("Bu bölüm yüklenemedi").length).toBe(0);
+  });
+});
+
+describe("Bu hafta: what the system decided about the bank without an answer", () => {
+  const assumed = {
+    id: "m1", open_item_id: "i1", counterparty: "ANADOLU UN SANAYİ", document_id: "FA-8841", direction: "payable" as const,
+    amount_cents: 14_000_000, currency: "TRY", due_date: "2026-12-29", matched_on: "2026-12-10",
+    basis: "counterparty_and_amount", bank_description: "ANADOLU UN SANAYI havale", settles_fully: true, decided_by_person: false,
+  };
+
+  it("says which invoice was counted as paid, on what basis, and takes it back with one answer", async () => {
+    getCashRadar.mockResolvedValue(radar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    getAssumedSettlements.mockResolvedValue([assumed]);
+    show();
+    const box = await screen.findByTestId("assumed-paid");
+    expect(within(box).getByText("Ödenmiş saydığım faturalar")).toBeTruthy();
+    expect(within(box).getByText(/ANADOLU UN SANAYİ · ₺140\.000 borç/)).toBeTruthy();
+    expect(box.textContent).toContain("Firma adı ve tam tutar tuttu");
+    expect(box.textContent).toContain("ANADOLU UN SANAYI havale");
+    fireEvent.click(within(box).getByRole("button", { name: "Geri al, ödenmedi say" }));
+    await waitFor(() => expect(undoSettlement).toHaveBeenCalledWith("m1"));
+  });
+
+  it("keeps an invoice with an unanswered bank match visible, labelled, and points to the answer", async () => {
+    getCashRadar.mockResolvedValue(radar({
+      bank_matched_line: "Bankada eşleşen ödeme var, onaylayın: 1 faturanın (₺190.000,00 alacak) bir banka hareketiyle eşleşme önerisi bekliyor. Bu tutarlar haftalarda hâlâ sayılıyor; ödeme banka bakiyesinde zaten olabileceği için iki kez sayılmış olabilirler.",
+      bank_matched: [{ id: "i2", counterparty: "ÖRNEK MARKET", document_id: "FT-455", direction: "receivable", amount_cents: 19_000_000,
+        currency: "TRY", matched_on: "2026-12-10", due_date: "2026-12-21", match_ids: ["m2"] }],
+    }));
+    getMondayBriefing.mockResolvedValue(briefing());
+    show();
+    const box = await screen.findByTestId("bank-matched");
+    expect(box.textContent).toContain("Bankada eşleşen ödeme var, onaylayın");
+    expect(box.textContent).toContain("ÖRNEK MARKET · ₺190.000 alacak");
+    expect(box.textContent).toContain("haftalarda hâlâ sayılıyor");
+    expect(box.textContent).not.toContain("eklenmedi");
+  });
+
+  it("shows nothing when the system assumed nothing", async () => {
+    getCashRadar.mockResolvedValue(radar());
+    getMondayBriefing.mockResolvedValue(briefing());
+    show();
+    await screen.findByText("Açık fatura yok.");
+    expect(screen.queryByTestId("settlement-notice")).toBeNull();
   });
 });

@@ -273,3 +273,23 @@ def test_a_run_above_the_gate_is_explained_by_its_weakest_step_not_by_a_confiden
 
 def test_a_hold_with_nothing_recorded_says_so_instead_of_inventing_a_reason():
     assert held_analysis.why_held(_job()) == [{"code": "unspecified"}]
+
+
+# ── the card says how many rows wait NOW, not how many waited at upload ──
+
+async def test_the_held_card_reads_the_live_count_of_waiting_rows_not_the_upload_time_one(ortam):
+    client, tmp_path = ortam
+    headers, org_id, _ = await kullanici(client, "stale@x.com")
+    job_id = await upload_statement(client, tmp_path, org_id, currency_column=False)
+    before = (await client.get("/api/v1/analyses/held", headers=headers)).json()["data"][0]["reasons"][0]
+    assert before["code"] == "rows_waiting" and before["count"] == 6
+
+    confirmed = await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=headers)
+    assert confirmed.json()["data"]["released"]["resolved"] == 6
+
+    after = (await client.get("/api/v1/analyses/held", headers=headers)).json()["data"]
+    assert [h["id"] for h in after] == [job_id]                       # still waiting for the person's approval
+    codes = [r["code"] for r in after[0]["reasons"]]
+    assert "rows_waiting" not in codes                                # no "6 waiting": none waits
+    assert not any(r.get("summary") for r in after[0]["reasons"])      # no stored "6 kararınızı bekliyor, 0 kaydedildi"
+    assert after[0]["reasons"][0] == {"code": "rows_resolved", "count": 6}

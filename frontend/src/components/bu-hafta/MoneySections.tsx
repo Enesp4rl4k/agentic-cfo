@@ -101,6 +101,9 @@ export function ReceivablesSection({ part = "all", title }: Readonly<{ part?: Re
           {chases.isError && <p role="alert" className="m-0 text-xs text-destructive">{copy.chasesFailed}</p>}
           <HeldInvoicesNote held={held} />
           {overdueScope && <p className="m-0 text-xs text-muted-foreground" data-testid="overdue-scope">{overdueScope}</p>}
+          {ageing.buckets.some((b) => b.count > 0) && (
+            <p className="m-0 text-xs text-muted-foreground" data-testid="overdue-order-rule">{copy.overdueOrderRule}</p>
+          )}
           {ageing.hasAny && marks.some((m) => m.promised_on) && (
             <button
               type="button"

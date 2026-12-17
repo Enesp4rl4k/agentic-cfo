@@ -123,7 +123,12 @@ export interface FileQuestion {
     previous?: PreviousAnswer | null;
     /** One balance step supports this reading: a suggestion, pre-selected, never a proof. */
     suggested?: { answer: FileAnswer; reason: string } | null;
-    totals?: { as_read: { income: number; expense: number }; inverted: { income: number; expense: number } };
+    /** One entry per currency ("" = the rows name none): lira and dollars are never added into one number. */
+    totals_by_currency?: Array<{
+      currency: string;
+      as_read: { income: number; expense: number };
+      inverted: { income: number; expense: number };
+    }>;
     uniform?: boolean;
     /** "open_items": the file is a list of invoices (cari / vade listesi), not a bank statement; asked in its own words. */
     document_kind?: "open_items";

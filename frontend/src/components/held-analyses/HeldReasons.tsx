@@ -43,6 +43,8 @@ export function reasonText(copy: Copy, reason: Reason, steps?: Steps): string {
         ? fill(copy.rowsAll, { count, summary: text(reason.summary) })
         : fill(copy.rows, { count });
     }
+    case "rows_resolved":
+      return fill(copy.rowsResolved, { count: String(num(reason.count) ?? 0) });
     default:
       return copy.unspecified;
   }

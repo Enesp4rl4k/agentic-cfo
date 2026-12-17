@@ -51,6 +51,7 @@ from app.parsers.balance_chain import (
     date_orders,
     outside_chain,
     reconciliation_rate,
+    row_currency,
     sign_preview,
     verdict,
 )
@@ -69,7 +70,6 @@ CONVENTION_UNVERIFIED = "convention_unverified"
 SIGN_UNCONFIRMED = "sign_unconfirmed"
 
 # ── money ────────────────────────────────────────────────────────────────────
-
 _CURRENCY_TOKEN = re.compile(r"(?<![^\W\d_])(?:tl|try|trl|usd|eur|gbp)(?![^\W\d_])|[₺$€£]", re.IGNORECASE)
 
 
@@ -429,7 +429,7 @@ def resolve_file(
             return hold_file(
                 SIGN_UNCONFIRMED, note, tentative, [_flip(t) for t in tentative],
                 [{"label": "-", "means": EXPENSE}, {"label": "+", "means": INCOME}],
-                {**sign_preview(mags, negative, sign_rows), **suggestion})
+                {**sign_preview(mags, negative, sign_rows, [row_currency(r) for r in rows]), **suggestion})
 
     for i in range(n):
         if i in skip or reads[i] is not None or notes_per_row[i]:
@@ -556,7 +556,7 @@ def settle_rows(
                 r["type"] = d
             return None
         if state == "unverified" and sign_rows:
-            preview = sign_preview(mags, negative, sign_rows)
+            preview = sign_preview(mags, negative, sign_rows, [str(r.get("currency") or "").strip().upper() for r in rows])
             if proof == "weak":
                 preview["suggested"] = {"answer": "sign_correct", "reason": "single_step"}
             shown = [{"description": str(rows[i].get("description", "")),

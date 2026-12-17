@@ -24,7 +24,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import business_today
-from app.core.turkish import lower_first
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.decision_log import DecisionLog
 from app.services import briefing_answer, decisions
@@ -34,11 +33,19 @@ from app.services.briefing_held import held_caveat, held_only_sentence
 from app.services.briefing_numbers import _date_parts, verify_narrative_numbers
 from app.services.briefing_promises import frozen_promises, promise_section, shown_text
 from app.services.briefing_references import frozen_references, item_ref
-from app.services.briefing_text import balance_note as _balance_note
 from app.services.briefing_text import tr_date as _tr_date
 from app.services.cash_radar import _fmt, compute_cash_radar
+from app.services.monday_sentences import (
+    COLLECTION_ORDER_RULE,
+    ESTIMATED_MAJORITY,
+    _days_late,
+    _generate_deterministic_sentences,
+    late_payer_dependency,
+    overdue_call_order,
+    unanswered_match_note,
+)
 from app.services.radar_runway_note import with_notes
-from app.services.radar_verdict import STALE, stale_sentence
+from app.services.radar_verdict import STALE
 from app.services.runway import runway_line
 
 
@@ -94,6 +101,14 @@ class MondayBriefing:
     runway_attention: bool = False   # low (<= RUNWAY_ATTENTION_MONTHS), known or assumed: said first
     runway_basis: str | None = None
     runway_line: str = ""
+    # The part of the week's inflow that comes from a customer who is overdue right now, still counted on its due date
+    # (the radar has no better day), and the week-end balance without it. 0 / [] / None when no inflow rests on one.
+    late_payer_inflow_cents: int = 0
+    late_payer_days: int = 0
+    late_payer_names: list[str] = field(default_factory=list)
+    end_balance_without_late_cents: int | None = None
+    # Said next to the week's end balance when it counts invoices with an unanswered bank match (see `unanswered_match_note`).
+    unanswered_match_note: str = ""
     # A digest of everything above. The owner answers the briefing they saw; the
     # answer carries this back, and a briefing whose figures moved in between
     # (a new upload, a settled invoice) is not the one they answered.
@@ -137,8 +152,6 @@ class BriefingChanged(Exception):
     """The briefing's figures are not the ones the owner answered."""
 
 
-# More than this share of the inflow resting on estimates is "mostly estimated".
-ESTIMATED_MAJORITY = 0.5
 
 def _inflow_estimated_share(splits: list[Any]) -> float:
     """The part of the money coming in that rests on an estimate or an assumption."""
@@ -146,104 +159,6 @@ def _inflow_estimated_share(splits: list[Any]) -> float:
     if total <= 0:
         return 0.0
     return sum(x.estimated_cents + x.assumed_cents for x in splits) / total
-
-
-def _generate_deterministic_sentences(
-    net_change_cents: int,
-    end_balance_cents: int,
-    starting_cash_cents: int | None,
-    approaching_title: str,
-    approaching_amount_cents: int,
-    approaching_date: str | None,
-    action_title: str,
-    action_detail: str,
-    action_amount_cents: int,
-    not_included: list[str] | None = None,
-    balance_as_of: str | None = None,
-    balance_age_days: int = 0,
-    balance_stale: bool = False,
-    week_estimated_share: float = 0.0,
-    horizon_estimated_share: float = 0.0,
-    held_caveat: str = "",
-    currency: str | None = None,
-    inflow_note: str = "",
-) -> tuple[str, str, str]:
-    """Build the canonical 3-sentence briefing from verified radar facts."""
-    balance_known = starting_cash_cents is not None
-
-    # Sentence 1: Radar Net Change. Without a proven starting balance the radar only
-    # knows the movement, so no balance is stated.
-    if net_change_cents > 0:
-        move = f"{_fmt(net_change_cents, currency)} tutarında net giriş beklenmektedir"
-    elif net_change_cents < 0:
-        move = f"{_fmt(abs(net_change_cents), currency)} tutarında net çıkış beklenmektedir"
-    else:
-        move = None
-    note = _balance_note(balance_as_of, balance_age_days, balance_stale)
-    note = f"; {note}" if note else ""
-    if balance_known and balance_stale and balance_as_of:
-        # The freshest statement is too old: no week-end balance and no verdict (`radar_verdict`), only what is missing.
-        sentence_1 = stale_sentence(balance_as_of, balance_age_days)
-        if move:
-            sentence_1 += f" Radarda bilinen kalemlerden bu hafta {move}; bu, güncel bir bakiyeye karşı hesaplanmadı."
-    elif balance_known and move:
-        sentence_1 = (
-            f"Bu hafta net nakit pozisyonunuzda {move} "
-            f"(tahmini hafta sonu bakiyesi: {_fmt(end_balance_cents, currency)}{note})."
-        )
-    elif balance_known:
-        label = "son bilinen bakiye" if balance_stale else "bakiye"
-        sentence_1 = (
-            f"Bu hafta nakit pozisyonunuzda önemli bir net hareket beklenmemektedir "
-            f"({label}: {_fmt(end_balance_cents, currency)}{note})."
-        )
-    elif move:
-        sentence_1 = (
-            f"Bu hafta radarda {move}; başlangıç bakiyeniz bilinmiyor, "
-            f"bu yüzden hafta sonu bakiyesi hesaplanamadı."
-        )
-    else:
-        sentence_1 = (
-            "Bu hafta radarda net bir nakit hareketi görünmüyor; başlangıç bakiyeniz bilinmiyor."
-        )
-
-    if balance_known and week_estimated_share > ESTIMATED_MAJORITY:
-        sentence_1 += " Bu haftaki girişlerin çoğu tahmini tarihlere dayanıyor."
-    # Held documents are in no radar figure above: a material queue is said in the headline.
-    sentence_1 += held_caveat
-
-    # Sentence 2: Approaching Critical Liability
-    if approaching_amount_cents > 0 and approaching_date:
-        sentence_2 = (
-            f"Bu haftanın en kritik yükümlülüğü, {approaching_date} vadeli "
-            f"{_fmt(approaching_amount_cents, currency)} tutarındaki {approaching_title} ödemesidir."
-        )
-    else:
-        sentence_2 = (
-            "Radarda bu hafta vadesi gelen bir vergi veya kritik tedarikçi ödemesi görünmüyor."
-        )
-
-    # Sentence 3: Single Most Important Action
-    if action_amount_cents > 0 and action_title:
-        sentence_3 = " ".join(filter(None, (f"Bu haftanın en önemli tek eylemi: {action_title} ({action_detail}).", inflow_note)))
-    elif not balance_known:
-        sentence_3 = (
-            "Başlangıç bakiyesi bilinmediği için nakit açığı hesaplanamadı; "
-            "son banka ekstrenizi yükleyin."
-        )
-    elif balance_stale:
-        sentence_3 = "Güncel bir ekstre olmadan bu hafta için nakit açığı yargısı verilemez; güncel ekstreyi yükleyin."
-    else:
-        sentence_3 = "Radarda görünen kalemlerle bu hafta acil bir nakit açığı eylemi gerekmiyor."
-        if horizon_estimated_share > ESTIMATED_MAJORITY:
-            sentence_3 += " Beklenen girişlerin çoğu tahmine dayandığı için bu kesin değildir."
-        if not_included:
-            # Only the first letter of an item is lowered (Turkish aware, acronyms kept: SGK, TRY, KDV);
-            # an item's own ": " would read as a second sentence run on, so it becomes a dash.
-            items = "; ".join(lower_first(x).replace(": ", " — ", 1) for x in not_included)
-            sentence_3 += f" Radara dahil değil: {items}."
-
-    return sentence_1, sentence_2, sentence_3
 
 
 async def assemble_monday_briefing(
@@ -280,8 +195,30 @@ async def assemble_monday_briefing(
 
     # Top single action
     action_items: list[dict[str, Any]] = []
+    gap_context = ""
+    overdue_order = overdue_call_order(list(radar.overdue_receivables), anchor)
+    if overdue_order:
+        # Money already owed and late comes before any projection: who to call first, by one rule shown beside it.
+        first = overdue_order[0]
+        days = _days_late(first, anchor)
+        name = first.get("counterparty") or "Müşteri"
+        action_type = "collection_followup"
+        action_title = f"Önce arayın: {name}"
+        rest = "; ".join(
+            f"{r.get('counterparty') or 'Müşteri'} {_fmt(r['amount_cents'], radar.currency)} ({_days_late(r, anchor)} gün)"
+            for r in overdue_order[1:3]
+        )
+        action_detail = (
+            f"{_fmt(first['amount_cents'], radar.currency)} tutarındaki alacak {days} gündür gecikmiş; "
+            f"vadesi geçmiş {len(overdue_order)} alacak var. {COLLECTION_ORDER_RULE}"
+            + (f" Sırada: {rest}." if rest else "")
+        )
+        action_amount = int(first["amount_cents"])
+        action_items = [item_ref(first, "receivable", radar.currency)]
+        if radar.shortfall and radar.verdict.get("state") != STALE:
+            gap_context = f"Bağlam, bu haftanın işi değil: {radar.shortfall.driver}"
     # A gap computed from a balance that is too old is no verdict (`radar_verdict`): it proposes no action.
-    if radar.shortfall and radar.shortfall.actions and radar.verdict.get("state") != STALE:
+    elif radar.shortfall and radar.shortfall.actions and radar.verdict.get("state") != STALE:
         top_act = radar.shortfall.actions[0]
         action_type = top_act.get("type", "shortfall_action")
         action_title = top_act.get("title", "Nakit açığı önlemi")
@@ -299,6 +236,7 @@ async def assemble_monday_briefing(
         action_type, action_title, action_detail, action_amount = bstate.NO_ACTION, "", "", 0
 
     opening = radar.opening_cash
+    late_payer = late_payer_dependency(radar, anchor)
     caveat = held_caveat(radar, week_1.outflow_cents if week_1 else 0)
     s1, s2, s3 = _generate_deterministic_sentences(
         net_change_cents=net_change,
@@ -319,6 +257,8 @@ async def assemble_monday_briefing(
         held_caveat=caveat,
         currency=radar.currency,
         inflow_note=(radar.inflow_scope or {}).get("text", "") if radar.shortfall and radar.verdict.get("state") != STALE else "",
+        late_payer=late_payer,
+        gap_context=gap_context,
     )
     # A company whose every document is held has an empty radar for a reason a person can fix:
     # saying "nothing to report" (or sending no briefing at all) would hide the queue.
@@ -429,6 +369,11 @@ async def assemble_monday_briefing(
         runway_cash_gone=bool(runway and runway.get("cash_gone")),
         runway_basis=runway["basis"] if runway else None,
         runway_line=runway_text,
+        late_payer_inflow_cents=late_payer[0],
+        late_payer_days=late_payer[1],
+        late_payer_names=late_payer[2],
+        unanswered_match_note=unanswered_match_note(radar.bank_matched, radar.currency) if starting_cash is not None else "",
+        end_balance_without_late_cents=(end_balance - late_payer[0]) if late_payer[0] and starting_cash is not None else None,
         state=state,
         upload_path=None if state == bstate.COMPUTED else bstate.UPLOAD_PATH,
         ledger_update=ledger_update,

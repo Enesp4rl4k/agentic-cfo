@@ -88,8 +88,9 @@ export type ReceivablesView = {
 /** Week 1's receivables, and the overdue receivables the radar keeps outside the weeks. */
 export function receivablesThisWeek(radar: CashRadar): ReceivablesView {
   const weekRows = (radar.weeks[0]?.receivables ?? []).map((item) => toRow(item, radar.anchor_date)).sort(byDate);
+  // The order to call in, one rule the screen states (`overdueOrderRule`): the largest amount first, then the most days late.
   const overdueRows = (radar.overdue_receivables ?? []).map((item) => toRow(item, radar.anchor_date)).sort(
-    (a, b) => (b.daysLate ?? -1) - (a.daysLate ?? -1) || b.amountCents - a.amountCents,
+    (a, b) => b.amountCents - a.amountCents || (b.daysLate ?? -1) - (a.daysLate ?? -1),
   );
   return { weekRows, weekTotalCents: sum(weekRows), overdueRows, overdueTotalCents: sum(overdueRows) };
 }

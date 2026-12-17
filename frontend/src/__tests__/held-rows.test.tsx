@@ -35,6 +35,21 @@ describe("İncelemenizi bekleyen kayıtlar", () => {
     expect(document.body.textContent).not.toMatch(/%\s?\d/);
   });
 
+  it("writes a held amount with its kuruş, never rounded to whole lira", async () => {
+    listHeldRows.mockResolvedValue([
+      { ...heldRowFixture, id: "k1", amount_cents: 6_150_050, description: "Kuruşlu bir" },
+      { ...heldRowFixture, id: "k2", amount_cents: 3_840_075, description: "Kuruşlu iki" },
+      { ...heldRowFixture, id: "k3", amount_cents: 1_500_000, description: "Tam lira" },
+    ]);
+    renderWithQuery(<BekleyenKayitlarPage />);
+    await screen.findByText("Kuruşlu bir");
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("61.500,50");
+    expect(text).toContain("38.400,75");
+    expect(text).toContain("15.000");
+    expect(text).not.toMatch(/61\.501|38\.401/);
+  });
+
   it("accepts a row as it is, and refuses to when something is missing", async () => {
     const user = userEvent.setup();
     renderWithQuery(<BekleyenKayitlarPage />);

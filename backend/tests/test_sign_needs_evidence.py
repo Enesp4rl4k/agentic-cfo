@@ -71,8 +71,10 @@ def test_the_question_shows_a_preview_with_a_row_of_each_sign_and_both_readings_
     assert len(q["samples"]) == 3 and any(a.startswith("-") for a in amounts) and any(not a.startswith("-") for a in amounts)
     plus = sum(d * 1000 for d in range(1, 28))
     minus = sum(d * 500 for d in range(1, 4))
-    assert q["totals"]["as_read"] == {"income": plus, "expense": minus}
-    assert q["totals"]["inverted"] == {"income": minus, "expense": plus}
+    assert "totals" not in q   # never one sum over currencies
+    (only,) = q["totals_by_currency"]
+    assert only["as_read"] == {"income": plus, "expense": minus}
+    assert only["inverted"] == {"income": minus, "expense": plus}
     assert q["uniform"] is False and q["negative_rows"] == 3
     assert [(m["label"], m["means"]) for m in q["mapping"]] == [("-", "expense"), ("+", "income")]
 

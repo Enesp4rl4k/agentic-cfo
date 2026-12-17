@@ -273,6 +273,92 @@
         "title": "BalanceAccountOut",
         "type": "object"
       },
+      "BankMatchedOut": {
+        "description": "An open invoice a bank movement may have paid (a proposal nobody answered): listed, and still counted in the weeks until a person confirms it.",
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counterparty"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "direction": {
+            "title": "Direction",
+            "type": "string"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "match_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Match Ids",
+            "type": "array"
+          },
+          "matched_on": {
+            "title": "Matched On",
+            "type": "string"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          }
+        },
+        "required": [
+          "id",
+          "direction",
+          "amount_cents",
+          "currency",
+          "matched_on",
+          "match_ids"
+        ],
+        "title": "BankMatchedOut",
+        "type": "object"
+      },
       "BasisSplitOut": {
         "properties": {
           "assumed_cents": {
@@ -495,6 +581,25 @@
                 "type": "null"
               }
             ]
+          },
+          "bank_matched": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BankMatchedOut"
+            },
+            "title": "Bank Matched",
+            "type": "array"
+          },
+          "bank_matched_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Matched Line"
           },
           "base_state": {
             "default": "confirmed",
@@ -1651,6 +1756,17 @@
             "title": "End Balance Cents",
             "type": "integer"
           },
+          "end_balance_without_late_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Balance Without Late Cents"
+          },
           "fallback_used": {
             "default": false,
             "title": "Fallback Used",
@@ -1669,6 +1785,23 @@
             "default": true,
             "title": "Has Data",
             "type": "boolean"
+          },
+          "late_payer_days": {
+            "default": 0,
+            "title": "Late Payer Days",
+            "type": "integer"
+          },
+          "late_payer_inflow_cents": {
+            "default": 0,
+            "title": "Late Payer Inflow Cents",
+            "type": "integer"
+          },
+          "late_payer_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Late Payer Names",
+            "type": "array"
           },
           "ledger_update": {
             "anyOf": [
@@ -1792,6 +1925,11 @@
           "state": {
             "default": "computed",
             "title": "State",
+            "type": "string"
+          },
+          "unanswered_match_note": {
+            "default": "",
+            "title": "Unanswered Match Note",
             "type": "string"
           },
           "upload_path": {

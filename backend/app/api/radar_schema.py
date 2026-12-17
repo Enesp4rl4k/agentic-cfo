@@ -281,7 +281,25 @@ class HeldOpenInvoicesOut(BaseModel):
     path: str
 
 
+class BankMatchedOut(BaseModel):
+    """An open invoice a bank movement may have paid (a proposal nobody answered): listed, and still counted in the weeks until a person confirms it."""
+
+    id: str
+    counterparty: str | None = None
+    document_id: str | None = None
+    direction: str
+    amount_cents: int
+    currency: str
+    matched_on: str
+    due_date: str | None = None
+    match_ids: list[str]
+    week: int | None = None
+
+
 class CashRadarOut(BaseModel):
+    bank_matched: list[BankMatchedOut] = []
+    # "Bankada eşleşen ödeme var, onaylayın": what these are and why they are in no week; None when there are none.
+    bank_matched_line: str | None = None
     # "guncelleniyor" while an upload's ledger write is running, "takildi" when it is owed but stuck, else None.
     ledger_update: str | None = None
     inflow_scope: InflowScopeOut | None = None

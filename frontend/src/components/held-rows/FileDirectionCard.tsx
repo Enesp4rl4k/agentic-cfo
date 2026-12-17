@@ -26,17 +26,22 @@ export function FileDirectionCard({
 }>) {
   const { t } = useI18n();
   const copy = t.heldRows;
+  // A list of invoices is asked in the words of an invoice list (alacak / borç), never of a bank statement (giriş / çıkış).
+  const invoices = file.question?.document_kind === "open_items";
   const [remember, setRemember] = useState(true);
   const [standing, setStanding] = useState(false);
   const roles = copy.fileRoles as Record<string, string>;
   const options = copy.fileOptions as Record<string, string>;
+  const openSignOptions = copy.openSignOptions as Record<string, string>;
   const columns = file.question?.columns ?? [];
   const samples = file.question?.samples ?? [];
   const shown = SAMPLE_COLUMNS.filter((role) => samples.some((s) => role in s));
   // Only a convention (or a balance that contradicts the columns) is a property of the statement FORMAT;
   // "this file holds only one kind" is a statement about one file and is never remembered.
+  // A list of invoices is never remembered as a format: a receivables list and a payables list look the same.
   const rememberable =
-    file.reason === "convention_unverified" || file.reason === "balance_contradicts" || file.reason === "sign_unconfirmed";
+    !invoices &&
+    (file.reason === "convention_unverified" || file.reason === "balance_contradicts" || file.reason === "sign_unconfirmed");
   // A convention is only worth remembering for a known account; without one it could never be checked. The sign of
   // an export is a fact about the export's format, so a sign answer does not need the account.
   const needsAccount = file.reason === "convention_unverified";
@@ -55,23 +60,37 @@ export function FileDirectionCard({
     balance_contradicts: copy.fileBodyBalance,
     convention_unverified: copy.fileBodyConvention,
     balance_inconclusive: copy.fileBodyInconclusive,
-    sign_unconfirmed: file.question?.uniform ? copy.fileBodySignUniform : copy.fileBodySign,
+    sign_unconfirmed: invoices
+      ? file.question?.uniform ? copy.openSignBodyUniform : copy.openSignBody
+      : file.question?.uniform ? copy.fileBodySignUniform : copy.fileBodySign,
   }[file.reason];
-  const totals = file.question?.totals;
-  const money = (kurus: number) => (kurus / 100).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const meaning = (m: { label: string; means: string }) =>
-    `${m.label} → ${m.means === "expense" ? copy.expense : copy.income}`;
+  const totals = file.question?.totals_by_currency ?? [];
+  const money = (kurus: number, code: string) => {
+    const number = (kurus / 100).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return code ? `${number} ${code}` : number;
+  };
+  const inWord = invoices ? copy.openReceivable : copy.income;
+  const outWord = invoices ? copy.openPayable : copy.expense;
+  const meaning = (m: { label: string; means: string }) => `${m.label} → ${m.means === "expense" ? outWord : inWord}`;
+  const reading = (t: (typeof totals)[number]) =>
+    (invoices ? copy.openSignReading : copy.fileSignReading)
+      .replace("{inIncome}", money(t.as_read.income, t.currency))
+      .replace("{inExpense}", money(t.as_read.expense, t.currency))
+      .replace("{outIncome}", money(t.inverted.income, t.currency))
+      .replace("{outExpense}", money(t.inverted.expense, t.currency));
 
   return (
     <Card className="space-y-3 p-4">
       <div className="flex flex-wrap justify-between gap-2">
-        <p className="text-sm font-semibold">{copy.fileTitle}</p>
+        <p className="text-sm font-semibold">{invoices ? copy.openTitle : copy.fileTitle}</p>
         <p className="text-xs text-muted-foreground">{copy.fileRows.replace("{count}", String(file.rows))}</p>
       </div>
       {file.reason === "convention_unverified" && outLabel && (
         <p className="text-sm font-medium">{copy.fileConventionQuestion.replace("{label}", outLabel)}</p>
       )}
-      {file.reason === "sign_unconfirmed" && <p className="text-sm font-medium">{copy.fileSignQuestion}</p>}
+      {file.reason === "sign_unconfirmed" && (
+        <p className="text-sm font-medium">{invoices ? copy.openSignQuestion : copy.fileSignQuestion}</p>
+      )}
       {previous && (
         <p className="rounded-md border p-2 text-sm" data-testid="previous-answer">
           {copy.filePreviousAnswer
@@ -81,14 +100,12 @@ export function FileDirectionCard({
       )}
       {suggested && !previous && <p className="text-sm" data-testid="suggested-answer">{copy.fileSuggested}</p>}
       <p className="text-sm text-muted-foreground">{body}</p>
-      {file.reason === "sign_unconfirmed" && totals && (
-        <p className="text-xs text-muted-foreground">
-          {copy.fileSignReading
-            .replace("{inIncome}", money(totals.as_read.income))
-            .replace("{inExpense}", money(totals.as_read.expense))
-            .replace("{outIncome}", money(totals.inverted.income))
-            .replace("{outExpense}", money(totals.inverted.expense))}
-        </p>
+      {file.reason === "sign_unconfirmed" && totals.length > 0 && (
+        <div className="space-y-0.5 text-xs text-muted-foreground" data-testid="sign-totals">
+          {totals.map((t) => (
+            <p key={t.currency || "none"} className="m-0">{reading(t)}</p>
+          ))}
+        </div>
       )}
       {mapping.length > 0 && (
         <p className="text-xs text-muted-foreground">
@@ -157,7 +174,7 @@ export function FileDirectionCard({
               onClick={() => onAnswer(answer, storable && remember && answer !== "mixed", canStand && standing && answer !== "mixed")}
             >
               {answer === previous?.answer ? `${copy.fileConfirm}: ` : ""}
-              {options[answer] ?? answer}
+              {invoices ? (openSignOptions[answer] ?? options[answer] ?? answer) : (options[answer] ?? answer)}
             </Button>
           ))}
       </div>

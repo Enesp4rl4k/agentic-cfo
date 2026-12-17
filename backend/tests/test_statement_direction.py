@@ -658,3 +658,32 @@ def test_a_two_row_text_statement_is_unverified_and_a_debit_credit_layout_asks()
     five = _pdf_rows(("expense", 100, 900), ("income", 200, 1100), ("expense", 50, 1050),
                      ("income", 10, 1060), ("expense", 60, 1000))
     assert settle_rows(five, "Ziraat", ambiguous=True) is None                       # enough steps, all reconcile
+
+
+# ── the direction question never adds two currencies together ──
+
+RECEIVABLES_TRY_AND_USD = _csv(      # an open-invoice list as `acik_kalem` rewrites it for the statement pipeline
+    "tarih;açıklama;tutar;tip;para birimi;fatura no;cari;vade",
+    "2026-10-20;ÖRNEK MARKET FT-1;215000.00;;TRY;FT-1;ÖRNEK MARKET;2026-11-25",
+    "2026-11-22;KÜÇÜK BÜFE FT-2;24500.00;;TL;FT-2;KÜÇÜK BÜFE;2026-12-22",
+    "2026-12-15;EXPORT BUYER EX-7;4800.00;;USD;EX-7;EXPORT BUYER INC;2027-01-15",
+)
+
+
+def test_the_sign_question_totals_are_per_currency_and_never_a_sum_of_lira_and_dollars() -> None:
+    rows = _read(RECEIVABLES_TRY_AND_USD)
+    question = next(r["direction_question"] for r in rows if "direction_question" in r)
+    assert question["reason"] == "sign_unconfirmed"
+    by_currency = {t["currency"]: t for t in question["totals_by_currency"]}
+    assert set(by_currency) == {"TRY", "USD"}
+    assert by_currency["TRY"]["as_read"] == {"income": 23_950_000, "expense": 0}
+    assert by_currency["USD"]["as_read"] == {"income": 480_000, "expense": 0}
+    assert by_currency["USD"]["inverted"] == {"income": 0, "expense": 480_000}
+    assert "totals" not in question                    # the one-number form is the defect: it summed 4.800 USD into the lira
+    assert question["document_kind"] == "open_items"   # the screen words an invoice list as invoices
+
+
+def test_a_statement_that_names_no_currency_keeps_one_unnamed_total() -> None:
+    rows = _read(SIGNED_SINGLE)
+    question = next(r["direction_question"] for r in rows if "direction_question" in r)
+    assert [t["currency"] for t in question["totals_by_currency"]] == [""]

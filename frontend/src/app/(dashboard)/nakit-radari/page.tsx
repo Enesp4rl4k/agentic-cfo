@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Calendar, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
+import { SettlementNotice } from "@/components/bu-hafta/SettlementNotice";
 import { HeldRowsLink } from "@/components/held-rows/HeldRowsLink";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/hooks/useI18n";
@@ -460,6 +461,7 @@ export default function NakitRadariPage() {
               </Card>
             ) : (
               <>
+                <SettlementNotice />
                 <Card className="overflow-x-auto p-5">
                   <RadarCurve
                     weeks={routeWeeks(radar)}

@@ -17,6 +17,8 @@ const listPreparedSummaries = vi.fn();
 const emptyList = vi.fn().mockResolvedValue([]);
 
 vi.mock("@/lib/api/ledger", () => ({
+  getAssumedSettlements: vi.fn().mockResolvedValue([]),
+  undoSettlement: vi.fn(),
   getCashRadar: (...a: unknown[]) => getCashRadar(...a),
   getPossibleDuplicates: (...a: unknown[]) => emptyList(...a),
   getProposedSettlements: (...a: unknown[]) => emptyList(...a),

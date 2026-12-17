@@ -67,6 +67,8 @@ export const ledgerSpies = {
 };
 
 export const ledgerModule = {
+  getAssumedSettlements: () => Promise.resolve([]),
+  undoSettlement: () => Promise.resolve(),
   getProposedSettlements: (...a: unknown[]) => ledgerSpies.getProposedSettlements(...a),
   getPossibleDuplicates: (...a: unknown[]) => ledgerSpies.getPossibleDuplicates(...a),
   resolveSettlement: (...a: unknown[]) => ledgerSpies.resolveSettlement(...a),

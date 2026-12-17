@@ -95,6 +95,32 @@ export async function getProposedSettlements(): Promise<ProposedSettlement[]> {
   return res.data.data;
 }
 
+/** An invoice a built-in rule counted as paid with no person's answer (`/ledger/settlements/assumed`). */
+export interface AssumedSettlement {
+  id: string;
+  open_item_id: string;
+  counterparty: string | null;
+  document_id: string | null;
+  direction: "receivable" | "payable";
+  amount_cents: number;
+  currency: string;
+  due_date: string | null;
+  matched_on: string;
+  basis: string;
+  bank_description: string | null;
+  settles_fully: boolean;
+  decided_by_person: boolean;
+}
+
+export async function getAssumedSettlements(): Promise<AssumedSettlement[]> {
+  const res = await apiClient.get<Envelope<AssumedSettlement[]>>("/ledger/settlements/assumed");
+  return res.data.data;
+}
+
+export async function undoSettlement(matchId: string): Promise<void> {
+  await apiClient.post(`/ledger/settlements/${matchId}/undo`);
+}
+
 export async function resolveSettlement(matchId: string, action: "confirm" | "reject"): Promise<void> {
   await apiClient.post(`/ledger/settlements/${matchId}/resolve`, { action });
 }

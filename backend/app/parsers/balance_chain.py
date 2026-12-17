@@ -200,18 +200,43 @@ def _from_balance(
     return None
 
 
-def sign_preview(mags: list[int | None], negative: list[bool], sign_rows: list[int]) -> dict[str, Any]:
+def row_currency(row: dict[str, str]) -> str:
+    """The currency a table row states ("TL" is TRY; the code written in its amount cell counts too); "" when it names none."""
+    from app.services.ingest.dosya_sinyalleri import (
+        HUCRE_PARA_SUTUNU,
+        PARA_BIRIMI_SUTUNLARI,
+        para_kodu,
+    )
+
+    for key in PARA_BIRIMI_SUTUNLARI:
+        if code := para_kodu(row.get(key)):
+            return code
+    return para_kodu(row.get(HUCRE_PARA_SUTUNU)) or ""
+
+
+def sign_preview(
+    mags: list[int | None], negative: list[bool], sign_rows: list[int], currencies: list[str] | None = None,
+) -> dict[str, Any]:
     """What the sign question shows: a few rows (always one of the rarer sign, when there is one) and the totals of
-    both readings, so the person sees what each answer would book."""
-    plus = sum(mags[i] or 0 for i in sign_rows if not negative[i])
-    minus = sum(mags[i] or 0 for i in sign_rows if negative[i])
+    both readings, so the person sees what each answer would book.
+
+    The totals are PER CURRENCY (`currencies[i]` is row i's code, "" when it names none): lira and dollars are
+    never one number. A file that names no currency has one unnamed total."""
     picked = sign_rows[:3]
     rare = [i for i in sign_rows if negative[i] != negative[sign_rows[0]]]
     if rare and rare[0] not in picked:
         picked = [*picked[:2], rare[0]]
+    codes = sorted({(currencies[i] if currencies else "") or "" for i in sign_rows}, key=lambda c: (c == "", c))
+    totals = []
+    for code in codes:
+        mine = [i for i in sign_rows if ((currencies[i] if currencies else "") or "") == code]
+        plus = sum(mags[i] or 0 for i in mine if not negative[i])
+        minus = sum(mags[i] or 0 for i in mine if negative[i])
+        totals.append({"currency": code, "as_read": {"income": plus, "expense": minus},
+                       "inverted": {"income": minus, "expense": plus}})
     return {
         "sample_rows": picked,
-        "totals": {"as_read": {"income": plus, "expense": minus}, "inverted": {"income": minus, "expense": plus}},
+        "totals_by_currency": totals,
         "negative_rows": sum(negative[i] for i in sign_rows), "rows": len(sign_rows),
         # One sign only: nothing in the file could contradict a remembered convention, so a memory never answers for it.
         "uniform": len({negative[i] for i in sign_rows}) == 1,
