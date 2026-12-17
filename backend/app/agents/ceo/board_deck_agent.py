@@ -38,6 +38,7 @@ from typing import Any
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
 from app.core.clock import business_month
 from app.core.currency_totals import fmt_compact
+from app.core.log_safe import exc_summary
 from app.services.runway_display import RunwayView, view_from_fin
 
 logger = logging.getLogger(__name__)
@@ -192,7 +193,7 @@ def _add_benchmark_overlay(
             "emoji": emoji,
         }
     except Exception as exc:
-        logger.debug(f"Benchmark overlay failed: {exc}")
+        logger.debug("Benchmark overlay failed: %s", exc_summary(exc))
         return None
 
 

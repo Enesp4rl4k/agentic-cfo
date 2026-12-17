@@ -45,7 +45,7 @@ init_sentry(settings)
 try:
     settings.validate_production_security()
 except ValueError as _sec_err:
-    logger.critical("STARTUP ABORTED — production security check failed: %s", _sec_err)
+    logger.critical("STARTUP ABORTED — production security check failed: %s", str(_sec_err))  # log-guard: ok sentences we wrote about settings
     raise SystemExit(1) from _sec_err
 
 # ── Wider production preflight (app/core/preflight.py) ────────────────────────

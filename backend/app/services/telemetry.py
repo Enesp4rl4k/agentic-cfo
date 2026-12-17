@@ -49,6 +49,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from app.core.log_guard import sanitize_record
 from app.core.log_redaction import RedactingFilter, redact
 from app.core.log_safe import clamp_parameter_loggers, exc_summary
 
@@ -73,6 +74,7 @@ class JSONFormatter(logging.Formatter):
     })
 
     def format(self, record: logging.LogRecord) -> str:
+        sanitize_record(record)  # the handler door already did; a formatter used on its own (a test, a queue) gets it too
         log: dict[str, Any] = {
             "ts":     self.formatTime(record, "%Y-%m-%dT%H:%M:%S") + f".{record.msecs:03.0f}Z",
             "level":  record.levelname,
@@ -380,7 +382,7 @@ def setup_langsmith() -> bool:
 
     except Exception as exc:
         logging.getLogger(__name__).warning(
-            f"LangSmith setup failed: {exc}",
+            "LangSmith setup failed: %s", exc_summary(exc),
             extra={"event": "langsmith.error"}
         )
         return False

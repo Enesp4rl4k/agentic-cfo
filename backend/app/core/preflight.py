@@ -476,7 +476,7 @@ def enforce_or_exit(settings: Settings, *, process: str) -> list[Finding]:
     try:
         findings = enforce(settings, process=process)
     except PreflightError as err:
-        logger.critical("%s process: STARTUP ABORTED — %s", process, err)
+        logger.critical("%s process: STARTUP ABORTED — %s", process, str(err))  # log-guard: ok findings are sentences we wrote about configuration
         raise SystemExit(1) from err
     _enforced = True
     return findings

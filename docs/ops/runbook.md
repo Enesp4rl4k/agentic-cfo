@@ -112,6 +112,32 @@ Roller veritabanı dökümünde değil kümededir (§7): `dropdb`/`createdb` rol
 | Postgres "too many connections" | `dc exec postgres psql -U aicfo -c 'select count(*) from pg_stat_activity'` | Süreç sayısı artırıldıysa `DB_POOL_SIZE`'ı düşürün (`backend/app/config.py` hesabı). |
 | **Veri sızıntısı şüphesi** | Erişim logları (`dc logs caddy`), `JobLog`/audit tabloları | Sahibi hemen arayın. KVKK: ihlal Kurul'a ve ilgili kişilere bildirilir — süre ve içerik için hukukçuya danışın; kanıtı silmeyin, konteynerleri yeniden oluşturmadan önce logları kopyalayın. |
 
+### 6.1 Bir hatayı loglardan okumak
+
+Loglar müşteri verisi taşımaz. Bir istisnanın **mesajı** (`str(exc)`) hiçbir logda, Sentry olayında, 500 yanıtında ya da `agent_runs.error` / iş `error_message` alanında yer almaz: ayrıştırıcılar, SQLAlchemy ve pydantic bu metni hatalı satırın kendisinden kurar (karşı taraf adı, IBAN, tutar, açıklama). Yani logdan "ne yazıyordu" değil, **"nerede, hangi türde, hangi kayıtta"** okunur. Bunu `backend/app/core/log_guard.py` tek yerden sağlar; her süreç (API, worker, bakım worker'ı, zamanlayıcı, MCP sunucusu, alembic, `scripts/*.py`, PDF/tablo alt süreçleri) `app` paketini içe aktarırken onu kurar.
+
+**Ne kalır:** istisnanın sınıfı (`ValueError`), zincirdeki sınıflar (`__cause__`/`__context__`/grup üyeleri), her çerçevenin `dosya:fonksiyon:satır`ı, `request_id`, iş/organizasyon kimlikleri, sayılar, sütun adları. **Ne gider:** istisna mesajı, `args`, notlar, yerel değişkenler, `traceback.format_exc()` ile yazıya çevrilmiş izin mesaj satırları (`ValueError: [message withheld]` olur), uyarı (`warnings`) metni (yalnızca kendi kodumuzdan gelenler kalır), dış çağrı URL'lerinin ve erişim logunun sorgu dizgesi (`?[query removed]`).
+
+**Başarısız bir yükleme.** Müşteri "Analiz beklenmeyen bir hatayla durdu … (hata kodu: analiz_basarisiz)" görür. Worker logunda şu satır vardır (`dc logs worker | grep "job=<iş kimliği>"`):
+
+```
+ERROR app.worker ARQ worker: job=22118348-57e5-4a4f-ad2e-7dee8a4d1e7e failed: ValueError at rows.py:emit:210 < ingest.py:read:41 < worker.py:run_cfo_analysis:417
+```
+
+(`LOG_FORMAT=json` iken aynı metin `msg` alanındadır; `request_id` yükleme isteğinin kimliğidir.) Okuma: ilk parça sınıf, sonra en içten dışa üç çerçeve. Bu yetmezse: `analysis_jobs.result_metadata -> worker_failure` (`error_type`, `retryable`), `agent_runs` satırı (`error` = `Sınıf at dosya:fonksiyon:satır`) ve sentetik veriyle yerelde yeniden üretim; sorunlu dosyayı müşteriden istemek ya da loga "değer yazdırmak" çözüm değildir.
+
+**Beklenmedik 500.** Yanıttaki `Hata kodu` = `request_id`. `dc logs backend | grep <kod>`: `CRITICAL UNHANDLED ERROR on GET /yol: Sınıf at ...` satırı ve uvicorn'un `Exception in ASGI application` izi (sınıf + çerçeveler). Sentry'de aynı olayın istisna `value` alanı boştur; yığın izi ve sürüm vardır.
+
+**Mesajı korunanlar (dar, açık liste).** `backend/app/core/log_guard.py` içindeki `_ALLOWED`: yalnızca sabit altyapı cümleleri, örn. `ConnectionRefusedError [Errno 111] Connect call failed ('10.0.0.5', 5432)`, Redis `Error 111 connecting to redis:6379`, `password authentication failed for user "aicfo_app"`, bağlantı aşamasındaki SQLAlchemy `OperationalError` (içinde `[SQL: ...]` yoksa) ve sorgusuz URL'li `HTTPStatusError`. Başlangıçta durduran satırlar (`STARTUP ABORTED — ...`: yapılandırma bulguları) bizim yazdığımız cümlelerdir; kodda `# log-guard: ok` işaretiyle açıkça yazdırılır. Başka her şey gizlenir.
+
+**Mesajsız kalınca ne yapılır.**
+- Veritabanı hatası (kısıt, kilit, SQL): Postgres'in kendi logu (`dc logs postgres`) hatayı ve gerekirse deyimi verir; o log müşterinin kendi sunucusunda kalır, uygulama logları gibi dışarı aktarılmaz.
+- Başlangıçta `Settings()` doğrulama hatası: mesaj gizlenir (pydantic değeri içerir, gizli anahtar olabilir). Hangi alan olduğunu görmek için `python -m app.core.preflight` çıktısına (yazdığımız cümleler) ve `docs/ops/configuration.md`'ye bakın.
+- Dış servis hatası: sınıf ve çerçeve kalır (`HTTPStatusError`, `ConnectError`, `ReadTimeout`); `HTTPStatusError`'ın durum satırı yalnızca URL'de sorgu dizgesi yoksa korunur. Sorgulu bir URL'nin ardındaki yanıtı görmek için dış servisin kendi panelini ya da erişim logunu kullanın.
+- Yeni bir altyapı cümlesinin görünmesi gerekiyorsa `_ALLOWED`'a, nedeniyle birlikte, bir satır eklenir (yalnızca sabit cümle; parametre yankılayan mesaj eklenmez) ve `tests/test_log_privacy_behaviour.py`'deki allowlist testi güncellenir.
+
+**Kod yazarken.** `logger.exception("...")`, `exc_info=True` ve `%s` ile istisna geçmek güvenlidir (korumanın içinden geçer). Güvenli olmayan tek şey mesajı **önceden** metne çevirmektir: `f"... {exc}"`, `str(exc)`, `repr(exc)`, `exc.args`, `extra={"x": str(exc)}`. `tests/test_log_privacy_guard.py` bunları `app/` içinde bulur ve CI'ı kırar; yerine `exc_summary(exc)` (`app/core/log_safe.py`) kullanın. Kendi yazdığımız bir yapılandırma cümlesini bilerek yazdırıyorsanız satıra `# log-guard: ok <neden>` ekleyin.
+
 Olay kapandıktan sonra: ne oldu, neden, neyi değiştirdik — kısa bir not ve gerekiyorsa bu runbook'a bir satır.
 
 ## 7. Veritabanı rolleri ve Redis parolası

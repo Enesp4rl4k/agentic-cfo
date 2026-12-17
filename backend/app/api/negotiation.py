@@ -27,6 +27,8 @@ from app.platform.model_gateway import LLMUnavailable
 from app.services.decisions import record_decision
 
 router = APIRouter(tags=["negotiation"])
+from app.core.log_safe import exc_summary
+
 logger = logging.getLogger(__name__)
 
 
@@ -310,5 +312,5 @@ async def start_boardroom_debate(
     except LLMUnavailable:
         raise  # → 503 llm_unavailable (app.main handler)
     except Exception as e:
-        logger.error(f"Boardroom debate failed: {e}", exc_info=True)
+        logger.error("Boardroom debate failed: %s", exc_summary(e))
         raise HTTPException(status_code=500, detail="Müzakere tamamlanamadı.") from e

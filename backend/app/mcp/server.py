@@ -323,7 +323,7 @@ class Server:
             return None if is_notification else _error(msg_id, exc.code, exc.message)
         except Exception as exc:  # pragma: no cover - last resort, logged
             logger.exception("MCP %s failed", method)
-            return None if is_notification else _error(msg_id, INTERNAL_ERROR, str(exc))
+            return None if is_notification else _error(msg_id, INTERNAL_ERROR, f"iç hata ({type(exc).__name__})")  # not the message: it can quote the response of the backend
         if is_notification:
             return None
         return {"jsonrpc": "2.0", "id": msg_id, "result": result}

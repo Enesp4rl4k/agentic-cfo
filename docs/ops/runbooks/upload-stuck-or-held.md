@@ -22,7 +22,7 @@ psql_app -c "select id, status, filename, created_at, locked_by, lease_expires_a
              from analysis_jobs where org_id = '<org id>' order by created_at desc limit 5;"
 ```
 
-- Queue grows and `worker` is down or restarting: `dc restart worker`; read the log for the crash.
+- Queue grows and `worker` is down or restarting: `dc restart worker`; read the log for the crash. A failed job logs `ARQ worker: job=<id> failed: <Class> at <file>:<function>:<line> < ...`: the class and the innermost frames, never the exception message or any row value (docs/ops/runbook.md §6.1).
 - `worker` up, job in `analyzing` past `lease_expires_at`: the reaper (every 10 minutes, `REAPER_ENABLED`)
   marks it `failed` and notifies the user; a job nobody enqueued has no lease and is never touched.
 - `pending` with no lease: the upload was accepted but not enqueued (Redis was unreachable at that moment).

@@ -33,6 +33,7 @@ import httpx
 import redis.asyncio as redis
 
 from app.core.clock import business_today
+from app.core.log_safe import exc_summary
 
 logger = logging.getLogger(__name__)
 
@@ -501,7 +502,7 @@ class BenchmarkEngine:
             if cached:
                 return json.loads(cached)
         except Exception as exc:
-            logger.warning(f"Redis cache get failed for {key}: {exc}")
+            logger.warning("Redis cache get failed: %s", exc_summary(exc))
         return None
 
     async def _set_cached(self, key: str, value: dict[str, Any], ttl: int = BENCHMARK_CACHE_TTL) -> None:
@@ -511,7 +512,7 @@ class BenchmarkEngine:
         try:
             await self._redis.setex(key, ttl, json.dumps(value))
         except Exception as exc:
-            logger.warning(f"Redis cache set failed for {key}: {exc}")
+            logger.warning("Redis cache set failed: %s", exc_summary(exc))
 
     def _cache_key(self, metric: str, sector: str) -> str:
         """Generate cache key for benchmark."""
@@ -652,7 +653,7 @@ async def get_redis_client() -> redis.Redis | None:
             await _redis_client.ping()
             logger.info("Redis connected for benchmark caching")
         except Exception as exc:
-            logger.warning(f"Redis connection failed, benchmark caching disabled: {exc}")
+            logger.warning("Redis connection failed, benchmark caching disabled: %s", exc_summary(exc))
             _redis_client = None
     return _redis_client
 

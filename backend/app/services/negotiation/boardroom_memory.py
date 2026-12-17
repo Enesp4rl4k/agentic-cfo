@@ -15,6 +15,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from app.core.log_safe import exc_summary
+
 logger = logging.getLogger(__name__)
 
 MEMORY_DIR = Path("data/boardroom_memory")
@@ -86,7 +88,7 @@ class BoardroomMemoryService:
                                 action.status = "rejected"
                     self._records[rec.id] = rec
         except Exception as e:
-            logger.warning(f"Failed to load boardroom memory: {e}")
+            logger.warning("Failed to load boardroom memory: %s", exc_summary(e))
 
     def _save_records(self) -> None:
         try:
@@ -101,7 +103,7 @@ class BoardroomMemoryService:
 
             atomic_write_json(self.storage_path, data)
         except Exception as e:
-            logger.error(f"Failed to save boardroom memory: {e}")
+            logger.error("Failed to save boardroom memory: %s", exc_summary(e))
 
     def save_debate(
         self,

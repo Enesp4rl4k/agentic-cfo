@@ -5,6 +5,11 @@ happened, and a file's extension plus a hash of its name. They never carry a row
 an amount, file contents, or the MESSAGE of an exception: parsers and the database build those messages out of the
 very row that failed (`ValueError(f"cannot read {cell!r}")`, SQLAlchemy's `[parameters: (...)]`, pydantic's `input`).
 `logger.exception` prints that message and so does `%s` of the exception; both are replaced by these helpers.
+
+Since the central guard (app/core/log_guard.py, installed by `import app`) removes exception messages from EVERY log
+record whatever a call site does, `logger.exception(...)`, `exc_info=True` and an exception passed as a `%s` argument are
+safe. What the guard cannot reach is a string built from the message before logging sees it (`f"{exc}"`, `str(exc)`,
+`exc.args`): use `exc_summary` there; tests/test_log_privacy_guard.py fails on those patterns.
 """
 from __future__ import annotations
 
@@ -45,8 +50,10 @@ def validation_summary(errors: Iterable[Mapping[str, Any]]) -> str:
 # Libraries that log a statement WITH its bound parameters (every inserted row's values) when the level allows it:
 # LOG_LEVEL=DEBUG on the root would otherwise print the rows of an upload. Their own level is pinned, whatever the root says.
 PARAMETER_LOGGERS = ("aiosqlite", "sqlalchemy.engine", "sqlalchemy.pool", "asyncpg", "psycopg", "psycopg2")
+# httpx logs `HTTP Request: GET https://host/path?query` at INFO for every outbound call, and so does every SDK built on it.
+URL_LOGGERS = ("httpx", "httpcore")
 
 
 def clamp_parameter_loggers() -> None:
-    for name in PARAMETER_LOGGERS:
+    for name in (*PARAMETER_LOGGERS, *URL_LOGGERS):
         logging.getLogger(name).setLevel(logging.WARNING)

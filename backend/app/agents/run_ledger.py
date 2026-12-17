@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.log_safe import exc_summary
 from app.models.agent_run import AgentRun
 from app.models.llm_call_log import LLMCallLog
 from app.platform.run_gate import evaluate
@@ -107,7 +108,7 @@ async def agent_run(
         if await _erased(db, org_id):
             raise
         row.status = "failed"
-        row.error = str(exc)[:2000]
+        row.error = exc_summary(exc)  # class and frames: the message can quote the row that failed
         row.latency_ms = round((time.monotonic() - t0) * 1000, 1)
         row.finished_at = datetime.now(UTC)
         row.cost_usd = await _run_cost_usd(db, job_id)

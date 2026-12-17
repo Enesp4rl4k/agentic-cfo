@@ -33,6 +33,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from app.core.log_safe import exc_summary
+
 logger = logging.getLogger(__name__)
 
 FallbackStrategy = Literal["raise", "return_last", "return_default"]
@@ -219,7 +221,7 @@ class RetryHarness:
                 output = await fn(current_input, **fn_kwargs)
             except Exception as exc:
                 latency = (time.monotonic() - t0) * 1000
-                reason = f"Exception: {exc}"
+                reason = f"Exception: {exc_summary(exc)}"  # class and frames: the message can quote the input
                 attempts.append(AttemptLog(
                     attempt=attempt,
                     ok=False,
