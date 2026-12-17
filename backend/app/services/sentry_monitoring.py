@@ -31,6 +31,8 @@ import logging
 import os
 from typing import Any, cast
 
+from app.core.log_safe import exc_summary
+
 logger = logging.getLogger(__name__)
 
 
@@ -78,6 +80,7 @@ def init_sentry(settings: Any) -> bool:
 
             # PII filtreleme — hassas veri Sentry'ye gitmesin
             before_send=cast(Any, _filter_sensitive_data),
+            before_send_transaction=cast(Any, _filter_transaction),
 
             # Request veri ayarları: gövde yok, yerel değişken yok, PII yok.
             send_default_pii=False,  # Email, IP gibi PII'ları otomatik gönderme
@@ -96,7 +99,7 @@ def init_sentry(settings: Any) -> bool:
         logger.warning("sentry-sdk not installed — run: pip install sentry-sdk[fastapi]")
         return False
     except Exception as exc:
-        logger.warning("Sentry initialization failed: %s", exc)
+        logger.warning("Sentry initialization failed: %s", exc_summary(exc))
         return False
 
 
@@ -132,11 +135,64 @@ def _redact(obj: Any, depth: int = 0) -> Any:
     return obj
 
 
+_URL_KEYS = ("url", "http.url", "http.query", "http.fragment", "query", "full_url")
+
+
+def _drop_data_values(data: Any) -> Any:
+    """Breadcrumb and span `data`: bound SQL parameters and URL query strings are the places a row value lives."""
+    if not isinstance(data, dict):
+        return data
+    kept: dict[str, Any] = {}
+    for key, value in data.items():
+        low = str(key).lower()
+        if "param" in low or low in ("http.query", "http.fragment", "query", "body", "response_body"):
+            continue
+        if low in _URL_KEYS and isinstance(value, str):
+            value = value.split("?", 1)[0].split("#", 1)[0]
+        kept[str(key)] = value
+    return kept
+
+
 def _scrub_breadcrumb(crumb: dict, hint: dict) -> dict | None:
     try:
+        crumb = dict(crumb)
+        if "data" in crumb:
+            crumb["data"] = _drop_data_values(crumb["data"])
         return _redact(crumb)  # type: ignore[no-any-return]
     except Exception:
         return None
+
+
+def _scrub_exceptions(event: dict) -> None:
+    """An exception's `value` is its message, and the message is where a parsed row or SQL parameters end up
+    (including for the events Sentry builds itself from an unhandled exception, which never pass through logging).
+    Class, module, mechanism and frames stay; local variables and the message go. The narrow allowlist of
+    infrastructure phrases (app/core/log_guard.py) is the only text kept."""
+    from app.core.log_guard import allowed_message
+
+    exc = event.get("exception")
+    values = exc.get("values") if isinstance(exc, dict) else None
+    for item in values or ():
+        if not isinstance(item, dict):
+            continue
+        kept = allowed_message(f"{item.get('module') or 'builtins'}.{item.get('type', '')}", str(item.get("value") or ""))
+        item["value"] = kept
+        frames = (item.get("stacktrace") or {}).get("frames") or ()
+        for frame in frames:
+            if isinstance(frame, dict):
+                frame.pop("vars", None)
+    logentry = event.get("logentry")
+    if isinstance(logentry, dict):
+        logentry.pop("params", None)  # the raw %-arguments of the log call; `formatted` carries the rendered line
+
+
+def _scrub_spans(event: dict) -> None:
+    for span in event.get("spans") or ():
+        if isinstance(span, dict) and "data" in span:
+            span["data"] = _drop_data_values(span["data"])
+    for crumb in event.get("breadcrumbs", {}).get("values", []) if isinstance(event.get("breadcrumbs"), dict) else ():
+        if isinstance(crumb, dict) and "data" in crumb:
+            crumb["data"] = _drop_data_values(crumb["data"])
 
 
 def _filter_sensitive_data(event: dict, hint: dict) -> dict | None:
@@ -154,6 +210,24 @@ def _filter_sensitive_data(event: dict, hint: dict) -> dict | None:
         user = event.get("user")
         if isinstance(user, dict):
             event["user"] = {k: v for k, v in user.items() if k in ("id", "org")}
+        _scrub_exceptions(event)
+        _scrub_spans(event)
+        return _redact(event)  # type: ignore[no-any-return]
+    except Exception:
+        return None
+
+
+def _filter_transaction(event: dict, hint: dict) -> dict | None:
+    """Performance events do not pass `before_send`: their spans carry SQL (and, unscrubbed, its parameters) and URLs."""
+    try:
+        request = event.get("request")
+        if isinstance(request, dict):
+            for key in _DROPPED_REQUEST_KEYS:
+                request.pop(key, None)
+        user = event.get("user")
+        if isinstance(user, dict):
+            event["user"] = {k: v for k, v in user.items() if k in ("id", "org")}
+        _scrub_spans(event)
         return _redact(event)  # type: ignore[no-any-return]
     except Exception:
         return None

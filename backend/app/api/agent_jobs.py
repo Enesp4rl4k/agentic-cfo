@@ -27,6 +27,7 @@ from app.agents.run_ledger import agent_run
 from app.api.access import require_writer
 from app.api.auth import get_current_user, require_role
 from app.config import get_settings
+from app.core.log_safe import exc_summary
 from app.database import get_db
 from app.models.agent_job import AGENT_TYPES, AgentJob, AgentJobStatus
 from app.models.decision import DecidedVia, DecisionKind
@@ -218,7 +219,7 @@ async def _run_agent_pipeline(job_id: str, agent_type: str, input_data: dict) ->
             job.status = AgentJobStatus.FAILED
             job.progress = 0
             job.lease_expires_at = None
-            job.error_message = str(exc)[:1000]
+            job.error_message = exc_summary(exc)[:1000]  # class and frames: the message can quote the row that failed
             job.completed_at = datetime.now(UTC)
             await db.commit()
 

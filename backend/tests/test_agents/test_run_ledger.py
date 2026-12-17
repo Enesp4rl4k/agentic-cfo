@@ -40,7 +40,8 @@ async def test_agent_run_records_failure_and_reraises(db):
 
     row = (await db.execute(select(AgentRun))).scalar_one()
     assert row.status == "failed"
-    assert "boom" in row.error
+    # the class and the place, not the message: a parser builds its message out of the row that failed
+    assert row.error.startswith("RuntimeError at test_run_ledger.py:") and "boom" not in row.error
     assert row.finished_at is not None
 
 
