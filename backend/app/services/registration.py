@@ -15,11 +15,15 @@ from __future__ import annotations
 from typing import Any
 
 from app.config import get_settings
+from app.core import local_pilot
 
 CLOSED_MESSAGE = "Tiphys şu an yalnızca davetle kullanılabiliyor."
 
 
 def mode() -> str:
+    # The local pilot mode (core/local_pilot.py) is open sign-up on this one computer; `active()` fails closed.
+    if local_pilot.active():
+        return "open"
     return str(get_settings().registration_mode)
 
 

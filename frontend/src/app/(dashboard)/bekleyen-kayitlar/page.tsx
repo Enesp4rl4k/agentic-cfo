@@ -17,9 +17,12 @@ import { DecisionHistoryToggle } from "@/components/decisions/DecisionHistoryTog
 import { BaseCurrencyCard } from "@/components/org/BaseCurrencyCard";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { FileDirectionCard } from "@/components/held-rows/FileDirectionCard";
+import { FileCurrencyCard } from "@/components/held-rows/FileCurrencyCard";
 import { isOpenItemQuestion, OpenItemDirectionCard } from "@/components/held-rows/OpenItemDirectionCard";
 import {
+  answerFileCurrency,
   answerFileDirection,
+  listCurrencyQuestions,
   listDirectionMappings,
   listFileQuestions,
   listHeldRows,
@@ -66,6 +69,7 @@ export default function BekleyenKayitlarPage() {
   });
   const files = useQuery({ queryKey: [...HELD_KEY, "files"], queryFn: listFileQuestions });
   const mappings = useQuery({ queryKey: [...HELD_KEY, "mappings"], queryFn: listDirectionMappings });
+  const currencyFiles = useQuery({ queryKey: [...HELD_KEY, "currency-files"], queryFn: listCurrencyQuestions });
 
   const refreshed = () => {
     setFailed(false);
@@ -86,6 +90,14 @@ export default function BekleyenKayitlarPage() {
     onSuccess: refreshed,
     onError: () => setFailed(true),
   });
+  const fileCurrency = useMutation({
+    mutationFn: (v: { jobId: string; currency: string }) => answerFileCurrency(v.jobId, v.currency),
+    onSuccess: () => {
+      refreshed();
+      for (const key of [["held-analyses"], ["jobs"], ["job"], ["dashboard"]]) queryClient.invalidateQueries({ queryKey: key });
+    },
+    onError: () => setFailed(true),
+  });
   const forget = useMutation({
     mutationFn: (id: string) => revokeDirectionMapping(id),
     onSuccess: refreshed,
@@ -93,7 +105,11 @@ export default function BekleyenKayitlarPage() {
   });
 
   // Rows of a file waiting on its one question are answered through that question, not one by one.
-  const list = (rows.data ?? []).filter((r) => !r.direction_file);
+  // Likewise the rows of a file whose one question is its currency (FileCurrencyCard): they are released together.
+  const currencyQuestions = currencyFiles.data ?? [];
+  const byCurrency = new Set(currencyQuestions.filter((q) => q.answerable).map((q) => q.job_id));
+  const onlyCurrency = (r: HeldRow) => r.reasons.length > 0 && r.reasons.every((c) => c === "currency_unknown" || c === "currency_unreadable");
+  const list = (rows.data ?? []).filter((r) => !r.direction_file && !(byCurrency.has(r.job_id) && onlyCurrency(r)));
   const fileList = files.data?.files ?? [];
   const canRemember = files.data?.canRemember ?? false;
   const reasonText = (code: string) => (copy.reasons as Record<string, string>)[code] ?? copy.reasons.unknown;  // a code with no wording is never shown raw
@@ -109,6 +125,16 @@ export default function BekleyenKayitlarPage() {
       {rows.isError && <p role="alert" className="text-sm text-destructive">{copy.failed}</p>}
 
       <BaseCurrencyCard orgId={org?.org_id} />
+
+      {currencyQuestions.map((question) => (
+        <FileCurrencyCard
+          key={`currency-${question.job_id}`}
+          question={question}
+          pending={fileCurrency.isPending}
+          failed={fileCurrency.isError}
+          onAnswer={(currency) => fileCurrency.mutate({ jobId: question.job_id, currency })}
+        />
+      ))}
 
       {fileList.map((file) => (
         <div key={`${file.job_id}-${file.file_key}`} className="space-y-2">
@@ -134,7 +160,7 @@ export default function BekleyenKayitlarPage() {
         </div>
       ))}
 
-      {!rows.isLoading && !rows.isError && list.length === 0 && fileList.length === 0 && (
+      {!rows.isLoading && !rows.isError && list.length === 0 && fileList.length === 0 && currencyQuestions.length === 0 && (
         <p className="text-sm text-muted-foreground">{copy.empty}</p>
       )}
 

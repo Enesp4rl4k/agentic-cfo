@@ -375,7 +375,7 @@ async def resolve_uncommitted(
     """`resolve` without the commit: (result, the jobs whose rows were released).
 
     `complete_run`: the answer of a file's one question (held_direction.answer_file) also completes a run that waited
-    only for its rows (held_run). Any other release leaves the run to its own approval, as it always did."""
+    only for its rows (held_run). Any other release does so only when no row of that run waits any more."""
     await _check_ids(db, org_id, [*(ids or []), *(corrections or {})])
     picked = await pending_rows(db, org_id, job_id=job_id, reason=reason, document_id=document_id)
     if ids is not None:
@@ -452,8 +452,11 @@ async def resolve_uncommitted(
     from app.services.balance_reverify import reverify
     from app.services.held_run import complete_released_runs
 
-    if complete_run:
-        await complete_released_runs(db, org_id, user_id, jobs)
+    # The LAST waiting row of a run that waited for nothing else is its owner's decision too: that run is completed here,
+    # not left to a second "approve" nobody can explain (held_run). A run with another reason keeps its own approval.
+    finished = jobs if complete_run else {j for j in jobs if await pending_count(db, org_id, j) == 0}
+    if finished:
+        await complete_released_runs(db, org_id, user_id, finished)
     return {
         "resolved": resolved,
         "blocked": [{"id": i, "missing": m} for i, m in blocked.items()],
@@ -511,9 +514,16 @@ async def fill_currency(
     only_currency: list[str] = []
     staged: dict[str, dict[str, Any]] = {}
     waiting: dict[str, dict[str, Any]] = {}
-    for row in await pending_rows(db, org_id, reason=CURRENCY_REASON):
+    from app.services.held_currency_file import sheet_mentions
+
+    for row in await pending_rows(db, org_id):
+        # Held for the currency alone: not written anywhere (`currency_unknown`), or written elsewhere on the sheet and
+        # only that currency, the one being confirmed ("satırlar: TRY"; another one, or two, stays a question).
+        if (mentions := sheet_mentions(row.payload)) is None or (mentions and mentions != {code}):
+            continue
         payload = dict(row.payload)
-        reasons = [r for r in payload.get("hold_reasons", []) if r != CURRENCY_REASON]
+        payload.pop("currency_unreadable", None)
+        reasons = [r for r in payload.get("hold_reasons", []) if r not in (CURRENCY_REASON, CURRENCY_UNREADABLE)]
         if (orakel := ana_surum_para_birimi(str(payload.get("raw_text") or ""))) and orakel != code:
             # The main branch reads ANOTHER currency from this row's own text: confirming the company currency does not
             # book it in that currency; it keeps waiting, now as a currency nobody could read.

@@ -32,6 +32,10 @@ VerifyOutcome = Literal["ok", "invalid", "expired", "used"]
 
 
 def required() -> bool:
+    from app.core import local_pilot
+
+    if local_pilot.active():   # one laptop, no mail leaves it: nobody could ever open the link
+        return False
     return get_settings().email_verification_required
 
 

@@ -114,6 +114,9 @@ async def seed(db: Any, tag: str, org_id: str, extra_member: str | None = None) 
     # linked through the users
     for uid in ids["users"]:
         await _insert(db, T["audit_logs"], tag, user_id=uid, user_email=f"{uid}@x.test")
+    # Sign-up/sign-in rows are written before a user is known: user_id NULL, the address only in the request body.
+    owner_email = (await db.execute(select(T["users"].c.email).where(T["users"].c.id == owner))).scalar_one()
+    await _insert(db, T["audit_logs"], tag, user_id=None, user_email=None, request_body={"email": owner_email.upper()})
     await _insert(db, T["pilot_invites"], tag, used_by_user_id=owner)
     muh = await _insert(db, T["smmm_muhasebeci"], tag, user_id=owner)
     await _insert(db, T["smmm_musteri_kayit"], tag, muhasebeci_id=muh, client_org_id=None)

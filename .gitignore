@@ -80,3 +80,8 @@ frontend/e2e/.run/
 frontend/test-results/
 frontend/playwright-report/
 .dep-audit-venv/
+
+# Local pilot (scripts/pilot/pilot.ps1): the pilot's own data folder and install
+pilot-veri/
+pilot-test-*/
+.venv-pilot/

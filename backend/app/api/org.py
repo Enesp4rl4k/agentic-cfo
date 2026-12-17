@@ -288,6 +288,13 @@ async def create_org(
     await ensure_membership(
         db, user_id=str(user_row.id), org_id=str(org.id), role=UserRole.OWNER.value
     )
+    from app.core import local_pilot
+
+    if local_pilot.active():
+        # Local pilot mode: the company starts on the existing pilot plan, as one created by a pilot invite does.
+        from app.services.usage_meter import grant_pilot_plan
+
+        await grant_pilot_plan(db, str(org.id))
 
     await db.commit()
     await db.refresh(org)

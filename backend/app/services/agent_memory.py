@@ -582,7 +582,7 @@ def get_memory_store(
                     logger.info("AgentMemory: using PostgreSQL backend")
                 else:
                     _default_store = AgentMemoryStore(
-                        backend="sqlite", db_path="./agent_memory.db"
+                        backend="sqlite", db_path=s.agent_memory_sqlite_path
                     )
                     logger.info("AgentMemory: using SQLite backend (dev)")
             except Exception as exc:

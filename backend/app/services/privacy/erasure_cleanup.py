@@ -129,7 +129,7 @@ async def run_cleanup(plan: dict[str, Any], root: Path | None = None) -> dict[st
 def is_incomplete(counts: dict[str, Any]) -> bool:
     """True when a best-effort step failed and the plan should run again."""
     eph = counts.get("_ephemeral") or {}
-    return bool(eph.get("redis_failed") or eph.get("agent_memory_failed"))
+    return bool(eph.get("redis_failed") or eph.get("agent_memory_failed") or eph.get("checkpoints_failed"))
 
 
 def not_scrubbed(table: Any, values: dict[str, Any]) -> Any:

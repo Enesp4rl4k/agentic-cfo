@@ -9,19 +9,16 @@ is the wider list an operator needs before a company's data is on the box:
   Postgres alone those two are warnings: the demo stack and a developer's compose run exactly so).
 * APP_ENV must be set to a known value whenever the database is Postgres (`app_env_missing`): a production
   host that forgot it would otherwise run in "warnings only" mode for demo mode and localhost links.
-* Mail-dependent features with no mail sender (`mail_required_no_sender`): invite-only registration and
-  required e-mail verification both need a delivered e-mail; with none, nobody could ever get in. Fatal
-  when APP_ENV says production or staging, a warning otherwise (the demo stack runs that way).
+* Mail-dependent features with no mail sender (`mail_required_no_sender`): invite-only registration and required
+  e-mail verification need a delivered e-mail, else nobody gets in. Fatal for production/staging, a warning otherwise.
 * WARN (always logged): safe but degraded. No mail sender, LLM key, error tracking, proxy setting or field-encryption
-  key, nobody who can operate the platform, retention still in dry-run in production (`retention_dry_run`, on
-  purpose), the experimental reasoning loop on in production (`reasoning_loop_enabled`: up to 6 model calls a request).
+  key, nobody who can operate the platform, retention in dry-run in production, the experimental reasoning loop on.
 
-"Production" is `USE_SQLITE=false`, or `APP_ENV` set to `production` or `staging`. Outside it a fatal
-finding is logged as a warning, so a laptop is never blocked.
+"Production" is `USE_SQLITE=false`, or `APP_ENV` production/staging. Outside it a fatal finding is only a warning
+(except an unsafe LOCAL_PILOT_MODE, `preflight_local_pilot.py`: fatal everywhere).
 
 The schema check (`schema_state`) compares the database's Alembic revision with the code's head (`/api/v1/ready`);
-`python -m app.core.preflight --db` runs both checks plus the database role check (`preflight_datastores`) and exits
-non-zero, for the deploy script and the `migrate` step.
+`python -m app.core.preflight --db` runs both checks plus the database role check and exits non-zero (deploy, `migrate`).
 """
 from __future__ import annotations
 
@@ -33,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from app.core import preflight_local_pilot as pilot_mode
 from app.core.preflight_budget import budget_findings
 from app.core.preflight_datastores import db_role_findings, redis_findings
 from app.core.preflight_hosts import host_findings
@@ -430,7 +428,7 @@ def check_settings(settings: Settings, environ: Mapping[str, str] | None = None,
         *_exposure_findings(settings, env),
         *host_findings(settings, env),
         *_checkpointer_findings(settings, env),
-        *_mail_findings(settings, env),
+        *([] if pilot_mode.is_active(settings, env) else _mail_findings(settings, env)),
         *_degraded_findings(settings, env),
         *_llm_egress_findings(settings, env),
         *_parser_memory_findings(settings, process),
@@ -440,6 +438,7 @@ def check_settings(settings: Settings, environ: Mapping[str, str] | None = None,
         *_reasoning_findings(settings, env),
         *budget_findings(settings, env),
         *redis_findings(settings, env),
+        *pilot_mode.findings(settings, env),
     ]
     if settings.use_sqlite and app_env(env) in _PRODUCTION_ENVS:
         findings.append(_fatal("sqlite_in_production", f"APP_ENV={app_env(env)} with USE_SQLITE=true: a development database must not hold company data."))
@@ -461,6 +460,7 @@ def enforce(settings: Settings, environ: Mapping[str, str] | None = None, proces
         raise PreflightError(
             "Production preflight failed:\n" + "\n".join(f"  - [{f.code}] {f.message}" for f in fatal)
         )
+    pilot_mode.refuse(findings)   # fatal in EVERY environment, not only production (core/preflight_local_pilot.py)
     return findings
 
 

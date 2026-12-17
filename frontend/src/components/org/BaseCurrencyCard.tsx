@@ -36,7 +36,7 @@ export function BaseCurrencyCard({ orgId, onConfirmed }: Readonly<{ orgId?: stri
     mutationFn: async (acknowledged: boolean) => {
       if (!acknowledged) {
         const impact = (await getBaseCurrency(code)).change;
-        if (impact?.needs_confirmation) return { ask: { from: impact.from ?? "", to: impact.to, rows: impact.rows_left_out } };
+        if (impact?.needs_confirmation) return { ask: { from: impact.from ?? "", to: impact.to, rows: impact.rows_left_out, fromChosen: impact.from_confirmed } };
       }
       await confirmBaseCurrency(code, acknowledged);
       return { ask: null };

@@ -1028,6 +1028,7 @@ export type MessageTree = {
     currencyChange: {
       title: string;
       body: string;
+      bodyUnchosen: string;
       kept: string;
       noRate: string;
       undo: string;
@@ -3420,6 +3421,18 @@ export type MessageTree = {
     unknownCurrency: string;
     currencyTitle: string;
     currencyBody: string;
+    fileCurrency: {
+      title: string;
+      body: string;
+      bodyMentioned: string;
+      yes: string;
+      other: string;
+      otherLabel: string;
+      otherYes: string;
+      pickTitle: string;
+      mixed: string;
+      failed: string;
+    };
     currencyConfirm: string;
     currencyConfirmed: string;
     reasons: Record<string, string>;
@@ -5735,6 +5748,7 @@ export const en: MessageTree = {
     currencyChange: {
       title: "You are about to change the company currency",
       body: "If you change the currency from {from} to {to}, {rows} ledger rows fall outside the {to} totals.",
+      bodyUnchosen: "You have not chosen the company currency yet; the ledger holds only {from} rows, so totals show {from}. If you choose {to}, {rows} ledger rows fall outside the {to} totals.",
       kept: "Those rows are not converted and their labels do not change: they are shown on their own line in their own currency.",
       noRate: "No exchange rate is applied; the amounts stay the same, only the total they belong to changes. The radar, the briefing and the profit and loss are recalculated on this new reading.",
       undo: "You can choose the old currency again to go back; that change is recorded as a decision too.",
@@ -6508,7 +6522,7 @@ export const en: MessageTree = {
       "currencyTitle": "Currency",
       "currencyCodes": "{code}: {count} rows",
       "currencyMixed": "There are several currencies; they are never added together and are shown separately.",
-      "currencyNone": "The file does not state a currency and we do not guess. {count} rows will wait. Confirm your company currency on the Held records page and these rows are released.",
+      "currencyNone": "The file does not state a currency and we do not guess. {count} rows will wait. After the upload the Held records page asks one question: \"Are these {count} rows TRY?\" If you say yes they are accepted together and your decision is recorded.",
       "currencyAssumed": "In {count} rows the file did not state the currency; the company currency you confirmed ({code}) was used and the rows are marked \"assumed\".",
       "dateRange": "Date range: {first} – {last}",
       "reconTitle": "Balance check (opening + movements = closing)",
@@ -8414,7 +8428,19 @@ export const en: MessageTree = {
     unknownDirection: "no direction",
     unknownCurrency: "no currency",
     currencyTitle: "What is your company's currency?",
-    currencyBody: "Some documents do not state a currency. If you confirm the company currency, only the rows waiting for that reason are released, marked as assumed.",
+    currencyBody: "Some documents do not state a currency. If you confirm the company currency, only the rows waiting for that reason, in files that mention no other currency, are released, marked as assumed.",
+    fileCurrency: {
+      title: "Are these {count} rows {code}?",
+      body: "The file {file} does not state a currency and we do not guess. If you say yes, all {count} rows are accepted together as {code}; the decision is recorded in your name. It does not change the company currency.",
+      bodyMentioned: "The file {file} mentions {code} next to the rows but does not write it on every row. If you say yes, all {count} rows are accepted together as {code}; the decision is recorded in your name.",
+      yes: "Yes, all {count} rows are {code}",
+      other: "A different currency",
+      otherLabel: "Currency",
+      otherYes: "Confirm this currency",
+      pickTitle: "What currency are the {count} rows of this file in?",
+      mixed: "The file {file} mentions more than one currency ({codes}). One answer cannot cover it; correct the rows one by one below.",
+      failed: "The answer could not be saved. No row changed; try again.",
+    },
     currencyConfirm: "Confirm",
     currencyConfirmed: "Currency confirmed; waiting rows were released.",
     reasons: {

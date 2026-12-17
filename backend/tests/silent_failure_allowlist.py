@@ -508,6 +508,7 @@ OFF_LIMITS: dict[str, str] = {
     "app/services/privacy/ai_egress.py::_models_in_use#1": "not touched (another agent owns it): listed in the doc",
     "app/services/privacy/ephemeral.py::_redis_sweep#1": "not touched (another agent owns it): listed in the doc",
     "app/services/privacy/ephemeral.py::cleanup_ephemeral#1": "not touched (another agent owns it): listed in the doc",
+    "app/services/privacy/ephemeral.py::cleanup_ephemeral#2": "SQLite checkpoint erase: counted as checkpoints_failed, which makes the erasure incomplete and retried (erasure_cleanup.is_incomplete); same contract as #1",
     "app/services/privacy/erasure_flow.py::_heartbeat#1": "not touched (another agent owns it): listed in the doc",
     "app/services/privacy/erasure_flow.py::execute_due#1": "not touched (another agent owns it): listed in the doc",
     "app/services/privacy/erasure_flow.py::run_cleanup_step#1": "not touched (another agent owns it): listed in the doc",

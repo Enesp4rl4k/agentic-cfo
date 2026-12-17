@@ -106,8 +106,9 @@ async def test_radar_starts_from_the_statement_after_currency_is_confirmed_and_t
 
     confirmed = await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=headers)
     assert confirmed.status_code == 200 and confirmed.json()["data"]["released"]["resolved"] == 6
-    approved = await client.post(f"/api/v1/analysis/{job_id}/approve", json={}, headers=headers)
-    assert approved.status_code == 200, approved.text
+    # Releasing the LAST row completes the run (held_run.complete_released_runs): no second, unexplained approval.
+    status = (await client.get(f"/api/v1/analysis/{job_id}", headers=headers)).json()["data"]
+    assert status["status"] == "completed"
 
     start = await radar(client, headers)
     assert start["starting_cash_cents"] == 11_650_000
@@ -131,8 +132,7 @@ async def test_approving_a_held_analysis_records_who_decided_and_why_it_was_held
     client, tmp_path = ortam
     headers, org_id, owner_id = await kullanici(client, "decider@x.com")
     job_id = await upload_statement(client, tmp_path, org_id, currency_column=False)
-    await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=headers)
-    assert (await client.post(f"/api/v1/analysis/{job_id}/approve", json={}, headers=headers)).status_code == 200
+    await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=headers)   # releases the last row
 
     async with client._maker() as db:
         rows = (await db.execute(select(Decision).where(Decision.kind == "held_run_release"))).scalars().all()
@@ -140,7 +140,7 @@ async def test_approving_a_held_analysis_records_who_decided_and_why_it_was_held
     d = rows[0]
     assert (d.target_type, d.target_id, d.outcome) == ("analysis_job", job_id, "approved")
     assert d.decided_via == "human" and d.decided_by == owner_id and d.org_id == org_id
-    assert d.before["reasons"] == ["rows_waiting"] and d.after == {"status": "completed"}
+    assert d.before["reasons"] == ["rows_waiting"] and d.after == {"status": "completed"} and d.reason == "rows_released"
     assert (await client.get("/api/v1/analyses/held", headers=headers)).json()["data"] == []
     # A second approval is refused and records nothing more.
     assert (await client.post(f"/api/v1/analysis/{job_id}/approve", json={}, headers=headers)).status_code == 409
@@ -152,7 +152,6 @@ async def test_rejecting_a_held_analysis_keeps_it_on_record_and_out_of_the_radar
     client, tmp_path = ortam
     headers, org_id, owner_id = await kullanici(client, "rejecter@x.com")
     job_id = await upload_statement(client, tmp_path, org_id, currency_column=False)
-    await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=headers)
 
     res = await client.post(f"/api/v1/analysis/{job_id}/reject", json={"reason": "yanlış dönem"}, headers=headers)
     assert res.status_code == 200, res.text
@@ -169,7 +168,6 @@ async def test_rejecting_without_a_reason_writes_no_sentence_in_the_persons_name
     client, tmp_path = ortam
     headers, org_id, _ = await kullanici(client, "noreason@x.com")
     job_id = await upload_statement(client, tmp_path, org_id, currency_column=False)
-    await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=headers)
 
     assert (await client.post(f"/api/v1/analysis/{job_id}/reject", json={"reason": "  "}, headers=headers)).status_code == 200
     status = (await client.get(f"/api/v1/analysis/{job_id}", headers=headers)).json()["data"]
