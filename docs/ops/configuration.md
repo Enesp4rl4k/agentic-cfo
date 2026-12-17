@@ -264,6 +264,9 @@ starts without them, the pilot should not.
 | `LOGIN_LOCK_MINUTES` | 15 | optional | - | How long a locked address is refused (generic 401 + `Retry-After`); expires on its own |
 | `LOGIN_FAILURE_ALERT_THRESHOLD` | 50 | optional | - | Failed sign-ins system-wide inside the window that e-mail the operators (once per window) |
 | `CHECKPOINT_SQLITE_PATH` | `./langgraph_checkpoints.sqlite` | optional | - |  |
+| `AGENT_MEMORY_SQLITE_PATH` | `./agent_memory.db` | optional | - | Development/pilot SQLite agent-memory file (the local pilot keeps it in its own data folder). |
+| `LOCAL_PILOT_MODE` | `false` | never in production | - | Local pilot on one computer only: open sign-up, no verification e-mail, pilot plan. Refused (FATAL `local_pilot_unsafe`) unless SQLite, not production/staging and `LOCAL_PILOT_BIND` is loopback. See docs/ops/yerel-pilot.md. |
+| `LOCAL_PILOT_BIND` | empty | local pilot only | - | Loopback address (127.0.0.1 / ::1) the pilot is bound to; the pilot mode is refused without it. |
 | `USE_SQLITE` | True | REQUIRED | FATAL with APP_ENV=production or staging | must be `false` |
 | `SQLITE_BUSY_TIMEOUT_SEC` | 15.0 | optional | - |  |
 | `DEMO_MODE` | `False` | optional | FATAL with APP_ENV production/staging, else WARN | never on where real companies sign in |
