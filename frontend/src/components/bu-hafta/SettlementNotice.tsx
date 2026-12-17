@@ -29,7 +29,8 @@ export function SettlementNotice() {
   const { query, locale } = useBuHaftaRadar();
   const canAnswer = useCan("edit").allowed;
   const queryClient = useQueryClient();
-  const assumed = useQuery({ queryKey: ASSUMED_KEY, queryFn: getAssumedSettlements });
+  // A read-only member is not admitted to this route (VIEWER_READ_ROUTES), so the list is asked for by people who can undo.
+  const assumed = useQuery({ queryKey: ASSUMED_KEY, queryFn: getAssumedSettlements, enabled: canAnswer });
   const undo = useMutation({
     mutationFn: undoSettlement,
     onSuccess: () => {
