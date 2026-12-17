@@ -106,11 +106,13 @@ async def test_roles_and_other_organisations(client):
 async def test_the_promise_changes_no_radar_number(client):
     owner, org_id, _ = await kullanici(client, "soz-radar@example.com")
     item = await _item(client, org_id)
+    # A proposed bank match is itself shown on the radar ("Bankada eşleşen ödeme var, onaylayın"), so it is made
+    # before the baseline: this test is about the promise alone.
+    await _match(client, org_id, item, business_today() + timedelta(days=1), status="proposed")
     async with client._maker() as db:
         before = (await compute_cash_radar(db, org_id, anchor_date=ANCHOR)).to_dict()
     body = {"note": "söz verdi", "promised_on": (business_today() + timedelta(days=4)).isoformat()}
     assert (await client.put(_chase(item), headers=owner, json=body)).status_code == 200
-    await _match(client, org_id, item, business_today() + timedelta(days=1), status="proposed")
     async with client._maker() as db:
         after = (await compute_cash_radar(db, org_id, anchor_date=ANCHOR)).to_dict()
         # Every figure and date is as before; the only difference is the line that says promises are not counted.

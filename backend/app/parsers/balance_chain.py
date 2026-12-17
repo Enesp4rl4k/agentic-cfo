@@ -200,6 +200,20 @@ def _from_balance(
     return None
 
 
+def row_currency(row: dict[str, str]) -> str:
+    """The currency a table row states ("TL" is TRY; the code written in its amount cell counts too); "" when it names none."""
+    from app.services.ingest.dosya_sinyalleri import (
+        HUCRE_PARA_SUTUNU,
+        PARA_BIRIMI_SUTUNLARI,
+        para_kodu,
+    )
+
+    for key in PARA_BIRIMI_SUTUNLARI:
+        if code := para_kodu(row.get(key)):
+            return code
+    return para_kodu(row.get(HUCRE_PARA_SUTUNU)) or ""
+
+
 def sign_preview(
     mags: list[int | None], negative: list[bool], sign_rows: list[int], currencies: list[str] | None = None,
 ) -> dict[str, Any]:

@@ -51,6 +51,7 @@ from app.parsers.balance_chain import (
     date_orders,
     outside_chain,
     reconciliation_rate,
+    row_currency,
     sign_preview,
     verdict,
 )
@@ -69,7 +70,6 @@ CONVENTION_UNVERIFIED = "convention_unverified"
 SIGN_UNCONFIRMED = "sign_unconfirmed"
 
 # ── money ────────────────────────────────────────────────────────────────────
-
 _CURRENCY_TOKEN = re.compile(r"(?<![^\W\d_])(?:tl|try|trl|usd|eur|gbp)(?![^\W\d_])|[₺$€£]", re.IGNORECASE)
 
 
@@ -325,20 +325,6 @@ def _convention_mapping(
     return [{"label": v, "means": d} for v, d in list(seen.items())[:4]]
 
 
-def _row_currency(row: dict[str, str]) -> str:
-    """The currency a table row states ("TL" is TRY; the code written in its amount cell counts too); "" when it names none."""
-    from app.services.ingest.dosya_sinyalleri import (
-        HUCRE_PARA_SUTUNU,
-        PARA_BIRIMI_SUTUNLARI,
-        para_kodu,
-    )
-
-    for key in PARA_BIRIMI_SUTUNLARI:
-        if code := para_kodu(row.get(key)):
-            return code
-    return para_kodu(row.get(HUCRE_PARA_SUTUNU)) or ""
-
-
 def resolve_file(
     headers: list[str], rows: list[dict[str, str]], skip: frozenset[int] = frozenset(), identity: str = "",
     labels: dict[str, str] | None = None,
@@ -443,7 +429,7 @@ def resolve_file(
             return hold_file(
                 SIGN_UNCONFIRMED, note, tentative, [_flip(t) for t in tentative],
                 [{"label": "-", "means": EXPENSE}, {"label": "+", "means": INCOME}],
-                {**sign_preview(mags, negative, sign_rows, [_row_currency(r) for r in rows]), **suggestion})
+                {**sign_preview(mags, negative, sign_rows, [row_currency(r) for r in rows]), **suggestion})
 
     for i in range(n):
         if i in skip or reads[i] is not None or notes_per_row[i]:
