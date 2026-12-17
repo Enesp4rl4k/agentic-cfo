@@ -33,19 +33,24 @@ async def ortam(monkeypatch):
             return []
 
         monkeypatch.setattr("app.agents.data_ingestion._extract_transactions_with_llm", llm_yok)
+
+        # The analysis is run by the test itself: whether a broker happens to answer must not decide the result.
+        async def kuyruga_alindi(job_id, budget_input=None):
+            return "queued"
+
+        monkeypatch.setattr("app.worker.enqueue_analysis", kuyruga_alindi)
         yield c
         await arka_plan_bitsin()
 
 
 async def _held(client, headers):
-    """The rows waiting for a person once the analysis has run (it runs inline here, after the response)."""
-    import asyncio
+    """The rows waiting for a person once the analysis has run."""
+    from app.worker import run_cfo_analysis
 
-    for _ in range(120):
-        jobs = (await client.get("/api/v1/jobs", headers=headers)).json()["data"]
-        if jobs and all(j["status"] not in ("pending", "analyzing") for j in jobs):
-            break
-        await asyncio.sleep(0.5)
+    jobs = (await client.get("/api/v1/jobs", headers=headers)).json()["data"]
+    assert jobs
+    for j in jobs:
+        assert (await run_cfo_analysis({}, str(j.get("id") or j["job_id"]))).get("ok") is True
     rows = (await client.get("/api/v1/held-rows", headers=headers)).json()["data"]["rows"]
     return sorted((r["amount_cents"], r["currency"], r["description"]) for r in rows)
 
