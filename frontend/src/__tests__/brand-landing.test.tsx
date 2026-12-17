@@ -47,14 +47,14 @@ describe("Brand landing: first screen", () => {
   it("names the category and the buyer in the h1, with the storm line second", () => {
     render(<BrandLanding />);
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1).toHaveTextContent("Pazartesi sabahı nakit ve tahsilat için tek ekran");
+    expect(h1).toHaveTextContent("Bu hafta kime ödeyeceksiniz, kimden alacaksınız?");
     expect(screen.getByText(m.hero.tagline)).toBeInTheDocument();
     expect(screen.getByText(m.hero.eyebrow)).toBeInTheDocument();
   });
 
   it("renders in English for an English visitor, with nothing left in Turkish", () => {
     const { container } = render(<BrandLanding locale="en" />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("One screen for cash and collections on Monday morning");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("This week, who do you pay and who pays you?");
     expect(screen.getByRole("tablist", { name: en.product.tablistLabel })).toBeInTheDocument();
     // The skip link and the sample caption are the cheapest places a stray Turkish string would show.
     expect(container.querySelector("a")).toHaveTextContent(en.skip);
@@ -205,7 +205,7 @@ describe("Brand landing: product tabs", () => {
   it("changes the panel on click", async () => {
     const user = userEvent.setup();
     render(<BrandLanding />);
-    await user.click(screen.getByRole("tab", { name: /Eksik bilgi/ }));
+    await user.click(screen.getByRole("tab", { name: /Size sorulanlar/ }));
     expect(screen.getByRole("tabpanel")).toHaveTextContent("İncelemenizi bekleyen kayıtlar");
     await user.click(screen.getByRole("tab", { name: /Haftalık özet/ }));
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Bu özette olmayanlar ve bilinmeyenler");
@@ -214,6 +214,8 @@ describe("Brand landing: product tabs", () => {
 
 describe("Brand landing: claims the product cannot back", () => {
   const BANNED = [
+    // Inward-looking lines the founder rejected (2026-12-17), and a claim that is no longer true: the radar does estimate.
+    /eksik diye yazar|eksik der\b|tahmin yürütme|written as missing|does not forecast/i,
     /\bneden\b/i, /mühürlü|mühürlenir|mühür\b/i, /Hermes|Athena/, /Güven %/, /%\s?\d+/,
     /Paraşüt/, /e-posta adresine ilet/i, /kuruşu kuruşuna/i, /yapay zekâ CFO|AI CFO|otopilot/i,
     /KVKK uyumlu(?!\s*(mu|”))/i, /Kasan\s+\d+\.\s*haftada/, /fırtına gelmeden/i, /garanti/i, /SLA|SOC2/,
