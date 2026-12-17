@@ -170,13 +170,23 @@ async def test_a_file_over_the_row_limit_is_refused_without_its_content_in_a_log
 # ── the pieces that make the policy true ──────────────────────────────────────
 
 def test_the_scan_sees_a_leak_when_there_is_one(caplog):
+    """A string built BEFORE logging sees it is what the scan must still catch: the central guard (app/core/log_guard.py)
+    removes exception messages, not text a call site has already rendered."""
     caplog.set_level(logging.DEBUG)
     logging.getLogger("probe").warning("row failed: %s", ROW)
-    try:
-        raise ValueError(f"cannot read {AMOUNT}")
-    except ValueError:
-        logging.getLogger("probe").exception("failed")
+    logging.getLogger("probe").warning(f"cannot read {AMOUNT}")
     assert len(leaks(caplog)) >= 3
+
+
+def test_an_exception_message_never_reaches_the_scan(caplog):
+    caplog.set_level(logging.DEBUG)
+    try:
+        raise ValueError(f"cannot read {ROW} {AMOUNT}")
+    except ValueError as exc:
+        logging.getLogger("probe").exception("failed")
+        logging.getLogger("probe").warning("failed: %s", exc)
+    assert caplog.records
+    assert leaks(caplog) == []
 
 
 def test_exc_summary_names_the_class_and_the_place_and_never_the_message():
