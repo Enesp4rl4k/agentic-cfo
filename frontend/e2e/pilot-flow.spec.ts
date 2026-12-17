@@ -234,7 +234,7 @@ test.describe("Pilot flow", () => {
     await expect(approvals.getByText(/kapanış bakiyesinden başlar/)).toBeVisible();
   });
 
-  test("3e. after the owner confirms the currency and approves the held run, the radar starts from the statement's balance", async ({ page, request }) => {
+  test("3e. after the owner confirms the currency (the last row completes the run), the radar starts from the statement's balance", async ({ page, request }) => {
     // The balances chain, but the proof was read only from rows already booked (none), so after the
     // owner confirmed TRY and approved, the setup page said "Kanıtlanmış banka bakiyesi yok" and the
     // radar had no starting cash.
@@ -244,16 +244,13 @@ test.describe("Pilot flow", () => {
     // The company currency, on the held-rows screen (which releases the rows that waited only for it).
     await page.goto("/bekleyen-kayitlar");
     await page.locator("#base-currency-select").selectOption("TRY");
-    await page.getByRole("button", { name: "Para birimini onayla" }).click();
+    await page.getByRole("button", { name: "Para birimini onayla", exact: true }).click();
     await expect(page.locator("#base-currency-select")).toHaveCount(0, { timeout: 30_000 });
 
-    // The run itself still waits for the owner, on the approvals screen.
+    // Releasing the last row completes the run: no second approval is asked (the decision is recorded below).
     await page.goto("/onay");
-    await expect(screen(page).getByRole("heading", { name: "Onayınızı bekleyen 1 analiz" })).toBeVisible({ timeout: 60_000 });
-    await screen(page).getByRole("button", { name: "Onayla ve tamamla" }).click();
-    await page.getByRole("button", { name: "Evet, onayla" }).click();
-    await expect(screen(page).getByText("Analiz onaylandı.")).toBeVisible({ timeout: 30_000 });
-    await expect(screen(page).getByText(/karar sizi bekliyor/)).toHaveCount(0, { timeout: 30_000 });
+    await expect(screen(page).getByText(/karar sizi bekliyor/)).toHaveCount(0, { timeout: 60_000 });
+    await expect(screen(page).getByRole("heading", { name: /Onayınızı bekleyen/ })).toHaveCount(0);
 
     await page.goto("/nakit-radari");
     await expect(screen(page).getByText("Başlangıç nakdi")).toBeVisible({ timeout: 60_000 });
