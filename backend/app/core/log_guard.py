@@ -170,10 +170,10 @@ def scrub_exception(exc: BaseException | None, _memo: dict[int, BaseException] |
     if _depth < _MAX_CHAIN:
         cause = scrub_exception(exc.__cause__, memo, _depth + 1)
         if isinstance(cause, BaseException):
-            new.__cause__ = cause
+            new.__cause__ = cause  # NOSONAR S5707: narrowed by isinstance to an exception
         context = scrub_exception(exc.__context__, memo, _depth + 1)
         if isinstance(context, BaseException):
-            new.__context__ = context
+            new.__context__ = context  # NOSONAR S5707: narrowed by isinstance to an exception
     new.__suppress_context__ = exc.__suppress_context__  # last: assigning `__cause__` sets it
     return new
 
