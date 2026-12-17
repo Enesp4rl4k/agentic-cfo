@@ -530,10 +530,12 @@ async def run_cfo_analysis(
                 for lg in (result.get("logs") or [])
             ]
             # A run that only re-reads rows the ledger already holds has nothing for a person to approve.
-            from app.services.duplicate_upload import adds_no_rows
+            from app.services.duplicate_upload import adds_no_rows, run_failed
 
-            adds_nothing = bool(result.get("awaiting_review")) and not held_rows and await adds_no_rows(
-                db, org_id_str, persisted_rows)
+            adds_nothing = (
+                bool(result.get("awaiting_review")) and not held_rows and not run_failed(result)
+                and await adds_no_rows(db, org_id_str, persisted_rows)
+            )
             held_now = bool(result.get("awaiting_review")) and not adds_nothing
             terminal = JobStatus.AWAITING_REVIEW if held_now else JobStatus.COMPLETED
             completed_at = datetime.now(UTC)

@@ -63,6 +63,15 @@ export function OtherCurrencyLines({
                 item.revenue_cents ? copy.revenueOf.replace("{amount}", money(item.revenue_cents, item.currency)) : null,
                 item.expense_cents ? copy.expenseOf.replace("{amount}", money(item.expense_cents, item.currency)) : null,
               ];
+        // A masked revenue/expense (null) is said to be not calculated: never dropped as if the currency had none.
+        const masked = kind === "profit" && item.profit_overlap && (item.revenue_cents == null || item.expense_cents == null);
+        if (masked) {
+          return (
+            <p key={item.currency}>
+              {shownCode(item.currency, copy.unknown)}: {copy.notCalculated}
+            </p>
+          );
+        }
         const amounts = parts.filter(Boolean).join(", ") || shownCode(item.currency, copy.unknown);
         return (
           <p key={item.currency}>

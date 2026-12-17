@@ -26,4 +26,28 @@ async def adds_no_rows(db: AsyncSession, org_id: str | None, rows: list[dict[str
     ids, no_date = record_ids(org_id, [build_transaction("tekrar", r) for r in rows], await load_aliases(db, org_id))
     if no_date or not ids:
         return False
-    return len(await existing_rows(db, org_id, [i for i, _ in ids])) == len(ids)
+    found = await existing_rows(db, org_id, [i for i, _ in ids])
+    if len(found) != len(ids):
+        return False
+    # Rows that stand there because a first upload is itself still waiting for approval: that approval is still owed.
+    from sqlalchemy import select
+
+    from app.models.analysis_job import AnalysisJob, JobStatus
+
+    sources = {r.source_job_id for r in found.values() if r.source_job_id}
+    if sources:
+        waiting = await db.execute(select(AnalysisJob.id).where(
+            AnalysisJob.id.in_(sources), AnalysisJob.status == JobStatus.AWAITING_REVIEW))
+        if waiting.first() is not None:
+            return False
+    return True
+
+
+def run_failed(result: dict[str, Any]) -> bool:
+    """A real fault in the run: it reported an error, or a step other than the gate's own hold failed (the rule of
+    `platform/run_gate`). Such a run keeps its card however little it adds: the owner must see that it broke."""
+    from app.platform.run_gate import FAILED, evaluate
+
+    if result.get("error"):
+        return True
+    return any(s.status == FAILED for s in evaluate({"logs": result.get("logs") or []}).steps)

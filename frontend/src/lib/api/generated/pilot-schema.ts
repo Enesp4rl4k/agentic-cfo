@@ -493,9 +493,14 @@ export interface components {
             /** Currency */
             currency: string;
             /** Expense Cents */
-            expense_cents: number;
+            expense_cents?: number | null;
+            /**
+             * Profit Overlap
+             * @default false
+             */
+            profit_overlap: boolean;
             /** Revenue Cents */
-            revenue_cents: number;
+            revenue_cents?: number | null;
             /** Rows */
             rows: number;
         };
@@ -748,7 +753,7 @@ export interface components {
             /** Currency Totals */
             currency_totals: components["schemas"]["CurrencySubtotalOut"][];
             /** Expense Cents */
-            expense_cents: number;
+            expense_cents: number | null;
             last_upload: components["schemas"]["LastUploadOut"] | null;
             /** Ledger Update */
             ledger_update?: string | null;
@@ -760,8 +765,13 @@ export interface components {
             period: components["schemas"]["LedgerPeriodOut"];
             /** Possible Duplicates */
             possible_duplicates: number;
+            /**
+             * Profit Overlap
+             * @default []
+             */
+            profit_overlap: components["schemas"]["ProfitOverlapOut"][];
             /** Revenue Cents */
-            revenue_cents: number;
+            revenue_cents: number | null;
             /** Rows */
             rows: number;
         };
@@ -1092,6 +1102,27 @@ export interface components {
             threshold_changed_by_proposer: boolean;
             /** To Date */
             to_date: string;
+        };
+        /**
+         * ProfitOverlapOut
+         * @description A customer or supplier with an open invoice AND an unmatched bank line in the profit view:
+         *     the sums cannot tell it from one sale counted twice, so revenue and expense are not computed.
+         */
+        ProfitOverlapOut: {
+            /** Cash Cents */
+            cash_cents: number;
+            /** Cash Rows */
+            cash_rows: number;
+            /** Counterparty */
+            counterparty: string;
+            /** Currency */
+            currency: string;
+            /** Direction */
+            direction: string;
+            /** Open Cents */
+            open_cents: number;
+            /** Open Rows */
+            open_rows: number;
         };
         /** ProposeRequest */
         ProposeRequest: {

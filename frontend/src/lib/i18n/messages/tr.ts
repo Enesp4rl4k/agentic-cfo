@@ -3685,6 +3685,7 @@ export const tr: MessageTree = {
     footer: { sample: "Ekranlardaki şirket, ad ve rakamlar örnektir, kurgusaldır", carpe: "Carpe diem.", carpeSub: "GÜNÜ YAKALA" },
   },
   otherCurrency: {
+    notCalculated: "gelir ve gider hesaplanmadı: aynı müşterinin açık faturası ile banka hareketi aynı satış olabilir",
     notConverted: "Ayrıca: {amounts}, {base}'ye çevrilmedi.",
     revenueOf: "{amount} gelir",
     expenseOf: "{amount} gider",

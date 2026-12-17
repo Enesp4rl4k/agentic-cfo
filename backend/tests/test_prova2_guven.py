@@ -214,3 +214,152 @@ async def test_a_second_upload_of_the_same_file_creates_no_approval_card(env):
         job = await db.get(AnalysisJob, kopya_id)
         assert str(job.status) == "completed" and job.result_metadata["ledger"]["new"] == 0
     assert (await client.get("/api/v1/analyses/held", headers=headers)).json()["data"] == []
+
+
+# ── a duplicate completes without a card only when nothing is owed: never over a real failure, never over a first
+#    upload that is itself still waiting ──────────────────────────────────────────────────────────────────────────
+
+async def _bank(env, ad: str, *, dublikat: bool = False, **kw) -> str:
+    """The TL statement of the rehearsal; `dublikat`: the same rows in a file with other bytes (a new upload)."""
+    veri = (DOSYALAR / "banka-tl-ekstre.csv").read_bytes() + (b"\n\n" if dublikat else b"")
+    return await yukle(env, ad, icerik=veri, **kw)
+
+
+async def _durum(env, job_id: str) -> tuple[str, bool, int]:
+    async with env[0]._maker() as db:
+        job = await db.get(AnalysisJob, job_id)
+        return str(job.status), bool(job.awaiting_review), (job.result_metadata or {}).get("ledger", {}).get("new")
+
+
+async def test_a_duplicate_upload_keeps_its_card_when_a_step_really_failed(env, monkeypatch):
+    import app.agents.orchestrator as orch
+    from app.agents.state import SkillResult
+
+    await _bank(env, "banka-tl-ekstre.csv")
+
+    async def vergi_bozuk(state, config):
+        return SkillResult(ok=False, detail="Tax error: boom", needs_review=True)
+
+    monkeypatch.setattr(orch, "run_tax", vergi_bozuk)
+    kopya = await _bank(env, "banka-tl-kopya.csv", dublikat=True)
+    assert await _durum(env, kopya) == ("awaiting_review", True, None)    # the rows are already there, and the failure is still shown
+
+
+async def test_the_same_duplicate_held_only_by_a_review_request_completes_without_a_card(env, monkeypatch):
+    import app.agents.orchestrator as orch
+    from app.agents.state import SkillResult
+
+    async def vergi_ister(state, config):
+        return SkillResult(ok=True, detail="Tax calendar built", needs_review=True)
+
+    await _bank(env, "banka-tl-ekstre.csv")
+    monkeypatch.setattr(orch, "run_tax", vergi_ister)
+    kopya = await _bank(env, "banka-tl-kopya.csv", dublikat=True)
+    assert await _durum(env, kopya) == ("completed", False, 0)
+
+
+async def test_a_first_upload_that_is_held_stays_held(env, monkeypatch):
+    import app.agents.orchestrator as orch
+    from app.agents.state import SkillResult
+
+    async def vergi_ister(state, config):
+        return SkillResult(ok=True, detail="Tax calendar built", needs_review=True)
+
+    monkeypatch.setattr(orch, "run_tax", vergi_ister)
+    first = await _bank(env, "banka-tl-ekstre.csv")
+    status, held, new = await _durum(env, first)
+    assert (status, held) == ("awaiting_review", True) and new is None   # held: its rows wait for the approval, nothing is dropped as "nothing to approve"
+
+
+async def test_a_duplicate_of_a_first_upload_that_still_awaits_approval_does_not_complete(env, monkeypatch):
+    import app.agents.orchestrator as orch
+    from app.agents.state import SkillResult
+
+    async def vergi_ister(state, config):
+        return SkillResult(ok=True, detail="Tax calendar built", needs_review=True)
+
+    monkeypatch.setattr(orch, "run_tax", vergi_ister)
+    first = await _bank(env, "banka-tl-ekstre.csv")
+    assert (await _durum(env, first))[:2] == ("awaiting_review", True)
+    kopya = await _bank(env, "banka-tl-kopya.csv", dublikat=True)
+    assert await _durum(env, kopya) == ("awaiting_review", True, None)
+
+# ── the endpoint itself: a masked figure must pass the response model (it was a 500) ─────────────────────────────
+
+async def test_the_ledger_summary_endpoint_answers_with_missing_revenue_before_and_after_the_currency_is_chosen(env):
+    client, headers, _, _ = env
+    await yukle(env, "banka-tl-ekstre.csv")
+    await yukle(env, "acik-alacaklar.csv")
+
+    r = await client.get("/api/v1/ledger/summary", headers=headers)
+    assert r.status_code == 200, r.text                       # before the fix: ResponseValidationError (500)
+    before = r.json()["data"]
+    assert before["base_state"] == "ambiguous" and before["currency"] is None
+    (tl,) = [c for c in before["currency_totals"] if c["currency"] == "TRY"]
+    assert tl["revenue_cents"] is None and tl["expense_cents"] is None and tl["profit_overlap"] is True
+    assert tl["cash_in_cents"] == 125_270_050                 # the bank movements are untouched
+    assert {o["counterparty"] for o in before["profit_overlap"]} >= {"ÖRNEK MARKET ZİNCİRİ A.Ş."}
+
+    r = await client.post("/api/v1/org/base-currency", headers=headers, json={"currency": "TRY"})
+    assert r.status_code == 200, r.text
+    r = await client.get("/api/v1/ledger/summary", headers=headers)
+    assert r.status_code == 200, r.text
+    after = r.json()["data"]
+    assert after["base_state"] == "confirmed" and after["currency"] == "TRY"
+    assert after["revenue_cents"] is None and after["expense_cents"] is None       # missing, not 0
+    assert after["profit_overlap"] and after["profit_overlap"][0]["currency"] == "TRY"
+    assert after["open_items"]["receivable_cents"] == 50_065_000
+
+
+# ── the readers of a P&L that was not computed: each answers, and none writes 0 for the missing revenue ──────────
+
+async def test_every_reader_of_the_company_pnl_answers_and_shows_revenue_as_missing(env):
+    from app.agents.chat_agent import _build_executive_context
+
+    client, headers, _, _ = env
+    r = await client.post("/api/v1/org/base-currency", headers=headers, json={"currency": "TRY"})
+    assert r.status_code == 200, r.text
+    await yukle(env, "banka-tl-ekstre.csv")
+    await yukle(env, "acik-alacaklar.csv")
+
+    async def get(url):
+        r = await client.get(url, headers=headers)
+        assert r.status_code == 200, (url, r.status_code, r.text[:300])
+        return r.json()["data"]
+
+    summary = await get("/api/v1/ledger/summary")
+    assert summary["revenue_cents"] is None and summary["expense_cents"] is None
+    unified = await get("/api/v1/reports/unified/summary")
+    assert unified["executive_summary"]["headline_revenue"] == "—"                       # not "₺0"
+    cfo = next(s for s in unified["sections"] if s["section"].startswith("CFO"))
+    assert cfo["metrics"]["revenue"] == "—" and cfo["metrics"]["net_income"] == "—"
+    for url in ("/api/v1/briefing/monday", "/api/v1/briefing/weekly-change", "/api/v1/brief/morning",
+                "/api/v1/musavir-paketi/onizleme?ay=2026-12", "/api/v1/weekly-summary/prepared",
+                "/api/v1/agent-jobs/review-queue"):
+        await get(url)
+    r = await client.post("/api/v1/musavir-paketi/indir", headers=headers, json={"ay": "2026-12"})
+    assert r.status_code == 200 and r.content[:2] == b"PK"                                   # the workbook opens
+    from app.services.weekly_summary import SECTION_IDS
+
+    r = await client.post("/api/v1/weekly-summary/prepared", headers=headers,
+                          json={"included": list(SECTION_IDS), "hidden": [], "names_hidden": False})
+    assert r.status_code == 200, r.text
+    r = await client.post("/api/v1/ceo/synthesize", headers=headers, json={})
+    assert r.status_code == 200, r.text
+    fin = r.json()["data"]["financial_summary"]
+    assert {"revenue", "net_income"} <= set(fin["figures_not_computed"])
+    text = _build_executive_context(ceo_result={"financial_summary": fin})
+    assert "Revenue: hesaplanmadı" in text and "Net Income: hesaplanmadı" in text          # what the chat model reads
+    assert "Revenue: ₺0" not in text
+
+
+def test_the_chat_context_writes_a_computed_zero_as_zero_and_a_missing_figure_as_missing():
+    from app.agents.chat_agent import _build_executive_context
+
+    base = {"currency": "TRY", "base_state": "confirmed", "net_margin": 0.0}
+    zero = _build_executive_context(ceo_result={"financial_summary": {**base, "revenue_cents": 0, "net_income_cents": 0,
+                                                                       "figures_not_computed": []}})
+    assert "Revenue: ₺0" in zero
+    gone = _build_executive_context(ceo_result={"financial_summary": {**base, "revenue_cents": 0, "net_income_cents": 0,
+                                                                       "figures_not_computed": ["revenue", "net_income", "net_margin"]}})
+    assert "Revenue: hesaplanmadı" in gone and "Net Income: hesaplanmadı (hesaplanmadı margin)" in gone

@@ -3382,6 +3382,7 @@ export type MessageTree = {
   };
   // Amounts in other currencies are never added to the base total (no exchange-rate source).
   otherCurrency: {
+    notCalculated: string;
     notConverted: string;
     revenueOf: string;
     expenseOf: string;
@@ -8405,6 +8406,7 @@ export const en: MessageTree = {
     footer: { sample: "The company, names and figures on the screens are samples and fictional", carpe: "Carpe diem.", carpeSub: "SEIZE THE DAY" },
   },
   otherCurrency: {
+    notCalculated: "revenue and expense not calculated: an open invoice and a bank line of the same customer may be the same sale",
     notConverted: "Also: {amounts}, not converted to {base}.",
     revenueOf: "{amount} revenue",
     expenseOf: "{amount} expenses",
