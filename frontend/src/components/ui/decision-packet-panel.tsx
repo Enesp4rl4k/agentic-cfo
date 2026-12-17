@@ -140,12 +140,33 @@ function CalibrationLine({ cal }: { cal?: Calibration }) {
   );
 }
 
+/** "2026-12" as "Aralık 2026": the months a figure covers, in words. */
+function monthName(ym: string | null | undefined, locale: string): string {
+  const [y, m] = (ym ?? "").split("-").map(Number);
+  if (!y || !m) return ym ?? "";
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 function SituationRow({ packet }: { packet: DecisionPacket }) {
-  const { t } = useI18n();
-  const fmtTL = useCentsFormat();
+  const { t, locale } = useI18n();
   const s = packet.situation;
+  // Every amount here is in the currency the report states, never in the organisation's default.
+  const fmtTL = useCentsFormat(s.currency);
+  const copy = t.decisionPacket;
+  const period =
+    s.period_from && s.period_to
+      ? s.period_from === s.period_to
+        ? monthName(s.period_from, locale)
+        : copy.periodRange.replace("{from}", monthName(s.period_from, locale)).replace("{to}", monthName(s.period_to, locale))
+      : null;
+  const revenue =
+    s.revenue_12m != null
+      ? { label: copy.revenueYear, value: fmtTL(s.revenue_12m) }
+      : s.revenue_period != null && period
+        ? { label: copy.revenueOfPeriod.replace("{period}", period), value: fmtTL(s.revenue_period) }
+        : { label: copy.revenueYear, value: copy.unknownFigure };
   const cells: { label: string; value: string }[] = [
-    { label: "12 ay gelir", value: s.revenue_12m == null ? t.decisionPacket.unknownFigure : fmtTL(s.revenue_12m) },
+    revenue,
     {
       label: "Nakit ömrü (baz)",
       value:
@@ -154,8 +175,10 @@ function SituationRow({ packet }: { packet: DecisionPacket }) {
           : "—",
     },
     {
-      label: "En büyük gider",
-      value: s.top_opex_category ? `${s.top_opex_category} · ${fmtTL(s.top_opex_amount)}` : "—",
+      label: copy.topExpense,
+      value: s.top_opex_category
+        ? `${copy.categories[s.top_opex_category] ?? s.top_opex_category.replace(/_/g, " ")} · ${fmtTL(s.top_opex_amount)}`
+        : "—",
     },
     { label: "Anomali", value: s.anomaly_count == null ? t.decisionPacket.unknownFigure : `${s.anomaly_count}` },
   ];
@@ -170,13 +193,14 @@ function SituationRow({ packet }: { packet: DecisionPacket }) {
           </div>
         ))}
       </dl>
+      {s.currency_note && <p className="mt-1.5 text-[11px] text-muted-foreground">{s.currency_note}</p>}
     </section>
   );
 }
 
-function OptionsTable({ options }: { options: PacketOption[] }) {
+function OptionsTable({ options, currency }: { options: PacketOption[]; currency?: string | null }) {
   const { t } = useI18n();
-  const fmtTL = useCentsFormat();
+  const fmtTL = useCentsFormat(currency);
   if (options.length === 0) return null;
   return (
     <section aria-label="Seçenekler">
@@ -572,7 +596,7 @@ export function DecisionPacketPanel({
         <SituationRow packet={packet} />
         <FreshnessStrip items={packet.freshness} />
         <CalibrationLine cal={packet.calibration} />
-        <OptionsTable options={packet.options} />
+        <OptionsTable options={packet.options} currency={packet.situation.currency} />
         {packet.options.length > 0 && (
           <DecisionRecorder jobId={jobId} options={packet.options} />
         )}

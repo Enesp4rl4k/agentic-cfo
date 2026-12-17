@@ -95,6 +95,7 @@ from app.services.ledger_documents import (
     variant_of,
 )
 from app.services.ledger_period import LedgerPeriod, Period, current_month, resolve_period
+from app.services.revenue_split import profit_parts
 
 logger = logging.getLogger(__name__)
 
@@ -586,6 +587,7 @@ async def ledger_summary(db: AsyncSession, org_id: str, period: Period | None = 
         "confirm_path": eb.confirm_path,
         "revenue_cents": sum(r.amount_cents for r in earned if r.direction == "income"),
         "expense_cents": sum(r.amount_cents for r in earned if r.direction != "income"),
+        "parts": await profit_parts(db, org_id, view.profit),  # what each revenue/expense figure is made of
         "other_currencies": foreign_summaries(view.profit, view.cash, headline),
         "currency_totals": foreign_summaries(view.profit, view.cash, None),
         "possible_duplicates": view.possible_duplicates,

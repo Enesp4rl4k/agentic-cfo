@@ -27,6 +27,7 @@ import { apiClient } from "@/lib/api/client";
 import { formatPercentLocale, cn } from "@/lib/utils";
 import { formatCompactTick } from "@/lib/format-amount";
 import { useOrgLocale } from "@/hooks/useOrgLocale";
+import { FigureSplit } from "@/components/ledger/FigureParts";
 import { ProvenanceBadge } from "@/components/ui/provenance-badge";
 import { BaseCurrencyNotice, DominantCaption, LeftOutNote, OtherCurrencyLines } from "@/components/ui/other-currency-lines";
 import { PnLCoverage } from "@/components/pnl/PnLCoverage";
@@ -306,6 +307,13 @@ function PnLRow({ label, value, indent, bold, positive, isPercent, separator }: 
   );
 }
 
+/** The possible double counts of one direction (the other direction's never appear under it). */
+function notesOf(pnl: PnLData, kind: "income" | "expense") {
+  return (pnl.double_count ?? [])
+    .filter((d) => d.direction === kind)
+    .map((d) => ({ direction: d.direction, counterparty: d.counterparty, reason: d.reason, atMost: d.at_most, countedTwice: d.counted_twice }));
+}
+
 function PnLStatement({ pnl }: { pnl: PnLData }) {
   const { t } = useI18n();
   const { statement, opex } = t.pnl;
@@ -320,6 +328,12 @@ function PnLStatement({ pnl }: { pnl: PnLData }) {
         <h2 className="text-sm font-medium">{statement.heading}</h2>
         <p className="mt-0.5 text-xs text-muted-foreground">{statement.subtitle}</p>
       </div>
+      {(pnl.revenue_parts || pnl.expense_parts) && (
+        <div className="space-y-1 border-b border-border px-4 py-2">
+          <FigureSplit kind="income" currency={pnl.currency ?? null} parts={pnl.revenue_parts} notes={notesOf(pnl, "income")} />
+          <FigureSplit kind="expense" currency={pnl.currency ?? null} parts={pnl.expense_parts} notes={notesOf(pnl, "expense")} />
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full" aria-label={statement.aria}>
           <thead>

@@ -525,12 +525,19 @@ async def run_cfo_analysis(
                 ))
 
             logs_serializable = [
-                {"step": lg.step, "ok": lg.ok, "detail": lg.detail, "confidence": lg.confidence}
+                {"step": lg.step, "ok": lg.ok, "detail": lg.detail, "confidence": lg.confidence,
+                 **({"status": lg.status} if getattr(lg, "status", None) else {})}
                 for lg in (result.get("logs") or [])
             ]
-            terminal = (
-                JobStatus.AWAITING_REVIEW if result.get("awaiting_review") else JobStatus.COMPLETED
+            # A run that only re-reads rows the ledger already holds has nothing for a person to approve.
+            from app.services.duplicate_upload import adds_no_rows, run_failed
+
+            adds_nothing = (
+                bool(result.get("awaiting_review")) and not held_rows and not run_failed(result)
+                and await adds_no_rows(db, org_id_str, persisted_rows)
             )
+            held_now = bool(result.get("awaiting_review")) and not adds_nothing
+            terminal = JobStatus.AWAITING_REVIEW if held_now else JobStatus.COMPLETED
             completed_at = datetime.now(UTC)
             meta = dict(job.result_metadata or {})
             from app.services.ingest.summary import ingest_summary
@@ -618,7 +625,7 @@ async def run_cfo_analysis(
                 values={
                     "logs": logs_serializable,
                     "min_confidence": result.get("min_confidence"),
-                    "awaiting_review": bool(result.get("awaiting_review")),
+                    "awaiting_review": held_now,
                     "completed_at": completed_at,
                     "result_metadata": meta,
                 },
@@ -656,7 +663,7 @@ async def run_cfo_analysis(
 
             logger.info(
                 "ARQ worker: job=%s completed — status=%s awaiting_review=%s",
-                job_id, terminal, bool(result.get("awaiting_review")),
+                job_id, terminal, held_now,
             )
 
             # RAG indexing in its own transaction, after the analysis commit.

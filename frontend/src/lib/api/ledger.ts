@@ -5,6 +5,32 @@ import type { OtherCurrency } from "@/components/ui/other-currency-lines";
 // The company ledger (backend app/services/ledger.py): one record of the money,
 // whichever files brought it. Amounts are kuruş.
 
+export interface CentsParts {
+  total_cents: number;
+  cash_cents: number;
+  open_cents: number;
+  book_cents: number;
+  unknown_cents?: number;
+}
+
+export interface DoubleCountNote {
+  direction: string;
+  counterparty: string;
+  reason: string;
+  open_cents: number;
+  bank_cents: number;
+  at_most_cents: number;
+  counted_twice: boolean;
+}
+
+export interface CurrencyParts {
+  income: CentsParts;
+  expense: CentsParts;
+  double_count: DoubleCountNote[];
+  at_most: Record<string, number>;
+  may_be_paid: Record<string, number>;
+}
+
 export interface LedgerSummary {
   /** What the newest analysis added. */
   last_upload: { filename: string; new: number; already: number; possible_duplicate: number } | null;
@@ -20,6 +46,8 @@ export interface LedgerSummary {
   confirm_path: string;
   revenue_cents: number;
   expense_cents: number;
+  /** What each currency's revenue and expense are made of, and where a sale may count twice (`revenue_split`). */
+  parts?: Record<string, CurrencyParts>;
   /** Every other currency, summed on its own and not converted (no exchange-rate source). */
   other_currencies: OtherCurrency[];
   /** Every currency, headline included. */

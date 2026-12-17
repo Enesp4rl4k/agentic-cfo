@@ -275,12 +275,41 @@ def test_a_hold_with_nothing_recorded_says_so_instead_of_inventing_a_reason():
 
 # ── the card says how many rows wait NOW, not how many waited at upload ──
 
-async def test_the_held_card_reads_the_live_count_of_waiting_rows_not_the_upload_time_one(ortam):
+async def test_releasing_the_last_waiting_row_completes_a_run_held_for_nothing_else(ortam):
+    """Rows waiting was the ONLY reason (every row of the file waited): answering the file's question needs no third
+    approval (held_run.complete_released_runs). The card is gone because nothing is left to decide, and the decision
+    is on record."""
     client, tmp_path = ortam
     headers, org_id, _ = await kullanici(client, "stale@x.com")
     job_id = await upload_statement(client, tmp_path, org_id, currency_column=False)
     before = (await client.get("/api/v1/analyses/held", headers=headers)).json()["data"][0]["reasons"][0]
     assert before["code"] == "rows_waiting" and before["count"] == 6
+
+    confirmed = await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=headers)
+    assert confirmed.json()["data"]["released"]["resolved"] == 6
+
+    assert (await client.get("/api/v1/analyses/held", headers=headers)).json()["data"] == []
+    status = (await client.get(f"/api/v1/analysis/{job_id}", headers=headers)).json()["data"]
+    assert status["status"] == "completed"
+    async with client._maker() as db:
+        rows = (await db.execute(select(Decision).where(Decision.kind == "held_run_release"))).scalars().all()
+    assert [(d.target_id, d.reason) for d in rows] == [(job_id, "rows_released")]
+
+
+async def test_the_held_card_reads_the_live_count_of_waiting_rows_when_another_reason_still_holds_the_run(ortam):
+    """Rows were not the only reason (a low confidence stands beside them): answering them does NOT complete the run.
+    The card stays, says the rows are answered (`rows_resolved`, not "6 waiting") and keeps the other reason."""
+    client, tmp_path = ortam
+    headers, org_id, _ = await kullanici(client, "stale2@x.com")
+    job_id = await upload_statement(client, tmp_path, org_id, currency_column=False)
+    async with client._maker() as db:
+        job = await db.get(AnalysisJob, job_id)
+        meta = dict(job.result_metadata or {})
+        meta["ingest"] = {**(meta.get("ingest") or {}), "processed": 1}      # some rows were booked: not "every row waits"
+        job.result_metadata, job.min_confidence = meta, 0.5                  # and the run is below the gate
+        await db.commit()
+    before = (await client.get("/api/v1/analyses/held", headers=headers)).json()["data"][0]["reasons"]
+    assert {"confidence_low", "rows_waiting"} <= {r["code"] for r in before}
 
     confirmed = await client.post("/api/v1/org/base-currency", json={"currency": "TRY"}, headers=headers)
     assert confirmed.json()["data"]["released"]["resolved"] == 6
@@ -291,3 +320,4 @@ async def test_the_held_card_reads_the_live_count_of_waiting_rows_not_the_upload
     assert "rows_waiting" not in codes                                # no "6 waiting": none waits
     assert not any(r.get("summary") for r in after[0]["reasons"])      # no stored "6 kararınızı bekliyor, 0 kaydedildi"
     assert after[0]["reasons"][0] == {"code": "rows_resolved", "count": 6}
+    assert "confidence_low" in codes

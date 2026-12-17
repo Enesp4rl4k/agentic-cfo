@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.currency_totals import foreign_summaries, split_by_currency
 from app.services.ledger import Period, company_rows, day_of
+from app.services.revenue_split import profit_parts
 
 _MONTH = re.compile(r"^\d{4}-\d{2}$")
 
@@ -47,12 +48,15 @@ class LedgerView:
     # How `base_currency` was decided (`core/currency_totals.effective_base`): confirmed, single_unconfirmed,
     # or ambiguous (the dominant currency by row count, labelled as such: no single headline exists).
     base_state: str = "confirmed"
+    # What the revenue and expense are made of (`revenue_split.profit_parts`, the base currency's entry).
+    parts: dict[str, Any] | None = None
 
     def for_pipeline(self) -> dict[str, Any]:
         return {
             "profit": self.profit, "cash": self.cash,
             "base_currency": self.base_currency, "foreign": self.foreign or [],
             "base_state": self.base_state,
+            "parts": self.parts,
         }
 
 
@@ -114,6 +118,7 @@ async def ledger_view(db: AsyncSession, org_id: str, period: Period | None = Non
         base_currency=base,
         foreign=foreign,
         base_state=rows.effective.state,
+        parts=(await profit_parts(db, org_id, rows.profit)).get(base),
     )
 
 

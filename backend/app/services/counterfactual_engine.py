@@ -289,7 +289,7 @@ class CounterfactualEngine:
 
         if category_cost_monthly == 0:
             # No such category in the P&L: no share of total opex is guessed in its place.
-            raise CounterfactualInputsMissing([f"'{target_category}' gider kalemi"])
+            raise CounterfactualInputsMissing([f"'{category_label(target_category)}' gider kalemi"])
 
         monthly_saving = category_cost_monthly * reduction_pct
         total_saving_12m = monthly_saving * horizon_months - one_time_cost_try
@@ -324,7 +324,7 @@ class CounterfactualEngine:
         category_tr = {
             "rent": "kira", "salary": "personel", "marketing": "pazarlama",
             "technology": "teknoloji", "utilities": "faturalar",
-        }.get(target_category, target_category)
+        }.get(target_category) or category_label(target_category).lower()
 
         recommendation = (
             f"{category_tr.title()} giderlerinde %{reduction_pct*100:.0f} kesinti "
@@ -334,7 +334,7 @@ class CounterfactualEngine:
         )
 
         return CounterfactualResult(
-            action=f"{target_category.title()} Maliyet Kesintisi (%{reduction_pct*100:.0f})",
+            action=f"{category_label(target_category)} Maliyet Kesintisi (%{reduction_pct*100:.0f})",
             description=f"Aylık ₺{category_cost_monthly:,.0f} → ₺{category_cost_monthly*(1-reduction_pct):,.0f}",
             scenarios=scenarios,
             base_net_impact=total_saving_12m,
@@ -342,7 +342,7 @@ class CounterfactualEngine:
             cashflow_risk=cf_risk,
             recommendation=recommendation,
             assumptions=[
-                f"Mevcut {target_category} maliyeti: aylık ₺{category_cost_monthly:,.0f}",
+                f"Mevcut {category_label(target_category).lower()} maliyeti: aylık ₺{category_cost_monthly:,.0f}",
                 f"Kesinti oranı: %{reduction_pct*100:.0f}",
                 f"Geçiş maliyeti: ₺{one_time_cost_try:,.0f}",
                 "Kesintinin diğer giderlere yansıması modellenmedi",
@@ -421,6 +421,17 @@ def get_counterfactual_engine(
     return CounterfactualEngine(pnl=pnl, cashflow=cashflow, forecast=forecast)
 
 
+# The report's category keys in the words a business owner uses: a raw key ("other_expense") is never shown.
+CATEGORY_TR = {
+    "salary": "Maaş", "rent": "Kira", "utilities": "Yardımcı giderler", "marketing": "Pazarlama",
+    "technology": "Teknoloji", "other_expense": "Diğer gider", "cogs": "Satılan malın maliyeti",
+}
+
+
+def category_label(key: str) -> str:
+    return CATEGORY_TR.get(key) or key.replace("_", " ").capitalize()
+
+
 @dataclass
 class PresetOutcome:
     """One preset: its result, or why the data cannot answer it. Never a result built on a stand-in."""
@@ -456,7 +467,7 @@ def compute_presets(
     ]
     if opex:
         top_cat = max(opex, key=lambda k: opex[k])
-        label = f"{top_cat.title()} %20 Kesinti"
+        label = f"{category_label(top_cat)} %20 kesinti"
         try:
             outcomes.append(PresetOutcome(
                 label, engine.simulate_cost_reduction(target_category=top_cat, reduction_pct=0.20),

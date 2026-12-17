@@ -88,7 +88,11 @@ def ornek_rapor(*, runway: float = 9.5) -> dict[str, Any]:
             "net_margin": 0.2,
             "opex": {"salary": 4_000_000, "rent": 1_000_000},
         },
-        "cashflow": {"net_change": 500_000},
+        # Twelve months of records: what a "12-month" figure rests on (decision_packet.FULL_YEAR_MONTHS).
+        "cashflow": {
+            "net_change": 500_000,
+            "monthly_series": [{"month": f"2025-{m:02d}", "net": 41_666} for m in range(1, 13)],
+        },
         "forecast": {
             "scenarios": {
                 "base": {"runway_months": runway, "twelve_month_net": 3_000_000},

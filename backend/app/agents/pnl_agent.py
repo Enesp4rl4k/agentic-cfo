@@ -254,6 +254,13 @@ async def run_pnl(state: CFOState, config: AgentRunConfig) -> SkillResult:
         narrative = pnl["not_computed_reason"] if not pnl["computed"] else await _generate_cfo_narrative(
             pnl, settings, state=state)
         pnl["narrative"] = narrative
+        # What the revenue and expense are made of, and what may count twice (`revenue_split`): only the company
+        # view (ledger) knows it; an upload's own analysis reads one file and has no open invoices to split.
+        if parts := (state.get("ledger_view") or {}).get("parts"):
+            pnl.update(
+                revenue_parts=parts["income"], expense_parts=parts["expense"],
+                double_count=parts["double_count"], double_count_at_most=parts["at_most"], may_be_paid=parts["may_be_paid"],
+            )
 
         confidence = 0.95 if pnl["revenue"] > 0 else 0.50
         pnl["_confidence"] = confidence

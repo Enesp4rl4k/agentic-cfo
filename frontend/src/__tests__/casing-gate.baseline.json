@@ -29,7 +29,7 @@
     "components/ui/confidence-breakdown.tsx": 3,
     "components/ui/cross-agent-intelligence.tsx": 26,
     "components/ui/decision-log-panel.tsx": 8,
-    "components/ui/decision-packet-panel.tsx": 38,
+    "components/ui/decision-packet-panel.tsx": 37,
     "components/ui/demo-banner.tsx": 4,
     "components/ui/empty-state.tsx": 18,
     "components/ui/evidence-chain-panel.tsx": 32,

@@ -125,14 +125,15 @@ async def test_scan_with_missing_inputs_sends_nothing_and_records_the_skip(db, m
 
 def test_presets_never_use_a_stand_in_salary_or_churn():
     outcomes = {o.label: o for o in compute_presets(PNL, {"net_change": 1}, {})}
-    hire, cut, price = outcomes["2 Kişi İşe Alma"], outcomes["Salary %20 Kesinti"], outcomes["%10 Fiyat Artışı"]
+    hire, cut, price = outcomes["2 Kişi İşe Alma"], outcomes["Maaş %20 kesinti"], outcomes["%10 Fiyat Artışı"]
     assert hire.result is None and "maaş" in (hire.unavailable_reason or "")
     assert price.result is None and "varsayım" in (price.unavailable_reason or "")
     assert cut.result is not None and cut.result.base_net_impact > 0
 
 
 def test_decision_packet_marks_unavailable_sections_with_the_reason():
-    options = build_preset_options(PNL, {"net_change": 1}, {})
+    year = {"net_change": 1, "monthly_series": [{"month": f"2025-{m:02d}", "net": 1} for m in range(1, 13)]}
+    options = build_preset_options(PNL, year, {})
     by_id = {o["id"]: o for o in options}
     assert by_id["baseline"]["available"] is True
     assert by_id["preset_1"]["available"] is False and by_id["preset_1"]["base_net_impact"] is None

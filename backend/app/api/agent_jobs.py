@@ -32,7 +32,7 @@ from app.database import get_db
 from app.models.agent_job import AGENT_TYPES, AgentJob, AgentJobStatus
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.user import User, UserRole
-from app.platform.run_gate import evaluate
+from app.platform.run_gate import GATE_STEP, evaluate
 from app.services.decisions import record_decision
 
 router = APIRouter()
@@ -386,15 +386,27 @@ async def review_queue(
         .where(AgentJob.org_id == org_id, AgentJob.status == AgentJobStatus.AWAITING_REVIEW)
         .order_by(AgentJob.created_at)
     )).scalars().all()
-    return {"data": [{**_job_dict(j), "technical": is_technical_hold(j)} for j in rows], "error": None}
+    return {"data": [
+        {**_job_dict(j), "technical": is_technical_hold(j), "failed_steps": [s["step"] for s in failed_steps(j)]}
+        for j in rows
+    ], "error": None}
 
 
 def is_technical_hold(job: AgentJob) -> bool:
     """Held because a pipeline step failed or the run reported an error: a fault of the system, not a question for
     the owner. Low or unmeasured confidence is a judgement a person can make; a failed step is not."""
-    result = job.result_json or {}
-    steps = (result.get("gate") or {}).get("steps") or []
-    return bool(result.get("error")) or any(isinstance(s, dict) and s.get("status") == "failed" for s in steps)
+    return bool((job.result_json or {}).get("error")) or bool(failed_steps(job))
+
+
+def failed_steps(job: AgentJob) -> list[dict[str, Any]]:
+    """The steps that broke, by name, for the notice that tells the owner which part is missing. A hold by the
+    verifier is the gate asking, not a step that failed (and old runs recorded it as one: `run_gate.GATE_STEP`)."""
+    steps = ((job.result_json or {}).get("gate") or {}).get("steps") or []
+    return [
+        {"step": str(s.get("step") or ""), "detail": s.get("detail")}
+        for s in steps
+        if isinstance(s, dict) and s.get("status") == "failed" and s.get("step") != GATE_STEP
+    ]
 
 
 async def _close_review(

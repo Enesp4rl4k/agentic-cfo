@@ -476,6 +476,21 @@ export interface components {
             /** Weeks */
             weeks: components["schemas"]["RadarWeekOut"][];
         };
+        /** CurrencyPartsOut */
+        CurrencyPartsOut: {
+            /** At Most */
+            at_most: {
+                [key: string]: number;
+            };
+            /** Double Count */
+            double_count: components["schemas"]["DoubleCountOut"][];
+            expense: components["schemas"]["FigurePartsOut"];
+            income: components["schemas"]["FigurePartsOut"];
+            /** May Be Paid */
+            may_be_paid: {
+                [key: string]: number;
+            };
+        };
         /**
          * CurrencySubtotalOut
          * @description One non-base currency, summed on its own. Never added to the base figures.
@@ -505,6 +520,26 @@ export interface components {
             note?: string | null;
             /** Self Decision Ack */
             self_decision_ack?: string | null;
+        };
+        /**
+         * DoubleCountOut
+         * @description An open invoice that a bank line nobody has tied to it may already have paid (`revenue_split`).
+         */
+        DoubleCountOut: {
+            /** At Most Cents */
+            at_most_cents: number;
+            /** Bank Cents */
+            bank_cents: number;
+            /** Counted Twice */
+            counted_twice: boolean;
+            /** Counterparty */
+            counterparty: string;
+            /** Direction */
+            direction: string;
+            /** Open Cents */
+            open_cents: number;
+            /** Reason */
+            reason: string;
         };
         /** Envelope[Baslangic] */
         Envelope_Baslangic_: {
@@ -565,6 +600,25 @@ export interface components {
             meta?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * FigurePartsOut
+         * @description What one revenue (or expense) figure is made of: the parts add up to `total_cents`.
+         */
+        FigurePartsOut: {
+            /** Book Cents */
+            book_cents: number;
+            /** Cash Cents */
+            cash_cents: number;
+            /** Open Cents */
+            open_cents: number;
+            /** Total Cents */
+            total_cents: number;
+            /**
+             * Unknown Cents
+             * @default 0
+             */
+            unknown_cents: number;
         };
         /** Firma */
         Firma: {
@@ -757,6 +811,13 @@ export interface components {
             open_items: components["schemas"]["OpenItemsOut"];
             /** Other Currencies */
             other_currencies: components["schemas"]["CurrencySubtotalOut"][];
+            /**
+             * Parts
+             * @default {}
+             */
+            parts: {
+                [key: string]: components["schemas"]["CurrencyPartsOut"];
+            };
             period: components["schemas"]["LedgerPeriodOut"];
             /** Possible Duplicates */
             possible_duplicates: number;

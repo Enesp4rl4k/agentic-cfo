@@ -179,7 +179,8 @@ async def _publish_ledger_view(
         org_id, "cfo",
         # The gate reads how the run went, so what it held can say why.
         {**chain, "logs": result.get("logs") or [], "min_confidence": result.get("min_confidence"),
-         "awaiting_review": result.get("awaiting_review"), "error": result.get("error")},
+         "awaiting_review": result.get("awaiting_review"), "error": result.get("error"),
+         "base_state": result.get("base_state"), "base_currency": result.get("base_currency")},
         db, job_id=active, trigger_auto_chain=False, force_rebuild=True,
     )
     if decision.get("awaiting_review"):

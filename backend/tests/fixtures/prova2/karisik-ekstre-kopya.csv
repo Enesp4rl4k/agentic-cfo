@@ -1,0 +1,11 @@
+﻿Kurgusal Banka - Hesap Hareketleri (TL ve EUR)
+Hesap Sahibi: Örnek Pilot Gıda Ltd.
+IBAN: TR00 0000 0000 0000 0000 0000 77
+Dönem: 01.12.2026 - 16.12.2026
+
+Tarih;Açıklama;Tutar;Para Birimi
+02.12.2026;Gelen havale - DENEME ALICI GMBH;5.000,00;EUR
+03.12.2026;Giden havale - DENEME TEDARIK;-1.250,50;EUR
+04.12.2026;Gelen havale - KÜÇÜK BÜFE;7.500,00;TRY
+09.12.2026;Banka masrafı;-45,25;TRY
+11.12.2026;Gelen havale - DENEME ALICI GMBH;2.000,00;EUR

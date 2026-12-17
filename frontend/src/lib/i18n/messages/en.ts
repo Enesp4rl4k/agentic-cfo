@@ -741,6 +741,8 @@ export type MessageTree = {
     status: string;
     heldNotice: string;
     technicalStatus: string;
+    technicalStatusNamed: string; // {steps}
+    technicalSteps: Record<string, string>;
     technicalAction: string;
     goToQueue: string;
   };
@@ -790,6 +792,11 @@ export type MessageTree = {
     noData: string;
     assumptionBased: string;
     unknownFigure: string;
+    revenueYear: string;
+    revenueOfPeriod: string; // {period}
+    periodRange: string; // {from}, {to}
+    topExpense: string;
+    categories: Record<string, string>;
   };
   macroStress: {
     title: string;
@@ -3373,6 +3380,17 @@ export type MessageTree = {
     footer: { sample: string; carpe: string; carpeSub: string };
   };
   // Amounts in other currencies are never added to the base total (no exchange-rate source).
+  figureParts: {
+    incomeCash: string;
+    incomeOpen: string;
+    expenseCash: string;
+    expenseOpen: string;
+    book: string;
+    unknown: string;
+    twice: string;
+    proposedIncome: string;
+    proposedExpense: string;
+  };
   otherCurrency: {
     notConverted: string;
     revenueOf: string;
@@ -5455,8 +5473,14 @@ export const en: MessageTree = {
     status: "Awaiting approval",
     goToQueue: "Go to pending approvals",
     heldNotice: "The result is ready but not yet in the company view: it awaits the owner's approval on the Pending approvals page.",
-    technicalStatus: "An analysis step could not finish; results may be incomplete. This is not a decision for you.",
-    technicalAction: "Upload the file again or re-run the analysis",
+    technicalStatus: "An analysis step could not finish; results may be incomplete. This is not a decision for you. If it happens again, write to us through Feedback at the top right.",
+    technicalStatusNamed: "{steps} could not finish; figures that depend on it may be missing. This is not a decision for you. If it happens again, write to us through Feedback at the top right.",
+    technicalSteps: {
+      data_ingestion: "Reading the file", pnl: "The income statement", cashflow: "The cash flow", forecast: "The forecast",
+      anomaly: "The unusual-movement check", multi_period: "The month-to-month comparison", tax: "The tax calendar",
+      budget: "The budget", alert: "The alerts", reconciliation: "The figure check", report: "The report",
+    },
+    technicalAction: "Upload the same file again",
   },
   ruleFeedback: {
     badgeRule: "Your rule",
@@ -5504,6 +5528,14 @@ export const en: MessageTree = {
     noData: "no data",
     assumptionBased: "based on an assumption",
     unknownFigure: "unknown",
+    revenueYear: "Revenue, 12 months",
+    revenueOfPeriod: "Revenue ({period})",
+    periodRange: "{from} – {to}",
+    topExpense: "Largest expense",
+    categories: {
+      salary: "Salaries", rent: "Rent", utilities: "Utilities", marketing: "Marketing", technology: "Technology",
+      other_expense: "Other expense", cogs: "Cost of goods sold",
+    },
   },
   macroStress: {
     title: "TCMB macro indicators & FX/rate shock simulator",
@@ -8380,6 +8412,17 @@ export const en: MessageTree = {
       demo: "Try the demo",
     },
     footer: { sample: "The company, names and figures on the screens are samples and fictional", carpe: "Carpe diem.", carpeSub: "SEIZE THE DAY" },
+  },
+  figureParts: {
+    incomeCash: "{amount} came into the bank",
+    incomeOpen: "{amount} not yet collected",
+    expenseCash: "{amount} paid",
+    expenseOpen: "{amount} not yet paid",
+    book: "{amount} from the books",
+    unknown: "{amount} invoiced, not known whether paid",
+    twice: "Up to {amount} of this may be counted twice: for {names} there is both an invoice and a later bank line, and they are not tied together. The figure is unchanged.",
+    proposedIncome: "{amount} of the not-yet-collected part may already have been collected, according to a matching question waiting for your answer (in the matching section of this card). The total does not change.",
+    proposedExpense: "{amount} of the not-yet-paid part may already have been paid, according to a matching question waiting for your answer (in the matching section of this card). The total does not change.",
   },
   otherCurrency: {
     notConverted: "Also: {amounts}, not converted to {base}.",

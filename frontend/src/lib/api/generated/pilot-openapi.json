@@ -801,6 +801,46 @@
         "title": "CashRadarOut",
         "type": "object"
       },
+      "CurrencyPartsOut": {
+        "properties": {
+          "at_most": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "At Most",
+            "type": "object"
+          },
+          "double_count": {
+            "items": {
+              "$ref": "#/components/schemas/DoubleCountOut"
+            },
+            "title": "Double Count",
+            "type": "array"
+          },
+          "expense": {
+            "$ref": "#/components/schemas/FigurePartsOut"
+          },
+          "income": {
+            "$ref": "#/components/schemas/FigurePartsOut"
+          },
+          "may_be_paid": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "May Be Paid",
+            "type": "object"
+          }
+        },
+        "required": [
+          "income",
+          "expense",
+          "double_count",
+          "at_most",
+          "may_be_paid"
+        ],
+        "title": "CurrencyPartsOut",
+        "type": "object"
+      },
       "CurrencySubtotalOut": {
         "description": "One non-base currency, summed on its own. Never added to the base figures.",
         "properties": {
@@ -873,6 +913,50 @@
           }
         },
         "title": "DecisionRequest",
+        "type": "object"
+      },
+      "DoubleCountOut": {
+        "description": "An open invoice that a bank line nobody has tied to it may already have paid (`revenue_split`).",
+        "properties": {
+          "at_most_cents": {
+            "title": "At Most Cents",
+            "type": "integer"
+          },
+          "bank_cents": {
+            "title": "Bank Cents",
+            "type": "integer"
+          },
+          "counted_twice": {
+            "title": "Counted Twice",
+            "type": "boolean"
+          },
+          "counterparty": {
+            "title": "Counterparty",
+            "type": "string"
+          },
+          "direction": {
+            "title": "Direction",
+            "type": "string"
+          },
+          "open_cents": {
+            "title": "Open Cents",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction",
+          "counterparty",
+          "reason",
+          "open_cents",
+          "bank_cents",
+          "at_most_cents",
+          "counted_twice"
+        ],
+        "title": "DoubleCountOut",
         "type": "object"
       },
       "Envelope_Baslangic_": {
@@ -1083,6 +1167,40 @@
           "data"
         ],
         "title": "Envelope[PlanChangeView]",
+        "type": "object"
+      },
+      "FigurePartsOut": {
+        "description": "What one revenue (or expense) figure is made of: the parts add up to `total_cents`.",
+        "properties": {
+          "book_cents": {
+            "title": "Book Cents",
+            "type": "integer"
+          },
+          "cash_cents": {
+            "title": "Cash Cents",
+            "type": "integer"
+          },
+          "open_cents": {
+            "title": "Open Cents",
+            "type": "integer"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          },
+          "unknown_cents": {
+            "default": 0,
+            "title": "Unknown Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_cents",
+          "cash_cents",
+          "open_cents",
+          "book_cents"
+        ],
+        "title": "FigurePartsOut",
         "type": "object"
       },
       "Firma": {
@@ -1573,6 +1691,14 @@
             },
             "title": "Other Currencies",
             "type": "array"
+          },
+          "parts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CurrencyPartsOut"
+            },
+            "default": {},
+            "title": "Parts",
+            "type": "object"
           },
           "period": {
             "$ref": "#/components/schemas/LedgerPeriodOut"

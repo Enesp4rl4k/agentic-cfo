@@ -272,11 +272,18 @@ def _build_executive_context(
 
         if fin_summary:
             cur = figure_currency(fin_summary)
+            # The summary stores 0 for a figure nobody computed and names it in `figures_not_computed`: the text
+            # the model reads says "not computed", never "0".
+            missing = set(fin_summary.get("figures_not_computed") or ())
+
+            def known_cents(name: str, key: str) -> float | None:
+                return None if name in missing else fin_summary.get(key, 0) / 100
+
             lines += [
                 *currency_lines(cur),
-                f"Revenue: {amount(fin_summary.get('revenue_cents', 0)/100, cur)}",
-                f"Net Income: {amount(fin_summary.get('net_income_cents', 0)/100, cur)}"
-                f" ({percent(fin_summary.get('net_margin'))} margin)",
+                f"Revenue: {amount(known_cents('revenue', 'revenue_cents'), cur)}",
+                f"Net Income: {amount(known_cents('net_income', 'net_income_cents'), cur)}"
+                f" ({percent(None if 'net_margin' in missing else fin_summary.get('net_margin'))} margin)",
                 f"Cash Runway: {view_from_fin(fin_summary).text()}",
                 view_from_fin(fin_summary).class_line(),
                 PROMPT_RULE,

@@ -45,6 +45,36 @@ class LedgerMonthOut(BaseModel):
     cash_out_cents: int
 
 
+class FigurePartsOut(BaseModel):
+    """What one revenue (or expense) figure is made of: the parts add up to `total_cents`."""
+
+    total_cents: int
+    cash_cents: int   # received (paid) through the bank, invoices already settled included
+    open_cents: int   # invoices still unpaid, at what is still owed
+    book_cents: int   # rows of the books, which say neither
+    unknown_cents: int = 0  # invoices the ledger does not follow: paid or not is not known
+
+
+class DoubleCountOut(BaseModel):
+    """An open invoice that a bank line nobody has tied to it may already have paid (`revenue_split`)."""
+
+    direction: str
+    counterparty: str
+    reason: str  # proposal | invoice_before_receipt
+    open_cents: int
+    bank_cents: int
+    at_most_cents: int
+    counted_twice: bool  # False: a proposal, whose bank line is already left out of the profit figures
+
+
+class CurrencyPartsOut(BaseModel):
+    income: FigurePartsOut
+    expense: FigurePartsOut
+    double_count: list[DoubleCountOut]
+    at_most: dict[str, int]      # per direction: the most the figure may count twice
+    may_be_paid: dict[str, int]  # per direction: of "still unpaid", what a proposed bank line may already have paid
+
+
 class CurrencySubtotalOut(BaseModel):
     """One non-base currency, summed on its own. Never added to the base figures."""
 
@@ -76,6 +106,8 @@ class LedgerSummaryOut(BaseModel):
     confirm_path: str
     revenue_cents: int
     expense_cents: int
+    # What each currency's revenue and expense are made of, and where a sale may count twice (`revenue_split`).
+    parts: dict[str, CurrencyPartsOut] = {}
     # Every currency other than the headline, reported separately and not converted (no rate source).
     other_currencies: list[CurrencySubtotalOut]
     # Every currency, headline included, one entry each.

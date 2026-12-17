@@ -28,10 +28,17 @@ export function ReviewQueueCard() {
   const technical = queue?.filter((job) => job.technical).length ?? 0;
   const asked = queue?.filter((job) => !job.technical) ?? [];
   if (!queue?.length) return null;
+  // Name the step that broke when the backend says which: "Nakit akışı tamamlanamadı" tells the owner what to look at.
+  const stepNames = [
+    ...new Set(
+      (queue ?? []).filter((job) => job.technical).flatMap((job) => job.failed_steps ?? []).map((s) => copy.technicalSteps[s]).filter(Boolean),
+    ),
+  ];
+  const statusText = stepNames.length ? copy.technicalStatusNamed.replace("{steps}", stepNames.join(", ")) : copy.technicalStatus;
   const status = technical > 0 && (
     <output className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground" data-testid="technical-status">
       <TriangleAlert className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-      <span>{copy.technicalStatus}</span>
+      <span>{statusText}</span>
       <Link href="/baglan" className="inline-flex min-h-[44px] items-center font-medium text-primary underline-offset-4 hover:underline">
         {copy.technicalAction}
       </Link>

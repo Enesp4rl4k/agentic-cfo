@@ -149,9 +149,11 @@ async def test_a_failed_step_is_marked_technical_and_a_weak_result_is_not(ortam)
     client, _ = ortam
     headers, org_id, _ = await kullanici(client, "teknik@example.com", role="owner")
     await _persist(client, org_id, _ZAYIF)
-    await _persist(client, org_id, {"cmo_summary": {"x": 3}, "logs": [{"step": "verifier", "ok": False, "confidence": 0.9}]})
+    await _persist(client, org_id, {"cmo_summary": {"x": 3}, "logs": [{"step": "campaign", "ok": False, "confidence": 0.9}]})
+    # The verifier's hold is the gate asking a person, not a step that broke; it holds the run even at high confidence.
+    await _persist(client, org_id, {"cmo_summary": {"x": 4}, "logs": [{"step": "verifier", "ok": False, "confidence": 0.9}]})
     queue = (await client.get("/api/v1/agent-jobs/review-queue", headers=headers)).json()["data"]
-    assert sorted(j["technical"] for j in queue) == [False, True]
+    assert sorted(j["technical"] for j in queue) == [False, False, True]
 
 
 async def test_the_owner_approves_and_only_then_the_context_and_chain_move(ortam):

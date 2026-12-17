@@ -108,4 +108,18 @@ describe("/onay says how many decisions, not how many rows", () => {
     expect(screen.queryByRole("button", { name: "Reddet" })).toBeNull();
     expect(await screen.findByText("1 karar sizi bekliyor")).toBeInTheDocument(); // the row only: the failure is not a decision
   });
+
+  it("names the step that really broke, in plain words, and still offers the way out", async () => {
+    getReviewQueue.mockResolvedValue([
+      { id: "g2", agent_type: "cfo", created_at: "2026-12-01T00:00:00Z", technical: true, failed_steps: ["cashflow"],
+        gate: { awaiting_review: true, min_confidence: 0.9, reasons: ["Başarısız adım: cashflow."] } },
+    ]);
+    listHeldRows.mockResolvedValue([]);
+    renderWithQuery(<OnayPage />);
+    const status = await screen.findByTestId("technical-status");
+    expect(status).toHaveTextContent("Nakit akışı tamamlanamadı");
+    expect(status).not.toHaveTextContent(/cashflow/);
+    expect(status).toHaveTextContent("Geri bildirim");
+    expect(screen.getByRole("link", { name: "Aynı dosyayı yeniden yükleyin" })).toBeInTheDocument();
+  });
 });
