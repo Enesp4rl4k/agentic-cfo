@@ -24,6 +24,7 @@ CONFIDENCE_LOW = "confidence_low"
 WEAKEST_STEP = "weakest_step"
 STEP_FLAGGED = "step_flagged"
 ROWS_WAITING = "rows_waiting"
+ROWS_RESOLVED = "rows_resolved"
 UNSPECIFIED = "unspecified"
 
 
@@ -49,13 +50,25 @@ def held_by(result: dict[str, Any]) -> dict[str, Any] | None:
     return {"step": str(binding), "detail": "", "confidence": None}
 
 
-def why_held(job: AnalysisJob) -> list[dict[str, Any]]:
-    """The facts behind a hold, read from what the run itself recorded."""
+def why_held(job: AnalysisJob, live_held: int | None = None) -> list[dict[str, Any]]:
+    """The facts behind a hold, read from what the run itself recorded.
+
+    `live_held` is how many of the file's rows wait for a person NOW (`live_counts`). The run's own record
+    (`ingest.held`) is the count at upload time: it is what the upload summary said then, not what is still
+    true once the rows are answered, so a caller that can ask passes the live number and the card never says
+    "27 kararınızı bekliyor, 0 kaydedildi" about rows that are already decided.
+    """
     meta = job.result_metadata or {}
     reasons: list[dict[str, Any]] = []
     ingest = meta.get("ingest") or {}
-    held_rows = int(ingest.get("held") or 0)
-    if held_rows and not int(ingest.get("processed") or 0):
+    at_upload = int(ingest.get("held") or 0)
+    held_rows = at_upload if live_held is None else live_held
+    if live_held is not None and at_upload and live_held != at_upload:
+        ingest = {**ingest, "summary": ""}      # the stored sentence carries the upload-time counts
+    if live_held == 0 and at_upload:
+        # Every row the file held has been answered: say that, and keep the reasons that still stand.
+        reasons.append({"code": ROWS_RESOLVED, "count": at_upload})
+    elif held_rows and not int(ingest.get("processed") or 0) and live_held in (None, at_upload):
         # Every row waits for a person: the run's 0% confidence is only that, not a judgement of the file.
         return [{"code": ROWS_WAITING, "count": held_rows, "all_rows": True, "summary": str(ingest.get("summary") or "")}]
     below_gate = job.min_confidence is not None and float(job.min_confidence) < CONFIDENCE_AUTO_PROCEED_MIN
@@ -95,14 +108,30 @@ def has_no_rows(job: AnalysisJob) -> bool:
     return isinstance(ingest, dict) and not int(ingest.get("processed") or 0) and not int(ingest.get("held") or 0)
 
 
-def describe(job: AnalysisJob) -> dict[str, Any]:
+async def live_counts(db: AsyncSession, org_id: str | None, job_ids: list[str]) -> dict[str, int]:
+    """Rows of each job that wait for a person now (status pending); a job with none maps to 0."""
+    if not org_id or not job_ids:
+        return {}
+    from sqlalchemy import func
+
+    from app.models.held_transaction import PENDING, HeldTransaction
+
+    found = dict((await db.execute(
+        select(HeldTransaction.job_id, func.count())
+        .where(HeldTransaction.org_id == org_id, HeldTransaction.status == PENDING, HeldTransaction.job_id.in_(job_ids))
+        .group_by(HeldTransaction.job_id)
+    )).all())
+    return {j: int(found.get(j) or 0) for j in job_ids}
+
+
+def describe(job: AnalysisJob, live_held: int | None = None) -> dict[str, Any]:
     """`can_approve` is false for an analysis that recorded no row at all: there is nothing to approve."""
     return {
         "can_approve": not has_no_rows(job),
         "id": job.id,
         "filename": job.filename,
         "min_confidence": float(job.min_confidence) if job.min_confidence is not None else None,
-        "reasons": why_held(job),
+        "reasons": why_held(job, live_held),
         "proves_balance": proves_balance(job),
         "created_at": job.created_at.isoformat() if job.created_at else None,
     }

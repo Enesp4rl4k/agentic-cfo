@@ -228,7 +228,8 @@ async def list_held_analyses(
 ) -> dict:
     """Analyses of this company waiting for a person's decision, each with why it was held."""
     jobs = await held_analysis.list_held(db, current_user.org_id, current_user.id)
-    return {"data": [held_analysis.describe(j) for j in jobs], "error": None}
+    live = await held_analysis.live_counts(db, current_user.org_id, [j.id for j in jobs])
+    return {"data": [held_analysis.describe(j, live.get(j.id)) for j in jobs], "error": None}
 
 
 def _ledger_pending(job: AnalysisJob) -> bool:
