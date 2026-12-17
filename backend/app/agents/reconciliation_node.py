@@ -59,8 +59,8 @@ def _close(a: float, b: float, tol: float = _IDENTITY_TOL_CENTS) -> bool:
 
 def _check_pnl_identities(pnl: dict[str, Any], transactions: list[dict]) -> list[str]:
     fails: list[str] = []
-    if not pnl:
-        return fails
+    if not pnl or pnl.get("computed") is False:
+        return fails  # no figure was produced (nothing summed), so there is no identity to break
 
     revenue = pnl.get("revenue", 0) or 0
     cogs = pnl.get("cogs", 0) or 0

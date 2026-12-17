@@ -822,12 +822,31 @@
             "type": "string"
           },
           "expense_cents": {
-            "title": "Expense Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Cents"
+          },
+          "profit_overlap": {
+            "default": false,
+            "title": "Profit Overlap",
+            "type": "boolean"
           },
           "revenue_cents": {
-            "title": "Revenue Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Cents"
           },
           "rows": {
             "title": "Rows",
@@ -836,8 +855,6 @@
         },
         "required": [
           "currency",
-          "revenue_cents",
-          "expense_cents",
           "cash_in_cents",
           "cash_out_cents",
           "rows"
@@ -1533,8 +1550,15 @@
             "type": "array"
           },
           "expense_cents": {
-            "title": "Expense Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Cents"
           },
           "last_upload": {
             "anyOf": [
@@ -1581,9 +1605,24 @@
             "title": "Possible Duplicates",
             "type": "integer"
           },
+          "profit_overlap": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProfitOverlapOut"
+            },
+            "title": "Profit Overlap",
+            "type": "array"
+          },
           "revenue_cents": {
-            "title": "Revenue Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Cents"
           },
           "rows": {
             "title": "Rows",
@@ -2404,6 +2443,50 @@
           "decision_note"
         ],
         "title": "PlanChangeView",
+        "type": "object"
+      },
+      "ProfitOverlapOut": {
+        "description": "A customer or supplier with an open invoice AND an unmatched bank line in the profit view:\nthe sums cannot tell it from one sale counted twice, so revenue and expense are not computed.",
+        "properties": {
+          "cash_cents": {
+            "title": "Cash Cents",
+            "type": "integer"
+          },
+          "cash_rows": {
+            "title": "Cash Rows",
+            "type": "integer"
+          },
+          "counterparty": {
+            "title": "Counterparty",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "direction": {
+            "title": "Direction",
+            "type": "string"
+          },
+          "open_cents": {
+            "title": "Open Cents",
+            "type": "integer"
+          },
+          "open_rows": {
+            "title": "Open Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "direction",
+          "currency",
+          "counterparty",
+          "open_cents",
+          "open_rows",
+          "cash_cents",
+          "cash_rows"
+        ],
+        "title": "ProfitOverlapOut",
         "type": "object"
       },
       "ProposeRequest": {

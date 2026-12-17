@@ -24,6 +24,7 @@ _LITERAL = re.compile(r"₺|\bTL\b|\bTRY\b|\bUSD\b|\bEUR\b|\bGBP\b")
 
 # A key is a file, or a directory when it ends in "/".
 ALLOWED: dict[str, str] = {
+    "app/services/decision_packet.py": "the what-if engine works in lira only: a report in another currency gets no preset effect, and says so",
     "app/platform/llm_egress/figures.py": "recognises currency words next to a number so an amount is never mistaken for an identifier",
     # ── Upload and ingest: recognising and storing what a document states ─────────────────────────────
     "app/services/demo_ornek_ekstre.py": "generator of the fictitious sample company's statements: currency codes are fixture data",

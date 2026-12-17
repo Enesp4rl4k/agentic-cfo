@@ -14,6 +14,8 @@ One contract, one decision:
   calm: until a role measures itself (§V6 S3), a person looks at its output.
 
 A skipped step has no confidence (None, not 1.0) and does not count.
+A step that is the gate itself and asked for a person (the verifier's hold) is `held`: it is the reason the run
+waits, not a step that broke, so it is never listed as failed and never read as a fault of the system.
 """
 from __future__ import annotations
 
@@ -26,13 +28,16 @@ from app.platform.policies import CONFIDENCE_AUTO_PROCEED_MIN
 OK = "ok"
 SKIPPED = "skipped"
 FAILED = "failed"
+HELD = "held"
+# The verifier records its hold as `ok=False`; runs stored before `StepLog.status` existed carry no other sign.
+GATE_STEP = "verifier"
 
 
 @dataclass(frozen=True)
 class StepResult:
     step: str
     ok: bool
-    status: str                     # ok | skipped | failed
+    status: str                     # ok | skipped | failed | held
     confidence: float | None = None
     needs_review: bool = False
     detail: str | None = None
@@ -77,6 +82,8 @@ def _step_result(entry: Any) -> StepResult | None:
     status = str(raw.get("status") or "")
     if status == SKIPPED:
         return StepResult(name, True, SKIPPED, None, **extra)
+    if status == HELD or (name == GATE_STEP and "ok" in raw and not raw["ok"]):
+        return StepResult(name, False, HELD, confidence, **extra)
     if "ok" in raw:   # {step, ok, detail, confidence}
         return StepResult(name, bool(raw["ok"]), OK if raw["ok"] else FAILED, confidence, **extra)
     # {node, status, message}
@@ -107,7 +114,13 @@ def evaluate(result: dict[str, Any], threshold: float = CONFIDENCE_AUTO_PROCEED_
     failed = [s.step for s in steps if s.status == FAILED]
     if failed:
         reasons.append(f"Başarısız adım: {', '.join(failed)}.")
-    if result.get("awaiting_review") or result.get("needs_review") or any(s.needs_review for s in steps):
+    if result.get("base_state") == "ambiguous":
+        # The currency question is the owner's: say it, not "a step asked for a review".
+        reasons.append(
+            "Şirketin para birimi seçilmedi ve kayıtlarda birden çok para birimi var; "
+            f"tutarlar yalnız {result.get('base_currency') or 'baskın para birimi'} satırlarıyla hesaplandı."
+        )
+    elif result.get("awaiting_review") or result.get("needs_review") or any(s.needs_review for s in steps):
         reasons.append("Bir adım insan incelemesi istedi.")
     if lowest is None:
         reasons.append("Bu rolün güveni ölçülmedi; sonucu bir kişi onaylamalı.")

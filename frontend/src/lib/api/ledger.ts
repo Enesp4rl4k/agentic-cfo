@@ -18,8 +18,9 @@ export interface LedgerSummary {
   base_state: "confirmed" | "single_unconfirmed" | "ambiguous" | "no_data";
   base_confirmed: boolean;
   confirm_path: string;
-  revenue_cents: number;
-  expense_cents: number;
+  /** null: the sums cannot tell a possible double count from a sale (`profit_overlap`): no figure, not a guess. */
+  revenue_cents: number | null;
+  expense_cents: number | null;
   /** Every other currency, summed on its own and not converted (no exchange-rate source). */
   other_currencies: OtherCurrency[];
   /** Every currency, headline included. */

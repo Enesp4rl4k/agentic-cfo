@@ -16,6 +16,8 @@ export interface HeldAgentJob {
   gate: GateDecision | null;
   /** Held because a step failed: a fault of the system, not a question for the owner (no approve / reject). */
   technical?: boolean;
+  /** The steps that broke (backend `agent_jobs.failed_steps`), by id: the notice names them. */
+  failed_steps?: string[];
 }
 
 interface Envelope<T> {

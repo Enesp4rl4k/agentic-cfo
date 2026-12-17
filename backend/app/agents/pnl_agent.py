@@ -24,6 +24,7 @@ from app.core.currency_totals import (
     split_by_currency,
 )
 from app.core.tdhp import BILANCO_KATEGORILERI
+from app.services.profit_overlap import not_computed_reason
 from app.services.telemetry import trace_agent
 
 logger = logging.getLogger(__name__)
@@ -108,6 +109,7 @@ def _compute_pnl(
     base_currency: str | None = None,
     foreign_totals: list[dict[str, Any]] | None = None,
     base_state: str | None = None,
+    profit_overlap: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Pure calculation — no LLM, no I/O.
 
@@ -115,6 +117,10 @@ def _compute_pnl(
     the same unit and are never added in. Each other currency is reported as its own
     sub-total in `other_currencies` (`foreign_totals` when the pipeline already took those
     rows out, else computed from the rows given). Margins and trends are therefore base-only.
+
+    `profit_overlap` (ledger-fed runs): an open invoice and a bank line of the same party both stand in the rows, and
+    nothing says whether the line paid the invoice. The sum could count one sale twice, so nothing is summed:
+    `computed` is false with the reason (`services/profit_overlap`), as it is when there is no row to add up.
 
     Balance-sheet movements (`tax_payment`, `transfer`) are cash, not profit: a
     KDV payment or a loan drawn is neither an expense nor revenue. They stay in
@@ -125,6 +131,8 @@ def _compute_pnl(
     transactions, other = split_by_currency(transactions, base)
     foreign = foreign_summaries(everything, everything, base) if other else list(foreign_totals or [])
     transactions = [t for t in transactions if t.get("category") not in BILANCO_KATEGORILERI]
+    if profit_overlap:
+        transactions = []  # nothing is summed: every figure below is 0 because there is no result, not because it is zero
     income_txs = [t for t in transactions if t.get("type") == "income"]
     expense_txs = [t for t in transactions if t.get("type") == "expense"]
 
@@ -169,8 +177,12 @@ def _compute_pnl(
         "transaction_count": len(transactions),
         # No row to add up (only another currency, or only balance-sheet movements): the zeros above are
         # not a result. Same convention as the forecast scenarios; the dashboard turns the figures into null.
-        "computed": bool(income_txs or expense_txs),
-        "not_computed_reason": None if (income_txs or expense_txs) else PNL_NOT_COMPUTED_REASON,
+        "computed": bool(income_txs or expense_txs) and not profit_overlap,
+        "not_computed_reason": (
+            not_computed_reason(profit_overlap) if profit_overlap
+            else None if (income_txs or expense_txs) else PNL_NOT_COMPUTED_REASON
+        ),
+        "profit_overlap": profit_overlap or [],
         # The figures above are in `currency` only; every other currency is its own line.
         "currency": base,
         "other_currencies": foreign,
@@ -249,13 +261,16 @@ async def run_pnl(state: CFOState, config: AgentRunConfig) -> SkillResult:
     try:
         settings = get_settings()
         pnl = _compute_pnl(
-            transactions, state.get("base_currency"), state.get("foreign_totals"), state.get("base_state"))
+            transactions, state.get("base_currency"), state.get("foreign_totals"), state.get("base_state"),
+            (state.get("ledger_view") or {}).get("profit_overlap"))
         # Nothing was computed: the sentence says so, a model is not asked to comment on zeros.
         narrative = pnl["not_computed_reason"] if not pnl["computed"] else await _generate_cfo_narrative(
             pnl, settings, state=state)
         pnl["narrative"] = narrative
 
-        confidence = 0.95 if pnl["revenue"] > 0 else 0.50
+        # A section that says "not computed" because of a possible double count is a known gap, not a doubtful figure:
+        # the gate is not asked to hold the cash picture for it. No rows at all (revenue 0) still is.
+        confidence = 0.95 if pnl["revenue"] > 0 else 0.90 if (state.get("ledger_view") or {}).get("profit_overlap") else 0.50
         pnl["_confidence"] = confidence
 
         # S3-2: Attach evidence chain (transaction IDs + formula + audit trail)
@@ -270,7 +285,7 @@ async def run_pnl(state: CFOState, config: AgentRunConfig) -> SkillResult:
             ok=True,
             patch={"pnl": pnl},
             confidence=confidence,
-            detail=(
+            detail=pnl["not_computed_reason"] if not pnl["computed"] else (
                 f"P&L computed: revenue={_fmt(pnl['revenue'], pnl.get('currency'))}, "
                 f"net_income={_fmt(pnl['net_income'], pnl.get('currency'))}, "
                 f"net_margin={pnl['net_margin']*100:.1f}%"

@@ -139,6 +139,8 @@ async def node_verifier(state: CFOState, config: RunnableConfig) -> CFOState:
             ok=verdict.action == "proceed",
             detail="; ".join(verdict.reasons) or "passed",
             confidence=verdict.confidence,
+            # A hold is the gate asking a person, not a step that broke (run_gate would count `ok=False` as a failure).
+            status=None if verdict.action == "proceed" else "held",
         )
     )
     min_conf = state.get("min_confidence", 1.0)

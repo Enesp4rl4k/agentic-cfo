@@ -270,3 +270,38 @@ describe("LedgerCard period", () => {
     await waitFor(() => expect(summaryCalls().at(-1)?.[1]).toEqual({ params: { start: "2026-01", end: "2026-11" } }));
   });
 });
+
+describe("a revenue the records cannot tell from a double count is missing, never 0", () => {
+  const masked = { revenue_cents: null, expense_cents: null, profit_overlap: true };
+
+  it("no currency chosen: each currency's block says the figure is not calculated, not ₺0", async () => {
+    serve(() =>
+      summary({
+        currency: null, base_state: "ambiguous", base_confirmed: false, revenue_cents: null, expense_cents: null,
+        currency_totals: [{ currency: "TRY", ...masked, cash_in_cents: 12_527_005_0, cash_out_cents: 0, rows: 27 }],
+      }),
+    );
+    wrap();
+    const block = await screen.findByTestId("per-currency-totals");
+    expect(block).toHaveTextContent("Gelir: Hesaplanmadı");
+    expect(block).toHaveTextContent("Gider: Hesaplanmadı");
+    expect(block).not.toHaveTextContent("₺0");
+  });
+
+  it("currency confirmed: the headline revenue and expense say so", async () => {
+    serve(() => summary({ revenue_cents: null, expense_cents: null, profit_overlap: [{ currency: "TRY", counterparty: "X" }] }));
+    wrap();
+    const missing = await screen.findAllByText(/Hesaplanmadı: aynı müşterinin açık faturası/);
+    expect(missing).toHaveLength(2);
+    for (const el of missing) expect(el.closest("div")).not.toHaveTextContent(/₺0(?![\d.,])/);
+  });
+
+  it("another currency with a masked revenue is listed as not calculated, not left out", async () => {
+    serve(() =>
+      summary({ other_currencies: [{ currency: "USD", ...masked, cash_in_cents: 100, cash_out_cents: 0, rows: 3 }] }),
+    );
+    wrap();
+    const lines = await screen.findByTestId("other-currency-lines");
+    expect(lines).toHaveTextContent("USD: gelir ve gider hesaplanmadı");
+  });
+});

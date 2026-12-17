@@ -1,0 +1,35 @@
+﻿Örnek Bank A.Ş. - Hesap Hareketleri (TL vadesiz)
+Hesap Sahibi: Örnek Pilot Gıda Ltd.
+IBAN: TR00 0000 0000 0000 0000 0000 99
+Dönem: 01.09.2026 - 16.12.2026
+Açılış Bakiyesi: 600.000,00
+Kapanış Bakiyesi: 362.299,50
+
+Tarih;Açıklama;Tutar;Bakiye;Para Birimi
+03.09.2026;Kira ödemesi - Örnek Gayrimenkul;-45.000,00;555.000,00;TRY
+05.09.2026;Gelen havale - ÖRNEK MARKET ZİNCİRİ A.Ş.;330.000,00;885.000,00;TRY
+08.09.2026;Gelen havale - RESTORAN LEZZET LTD.;60.000,00;945.000,00;TRY
+10.09.2026;Giden havale - ANADOLU UN SANAYİ;-125.000,00;820.000,00;TRY
+15.09.2026;Gelen havale - KÜÇÜK BÜFE;24.000,00;844.000,00;TRY
+26.09.2026;KDV ödemesi - Vergi Dairesi;-38.400,75;805.599,25;TRY
+28.09.2026;Maaş ödemesi - 14 personel;-165.000,00;640.599,25;TRY
+29.09.2026;Muhtasar ve SGK ödemesi;-52.000,00;588.599,25;TRY
+03.10.2026;Kira ödemesi - Örnek Gayrimenkul;-45.000,00;543.599,25;TRY
+06.10.2026;Gelen havale - ÖRNEK MARKET ZİNCİRİ A.Ş.;335.000,00;878.599,25;TRY
+09.10.2026;Gelen havale - RESTORAN LEZZET LTD.;61.500,50;940.099,75;TRY
+12.10.2026;Giden havale - ANADOLU UN SANAYİ;-130.000,00;810.099,75;TRY
+18.10.2026;Gelen havale - KÜÇÜK BÜFE;24.300,00;834.399,75;TRY
+26.10.2026;KDV ödemesi - Vergi Dairesi;-41.250,00;793.149,75;TRY
+28.10.2026;Maaş ödemesi - 14 personel;-165.000,00;628.149,75;TRY
+29.10.2026;Muhtasar ve SGK ödemesi;-52.000,00;576.149,75;TRY
+03.11.2026;Kira ödemesi - Örnek Gayrimenkul;-45.000,00;531.149,75;TRY
+09.11.2026;Gelen havale - RESTORAN LEZZET LTD.;59.800,00;590.949,75;TRY
+12.11.2026;Giden havale - ANADOLU UN SANAYİ;-135.000,00;455.949,75;TRY
+20.11.2026;Gelen havale - KÜÇÜK BÜFE;23.100,00;479.049,75;TRY
+26.11.2026;KDV ödemesi - Vergi Dairesi;-39.900,00;439.149,75;TRY
+28.11.2026;Maaş ödemesi - 14 personel;-165.000,00;274.149,75;TRY
+29.11.2026;Muhtasar ve SGK ödemesi;-52.000,00;222.149,75;TRY
+03.12.2026;Kira ödemesi - Örnek Gayrimenkul;-45.000,00;177.149,75;TRY
+08.12.2026;Gelen havale - ÖRNEK MARKET ZİNCİRİ A.Ş. (Kasım faturası, geç odeme);335.000,00;512.149,75;TRY
+10.12.2026;Giden havale - ANADOLU UN SANAYİ;-140.000,00;372.149,75;TRY
+15.12.2026;Elektrik faturası otomatik odeme;-9.850,25;362.299,50;TRY

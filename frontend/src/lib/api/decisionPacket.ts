@@ -44,6 +44,16 @@ export interface PacketOption {
 }
 
 export interface PacketSituation {
+  /** The currency every amount below is in (the report's own); never assumed to be the lira. */
+  currency?: string | null;
+  /** The report's own sentence about what the figures leave out (other currencies, an unconfirmed currency). */
+  currency_note?: string | null;
+  /** What the records cover ("YYYY-MM"); the figures are for these months. */
+  period_months?: number | null;
+  period_from?: string | null;
+  period_to?: string | null;
+  /** Revenue of the covered months when they are fewer than twelve; `revenue_12m` is only set with twelve. */
+  revenue_period?: number | null;
   /** Money fields are kuruş, straight from the report. */
   /** null = the report holds no revenue figure: shown as unknown, never as 0. */
   revenue_12m: number | null;

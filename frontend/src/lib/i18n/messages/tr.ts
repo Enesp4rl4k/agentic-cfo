@@ -35,6 +35,7 @@ export const tr: MessageTree = {
     rows: "Kayıt",
     revenue: "Gelir",
     expense: "Gider",
+    figureMissing: "Hesaplanmadı: aynı müşterinin açık faturası ile banka hareketi aynı satış olabilir",
     duplicatesTitle: "Aynı ödeme olabilecek {n} kayıt: toplamlara girmedi, kararınızı bekliyor",
     alreadyThere: "Defterde zaten var: {description}",
     lastUpload: "Son yükleme ({file}): {new} yeni, {already} zaten defterde, {possible} olası mükerrer.",
@@ -746,8 +747,14 @@ export const tr: MessageTree = {
     status: "Onay bekliyor",
     goToQueue: "Onay bekleyenlere git",
     heldNotice: "Sonuç hazır, ama şirket görünümüne yazılmadı: sahibinin onayını bekliyor (Onay bekleyenler sayfasında).",
-    technicalStatus: "Bir analiz adımı tamamlanamadı; sonuçlar eksik olabilir. Bu sizin vermeniz gereken bir karar değil.",
-    technicalAction: "Dosyayı yeniden yükleyin ya da analizi yeniden çalıştırın",
+    technicalStatus: "Bir analiz adımı tamamlanamadı; sonuçlar eksik olabilir. Bu sizin vermeniz gereken bir karar değil. Tekrar olursa sağ üstteki Geri bildirim'den bize yazın.",
+    technicalStatusNamed: "{steps} tamamlanamadı; ona bağlı rakamlar eksik olabilir. Bu sizin vermeniz gereken bir karar değil. Tekrar olursa sağ üstteki Geri bildirim'den bize yazın.",
+    technicalSteps: {
+      data_ingestion: "Dosyanın okunması", pnl: "Gelir tablosu", cashflow: "Nakit akışı", forecast: "Tahmin",
+      anomaly: "Olağan dışı hareket taraması", multi_period: "Aylar arası karşılaştırma", tax: "Vergi takvimi",
+      budget: "Bütçe", alert: "Uyarılar", reconciliation: "Rakam kontrolü", report: "Rapor",
+    },
+    technicalAction: "Aynı dosyayı yeniden yükleyin",
   },
   ruleFeedback: {
     badgeRule: "Kuralın",
@@ -795,6 +802,14 @@ export const tr: MessageTree = {
     noData: "veri yok",
     assumptionBased: "varsayıma dayanıyor",
     unknownFigure: "bilinmiyor",
+    revenueYear: "12 aylık gelir",
+    revenueOfPeriod: "Gelir ({period})",
+    periodRange: "{from} – {to}",
+    topExpense: "En büyük gider",
+    categories: {
+      salary: "Maaşlar", rent: "Kira", utilities: "Elektrik, su, iletişim", marketing: "Pazarlama", technology: "Teknoloji",
+      other_expense: "Diğer gider", cogs: "Satılan malın maliyeti",
+    },
   },
   macroStress: {
     title: "TCMB makro göstergeleri & kur/faiz şok simülatörü",
@@ -3669,6 +3684,7 @@ export const tr: MessageTree = {
     footer: { sample: "Ekranlardaki şirket, ad ve rakamlar örnektir, kurgusaldır", carpe: "Carpe diem.", carpeSub: "GÜNÜ YAKALA" },
   },
   otherCurrency: {
+    notCalculated: "gelir ve gider hesaplanmadı: aynı müşterinin açık faturası ile banka hareketi aynı satış olabilir",
     notConverted: "Ayrıca: {amounts}, {base}'ye çevrilmedi.",
     revenueOf: "{amount} gelir",
     expenseOf: "{amount} gider",

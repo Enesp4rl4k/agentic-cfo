@@ -45,12 +45,27 @@ class LedgerMonthOut(BaseModel):
     cash_out_cents: int
 
 
+class ProfitOverlapOut(BaseModel):
+    """A customer or supplier with an open invoice AND an unmatched bank line in the profit view:
+    the sums cannot tell it from one sale counted twice, so revenue and expense are not computed."""
+
+    direction: str
+    currency: str
+    counterparty: str
+    open_cents: int
+    open_rows: int
+    cash_cents: int
+    cash_rows: int
+
+
 class CurrencySubtotalOut(BaseModel):
     """One non-base currency, summed on its own. Never added to the base figures."""
 
     currency: str
-    revenue_cents: int
-    expense_cents: int
+    # None: not calculated (`profit_overlap`), never 0.
+    revenue_cents: int | None = None
+    expense_cents: int | None = None
+    profit_overlap: bool = False
     cash_in_cents: int
     cash_out_cents: int
     rows: int
@@ -74,8 +89,10 @@ class LedgerSummaryOut(BaseModel):
     base_confirmed: bool
     # Where an owner or admin confirms the company currency.
     confirm_path: str
-    revenue_cents: int
-    expense_cents: int
+    # None: the sums cannot tell a possible double count from a sale (`profit_overlap`): no figure, not 0.
+    revenue_cents: int | None
+    expense_cents: int | None
+    profit_overlap: list[ProfitOverlapOut] = []
     # Every currency other than the headline, reported separately and not converted (no rate source).
     other_currencies: list[CurrencySubtotalOut]
     # Every currency, headline included, one entry each.

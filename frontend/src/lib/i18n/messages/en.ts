@@ -34,6 +34,7 @@ export type MessageTree = {
     rows: string;
     revenue: string;
     expense: string;
+    figureMissing: string;
     duplicatesTitle: string;
     alreadyThere: string;
     lastUpload: string;
@@ -741,6 +742,8 @@ export type MessageTree = {
     status: string;
     heldNotice: string;
     technicalStatus: string;
+    technicalStatusNamed: string; // {steps}
+    technicalSteps: Record<string, string>;
     technicalAction: string;
     goToQueue: string;
   };
@@ -790,6 +793,11 @@ export type MessageTree = {
     noData: string;
     assumptionBased: string;
     unknownFigure: string;
+    revenueYear: string;
+    revenueOfPeriod: string; // {period}
+    periodRange: string; // {from}, {to}
+    topExpense: string;
+    categories: Record<string, string>;
   };
   macroStress: {
     title: string;
@@ -3374,6 +3382,7 @@ export type MessageTree = {
   };
   // Amounts in other currencies are never added to the base total (no exchange-rate source).
   otherCurrency: {
+    notCalculated: string;
     notConverted: string;
     revenueOf: string;
     expenseOf: string;
@@ -4744,6 +4753,7 @@ export const en: MessageTree = {
     rows: "Records",
     revenue: "Revenue",
     expense: "Expenses",
+    figureMissing: "Not calculated: an open invoice and a bank line of the same customer may be the same sale",
     duplicatesTitle: "{n} records may be the same payment: left out of the totals until you decide",
     alreadyThere: "Already in the ledger: {description}",
     lastUpload: "Last upload ({file}): {new} new, {already} already in the ledger, {possible} possible duplicates.",
@@ -5455,8 +5465,14 @@ export const en: MessageTree = {
     status: "Awaiting approval",
     goToQueue: "Go to pending approvals",
     heldNotice: "The result is ready but not yet in the company view: it awaits the owner's approval on the Pending approvals page.",
-    technicalStatus: "An analysis step could not finish; results may be incomplete. This is not a decision for you.",
-    technicalAction: "Upload the file again or re-run the analysis",
+    technicalStatus: "An analysis step could not finish; results may be incomplete. This is not a decision for you. If it happens again, write to us through Feedback at the top right.",
+    technicalStatusNamed: "{steps} could not finish; figures that depend on it may be missing. This is not a decision for you. If it happens again, write to us through Feedback at the top right.",
+    technicalSteps: {
+      data_ingestion: "Reading the file", pnl: "The income statement", cashflow: "The cash flow", forecast: "The forecast",
+      anomaly: "The unusual-movement check", multi_period: "The month-to-month comparison", tax: "The tax calendar",
+      budget: "The budget", alert: "The alerts", reconciliation: "The figure check", report: "The report",
+    },
+    technicalAction: "Upload the same file again",
   },
   ruleFeedback: {
     badgeRule: "Your rule",
@@ -5504,6 +5520,14 @@ export const en: MessageTree = {
     noData: "no data",
     assumptionBased: "based on an assumption",
     unknownFigure: "unknown",
+    revenueYear: "Revenue, 12 months",
+    revenueOfPeriod: "Revenue ({period})",
+    periodRange: "{from} – {to}",
+    topExpense: "Largest expense",
+    categories: {
+      salary: "Salaries", rent: "Rent", utilities: "Utilities", marketing: "Marketing", technology: "Technology",
+      other_expense: "Other expense", cogs: "Cost of goods sold",
+    },
   },
   macroStress: {
     title: "TCMB macro indicators & FX/rate shock simulator",
@@ -8381,6 +8405,7 @@ export const en: MessageTree = {
     footer: { sample: "The company, names and figures on the screens are samples and fictional", carpe: "Carpe diem.", carpeSub: "SEIZE THE DAY" },
   },
   otherCurrency: {
+    notCalculated: "revenue and expense not calculated: an open invoice and a bank line of the same customer may be the same sale",
     notConverted: "Also: {amounts}, not converted to {base}.",
     revenueOf: "{amount} revenue",
     expenseOf: "{amount} expenses",
