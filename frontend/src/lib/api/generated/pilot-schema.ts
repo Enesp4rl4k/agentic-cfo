@@ -289,7 +289,7 @@ export interface components {
         };
         /**
          * BankMatchedOut
-         * @description An open invoice a bank movement may have paid (a proposal nobody answered): visible, not counted in the weeks.
+         * @description An open invoice a bank movement may have paid (a proposal nobody answered): listed, and still counted in the weeks until a person confirms it.
          */
         BankMatchedOut: {
             /** Amount Cents */
@@ -310,6 +310,8 @@ export interface components {
             match_ids: string[];
             /** Matched On */
             matched_on: string;
+            /** Week */
+            week?: number | null;
         };
         /** BasisSplitOut */
         BasisSplitOut: {
@@ -918,6 +920,11 @@ export interface components {
              * @default computed
              */
             state: string;
+            /**
+             * Unanswered Match Note
+             * @default
+             */
+            unanswered_match_note: string;
             /** Upload Path */
             upload_path?: string | null;
             /**

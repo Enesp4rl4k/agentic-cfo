@@ -435,5 +435,15 @@ describe("Pazartesi bülteni: what the headline depends on and what the radar co
     await waitFor(() => expect(line.textContent).toContain("kira, maaş ve vergi satırı eklemedi"));
     expect(line.textContent).toContain("saymadığını bildirdiği bir kalem yok");
   });
-});
 
+  it("says next to the week's balance that it counts invoices with an unanswered bank match, and adds no second balance", async () => {
+    getMondayBriefing.mockResolvedValue(briefing({
+      balance_known: true,
+      unanswered_match_note: "Bu haftanın bakiyesi, bankada eşleşme önerisi bekleyen ₺80.000,00 borç tutarını da sayıyor; ödeme banka bakiyesinde zaten olabilir, bu yüzden iki kez sayılmış olabilir.",
+    }));
+    show();
+    const note = await screen.findByTestId("unanswered-match-note");
+    expect(note.textContent).toContain("₺80.000,00 borç");
+    expect(screen.getAllByText("Hafta sonu kasa")).toHaveLength(1);
+  });
+});

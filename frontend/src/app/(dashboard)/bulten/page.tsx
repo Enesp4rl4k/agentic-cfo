@@ -74,6 +74,11 @@ function Stats({ briefing, copy, fmt }: Readonly<{ briefing: MondayBriefing; cop
           negative={briefing.end_balance_without_late_cents < 0}
         />
       )}
+      {known && !stale && briefing.unanswered_match_note && (
+        <div className="col-span-full m-0 text-sm text-muted-foreground" data-testid="unanswered-match-note">
+          {briefing.unanswered_match_note}
+        </div>
+      )}
       {briefing.approaching_amount_cents > 0 && (
         <Stat
           label={copy.statNext}

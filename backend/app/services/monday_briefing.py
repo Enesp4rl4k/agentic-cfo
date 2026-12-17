@@ -42,6 +42,7 @@ from app.services.monday_sentences import (
     _generate_deterministic_sentences,
     late_payer_dependency,
     overdue_call_order,
+    unanswered_match_note,
 )
 from app.services.radar_runway_note import with_notes
 from app.services.radar_verdict import STALE
@@ -106,6 +107,8 @@ class MondayBriefing:
     late_payer_days: int = 0
     late_payer_names: list[str] = field(default_factory=list)
     end_balance_without_late_cents: int | None = None
+    # Said next to the week's end balance when it counts invoices with an unanswered bank match (see `unanswered_match_note`).
+    unanswered_match_note: str = ""
     # A digest of everything above. The owner answers the briefing they saw; the
     # answer carries this back, and a briefing whose figures moved in between
     # (a new upload, a settled invoice) is not the one they answered.
@@ -369,6 +372,7 @@ async def assemble_monday_briefing(
         late_payer_inflow_cents=late_payer[0],
         late_payer_days=late_payer[1],
         late_payer_names=late_payer[2],
+        unanswered_match_note=unanswered_match_note(radar.bank_matched, radar.currency) if starting_cash is not None else "",
         end_balance_without_late_cents=(end_balance - late_payer[0]) if late_payer[0] and starting_cash is not None else None,
         state=state,
         upload_path=None if state == bstate.COMPUTED else bstate.UPLOAD_PATH,

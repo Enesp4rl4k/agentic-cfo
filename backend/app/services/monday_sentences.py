@@ -181,3 +181,21 @@ def _generate_deterministic_sentences(
             sentence_3 += f" Radara dahil değil: {items}."
 
     return sentence_1, sentence_2, sentence_3
+
+
+def unanswered_match_note(bank_matched: list[dict[str, Any]], currency: str | None) -> str:
+    """Said next to the week's end balance when it still counts invoices a bank movement may already have paid.
+
+    Only the matches counted in this week (`week == 0`); receivables and payables stay separate amounts; no likelihood
+    is stated and no second balance is computed: confirming a match is what removes the amount."""
+    mine = [m for m in bank_matched if m.get("week") == 0]
+    if not mine:
+        return ""
+    inflow = sum(int(m["amount_cents"]) for m in mine if m["direction"] == "receivable")
+    outflow = sum(int(m["amount_cents"]) for m in mine if m["direction"] != "receivable")
+    parts = [x for x in (f"{_fmt(inflow, currency)} alacak" if inflow else "", f"{_fmt(outflow, currency)} borç" if outflow else "") if x]
+    return (
+        f"Bu haftanın bakiyesi, bankada eşleşme önerisi bekleyen {' ve '.join(parts)} tutarını da sayıyor; "
+        "ödeme banka bakiyesinde zaten olabilir, bu yüzden iki kez sayılmış olabilir. Eşleşmeyi onaylarsanız bu tutar çıkarılır."
+    )
+

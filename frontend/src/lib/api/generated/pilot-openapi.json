@@ -274,7 +274,7 @@
         "type": "object"
       },
       "BankMatchedOut": {
-        "description": "An open invoice a bank movement may have paid (a proposal nobody answered): visible, not counted in the weeks.",
+        "description": "An open invoice a bank movement may have paid (a proposal nobody answered): listed, and still counted in the weeks until a person confirms it.",
         "properties": {
           "amount_cents": {
             "title": "Amount Cents",
@@ -335,6 +335,17 @@
           "matched_on": {
             "title": "Matched On",
             "type": "string"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
           }
         },
         "required": [
@@ -1914,6 +1925,11 @@
           "state": {
             "default": "computed",
             "title": "State",
+            "type": "string"
+          },
+          "unanswered_match_note": {
+            "default": "",
+            "title": "Unanswered Match Note",
             "type": "string"
           },
           "upload_path": {

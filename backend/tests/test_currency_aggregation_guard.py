@@ -155,6 +155,9 @@ SAFE: dict[str, tuple[str, Callable[[], None] | None]] = {
     "services/monday_sentences.py::late_payer_dependency": (
         "adds this week's radar receivables of customers that are also overdue; the radar holds one currency",
         _radar_items_are_one_currency),
+    "services/monday_sentences.py::unanswered_match_note": (
+        "adds the radar's unanswered-match rows of this week; they are the radar's own currency, listed by direction",
+        _radar_items_are_one_currency),
     "services/cash_radar.py::_bank_matched_line": (
         "adds the proposed-match rows the radar lists; they are base-currency items only (the radar's own currency)",
         _radar_items_are_one_currency),

@@ -176,8 +176,9 @@ class CashRadar:
     verdict: dict[str, Any] = field(default_factory=dict)
     # Open invoices uploaded but held for the "who pays whom?" answer (`held_open_invoices`): in no figure, and said.
     held_open_invoices: dict[str, Any] | None = None
-    # Open invoices a bank movement may have paid (a proposal nobody answered): shown, and left out of the weeks so the
-    # same money is not forecast a second time. `bank_matched_line` says it in one sentence.
+    # Open invoices a bank movement may have paid (a proposal nobody answered): shown and named, and still counted in
+    # every figure until a person confirms the match. `bank_matched_line` says it in one sentence; `week` is the radar
+    # week (0-based) the amount is counted in, None when it is in no week (undated, overdue receivable, beyond).
     bank_matched: list[dict[str, Any]] = field(default_factory=list)
     bank_matched_line: str | None = None
 
@@ -270,7 +271,7 @@ def _actions(
 
 
 def _bank_matched_line(matched: list[dict[str, Any]], currency: str) -> str | None:
-    """One sentence for invoices with an unanswered bank match: count, amounts by direction, and what it did to the weeks."""
+    """One sentence for invoices with an unanswered bank match: count, amounts by direction, and what it did to the figures."""
     if not matched:
         return None
     inflow = sum(m["amount_cents"] for m in matched if m["direction"] == RECEIVABLE)
@@ -279,8 +280,8 @@ def _bank_matched_line(matched: list[dict[str, Any]], currency: str) -> str | No
         f"{_fmt(inflow, currency)} alacak" if inflow else "", f"{_fmt(outflow, currency)} borç" if outflow else "") if x]
     return (
         f"Bankada eşleşen ödeme var, onaylayın: {len(matched)} faturanın ({' ve '.join(parts)}) bir banka hareketiyle "
-        "eşleşme önerisi bekliyor. Faturalar listede duruyor; ödeme banka bakiyesinde zaten olabileceği için bu tutarlar "
-        "haftalara ikinci kez eklenmedi. Eşleşme yanlışsa bu tutar hâlâ ödenecek ya da tahsil edilecek durumdadır."
+        "eşleşme önerisi bekliyor. Bu tutarlar haftalarda hâlâ sayılıyor; ödeme banka bakiyesinde zaten olabileceği için "
+        "iki kez sayılmış olabilirler. Eşleşmeyi onaylarsanız haftalardan çıkarılırlar; reddederseniz sayılmaya devam eder."
     )
 
 
@@ -342,19 +343,19 @@ async def compute_cash_radar(
             continue
         if item.instrument in ("cheque", "promissory_note"):
             has_cheques = True
+        bank_row: dict[str, Any] | None = None
         if mine := proposed.get(item.id):
-            # A bank movement may have paid this invoice (nobody has answered): the money is likely already in the
-            # balance the weeks start from, so it is not forecast again. It stays on screen, named, until it is answered.
+            # A bank movement may have paid this invoice, but nobody has answered: a proposal changes no figure. The
+            # invoice stays in the weeks exactly as before and is listed here, named, so the owner can confirm or reject.
             matched = sum(int(m.amount_cents) for m in mine)
-            bank_matched.append({
+            bank_row = {
                 "id": item.id, "counterparty": item.counterparty, "document_id": item.document_id,
                 "direction": item.direction, "amount_cents": min(matched, remaining), "currency": cur,
                 "matched_on": max(m.matched_on for m in mine).isoformat(),
                 "due_date": item.due_date.isoformat() if item.due_date else None, "match_ids": [m.id for m in mine],
-            })
-            remaining -= matched
-            if remaining <= 0:
-                continue
+                "week": None,
+            }
+            bank_matched.append(bank_row)
 
         receivable = item.direction == RECEIVABLE
         if item.due_date is None:
@@ -394,9 +395,13 @@ async def compute_cash_radar(
             overdue_payables += remaining
             overdue_payable_count += 1
             payables[0].append(entry)
+            if bank_row is not None:
+                bank_row["week"] = 0
         else:
             index = week_index(expected, anchor)
             (receivables if receivable else payables)[index].append(entry)
+            if bank_row is not None:
+                bank_row["week"] = index
 
     # Rent, payroll and the statutory tax calendar, one row per obligation (`radar_obligations`).
     projected = await projected_obligations(db, org_id, anchor, cur, payables)

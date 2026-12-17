@@ -282,7 +282,7 @@ class HeldOpenInvoicesOut(BaseModel):
 
 
 class BankMatchedOut(BaseModel):
-    """An open invoice a bank movement may have paid (a proposal nobody answered): visible, not counted in the weeks."""
+    """An open invoice a bank movement may have paid (a proposal nobody answered): listed, and still counted in the weeks until a person confirms it."""
 
     id: str
     counterparty: str | None = None
@@ -293,6 +293,7 @@ class BankMatchedOut(BaseModel):
     matched_on: str
     due_date: str | None = None
     match_ids: list[str]
+    week: int | None = None
 
 
 class CashRadarOut(BaseModel):

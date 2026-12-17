@@ -478,7 +478,7 @@ describe("Bu hafta: what the system decided about the bank without an answer", (
 
   it("keeps an invoice with an unanswered bank match visible, labelled, and points to the answer", async () => {
     getCashRadar.mockResolvedValue(radar({
-      bank_matched_line: "Bankada eşleşen ödeme var, onaylayın: 1 faturanın (₺190.000,00 alacak) bir banka hareketiyle eşleşme önerisi bekliyor.",
+      bank_matched_line: "Bankada eşleşen ödeme var, onaylayın: 1 faturanın (₺190.000,00 alacak) bir banka hareketiyle eşleşme önerisi bekliyor. Bu tutarlar haftalarda hâlâ sayılıyor; ödeme banka bakiyesinde zaten olabileceği için iki kez sayılmış olabilirler.",
       bank_matched: [{ id: "i2", counterparty: "ÖRNEK MARKET", document_id: "FT-455", direction: "receivable", amount_cents: 19_000_000,
         currency: "TRY", matched_on: "2026-12-10", due_date: "2026-12-21", match_ids: ["m2"] }],
     }));
@@ -487,6 +487,8 @@ describe("Bu hafta: what the system decided about the bank without an answer", (
     const box = await screen.findByTestId("bank-matched");
     expect(box.textContent).toContain("Bankada eşleşen ödeme var, onaylayın");
     expect(box.textContent).toContain("ÖRNEK MARKET · ₺190.000 alacak");
+    expect(box.textContent).toContain("haftalarda hâlâ sayılıyor");
+    expect(box.textContent).not.toContain("eklenmedi");
   });
 
   it("shows nothing when the system assumed nothing", async () => {

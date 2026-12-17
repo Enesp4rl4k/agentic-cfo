@@ -296,46 +296,125 @@ async def test_a_confirmed_by_a_person_match_is_not_listed_as_assumed(client):
     ] == []
 
 
-async def test_an_invoice_with_a_proposed_bank_match_stays_visible_and_is_not_counted_twice(client):
-    """190.000 arrives in the bank on 10 Aralık with a bare 'havale': the amount fits one invoice, nothing else says so."""
-    headers, org_id, _ = await kullanici(client, "onerilen@x.com")
+async def _proposal(
+    client, email: str, direction: str, invoice_cents: int, bank_cents: int, due: date, description: str = "havale"
+):
+    """One open invoice and one bank movement of the same size (or smaller) with a bare 'havale': nothing but the amount
+    links them, so the match is only PROPOSED."""
+    headers, org_id, _ = await kullanici(client, email)
     async with client._maker() as db:
-        db.add(
-            _item(
-                org_id,
-                "receivable",
-                "FT-455",
-                "ÖRNEK MARKET ZİNCİRİ A.Ş.",
-                19_000_000,
-                date(2026, 12, 21),
-                date(2026, 11, 20),
-            )
-        )
+        db.add(_item(org_id, direction, "FT-455", "ÖRNEK FİRMA A.Ş.", invoice_cents, due, date(2026, 11, 20)))
         await db.commit()
     await _upload(
         client,
         org_id,
         {
-            "amount_cents": 19_000_000,
+            "amount_cents": bank_cents,
             "transaction_date": "2026-12-10",
-            "type": "income",
-            "description": "havale",
+            "type": "income" if direction == "receivable" else "expense",
+            "description": description,
         },
-        {
-            "amount_cents": 40_000_000,
-            "transaction_date": "2026-12-15",
-            "type": "income",
-            "description": "Bakiye",
-        },
+        {"amount_cents": 40_000_000, "transaction_date": "2026-12-15", "type": "income", "description": "Bakiye"},
         meta=_statement("2026-12-15", 40_000_000),
     )
-    radar = (await client.get("/api/v1/ledger/cash-radar", headers=headers)).json()["data"]
-    week_receivables = [r for w in radar["weeks"] for r in w["receivables"]]
-    assert week_receivables == []  # not forecast a second time
-    assert sum(w["inflow_cents"] for w in radar["weeks"]) == 0
-    listed = radar["bank_matched"]
-    assert [(m["counterparty"], m["amount_cents"], m["currency"]) for m in listed] == [
-        ("ÖRNEK MARKET ZİNCİRİ A.Ş.", 19_000_000, "TRY")
+    return headers, org_id
+
+
+async def _radar(client, org_id: str) -> dict:
+    from app.services.cash_radar import compute_cash_radar
+
+    async with client._maker() as db:
+        return (await compute_cash_radar(db, org_id, anchor_date=ANCHOR)).to_dict()
+
+
+def _figures(radar: dict) -> dict:
+    """Everything the radar says except the listing of the unanswered match itself."""
+    return {k: v for k, v in radar.items() if k not in ("bank_matched", "bank_matched_line")}
+
+
+async def _answer(client, headers, action: str) -> None:
+    proposed = (await client.get("/api/v1/ledger/settlements/proposed", headers=headers)).json()["data"]
+    assert len(proposed) == 1
+    res = await client.post(f"/api/v1/ledger/settlements/{proposed[0]['id']}/resolve", headers=headers, json={"action": action})
+    assert res.status_code == 200, res.text
+
+
+def _counted(radar: dict, direction: str) -> int:
+    return sum(w["inflow_cents" if direction == "receivable" else "outflow_cents"] for w in radar["weeks"])
+
+
+async def test_an_amount_only_proposal_on_a_payable_changes_no_figure_and_is_listed_with_the_honest_wording(client):
+    headers, org_id = await _proposal(client, "oneri-borc@x.com", "payable", 8_000_000, 8_000_000, date(2026, 12, 20))
+    proposed = await _radar(client, org_id)
+    listed = proposed["bank_matched"]
+    assert [(m["counterparty"], m["direction"], m["amount_cents"], m["week"]) for m in listed] == [
+        ("ÖRNEK FİRMA A.Ş.", "payable", 8_000_000, 0)
     ]
-    assert listed[0]["direction"] == "receivable" and listed[0]["matched_on"] == "2026-12-10"
-    assert "Bankada eşleşen ödeme var, onaylayın" in radar["bank_matched_line"]
+    line = proposed["bank_matched_line"]
+    assert "hâlâ sayılıyor" in line and "iki kez sayılmış olabilirler" in line and "onaylarsanız" in line
+    assert "borç" in line and "alacak" not in line
+    await _answer(client, headers, "reject")
+    rejected = await _radar(client, org_id)
+    assert rejected["bank_matched"] == [] and rejected["bank_matched_line"] is None
+    assert _figures(proposed) == _figures(rejected)  # weeks, overdue lists, shortfall, totals: as with no proposal
+    assert _counted(proposed, "payable") == 8_000_000
+
+
+async def test_an_amount_only_proposal_on_a_receivable_changes_no_figure(client):
+    headers, org_id = await _proposal(client, "oneri-alacak@x.com", "receivable", 19_000_000, 19_000_000, date(2026, 12, 21))
+    proposed = await _radar(client, org_id)
+    assert [(m["direction"], m["amount_cents"]) for m in proposed["bank_matched"]] == [("receivable", 19_000_000)]
+    assert "alacak" in proposed["bank_matched_line"] and "borç" not in proposed["bank_matched_line"]
+    await _answer(client, headers, "reject")
+    rejected = await _radar(client, org_id)
+    assert _figures(proposed) == _figures(rejected)
+    assert _counted(proposed, "receivable") == 19_000_000
+    assert [r["counterparty"] for w in proposed["weeks"] for r in w["receivables"]] == ["ÖRNEK FİRMA A.Ş."]
+
+
+async def test_confirming_the_proposal_removes_the_amount_once(client):
+    headers, org_id = await _proposal(client, "oneri-onay@x.com", "payable", 8_000_000, 8_000_000, date(2026, 12, 20))
+    before = await _radar(client, org_id)
+    await _answer(client, headers, "confirm")
+    after = await _radar(client, org_id)
+    assert after["bank_matched"] == [] and after["bank_matched_line"] is None
+    assert _counted(before, "payable") - _counted(after, "payable") == 8_000_000
+    assert [r for w in after["weeks"] for r in w["payables"]] == []
+
+
+async def test_a_partial_proposal_counts_the_whole_remaining_amount_and_lists_only_the_matched_part(client):
+    from sqlalchemy import select, update
+
+    from app.models.open_item_match import OpenItemMatch
+
+    _, org_id, _ = await kullanici(client, "oneri-kismi@x.com")
+    async with client._maker() as db:
+        item = _item(org_id, "payable", "FT-455", "ÖRNEK FİRMA A.Ş.", 8_000_000, date(2026, 12, 20), date(2026, 11, 20))
+        db.add(item)
+        await db.commit()
+        item_id = (await db.execute(select(OpenItem.id).where(OpenItem.org_id == org_id))).scalar_one()
+        db.add(OpenItemMatch(org_id=org_id, open_item_id=item_id, ledger_row_id="row-partial", amount_cents=3_000_000,
+                             method="test", status="proposed", matched_on=date(2026, 12, 10)))
+        await db.commit()
+    proposed = await _radar(client, org_id)
+    assert [m["amount_cents"] for m in proposed["bank_matched"]] == [3_000_000]
+    assert _counted(proposed, "payable") == 8_000_000
+    async with client._maker() as db:
+        await db.execute(update(OpenItemMatch).where(OpenItemMatch.org_id == org_id).values(status="rejected"))
+        await db.commit()
+    rejected = await _radar(client, org_id)
+    assert rejected["bank_matched"] == [] and _figures(proposed) == _figures(rejected)
+
+
+async def test_the_monday_briefing_says_next_to_the_balance_that_it_counts_the_unanswered_amounts(client):
+    headers, org_id = await _proposal(client, "oneri-bulten@x.com", "payable", 8_000_000, 8_000_000, date(2026, 12, 20))
+    async with client._maker() as db:
+        briefing = await assemble_monday_briefing(db, org_id, anchor_date=ANCHOR)
+    note = briefing.unanswered_match_note
+    assert "bankada eşleşme önerisi bekleyen" in note and "borç" in note and "alacak" not in note
+    assert "iki kez sayılmış olabilir" in note and "onaylarsanız bu tutar çıkarılır" in note
+    # No second headline balance: rejecting the match leaves the same balance and takes the note away.
+    await _answer(client, headers, "reject")
+    async with client._maker() as db:
+        again = await assemble_monday_briefing(db, org_id, anchor_date=ANCHOR)
+    assert again.end_balance_cents == briefing.end_balance_cents and again.unanswered_match_note == ""
