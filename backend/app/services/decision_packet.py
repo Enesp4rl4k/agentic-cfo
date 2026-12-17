@@ -170,7 +170,7 @@ async def build_situation(
         )
     ).scalar_one()
 
-    months = covered_months(cashflow)
+    covered = covered_months(cashflow)
     revenue = int(pnl["revenue"]) if pnl.get("revenue") is not None else None
     return {
         # The currency every amount in this block is in (the report's own); never assumed to be the lira.
@@ -178,13 +178,13 @@ async def build_situation(
         "currency_note": pnl.get("currency_note"),
         "base_state": pnl.get("base_state"),
         # What the records cover: the figures below are for these months, whatever the label once said.
-        "period_months": len(months) or None,
-        "period_from": months[0] if months else None,
-        "period_to": months[-1] if months else None,
+        "period_months": len(covered) or None,
+        "period_from": covered[0] if covered else None,
+        "period_to": covered[-1] if covered else None,
         # A figure the report does not hold is None ("bilinmiyor" on screen), never a 0 that reads as "no revenue".
         # "12 months" is said only when twelve months are in the records; fewer are shown as that period's revenue.
-        "revenue_12m": revenue if len(months) >= FULL_YEAR_MONTHS else None,
-        "revenue_period": revenue if 0 < len(months) < FULL_YEAR_MONTHS else None,
+        "revenue_12m": revenue if len(covered) >= FULL_YEAR_MONTHS else None,
+        "revenue_period": revenue if 0 < len(covered) < FULL_YEAR_MONTHS else None,
         "net_margin": pnl.get("net_margin"),
         "net_change_12m": int(cashflow["net_change"]) if cashflow.get("net_change") is not None else None,
         "top_opex_category": top_cat,
@@ -224,13 +224,13 @@ def build_preset_options(
 
     from app.services.counterfactual_engine import CounterfactualEngine, compute_presets
 
-    months = covered_months(cashflow)
+    covered = covered_months(cashflow)
     currency = str(pnl.get("currency") or "TRY")
     blocked: str | None = None
-    if len(months) < FULL_YEAR_MONTHS:
+    if len(covered) < FULL_YEAR_MONTHS:
         blocked = (
-            f"Kayıtlarınız {len(months)} ayı kapsıyor ({months[0]} – {months[-1]}); 12 aylık etki için en az 12 aylık kayıt gerekir."
-            if months else "Kayıtlarınızın hangi ayları kapsadığı bilinmiyor; 12 aylık etki hesaplanamaz."
+            f"Kayıtlarınız {len(covered)} ayı kapsıyor ({covered[0]} – {covered[-1]}); 12 aylık etki için en az 12 aylık kayıt gerekir."
+            if covered else "Kayıtlarınızın hangi ayları kapsadığı bilinmiyor; 12 aylık etki hesaplanamaz."
         )
     elif currency != "TRY":
         blocked = f"Bu hesap yalnız TL ile çalışır; kayıtlarınız {currency} cinsinden."
