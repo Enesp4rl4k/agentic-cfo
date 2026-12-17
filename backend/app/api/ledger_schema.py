@@ -46,12 +46,13 @@ class LedgerMonthOut(BaseModel):
 
 
 class FigurePartsOut(BaseModel):
-    """What one revenue (or expense) figure is made of: the three parts add up to `total_cents`."""
+    """What one revenue (or expense) figure is made of: the parts add up to `total_cents`."""
 
     total_cents: int
     cash_cents: int   # received (paid) through the bank, invoices already settled included
     open_cents: int   # invoices still unpaid, at what is still owed
     book_cents: int   # rows of the books, which say neither
+    unknown_cents: int = 0  # invoices the ledger does not follow: paid or not is not known
 
 
 class DoubleCountOut(BaseModel):

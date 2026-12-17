@@ -63,8 +63,8 @@ export interface PnLData {
   /** Other currencies, summed on their own and never converted (no exchange-rate source). */
   other_currencies?: OtherCurrency[];
   /** What revenue / expense are made of, in major units (company view only; `revenue_split`). */
-  revenue_parts?: { total: number; cash: number; open: number; book: number } | null;
-  expense_parts?: { total: number; cash: number; open: number; book: number } | null;
+  revenue_parts?: { total: number; cash: number; open: number; book: number; unknown?: number } | null;
+  expense_parts?: { total: number; cash: number; open: number; book: number; unknown?: number } | null;
   double_count?: {
     direction: string;
     counterparty: string;

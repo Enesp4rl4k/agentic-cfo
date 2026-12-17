@@ -3689,6 +3689,7 @@ export const tr: MessageTree = {
     expenseCash: "{amount} ödendi",
     expenseOpen: "{amount} henüz ödenmedi",
     book: "{amount} defter kaydı",
+    unknown: "{amount} tutarında faturanın ödenip ödenmediği bilinmiyor",
     twice: "Bunun en çok {amount} kadarı iki kez sayılmış olabilir: {names} için hem fatura hem faturadan sonraki bir banka hareketi var ve ikisi birbirine bağlanmadı. Rakam değiştirilmedi.",
     proposedIncome: "Henüz tahsil edilmedi denen kısmın {amount} kadarı, cevabınızı bekleyen bir eşleştirme sorusuna göre zaten tahsil edilmiş olabilir (bu kartın eşleştirme bölümünde). Toplam değişmez.",
     proposedExpense: "Henüz ödenmedi denen kısmın {amount} kadarı, cevabınızı bekleyen bir eşleştirme sorusuna göre zaten ödenmiş olabilir (bu kartın eşleştirme bölümünde). Toplam değişmez.",

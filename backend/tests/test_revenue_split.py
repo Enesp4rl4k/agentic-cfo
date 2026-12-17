@@ -75,7 +75,7 @@ async def _own_vkn(env) -> None:
 def _adds_up(parts: dict) -> None:
     for side in ("income", "expense"):
         p = parts[side]
-        assert p["cash_cents"] + p["open_cents"] + p["book_cents"] == p["total_cents"], (side, p)
+        assert p["cash_cents"] + p["open_cents"] + p["book_cents"] + p["unknown_cents"] == p["total_cents"], (side, p)
 
 
 # ── the rehearsal's files ────────────────────────────────────────────────────────────────────────────────────────
@@ -90,7 +90,7 @@ async def test_the_rehearsals_revenue_is_the_bank_receipts_plus_what_is_still_un
     before = await _summary(client, headers)
     assert before["base_state"] == "ambiguous" and before["currency"] is None
     tl = before["parts"]["TRY"]
-    assert tl["income"] == {"total_cents": 175_335_050, "cash_cents": 125_270_050, "open_cents": 50_065_000, "book_cents": 0}
+    assert tl["income"] == {"total_cents": 175_335_050, "cash_cents": 125_270_050, "open_cents": 50_065_000, "book_cents": 0, "unknown_cents": 0}
     assert tl["double_count"] == [] and tl["at_most"] == {"income": 0, "expense": 0}
     _adds_up(tl)
 
@@ -188,7 +188,7 @@ async def test_an_expense_side_note_never_touches_income(env):
     assert tl["expense"]["open_cents"] == 40_000_00 and tl["expense"]["cash_cents"] == 15_000_00
     assert tl["at_most"] == {"income": 0, "expense": 15_000_00}
     assert [d["direction"] for d in tl["double_count"]] == ["expense"]
-    assert tl["income"] == {"total_cents": 8_000_00, "cash_cents": 8_000_00, "open_cents": 0, "book_cents": 0}
+    assert tl["income"] == {"total_cents": 8_000_00, "cash_cents": 8_000_00, "open_cents": 0, "book_cents": 0, "unknown_cents": 0}
 
 
 async def test_a_pending_proposal_changes_no_figure_and_says_how_much_may_already_be_paid(env):
@@ -204,3 +204,19 @@ async def test_a_pending_proposal_changes_no_figure_and_says_how_much_may_alread
     (note,) = tl["double_count"]
     assert note["reason"] == "proposal" and note["counted_twice"] is False and note["at_most_cents"] == 24_500_00
     assert tl["at_most"]["income"] == 0 and tl["may_be_paid"]["income"] == 24_500_00
+
+
+async def test_an_invoice_nothing_follows_is_said_to_be_unknown_never_received_in_the_bank(env):
+    """No open item exists for an invoice without a readable counterparty or for a return: no evidence it was paid."""
+    from sqlalchemy import delete
+
+    from app.models.open_item import OpenItem
+
+    client, headers, org_id, _ = env
+    await yukle(env, "acik-alacaklar.csv")
+    async with client._maker() as db:
+        await db.execute(delete(OpenItem).where(OpenItem.org_id == org_id))
+        await db.commit()
+    tl = (await _summary(client, headers))["parts"]["TRY"]
+    _adds_up(tl)
+    assert tl["income"]["cash_cents"] == 0 and tl["income"]["unknown_cents"] == 50_065_000

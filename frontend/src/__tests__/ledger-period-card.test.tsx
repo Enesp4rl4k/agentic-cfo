@@ -274,8 +274,8 @@ describe("LedgerCard period", () => {
 describe("what the revenue is made of", () => {
   const parts = (over: Record<string, unknown> = {}) => ({
     TRY: {
-      income: { total_cents: 175_335_050, cash_cents: 125_270_050, open_cents: 50_065_000, book_cents: 0 },
-      expense: { total_cents: 56_000_000, cash_cents: 50_000_000, open_cents: 6_000_000, book_cents: 0 },
+      income: { total_cents: 175_335_050, cash_cents: 125_270_050, open_cents: 50_065_000, book_cents: 0, unknown_cents: 0 },
+      expense: { total_cents: 56_000_000, cash_cents: 50_000_000, open_cents: 6_000_000, book_cents: 0, unknown_cents: 0 },
       double_count: [], at_most: { income: 0, expense: 0 }, may_be_paid: { income: 0, expense: 0 },
       ...over,
     },

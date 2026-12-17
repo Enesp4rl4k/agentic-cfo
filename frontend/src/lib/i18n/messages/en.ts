@@ -3386,6 +3386,7 @@ export type MessageTree = {
     expenseCash: string;
     expenseOpen: string;
     book: string;
+    unknown: string;
     twice: string;
     proposedIncome: string;
     proposedExpense: string;
@@ -8418,6 +8419,7 @@ export const en: MessageTree = {
     expenseCash: "{amount} paid",
     expenseOpen: "{amount} not yet paid",
     book: "{amount} from the books",
+    unknown: "{amount} invoiced, not known whether paid",
     twice: "Up to {amount} of this may be counted twice: for {names} there is both an invoice and a later bank line, and they are not tied together. The figure is unchanged.",
     proposedIncome: "{amount} of the not-yet-collected part may already have been collected, according to a matching question waiting for your answer (in the matching section of this card). The total does not change.",
     proposedExpense: "{amount} of the not-yet-paid part may already have been paid, according to a matching question waiting for your answer (in the matching section of this card). The total does not change.",

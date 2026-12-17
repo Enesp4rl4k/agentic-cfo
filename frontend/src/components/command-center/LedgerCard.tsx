@@ -47,7 +47,7 @@ function splitProps(summary: LedgerSummary, currency: string, kind: "income" | "
   const mine = summary.parts?.[currency];
   const p = mine?.[kind];
   return {
-    parts: p ? { total: p.total_cents / 100, cash: p.cash_cents / 100, open: p.open_cents / 100, book: p.book_cents / 100 } : null,
+    parts: p ? { total: p.total_cents / 100, cash: p.cash_cents / 100, open: p.open_cents / 100, book: p.book_cents / 100, unknown: (p.unknown_cents ?? 0) / 100 } : null,
     notes: (mine?.double_count ?? [])
       .filter((d) => d.direction === kind)
       .map((d) => ({

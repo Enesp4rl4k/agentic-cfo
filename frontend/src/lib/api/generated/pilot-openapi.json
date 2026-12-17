@@ -1170,7 +1170,7 @@
         "type": "object"
       },
       "FigurePartsOut": {
-        "description": "What one revenue (or expense) figure is made of: the three parts add up to `total_cents`.",
+        "description": "What one revenue (or expense) figure is made of: the parts add up to `total_cents`.",
         "properties": {
           "book_cents": {
             "title": "Book Cents",
@@ -1186,6 +1186,11 @@
           },
           "total_cents": {
             "title": "Total Cents",
+            "type": "integer"
+          },
+          "unknown_cents": {
+            "default": 0,
+            "title": "Unknown Cents",
             "type": "integer"
           }
         },

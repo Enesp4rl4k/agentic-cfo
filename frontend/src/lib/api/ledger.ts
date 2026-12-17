@@ -10,6 +10,7 @@ export interface CentsParts {
   cash_cents: number;
   open_cents: number;
   book_cents: number;
+  unknown_cents?: number;
 }
 
 export interface DoubleCountNote {

@@ -9,6 +9,8 @@ export interface FigureParts {
   cash: number;
   open: number;
   book: number;
+  /** Invoices the ledger does not follow: whether they were paid is not known. */
+  unknown?: number;
 }
 
 export interface PossibleDoubleCount {
@@ -56,6 +58,7 @@ export function FigureSplit({
     parts.cash ? (income ? copy.incomeCash : copy.expenseCash).replace("{amount}", money(parts.cash)) : null,
     parts.open ? (income ? copy.incomeOpen : copy.expenseOpen).replace("{amount}", money(parts.open)) : null,
     parts.book ? copy.book.replace("{amount}", money(parts.book)) : null,
+    parts.unknown ? copy.unknown.replace("{amount}", money(parts.unknown)) : null,
   ].filter(Boolean);
   const twice = notes.filter((n) => n.countedTwice);
   const proposed = notes.filter((n) => !n.countedTwice);

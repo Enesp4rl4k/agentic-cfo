@@ -1,11 +1,12 @@
 """What a revenue (or expense) figure is made of, and where it may count one sale twice.
 
 The profit view is "book rows, or documents plus cash that pays no document" (`ledger.company_rows`). So a revenue
-figure is money of three kinds, and the owner can read it only if it says which:
+figure is money of four kinds, and the owner can read it only if it says which:
 
   * received  : bank movements, and invoices already paid (a bank line settled them)   - "bankaya girdi"
   * open      : invoices still unpaid, at the amount that is still owed                - "henüz tahsil edilmedi"
   * book      : rows of the books (e-Defter), which say neither                         - "defter kaydı"
+  * unknown   : invoices the ledger does not follow (no readable counterparty, a return) - "ödenip ödenmediği bilinmiyor"
 
 The parts add up to the figure exactly, per currency and per direction (income and expense are separate).
 
@@ -56,13 +57,13 @@ def _is_invoice_document(job: AnalysisJob | None) -> bool:
 
 
 def _empty() -> dict[str, int]:
-    return {"total_cents": 0, "cash_cents": 0, "open_cents": 0, "book_cents": 0}
+    return {"total_cents": 0, "cash_cents": 0, "open_cents": 0, "book_cents": 0, "unknown_cents": 0}
 
 
 async def profit_parts(db: AsyncSession, org_id: str, profit_rows: list[Any]) -> dict[str, dict[str, Any]]:
     """Per currency: {"income": parts, "expense": parts, "double_count": [...], "at_most": {"income", "expense"}}.
 
-    `parts` = {total_cents, cash_cents, open_cents, book_cents} with total = the sum of the other three. Each entry of
+    `parts` = {total_cents, cash_cents, open_cents, book_cents, unknown_cents} with total = the sum of the others. Each entry of
     `double_count` = {direction, counterparty, reason, open_cents, bank_cents, at_most_cents}; `at_most` sums them per
     direction (the most the figure may count twice: 0 when nothing is at risk)."""
     earned = [r for r in profit_rows if r.corrects_id is None and r.category not in BILANCO_KATEGORILERI]
@@ -70,8 +71,7 @@ async def profit_parts(db: AsyncSession, org_id: str, profit_rows: list[Any]) ->
         return {}
     items = {
         i.document_id: i
-        for i in (await db.execute(select(OpenItem).where(OpenItem.org_id == org_id, OpenItem.status == "open"))).scalars()
-        if i.amount_cents > i.paid_cents
+        for i in (await db.execute(select(OpenItem).where(OpenItem.org_id == org_id))).scalars()
     }
     out: dict[str, dict[str, Any]] = {}
     unpaid_of_item: dict[str, int] = {}
@@ -84,8 +84,11 @@ async def profit_parts(db: AsyncSession, org_id: str, profit_rows: list[Any]) ->
             parts["book_cents"] += r.amount_cents
         elif r.basis == DOCUMENT:
             item = items.get(open_item_key(r.source_record_id))
-            unpaid = min(item.amount_cents - item.paid_cents, r.amount_cents) if item is not None else 0
-            if item is not None:
+            if item is None:  # nothing follows this invoice: no bank line says it was paid, and none says it was not
+                parts["unknown_cents"] += r.amount_cents
+                continue
+            unpaid = min(max(item.amount_cents - item.paid_cents, 0), r.amount_cents) if item.status == "open" else 0
+            if unpaid:
                 unpaid_of_item[item.id] = unpaid
             parts["open_cents"] += unpaid
             parts["cash_cents"] += r.amount_cents - unpaid

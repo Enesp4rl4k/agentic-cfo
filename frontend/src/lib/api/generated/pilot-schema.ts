@@ -603,7 +603,7 @@ export interface components {
         };
         /**
          * FigurePartsOut
-         * @description What one revenue (or expense) figure is made of: the three parts add up to `total_cents`.
+         * @description What one revenue (or expense) figure is made of: the parts add up to `total_cents`.
          */
         FigurePartsOut: {
             /** Book Cents */
@@ -614,6 +614,11 @@ export interface components {
             open_cents: number;
             /** Total Cents */
             total_cents: number;
+            /**
+             * Unknown Cents
+             * @default 0
+             */
+            unknown_cents: number;
         };
         /** Firma */
         Firma: {
