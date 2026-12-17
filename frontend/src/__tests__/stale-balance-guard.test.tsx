@@ -13,6 +13,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const getCashRadar = vi.fn();
 const getReceivableChases = vi.fn();
 vi.mock("@/lib/api/ledger", () => ({
+  getAssumedSettlements: vi.fn().mockResolvedValue([]),
+  undoSettlement: vi.fn(),
   getCashRadar: (...a: unknown[]) => getCashRadar(...a),
   getMondayBriefing: vi.fn().mockResolvedValue(null),
   respondToMondayBriefing: vi.fn(),

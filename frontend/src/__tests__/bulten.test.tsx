@@ -390,3 +390,50 @@ describe("Cevaplanmış bülten", () => {
     expect(screen.queryByText(/Yanıtınız kayıtlı/)).toBeNull();
   });
 });
+
+describe("Pazartesi bülteni: what the headline depends on and what the radar counts", () => {
+  it("shows the week's end balance beside the same balance without the late customer's invoice", async () => {
+    getMondayBriefing.mockResolvedValue(briefing({
+      balance_known: true,
+      late_payer_inflow_cents: 190_000_00,
+      late_payer_days: 22,
+      late_payer_names: ["ÖRNEK MARKET"],
+      end_balance_without_late_cents: -110_000_00,
+    }));
+    show();
+    await screen.findByText("Hafta sonu kasa");
+    const label = screen.getByText(/gelmezse hafta sonu kasa/);
+    expect(label.textContent).toContain("190.000");
+    expect(label.parentElement?.textContent).toContain("110.000");
+  });
+
+  it("adds no such figure for a week that rests on no late customer", async () => {
+    getMondayBriefing.mockResolvedValue(briefing({ late_payer_inflow_cents: 0, late_payer_names: [], end_balance_without_late_cents: null }));
+    show();
+    await screen.findByText("Hafta sonu kasa");
+    expect(screen.queryByText(/gelmezse hafta sonu kasa/)).toBeNull();
+  });
+
+  it("writes what the radar counts and leaves out from the radar's own data, not from a fixed sentence", async () => {
+    getMondayBriefing.mockResolvedValue(briefing());
+    getCashRadar.mockResolvedValue({
+      weeks: [], starting_cash_cents: null, recurring_payables_cents: 165_000_00, tax_obligations_cents: 0,
+      not_included: ["Çek ve senetler", "Vergi ve SGK yükümlülükleri"],
+    });
+    show();
+    const line = await screen.findByTestId("radar-scope");
+    await waitFor(() => expect(line.textContent).toContain("Radar şunları sayıyor: kira, maaş gibi düzenli ödemeler."));
+    expect(line.textContent).toContain("Saymadıkları: Çek ve senetler; Vergi ve SGK yükümlülükleri.");
+    expect(line.textContent).not.toContain("kira, vergi, çek vb.");
+  });
+
+  it("says the radar added no rent, payroll or tax line when it projected none", async () => {
+    getMondayBriefing.mockResolvedValue(briefing());
+    getCashRadar.mockResolvedValue({ weeks: [], starting_cash_cents: null, recurring_payables_cents: 0, tax_obligations_cents: 0, not_included: [] });
+    show();
+    const line = await screen.findByTestId("radar-scope");
+    await waitFor(() => expect(line.textContent).toContain("kira, maaş ve vergi satırı eklemedi"));
+    expect(line.textContent).toContain("saymadığını bildirdiği bir kalem yok");
+  });
+});
+

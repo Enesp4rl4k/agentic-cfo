@@ -16,6 +16,8 @@ const getMondayBriefing = vi.fn().mockResolvedValue(null);
 const respondToMondayBriefing = vi.fn().mockResolvedValue({ decision_id: "dec1", chosen_option_label: "Yaptım" });
 
 vi.mock("@/lib/api/ledger", () => ({
+  getAssumedSettlements: vi.fn().mockResolvedValue([]),
+  undoSettlement: vi.fn(),
   getCashRadar: (...args: unknown[]) => getCashRadar(...args),
   getMondayBriefing: (...args: unknown[]) => getMondayBriefing(...args),
   respondToMondayBriefing: (...args: unknown[]) => respondToMondayBriefing(...args),

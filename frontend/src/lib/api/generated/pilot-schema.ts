@@ -287,6 +287,30 @@ export interface components {
              */
             statements: number;
         };
+        /**
+         * BankMatchedOut
+         * @description An open invoice a bank movement may have paid (a proposal nobody answered): visible, not counted in the weeks.
+         */
+        BankMatchedOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Counterparty */
+            counterparty?: string | null;
+            /** Currency */
+            currency: string;
+            /** Direction */
+            direction: string;
+            /** Document Id */
+            document_id?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Id */
+            id: string;
+            /** Match Ids */
+            match_ids: string[];
+            /** Matched On */
+            matched_on: string;
+        };
         /** BasisSplitOut */
         BasisSplitOut: {
             /**
@@ -378,6 +402,13 @@ export interface components {
             /** Anchor Date */
             anchor_date: string;
             awaiting_decision?: components["schemas"]["AwaitingDecisionOut"] | null;
+            /**
+             * Bank Matched
+             * @default []
+             */
+            bank_matched: components["schemas"]["BankMatchedOut"][];
+            /** Bank Matched Line */
+            bank_matched_line?: string | null;
             /**
              * Base State
              * @default confirmed
@@ -803,6 +834,8 @@ export interface components {
             briefing_id: string;
             /** End Balance Cents */
             end_balance_cents: number;
+            /** End Balance Without Late Cents */
+            end_balance_without_late_cents?: number | null;
             /**
              * Fallback Used
              * @default false
@@ -820,6 +853,18 @@ export interface components {
              * @default true
              */
             has_data: boolean;
+            /**
+             * Late Payer Days
+             * @default 0
+             */
+            late_payer_days: number;
+            /**
+             * Late Payer Inflow Cents
+             * @default 0
+             */
+            late_payer_inflow_cents: number;
+            /** Late Payer Names */
+            late_payer_names?: string[];
             /** Ledger Update */
             ledger_update?: string | null;
             /** Net Change Cents */

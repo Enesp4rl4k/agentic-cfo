@@ -407,6 +407,7 @@ export type MessageTree = {
     receivablesTitle: string;
     receivablesEmpty: string;
     heldInvoicesAnswer: string;
+    overdueOrderRule: string;
     overdueNotCounted: string;
     receivablesWeek: string;
     receivablesOverdue: string;
@@ -681,12 +682,19 @@ export type MessageTree = {
     saving: string;
     saved: string;
     saveFailed: string;
-    radarHint: string;
+    radarCounted: string;
+    radarCountedOnlyInvoices: string;
+    radarCountedRecurring: string;
+    radarCountedTax: string;
+    radarNotCounted: string;
+    radarNotCountedNone: string;
+    radarFullList: string;
     radarLink: string;
     eyebrow: string;
     statToday: string;
     statNet: string;
     statEnd: string;
+    statEndWithoutLate: string;
     statNext: string;
     routeTitle: string;
     routeLink: string;
@@ -3435,6 +3443,13 @@ export type MessageTree = {
     openInvertedBoth: string;
     openAllIn: string;
     openAllOut: string;
+    openReceivable: string;
+    openPayable: string;
+    openSignQuestion: string;
+    openSignReading: string;
+    openSignBody: string;
+    openSignBodyUniform: string;
+    openSignOptions: { sign_correct: string; sign_inverted: string; only_income: string; only_expense: string };
     openNotRemembered: string;
     fileConventionMapping: string;
     fileRememberDenied: string;
@@ -3474,6 +3489,22 @@ export type MessageTree = {
     mappingStanding: string;
     mappingFlagged: string;
     fileSuggested: string;
+  };
+  settlementNotice: {
+    assumedTitle: string;
+    assumedBody: string;
+    assumedRow: string;
+    kindReceivable: string;
+    kindPayable: string;
+    bankLine: string;
+    basisInvoiceNumber: string;
+    basisCounterparty: string;
+    undo: string;
+    undone: string;
+    undoFailed: string;
+    matchedTitle: string;
+    matchedRow: string;
+    matchedLink: string;
   };
   inviteLink: {
     createdNotSent: string;
@@ -3563,6 +3594,7 @@ export type MessageTree = {
     alreadyDecided: string;
     reasons: {
       rowsAll: string;
+      rowsResolved: string;
       rows: string;
       confidence: string;
       weakest: string;
@@ -5076,6 +5108,7 @@ export const en: MessageTree = {
     receivablesTitle: "To collect this week",
     receivablesEmpty: "No open invoices.",
     heldInvoicesAnswer: "Answer the question",
+    overdueOrderRule: "Call order within each group: the largest amount first, then the most days late.",
     overdueNotCounted: "Overdue receivables not counted",
     receivablesWeek: "Expected this week",
     receivablesOverdue: "Overdue receivables",
@@ -5350,12 +5383,19 @@ export const en: MessageTree = {
     saving: "Saving…",
     saved: "Your answer was saved.",
     saveFailed: "The answer could not be saved:",
-    radarHint: "What the radar does not count (rent, tax, cheques and so on) is listed on the Cash Radar page.",
+    radarCounted: "The radar counts: {items}.",
+    radarCountedOnlyInvoices: "The radar counts recorded open invoices only; it added no rent, payroll or tax line.",
+    radarCountedRecurring: "rent, payroll and other recurring payments",
+    radarCountedTax: "tax and social-security obligations",
+    radarNotCounted: "It does not count: {items}.",
+    radarNotCountedNone: "The radar reports no item it leaves out.",
+    radarFullList: "The full list is on the Cash Radar page.",
     radarLink: "Open the Cash Radar",
     eyebrow: "Monday · {start} – {end} · this week's answer",
     statToday: "Cash today",
     statNet: "Net change this week",
     statEnd: "Cash at week end",
+    statEndWithoutLate: "Cash at week end if the late customer's {amount} does not arrive",
     statNext: "Next payment",
     routeTitle: "Cash route",
     routeLink: "The whole route",
@@ -8419,6 +8459,18 @@ export const en: MessageTree = {
     openInvertedBoth: "\"{in}\" is what I have to pay, \"{out}\" is owed to me",
     openAllIn: "All of it is owed to me",
     openAllOut: "All of it is what I have to pay",
+    openReceivable: "receivable",
+    openPayable: "payable",
+    openSignQuestion: "In this list, are positive amounts owed to you (receivable) and negative amounts what you owe (payable)?",
+    openSignReading: "If positive is receivable: {inIncome} receivable, {inExpense} payable. If reversed: {outIncome} receivable, {outExpense} payable.",
+    openSignBody: "The amounts carry a minus or plus sign, but nothing in the list shows what the sign means. The system does not guess. Your answer applies to the rows of this list only; currencies are totalled separately, never converted.",
+    openSignBodyUniform: "Every amount in this list has the same sign and no column says whether it is owed to you or by you. The system does not guess. Currencies are totalled separately, never converted.",
+    openSignOptions: {
+      sign_correct: "Yes: positive = owed to me (receivable), negative = I owe (payable)",
+      sign_inverted: "No, reversed: positive = I owe (payable), negative = owed to me (receivable)",
+      only_income: "All owed to me (receivable)",
+      only_expense: "All I owe (payable)",
+    },
     openNotRemembered: "Your answer applies to this file only; the next list asks again.",
     fileConventionMapping: "Read as: {mapping}",
     fileBodySign: "The amounts carry a minus or plus sign, but nothing in the file proves what the sign means: an expense list with a few reversals looks exactly like a statement that is mostly deposits. The system does not guess. Your one answer applies to every row of the file and, if you choose, to later files of this format.",
@@ -8475,6 +8527,22 @@ export const en: MessageTree = {
     mappingStanding: "standing rule for files with no account named",
     mappingFlagged: "A balance chain overrode this answer",
     fileSuggested: "A single balance step supports this reading. It is pre-selected as a suggestion, not a proof: please confirm.",
+  },
+  settlementNotice: {
+    assumedTitle: "Invoices I counted as paid",
+    assumedBody: "I matched these invoices to a bank movement and counted them as paid; nobody confirmed it. If it is wrong, take it back: the invoice opens again and returns to the radar.",
+    assumedRow: "{who} · {amount} {kind}",
+    kindReceivable: "receivable",
+    kindPayable: "payable",
+    bankLine: "Bank movement of {date}",
+    basisInvoiceNumber: "The invoice number and the exact amount matched",
+    basisCounterparty: "The name and the exact amount matched, and this was the only invoice of that amount",
+    undo: "Take back, not paid",
+    undone: "Taken back: the invoice is open again.",
+    undoFailed: "Could not take it back; refresh the page and try again.",
+    matchedTitle: "A payment matched in the bank: please confirm",
+    matchedRow: "{who} · {amount} {kind} · bank movement {date}",
+    matchedLink: "Confirm or reject the matches",
   },
   inviteLink: {
     createdNotSent: "The invitation was created; the e-mail could not be sent.",
@@ -8578,6 +8646,7 @@ export const en: MessageTree = {
     reasons: {
       rowsAll: "All {count} rows in the file wait for a person's decision. {summary}",
       rows: "{count} rows wait for a person's decision (not in the totals).",
+      rowsResolved: "All {count} rows that were waiting in the file have been answered; no row waits for your review now.",
       confidence: "Confidence {pct}%; results under {threshold}% are used only with approval.",
       weakest: "Weakest link: {step} ({pct}%).",
       weakestNoPct: "Weakest link: {step}.",

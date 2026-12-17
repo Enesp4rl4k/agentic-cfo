@@ -18,6 +18,8 @@ import { buildCurve, CURVE_HEIGHT, niceStep, polyline } from "@/components/radar
 const getCashRadar = vi.fn();
 
 vi.mock("@/lib/api/ledger", () => ({
+  getAssumedSettlements: vi.fn().mockResolvedValue([]),
+  undoSettlement: vi.fn(),
   getCashRadar: (...args: unknown[]) => getCashRadar(...args),
   getMondayBriefing: vi.fn().mockResolvedValue(null),
   respondToBriefing: vi.fn(),

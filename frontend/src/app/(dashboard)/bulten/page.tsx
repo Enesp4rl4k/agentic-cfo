@@ -67,6 +67,13 @@ function Stats({ briefing, copy, fmt }: Readonly<{ briefing: MondayBriefing; cop
       )}
       <Stat label={copy.statNet} value={fmt(briefing.net_change_cents / 100)} negative={briefing.net_change_cents < 0} />
       {known && !stale && <Stat label={copy.statEnd} value={fmt(briefing.end_balance_cents / 100)} negative={briefing.end_balance_cents < 0} />}
+      {known && !stale && briefing.late_payer_inflow_cents > 0 && briefing.end_balance_without_late_cents != null && (
+        <Stat
+          label={copy.statEndWithoutLate.replace("{amount}", fmt(briefing.late_payer_inflow_cents / 100))}
+          value={fmt(briefing.end_balance_without_late_cents / 100)}
+          negative={briefing.end_balance_without_late_cents < 0}
+        />
+      )}
       {briefing.approaching_amount_cents > 0 && (
         <Stat
           label={copy.statNext}
@@ -120,6 +127,30 @@ function Route({ copy, fmt }: Readonly<{ copy: Copy; fmt: Fmt }>) {
         locale={org?.locale || "tr-TR"}
       />
     </Card>
+  );
+}
+
+/**
+ * What the radar counts and what it leaves out, written from the radar's own data: the recurring and tax rows are in
+ * its weeks only when it projected them, and every line it leaves out is said in its own words (`not_included`).
+ */
+function RadarScope({ copy }: Readonly<{ copy: Copy }>) {
+  const { data: radar } = useQuery({ queryKey: ["cash-radar"], queryFn: getCashRadar });
+  if (!radar) return null;
+  const counted = [
+    (radar.recurring_payables_cents ?? 0) > 0 ? copy.radarCountedRecurring : null,
+    (radar.tax_obligations_cents ?? 0) > 0 ? copy.radarCountedTax : null,
+  ].filter((x): x is string => x !== null);
+  const left = radar.not_included ?? [];
+  return (
+    <p className="m-0 text-xs text-muted-foreground" data-testid="radar-scope">
+      {counted.length > 0 ? copy.radarCounted.replace("{items}", counted.join("; ")) : copy.radarCountedOnlyInvoices}{" "}
+      {left.length > 0 ? copy.radarNotCounted.replace("{items}", left.join("; ")) : copy.radarNotCountedNone}{" "}
+      {copy.radarFullList}{" "}
+      <Link href="/nakit-radari" className="font-medium text-primary underline-offset-4 hover:underline">
+        {copy.radarLink}
+      </Link>
+    </p>
   );
 }
 
@@ -229,12 +260,7 @@ export default function BultenPage() {
           {/* The promises the customers gave, the same section as on the week screen (same rules for "none yet"). */}
           <PromisedSection />
 
-          <p className="m-0 text-xs text-muted-foreground">
-            {copy.radarHint}{" "}
-            <Link href="/nakit-radari" className="font-medium text-primary underline-offset-4 hover:underline">
-              {copy.radarLink}
-            </Link>
-          </p>
+          <RadarScope copy={copy} />
         </>
       )}
 
