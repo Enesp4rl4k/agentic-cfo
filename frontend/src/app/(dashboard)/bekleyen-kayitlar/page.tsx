@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { GuestSampleBadge } from "@/components/demo/GuestSampleBadge";
 import { PageHead } from "@/components/brand-app/PageHead";
 import { useI18n } from "@/hooks/useI18n";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrencyExact } from "@/lib/utils";
 import { getJobStatus } from "@/lib/api/cfo";
 import { IngestCounts } from "@/components/held-rows/IngestCounts";
 import { DirectionMappings } from "@/components/held-rows/DirectionMappings";
@@ -162,7 +162,7 @@ export default function BekleyenKayitlarPage() {
                   </div>
                   <div className="text-right text-sm tabular-nums">
                     {/* One currency mark: the amount in the row's OWN currency (never the company symbol plus the row's code). */}
-                    {row.amount_cents ? formatCurrency(row.amount_cents / 100, row.currency, org?.locale || "tr-TR", copy.unknownCurrency) : copy.unknownAmount}
+                    {row.amount_cents ? formatCurrencyExact(row.amount_cents / 100, row.currency, org?.locale || "tr-TR", copy.unknownCurrency) : copy.unknownAmount}
                     {row.currency_assumed && <span className="ml-1 text-xs text-muted-foreground">({copy.assumedCurrency})</span>}
                     <p className="text-xs text-muted-foreground">
                       {row.transaction_date?.slice(0, 10) ?? copy.unknownDate} ·{" "}

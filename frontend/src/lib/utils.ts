@@ -35,7 +35,9 @@ export function formatCurrencyExact(
 }
 
 function formatMoney(value: number, currency: string | null, locale: string, unknownLabel: string, maxFraction: 0 | 2): string {
-  const bare = new Intl.NumberFormat(locale, { maximumFractionDigits: maxFraction });
+  // With kuruş the amount always shows both digits ("61.500,50", never "61.500,5"); whole amounts stay whole.
+  const minFraction = maxFraction === 2 && Math.abs(value * 100 - Math.round(value * 100)) < 1e-6 && Math.round(value * 100) % 100 !== 0 ? 2 : 0;
+  const bare = new Intl.NumberFormat(locale, { minimumFractionDigits: minFraction, maximumFractionDigits: maxFraction });
   if (currency === null) return bare.format(value);
   const code = currency.trim();
   if (/^[A-Za-z]{3}$/.test(code)) {
@@ -43,7 +45,7 @@ function formatMoney(value: number, currency: string | null, locale: string, unk
       return new Intl.NumberFormat(locale, {
         style: "currency",
         currency: code,
-        minimumFractionDigits: 0,
+        minimumFractionDigits: minFraction,
         maximumFractionDigits: maxFraction,
       }).format(value);
     } catch {
