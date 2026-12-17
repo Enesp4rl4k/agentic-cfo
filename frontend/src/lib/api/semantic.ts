@@ -33,7 +33,8 @@ export interface DecisionBrief {
   currency: string;
   locale: string;
   headline: string;
-  health_score: number;
+  /** Null when no finance figure was measured: no score is given. */
+  health_score: number | null;
   findings: DecisionBriefFinding[];
   options: DecisionBriefOption[];
   recommendation: { title: string; rationale: string; option_index: number } | null;

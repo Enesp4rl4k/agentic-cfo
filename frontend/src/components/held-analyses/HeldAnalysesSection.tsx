@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { HeldReasons } from "@/components/held-analyses/HeldReasons";
 import { useI18n } from "@/hooks/useI18n";
+import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { isLinkOffered } from "@/lib/nav-focus";
 import { APPROVAL_AFFECTED_KEYS } from "@/hooks/useWaitingCounts";
 import { approveJob } from "@/lib/api/cfo";
 import { listHeldAnalyses, rejectAnalysis, type HeldAnalysis } from "@/lib/api/heldAnalyses";
@@ -38,6 +40,7 @@ type Pending = { analysis: HeldAnalysis; action: "approve" | "reject" } | null;
 export function HeldAnalysesSection() {
   const { t } = useI18n();
   const copy = t.heldAnalysis;
+  const { focusMode } = useOrgSettings();
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<Pending>(null);
   const [reason, setReason] = useState("");
@@ -107,9 +110,11 @@ export function HeldAnalysesSection() {
                 <CanButton action="edit" variant="outline" className="min-h-[44px]" disabled={decide.isPending} onClick={() => setPending({ analysis, action: "reject" })}>
                   {copy.reject}
                 </CanButton>
-                <Button asChild variant="outline" className="min-h-[44px]">
-                  <Link href={`/pnl?job=${analysis.id}`}>{copy.viewResults}</Link>
-                </Button>
+                {isLinkOffered("/pnl", focusMode) && (
+                  <Button asChild variant="outline" className="min-h-[44px]">
+                    <Link href={`/pnl?job=${analysis.id}`}>{copy.viewResults}</Link>
+                  </Button>
+                )}
               </div>
               {analysis.can_approve !== false && <DecisionPacketPanel jobId={analysis.id} />}
             </Card>

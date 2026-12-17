@@ -253,11 +253,16 @@ export function OnizlemeKarti({
     const dahil = bekleyenDahilMetni(m, o);
     return (
       <li>
-        <span className={m.durum === "tutmuyor" ? "font-medium text-warning" : undefined}>{doldur(r[m.durum], { ...degerler, expected: para(m.beklenen_kapanis) })}</span>
+        <span className={m.durum === "tutmuyor" ? "font-medium text-warning" : undefined}>{satirBasi(doldur(m.para ? r[m.durum] : r[m.durum].replace(/^\{currency\}:\s*/, ""), { ...degerler, expected: para(m.beklenen_kapanis) }), yerel)}</span>
         {dahil && <span className="mt-0.5 block text-xs text-muted-foreground">{dahil}</span>}
       </li>
     );
   }
+}
+
+/** A sentence that lost its "{currency}: " lead (the file names no currency) begins with a capital again. */
+function satirBasi(metin: string, yerel: string): string {
+  return metin ? metin.charAt(0).toLocaleUpperCase(yerel) + metin.slice(1) : metin;
 }
 
 function Bolum({ baslik, children }: { baslik: string; children: React.ReactNode }) {

@@ -275,7 +275,7 @@ export default function RegisterPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Ahmet Yılmaz"
+                  placeholder={t.firstRun.registerSteps.fullNamePlaceholder}
                   className={cn(
                     "h-10 w-full rounded-lg border border-border bg-muted/30 px-3.5 text-sm",
                     "placeholder:text-muted-foreground",
@@ -406,7 +406,7 @@ export default function RegisterPage() {
                     autoFocus
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
-                    placeholder="Acme Yazılım A.Ş."
+                    placeholder={t.firstRun.registerSteps.companyNamePlaceholder}
                     className={cn(
                       "h-10 w-full rounded-lg border border-border bg-muted/30 pl-10 pr-3.5 text-sm",
                       "placeholder:text-muted-foreground",
@@ -416,7 +416,7 @@ export default function RegisterPage() {
                   />
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Ekibiniz bu workspace altında çalışacak.
+                  {t.firstRun.registerSteps.companyHint}
                 </p>
               </div>
 

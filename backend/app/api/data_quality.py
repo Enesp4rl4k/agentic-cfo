@@ -116,6 +116,19 @@ async def validate_csv(
     }
 
 
+async def _open_item_list(file_bytes: bytes, filename: str, ext: str):
+    """The recognition of the file when it is an open receivable / payable list, else None (every other file keeps its path)."""
+    import asyncio
+
+    from app.services.ingest import schemas as S
+    from app.services.ingest.recognize import KESIN, tani
+
+    if ext not in ("csv", "xlsx"):
+        return None
+    tanima = await asyncio.to_thread(tani, file_bytes, filename)
+    return tanima if tanima.durum == KESIN and tanima.tur == S.ACIK_KALEM else None
+
+
 @router.post("/data-quality/validate-and-upload",
     dependencies=[Depends(require_writer)])
 async def validate_and_upload(
@@ -243,6 +256,27 @@ async def validate_and_upload(
             f"Dosyanın veri kalitesi çok düşük ({validation_result.health_score}/100; en az {min_score} gerekir). "
             "Dosyayı düzeltip yeniden yükleyin ya da yine de yüklemeyi seçin."
         )
+    elif (open_items := await _open_item_list(file_bytes, file.filename, ext)) is not None:
+        # An open receivable / payable list is read by the reader behind "Verilerimi bağla" (`ingest.ekle`), not as a
+        # table of transactions: read as one, its amounts came out as kuruş text and a USD row lost its currency.
+        from app.services.ingest.ekle import EKLENDI, Sahip, _analizi_baslat, _finansal_ekle
+
+        added = await _finansal_ekle(
+            file_bytes, file.filename, open_items, Sahip.kullanici(user), db, smmm_client_id=client_id
+        )
+        if added["durum"] != EKLENDI:
+            blocked_reason = added["mesaj"]
+        else:
+            job_id = added["job_id"]
+            dispatch, message = await _analizi_baslat(job_id)
+            started = dispatch in ("queued", "inline")
+            if dispatch == "failed":
+                from app.services.job_state import ENQUEUE_FAILED_MESSAGE, fail_unqueued_job
+
+                await fail_unqueued_job(db, job_id, str(user.org_id) if user.org_id else None)
+                blocked_reason = ENQUEUE_FAILED_MESSAGE
+            elif not started:
+                blocked_reason = message
     else:
         # Create analysis job (same as /upload endpoint)
         try:

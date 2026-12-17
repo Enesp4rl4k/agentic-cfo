@@ -314,7 +314,7 @@ function EmptyState() {
       <p className="mt-1.5 max-w-xs text-sm text-muted-foreground leading-relaxed">
         {empty.body}
       </p>
-      <a href="/upload" className={cn(
+      <a href="/baglan" className={cn(
         "mt-5 inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground",
         "transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       )}>

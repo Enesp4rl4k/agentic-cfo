@@ -532,9 +532,14 @@ async def run_cfo_analysis(
             # A run that only re-reads rows the ledger already holds has nothing for a person to approve.
             from app.services.duplicate_upload import adds_no_rows, run_failed
 
+            # Only a row met for the first time is a new question for a person. One that came back already answered
+            # (released or rejected) waits for nobody, and one that still waits is asked on the card it already has.
+            asks_a_person = bool(registered["new"])
+            # A file whose every row is one a first upload still holds books nothing and asks nothing new.
+            only_waiting_rows = bool(registered["already_waiting"]) and not persisted_rows
             adds_nothing = (
-                bool(result.get("awaiting_review")) and not held_rows and not run_failed(result)
-                and await adds_no_rows(db, org_id_str, persisted_rows)
+                bool(result.get("awaiting_review")) and not asks_a_person and not run_failed(result)
+                and (only_waiting_rows or await adds_no_rows(db, org_id_str, persisted_rows))
             )
             held_now = bool(result.get("awaiting_review")) and not adds_nothing
             terminal = JobStatus.AWAITING_REVIEW if held_now else JobStatus.COMPLETED

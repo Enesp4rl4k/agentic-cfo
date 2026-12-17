@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import require_decider
 from app.api.org import _load_org
+from app.core import local_pilot
 from app.database import get_db
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.organization import Organization
@@ -136,8 +137,12 @@ async def confirm_size_profile(
     org.size_profile_set_at = datetime.now(UTC)
     org.size_profile_set_by = str(user.id)
     focus_changed = False
-    if not org.focus_mode_explicit and org.focus_mode != FOCUS_DEFAULT[body.profile]:
-        org.focus_mode = FOCUS_DEFAULT[body.profile]
+    wanted = FOCUS_DEFAULT[body.profile]
+    # A local-pilot company starts in focus mode; confirming a size does not take that default away (only a person's own choice does).
+    if local_pilot.active() and org.focus_mode:
+        wanted = True
+    if not org.focus_mode_explicit and org.focus_mode != wanted:
+        org.focus_mode = wanted
         focus_changed = True
     await decisions.record_decision(
         db, org_id=str(org.id), kind=DecisionKind.SIZE_PROFILE, target_type="organization",

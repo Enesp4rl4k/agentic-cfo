@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { useI18n } from "@/hooks/useI18n";
+import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { isLinkOffered } from "@/lib/nav-focus";
 import {
   epostaAdresi, epostaAdresiYenile, gelenEpostalar, type EpostaAdresi, type GelenEposta,
 } from "@/lib/api/veri";
@@ -19,6 +21,7 @@ import {
  */
 export function EpostaKutusu() {
   const { t, locale } = useI18n();
+  const { focusMode } = useOrgSettings();
   const email = t.baglan.email;
   const dateTag = locale === "tr" ? "tr-TR" : "en-US";
   const [adres, setAdres] = useState<EpostaAdresi | null>(null);
@@ -122,7 +125,7 @@ export function EpostaKutusu() {
                         <li key={`${d.dosya}-${i}`} className="text-muted-foreground" title={d.mesaj}>
                           {d.dosya ?? "—"}: {d.etiket ? `${d.etiket}, ` : ""}
                           {email.statuses[d.durum] ?? d.durum}
-                          {d.sayfa && (
+                          {d.sayfa && isLinkOffered(d.sayfa, focusMode) && (
                             <Link href={d.sayfa} className="ml-1 text-primary hover:underline">{email.open}</Link>
                           )}
                         </li>

@@ -40,7 +40,7 @@ from app.services.ingest.hazirla import Hazir, bicim_bilgisi, hazirla
 from app.services.ingest.mutabakat import beyanlar, kontrol
 from app.services.ingest.olasi_mukerrer import olasi_mukerrerler
 from app.services.ingest.readers import KAYNAK_ADI
-from app.services.ingest.recognize import BELIRSIZ, KESIN, Tanima, para_sutunu_var
+from app.services.ingest.recognize import BELIRSIZ, KESIN, Tanima, para_sutunu_mu, para_sutunu_var
 from app.services.ingest.sutun_kararlari import kararlar as sutun_kararlari
 from app.services.ingest.table import OkunamayanDosya
 from app.services.sheet_child import ayirici, kodlama_tani
@@ -89,7 +89,7 @@ def _eslesme(hazir: Hazir) -> dict[str, Any]:
     kullanilan = set(hazir.eslesme.values())
     return {
         "eslesen": [{"alan": alan, "sutun": sutun} for alan, sutun in hazir.eslesme.items()],
-        "tutulan": [h for h in t.basliklar if h and h not in kullanilan],
+        "tutulan": [h for h in t.basliklar if h and h not in kullanilan and not para_sutunu_mu(h)],
         "para_sutunu": para_sutunu_var(t),
     }
 

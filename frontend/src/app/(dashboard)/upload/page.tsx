@@ -359,7 +359,21 @@ function uploadErrorText(e: unknown, fallback: string, serverError: string): str
   return /status code|network error|timeout|<html/i.test(e.message) ? serverError : e.message;
 }
 
+/**
+ * One door for documents: "Verilerimi bağla" (/baglan). Plain /upload leads there. This page stays only for the
+ * accountant's flow (`/upload?client=…`), where the file has to carry the client it is for.
+ */
 export default function UploadPage() {
+  const router = useRouter();
+  const hasClient = Boolean(useSearchParams().get("client"));
+  useEffect(() => {
+    if (!hasClient) router.replace("/baglan");
+  }, [hasClient, router]);
+  if (!hasClient) return null;
+  return <UploadForClient />;
+}
+
+function UploadForClient() {
   const router = useRouter();
   const { t } = useI18n();
   const up = t.upload;

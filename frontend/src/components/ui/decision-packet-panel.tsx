@@ -26,6 +26,8 @@ import {
 import { useCan } from "@/hooks/useCan";
 import { useCentsFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
+import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { isLinkOffered } from "@/lib/nav-focus";
 import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { failureMessage } from "@/lib/forbidden";
 import {
@@ -201,6 +203,7 @@ function SituationRow({ packet }: { packet: DecisionPacket }) {
 function OptionsTable({ options, currency }: { options: PacketOption[]; currency?: string | null }) {
   const { t } = useI18n();
   const fmtTL = useCentsFormat(currency);
+  const { focusMode } = useOrgSettings();
   if (options.length === 0) return null;
   return (
     <section aria-label="Seçenekler">
@@ -282,13 +285,15 @@ function OptionsTable({ options, currency }: { options: PacketOption[]; currency
           </tbody>
         </table>
       </div>
-      <p className="mt-1.5 text-[11px] text-muted-foreground">
-        Varsayımları kendiniz değiştirip denemek için{" "}
-        <a href="/simulation?tab=counterfactual" className="underline underline-offset-2">
-          simülasyonu açın
-        </a>
-        .
-      </p>
+      {isLinkOffered("/simulation", focusMode) && (
+        <p className="mt-1.5 text-[11px] text-muted-foreground">
+          Varsayımları kendiniz değiştirip denemek için{" "}
+          <a href="/simulation?tab=counterfactual" className="underline underline-offset-2">
+            simülasyonu açın
+          </a>
+          .
+        </p>
+      )}
     </section>
   );
 }

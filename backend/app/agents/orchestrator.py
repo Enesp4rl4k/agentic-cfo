@@ -125,9 +125,8 @@ def _update_reflection(state: CFOState, agent: str, narrative: str, context: dic
 
 async def node_data_ingestion(state: CFOState, config: RunnableConfig) -> CFOState:
     result = await run_data_ingestion(state, _run_config(config))
-    patch = _append_log(state, StepLog(
-        step="data_ingestion", ok=result.ok, detail=result.detail, confidence=result.confidence
-    ))
+    patch = _append_log(state, StepLog(step="data_ingestion", ok=result.ok, detail=result.detail,
+                                       confidence=result.confidence, status="held" if result.every_row_waits else None))
     patch.update(result.patch)
 
     # The org's own corrections outrank the heuristics, and must land before
@@ -145,7 +144,8 @@ async def node_data_ingestion(state: CFOState, config: RunnableConfig) -> CFOSta
     _keep_base_currency(state, patch)
 
     if not result.ok:
-        patch.update({"halted": True, "awaiting_review": not patch.get("unreadable"), "error": result.detail})  # a refused file is not held
+        patch.update({"halted": True, "awaiting_review": not patch.get("unreadable")})  # a refused file is not held
+        patch.update({} if result.every_row_waits else {"error": result.detail})
     if result.needs_review:
         patch["awaiting_review"] = True
     # Below the auto-proceed bar the run is held for a person — but still

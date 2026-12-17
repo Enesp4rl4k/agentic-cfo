@@ -412,7 +412,7 @@ export default function SensitivityPage() {
           {s.noJob.body}
         </p>
         <a
-          href="/upload"
+          href="/baglan"
           className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 transition-state"
         >
           {s.noJob.cta}

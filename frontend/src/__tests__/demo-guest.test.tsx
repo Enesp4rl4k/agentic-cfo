@@ -3,7 +3,7 @@
  *
  * The conversion path for a visitor who wants to try the product before
  * buying: POST /demo/guest → NextAuth credentials shortcut → land on
- * /upload (where QuickDemoBanner starts the sample analysis). Failures
+ * /baglan (where QuickDemoBanner starts the sample analysis). Failures
  * must render an honest retry state, never a silent dead click.
  *
  * Mocks: next/navigation + next-auth/react (setup.ts), fetch (per-test).
@@ -86,7 +86,7 @@ describe("Demo — guest entry (D1)", () => {
       });
     });
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/upload");
+      expect(push).toHaveBeenCalledWith("/baglan");
     });
   });
 
@@ -160,7 +160,7 @@ describe("Demo — guest entry (D1)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("rides out the csrf race with one re-attempt and lands on /upload", async () => {
+  it("rides out the csrf race with one re-attempt and lands on /baglan", async () => {
     const fetchMock = okGuestResponse();
     vi.stubGlobal("fetch", fetchMock);
     vi.mocked(signIn).mockResolvedValue({
@@ -178,7 +178,7 @@ describe("Demo — guest entry (D1)", () => {
 
     await waitFor(
       () => {
-        expect(push).toHaveBeenCalledWith("/upload");
+        expect(push).toHaveBeenCalledWith("/baglan");
       },
       { timeout: 4000 }
     );

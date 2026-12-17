@@ -9,7 +9,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BrandLanding } from "@/components/brand-landing/BrandLanding";
 import { tabOrder } from "@/components/brand-landing/content";
@@ -29,7 +29,13 @@ vi.mock("@/components/demo/GuestDemoButton", () => ({
 const m = getMessages("tr").brandLanding;
 const en = getMessages("en").brandLanding;
 
+/** What GET /auth/registration answers: `open: false` is a server that asks for an invitation. */
+function registrationAnswers(open: boolean) {
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { open } }) })));
+}
+
 beforeEach(() => {
+  registrationAnswers(false);
   // Reduced motion: the storm scene paints one still frame and starts no loop.
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query.includes("reduce"),
@@ -76,13 +82,13 @@ describe("Brand landing: first screen", () => {
     }
   });
 
-  it("has two hero actions at most, each a verb and an object", () => {
+  it("has two hero actions at most, each a verb and an object", async () => {
     render(<BrandLanding />);
     const hero = screen.getByRole("heading", { level: 1 }).closest("section");
     expect(hero).not.toBeNull();
     const actions = within(hero as HTMLElement).getAllByRole("link");
     expect(actions).toHaveLength(2);
-    expect(actions[0]).toHaveTextContent("Davetle kayıt ol");
+    await waitFor(() => expect(actions[0]).toHaveTextContent("Davetle kayıt ol"));
     expect(actions[0]).toHaveAttribute("href", "/auth/register");
   });
 
@@ -246,10 +252,25 @@ describe("Brand landing: claims the product cannot back", () => {
     expect(container.textContent).toContain(m.footer.sample);
   });
 
-  it("promises no sign-up the app cannot fulfil: the call to action is an invitation", () => {
+  it("says 'by invitation' only where the server asks for an invitation", async () => {
     render(<BrandLanding />);
+    await waitFor(() => expect(screen.getAllByRole("link", { name: m.hero.primary }).length).toBeGreaterThan(0));
     for (const link of screen.getAllByRole("link", { name: m.hero.primary })) expect(link).toHaveAttribute("href", "/auth/register");
     expect(screen.getByText(m.close.note)).toBeInTheDocument();
+  });
+
+  it("says plain 'sign up' where sign-up is open (the local pilot needs no invitation)", async () => {
+    registrationAnswers(true);
+    const { container } = render(<BrandLanding />);
+    await waitFor(() => expect(screen.getAllByRole("link", { name: m.hero.primaryOpen }).length).toBe(2));
+    expect(container.textContent).not.toContain("Davetle");
+    expect(container.textContent).not.toContain("davetle");
+    expect(screen.getByText(m.close.noteOpen)).toBeInTheDocument();
+  });
+
+  it("closes with no motto: a company is not told to seize the day", () => {
+    const { container } = render(<BrandLanding />);
+    expect(container.textContent).not.toMatch(/carpe diem|günü yakala/i);
   });
 });
 

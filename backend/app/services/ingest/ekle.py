@@ -111,8 +111,12 @@ KARMA = "karma"  # an analysis holding files of different kinds
 
 async def _finansal_ekle(
     veri: bytes, dosya_adi: str, tanima: Tanima, sahip: Sahip, db: AsyncSession, besleme: dict[str, Any] | None = None,
+    smmm_client_id: str | None = None,
 ) -> dict[str, Any]:
     """A financial file becomes an analysis job, exactly as the upload page makes one.
+
+    `smmm_client_id` is the accountant's client the file is for (the accountant flow of the upload page); a person's own
+    upload has none.
 
     `besleme` is the provenance of a job made by OUR OWN fetch code (`feed.FeedResult.feed_meta`): it is written onto
     the job here, out of band, and is passed only by `islemleri_ekle`. The upload page, the mail inbox and every other
@@ -144,7 +148,7 @@ async def _finansal_ekle(
     job = await create_analysis_job(
         result=UploadResult(job_id=job_id, file_path=yol, ext=uzanti, size_bytes=len(veri),
                             original_name=dosya_adi, source_kind=tanima.tur),
-        user_id=sahip.user_id, org_id=sahip.org_id, db=db,
+        user_id=sahip.user_id, org_id=sahip.org_id, db=db, smmm_client_id=smmm_client_id,
     )
     if besleme:
         job.result_metadata = {**(job.result_metadata or {}), "feed": besleme}
@@ -182,7 +186,7 @@ async def _analizi_baslat(job_id: str) -> tuple[str, str]:
         logger.exception("Analysis enqueue failed for job=%s", job_id)
         dispatch = "failed"
     return dispatch, ("Analiz başlatıldı." if dispatch in ("queued", "inline") else
-                      "Dosya kaydedildi; analiz başlatılamadı, Yükle sayfasından tekrar deneyin.")
+                      "Dosya kaydedildi; analiz başlatılamadı, Belgeler sayfasından tekrar deneyin.")
 
 
 async def _ek_belge_ekle(

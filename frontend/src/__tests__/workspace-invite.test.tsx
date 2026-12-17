@@ -103,7 +103,7 @@ describe("the workspace screen speaks plain Turkish (pilot re-audit Y10)", () =>
   it("is titled and worded in Turkish, with role names a person knows", async () => {
     as("owner");
     render(<WorkspaceSettingsPage />);
-    expect(await screen.findByRole("heading", { name: "Çalışma alanı ayarları" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Şirket ayarları" })).toBeInTheDocument();
     expect(await screen.findByText("Mehmet Mali")).toBeInTheDocument();
     expect(screen.getAllByText("Sahip").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Mali müşavir").length).toBeGreaterThan(0);

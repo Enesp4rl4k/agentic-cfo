@@ -142,7 +142,8 @@ class DecisionBrief:
     currency: str
     locale: str
     headline: str
-    health_score: int
+    # None when no finance figure was measured: no score is given, never a default one.
+    health_score: int | None
     findings: list[BriefFinding] = field(default_factory=list)
     options: list[BriefOption] = field(default_factory=list)
     recommendation: BriefRecommendation | None = None
@@ -199,7 +200,7 @@ class DecisionBrief:
             currency=str(raw.get("currency") or "USD"),
             locale=str(raw.get("locale") or "en-US"),
             headline=str(raw.get("headline") or ""),
-            health_score=int(raw.get("health_score") or 0),
+            health_score=int(raw["health_score"]) if raw.get("health_score") is not None else None,
             findings=findings,
             options=options,
             recommendation=rec,

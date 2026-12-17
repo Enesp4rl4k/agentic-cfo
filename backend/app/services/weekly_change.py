@@ -94,7 +94,7 @@ def _balance_row(
         "diff_cents": now["balance_cents"] - then["balance_cents"] if then and now else None,
         "origin": _balance_origin(then, now, any(s["id"] in new_ids for s in statements)),
         "age_days": age, "stale": age is not None and age > get_settings().radar_balance_stale_after_days,
-        "statements": statements, "path": "/upload",
+        "statements": statements, "path": "/baglan",
     }
 
 

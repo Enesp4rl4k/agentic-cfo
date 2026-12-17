@@ -18,16 +18,47 @@ vi.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated"
 import BekleyenKayitlarPage from "@/app/(dashboard)/bekleyen-kayitlar/page";
 import { tr } from "@/lib/i18n/messages/tr";
 
-const { listHeldRows, getBaseCurrency, listCurrencyQuestions, answerFileCurrency } = heldRowsSpies;
+const { listHeldRows, getBaseCurrency, listCurrencyQuestions, answerFileCurrency, confirmBaseCurrency } = heldRowsSpies;
 
 const question = (over: Record<string, unknown> = {}) => ({
   job_id: "j1", filename: "ekstre.xlsx", rows: 27, mentioned: ["TRY"], answerable: true, suggested: "TRY", fixed: true, ...over,
 });
 
 beforeEach(() => {
-  for (const fn of [listHeldRows, getBaseCurrency, listCurrencyQuestions, answerFileCurrency]) fn.mockClear();
+  for (const fn of [listHeldRows, getBaseCurrency, listCurrencyQuestions, answerFileCurrency, confirmBaseCurrency]) fn.mockClear();
   listHeldRows.mockResolvedValue([{ ...heldNoCurrencyFixture, reasons: ["currency_unreadable"] }]);
   getBaseCurrency.mockResolvedValue({ currency: null, confirmed: false, waiting_for_currency: 0 });
+});
+
+describe("the same answer can also set the company currency, only as a visible choice", () => {
+  it("offers the box ticked while the company currency is open, and confirms it with the answer", async () => {
+    listCurrencyQuestions.mockResolvedValue([question()]);
+    const user = userEvent.setup();
+    renderWithQuery(<BekleyenKayitlarPage />);
+    const box = await screen.findByRole("checkbox", { name: "Şirketimin para birimi de TRY olsun" });
+    expect(box).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Evet, 27 satırın hepsi TRY" }));
+    await waitFor(() => expect(answerFileCurrency).toHaveBeenCalledWith("j1", "TRY"));
+    await waitFor(() => expect(confirmBaseCurrency).toHaveBeenCalledWith("TRY", false));
+  });
+
+  it("changes nothing about the company currency when the person unticks it", async () => {
+    listCurrencyQuestions.mockResolvedValue([question()]);
+    const user = userEvent.setup();
+    renderWithQuery(<BekleyenKayitlarPage />);
+    await user.click(await screen.findByRole("checkbox", { name: "Şirketimin para birimi de TRY olsun" }));
+    await user.click(screen.getByRole("button", { name: "Evet, 27 satırın hepsi TRY" }));
+    await waitFor(() => expect(answerFileCurrency).toHaveBeenCalledWith("j1", "TRY"));
+    expect(confirmBaseCurrency).not.toHaveBeenCalled();
+  });
+
+  it("offers nothing once the company currency is confirmed", async () => {
+    getBaseCurrency.mockResolvedValue({ currency: "TRY", confirmed: true, waiting_for_currency: 0 });
+    listCurrencyQuestions.mockResolvedValue([question()]);
+    renderWithQuery(<BekleyenKayitlarPage />);
+    await screen.findByText("Bu dosyadaki 27 satır TRY mi?");
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
 });
 
 describe("Dosya başına para birimi sorusu", () => {

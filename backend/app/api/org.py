@@ -295,6 +295,9 @@ async def create_org(
         from app.services.usage_meter import grant_pilot_plan
 
         await grant_pilot_plan(db, str(org.id))
+        # The pilot company sees the flow it pilots, not the experimental screens: focus mode is its starting point.
+        # `focus_mode_explicit` stays false, so it is a default: a person's own choice (PATCH /org/me) still wins.
+        org.focus_mode = True
 
     await db.commit()
     await db.refresh(org)

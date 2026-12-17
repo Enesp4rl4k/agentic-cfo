@@ -4,7 +4,7 @@
  * `label` on a group is its stable id; focus mode (lib/nav-focus) filters by href.
  */
 import {
-  Activity, ArrowRightLeft, Banknote, BarChart2, Building2, CalendarDays, ClipboardList, Cpu, CreditCard, Crown, DollarSign, Download, FileCheck, FileSearch, FileText, Filter, Layers, LayoutDashboard, Link2, Megaphone, MessageSquare, Newspaper, PieChart, Receipt, Rocket, Shield, ShieldAlert, ShieldCheck, TrendingUp, Upload, Users, Waves, Zap,
+  Activity, ArrowRightLeft, Banknote, BarChart2, Building2, CalendarDays, ClipboardList, Cpu, CreditCard, Crown, DollarSign, Download, FileCheck, FileSearch, FileText, Filter, Layers, LayoutDashboard, Link2, Megaphone, MessageSquare, Newspaper, PieChart, Receipt, Rocket, Shield, ShieldAlert, ShieldCheck, TrendingUp, Users, Waves, Zap,
 } from "lucide-react";
 import type { MessageTree } from "@/lib/i18n";
 import type { RoleClass } from "@/lib/roles";
@@ -24,7 +24,6 @@ export const NAV_GROUPS: { label: MenuGroupKey; items: NavEntry[] }[] = [
     items: [
       { href: "/bu-hafta", labelKey: "buHafta", icon: ClipboardList },
       { href: "/baglan", labelKey: "baglan", icon: Link2 },
-      { href: "/upload", labelKey: "upload", icon: Upload },
       { href: "/bekleyen-kayitlar", labelKey: "bekleyenKayitlar", icon: FileSearch },
       { href: "/nakit-radari", labelKey: "nakitRadari", icon: Waves },
       // Customer cards: reminder drafts and the owner's statements live there, so the writer roles (decision_history-style gate).

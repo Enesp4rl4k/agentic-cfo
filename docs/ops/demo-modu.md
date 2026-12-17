@@ -86,8 +86,8 @@ Operatör logunda `Demo konuğu verilemedi (neden=...)` satırı bu betiğe yön
    ödemeler ve vergi/SGK tahminleri, USD hesap ayrı satırda, nakit pisti 2,9 ay (uyarı seviyesi). Radarın "dahil değil"
    satırlarında "4 kayıt incelemenizi bekliyor", "Çek ve senetler" ve şirket para birimi sorusu da görünür.
 2. **Bekleyen kayıtlar** ekranı: 4 gerçek soru (neden kodlarıyla). Karar kullanıcıdadır; sistem kendi başına varsayım yapmaz.
-3. **Yükle** ekranında "Örnek ekstre indir": iki CSV (TL ve USD). Kendi verisini yüklemek istemeyen davetli kullanıcı bunları
-   birer birer yükler (iki hesap = iki ayrı iş).
+3. **Belgeler** ekranındaki demo başlığı örnek analizi tek tıkla başlatır. Örnek ekstre dosyaları (TL ve USD, `/ornek-ekstre/*.csv`) elle yüklemek isteyenler için durur;
+   "Örnek ekstre indir" bağlantıları yalnızca müşavir yükleme sayfasında (`/upload?client=`) görünür. İki hesap = iki ayrı iş.
 4. Konuk, kendi org'unda çalışır; başka konuğu ve golden'ı göremez. 24 saat sonra silinir.
 
 Logo Tiger 2024 örnek analizinin satırları golden'da para birimi belirsiz olduğu için hep bekler (163 satır); bunlar konuğa

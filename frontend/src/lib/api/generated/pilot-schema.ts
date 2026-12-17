@@ -1365,7 +1365,7 @@ export interface components {
             status: string;
             /**
              * Upload Path
-             * @default /upload
+             * @default /baglan
              */
             upload_path: string;
             /**

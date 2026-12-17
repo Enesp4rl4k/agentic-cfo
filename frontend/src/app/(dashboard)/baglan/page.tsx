@@ -22,7 +22,9 @@ import { OnizlemeKarti } from "@/components/veri/OnizlemeKarti";
 import { EpostaKutusu } from "@/components/veri/EpostaKutusu";
 import { RecentUploads } from "@/components/veri/RecentUploads";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
-import { isHrefAvailable } from "@/lib/legacy-dashboards";
+import { isLinkOffered } from "@/lib/nav-focus";
+import { QuickDemoBanner } from "@/components/demo/QuickDemoBanner";
+import { useOrgSettings } from "@/hooks/useOrgSettings";
 
 // What the server reads: Excel (.xlsx and the legacy .xls), CSV/text, MT940 statements, PDF, e-Fatura XML and
 // the GİB batch zip.
@@ -44,6 +46,7 @@ function omit<T>(kayitlar: Record<string, T>, anahtar: string): Record<string, T
  */
 export default function BaglanPage() {
   const { setActiveCFOJob } = useCompanyContextStore();
+  const { focusMode } = useOrgSettings();
   const { t } = useI18n();
   const baglan = t.baglan;
   const [sonuclar, setSonuclar] = useState<DosyaSonucu[]>([]);
@@ -147,8 +150,8 @@ export default function BaglanPage() {
 
   const eklenen = sonuclar.filter((s) => s.durum === "eklendi");
   const acilanSayfalar = useMemo(
-    () => Array.from(new Set(eklenen.map((s) => s.sayfa).filter((p): p is string => !!p && isHrefAvailable(p)))),
-    [eklenen],
+    () => Array.from(new Set(eklenen.map((s) => s.sayfa).filter((p): p is string => !!p && isLinkOffered(p, focusMode)))),
+    [eklenen, focusMode],
   );
   const gruplu = useMemo(() => {
     const m = new Map<string, TurSecenegi[]>();
@@ -165,6 +168,9 @@ export default function BaglanPage() {
           {baglan.subtitle}
         </p>
       </div>
+
+      {/* Only a guest demo workspace shows it (the API says so); a real company never sees it. */}
+      <QuickDemoBanner />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
         <div className="space-y-4">
@@ -334,6 +340,7 @@ function DosyaKarti({
 }) {
   const [acik, setAcik] = useState(false);
   const [secilen, setSecilen] = useState("");
+  const { focusMode } = useOrgSettings();
   const { t } = useI18n();
   const baglan = t.baglan;
   const { durum, tanima } = sonuc;
@@ -373,7 +380,7 @@ function DosyaKarti({
               {sonuc.mesaj ?? tanima.ozet}
             </p>
           </div>
-          {durum === "eklendi" && sonuc.sayfa && isHrefAvailable(sonuc.sayfa) && (
+          {durum === "eklendi" && sonuc.sayfa && isLinkOffered(sonuc.sayfa, focusMode) && (
             <Link href={sonuc.sayfa} className="shrink-0 text-xs font-medium text-primary hover:underline">
               {baglan.goToPage}
             </Link>

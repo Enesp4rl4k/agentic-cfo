@@ -3069,7 +3069,7 @@
             "type": "string"
           },
           "upload_path": {
-            "default": "/upload",
+            "default": "/baglan",
             "title": "Upload Path",
             "type": "string"
           },

@@ -130,7 +130,7 @@ class RunwayOut(BaseModel):
     attention: bool = False
     cash_gone: bool = False
     watch: bool = False
-    upload_path: str = "/upload"
+    upload_path: str = "/baglan"
     other_currencies: list[OtherCurrencyBalanceOut] = []
     # How the figure was measured, and where the dated payments disagree (`radar_runway_note`).
     method_note: str | None = None

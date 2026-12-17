@@ -5,12 +5,12 @@
  */
 import { describe, it, expect } from "vitest";
 import { EXPERIMENTAL_GROUP, EXPERIMENTAL_HREFS, NAV_GROUPS, isExperimentalHref } from "@/lib/nav-items";
-import { visibleNavGroups } from "@/lib/nav-focus";
+import { hiddenNavItems, visibleNavGroups } from "@/lib/nav-focus";
 import { getMessages } from "@/lib/i18n";
 
 /** The only screens the main menu may offer. Adding one is a positioning decision, made here on purpose. */
 const MAIN_MENU_ALLOWLIST = [
-  "/bu-hafta", "/baglan", "/upload", "/bekleyen-kayitlar", "/nakit-radari", "/musteriler", "/cek-senet", "/takvim", "/onay",
+  "/bu-hafta", "/baglan", "/bekleyen-kayitlar", "/nakit-radari", "/musteriler", "/cek-senet", "/takvim", "/onay",
   "/kararlar", "/reports", "/baslangic", "/settings/workspace", "/settings/alerts", "/settings/privacy", "/smmm-onay", "/billing", "/pilot",
 ];
 
@@ -62,9 +62,17 @@ describe("what each role is offered", () => {
     expect(groups.some((g) => g.label === EXPERIMENTAL_GROUP)).toBe(false);
   });
 
-  it("focus mode does not move an experimental screen into 'more' and does not drop the group", () => {
-    const groups = visibleNavGroups(NAV_GROUPS, { hasTrPack: true, focusMode: true, role: "owner", sizeProfile: "micro" });
-    expect(groups[groups.length - 1].label).toBe(EXPERIMENTAL_GROUP);
+  it("focus mode draws no experimental screen, and the group with it; without focus mode the group is last", () => {
+    const focused = visibleNavGroups(NAV_GROUPS, { hasTrPack: true, focusMode: true, role: "owner", sizeProfile: "micro" });
+    expect(focused.some((g) => g.label === EXPERIMENTAL_GROUP)).toBe(false);
+    expect(focused.flatMap((g) => g.items.map((i) => i.href)).filter((h) => isExperimentalHref(h))).toEqual([]);
+    const full = visibleNavGroups(NAV_GROUPS, { hasTrPack: true, focusMode: false, role: "owner" });
+    expect(full[full.length - 1].label).toBe(EXPERIMENTAL_GROUP);
+  });
+
+  it("focus mode does not list an experimental screen under 'more' either", () => {
+    const more = hiddenNavItems(NAV_GROUPS, { hasTrPack: true, focusMode: true, role: "owner", sizeProfile: "micro" }).map((i) => i.href);
+    expect(more.filter((h) => itemsOf(EXPERIMENTAL_GROUP).includes(h))).toEqual([]);
   });
 });
 

@@ -34,7 +34,7 @@ export interface Command {
 const ALL_COMMANDS: Command[] = [
   // Navigation
   { id: "dashboard",      label: "Ana ekran",           icon: <LayoutDashboard className="h-4 w-4" />, group: "Sayfalar",   href: APP_HOME, action: (r) => r.push(APP_HOME),              keywords: ["ana sayfa", "home"] },
-  { id: "upload",         label: "Veri Yükle",          icon: <Upload className="h-4 w-4" />,          group: "Sayfalar",   href: "/upload", action: (r) => r.push("/upload"),        keywords: ["upload", "dosya", "csv"] },
+  { id: "upload",         label: "Belgeler (veri yükle)", icon: <Upload className="h-4 w-4" />,        group: "Sayfalar",   href: "/baglan", action: (r) => r.push("/baglan"),        keywords: ["upload", "yükle", "dosya", "csv", "belge", "bağla"] },
   { id: "chat",           label: "CFO Sohbet",          icon: <MessageSquare className="h-4 w-4" />,   group: "Sayfalar",   href: "/chat", action: (r) => r.push("/chat"),          keywords: ["soru", "sorU", "ai"] },
   { id: "intelligence",   label: "Zekâ Merkezi",        icon: <Brain className="h-4 w-4" />,           group: "Sayfalar",   href: "/intelligence", action: (r) => r.push("/intelligence"),  keywords: ["cross domain", "kernel"] },
   { id: "simulation",     label: "Simülasyon",          icon: <Zap className="h-4 w-4" />,             group: "Sayfalar",   href: "/simulation", action: (r) => r.push("/simulation"),    keywords: ["cascade", "senaryo"] },
@@ -57,13 +57,15 @@ const ALL_COMMANDS: Command[] = [
 
   // Settings
   { id: "integrations",   label: "Entegrasyonlar",      icon: <Settings className="h-4 w-4" />,        group: "Ayarlar",    href: "/integrations", action: (r) => r.push("/integrations"),  keywords: ["parasut", "logo", "banka"] },
-  { id: "settings",       label: "Çalışma alanı ayarları",  icon: <Settings className="h-4 w-4" />,        group: "Ayarlar",    href: "/settings/workspace", action: (r) => r.push("/settings/workspace"), keywords: ["org", "takım"] },
+  { id: "settings",       label: "Şirket ayarları",  icon: <Settings className="h-4 w-4" />,        group: "Ayarlar",    href: "/settings/workspace", action: (r) => r.push("/settings/workspace"), keywords: ["org", "takım"] },
 ];
 
 /** The commands that open something that exists: pages of switched-off legacy dashboards are not offered. */
-export function availableCommands(experimentalGroup?: string): Command[] {
+export function availableCommands(experimentalGroup?: string, focusMode = false): Command[] {
   return ALL_COMMANDS
     .filter((c) => !c.href || isHrefAvailable(c.href))
+    // Focus mode does not offer the experimental screens (their addresses still open); with it off they are listed as before.
+    .filter((c) => !(focusMode && c.href && isExperimentalHref(c.href)))
     // A screen the menu keeps under "Deneysel" is listed under it here too, not among the pages.
     .map((c) => (experimentalGroup && c.href && isExperimentalHref(c.href) ? { ...c, group: experimentalGroup } : c));
 }
@@ -124,9 +126,9 @@ export function CommandPalette() {
 
   const { activeCFOJobId } = useCompanyContextStore();
   const { t } = useI18n();
-  const { aiEnabled } = useOrgSettings();
+  const { aiEnabled, focusMode } = useOrgSettings();
   const experimentalGroup = t.menu.groups.deneysel;
-  const COMMANDS = useMemo(() => availableCommands(experimentalGroup), [experimentalGroup]);
+  const COMMANDS = useMemo(() => availableCommands(experimentalGroup, focusMode), [experimentalGroup, focusMode]);
 
   // Open with Cmd+K or Ctrl+K
   useEffect(() => {

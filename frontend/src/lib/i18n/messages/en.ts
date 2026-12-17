@@ -702,7 +702,6 @@ export type MessageTree = {
     approvalsBody: string;
     approvalsLink: string;
     noApprovals: string;
-    carpe: string;
     release: {
       title: string;
       week: string;
@@ -723,7 +722,6 @@ export type MessageTree = {
       changedConfirm: string;
       changeLine: string;
     };
-    carpeSub: string;
     savedDoneUnverified: string;
     recorded: string;
     previousAnswer: string;
@@ -1485,6 +1483,9 @@ export type MessageTree = {
   pnl: {
     title: string;
     subtitle: string;
+    /** Shown when the page opened the newest analysis by itself: the figures are one file's, not the company's. */
+    singleFile: string;
+    singleFileUnnamed: string;
     coverage: {
       scopeFile: string;
       scopeLedger: string;
@@ -3341,6 +3342,7 @@ export type MessageTree = {
       tagline: string;
       lead: string;
       primary: string;
+      primaryOpen: string;
       secondary: string;
       sources: string[];
       sceneLabel: string;
@@ -3376,8 +3378,8 @@ export type MessageTree = {
     trust: { titleBefore: string; titleEm: string; titleAfter: string };
     pillars: { title: string; body: string }[];
     faq: { title: string; items: { q: string; a: string }[] };
-    close: { title: string; note: string; cta: string; demo: string };
-    footer: { sample: string; carpe: string; carpeSub: string };
+    close: { title: string; note: string; noteOpen: string; cta: string; ctaOpen: string; demo: string };
+    footer: { sample: string };
   };
   // Amounts in other currencies are never added to the base total (no exchange-rate source).
   figureParts: {
@@ -3443,6 +3445,9 @@ export type MessageTree = {
       title: string;
       body: string;
       bodyMentioned: string;
+      noCompanyChange: string;
+      companyOffer: string;
+      companyOfferHint: string;
       yes: string;
       other: string;
       otherLabel: string;
@@ -4245,6 +4250,9 @@ export type MessageTree = {
       company: string;
       companyTitle: string;
       companyNameLabel: string;
+      fullNamePlaceholder: string;
+      companyNamePlaceholder: string;
+      companyHint: string;
       createCompany: string;
     };
     registerErrors: {
@@ -5434,7 +5442,6 @@ export const en: MessageTree = {
     approvalsBody: "{n} items wait for your decision. Where the system is unsure, it asks you before a figure enters the forecast.",
     approvalsLink: "Review pending approvals",
     noApprovals: "No decision is waiting for you right now.",
-    carpe: "Carpe diem.",
     release: {
       title: "Briefing e-mail",
       week: "Week: {week}",
@@ -5455,7 +5462,6 @@ export const en: MessageTree = {
       changedConfirm: "Send the refreshed e-mail",
       changeLine: "{label}: {old} → {new}",
     },
-    carpeSub: "Seize the day.",
     savedDoneUnverified: "Saved as your statement that you did it. It counts as confirmed only once a bank statement line shows it.",
     recorded: "Your answer is on record: {answer}.",
     previousAnswer: "Your answer to the earlier suggestion: {answer} — {subject}, {date}.",
@@ -6261,6 +6267,8 @@ export const en: MessageTree = {
   pnl: {
     title: "P&L statement",
     subtitle: "Profit & loss breakdown with operating expense detail",
+    singleFile: "These figures are the result of the file \"{file}\" only. They are not the company total.",
+    singleFileUnnamed: "These figures are the result of one uploaded file only. They are not the company total.",
     coverage: {
       scopeFile: "This statement is one calculation over the whole uploaded file; a period cannot be chosen.",
       scopeLedger: "This statement is the company ledger read for the period below; a period cannot be chosen on this page.",
@@ -8040,11 +8048,11 @@ export const en: MessageTree = {
     saveFailed: "Save failed",
   },
   settingsWorkspace: {
-    title: "Workspace settings",
+    title: "Company settings",
     subtitle: "Manage your organization and its members",
     advanced: "Advanced settings",
     loading: "Loading…",
-    createWorkspace: "Create a workspace →",
+    createWorkspace: "Create a company →",
     planBadge: "{plan} plan",
     planUnknown: "Plan could not be read",
     memberCount: "{count} / {max} members",
@@ -8057,7 +8065,7 @@ export const en: MessageTree = {
       smmm: "Accountant",
     },
     errors: {
-      noWorkspace: "You are not a member of a workspace yet.",
+      noWorkspace: "You are not a member of a company yet.",
       loadFailed: "An error occurred while loading data.",
       generic: "An error occurred.",
       inviteFailed: "The invite could not be sent.",
@@ -8264,6 +8272,7 @@ export const en: MessageTree = {
         "Upload your bank statement and your open-invoice list. See the week's payments, the money you expect and the customers who are late on one screen. " +
         "Know whom to call first, with the reminder already written.",
       primary: "Sign up with an invitation",
+      primaryOpen: "Sign up",
       secondary: "See the screens",
       sources: ["Bank statement (Excel, CSV, MT940)", "Open-invoice list", "e-Invoice / e-Archive XML"],
       sceneLabel:
@@ -8408,9 +8417,11 @@ export const en: MessageTree = {
       title: "Let's look at your first file together.",
       note: "For now we take people into the pilot by invitation. If you have an invitation link, you can open your account.",
       cta: "Sign up with an invitation",
+      ctaOpen: "Sign up",
+      noteOpen: "Open your account in a few minutes, then upload your bank statement and your open-invoice list.",
       demo: "Try the demo",
     },
-    footer: { sample: "The company, names and figures on the screens are samples and fictional", carpe: "Carpe diem.", carpeSub: "SEIZE THE DAY" },
+    footer: { sample: "The company, names and figures on the screens are samples and fictional" },
   },
   figureParts: {
     incomeCash: "{amount} came into the bank",
@@ -8473,7 +8484,10 @@ export const en: MessageTree = {
     currencyBody: "Some documents do not state a currency. If you confirm the company currency, only the rows waiting for that reason, in files that mention no other currency, are released, marked as assumed.",
     fileCurrency: {
       title: "Are these {count} rows {code}?",
-      body: "The file {file} does not state a currency and we do not guess. If you say yes, all {count} rows are accepted together as {code}; the decision is recorded in your name. It does not change the company currency.",
+      body: "The file {file} does not state a currency and we do not guess. If you say yes, all {count} rows are accepted together as {code}; the decision is recorded in your name.",
+      noCompanyChange: "It does not change the company currency.",
+      companyOffer: "Make my company currency {code} too",
+      companyOfferHint: "If ticked, your company currency also becomes {code}, and that is recorded in your name too. If you untick it, only the rows of this file are accepted.",
       bodyMentioned: "The file {file} mentions {code} next to the rows but does not write it on every row. If you say yes, all {count} rows are accepted together as {code}; the decision is recorded in your name.",
       yes: "Yes, all {count} rows are {code}",
       other: "A different currency",
@@ -9300,7 +9314,7 @@ export const en: MessageTree = {
   },
   shell: {
     userMenu: "User menu",
-    workspaceSettings: "Workspace settings",
+    workspaceSettings: "Company settings",
     billing: "Billing",
     signOut: "Sign out",
     criticalAnomalies: "{n} critical anomalies",
@@ -9502,6 +9516,9 @@ export const en: MessageTree = {
       company: "Company",
       companyTitle: "Create your company",
       companyNameLabel: "Company name",
+      fullNamePlaceholder: "Your first and last name",
+      companyNamePlaceholder: "Your company's name",
+      companyHint: "Your team will work under this company.",
       createCompany: "Create company",
     },
     registerErrors: {
@@ -9665,7 +9682,7 @@ export const en: MessageTree = {
   },
   notFound: {
     title: "This page is not available",
-    body: "The address is wrong, or this screen is not part of your workspace.",
+    body: "The address is wrong, or this screen is not part of your company.",
     home: "Back to the app",
   },
   noticeGate: {

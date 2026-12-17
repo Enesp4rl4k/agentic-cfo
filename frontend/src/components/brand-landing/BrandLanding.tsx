@@ -3,8 +3,9 @@ import { ThemeIconToggle } from "@/components/ui/theme-toggle";
 import { GuestDemoButton } from "@/components/demo/GuestDemoButton";
 import { brand } from "@/lib/branding";
 import { getMessages, type AppLocale } from "@/lib/i18n";
-import { TreeOfLife, Wolf } from "./figures";
+import { Wolf } from "./figures";
 import { ProductTabs } from "./ProductTabs";
+import { RegisterCta, RegisterNote } from "./RegisterCta";
 import { SailMark } from "./SailMark";
 import { StormShip } from "./StormShip";
 import styles from "./brand.module.css";
@@ -62,7 +63,7 @@ export function BrandLanding({ locale = "tr" }: { locale?: AppLocale }) {
               <p className={`${styles.tagline} ${styles.rise} ${styles.d1}`}>{m.hero.tagline}</p>
               <p className={`${styles.lead} ${styles.rise} ${styles.d2}`}>{m.hero.lead}</p>
               <div className={`${styles.actions} ${styles.rise} ${styles.d3}`}>
-                <Link className={`${styles.btn} ${styles.lift}`} href="/auth/register">{m.hero.primary}</Link>
+                <RegisterCta className={`${styles.btn} ${styles.lift}`} open={m.hero.primaryOpen} byInvite={m.hero.primary} />
                 <a className={`${styles.btnGhost} ${styles.lift}`} href="#urun">{m.hero.secondary}</a>
               </div>
               <ul className={`${styles.sources} ${styles.rise} ${styles.d4}`}>
@@ -146,9 +147,9 @@ export function BrandLanding({ locale = "tr" }: { locale?: AppLocale }) {
           <div className={styles.closeBox}>
             <Wolf className={styles.figWolf} />
             <h2 id="kapanis-h2" className={`${styles.display} ${styles.closeTitle}`}>{m.close.title}</h2>
-            <p className={styles.closeNote}>{m.close.note}</p>
+            <RegisterNote className={styles.closeNote} open={m.close.noteOpen} byInvite={m.close.note} />
             <div className={`${styles.actions} ${styles.closeActions}`}>
-              <Link className={`${styles.btn} ${styles.lift}`} href="/auth/register">{m.close.cta}</Link>
+              <RegisterCta className={`${styles.btn} ${styles.lift}`} open={m.close.ctaOpen} byInvite={m.close.cta} />
               {/* The guest demo exists only where the backend runs in demo mode (DEMO_MODE): a button that cannot work is not drawn. */}
               {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
                 <GuestDemoButton className={`${styles.btnGhost} ${styles.lift}`}>{m.close.demo}</GuestDemoButton>
@@ -163,13 +164,6 @@ export function BrandLanding({ locale = "tr" }: { locale?: AppLocale }) {
           <span className={styles.footerBrand}>
             <SailMark size={24} small />
             <span className={styles.wordmark}>{wordmark}</span>
-          </span>
-          <span className={styles.carpe}>
-            <TreeOfLife className={styles.tree} />
-            <span>
-              <i>{m.footer.carpe}</i>
-              <small>{m.footer.carpeSub}</small>
-            </span>
           </span>
           <span className={styles.footerLinks}>
             {m.footer.sample} ·{" "}
