@@ -106,6 +106,9 @@ async def _yapi_siniri(uzanti: str, veri: bytes) -> str | None:
     return None
 
 
+KARMA = "karma"  # an analysis holding files of different kinds
+
+
 async def _finansal_ekle(
     veri: bytes, dosya_adi: str, tanima: Tanima, sahip: Sahip, db: AsyncSession, besleme: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -140,13 +143,12 @@ async def _finansal_ekle(
         await asyncio.to_thread(_dosya_yaz, os.path.dirname(yol), f"{KAYNAK_ADI}.{kaynak[0]}", kaynak[1])
     job = await create_analysis_job(
         result=UploadResult(job_id=job_id, file_path=yol, ext=uzanti, size_bytes=len(veri),
-                            original_name=dosya_adi),
+                            original_name=dosya_adi, source_kind=tanima.tur),
         user_id=sahip.user_id, org_id=sahip.org_id, db=db,
     )
-    # What the file was recognised as: a list of what is still unpaid and an invoice itself read differently
-    # (`revenue_split`: only an invoice document can be paid by a bank line the ledger does not know about).
-    job.result_metadata = {**(job.result_metadata or {}), "source_kind": tanima.tur, **({"feed": besleme} if besleme else {})}
-    await db.commit()
+    if besleme:
+        job.result_metadata = {**(job.result_metadata or {}), "feed": besleme}
+        await db.commit()
     if sahip.org_id:
         await meter_upload(db, str(sahip.org_id), str(job.id))
 
@@ -184,9 +186,13 @@ async def _analizi_baslat(job_id: str) -> tuple[str, str]:
 
 
 async def _ek_belge_ekle(
-    veri: bytes, dosya_adi: str, job: AnalysisJob, db: AsyncSession,
+    veri: bytes, dosya_adi: str, job: AnalysisJob, db: AsyncSession, tur: str | None = None,
 ) -> dict[str, Any]:
     """Another financial document for an analysis that already exists."""
+    meta = job.result_metadata or {}
+    if meta.get("source_kind") and meta["source_kind"] != tur:
+        # Different kinds in one analysis: no single kind speaks for its open items (`revenue_split`).
+        job.result_metadata = {**meta, "source_kind": KARMA}
     source_id = str(uuid.uuid4())
     uzanti = _uzanti(dosya_adi) or "pdf"
     yol = await asyncio.to_thread(
@@ -333,7 +339,7 @@ async def dosyalari_ekle(
                         hedef_finansal = await db.get(AnalysisJob, yeni_is)
                 else:
                     # The same analysis, one more document.
-                    sonuc.update(await _ek_belge_ekle(veri, ad, hedef_finansal, db))
+                    sonuc.update(await _ek_belge_ekle(veri, ad, hedef_finansal, db, tanima.tur))
         else:
             if hedef is None:
                 hedef = (await db.get(AnalysisJob, yeni_is) if yeni_is else istenen) or await _son_is(db, sahip)

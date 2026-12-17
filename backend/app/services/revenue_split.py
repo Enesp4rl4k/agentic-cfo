@@ -52,7 +52,7 @@ def _is_invoice_document(job: AnalysisJob | None) -> bool:
         return False
     kind = (job.result_metadata or {}).get(SOURCE_KIND)
     if kind:
-        return kind not in (S.ACIK_KALEM, S.BANKA_EKSTRESI, S.MIZAN)
+        return kind not in (S.ACIK_KALEM, S.BANKA_EKSTRESI, S.MIZAN, "karma")
     return str(job.filename or "").lower().endswith(_DOCUMENT_EXTENSIONS)
 
 

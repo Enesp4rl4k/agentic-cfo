@@ -120,7 +120,9 @@ def evaluate(result: dict[str, Any], threshold: float = CONFIDENCE_AUTO_PROCEED_
             "Şirketin para birimi seçilmedi ve kayıtlarda birden çok para birimi var; "
             f"tutarlar yalnız {result.get('base_currency') or 'baskın para birimi'} satırlarıyla hesaplandı."
         )
-    elif result.get("awaiting_review") or result.get("needs_review") or any(s.needs_review for s in steps):
+    elif result.get("awaiting_review") or result.get("needs_review") or any(
+        s.needs_review or s.status == HELD for s in steps   # a held step alone holds the run, whatever its confidence
+    ):
         reasons.append("Bir adım insan incelemesi istedi.")
     if lowest is None:
         reasons.append("Bu rolün güveni ölçülmedi; sonucu bir kişi onaylamalı.")
