@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/dialog";
 import { useI18n } from "@/hooks/useI18n";
 
-export type CurrencyChange = { from: string; to: string; rows: number };
+export type CurrencyChange = { from: string; to: string; rows: number; fromChosen?: boolean };
 
 /** Changing the company currency changes how every existing figure is read: it is asked, in plain words, before it happens. */
 export function CurrencyChangeDialog({
@@ -30,7 +30,7 @@ export function CurrencyChangeDialog({
             <DialogHeader>
               <DialogTitle>{c.title}</DialogTitle>
               <DialogDescription>
-                {c.body.replaceAll("{from}", change.from).replaceAll("{to}", change.to).replace("{rows}", String(change.rows))}
+                {(change.fromChosen === false ? c.bodyUnchosen : c.body).replaceAll("{from}", change.from).replaceAll("{to}", change.to).replace("{rows}", String(change.rows))}
               </DialogDescription>
             </DialogHeader>
             <ul className="m-0 list-disc space-y-1 pl-5 text-sm">

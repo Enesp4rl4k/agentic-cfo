@@ -98,7 +98,7 @@ async def test_changing_the_currency_of_a_company_with_data_needs_an_explicit_ye
 
     ask = await client.get("/api/v1/org/base-currency?to=USD", headers=headers)
     change = ask.json()["data"]["change"]
-    assert change == {"from": "TRY", "to": "USD", "rows_left_out": 2, "needs_confirmation": True}
+    assert change == {"from": "TRY", "to": "USD", "rows_left_out": 2, "needs_confirmation": True, "from_confirmed": True}
 
     refused = await client.post("/api/v1/org/base-currency", headers=headers, json={"currency": "USD"})
     assert refused.status_code == 409

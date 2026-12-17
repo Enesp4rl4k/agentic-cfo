@@ -48,7 +48,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import JSON, ColumnElement, MetaData, Table, delete, func, null, or_, select, update
+from sqlalchemy import (
+    JSON,
+    ColumnElement,
+    MetaData,
+    String,
+    Table,
+    cast,
+    delete,
+    func,
+    null,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.email_address import normalize_email
@@ -505,6 +518,11 @@ async def _erase(
         else:
             await drop("audit_logs", audit.c.user_id.in_(chunk))
     for chunk in _chunks(erase_emails):
+        # Sign-up/sign-in rows (user_id NULL) carry the address only in the request body; same rule as the user's rows.
+        audit = tables["audit_logs"]
+        body = func.lower(cast(audit.c.request_body, String))
+        mentions = or_(*(body.contains(normalize_email(e), autoescape=True) for e in chunk))
+        await (scrub if keep_rows else drop)("audit_logs", mentions)
         await drop("pilot_invites", func.lower(tables["pilot_invites"].c.email).in_([normalize_email(e) for e in chunk]))
         # A reset mail for a person with no organisation belongs to the system, not to an organisation.
         mail = tables["outbox_messages"]

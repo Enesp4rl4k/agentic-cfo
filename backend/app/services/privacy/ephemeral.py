@@ -23,10 +23,11 @@ Where each part runs (see `privacy.erasure_cleanup` for the order of an erasure)
 from __future__ import annotations
 
 import logging
+import os
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from sqlalchemy import column, create_engine, delete, inspect, table
+from sqlalchemy import column, delete, inspect, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.privacy.erasure_cleanup import InvalidTargetError, require_ids, valid_id
@@ -35,7 +36,6 @@ logger = logging.getLogger(__name__)
 
 # The agent memory tables are created by `agent_memory` with its own DDL, not by the ORM metadata: a Core handle.
 _PG_TABLE = table("agent_memory_episodes", column("org_id"))
-_SQLITE_TABLE = table("agent_memory", column("org_id"))
 
 
 def _matcher(org_id: str, user_ids: Iterable[str], job_ids: Iterable[str]) -> Callable[[str], bool]:
@@ -144,15 +144,23 @@ def _agent_memory_delete_local(org_id: str) -> int:
         backend._store[:] = [e for e in backend._store if e.org_id != org_id]
         return before - len(backend._store)
     if isinstance(backend, am._SQLiteBackend):
-        engine = create_engine(f"sqlite:///{backend._db_path}")
-        try:
-            with engine.begin() as conn:
-                if not inspect(conn).has_table(_SQLITE_TABLE.name):
-                    return 0
-                return int(conn.execute(delete(_SQLITE_TABLE).where(_SQLITE_TABLE.c.org_id == org_id)).rowcount)
-        finally:
-            engine.dispose()
+        from app.services.sqlite_erasure import erase_org_agent_memory_file
+
+        return erase_org_agent_memory_file(backend._db_path, org_id)   # secure_delete + VACUUM: free pages do not keep names
     return 0
+
+
+def _checkpoints_delete_local(org_id: str, job_ids: list[str]) -> int:
+    """The AFTER-COMMIT part for the SQLite checkpoint file (development, the local pilot): not a transaction of this
+    database. Postgres checkpoints are erased in the erase transaction (`_checkpoints_delete`)."""
+    from app.config import get_settings
+    from app.services.checkpoint_data import erase_org_checkpoints_file
+
+    settings = get_settings()
+    explicit = os.environ.get("LANGGRAPH_CHECKPOINT", "").strip().lower()
+    if explicit not in ("", "sqlite") or (explicit == "" and not settings.use_sqlite):
+        return 0
+    return erase_org_checkpoints_file(settings.checkpoint_sqlite_path, org_id, job_ids)
 
 
 class CheckpointDeleteError(RuntimeError):
@@ -194,6 +202,11 @@ async def cleanup_ephemeral(org_id: str, user_ids: list[str], job_ids: list[str]
     except Exception as exc:
         logger.warning("ephemeral erasure: local agent memory failed (%s)", type(exc).__name__)
         counts["agent_memory_failed"] = 1
+    try:
+        counts["checkpoints_deleted_local"] = _checkpoints_delete_local(org_id, job_ids)
+    except Exception as exc:
+        logger.warning("ephemeral erasure: local checkpoints failed (%s)", type(exc).__name__)
+        counts["checkpoints_failed"] = 1
     counts.update(await sweep_org_redis(org_id, user_ids, job_ids))
     return counts
 

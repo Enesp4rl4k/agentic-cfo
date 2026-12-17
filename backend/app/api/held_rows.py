@@ -9,6 +9,8 @@ POST   /held-rows/transfer-proposals/answer owner or admin: confirm (both legs l
 GET    /held-rows/account-questions         statement pairs nothing links: "same bank account?" (any member)
 POST   /held-rows/account-questions/answer  owner or admin: same account / different accounts (a decision)
 POST   /held-rows/file-direction            answer a file's question once; applied to every row of the file
+GET    /held-rows/currency-questions        files whose rows wait only for their currency: "Bu dosyadaki 27 satır TRY mi?" (any member)
+POST   /held-rows/file-currency             answer it once: every row of the file gets the currency, released together (a decision each)
 GET    /held-rows/direction-mappings        the answers remembered for this organisation's statement formats
 DELETE /held-rows/direction-mappings/{id}   forget one: that format is asked again
 GET    /org/base-currency                   the company currency and whether anyone confirmed it
@@ -38,7 +40,13 @@ from app.api.auth import get_current_user
 from app.database import get_db
 from app.models.organization import Organization
 from app.models.user import User
-from app.services import account_identity, base_currency, held_direction, held_rows
+from app.services import (
+    account_identity,
+    base_currency,
+    held_currency_file,
+    held_direction,
+    held_rows,
+)
 from app.services.acting_role import acting_role
 from app.services.ingest.currencies import is_currency_code
 from app.services.ledger_base import rows_left_out_by_change
@@ -76,6 +84,11 @@ class FileDirectionAnswer(BaseModel):
     # "Files with these headers and no account named are always answered so": an explicit standing rule, never inferred.
     standing: bool = False
     note: str | None = Field(default=None, max_length=1000)
+
+
+class FileCurrencyAnswer(BaseModel):
+    job_id: str = Field(min_length=1, max_length=36)
+    currency: str = Field(min_length=3, max_length=3)
 
 
 def _org(user: User) -> str:
@@ -149,6 +162,26 @@ async def answer_file_direction(
     except (held_direction.AnswerError, held_rows.CorrectionError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     out["remember_refused"] = bool(body.remember and not remember)
+    return {"data": out, "error": None}
+
+
+@router.get("/held-rows/currency-questions", dependencies=[Depends(require_member)])
+async def list_currency_questions(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> dict:
+    return {"data": {"files": await held_currency_file.list_questions(db, _org(user))}, "error": None}
+
+
+@router.post("/held-rows/file-currency", dependencies=[Depends(require_writer)])
+async def answer_file_currency(
+    body: FileCurrencyAnswer, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> dict:
+    try:
+        out = await held_currency_file.answer_file(db, _org(user), user.id, body.job_id, body.currency)
+    except held_rows.UnknownRows as exc:
+        raise _not_found() from exc
+    except (held_currency_file.AnswerError, held_rows.CorrectionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"data": out, "error": None}
 
 
@@ -256,7 +289,9 @@ async def get_base_currency(
     if to is not None and is_currency_code(to.strip().upper()):
         # Asked only by the screen that is about to change the currency: what the change would do to the ledger.
         was, left_out = await rows_left_out_by_change(db, _org(user), to)
-        extra["change"] = {"from": was, "to": to.strip().upper(), "rows_left_out": left_out, "needs_confirmation": left_out > 0}
+        extra["change"] = {"from": was, "to": to.strip().upper(), "rows_left_out": left_out, "needs_confirmation": left_out > 0,
+                           # False: `from` is only the currency the ledger happens to hold, nobody chose it.
+                           "from_confirmed": confirmed}
     return {
         "data": {
             **extra,
@@ -285,13 +320,20 @@ async def confirm_base_currency(
     except base_currency.InvalidCurrency as exc:
         raise HTTPException(status_code=422, detail="Para birimi geçerli üç harfli bir kod olmalıdır.") from exc
     except base_currency.ChangeNeedsAcknowledgement as exc:
+        chosen = org.base_currency_confirmed_at is not None
+        # With no company currency chosen yet, `was` is only what the ledger happens to hold: never "X yerine Y".
+        lead = (
+            f"Şirket para biriminiz henüz seçilmedi; defterde yalnızca {exc.was} kayıt olduğu için toplamlar {exc.was} gösteriliyor. "
+            f"{exc.code} seçerseniz defterdeki {exc.rows_left_out} kayıt {exc.code} toplamlarının dışında kalır."
+            if not chosen else
+            f"Şirket para birimini {exc.was} yerine {exc.code} yaparsanız defterdeki {exc.rows_left_out} kayıt {exc.code} toplamlarının dışında kalır."
+        )
         raise HTTPException(status_code=409, detail={
             "message": (
-                f"Şirket para birimini {exc.was} yerine {exc.code} yaparsanız defterdeki {exc.rows_left_out} kayıt {exc.code} "
-                "toplamlarının dışında kalır. Bu kayıtlar çevrilmez ve etiketleri değişmez; kendi para biriminde ayrı gösterilir. "
+                f"{lead} Bu kayıtlar çevrilmez ve etiketleri değişmez; kendi para biriminde ayrı gösterilir. "
                 "Değişikliği bilerek yapıyorsanız onaylayın."
             ),
             "error_code": "base_currency_change_needs_confirmation",
-            "from": exc.was, "to": exc.code, "rows_left_out": exc.rows_left_out,
+            "from": exc.was, "to": exc.code, "rows_left_out": exc.rows_left_out, "from_confirmed": chosen,
         }) from exc
     return {"data": data, "error": None}

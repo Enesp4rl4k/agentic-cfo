@@ -65,7 +65,7 @@ export interface BaseCurrency {
   confirmed: boolean;
   waiting_for_currency: number;
   /** Only when asked with `to`: what choosing that currency would do to figures already in the ledger. */
-  change?: { from: string | null; to: string; rows_left_out: number; needs_confirmation: boolean };
+  change?: { from: string | null; to: string; rows_left_out: number; needs_confirmation: boolean; from_confirmed?: boolean };
 }
 
 interface Envelope<T> {
@@ -178,4 +178,29 @@ export async function listDirectionMappings(): Promise<DirectionMapping[]> {
 
 export async function revokeDirectionMapping(id: string): Promise<void> {
   await apiClient.delete(`/held-rows/direction-mappings/${id}`);
+}
+
+// A file whose rows have no currency of their own: ONE question for the file, "Bu dosyadaki 27 satır TRY mi?"
+// (backend app/services/held_currency_file.py). The answer releases the rows together; each is a recorded decision.
+
+export interface CurrencyQuestion {
+  job_id: string;
+  filename: string | null;
+  rows: number;
+  /** Currencies the sheet itself mentions. Two or more: no single answer exists, the rows are corrected one by one. */
+  mentioned: string[];
+  answerable: boolean;
+  /** What to offer: the one the sheet names, else the confirmed company currency, else nothing. */
+  suggested: string | null;
+  /** The sheet names the currency: no other can be chosen against it. */
+  fixed: boolean;
+}
+
+export async function listCurrencyQuestions(): Promise<CurrencyQuestion[]> {
+  const res = await apiClient.get<Envelope<{ files: CurrencyQuestion[] }>>("/held-rows/currency-questions");
+  return res.data.data.files;
+}
+
+export async function answerFileCurrency(jobId: string, currency: string): Promise<void> {
+  await apiClient.post("/held-rows/file-currency", { job_id: jobId, currency });
 }

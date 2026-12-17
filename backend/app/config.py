@@ -213,8 +213,7 @@ class Settings(
     # mail, WhatsApp, Slack or webhook endpoint. "auto": a recorded no-op in development
     # (SQLite) and under pytest, live otherwise. "live" / "noop" force it.
     outbox_transport: str = "auto"
-    # Deliver an immediate-class message (invite, password reset) as soon as it is written,
-    # instead of at the scheduler's next five-minute pass.
+    # Deliver an immediate-class message (invite, password reset) as soon as it is written, not at the next five-minute pass.
     outbox_kick_on_enqueue: bool = True
 
     # A new account cannot sign in or act until its address is verified (owner decision). Turned off
@@ -222,6 +221,12 @@ class Settings(
     # or nobody can verify (startup says so, see validate_production_security).
     email_verification_required: bool = True
     email_verification_expire_hours: int = 48
+
+    # Local pilot mode (core/local_pilot.py, scripts/pilot/): one guided pilot on one laptop. Honoured only with SQLite, a
+    # non-production APP_ENV and a loopback LOCAL_PILOT_BIND (the start script sets it); anything else stops the start.
+    local_pilot_mode: bool = False
+    local_pilot_bind: str = ""
+    agent_memory_sqlite_path: str = "./agent_memory.db"   # services/agent_memory.py; the local pilot keeps it in its folder
 
     # Client address (app/core/client_ip.py). Default: trust no proxy, use the socket peer and ignore
     # X-Forwarded-For. Behind a reverse proxy set TRUSTED_PROXY_CIDRS (its network) or
@@ -357,12 +362,10 @@ class Settings(
     reasoning_loop_enabled: bool = False
     reasoning_loop_timeout_seconds: float = 60.0
 
-    # Platform operators: comma-separated user e-mails allowed to mint pilot
-    # invites and read every company's pilot feedback (platform-wide data, not
-    # a company owner's). Empty = nobody.
+    # Platform operators: comma-separated e-mails allowed to mint pilot invites and read every company's pilot feedback.
+    # Empty = nobody.
     platform_operator_emails: str = ""
-    # Shown to someone locked out by their company's IP allow-list: where to ask for its removal
-    # (an e-mail address or a URL). Unset: "platform yöneticinize başvurun".
+    # Shown to someone locked out by their company's IP allow-list: where to ask (e-mail or URL). Unset: "platform yöneticinize başvurun".
     support_contact: str = ""
 
     # Who may create an account (POST /auth/register, SSO sign-up, POST /org/create).
@@ -456,9 +459,8 @@ class Settings(
     sse_max_connections: int = 50
 
 
-    # LangGraph checkpoint store (LANGGRAPH_CHECKPOINT). sqlite keeps it in this
-    # file (dev / single-node); postgres is the production path
-    # (`langgraph-checkpoint-postgres`, pinned). In production a configured
+    # LangGraph checkpoint store (LANGGRAPH_CHECKPOINT). sqlite keeps it in this file (dev / single-node); postgres is the
+    # production path (`langgraph-checkpoint-postgres`, pinned). In production a configured
     # store that cannot be built stops the process (CheckpointerUnavailable);
     # only development and tests fall back to memory, with a warning. Every run
     # has its own thread and nothing resumes one (checkpointer.py).
@@ -466,10 +468,8 @@ class Settings(
 
     # Dev mode: use SQLite instead of PostgreSQL
     use_sqlite: bool = True
-    # Seconds a writer waits for the SQLite lock before giving up. The driver
-    # default is 0: any concurrent write fails instantly rather than queueing.
-    # This buys patience for honest contention — it is not a substitute for
-    # closing transactions, which is what actually wedged this app.
+    # Seconds a writer waits for the SQLite lock before giving up (driver default 0: a concurrent write fails instantly).
+    # Patience for honest contention, not a substitute for closing transactions, which is what wedged this app.
     sqlite_busy_timeout_sec: float = 15.0
 
     # Demo mode: enables /demo/seed endpoint and pre-loaded sample data

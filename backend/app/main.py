@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.core.docs_exposure import docs_urls
 from app.core.log_safe import exc_summary, validation_summary
 from app.middleware.audit import AuditLogMiddleware
+from app.middleware.local_pilot_guard import LocalPilotGuardMiddleware
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.request_id import (
     RequestIDMiddleware,
@@ -173,6 +174,9 @@ app.add_middleware(AuditLogMiddleware)
 # Everything inside it (rate limiter 429s, audit, routes, error handlers) carries X-Request-ID. A CORS preflight is
 # answered by CORS itself, outside this middleware, and carries none: nothing is logged for it either.
 app.add_middleware(RequestIDMiddleware)
+
+# ── Local pilot mode: only this computer may talk to the API (no-op unless the mode is active; core/local_pilot.py) ──
+app.add_middleware(LocalPilotGuardMiddleware)
 
 # ── SEC: Host header allow-list (empty = off; just inside CORS, outside everything else; production requires it, see core/preflight.py) ──
 if settings.allowed_host_list:

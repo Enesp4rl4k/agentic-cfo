@@ -5,6 +5,7 @@ these table names and statements, and a lower layer must not import `app.agents`
 """
 from __future__ import annotations
 
+import os
 from typing import Any
 
 # Created and migrated by the langgraph library, not by Alembic: the schema-drift check ignores them.
@@ -187,3 +188,49 @@ async def purge_old_checkpoints(db: Any, *, days: int, dry_run: bool, now: Any) 
     if ids and not dry_run:
         await delete_threads(db, set(CHECKPOINT_DATA_TABLES), ids)
     return len(ids)
+
+
+# ── The SQLite checkpoint file (development, the local pilot) ────────────────────────────────────────────────────────
+# The library's `SqliteSaver` keeps `checkpoints` and `writes`, keyed by the same thread id. A DELETE alone leaves the
+# bytes in free pages, so the erase is followed by a scrub (`sqlite_erasure.scrub_file`: secure_delete, WAL, VACUUM).
+SQLITE_CHECKPOINT_TABLES = ("checkpoints", "writes")
+
+
+def erase_org_checkpoints_file(path: str, org_id: str, job_ids: Any = ()) -> int:
+    """Delete the organisation's checkpoint threads from the SQLite file at `path` and scrub the file. Returns rows
+    deleted from `checkpoints`. `org_id` and `job_ids` must be UUIDs (no wildcard reaches a LIKE)."""
+    from sqlalchemy import ColumnElement, column, delete, inspect, not_, or_, table
+
+    from app.services.privacy.erasure_cleanup import require_ids
+    from app.services.sqlite_erasure import open_engine, scrub_file
+
+    jobs = list(job_ids)
+    require_ids(org_id, jobs)
+    if not path or not os.path.isfile(path):
+        return 0
+    engine = open_engine(path)
+    deleted = 0
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("PRAGMA secure_delete=ON")
+            present = set(inspect(conn).get_table_names())
+            for name in SQLITE_CHECKPOINT_TABLES:
+                if name not in present:
+                    continue
+                t = table(name, column("thread_id"))
+                clause: ColumnElement[bool] = t.c.thread_id.like(f"{org_id}:%")
+                if jobs:
+                    # Threads a run without an organisation wrote before 2026-11-27 (`<job_id>...` or `-:<job_id>...`).
+                    clause = or_(clause, *(
+                        or_(t.c.thread_id.like(f"-:{job}%"), (t.c.thread_id.like(f"{job}%") & not_(t.c.thread_id.like("%:%"))))
+                        for job in jobs
+                    ))
+                result = conn.execute(delete(t).where(clause))
+                if name == "checkpoints":
+                    deleted = int(result.rowcount)
+        scrub_file(engine)
+    finally:
+        engine.dispose()
+    return deleted
+
+

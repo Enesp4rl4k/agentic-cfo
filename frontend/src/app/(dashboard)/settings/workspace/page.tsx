@@ -396,7 +396,7 @@ function LocaleSettingsPanel({
           if (!check.ok) throw new Error(t.decisionGuards.currencyChange.checkFailed);
           const impact = (await check.json())?.data?.change;
           if (impact?.needs_confirmation) {
-            setPendingChange({ from: impact.from, to: impact.to, rows: impact.rows_left_out });
+            setPendingChange({ from: impact.from, to: impact.to, rows: impact.rows_left_out, fromChosen: impact.from_confirmed });
             return;
           }
         }
