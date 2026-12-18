@@ -173,6 +173,7 @@ CREDIT_ALIASES = _CREDIT
 AMOUNT_COLUMNS = _DEBIT | _CREDIT | _AMOUNT   # any of them makes a table a statement
 # Every column whose cells are money: read by ONE routine (app.services.ingest.dosya_sinyalleri.satirlari_coz), the
 # running balance included.
+BALANCE_ALIASES = _BALANCE
 AMOUNT_VALUE_COLUMNS = AMOUNT_COLUMNS | _BALANCE
 RAW_PREFIX = "__ham__"   # a date/amount cell that was rewritten keeps what the file wrote under this prefix: the question shows THAT
 

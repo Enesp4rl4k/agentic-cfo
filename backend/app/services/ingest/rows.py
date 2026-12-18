@@ -16,6 +16,7 @@ from app.core.turkish import fold
 from app.parsers.base import ParsedStatement
 from app.parsers.direction import (
     AMOUNT_COLUMNS,
+    BALANCE_ALIASES,
     CREDIT_ALIASES,
     DEBIT_ALIASES,
     RAW_PREFIX,
@@ -338,7 +339,7 @@ def _csv_satiri(
     else:
         tx["category"] = _yukleyenin_kategorisi(raw_cat, raw_desc, yon.type)
     _fatura_alanlari(tx, r_lower)
-    bakiye = isaretli_kurus(_ilk(r_lower, "bakiye", "balance"))   # already read by `satirlari_coz` (one amount routine)
+    bakiye = isaretli_kurus(_bakiye_hucresi(r_lower))   # already read by `satirlari_coz` (one amount routine)
     if bakiye is not None:
         tx["balance_cents"] = bakiye
     return tx
@@ -376,7 +377,7 @@ def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], 
         if not _tutarli(rows[i]) or not any(ch.isdigit() for ch in _ilk(rows[i], *date_keys))
     }
     # The FIRST row, when it states a balance and no amount, is the statement's opening balance, not a money row.
-    if uncoded and uncoded[0] == 0 and not _tutarli(rows[0]) and isaretli_kurus(_ilk(rows[0], "bakiye", "balance")) is not None:
+    if uncoded and uncoded[0] == 0 and not _tutarli(rows[0]) and isaretli_kurus(_bakiye_hucresi(rows[0])) is not None:
         notmoves.add(0)
     return uncoded, phrased, notmoves
 
@@ -501,6 +502,11 @@ def _ozet_metni(row: dict[str, str]) -> str:
     """What names the line: its description, or when that is empty the first cell that says anything
     (exports put "TOPLAM" in the date column of a totals row)."""
     return _ilk(row, "description", "aciklama", "detay") or next((v for v in row.values() if v), "")
+
+
+def _bakiye_hucresi(r_lower: dict[str, str]) -> str:
+    """The balance cell, whatever unit the header carries: "Bakiye", "Bakiye (TL)", "Bakiye TRY", "Kalan Bakiye"."""
+    return _kolon(r_lower, BALANCE_ALIASES)
 
 
 def _kolon(r_lower: dict[str, str], aliases: frozenset[str]) -> str:
