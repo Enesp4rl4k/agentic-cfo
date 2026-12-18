@@ -1,11 +1,12 @@
 import { apiClient } from "./client";
 
-/** TCMB snapshot — `data_source` says whether it is live, cached or the static fallback. */
+/** TCMB snapshot — `data_source` says whether it is live, cached or "unavailable" when no source answered. */
 export interface TcmbSnapshot {
-  usd_try: number;
-  eur_try: number;
-  policy_rate_pct: number;
-  inflation_pct: number;
+  /** null = no data: nothing is ever filled in with a fixed figure. */
+  usd_try: number | null;
+  eur_try: number | null;
+  policy_rate_pct: number | null;
+  inflation_pct: number | null;
   data_source?: string | null;
 }
 

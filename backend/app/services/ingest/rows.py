@@ -16,7 +16,6 @@ from app.core.turkish import fold
 from app.parsers.base import ParsedStatement
 from app.parsers.direction import (
     AMOUNT_COLUMNS,
-    AMOUNT_VALUE_COLUMNS,
     BALANCE_ALIASES,
     CREDIT_ALIASES,
     DEBIT_ALIASES,
@@ -39,6 +38,7 @@ from app.services.ingest.cells import (
     _parse_date,
 )
 from app.services.ingest.currencies import is_currency_code
+from app.services.ingest.devir import devir_siniflari, metin_satiri
 from app.services.ingest.dosya_sinyalleri import (
     BELIRSIZ_PARA_SUTUNU,
     BELIRSIZ_TARIH_SUTUNU,
@@ -120,8 +120,17 @@ def _pdf_yonu(
     reconcile) or "unverified". The upload summary says which; an unverified statement is never presented as
     reconciled.
     """
+    from app.parsers.acilis_satiri import devir_satirlari
     from app.parsers.direction import settle_rows, verdict
 
+    # A carry-over line (or a first row that may be one) is never counted in silence: the statement's lines cannot be
+    # removed from here (the door keeps them aligned with the parser's), so each waits for the one question.
+    opening, ask = devir_satirlari(
+        [str(r.get("description") or "") for r in transactions], [r.get("amount_cents") for r in transactions],
+        [r.get("balance_cents") for r in transactions], [r.get("transaction_date") for r in transactions], list(range(len(transactions))),
+    )
+    for i in opening | ask:
+        transactions[i]["opening_question"] = True
     state = verdict(
         [r.get("amount_cents") for r in transactions],
         [r["type"] if r.get("type") in ("income", "expense") else None for r in transactions],
@@ -359,14 +368,16 @@ def _dosya_isareti(settled: FileDirection, yon: RowDirection | None, raw_text: s
     }
 
 
-def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], set[int]]:
-    """(rows without an account code, those whose description is a summary phrase, those that are NOT movements).
+def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], set[int], dict[int, str], set[int]]:
+    """(rows without an account code, those whose description is a summary phrase, those that are NOT movements,
+    the carried opening balances among them with their reason, the rows that may be one: asked).
 
     A carried balance or a total line is not a movement: not booked, not held, but its balance anchors the check of the
     rows around it, and its date or amount is never evidence for how the file writes dates and numbers.
     A line is a summary line only if it is structurally one: its WHOLE description is a summary phrase and it has no
     date or carries no amount. "Toplam fatura ödemesi" is a payment. A phrase line that has a date AND an amount is a
-    transaction; if it does not fit the balance chain it is held ("özet satırı olabilir"), never skipped.
+    transaction; if it does not fit the balance chain it is held ("özet satırı olabilir"), never skipped. A carry-over whose
+    amount is its own balance IS skipped, and a first row that may be one waits for a question (`devir.devir_siniflari`).
     """
     uncoded = [i for i, r in enumerate(rows) if not _kodlu_mu(r)]
     date_keys = ("date", "tarih", "islem tarihi")
@@ -380,7 +391,8 @@ def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], 
     # The FIRST row, when it states a balance and no amount, is the statement's opening balance, not a money row.
     if uncoded and uncoded[0] == 0 and not _tutarli(rows[0]) and isaretli_kurus(_bakiye_hucresi(rows[0])) is not None:
         notmoves.add(0)
-    return uncoded, phrased, notmoves
+    opening, ask = devir_siniflari(rows, uncoded, notmoves)
+    return uncoded, phrased, notmoves | set(opening), opening, ask
 
 
 def _try_parse_csv(
@@ -438,10 +450,10 @@ def _try_parse_csv(
             rows.append({fold(k.strip()): (v.strip() if v else "") for k, v in row.items() if k})
         if count_read:
             ledger.read += yielded
-        uncoded, phrased, notmoves = hareket_siniflari(rows)
-        notmoves |= {i for i, r in enumerate(rows) if i not in malformed and _metin_satiri(r)}
+        uncoded, phrased, notmoves, opening, ask = hareket_siniflari(rows)
+        notmoves |= {i for i, r in enumerate(rows) if i not in malformed and metin_satiri(r)}
         date_keys = ("date", "tarih", "islem tarihi")
-        suspects = phrased - notmoves
+        suspects = phrased - notmoves - ask
         # EVERY date and amount cell of the file is read here, once, by the file's own evidence (dosya_sinyalleri): the
         # table reader, the generic CSV path and a re-read of a normalised upload all pass through this one call. A
         # carried balance or a total line is neither evidence nor rewritten.
@@ -458,7 +470,7 @@ def _try_parse_csv(
         asked = False
         for i, r in enumerate(rows):
             if i in notmoves:
-                ledger.skip_summary(_ozet_metni(rows[i]), _ilk(rows[i], *date_keys))
+                ledger.skip_summary(_ozet_metni(rows[i]), _ilk(rows[i], *date_keys), opening.get(i, ""))
                 continue
             tx = _csv_satiri(r, atlanan, yonler.get(i))
             if tx is None:
@@ -468,6 +480,8 @@ def _try_parse_csv(
                 ledger.outside_chain += 1
             if kaynak_sirasi:
                 tx["source_index"] = i   # this row's place among the table's data rows: the preview names its line in the file
+            if i in ask:
+                tx["opening_question"] = True      # a carry-over or a real first movement: nothing in the file says which
             if i in suspects and (not has_balance or (yonler.get(i) and yonler[i].mismatch)):
                 tx["summary_suspect"] = True
             if i in malformed:
@@ -504,20 +518,6 @@ def _ozet_metni(row: dict[str, str]) -> str:
     """What names the line: its description, or when that is empty the first cell that says anything
     (exports put "TOPLAM" in the date column of a totals row)."""
     return _ilk(row, "description", "aciklama", "detay") or next((v for v in row.values() if v), "")
-
-
-_TARIH_GIBI = re.compile(r"\d{1,4}[./-]\d{1,2}[./-]\d{1,4}")
-
-
-def _metin_satiri(row: dict[str, str]) -> bool:
-    """A line of the table with ONE cell of text and nothing else: "Sayfa 1 / 1", a legal note, the second line of a
-    description that was not quoted. It carries no money, date or balance, so it is no movement: listed with the
-    skipped lines, not held. A lone date or amount cell is not text (a row with only that is still held)."""
-    dolu = [(k, v) for k, v in row.items() if v]
-    if len(dolu) != 1:
-        return False
-    k, v = dolu[0]
-    return norm_header(k) not in AMOUNT_VALUE_COLUMNS and tutar_coz(v).kurus is None and not _TARIH_GIBI.search(v)
 
 
 def _bakiye_hucresi(r_lower: dict[str, str]) -> str:

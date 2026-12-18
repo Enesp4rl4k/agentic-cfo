@@ -24,6 +24,7 @@ from app.models.held_transaction import RELEASED, HeldTransaction
 from app.models.open_item import OpenItem
 from app.models.open_item_match import OpenItemMatch
 from app.models.transaction import Transaction
+from app.services.account_scope import scope_of_job, stamp
 from app.services.decisions import record_decision
 from app.services.ledger import record_ids as _record_ids
 from app.services.ledger_documents import load_aliases
@@ -77,6 +78,8 @@ async def _settled(db: AsyncSession, org_id: str, rows: list[HeldTransaction]) -
     """Each released row with its transaction (same job, document, amount and side), claimed once."""
     aliases = await load_aliases(db, org_id)
     txs = list((await db.execute(select(Transaction).where(Transaction.job_id.in_({r.job_id for r in rows})))).scalars())
+    for job_id in {t.job_id for t in txs}:      # each row's key carries its statement's account, as the ledger wrote it
+        stamp([t for t in txs if t.job_id == job_id], await scope_of_job(db, job_id))
     out: list[Settled] = []
     for row in rows:
         p = row.payload

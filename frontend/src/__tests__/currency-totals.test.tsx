@@ -101,7 +101,7 @@ describe("transactions page totals", () => {
     transactions.current = [tx("a", "income", 100_000_00, "TRY"), tx("c", "income", 5_000_00, "USD")];
     wrap(<TransactionsPage />);
     expect(screen.queryByText("Toplam giriş")).toBeNull();
-    expect(screen.getByTestId("base-currency-notice").textContent).toContain("Şirket para biriminizi seçin");
+    expect(screen.getByTestId("base-currency-notice").textContent).toContain("Şirket para birimi henüz seçilmedi");
     expect(screen.getByTestId("other-currency-lines").textContent).toMatch(/100\.000/);
     expect(screen.getByTestId("other-currency-lines").textContent).toMatch(/5\.000/);
     expect(screen.getByText("d-a")).toBeTruthy();
@@ -195,6 +195,6 @@ describe("ledger card without a single headline", () => {
     const totals = await screen.findByTestId("per-currency-totals");
     expect(totals.textContent).toMatch(/9\.000/);
     expect(totals.textContent).toMatch(/90\.000/);
-    expect(screen.getByTestId("base-currency-notice").textContent).toContain("Şirket para biriminizi seçin");
+    expect(screen.getByTestId("base-currency-notice").textContent).toContain("Şirket para birimi henüz seçilmedi");
   });
 });

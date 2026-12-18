@@ -13,6 +13,7 @@ const { api, client } = vi.hoisted(() => ({
   client: { get: vi.fn() },
 }));
 vi.mock("@/lib/api/baslangic", () => api);
+vi.mock("@/hooks/useWaitingCounts", () => ({ useWaitingCounts: () => ({ total: 0, loading: false, failed: false }) }));  // the badge's count is not what this test is about
 vi.mock("@/lib/api/client", () => ({ apiClient: client }));
 vi.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated", data: null, update: vi.fn() }) }));
 vi.mock("@/components/org/SizeProfileCard", () => ({ SizeProfileCard: () => null, default: () => null }));

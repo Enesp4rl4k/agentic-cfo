@@ -18,7 +18,7 @@ from app.services.decisions import record_decision
 
 router = APIRouter()
 
-NO_ROWS_TEXT = "Bu dosyadan okunabilen kayıt yok; onaylanacak ya da karar verilecek bir şey yok. Dosyayı kontrol edip yeniden yükleyin."
+NO_ROWS_TEXT = "Bu dosyadan okunabilen kayıt yok; onaylanacak ya da karar verilecek bir şey yok."
 
 
 def _check_job_access(job: AnalysisJob, user: User) -> None:

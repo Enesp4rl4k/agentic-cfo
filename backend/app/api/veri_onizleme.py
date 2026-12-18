@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.data_ingestion import _belgeyi_al, _uncertain_rows_wait
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
+from app.services.account_scope import scope_of_result
 from app.services.ingest import schemas as S
 from app.services.ingest.ekle import (
     MUKERRER,
@@ -51,6 +52,7 @@ from app.services.ingest.recognize import (
 from app.services.ingest.sutun_kararlari import kararlar as sutun_kararlari
 from app.services.ingest.table import OkunamayanDosya
 from app.services.sheet_child import ayirici, kodlama_tani
+from app.services.statement_account import mask
 
 DOGRUDAN = "dogrudan"
 MAX_LISTELENEN = 25
@@ -151,7 +153,8 @@ def _atlananlar(counts: dict[str, Any]) -> list[dict[str, Any]]:
     out = [{"neden": ad, "adet": int(counts.get(k, 0))} for ad, k in neden if counts.get(k)]
     for o in out:
         if o["neden"] == "ozet_satiri":
-            o["ornekler"] = [str(s.get("description", ""))[:60] for s in counts.get("summary_lines", [])[:5]]
+            o["ornekler"] = [str(s.get("description", ""))[:60] + (f": {s['reason']}" if s.get("reason") else "")
+                             for s in counts.get("summary_lines", [])[:5]]
     return out
 
 
@@ -173,15 +176,19 @@ def _para(kabul: list[dict[str, Any]], bekleyen: list[dict[str, Any]], taban: st
     }
 
 
-async def _tekrarlar(db: AsyncSession | None, org_id: str | None, kabul: list[dict[str, Any]]) -> int | None:
-    """How many accepted rows the company's ledger already holds (the same file or an overlapping one uploaded again)."""
+async def _tekrarlar(
+    db: AsyncSession | None, org_id: str | None, kabul: list[dict[str, Any]], hesap: str | None = None,
+) -> int | None:
+    """How many accepted rows the company's ledger already holds (the same file or an overlapping one uploaded again),
+    judged within the account the statement states (`hesap`); with none stated, as before: by the rows alone."""
     if db is None or not org_id or not kabul:
         return None
+    from app.services.account_scope import stamp
     from app.services.ingest.persist import build_transaction
     from app.services.ledger import record_ids
     from app.services.ledger_documents import existing_rows, load_aliases
 
-    ids, _ = record_ids(org_id, [build_transaction("onizleme", r) for r in kabul], await load_aliases(db, org_id))
+    ids, _ = record_ids(org_id, stamp([build_transaction("onizleme", r) for r in kabul], hesap), await load_aliases(db, org_id))
     return len(await existing_rows(db, org_id, [i for i, _ in ids]))
 
 
@@ -233,6 +240,8 @@ def _uyarilar(p: dict[str, Any], hazir: Hazir, counts: dict[str, Any]) -> list[d
                for k in p["sutun_kararlari"])
     if p["sayilar"]["hesaplanamayan"]:
         out.append({"kod": "satir_hesaba_katilamadi", "params": {"adet": p["sayilar"]["hesaplanamayan"]}})
+    if p["sayilar"]["tekrar"] and not p["hesap"]["bilinen"]:
+        out.append({"kod": "hesap_bilinmiyor_tekrar", "params": {"adet": p["sayilar"]["tekrar"]}})
     if p["sayilar"]["tekrar"] and p["sayilar"]["tekrar"] == p["sayilar"]["kabul"] and not p["sayilar"]["bekleyen"]:
         out.append({"kod": "hepsi_zaten_kayitli", "params": {}})
     out.extend({"kod": "okuma_notu", "params": {"metin": str(n)}} for n in counts.get("notes", []))
@@ -256,7 +265,8 @@ async def _ekstre_onizle(
         return {"durum": REDDEDILDI, "mesaj": sonuc.detail, "okunamayan": nedeni, "imza": hashlib.sha256(veri).hexdigest()}
     counts = patch.get("ingest_counts") or {}
     gunler = sorted(g for g in (_gun(r) for r in [*kabul, *bekleyen]) if g)
-    tekrar = await _tekrarlar(db, sahip.org_id, kabul)
+    hesap = scope_of_result(patch)
+    tekrar = await _tekrarlar(db, sahip.org_id, kabul, hesap)
     olasi, olasi_kabul, olasi_bekleyen = await _olasi_mukerrer(db, sahip, kabul, bekleyen, hazir)
     taban = await confirmed_base_of(db, sahip.org_id) if db is not None and sahip.org_id else None
     p: dict[str, Any] = {
@@ -273,6 +283,7 @@ async def _ekstre_onizle(
         "atlanan": _atlananlar(counts),
         "bekleyen": _bekleyenler(bekleyen, hazir, olasi_bekleyen),
         "para": _para(kabul, bekleyen, taban),
+        "hesap": {"bilinen": hesap is not None, "ipucu": mask(hesap)},
         "tarih_araligi": {"ilk": gunler[0], "son": gunler[-1]} if gunler else None,
         "bakiye_zinciri": counts.get("balance_check"),
         "mutabakat": _mutabakat(hazir, kabul, bekleyen),
@@ -300,7 +311,7 @@ async def onizle(
         if tanima.durum == BELIRSIZ:
             sonuc.update(durum=SECIM_GEREKLI, mesaj=tanima.ozet)
         elif tanima.durum != KESIN or not tanima.tur or not tanima.alan:
-            sonuc.update(durum=REDDEDILDI if tanima.ozet in OKUNAMAYAN_DOSYA_SOZLERI else TANINMADI, mesaj=tanima.ozet)
+            sonuc.update(durum=REDDEDILDI if tanima.okunamaz or tanima.ozet in OKUNAMAYAN_DOSYA_SOZLERI else TANINMADI, mesaj=tanima.ozet)
         elif tanima.tur == S.MIZAN:
             sonuc.update(await _mizan_onizle(veri, ad))
         elif tanima.tur in (S.BANKA_EKSTRESI, S.ACIK_KALEM) and tanima.alan == "cfo":

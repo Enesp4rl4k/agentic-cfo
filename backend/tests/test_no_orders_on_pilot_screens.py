@@ -27,7 +27,8 @@ IMPERATIVE = re.compile(
     r"\b(yükleyin|yanıtlayın|cevaplayın|seçin|girin|onaylayın|belirleyin|kontrol edin|bakın|arayın|işaretleyin|ekleyin|"
     r"çalıştırın|gönderin|bırakın|açın|deneyin|yenileyin|bekleyin|başlatın|güncelleyin|düzeltin|tamamlayın|"
     r"değerlendirin|inceleyin|uzlaştırın|müzakere edin|yapın|verin|belirtin|söyleyin|yazın|tıklayın|kullanın|"
-    r"kaydedin|doğrulayın|paylaşın|teyit edin|hatırlatın|konuşun|erteleyin|öne çekin|görüşün|ödeyin|tahsil edin)\b",
+    r"kaydedin|doğrulayın|paylaşın|teyit edin|hatırlatın|konuşun|erteleyin|öne çekin|görüşün|ödeyin|tahsil edin|"
+    r"hesaplayın|hesaplatın|bağlayın|tanımlayın|karşılaştırın|gözden geçirin)\b",
     re.IGNORECASE,
 )
 IMPERATIVE_STEM = re.compile(r"\b(Ödemeyi konuş|Tahsilatı öne çek|en önemli tek eylem)", re.IGNORECASE)

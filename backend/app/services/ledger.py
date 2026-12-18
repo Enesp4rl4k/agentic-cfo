@@ -177,7 +177,9 @@ def _words(text: str | None) -> str:
 
 
 def _fingerprint(org_id: str, tx: Transaction) -> str:
+    account = getattr(tx, "account_scope", "")      # the statement's stated account; "" keeps the key as it always was
     material = "|".join((
+        *((account,) if account else ()),
         org_id,
         day_of(tx.transaction_date).isoformat(),
         str(tx.amount_kurus),

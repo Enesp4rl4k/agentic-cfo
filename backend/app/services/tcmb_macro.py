@@ -17,7 +17,7 @@ Kullanım:
     data = await svc.get_macro_snapshot()
     # data.usd_try, data.eur_try, data.inflation_pct, data.policy_rate_pct
 
-Fallback: API key yoksa statik değerler döner (son bilinen değerler).
+Veri yoksa (API anahtarı yok ya da servis kapalı) hiçbir değer UYDURULMAZ: her alan None ("veri yok"), kaynak "unavailable".
 
 DDIA: Makro veri "external state" — agresif cache (6 saat TTL).
      Her istek API çağrısı yapmaz; Redis cache + scheduled refresh.
@@ -39,18 +39,9 @@ from app.core.clock import business_now
 
 logger = logging.getLogger(__name__)
 
-# ── Statik fallback değerleri (2024 Ocak ortalamalar) ────────────────────────
-# API key yoksa veya API down ise bu değerler kullanılır.
-_STATIC_FALLBACK = {
-    "usd_try":          32.5,
-    "eur_try":          35.2,
-    "policy_rate_pct":  45.0,
-    "inflation_pct":    65.0,   # TÜFE yıllık
-    "ppi_pct":          42.0,   # ÜFE yıllık
-    "repo_rate_pct":    45.0,
-    "data_source":      "static_fallback",
-    "as_of":            "2024-01-01",
-}
+# Bir değer kaynaktan gelmediyse (anahtar yok, servis kapalı, seri boş) None kalır: sabit bir "son bilinen değer" gerçek veri gibi
+# gösterilirdi (pilot provası 6, bulgu 3: sabit bir tablodan çıkan kur ve faiz rakamları). Eksik, eksik olarak gösterilir.
+UNAVAILABLE = "unavailable"
 
 CACHE_TTL_HOURS = 6
 
@@ -58,32 +49,30 @@ CACHE_TTL_HOURS = 6
 @dataclass
 class MacroSnapshot:
     """Anlık makroekonomik görüntü."""
-    usd_try:           float
-    eur_try:           float
-    policy_rate_pct:   float    # Politika faizi %
-    inflation_pct:     float    # TÜFE yıllık değişim %
-    ppi_pct:           float    # ÜFE yıllık değişim %
-    repo_rate_pct:     float    # Repo faizi %
-    data_source:       str      # "tcmb_api" | "redis_cache" | "static_fallback"
-    as_of:             str      # ISO date string
+    usd_try:           float | None      # None: veri yok
+    eur_try:           float | None
+    policy_rate_pct:   float | None    # Politika faizi %
+    inflation_pct:     float | None    # TÜFE yıllık değişim %
+    ppi_pct:           float | None    # ÜFE yıllık değişim %
+    repo_rate_pct:     float | None    # Repo faizi %
+    data_source:       str             # "tcmb_api" | "redis_cache" | "unavailable"
+    as_of:             str | None      # ISO date string; None: veri yok
     raw_series:        dict = field(default_factory=dict)
 
-    def real_cost_of_capital(self) -> float:
-        """Reel sermaye maliyeti = politika faizi - enflasyon."""
+    @classmethod
+    def unavailable(cls) -> MacroSnapshot:
+        """Hiçbir kaynaktan değer gelmedi: her alan boş, uydurma yok."""
+        return cls(None, None, None, None, None, None, UNAVAILABLE, None)
+
+    def real_cost_of_capital(self) -> float | None:
+        """Reel sermaye maliyeti = politika faizi - enflasyon; ikisinden biri yoksa None."""
+        if self.policy_rate_pct is None or self.inflation_pct is None:
+            return None
         return round(self.policy_rate_pct - self.inflation_pct, 2)
-
-    def usd_premium(self) -> float:
-        """Dolar kuru yıllık artış yüzdesi (static fallback'te 0)."""
-        return 0.0
-
-    def inflation_adjusted_growth(self, nominal_growth_pct: float) -> float:
-        """Reel büyüme = nominal büyüme - enflasyon."""
-        return round(nominal_growth_pct - self.inflation_pct, 2)
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["real_cost_of_capital"] = self.real_cost_of_capital()
-        d["inflation_adjusted_growth_example"] = self.inflation_adjusted_growth(20.0)
         return d
 
 
@@ -93,7 +82,7 @@ class TCMBMacroService:
 
     - Cache: Redis (6 saat TTL), in-memory fallback
     - Retry: 3 deneme, 5sn timeout
-    - Fallback: statik değerler
+    - Veri yoksa: değer uydurulmaz, her alan None
     """
 
     EVDS_BASE = "https://evds2.tcmb.gov.tr/service/evds"
@@ -191,7 +180,7 @@ class TCMBMacroService:
         """
         Get latest macro snapshot.
 
-        Priority: in-memory cache → Redis cache → EVDS API → static fallback.
+        Priority: in-memory cache → Redis cache → EVDS API → "veri yok" (hiçbir değer uydurulmaz).
         """
         # In-memory cache
         if not force_refresh and self._is_cache_fresh() and self._cache:
@@ -212,19 +201,8 @@ class TCMBMacroService:
                 self._cache_time = datetime.now(UTC)
                 return snapshot
 
-        # Static fallback
-        logger.info("TCMB API unavailable — using static fallback values")
-        fallback = _STATIC_FALLBACK
-        return MacroSnapshot(
-            usd_try         = float(fallback["usd_try"]),
-            eur_try         = float(fallback["eur_try"]),
-            policy_rate_pct = float(fallback["policy_rate_pct"]),
-            inflation_pct   = float(fallback["inflation_pct"]),
-            ppi_pct         = float(fallback["ppi_pct"]),
-            repo_rate_pct   = float(fallback["repo_rate_pct"]),
-            data_source     = str(fallback["data_source"]),
-            as_of           = str(fallback["as_of"]),
-        )
+        logger.info("TCMB API unavailable — no macro figures (none are invented)")
+        return MacroSnapshot.unavailable()
 
     async def _fetch_from_api(self) -> MacroSnapshot | None:
         """Fetch all series from EVDS API in parallel."""
@@ -245,17 +223,17 @@ class TCMBMacroService:
 
         # If any critical series failed, return None to trigger fallback
         if mapping.get("usd_try") is None and mapping.get("policy_rate_pct") is None:
-            logger.warning("TCMB API returned no data — falling back to static values")
+            logger.warning("TCMB API returned no data — no macro figures")
             return None
 
-        fallback = _STATIC_FALLBACK
+        # A series the API did not return stays empty: no other number is put in its place.
         return MacroSnapshot(
-            usd_try          = float(mapping.get("usd_try")          or fallback["usd_try"]),
-            eur_try          = float(mapping.get("eur_try")          or fallback["eur_try"]),
-            policy_rate_pct  = float(mapping.get("policy_rate_pct")  or fallback["policy_rate_pct"]),
-            inflation_pct    = float(mapping.get("inflation_pct")    or fallback["inflation_pct"]),
-            ppi_pct          = float(mapping.get("ppi_pct")          or fallback["ppi_pct"]),
-            repo_rate_pct    = float(mapping.get("policy_rate_pct")  or fallback["repo_rate_pct"]),
+            usd_try          = mapping.get("usd_try"),
+            eur_try          = mapping.get("eur_try"),
+            policy_rate_pct  = mapping.get("policy_rate_pct"),
+            inflation_pct    = mapping.get("inflation_pct"),
+            ppi_pct          = mapping.get("ppi_pct"),
+            repo_rate_pct    = mapping.get("policy_rate_pct"),
             data_source      = "tcmb_api",
             as_of            = business_now().strftime("%Y-%m-%d"),
         )
@@ -266,15 +244,7 @@ class TCMBMacroService:
         Returns list of {date, rate} dicts.
         """
         if not self._api_key:
-            # Return synthetic trend based on current fallback rate
-            base = float(_STATIC_FALLBACK["usd_try"] if currency == "USD" else _STATIC_FALLBACK["eur_try"])
-            return [
-                {
-                    "date": (business_now() - timedelta(days=days - i)).strftime("%Y-%m-%d"),
-                    "rate": round(base * (1 + (i - days // 2) * 0.001), 4),
-                }
-                for i in range(0, days, 3)
-            ]
+            return []          # no key, no series: a made-up trend is not returned
 
         series_code = "TP.DK.USD.A" if currency == "USD" else "TP.DK.EUR.A"
         start = (business_now() - timedelta(days=days)).strftime("%d-%m-%Y")
@@ -325,6 +295,9 @@ async def get_macro_context_for_agents() -> dict[str, Any]:
     svc = TCMBMacroService(api_key=getattr(settings, "tcmb_api_key", ""))
     snap = await svc.get_macro_snapshot()
 
+    def _n(value: float | None, unit: str = "", digits: int = 2) -> str:
+        return "veri yok" if value is None else f"{unit}{value:.{digits}f}"
+
     return {
         "macro_context": {
             "usd_try":              snap.usd_try,
@@ -336,12 +309,12 @@ async def get_macro_context_for_agents() -> dict[str, Any]:
             "as_of":                snap.as_of,
         },
         "agent_prompt_addition": (
-            f"\n\nTürkiye Makro Bağlamı ({snap.as_of}):\n"
-            f"  - USD/TRY: {snap.usd_try:.2f}\n"
-            f"  - EUR/TRY: {snap.eur_try:.2f}\n"
-            f"  - Politika Faizi: %{snap.policy_rate_pct:.1f}\n"
-            f"  - TÜFE (yıllık): %{snap.inflation_pct:.1f}\n"
-            f"  - Reel Sermaye Maliyeti: %{snap.real_cost_of_capital():.1f}\n"
+            f"\n\nTürkiye Makro Bağlamı ({snap.as_of or 'tarih yok'}):\n"
+            f"  - USD/TRY: {_n(snap.usd_try)}\n"
+            f"  - EUR/TRY: {_n(snap.eur_try)}\n"
+            f"  - Politika Faizi: {_n(snap.policy_rate_pct, '%', 1)}\n"
+            f"  - TÜFE (yıllık): {_n(snap.inflation_pct, '%', 1)}\n"
+            f"  - Reel Sermaye Maliyeti: {_n(snap.real_cost_of_capital(), '%', 1)}\n"
             f"  Kaynak: {snap.data_source}\n"
         ),
     }

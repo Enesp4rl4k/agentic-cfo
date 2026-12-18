@@ -364,7 +364,9 @@ export default function NakitRadariPage() {
   const { t } = useI18n();
   const copy = t.cashRadar;
   const orgFmt = useCurrencyFormat();
-  const { org } = useOrgSettings();
+  const { org, focusMode, loading: orgLoading } = useOrgSettings();
+  // Group consolidation and the what-if calculator are closed features: the pilot's view of this screen has neither.
+  const experimental = !orgLoading && !focusMode;
   const locale = org?.locale || "tr-TR";
   const [viewMode, setViewMode] = useState<"individual" | "consolidated">("individual");
   const [pickedWeek, setPickedWeek] = useState<number | null>(null);
@@ -385,7 +387,7 @@ export default function NakitRadariPage() {
   const { data: consolidatedRadar } = useQuery({
     queryKey: ["consolidated-radar"],
     queryFn: () => getConsolidatedRadar([]),
-    enabled: viewMode === "consolidated",
+    enabled: experimental && viewMode === "consolidated",
   });
 
   const selectedWeek =
@@ -408,12 +410,13 @@ export default function NakitRadariPage() {
             <h1 className="tc-display m-0 text-4xl leading-[1.05] sm:text-[44px]">{copy.title}</h1>
             <p className="m-0 text-sm text-muted-foreground">{copy.subtitle}</p>
           </div>
-          {viewMode === "individual" && radar && !isEmpty(radar) && <Headline radar={radar} copy={copy} fmt={fmt} />}
+          {(viewMode === "individual" || !experimental) && radar && !isEmpty(radar) && <Headline radar={radar} copy={copy} fmt={fmt} />}
         </div>
         <GuestSampleBadge />
         <ReadOnlyNotice />
         {radar && <BaseCurrencyNotice state={radar.base_state} base={radar.currency} figuresShown />}
 
+        {experimental && (
         <div className="flex w-fit items-center rounded-lg border border-border bg-muted/40 p-1">
           {(["individual", "consolidated"] as const).map((mode) => (
             <button
@@ -430,15 +433,16 @@ export default function NakitRadariPage() {
             </button>
           ))}
         </div>
+        )}
 
         {isLoading && <p className="text-sm text-muted-foreground">{copy.loading}</p>}
         {isError && <RetryError message={copy.failed} onRetry={() => void retryRadar()} />}
 
-        {viewMode === "consolidated" && consolidatedRadar && (
+        {experimental && viewMode === "consolidated" && consolidatedRadar && (
           <ConsolidatedRadarView radar={consolidatedRadar} copy={copy} fmt={fmt} />
         )}
 
-        {viewMode === "individual" && radar && (
+        {(viewMode === "individual" || !experimental) && radar && (
           <>
             <LedgerUpdateNotice state={ledgerUpdate} />
             {settling ? null : (
@@ -474,7 +478,7 @@ export default function NakitRadariPage() {
                   />
                 </Card>
                 <Shortfall radar={radar} copy={copy} fmt={fmt} locale={locale} />
-                <WhatIfRadarPanel copy={copy} fmt={fmt} />
+                {experimental && <WhatIfRadarPanel copy={copy} fmt={fmt} />}
                 <div className="flex flex-wrap items-start gap-4">
                   <div className="min-w-0 flex-[999_1_520px]">
                     <Weeks radar={radar} copy={copy} fmt={fmt} selected={selectedWeek} onSelect={setPickedWeek} />
