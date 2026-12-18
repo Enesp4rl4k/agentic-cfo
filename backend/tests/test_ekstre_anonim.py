@@ -192,7 +192,9 @@ def test_iban_biciminde_ama_gercek_degil() -> None:
         assert yeni[:2] == "TR" and yeni.replace(" ", "")[4:9] == "00000"                     # atanmış bir banka kodu değil
         k = yeni.replace(" ", "")
         assert int("".join(str(int(c, 36)) for c in k[4:] + k[:4])) % 97 == 1               # biçim ve kontrol hanesi geçerli
-    assert t.iban("TR33 0006 1005 1978 6457 8413 26") == t.iban("TR33 0006 1005 1978 6457 8413 26")
+    ilk = t.iban("TR33 0006 1005 1978 6457 8413 26")
+    ikinci = t.iban("TR33 0006 1005 1978 6457 8413 26")
+    assert ilk == ikinci                                                                # aynı IBAN hep aynı takma değeri alır
 
 
 def test_numara_eposta_telefon_degisir_islem_sozcukleri_kalir() -> None:
