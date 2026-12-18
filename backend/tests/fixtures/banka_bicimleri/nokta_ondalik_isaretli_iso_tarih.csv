@@ -1,0 +1,6 @@
+Currency: TRY
+Date,Description,Amount,Balance
+2026-03-16,Alfa Ltd tahsilat,5000.00,6000.00
+2026-03-17,Beta AS odeme,-1250.50,4749.50
+2026-03-18,Gamma kira,-750.00,3999.50
+2026-03-19,Delta havale,2000.25,5999.75

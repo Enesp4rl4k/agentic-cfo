@@ -88,11 +88,44 @@ def metin_coz(veri: bytes) -> str:
     return kodlama_tani(veri)[0]
 
 
+def _kayitlar(metin: str, en_cok: int) -> list[str]:
+    """The first `en_cok` non-empty CSV RECORDS, quotes and all: a line break inside a quoted cell (a description
+    that runs over three lines) does not end a record. One linear pass; text whose quotes never close is split by
+    physical line instead (a stray quote in a description must not swallow the file)."""
+    kayitlar: list[str] = []
+    bas = 0
+    tirnakta = False
+    for i, c in enumerate(metin):
+        if c == '"':
+            tirnakta = not tirnakta
+        elif c in "\r\n" and not tirnakta:
+            if metin[bas:i].strip():
+                kayitlar.append(metin[bas:i])
+                if len(kayitlar) >= en_cok:
+                    return kayitlar
+            bas = i + 1
+    if tirnakta:
+        return [s for s in metin.splitlines() if s.strip()][:en_cok]
+    if metin[bas:].strip() and len(kayitlar) < en_cok:
+        kayitlar.append(metin[bas:])
+    return kayitlar
+
+
+def _tirnak_disi_say(kayit: str, d: str) -> int:
+    n, tirnakta = 0, False
+    for c in kayit:
+        if c == '"':
+            tirnakta = not tirnakta
+        elif c == d and not tirnakta:
+            n += 1
+    return n
+
+
 def ayirici(metin: str) -> str:
-    satirlar = [s for s in metin.splitlines() if s.strip()][:_MAX_BASLIK_ARAMA]
+    satirlar = _kayitlar(metin, _MAX_BASLIK_ARAMA)
     best, best_score = ",", -1
     for d in (";", "\t", ",", "|"):
-        counts = [c for c in (s.count(d) for s in satirlar) if c]     # lines WITHOUT the character (a preamble) do not vote
+        counts = [c for c in (_tirnak_disi_say(s, d) for s in satirlar) if c]     # records WITHOUT the character (a preamble) do not vote
         if not counts:
             continue
         # The delimiter is the one most lines agree on, weighted by how many

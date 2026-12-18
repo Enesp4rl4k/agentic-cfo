@@ -16,6 +16,8 @@ from app.core.turkish import fold
 from app.parsers.base import ParsedStatement
 from app.parsers.direction import (
     AMOUNT_COLUMNS,
+    AMOUNT_VALUE_COLUMNS,
+    BALANCE_ALIASES,
     CREDIT_ALIASES,
     DEBIT_ALIASES,
     RAW_PREFIX,
@@ -338,7 +340,7 @@ def _csv_satiri(
     else:
         tx["category"] = _yukleyenin_kategorisi(raw_cat, raw_desc, yon.type)
     _fatura_alanlari(tx, r_lower)
-    bakiye = isaretli_kurus(_ilk(r_lower, "bakiye", "balance"))   # already read by `satirlari_coz` (one amount routine)
+    bakiye = isaretli_kurus(_bakiye_hucresi(r_lower))   # already read by `satirlari_coz` (one amount routine)
     if bakiye is not None:
         tx["balance_cents"] = bakiye
     return tx
@@ -376,7 +378,7 @@ def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], 
         if not _tutarli(rows[i]) or not any(ch.isdigit() for ch in _ilk(rows[i], *date_keys))
     }
     # The FIRST row, when it states a balance and no amount, is the statement's opening balance, not a money row.
-    if uncoded and uncoded[0] == 0 and not _tutarli(rows[0]) and isaretli_kurus(_ilk(rows[0], "bakiye", "balance")) is not None:
+    if uncoded and uncoded[0] == 0 and not _tutarli(rows[0]) and isaretli_kurus(_bakiye_hucresi(rows[0])) is not None:
         notmoves.add(0)
     return uncoded, phrased, notmoves
 
@@ -437,6 +439,7 @@ def _try_parse_csv(
         if count_read:
             ledger.read += yielded
         uncoded, phrased, notmoves = hareket_siniflari(rows)
+        notmoves |= {i for i, r in enumerate(rows) if i not in malformed and _metin_satiri(r)}
         date_keys = ("date", "tarih", "islem tarihi")
         suspects = phrased - notmoves
         # EVERY date and amount cell of the file is read here, once, by the file's own evidence (dosya_sinyalleri): the
@@ -503,6 +506,25 @@ def _ozet_metni(row: dict[str, str]) -> str:
     return _ilk(row, "description", "aciklama", "detay") or next((v for v in row.values() if v), "")
 
 
+_TARIH_GIBI = re.compile(r"\d{1,4}[./-]\d{1,2}[./-]\d{1,4}")
+
+
+def _metin_satiri(row: dict[str, str]) -> bool:
+    """A line of the table with ONE cell of text and nothing else: "Sayfa 1 / 1", a legal note, the second line of a
+    description that was not quoted. It carries no money, date or balance, so it is no movement: listed with the
+    skipped lines, not held. A lone date or amount cell is not text (a row with only that is still held)."""
+    dolu = [(k, v) for k, v in row.items() if v]
+    if len(dolu) != 1:
+        return False
+    k, v = dolu[0]
+    return norm_header(k) not in AMOUNT_VALUE_COLUMNS and tutar_coz(v).kurus is None and not _TARIH_GIBI.search(v)
+
+
+def _bakiye_hucresi(r_lower: dict[str, str]) -> str:
+    """The balance cell, whatever unit the header carries: "Bakiye", "Bakiye (TL)", "Bakiye TRY", "Kalan Bakiye"."""
+    return _kolon(r_lower, BALANCE_ALIASES)
+
+
 def _kolon(r_lower: dict[str, str], aliases: frozenset[str]) -> str:
     """The first non-empty cell of a column whose header is one of these (folded) aliases."""
     return next((v for k, v in r_lower.items() if v and norm_header(k) in aliases), "")
@@ -538,8 +560,16 @@ def _tablo_ekstresi(
         tablolar = tablolari_sec(veri, file_path, BANKA_EKSTRESI)
     except (OSError, OkunamayanDosya):
         return None
-    if not tablolar or not any(t.satirlar for t in tablolar):
+    if not tablolar:
         return None
+    if not any(t.satirlar for t in tablolar):
+        # A statement table was found (its header and everything above it) and holds no movement row: an EMPTY statement.
+        # It is said so; the line readers must not run over the title block and make a "row" of the period line.
+        for t in tablolar:
+            ledger.read += t.bos + t.baslik_tekrari
+            ledger.blank += t.bos
+            ledger.header_repeats += t.baslik_tekrari
+        return []
     from app.services.statement_account import header_identity
 
     if tablolar[0].gizli_sayfalar:
