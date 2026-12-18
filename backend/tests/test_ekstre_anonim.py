@@ -89,7 +89,9 @@ def sozcukler(metin: str) -> set[str]:
 
 def test_csv_okuyup_yazmak_bayt_bayt_ayni() -> None:
     """Hiçbir hücre değişmezse çıktı girdiyle aynıdır: tırnak düzeni, satır sonları, BOM, boş satırlar, kodlama."""
-    dosyalar = [*FIX.rglob("*.csv"), *FIX.rglob("*.txt")]
+    # Yalnız depodaki CSV'ler ve adıyla bilinen MT940 metinleri: başka bir testin koşu sırasında fixtures altına
+    # bıraktığı dosya (CI'da "Açıklamalar.txt") bu testi koşu sırasına bağlı kılıyordu.
+    dosyalar = [*FIX.rglob("*.csv"), *FIX.rglob("mt940*.txt")]
     assert len(dosyalar) > 50
     for p in dosyalar:
         veri = p.read_bytes()
