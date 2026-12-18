@@ -57,7 +57,7 @@ SEMALAR: tuple[Sema, ...] = (
     Sema(BANKA_EKSTRESI, "cfo", "Banka ekstresi / hesap hareketleri", (
         A("tarih", TARIH, "date", "transaction date", "işlem tarihi", "islem tarihi", "valör", "valör tarihi",
           "tarih saat", "işlem tarih", zorunlu=True),
-        A("açıklama", METIN, "description", "işlem açıklaması", "açıklama detayı", "detay", "işlem detayı",
+        A("açıklama", METIN, "description", "işlem açıklaması", "hareket açıklaması", "açıklama detayı", "açıklama detay", "detay", "işlem detayı",
           "işlem", "karşı taraf", "aciklama", zorunlu=True),
         A("tutar", SAYI, "amount", "işlem tutarı", "tutar tl", "hareket tutarı", zorunlu=False),
         A("borç", SAYI, "borç tutarı", "çıkan", "giden", "debit", "debit amount", "çıkış", "para çıkışı",
