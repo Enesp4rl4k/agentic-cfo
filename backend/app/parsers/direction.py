@@ -160,7 +160,7 @@ _CREDIT = frozenset({
     "credit", "credit amount", "credits", "deposit", "deposits", "cr",
 })
 _AMOUNT = frozenset({"tutar", "amount", "islem tutari", "hareket tutari", "miktar", "tutar tl"})
-_BALANCE = frozenset({"bakiye", "balance", "kalan bakiye", "hesap bakiyesi", "running balance"})
+BALANCE_ALIASES = frozenset({"bakiye", "balance", "kalan bakiye", "hesap bakiyesi", "running balance"})
 _DIRECTION = frozenset({
     "b a", "a b", "borc alacak", "alacak borc", "d c", "c d", "dc", "islem tipi", "islem turu", "hareket tipi",
     "hareket turu", "tur", "tip", "type", "borc alacak durumu", "yon", "islem yonu", "hareket yonu",
@@ -173,8 +173,7 @@ CREDIT_ALIASES = _CREDIT
 AMOUNT_COLUMNS = _DEBIT | _CREDIT | _AMOUNT   # any of them makes a table a statement
 # Every column whose cells are money: read by ONE routine (app.services.ingest.dosya_sinyalleri.satirlari_coz), the
 # running balance included.
-BALANCE_ALIASES = _BALANCE
-AMOUNT_VALUE_COLUMNS = AMOUNT_COLUMNS | _BALANCE
+AMOUNT_VALUE_COLUMNS = AMOUNT_COLUMNS | BALANCE_ALIASES
 RAW_PREFIX = "__ham__"   # a date/amount cell that was rewritten keeps what the file wrote under this prefix: the question shows THAT
 
 
@@ -278,7 +277,7 @@ class FileDirection:
 
 def _roles(headers: list[str]) -> dict[str, str]:
     """role -> the header (as written) that plays it; the first of each."""
-    tables = (("debit", _DEBIT), ("credit", _CREDIT), ("amount", _AMOUNT), ("balance", _BALANCE),
+    tables = (("debit", _DEBIT), ("credit", _CREDIT), ("amount", _AMOUNT), ("balance", BALANCE_ALIASES),
               ("direction", _DIRECTION), ("date", _DATE), ("description", _DESCRIPTION))
     roles: dict[str, str] = {}
     for h in headers:
