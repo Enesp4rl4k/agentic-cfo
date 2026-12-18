@@ -25,16 +25,16 @@ import { DirectionMappings } from "@/components/held-rows/DirectionMappings";
 import { kurulumAdimlari } from "@/lib/kurulum-adimlari";
 
 const emptyBrief = {
-  period: "2026-12", currency: "TRY", locale: "tr-TR", headline: "Şirket sağlığı için ölçülmüş bir mali rakam yok; puan verilmiyor.",
+  period: "2026-12", currency: "TRY", locale: "tr-TR", headline: "Nakit ömrü ve kâr marjı ölçülemedi; şirket sağlığı için puan verilmiyor.",
   health_score: null, nothing_measured: true,
-  findings: [{ domain: "general", severity: "info", statement: "Bu dönem için ölçülmüş bir rakam yok; bir uyarı olup olmadığı söylenemiyor.", confidence: 1, metric_ids: [] }],
+  findings: [{ domain: "general", severity: "info", statement: "Nakit ömrü ve kâr marjı ölçülemedi; bir uyarı olup olmadığı söylenemiyor.", confidence: 1, metric_ids: [] }],
   options: [], recommendation: null, conflicts: [], awaiting_review: false, generated_at: "2026-12-18T00:00:00Z", schema_version: "1",
 } as never;
 
 describe("decision brief with nothing measured", () => {
   it("shows no 'Kontrolden geçti' badge and no confidence percentage", () => {
     const { container } = render(<DecisionBriefPanel brief={emptyBrief} />);
-    expect(screen.getByText(/ölçülmüş bir rakam yok; bir uyarı olup olmadığı söylenemiyor/)).toBeTruthy();
+    expect(screen.getByText(/kâr marjı ölçülemedi; bir uyarı olup olmadığı söylenemiyor/)).toBeTruthy();
     expect(container.textContent).not.toContain("Kontrolden geçti");
     expect(container.textContent).not.toMatch(/%\d+/);
   });

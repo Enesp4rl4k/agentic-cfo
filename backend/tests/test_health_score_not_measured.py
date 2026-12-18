@@ -84,7 +84,7 @@ def test_nothing_measured_says_so_without_a_reassurance_or_a_confidence():
         assert brief.nothing_measured is True
         assert not any(w in brief.findings[0].statement for w in ("dikkat çeken bir uyarı yok", "No alerts stand out"))
         assert DecisionBrief.from_dict(brief.to_dict()).nothing_measured is True
-    assert "ölçülmüş bir rakam yok" in build_from_snapshot(_snap([])).findings[0].statement
+    assert "kâr marjı ölçülemedi" in build_from_snapshot(_snap([])).findings[0].statement
 
 
 def test_a_measured_period_keeps_the_no_alert_sentence():
@@ -98,3 +98,19 @@ def test_a_stored_brief_without_a_score_comes_back_without_one():
     again = DecisionBrief.from_dict(brief.to_dict())
     assert again.health_score is None
     assert DecisionBrief.from_dict({**brief.to_dict(), "health_score": 62}).health_score == 62
+
+
+def test_a_days_revenue_alone_is_not_a_measurement_an_alert_can_rest_on():
+    """Pilot: a 6-row, one-day statement gave revenue, EBITDA and cash flow, no runway, no margin: the brief said
+    "no alert, confidence 90%" with a 'checked' badge. A day's takings are figures, but nothing an alert looks at."""
+    one_day = [
+        MetricPoint("finance.revenue", 1_800_000, "cents", confidence=0.9),
+        MetricPoint("finance.ebitda", 1_180_450, "cents", confidence=0.9),
+        MetricPoint("finance.operating_cashflow", 1_180_450, "cents", confidence=0.9),
+        MetricPoint("finance.canonical_inflow", 1_800_000, "cents", confidence=0.95),
+        MetricPoint("finance.critical_anomalies", 0, "count", confidence=1.0),
+    ]
+    brief = build_from_snapshot(_snap(one_day))
+    assert brief.nothing_measured is True and brief.health_score is None
+    assert "dikkat çeken bir uyarı yok" not in brief.findings[0].statement
+    assert "ölçülemedi" in brief.headline

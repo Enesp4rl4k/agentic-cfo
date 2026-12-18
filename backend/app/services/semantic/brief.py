@@ -144,16 +144,15 @@ def compute_health_score(snapshot: CompanySemanticSnapshot) -> tuple[int | None,
     return max(0, min(100, score)), min_conf
 
 
-# Metrics that read 0 or "good" when nothing was found, which is also what an unmeasured company looks like: they are
-# not a measurement of the company and never make a period "measured".
-_ABSENCE_METRICS = frozenset(
-    {"finance.critical_anomalies", "risk.critical_kri_count", "finance.canonical_quality_score"}
-)
+# The figures an alert or a score can rest on: how long the cash lasts and what the period earned. A day's revenue or a
+# count of anomalies that is "0" because nothing was looked for is not one of them.
+_ALERT_METRICS = (_REQUIRED_FOR_SCORE, "finance.net_margin", "finance.gross_margin")
 
 
 def nothing_measured(snapshot: CompanySemanticSnapshot) -> bool:
-    """True when the snapshot holds no measured figure at all (see `_ABSENCE_METRICS`)."""
-    return not any(m.value is not None and m.metric_id not in _ABSENCE_METRICS for m in snapshot.metrics)
+    """True when neither the cash runway nor a margin was measured: "no alert" would be a claim about nothing."""
+    mmap = snapshot.metric_map()
+    return not any(_is_measured(mmap.get(mid)) for mid in _ALERT_METRICS)
 
 
 def build_from_snapshot(
@@ -289,8 +288,8 @@ def build_from_snapshot(
                 severity="info",
                 domain="general",
                 statement=(
-                    ("Bu dönem için ölçülmüş bir rakam yok; bir uyarı olup olmadığı söylenemiyor." if tr
-                     else "No figure was measured for this period; whether anything needs attention cannot be said.")
+                    ("Nakit ömrü ve kâr marjı ölçülemedi; bir uyarı olup olmadığı söylenemiyor." if tr
+                     else "Neither the cash runway nor a margin could be measured; whether anything needs attention cannot be said.")
                     if blank
                     else ("Bu dönem için dikkat çeken bir uyarı yok." if tr else "No alerts stand out for this period.")
                 ),
@@ -351,9 +350,9 @@ def build_from_snapshot(
 
     if health is None and blank:
         headline = (
-            "Şirket sağlığı için ölçülmüş bir mali rakam yok; puan verilmiyor."
+            "Nakit ömrü ve kâr marjı ölçülemedi; şirket sağlığı için puan verilmiyor."
             if tr
-            else "No measured financial figure yet; no health score is given."
+            else "Neither the cash runway nor a margin could be measured; no health score is given."
         )
     elif health is None:
         headline = (
