@@ -24,16 +24,17 @@ import { BenchmarkComparisonChart } from "@/components/analytics/BenchmarkCompar
 // ── Type definitions ──────────────────────────────────────────────────────────
 
 interface MacroSnapshot {
-  usd_try: number;
-  eur_try: number;
-  policy_rate_pct: number;
-  inflation_pct: number;
-  ppi_pct: number;
-  repo_rate_pct: number;
-  real_cost_of_capital: number;
-  // "tcmb_api" | "redis_cache" | "static_fallback" — 1.3 provenance badge.
+  // null = no data: the backend fills nothing in with a fixed figure.
+  usd_try: number | null;
+  eur_try: number | null;
+  policy_rate_pct: number | null;
+  inflation_pct: number | null;
+  ppi_pct: number | null;
+  repo_rate_pct: number | null;
+  real_cost_of_capital: number | null;
+  // "tcmb_api" | "redis_cache" | "unavailable" — 1.3 provenance badge.
   data_source: string;
-  as_of: string;
+  as_of: string | null;
 }
 
 interface BenchmarkMetric {
@@ -104,28 +105,26 @@ function MacroCard({ data, loading }: { data: MacroSnapshot | null; loading: boo
               fallback is a fixed reference — never badged as a live reading. */}
           <ProvenanceBadge
             dataSource={
-              data.data_source === "tcmb_api" || data.data_source === "redis_cache"
-                ? "real"
-                : data.data_source === "static_fallback"
-                  ? "benchmark"
-                  : null
+              data.data_source === "tcmb_api" || data.data_source === "redis_cache" ? "real" : null
             }
           />
-          <span className="text-xs text-muted-foreground">
-            {new Date(data.as_of).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-US")}
-          </span>
+          {data.as_of && (
+            <span className="text-xs text-muted-foreground">
+              {new Date(data.as_of).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-US")}
+            </span>
+          )}
         </div>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {metrics.map((m) => (
           <div key={m.label} className="space-y-1 p-2 rounded bg-muted/30">
             <p className="text-xs text-muted-foreground">{m.label}</p>
-            <p className="text-sm font-semibold tabular">{m.format(m.value)}</p>
+            <p className="text-sm font-semibold tabular">{m.value === null ? t.analytics.macro.noData : m.format(m.value)}</p>
           </div>
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
-        {t.analytics.macro.wacc}: {data.real_cost_of_capital.toFixed(1)}%
+        {t.analytics.macro.wacc}: {data.real_cost_of_capital === null ? t.analytics.macro.noData : `${data.real_cost_of_capital.toFixed(1)}%`}
       </p>
     </Card>
   );

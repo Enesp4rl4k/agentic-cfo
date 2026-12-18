@@ -21,8 +21,9 @@ async def test_get_tcmb_indicators():
         assert "policy_rate_pct" in data
         assert "inflation_pct" in data
         assert "real_cost_of_capital" in data
-        assert isinstance(data["usd_try"], (int, float))
-        assert data["usd_try"] > 0
+        # No TCMB key in the tests: nothing is invented, every figure is empty and the source says so (pilot rehearsal 6).
+        assert data["data_source"] == "unavailable"
+        assert all(data[k] is None for k in ("usd_try", "eur_try", "policy_rate_pct", "inflation_pct", "real_cost_of_capital"))
 
 
 SHOCK = {
@@ -44,7 +45,7 @@ async def test_simulate_without_cfo_analysis_returns_no_result():
         assert res.status_code == 200, res.text
         data = res.json()["data"]
         assert data["current_macro"]["data_source"] in {
-            "tcmb_api", "redis_cache", "static_fallback",
+            "tcmb_api", "redis_cache", "unavailable",
         }
         assert data["shock_inputs"]["eur_shock_pct"] == 20.0
         assert data["simulation_result"] is None

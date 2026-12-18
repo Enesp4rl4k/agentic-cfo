@@ -856,6 +856,7 @@ export type MessageTree = {
       repoRate: string;
       loadError: string;
       wacc: string;
+      noData: string;
     };
     benchmark: {
       title: string;
@@ -1707,6 +1708,9 @@ export type MessageTree = {
         "balance_mismatch": string;
         "balance_outside_chain": string;
         "summary_suspect": string;
+        "opening_or_deposit": string;
+        "opening_or_withdrawal": string;
+        "opening_or_movement": string;
         "line_unreadable": string;
         "malformed_row": string;
         "sheet_conflict": string;
@@ -1791,6 +1795,7 @@ export type MessageTree = {
         "birden_cok_sayfa": string;
         "okuyucu_degisti": string;
         "satir_hesaba_katilamadi": string;
+        "hesap_bilinmiyor_tekrar": string;
         "hepsi_zaten_kayitli": string;
         "okuma_notu": string;
         "iki_haneli_yil": string;
@@ -2959,6 +2964,7 @@ export type MessageTree = {
     retry: string;
     progress: {
       complete: string;
+      completeWaiting: string;
       count: string;
       aria: string;
     };
@@ -3001,6 +3007,9 @@ export type MessageTree = {
       body: string;
       toRadar: string;
       toLogbook: string;
+      waitingTitle: string;
+      waitingBody: string;
+      toApprovals: string;
     };
     status: { done: string; todo: string };
     form: {
@@ -4863,7 +4872,7 @@ export const en: MessageTree = {
     briefingActionLabel: "Recommended Action",
     briefingLoading: "Preparing the logbook…",
     simTitle: "What-If Scenario Simulator",
-    simSubtitle: "Calculate cash deficit risk and corridors with 10,000 Monte Carlo iterations.",
+    simSubtitle: "Cash deficit risk and corridors, calculated with 10,000 Monte Carlo iterations.",
     simBtnSimulate: "Simulate Scenario",
     simBtnReset: "Reset",
     simDeficitRisk: "Cash Deficit Risk",
@@ -5614,6 +5623,7 @@ export const en: MessageTree = {
       repoRate: "Repo Rate",
       loadError: "TCMB data could not be loaded",
       wacc: "Real Cost of Capital",
+      noData: "no data",
     },
     benchmark: {
       title: "{company} — Sector Benchmark",
@@ -6568,6 +6578,9 @@ export const en: MessageTree = {
         "balance_mismatch": "Amount and balance disagree in {count} rows{lines}",
         "balance_outside_chain": "{count} rows fall outside the balance chain{lines}",
         "summary_suspect": "{count} rows may be total rows{lines}",
+        "opening_or_deposit": "{count} rows: is it the opening balance carried over, or a real deposit?{lines}",
+        "opening_or_withdrawal": "{count} rows: is it the opening balance carried over, or a real payment?{lines}",
+        "opening_or_movement": "{count} rows: is it the opening balance carried over, or a real movement?{lines}",
         "line_unreadable": "{count} rows could not be read{lines}",
         "malformed_row": "Columns may have shifted in {count} rows{lines}",
         "sheet_conflict": "{count} rows mix several accounts or overlapping sheets{lines}",
@@ -6652,6 +6665,7 @@ export const en: MessageTree = {
         "birden_cok_sayfa": "The file has {adet} sheets; all were read.",
         "okuyucu_degisti": "The file could not be read by the first reader and another one was used; review the rows.",
         "satir_hesaba_katilamadi": "{adet} rows could not be accounted for.",
+        "hesap_bilinmiyor_tekrar": "The file states no account number (IBAN); {adet} rows count as already uploaded because their date, description and amount are the same. They count the same even if they belong to another account.",
         "hepsi_zaten_kayitli": "Every movement in this file is already recorded; confirming adds no new records.",
         "okuma_notu": "{metin}",
         "iki_haneli_yil": "MT940 dates carry a two-digit year; years were read as 20YY.",
@@ -7876,6 +7890,7 @@ export const en: MessageTree = {
     retry: "Try again",
     progress: {
       complete: "Setup complete",
+      completeWaiting: "Setup steps done; {count} decision waiting",
       count: "{done} of {total} required steps done (the last step is optional)",
       aria: "Setup progress",
     },
@@ -7925,6 +7940,9 @@ export const en: MessageTree = {
       body: "The first analysis is complete and the cash radar starts from your real bank balance.",
       toRadar: "Open the cash radar",
       toLogbook: "Open the Logbook",
+      waitingTitle: "{count} decision waiting",
+      waitingBody: "The four setup steps are done. {count} decision is waiting in the approvals queue.",
+      toApprovals: "Open the approvals queue",
     },
     status: {
       done: "done",
@@ -8469,7 +8487,7 @@ export const en: MessageTree = {
     ratiosNote: "Margins and changes use {base} amounts only.",
     assumed: "{n} of these rows have an assumed currency.",
     unconfirmed: "The company currency is not confirmed yet; the figures are in {base}.",
-    chooseTitle: "Choose your company currency",
+    chooseTitle: "The company currency is not chosen yet",
     chooseBody: "There is more than one currency and none is confirmed, so no single total is shown.",
     chooseBodyShown: "More than one currency is present and none is confirmed. The amounts on this page are {base} records only; other currencies are never added to any total and are listed separately.",
     confirmLink: "Confirm the currency",
@@ -8539,6 +8557,9 @@ export const en: MessageTree = {
       document_held_together: "another row of the same document is waiting",
       direction_file_unknown: "direction unclear",
       summary_suspect: "may be a summary line",
+      opening_or_deposit: "Is this row the opening balance carried over, or a real deposit?",
+      opening_or_withdrawal: "Is this row the opening balance carried over, or a real payment?",
+      opening_or_movement: "Is this row the opening balance carried over, or a real movement?",
       balance_mismatch: "does not reconcile with the balance",
       line_unreadable: "line could not be read",
       unknown: "needs a look",
@@ -8761,7 +8782,7 @@ export const en: MessageTree = {
       weakest: "Weakest link: {step} ({pct}%).",
       weakestNoPct: "Weakest link: {step}.",
       step: "The {step} step did not complete.",
-      noRows: "No row could be read from this file, so there is nothing to approve. Check the file and upload it again.",
+      noRows: "No row could be read from this file, so there is nothing to approve.",
       unspecified: "No reason was recorded; you can look at the results and decide.",
     },
     steps: {

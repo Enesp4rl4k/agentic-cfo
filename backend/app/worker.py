@@ -530,6 +530,7 @@ async def run_cfo_analysis(
                 for lg in (result.get("logs") or [])
             ]
             # A run that only re-reads rows the ledger already holds has nothing for a person to approve.
+            from app.services.account_scope import scope_of_result
             from app.services.duplicate_upload import adds_no_rows, run_failed
 
             # Only a row met for the first time is a new question for a person. One that came back already answered
@@ -539,7 +540,7 @@ async def run_cfo_analysis(
             only_waiting_rows = bool(registered["already_waiting"]) and not persisted_rows
             adds_nothing = (
                 bool(result.get("awaiting_review")) and not asks_a_person and not run_failed(result)
-                and (only_waiting_rows or await adds_no_rows(db, org_id_str, persisted_rows))
+                and (only_waiting_rows or await adds_no_rows(db, org_id_str, persisted_rows, scope_of_result(result)))
             )
             held_now = bool(result.get("awaiting_review")) and not adds_nothing
             terminal = JobStatus.AWAITING_REVIEW if held_now else JobStatus.COMPLETED

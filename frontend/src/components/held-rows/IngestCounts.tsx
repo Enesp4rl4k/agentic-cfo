@@ -8,7 +8,7 @@ export interface IngestSummary {
   held?: number;
   rows_read?: number;
   summary_lines_skipped?: number;
-  skipped_lines?: Array<{ description: string; date: string }>;
+  skipped_lines?: Array<{ description: string; date: string; reason?: string }>;
   account_lines_skipped?: number;
   unaccounted?: number;
   reader_fallback?: boolean;
@@ -92,7 +92,7 @@ export function IngestCounts({ ingest }: Readonly<{ ingest?: IngestSummary | nul
           <summary className="cursor-pointer">{copy.ingestSkippedTitle}</summary>
           <ul className="mt-1 list-inside list-disc">
             {lines.map((l, i) => (
-              <li key={`${l.description}-${i}`}>{l.date ? `${l.date} · ${l.description}` : l.description}</li>
+              <li key={`${l.description}-${i}`}>{l.date ? `${l.date} · ${l.description}` : l.description}{l.reason ? `: ${l.reason}` : ""}</li>
             ))}
           </ul>
         </details>

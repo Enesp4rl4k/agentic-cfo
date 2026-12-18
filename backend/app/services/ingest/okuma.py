@@ -13,7 +13,9 @@ The buckets, and the only code that fills them:
   blank            table.tabloyu_bul / rows._try_parse_csv   a row with no cell filled
   header_repeats   table.tabloyu_bul                         a page break repeating the header row
   summary_skipped  rows._try_parse_csv                       the WHOLE description is a summary phrase and the
-                                                             row has no date or no amount (listed in summary_lines)
+                                                             row has no date or no amount, or it is a carry-over
+                                                             whose amount is its own balance (listed in summary_lines,
+                                                             with its reason)
   account_skipped  rows._csv_satiri                          a transfer/closing posting of an account-coded ledger
                                                              (the names are in `atlanan`)
   emitted          rows._try_parse_csv / bank parsers        a transaction row: booked or held by the hold step
@@ -86,10 +88,11 @@ class ReadLedger:
         for line in account.summary:
             self.skip_summary(line)
 
-    def skip_summary(self, description: str, date: str = "") -> None:
+    def skip_summary(self, description: str, date: str = "", reason: str = "") -> None:
+        """A line that is not a movement; `reason` says why when it is not obvious (a carried opening balance)."""
         self.summary_skipped += 1
         if len(self.summary_lines) < MAX_LISTED:
-            self.summary_lines.append({"description": description[:120], "date": date})
+            self.summary_lines.append({"description": description[:120], "date": date, **({"reason": reason} if reason else {})})
 
     @property
     def touched(self) -> bool:

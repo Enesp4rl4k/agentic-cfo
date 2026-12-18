@@ -116,7 +116,8 @@ def test_a_directory_declaring_a_huge_size_is_refused_before_anything_is_read():
     exc = refusal(lie_about_size(workbook(ROWS), 3_000_000_000))
     assert exc.code == "sheet_uncompressed_too_large"
     assert "SHEET_MAX_UNCOMPRESSED_MB" in exc.tr and "128" in exc.tr and "128 MB" in exc.en
-    assert "\n" in str(exc) and str(exc) == exc.user_text   # Turkish, then English
+    # Turkish only (prova 6, bulgu 5): the English text stays in `.en`, it is no longer appended to what the person reads
+    assert "\n" not in str(exc) and str(exc) == exc.user_text == exc.tr
 
 
 def test_too_many_zip_members_is_refused(monkeypatch):
@@ -289,7 +290,7 @@ def test_a_refused_workbook_is_a_visible_halt_from_the_door_to_the_run(tmp_path,
     assert result.ok is False and result.halt is True
     assert result.detail == ingest_hata_metni(SheetOkunamadi("sheet_uncompressed_too_large", limit_mb=128))
     assert not result.detail.startswith("Ingestion error") and "SHEET_MAX_UNCOMPRESSED_MB" in result.detail
-    assert "Open it in Excel" in result.detail   # what to do, in English too
+    assert "Excel'de aç" in result.detail and "Open it in Excel" not in result.detail   # Turkish only (prova 6, bulgu 5)
 
 
 # ── The CEO / datasource raw-text fallback has the same caps, and its endpoint enforces the upload cap ──

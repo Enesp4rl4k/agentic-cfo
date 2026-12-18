@@ -4,6 +4,8 @@
  * reach those screens: not by the menu, not by a link, not by typing the address. It reads one plain sentence and the
  * way back to the week; the page behind it is not drawn, so it asks for nothing.
  */
+import fs from "node:fs";
+import path from "node:path";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -39,7 +41,7 @@ vi.mock("@/lib/api/client", () => ({
 }));
 
 import DashboardLayout from "@/app/(dashboard)/layout";
-import { EXPERIMENTAL_HREFS } from "@/lib/nav-items";
+import { EXPERIMENTAL_HREFS, isExperimentalHref } from "@/lib/nav-items";
 
 async function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -59,7 +61,7 @@ beforeEach(() => {
 });
 
 describe("the experimental screens in focus mode", () => {
-  it.each(["/command-center", "/simulation", "/pnl", "/cashflow", "/chat", "/analytics/monte-carlo"])(
+  it.each(["/command-center", "/simulation", "/pnl", "/cashflow", "/chat", "/analytics/monte-carlo", "/analytics", "/comparison"])(
     "%s shows one plain sentence and the way back, and nothing of the page",
     async (path) => {
       expect(EXPERIMENTAL_HREFS.some((h) => path === h || path.startsWith(`${h}/`))).toBe(true);
@@ -71,6 +73,18 @@ describe("the experimental screens in focus mode", () => {
       expect(screen.getByRole("link", { name: "Bu hafta ekranına dön" })).toHaveAttribute("href", "/bu-hafta");
     },
   );
+
+  it("every screen under (dashboard) is the pilot's, open on purpose, or closed in focus mode (nothing is left open by forgetting)", () => {
+    const root = path.resolve(__dirname, "../app/(dashboard)");
+    const dirs = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(root, d.name, "page.tsx")));
+    // Open in focus mode on purpose (not part of the experimental screens): the pilot flow itself and the account pages.
+    const openOnPurpose = new Set([
+      "baglan", "baslangic", "bekleyen-kayitlar", "bu-hafta", "cek-senet", "kararlar", "musteriler", "nakit-radari", "onay", "reports",
+      "takvim", "settings", "billing", "notifications", "pilot", "smmm-onay", "upload",
+    ]);
+    const forgotten = dirs.map((d) => `/${d.name}`).filter((h) => !openOnPurpose.has(h.slice(1)) && !isExperimentalHref(h));
+    expect(forgotten).toEqual([]);
+  });
 
   it("draws nothing of an experimental page until the company's settings are known", async () => {
     nav.loading = true;

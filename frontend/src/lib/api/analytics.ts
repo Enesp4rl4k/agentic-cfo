@@ -3,15 +3,16 @@ import { apiClient } from "@/lib/api/client";
 // ── TCMB Macro ────────────────────────────────────────────────────────────────
 
 export interface MacroSnapshot {
-  usd_try:           number;
-  eur_try:           number;
-  policy_rate_pct:   number;
-  inflation_pct:     number;
-  ppi_pct:           number;
-  repo_rate_pct:     number;
+  // null = no data ("veri yok"): the backend never fills a missing figure with a fixed one.
+  usd_try:           number | null;
+  eur_try:           number | null;
+  policy_rate_pct:   number | null;
+  inflation_pct:     number | null;
+  ppi_pct:           number | null;
+  repo_rate_pct:     number | null;
   data_source:       string;
-  as_of:             string;
-  real_cost_of_capital: number;
+  as_of:             string | null;
+  real_cost_of_capital: number | null;
 }
 
 export async function getMacroSnapshot(): Promise<MacroSnapshot> {
