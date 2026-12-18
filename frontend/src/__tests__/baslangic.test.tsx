@@ -151,7 +151,7 @@ describe("Başlangıç", () => {
     }));
     ledgerSpies.getCashRadar.mockResolvedValue(radar({ starting_cash_cents: null, starting_cash_as_of: null }));
     renderPage();
-    expect(await screen.findByText("1 analiz onayınızı bekliyor")).toBeInTheDocument();
+    expect(await screen.findByText("1 analiz satırlarının yanıtını bekliyor")).toBeInTheDocument();
     expect(screen.getByText("1 analiz tamamlandı.")).toBeInTheDocument();
     expect(screen.queryByText("Kurulum tamam")).toBeNull();
     expect(screen.getByText("2/4")).toBeInTheDocument();
@@ -197,7 +197,7 @@ describe("Başlangıç", () => {
     api.baslangicDurumu.mockResolvedValue(durum({ tamamlanan_analiz: 1, onay_bekleyen: [bekleyen({ bakiye_kanitli: false })] }));
     renderPage();
     expect(await screen.findByText(/14\.11\.2026 tarihinde .*1\.250\.000/)).toBeInTheDocument();
-    expect(screen.getByText("1 analiz onayınızı bekliyor")).toBeInTheDocument();
+    expect(screen.getByText("1 analiz satırlarının yanıtını bekliyor")).toBeInTheDocument();
   });
 
   it("shows a failed analysis with its reason and a way to retry", async () => {
