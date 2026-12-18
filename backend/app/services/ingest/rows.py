@@ -544,8 +544,12 @@ def _tablo_ekstresi(
         tablolar = tablolari_sec(veri, file_path, BANKA_EKSTRESI)
     except (OSError, OkunamayanDosya):
         return None
-    if not tablolar or not any(t.satirlar for t in tablolar):
+    if not tablolar:
         return None
+    if not any(t.satirlar for t in tablolar):
+        # A statement table was found (its header and everything above it) and holds no movement row: an EMPTY statement.
+        # It is said so; the line readers must not run over the title block and make a "row" of the period line.
+        return []
     from app.services.statement_account import header_identity
 
     if tablolar[0].gizli_sayfalar:

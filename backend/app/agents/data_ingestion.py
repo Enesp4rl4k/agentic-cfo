@@ -134,6 +134,9 @@ def _csv_sonucu(
     if not csv_txs:
         # A statement was read and every row of it was a summary or transfer line: said, not passed on silently.
         skipped = (ledger.summary_skipped + ledger.account_skipped) if ledger else 0
+        if ledger is not None and not ledger.read:
+            return SkillResult(ok=False, needs_review=True, confidence=0.0,
+                               detail="Ekstrenin tablosu bulundu ama içinde hareket satırı yok; işlenecek kayıt yok.")
         return SkillResult(
             ok=False, needs_review=True, confidence=0.0,
             detail=f"{ledger.read if ledger else 0} satır okundu, {skipped} özet/geçiş satırı atlandı; işlenecek kayıt yok.",
