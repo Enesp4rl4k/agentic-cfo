@@ -422,6 +422,15 @@ async def compute_cash_radar(
     if waiting:
         # Extracted rows a person has not yet accepted: not in any figure here.
         not_included.append(f"{waiting} kayıt incelemenizi bekliyor")
+    left_out = (balance or {}).get("left_out") or []
+    if left_out:
+        # Accounts whose last statement is too old are in no figure: said by name, and a below-zero one said as such.
+        names = ", ".join(str(a.get("name") or "adsız hesap") for a in left_out)
+        below = sum(1 for a in left_out if int(a.get("balance_cents") or 0) < 0)
+        not_included.append(
+            f"{len(left_out)} hesap güncel olmadığı için kasaya eklenmedi: {names}"
+            + (f" ({below} tanesinin son bilinen bakiyesi eksi)" if below else "")
+        )
     for code, v in (await other_currency_projections(db, org_id, cur, anchor, HORIZON_WEEKS)).items():
         foreign_items.setdefault(code, {"receivable_cents": 0, "payable_cents": 0, "count": 0}).update(v)
     not_included.extend(currency_notes(effective.state, cur, foreign_items))

@@ -42,4 +42,16 @@ describe("held analyses in the pilot", () => {
     expect(await screen.findByText("ekstre.csv")).toBeInTheDocument();
     await vi.waitFor(() => expect(packet.getDecisionPacket).toHaveBeenCalledWith("job-1"));
   });
+
+  it("counts as the summary does: an analysis that only waits for its rows is not a question of its own", async () => {
+    org.focusMode = true;
+    held.listHeldAnalyses.mockResolvedValue([
+      { id: "a", filename: "bir.csv", min_confidence: 0.78, reasons: [{ code: "confidence_low", min_confidence: 0.78, threshold: 0.8 }], proves_balance: true, created_at: null, can_approve: true },
+      { id: "b", filename: "iki.csv", min_confidence: 0.5, reasons: [{ code: "rows_waiting", count: 3, all_rows: true }], proves_balance: false, created_at: null, can_approve: true },
+      { id: "c", filename: "uc.csv", min_confidence: 0.5, reasons: [{ code: "rows_waiting", count: 3, all_rows: true }], proves_balance: false, created_at: null, can_approve: true },
+    ]);
+    renderWithQuery(<HeldAnalysesSection />);
+    expect(await screen.findByText("Onayınızı bekleyen 1 analiz")).toBeInTheDocument();
+    expect(screen.getByText(/2 analiz daha kendi sorusu taşımıyor/)).toBeInTheDocument();
+  });
 });

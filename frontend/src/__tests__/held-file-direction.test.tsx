@@ -90,17 +90,18 @@ describe("Bu ekstrede tutarlar hangi yönde?", () => {
     expect(await screen.findByText('Bu ekstrede "borc" hesabınızdan ÇIKAN para mı?')).toBeInTheDocument();
     expect(screen.getByText(/Okunan: borc → Gider · alacak → Gelir/)).toBeInTheDocument();
     expect(screen.getByText("Kira")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Bu ekstre biçimi için cevabımı hatırla"));   // remembering is never pre-ticked
     await user.click(screen.getByRole("button", { name: "Hayır, tersi" }));
     await waitFor(() =>
       expect(answerFileDirection).toHaveBeenCalledWith({ job_id: "j9", file_key: "f9", answer: "inverted", remember: true }),
     );
   });
 
-  it("does not remember when the box is cleared, or when the person may not make a standing rule", async () => {
+  it("does not remember unless the person ticks the box: it is not ticked when the question appears", async () => {
     const user = userEvent.setup();
     listFileQuestions.mockResolvedValue({ files: [convention], canRemember: true });
     renderWithQuery(<BekleyenKayitlarPage />);
-    await user.click(await screen.findByLabelText("Bu ekstre biçimi için cevabımı hatırla"));
+    expect(await screen.findByLabelText("Bu ekstre biçimi için cevabımı hatırla")).not.toBeChecked();
     await user.click(screen.getByRole("button", { name: "Evet, sütunların dediği gibi" }));
     await waitFor(() =>
       expect(answerFileDirection).toHaveBeenCalledWith({ job_id: "j9", file_key: "f9", answer: "as_read", remember: false }),
@@ -157,6 +158,7 @@ describe("which account, and the sign question", () => {
     expect(screen.getByText("Elektrik")).toBeInTheDocument(); // the preview rows
     // the sign is a fact about the export's format, so the box is offered even when the file names no account
     expect(screen.getByLabelText("Bu ekstre biçimi için cevabımı hatırla")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Bu ekstre biçimi için cevabımı hatırla"));   // remembering is never pre-ticked
     await user.click(screen.getByRole("button", { name: "Hayır, tersi: artı = çıkan (gider), eksi = giren ya da iade" }));
     await waitFor(() =>
       expect(answerFileDirection).toHaveBeenCalledWith({ job_id: "j9", file_key: "f9", answer: "sign_inverted", remember: true }),
@@ -170,6 +172,7 @@ describe("which account, and the sign question", () => {
       canRemember: true,
     });
     renderWithQuery(<BekleyenKayitlarPage />);
+    await user.click(await screen.findByLabelText("Bu ekstre biçimi için cevabımı hatırla"));   // remembering is never pre-ticked
     await user.click(await screen.findByRole("button", { name: "Tutarların işareti doğru: eksi = çıkan, artı = giren" }));
     await waitFor(() =>
       expect(answerFileDirection).toHaveBeenCalledWith({ job_id: "j9", file_key: "f9", answer: "sign_correct", remember: true }),
@@ -206,6 +209,8 @@ describe("the same header words, another source: the earlier answer is shown, no
     const buttons = screen.getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"));
     expect(buttons[0]).toHaveTextContent("Evet, öncekiyle aynı: Tutarların işareti doğru");
     expect(buttons[0]).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Bu ekstre biçimi için cevabımı hatırla")).not.toBeChecked();
+    await user.click(screen.getByLabelText("Bu ekstre biçimi için cevabımı hatırla"));
     await user.click(buttons[0]);
     await waitFor(() =>
       expect(answerFileDirection).toHaveBeenCalledWith({ job_id: "j9", file_key: "f9", answer: "sign_correct", remember: true }),
@@ -216,6 +221,7 @@ describe("the same header words, another source: the earlier answer is shown, no
     const user = userEvent.setup();
     listFileQuestions.mockResolvedValue({ files: [signFile], canRemember: true });
     renderWithQuery(<BekleyenKayitlarPage />);
+    await user.click(await screen.findByLabelText("Bu ekstre biçimi için cevabımı hatırla"));
     await user.click(await screen.findByLabelText(/Bu başlıkla gelen, hesabı belli olmayan dosyalar hep böyle/));
     await user.click(screen.getByRole("button", { name: /Hayır, tersi/ }));
     await waitFor(() =>

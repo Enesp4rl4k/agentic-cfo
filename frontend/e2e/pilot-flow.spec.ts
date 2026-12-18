@@ -122,9 +122,9 @@ test.describe("Pilot flow", () => {
     await page.goto("/baslangic");
     const main = screen(page);
     await expect(main.getByText("Gerekli 4 adımdan 1'i tamam; beşinci adım isteğe bağlı, sayıya girmez")).toBeVisible({ timeout: 60_000 });
-    await expect(main.getByText("Firmanızı tanımlayın")).toBeVisible();
+    await expect(main.getByText("Firma bilgisi")).toBeVisible();
     await expect(main.getByText(COMPANY)).toBeVisible();
-    await expect(main.getByText("Verilerinizi bağlayın")).toBeVisible();
+    await expect(main.getByText("Veri", { exact: true })).toBeVisible();
     await expect(main.getByText("İlk analiziniz", { exact: true })).toBeVisible();
     await expect(main.getByText("Nakit radarının başlangıç bakiyesi")).toBeVisible();
     // No statement yet: the radar step promises nothing and shows no amount.

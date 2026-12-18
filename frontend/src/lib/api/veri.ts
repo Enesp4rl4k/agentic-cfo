@@ -177,6 +177,8 @@ export interface Onizleme {
     olasi_mukerrer: number;
     /** Rows the ledger will hold for the one account question (same rows in another upload, only one states an account). */
     hesap_sorusu: number;
+    /** Rows dated after today (a fact, nothing is blocked). */
+    ileri_tarihli?: number;
   };
   olasi_mukerrer: OlasiMukerrer;
   sutun_kararlari: SutunKarari[];

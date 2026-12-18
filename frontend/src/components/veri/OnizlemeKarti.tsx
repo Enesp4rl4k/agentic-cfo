@@ -154,7 +154,7 @@ export function OnizlemeKarti({
               {onizleme.sutun_kararlari.map((k) => (
                 <li key={`${k.karar}-${k.sutun}`} className="flex items-start gap-1.5">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
-                  <span>{sutunKarariMetni(k, o)}</span>
+                  <span>{sutunKarariMetni(k, o, onizleme.bekleyen.sorunlar.map((s) => s.kod))}</span>
                 </li>
               ))}
             </ul>

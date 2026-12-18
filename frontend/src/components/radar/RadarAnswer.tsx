@@ -28,6 +28,14 @@ export function StaleVerdict({ radar, copy, locale }: { radar: CashRadar; copy: 
   );
 }
 
+/** "Kasaya eklenmeyen 2 hesap var: A, B. Bunlardan 1 tanesinin son bilinen bakiyesi eksi." */
+export function leftOutSummary(left: NonNullable<CashRadar["opening_cash"]>["left_out"], copy: Copy): string {
+  const names = left.map((a) => a.name ?? copy.leftOutUnnamed).join(", ");
+  const negative = left.filter((a) => a.balance_cents < 0).length;
+  return copy.leftOutSummary.replace("{n}", String(left.length)).replace("{names}", names)
+    + (negative > 0 ? copy.leftOutNegative.replace("{k}", String(negative)) : "");
+}
+
 /**
  * The Monday answer as one sentence: where the route first goes negative and how
  * low it gets, or that it does not. It says nothing when no balance was proven: a
@@ -40,11 +48,19 @@ export function RadarAnswer({ radar, copy, fmt, locale }: { radar: CashRadar; co
   if (state === "stale") return <StaleVerdict radar={radar} copy={copy} locale={locale} />;
   const gap = radar.shortfall;
   const gapTemplate = radar.inflow_scope?.none_recorded ? copy.answerGapNoReceivables : copy.answerGap;
+  const left = radar.opening_cash?.left_out ?? [];
+  const accounts = Math.max(1, radar.opening_cash?.accounts?.length ?? 1);
   const text = gap
     ? gapTemplate
         .replace("{week}", String(gap.week))
         .replace("{start} – {end}", formatDateRange(gap.week_start, gap.week_end, locale))
         .replace("{amount}", fmt(-gap.shortfall_cents / 100))
-    : copy.answerClear;
-  return <p className="tc-display m-0 max-w-3xl text-[28px] leading-[1.15] sm:text-[34px]">{text}</p>;
+    : left.length > 0 ? copy.answerClearScoped.replace("{n}", String(accounts)) : copy.answerClear;
+  // Accounts left out of the cash are named beside the headline: it speaks only of the accounts counted.
+  return (
+    <div className="space-y-1">
+      <p className="tc-display m-0 max-w-3xl text-[28px] leading-[1.15] sm:text-[34px]">{text}</p>
+      {left.length > 0 && <p className="m-0 text-sm text-muted-foreground" data-testid="left-out-summary">{leftOutSummary(left, copy)}</p>}
+    </div>
+  );
 }

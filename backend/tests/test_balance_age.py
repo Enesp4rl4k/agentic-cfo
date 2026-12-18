@@ -100,6 +100,8 @@ async def test_two_accounts_one_stale_the_stale_one_is_left_out_and_named(client
     (old,) = radar.opening_cash.left_out
     assert (old["name"], old["as_of"], old["behind_days"], old["age_days"]) == ("eski-banka.pdf", "2026-02-10", 49, 52)
     assert all("eski-banka.pdf" not in str(v) for v in radar.runway["accounts"])
+    # Finding 7 (rehearsal 7): what the radar does not count is said by name beside what it does ("kasaya eklenmedi").
+    assert any("1 hesap güncel olmadığı için kasaya eklenmedi: eski-banka.pdf" in line for line in radar.not_included)
 
 
 async def test_accounts_within_the_limit_stay_known(client) -> None:

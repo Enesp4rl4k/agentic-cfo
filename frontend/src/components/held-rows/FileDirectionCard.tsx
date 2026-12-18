@@ -28,7 +28,8 @@ export function FileDirectionCard({
   const copy = t.heldRows;
   // A list of invoices is asked in the words of an invoice list (alacak / borç), never of a bank statement (giriş / çıkış).
   const invoices = file.question?.document_kind === "open_items";
-  const [remember, setRemember] = useState(true);
+  // Never ticked for the person: remembering turns an answer into a standing rule, which is theirs to choose (rehearsal 7).
+  const [remember, setRemember] = useState(false);
   const [standing, setStanding] = useState(false);
   const roles = copy.fileRoles as Record<string, string>;
   const options = copy.fileOptions as Record<string, string>;
