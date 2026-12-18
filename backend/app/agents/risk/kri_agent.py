@@ -9,11 +9,15 @@ Pure calculation — no LLM required.
 from __future__ import annotations
 
 import csv
+import logging
 from collections import Counter
 from typing import Any
 
 from app.agents.narrative_guard import narrative_guard
 from app.agents.risk.state import RiskState, RiskStepLog
+from app.services.job_state import step_failed_message
+
+logger = logging.getLogger(__name__)
 
 # ── Parsing ────────────────────────────────────────────────────────────────────
 
@@ -248,8 +252,9 @@ async def run_kri_agent(state: RiskState, config: dict) -> dict[str, Any]:
             message=f"Evaluated {len(rows)} KRIs",
             metrics={"composite_kri_score": metrics["composite_kri_score"]},
         ))
-    except Exception as exc:
-        result["error"] = f"kri_agent failed: {exc}"
-        logs.append(RiskStepLog(node="kri_agent", status="failed", message=str(exc)))
+    except Exception:
+        logger.exception("Risk göstergeleri adımı başarısız (job=%s)", state.get("job_id"))
+        result["error"] = step_failed_message("Risk göstergeleri")
+        logs.append(RiskStepLog(node="kri_agent", status="failed", message=step_failed_message("Risk göstergeleri")))
 
     return result

@@ -23,6 +23,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.log_safe import exc_summary
+
 logger = logging.getLogger(__name__)
 
 
@@ -146,12 +148,12 @@ class RiskCascadeBridge:
                 cascade_result=result.to_dict(),
             )
         except Exception as exc:
-            logger.warning("Cascade simulasyon hatasi KRI=%s: %s", kri_name, exc)
+            logger.warning("Cascade simulasyon hatasi KRI=%s: %s", kri_name, exc_summary(exc))
             return KRICascadeLink(
                 kri_name=kri_name, kri_category=kri_category,
                 kri_status=kri_status, kri_value=kri_value, kri_unit=kri_unit,
                 trigger_type=trigger_type, trigger_params=trigger_params,
-                cascade_result=None, cascade_error=str(exc),
+                cascade_result=None, cascade_error="Bu gösterge için simülasyon çalıştırılamadı; yeniden deneyin.",
             )
 
     async def run_full_analysis(self) -> RiskCascadeReport:

@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.orchestration import domain_analysis as da
 from app.agents.run_ledger import recorded_run
 from app.api.access import owned_job, require_writer
+from app.core.log_safe import exc_summary, log_value
 from app.database import get_db
 from app.models.analysis_job import AnalysisJob
 
@@ -61,7 +62,11 @@ async def run_domain(
         raise HTTPException(status_code=404, detail=f"Bilinmeyen alan: {domain}") from exc
     except ValueError as exc:
         # An orchestrator refusing the file's shape is the user's file, not a server fault.
-        raise HTTPException(status_code=422, detail=f"Dosya bu alan için okunamadı: {exc}") from exc
+        logger.warning("Domain analysis refused the file: org=%s job=%s domain=%s: %s", job.org_id, job.id, log_value(domain), exc_summary(exc))
+        raise HTTPException(
+            status_code=422,
+            detail="Dosya bu alan için okunamadı. Sütun başlıklarını ve dosya biçimini kontrol edip yeniden yükleyin.",
+        ) from exc
 
     # A real result becomes the organisation's latest for the domain, so the
     # cross-domain report and the CEO view read it. Estimates are never stored:

@@ -56,6 +56,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.agents.narrative_guard import labels_skipped_ai_step
+from app.services.job_state import step_failed_message
 from app.services.runway_display import view_from_fin
 
 logger = logging.getLogger(__name__)
@@ -575,7 +576,7 @@ async def run_okr_agent(
 
     except Exception as exc:
         logger.exception("OKR agent failed: %s", exc)
-        log = CEOStepLog(step="okr_agent", ok=False, detail=str(exc), confidence=0.0)
+        log = CEOStepLog(step="okr_agent", ok=False, detail=step_failed_message("Hedefler (OKR)"), confidence=0.0)
         logs = list(state.get("logs") or [])
         logs.append(log)
         return {**state, "logs": logs}

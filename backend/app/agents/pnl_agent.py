@@ -24,6 +24,7 @@ from app.core.currency_totals import (
     split_by_currency,
 )
 from app.core.tdhp import BILANCO_KATEGORILERI
+from app.services.job_state import step_failed_message
 from app.services.telemetry import trace_agent
 
 logger = logging.getLogger(__name__)
@@ -283,6 +284,6 @@ async def run_pnl(state: CFOState, config: AgentRunConfig) -> SkillResult:
                 f"net_margin={pnl['net_margin']*100:.1f}%"
             ),
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("P&L agent failed for job=%s", state.get("job_id"))
-        return SkillResult(ok=False, detail=f"P&L error: {exc}", halt=True)
+        return SkillResult(ok=False, detail=step_failed_message("Kâr-zarar"), halt=True)

@@ -39,6 +39,7 @@ from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
 from app.core.clock import business_month
 from app.core.currency_totals import fmt_compact
 from app.core.log_safe import exc_summary
+from app.services.job_state import step_failed_message
 from app.services.runway_display import RunwayView, view_from_fin
 
 logger = logging.getLogger(__name__)
@@ -593,6 +594,6 @@ async def run_board_deck_agent(
             detail=f"Board deck generated: {len(slides)} slides with quantified impact",
         )
 
-    except Exception as exc:
+    except Exception:
         logger.exception("CEO BoardDeck failed")
-        return CEOSkillResult(ok=False, detail=f"BoardDeck error: {exc}")
+        return CEOSkillResult(ok=False, detail=step_failed_message("Yönetim kurulu sunumu"))

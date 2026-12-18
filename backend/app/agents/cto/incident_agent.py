@@ -28,6 +28,7 @@ from typing import Any
 
 from app.agents.cto.state import CTORunConfig, CTOSkillResult, CTOState
 from app.agents.narrative_guard import labels_skipped_ai_step, narrative_guard
+from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
 
@@ -335,6 +336,6 @@ async def run_incident_agent(
             ),
         )
 
-    except Exception as exc:
+    except Exception:
         logger.exception("IncidentAgent failed for job=%s", state.get("job_id"))
-        return CTOSkillResult(ok=False, detail=f"IncidentAgent error: {exc}")
+        return CTOSkillResult(ok=False, detail=step_failed_message("Olay analizi"))

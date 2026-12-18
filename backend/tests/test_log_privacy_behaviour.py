@@ -488,7 +488,7 @@ async def test_an_unhandled_500_and_a_422_through_the_real_app(sinks: Sinks, app
     assert "ValueError at" in unhandled[0]["msg"]
 
 
-async def test_the_job_and_run_rows_store_the_class_and_place_not_the_message(sinks: Sinks, app_env):
+async def test_the_run_row_stores_one_sentence_and_the_log_the_class_and_place_not_the_message(sinks: Sinks, app_env):
     from sqlalchemy import select
 
     from app.agents.run_ledger import agent_run
@@ -502,7 +502,11 @@ async def test_the_job_and_run_rows_store_the_class_and_place_not_the_message(si
     async with app_env._maker() as db:
         rows = (await db.execute(select(AgentRun))).scalars().all()
     assert rows and all(NAME not in (r.error or "") and AMOUNT not in (r.error or "") for r in rows)
-    assert any((r.error or "").startswith("ValueError at") for r in rows)
+    # the run list is a customer screen: one sentence there; the class and the place are in the log
+    from app.services.job_state import WORKER_FAILED_MESSAGE
+
+    assert all(r.error == WORKER_FAILED_MESSAGE for r in rows)
+    assert "ValueError at" in sinks.console.getvalue() and sinks.leaks() == []
 
 
 async def test_a_scheduler_job_that_fails_with_the_row_in_its_message(sinks: Sinks, monkeypatch):

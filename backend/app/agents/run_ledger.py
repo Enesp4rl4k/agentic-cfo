@@ -13,6 +13,7 @@ has its own checkpoint thread (`agents/checkpointer.py`).
 """
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -23,10 +24,13 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.log_safe import exc_summary
+from app.core.log_safe import exc_summary, log_value
 from app.models.agent_run import AgentRun
 from app.models.llm_call_log import LLMCallLog
 from app.platform.run_gate import evaluate
+from app.services.job_state import WORKER_FAILED_MESSAGE
+
+logger = logging.getLogger(__name__)
 
 TERMINAL = {"completed", "failed", "halted", "awaiting_review"}
 
@@ -108,7 +112,8 @@ async def agent_run(
         if await _erased(db, org_id):
             raise
         row.status = "failed"
-        row.error = exc_summary(exc)  # class and frames: the message can quote the row that failed
+        logger.error("Agent run failed: pipeline=%s org=%s job=%s: %s", log_value(pipeline), log_value(org_id), log_value(job_id), exc_summary(exc))
+        row.error = WORKER_FAILED_MESSAGE  # the run list is a customer screen: one sentence; class and frames are in the log
         row.latency_ms = round((time.monotonic() - t0) * 1000, 1)
         row.finished_at = datetime.now(UTC)
         row.cost_usd = await _run_cost_usd(db, job_id)

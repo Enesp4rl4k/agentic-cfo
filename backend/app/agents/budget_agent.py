@@ -18,6 +18,7 @@ from typing import Any
 
 from app.agents.narrative_guard import labels_skipped_ai_step
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
+from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
 
@@ -263,6 +264,6 @@ async def run_budget(
             ),
         )
 
-    except Exception as exc:
+    except Exception:
         logger.exception("Budget agent failed for job=%s", state.get("job_id"))
-        return SkillResult(ok=False, detail=f"Budget error: {exc}")
+        return SkillResult(ok=False, detail=step_failed_message("Bütçe"))

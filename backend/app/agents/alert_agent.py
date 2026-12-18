@@ -22,6 +22,7 @@ from typing import Any
 
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.core.clock import business_today
+from app.services.job_state import step_failed_message
 from app.services.runway import RUNWAY_CRITICAL_MONTHS, RUNWAY_WARNING_MONTHS
 from app.services.runway_display import runway_for_display
 
@@ -326,6 +327,6 @@ async def run_alerts(
             ),
         )
 
-    except Exception as exc:
+    except Exception:
         logger.exception("Alert agent failed for job=%s", state.get("job_id"))
-        return SkillResult(ok=False, detail=f"Alert error: {exc}")
+        return SkillResult(ok=False, detail=step_failed_message("Uyarı"))

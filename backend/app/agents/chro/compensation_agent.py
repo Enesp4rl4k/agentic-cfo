@@ -6,10 +6,14 @@ Pure calculation — no LLM required.
 """
 
 import csv
+import logging
 from typing import Any
 
 from app.agents.chro.state import CHROState, CHROStepLog
 from app.core.financial import format_currency_try
+from app.services.job_state import step_failed_message
+
+logger = logging.getLogger(__name__)
 
 
 def _parse_compensation_csv(csv_text: str) -> list[dict[str, Any]]:
@@ -296,12 +300,13 @@ async def run_compensation_agent(state: CHROState, config: dict) -> dict[str, An
         )
         result["logs"].append(log)
 
-    except Exception as e:
-        result["error"] = f"Compensation agent failed: {e!s}"
+    except Exception:
+        logger.exception("Ücret adımı başarısız (job=%s)", state.get("job_id"))
+        result["error"] = step_failed_message("Ücret")
         log = CHROStepLog(
             node="compensation_agent",
             status="failed",
-            message=str(e),
+            message=step_failed_message("Ücret"),
         )
         result["logs"].append(log)
 

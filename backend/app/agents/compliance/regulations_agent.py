@@ -20,6 +20,7 @@ from datetime import datetime
 from typing import Any
 
 from app.agents.compliance.state import ComplianceState, ComplianceStepLog
+from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
 
@@ -461,13 +462,13 @@ async def run_regulations_agent(
             coverage,
         )
 
-    except Exception as exc:
+    except Exception:
         logger.exception("RegulationsAgent failed")
-        result["error"] = f"Regulations agent failed: {exc}"
+        result["error"] = step_failed_message("Mevzuat")
         result["logs"].append(ComplianceStepLog(
             node="regulations_agent",
             status="failed",
-            message=str(exc),
+            message=step_failed_message("Mevzuat"),
         ))
 
     return result

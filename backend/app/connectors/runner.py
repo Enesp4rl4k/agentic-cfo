@@ -15,9 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.connectors.base import CanonicalRow, ConnectorError, Watermark
 from app.connectors.crypto import decrypt_secret
 from app.connectors.registry import get_connector
+from app.core.log_safe import exc_summary
 from app.models.canonical_eng_signal import CanonicalEngSignal
 from app.models.connector_connection import ConnectorConnection
 from app.models.sync_run import SyncRun
+from app.services.job_state import SYNC_MESSAGES, sync_failure_message
 
 logger = logging.getLogger(__name__)
 
@@ -149,7 +151,7 @@ async def run_connector_sync(
     try:
         conn = await _load_connection(connector_name, org_id, db)
     except ConnectorError as exc:
-        result.error = str(exc)
+        result.error = str(exc)  # customer-text: ok our own sentence ("bağlantı yok" / "bağlantı kesilmiş") from _load_connection
         result.not_connected = True
         return result
 
@@ -167,14 +169,16 @@ async def run_connector_sync(
     try:
         secret = json.loads(decrypt_secret(conn.secret_enc)) if conn.secret_enc else {}
     except ValueError as exc:
+        logger.error("connector %s: stored secret unreadable for org=%s: %s", connector_name, org_id, exc_summary(exc))
+        stored = SYNC_MESSAGES["stored_secret"]
         sync_run.status = "error"
-        sync_run.error_message = str(exc)
+        sync_run.error_message = stored
         sync_run.completed_at = datetime.now(UTC)
         conn.status = "error"
         conn.last_status = "error"
-        conn.last_error = str(exc)
+        conn.last_error = stored
         await db.commit()
-        result.error = str(exc)
+        result.error = stored
         return result
 
     since = Watermark(since=conn.watermark_since, cursor=conn.watermark_cursor)
@@ -184,16 +188,17 @@ async def run_connector_sync(
             org_id=org_id, config=config, secret=secret, since=since
         )
     except Exception as exc:
-        logger.warning("connector %s sync failed for org=%s: %s", connector_name, org_id, exc)
+        logger.warning("connector %s sync failed for org=%s: %s", connector_name, org_id, exc_summary(exc))
+        said = sync_failure_message(exc)  # the customer reads this; the exception's text stays in the log
         sync_run.status = "error"
-        sync_run.error_message = str(exc)
+        sync_run.error_message = said
         sync_run.completed_at = datetime.now(UTC)
         conn.status = "error"
         conn.last_status = "error"
-        conn.last_error = str(exc)
+        conn.last_error = said
         conn.last_sync_at = datetime.now(UTC)
         await db.commit()
-        result.error = str(exc)
+        result.error = said
         return result
 
     written = await _upsert_rows(db, org_id, connector_name, sync_run.id, payload.rows)

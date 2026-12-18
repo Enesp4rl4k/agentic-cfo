@@ -21,6 +21,7 @@ from typing import Any
 
 from app.agents.narrative_guard import labels_skipped_ai_step
 from app.agents.state import AgentRunConfig, CFOState, SkillResult, is_correction_row
+from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
 
@@ -299,6 +300,6 @@ async def run_multi_period(
             ),
         )
 
-    except Exception as exc:
+    except Exception:
         logger.exception("Multi-period agent failed for job=%s", state.get("job_id"))
-        return SkillResult(ok=False, detail=f"Multi-period error: {exc}")
+        return SkillResult(ok=False, detail=step_failed_message("Çok dönemli karşılaştırma"))

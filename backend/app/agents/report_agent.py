@@ -23,6 +23,7 @@ from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
 from app.core.container import get_report_exporter
 from app.core.narrative_text import plain_turkish
+from app.services.job_state import step_failed_message
 from app.services.runway_display import as_stored, runway_for_display
 
 logger = logging.getLogger(__name__)
@@ -319,6 +320,6 @@ async def run_report(state: CFOState, config: AgentRunConfig) -> SkillResult:
             confidence=1.0,
             detail=f"Report generated: {xlsx_path}",
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("Report agent failed for job=%s", state.get("job_id"))
-        return SkillResult(ok=False, detail=f"Report error: {exc}")
+        return SkillResult(ok=False, detail=step_failed_message("Rapor"))

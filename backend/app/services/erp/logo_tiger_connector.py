@@ -23,7 +23,9 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
+from app.core.log_safe import exc_summary
 from app.services.ingest.door import connector_rows, read_text_statement, sync_outcome
+from app.services.job_state import sync_failure_message
 
 logger = logging.getLogger(__name__)
 
@@ -184,7 +186,8 @@ class LogoTigerConnector:
             }
 
         except Exception as exc:
-            err_msg = str(exc)
+            logger.error("Logo Tiger sync failed integration=%s org=%s: %s", integration.id, integration.org_id, exc_summary(exc))
+            err_msg = sync_failure_message(exc)
             integration.last_sync_at     = datetime.now(UTC)
             integration.last_sync_status = "error"
             integration.last_error       = err_msg[:500]
@@ -283,9 +286,11 @@ class MikroConnector:
             }
         except Exception as exc:
             integration.last_sync_status = "error"
-            integration.last_error = str(exc)[:500]
+            logger.error("Logo Tiger sync failed integration=%s org=%s: %s", integration.id, integration.org_id, exc_summary(exc))
+            said = sync_failure_message(exc)
+            integration.last_error = said
             log.status = "error"
-            log.error_message = str(exc)[:500]
+            log.error_message = said
             log.finished_at = datetime.now(UTC)
             await self.db.commit()
             raise

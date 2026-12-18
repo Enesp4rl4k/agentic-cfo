@@ -23,6 +23,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from app.core.log_safe import exc_summary
+from app.services.job_state import sync_failure_message
+
 logger = logging.getLogger(__name__)
 
 # Max items fetched per resource (avoid rate limit exhaustion)
@@ -234,11 +237,11 @@ class GitHubConnector:
             return github_data
 
         except Exception as exc:
-            logger.error("GitHub fetch failed for %s/%s: %s", owner, repo, exc)
+            logger.error("GitHub fetch failed for %s/%s: %s", owner, repo, exc_summary(exc))
             return GitHubData(
                 owner=owner, repo=repo,
                 default_branch="main", stars=0, forks=0, open_issues=0,
-                error=str(exc),
+                error=sync_failure_message(exc),
             )
 
     async def _fetch_commits(self, owner: str, repo: str, since: str) -> list[CommitRecord]:

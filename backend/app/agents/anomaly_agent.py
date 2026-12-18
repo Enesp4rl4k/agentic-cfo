@@ -25,6 +25,7 @@ from app.agents.narrative_guard import labels_skipped_ai_step
 from app.agents.state import AgentRunConfig, CFOState, SkillResult, is_correction_row
 from app.core import degraded
 from app.core.turkish import fold
+from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
 
@@ -519,6 +520,6 @@ async def run_anomaly_detection(
             ),
         )
 
-    except Exception as exc:
+    except Exception:
         logger.exception("Anomaly detection failed for job=%s", state.get("job_id"))
-        return SkillResult(ok=False, detail=f"Anomaly detection error: {exc}")
+        return SkillResult(ok=False, detail=step_failed_message("Anomali tespiti"))

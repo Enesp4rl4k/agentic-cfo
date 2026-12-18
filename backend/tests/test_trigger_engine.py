@@ -336,6 +336,23 @@ async def test_unregistered_action_kind_reports_error(db, monkeypatch):
     assert runs[0].status == ERROR
 
 
+async def test_an_action_that_breaks_leaves_one_sentence_not_the_exception(db, monkeypatch):
+    from app.services.triggers.engine import TRIGGER_FAILED_MESSAGE
+
+    async def broken(*a: Any, **k: Any) -> dict[str, Any]:
+        raise RuntimeError("connection to 10.0.0.5 failed: password=CANARY-secret")
+
+    monkeypatch.setitem(ACTION_REGISTRY, "report.generate", broken)
+    await _mk_trigger(db, action_kind="report.generate")
+    outcomes = await handle_event(
+        db, org_id=ORG, event_kind="job.completed", event_ref="job-1",
+        values={"finance.runway_months": 1.0},
+    )
+    assert outcomes[0].status == ERROR and outcomes[0].detail == TRIGGER_FAILED_MESSAGE
+    runs = (await db.execute(select(TriggerRunRow))).scalars().all()
+    assert "CANARY" not in json.dumps([r.action_result for r in runs], default=str)
+
+
 # ── P4-2 actions ──────────────────────────────────────────────────────────────
 
 

@@ -25,6 +25,7 @@ from app.core.currency_totals import (
     split_by_currency,
 )
 from app.services.coverage import annotate_series, extents_for, next_month
+from app.services.job_state import step_failed_message
 from app.services.ledger import BOOK
 from app.services.telemetry import trace_agent
 
@@ -358,6 +359,6 @@ async def run_cashflow(state: CFOState, config: AgentRunConfig) -> SkillResult:
                 f"alerts={len(alerts)}"
             ),
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("Cash flow agent failed for job=%s", state.get("job_id"))
-        return SkillResult(ok=False, detail=f"Cash flow error: {exc}", halt=True)
+        return SkillResult(ok=False, detail=step_failed_message("Nakit akışı"), halt=True)

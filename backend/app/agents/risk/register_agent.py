@@ -9,11 +9,15 @@ Pure calculation — no LLM required.
 from __future__ import annotations
 
 import csv
+import logging
 from collections import Counter
 from typing import Any
 
 from app.agents.narrative_guard import narrative_guard
 from app.agents.risk.state import RiskState, RiskStepLog
+from app.services.job_state import step_failed_message
+
+logger = logging.getLogger(__name__)
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -265,8 +269,9 @@ async def run_register_agent(state: RiskState, config: dict) -> dict[str, Any]:
             message=f"Scored {len(rows)} risks",
             metrics={"enterprise_risk_score": metrics["enterprise_risk_score"]},
         ))
-    except Exception as exc:
-        result["error"] = f"register_agent failed: {exc}"
-        logs.append(RiskStepLog(node="register_agent", status="failed", message=str(exc)))
+    except Exception:
+        logger.exception("Risk kaydı adımı başarısız (job=%s)", state.get("job_id"))
+        result["error"] = step_failed_message("Risk kaydı")
+        logs.append(RiskStepLog(node="register_agent", status="failed", message=step_failed_message("Risk kaydı")))
 
     return result

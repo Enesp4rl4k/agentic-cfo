@@ -21,6 +21,7 @@ from typing import Any
 
 from app.agents.cmo.state import CMOState
 from app.agents.narrative_guard import labels_skipped_ai_step
+from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
 
@@ -374,6 +375,6 @@ async def run_campaign_agent(state: CMOState, config: dict) -> dict[str, Any]:
         )
         return {"campaigns": metrics}
 
-    except Exception as exc:
+    except Exception:
         logger.exception("CMO CampaignAgent failed for job=%s", state.get("job_id"))
-        return {"campaigns": None, "error": f"CampaignAgent error: {exc}"}
+        return {"campaigns": None, "error": step_failed_message("Kampanya")}

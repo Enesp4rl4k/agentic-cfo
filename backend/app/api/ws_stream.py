@@ -22,6 +22,7 @@ from app.api import ws_auth
 from app.api.access import can_access
 from app.api.auth import get_current_user
 from app.core.client_ip import client_ip
+from app.core.log_safe import exc_summary
 from app.core.tenancy import set_current_tenant
 from app.models.user import User
 from app.platform.llm_egress import DataMode, effective_mode
@@ -60,7 +61,7 @@ def _error_text(exc: Exception) -> str:
 
     if isinstance(exc, LLMBudgetExceeded):
         return skip_note_tr(exc.reason)
-    return f"LLM yanıt hatası: {str(exc)[:200]}"
+    return "Yanıt şu an üretilemedi; biraz sonra yeniden deneyin. Sayısal analizleriniz etkilenmedi."
 
 
 async def _owns_job(job_id: str, user: Any) -> bool:
@@ -326,7 +327,7 @@ async def websocket_chat(
                     )
 
                 except Exception as exc:
-                    logger.error("Streaming error: %s", exc)
+                    logger.error("Streaming error org=%s: %s", own_org_id, exc_summary(exc))
                     await _send(websocket, {"type": "error", "message": _error_text(exc)})
 
             else:

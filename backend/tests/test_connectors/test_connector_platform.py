@@ -195,7 +195,8 @@ async def test_runner_records_fetch_failure(db, stub_connector):
     stub_connector.fetch = _boom  # type: ignore[assignment]
     result = await run_connector_sync(connector_name="stub", org_id="org-1", db=db)
     assert result.ok is False
-    assert "exploded" in (result.error or "")
+    assert "exploded" not in (result.error or "")  # the upstream's own text is logged, not stored
+    assert result.error and "karşı sistem" in result.error.lower()
 
     row = (await db.execute(
         ConnectorConnection.__table__.select().where(ConnectorConnection.org_id == "org-1")

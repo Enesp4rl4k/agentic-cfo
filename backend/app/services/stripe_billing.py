@@ -46,6 +46,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.log_safe import exc_summary
+
 logger = logging.getLogger(__name__)
 
 # ── Plan definitions ──────────────────────────────────────────────────────────
@@ -208,8 +210,8 @@ class StripeService:
             return {"url": session.url, "session_id": session.id, "error": None}
 
         except Exception as e:
-            logger.error("Stripe checkout session creation failed: %s", e)
-            return {"url": None, "session_id": None, "error": str(e)}
+            logger.error("Stripe checkout session creation failed org=%s: %s", org_id, exc_summary(e))
+            return {"url": None, "session_id": None, "error": "Ödeme sayfası şu an açılamadı; lütfen daha sonra tekrar deneyin."}
 
     async def create_billing_portal_session(
         self,
@@ -230,8 +232,8 @@ class StripeService:
             )
             return {"url": portal.url, "error": None}
         except Exception as e:
-            logger.error("Stripe portal session creation failed: %s", e)
-            return {"url": None, "error": str(e)}
+            logger.error("Stripe portal session creation failed customer=%s: %s", customer_id, exc_summary(e))
+            return {"url": None, "error": "Abonelik yönetim sayfası şu an açılamadı; lütfen daha sonra tekrar deneyin."}
 
     async def get_subscription(self, subscription_id: str) -> dict[str, Any] | None:
         """Fetch a subscription object from Stripe."""
@@ -264,8 +266,8 @@ class StripeService:
 
             return {"cancelled": True, "subscription_id": subscription_id, "error": None}
         except Exception as e:
-            logger.error("Stripe subscription cancellation failed: %s", e)
-            return {"cancelled": False, "error": str(e)}
+            logger.error("Stripe subscription cancellation failed subscription=%s: %s", subscription_id, exc_summary(e))
+            return {"cancelled": False, "error": "Abonelik iptali tamamlanamadı. Aboneliğinizin durumunu kontrol edip daha sonra tekrar deneyin."}
 
     def parse_webhook(self, payload: bytes, signature: str) -> Any | None:
         """
@@ -323,7 +325,7 @@ class StripeService:
 
         except Exception as e:
             logger.error("Stripe webhook handler error for %s: %s", event_type, e)
-            return {"processed": False, "error": str(e)}
+            return {"processed": False, "error": str(e)}  # customer-text: ok answers Stripe's webhook call, no person reads it
 
     async def _handle_checkout_completed(self, obj: dict, db: Any) -> dict:
         """Activate subscription after successful checkout."""

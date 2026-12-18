@@ -20,6 +20,7 @@ from typing import Any
 
 from app.agents.cmo.state import CMOState
 from app.agents.narrative_guard import labels_skipped_ai_step
+from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
 
@@ -320,6 +321,6 @@ async def run_cohort_agent(state: CMOState, config: dict) -> dict[str, Any]:
         )
         return {"cohorts": metrics}
 
-    except Exception as exc:
+    except Exception:
         logger.exception("CMO CohortAgent failed for job=%s", state.get("job_id"))
-        return {"cohorts": None, "error": f"CohortAgent error: {exc}"}
+        return {"cohorts": None, "error": step_failed_message("Kohort")}

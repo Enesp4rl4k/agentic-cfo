@@ -42,7 +42,9 @@ from typing import Any
 
 from app.core import degraded
 from app.core.clock import business_today
+from app.core.log_safe import exc_summary
 from app.services.ingest.feed import FeedFailed, pull_coverage
+from app.services.job_state import sync_failure_message
 
 logger = logging.getLogger(__name__)
 
@@ -524,10 +526,12 @@ class ScheduledSyncRunner:
             )
 
         except Exception as exc:
-            logger.error("ScheduledSync: error in %s: %s", schedule.schedule_id, type(exc).__name__)
+            logger.error("ScheduledSync: error in %s org=%s: %s", schedule.schedule_id, schedule.org_id, exc_summary(exc))
+            # Our own FeedFailed sentences are already plain Turkish; anything else is told by kind, never by its text.
+            said = str(exc) if isinstance(exc, FeedFailed) else sync_failure_message(exc)
             # State-based: a source that cannot pull (dormant, revoked, down) is reported ONCE per distinct reason, not as a
             # new failed run on every tick; the schedule's own last_status/last_error (persisted by run_due_syncs) say so.
-            repeat = schedule.last_status == SyncStatus.FAILED and (schedule.last_error or "") == str(exc)[:500]
+            repeat = schedule.last_status == SyncStatus.FAILED and (schedule.last_error or "") == said[:500]
             if sync_run_id is None and not repeat:
                 # The pull itself failed (before any run was opened): the failure is still a recorded run.
                 try:
@@ -545,14 +549,14 @@ class ScheduledSyncRunner:
                     row_count_canonical=0,
                     quality_score=None,
                     triggered_job_id=None,
-                    error_message=str(exc),
+                    error_message=said,
                 )
             return SyncResult(
                 schedule_id=schedule.schedule_id,
                 org_id=schedule.org_id,
                 source_type=schedule.source_type,
                 status=SyncStatus.FAILED,
-                error=str(exc),
+                error=said,
                 duration_ms=int(time.time() * 1000) - t0,
             )
 
@@ -712,13 +716,13 @@ class ScheduledSyncRunner:
             await save_company_context(ctx, db)
             await rebuild_semantic_snapshot(schedule.org_id, db, include_brief=True)
         except Exception as exc:
-            logger.warning("GitHub overlay persist failed: %s", exc)
+            logger.warning("GitHub overlay persist failed org=%s: %s", schedule.org_id, exc_summary(exc))
             return SyncResult(
                 schedule_id=schedule.schedule_id,
                 org_id=schedule.org_id,
                 source_type=schedule.source_type,
                 status=SyncStatus.FAILED,
-                error=str(exc),
+                error=sync_failure_message(exc),
                 duration_ms=duration,
             )
         activity = overlay.get("github_activity") or {}

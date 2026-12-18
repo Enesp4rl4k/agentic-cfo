@@ -38,6 +38,10 @@ FIRED = "fired"
 COOLDOWN = "cooldown"
 CONDITION_FALSE = "condition_false"
 ERROR = "error"
+TRIGGER_FAILED_MESSAGE = (
+    "Tetiklenen eylem tamamlanamadı. Eylemin ayarlarını kontrol edip yeniden deneyin; "
+    "sorun sürerse destek ekibine yazın (hata kodu: tetik_basarisiz)."
+)
 # Returned (not persisted) when the same event_ref was already handled.
 DUPLICATE = "duplicate"
 
@@ -194,7 +198,8 @@ async def _handle_one(
         logger.exception(
             "trigger %s action %s failed", trigger_id, definition.action_kind
         )
-        detail = f"{type(exc).__name__}: {exc}"
+        # Exactly ValueError is our own setup message ("requires a job_id"); anything else is told by one sentence.
+        detail = str(exc) if type(exc) is ValueError else TRIGGER_FAILED_MESSAGE
         run = await _record(
             db,
             org_id,

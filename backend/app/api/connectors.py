@@ -23,9 +23,11 @@ from app.api.auth import get_current_user
 from app.connectors import get_connector, has_connector, list_connectors, run_connector_sync
 from app.connectors.base import ConnectorError
 from app.connectors.crypto import encrypt_secret
+from app.core.log_safe import exc_summary, log_value
 from app.database import get_db
 from app.models.connector_connection import ConnectorConnection
 from app.models.user import User
+from app.services.job_state import sync_failure_message
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -100,9 +102,10 @@ async def connect_connector(
     try:
         health = await connector.health(config=body.config, secret=body.secret)
     except ConnectorError as exc:
-        raise HTTPException(status_code=400, detail=f"Bağlantı doğrulanamadı: {exc}") from exc
+        logger.warning("connector %s health check refused for org=%s: %s", log_value(name), org_id, exc_summary(exc))
+        raise HTTPException(status_code=400, detail=f"Bağlantı doğrulanamadı. {sync_failure_message(exc)}") from exc
     if not health.ok:
-        raise HTTPException(status_code=400, detail=f"Bağlantı doğrulanamadı: {health.detail}")
+        raise HTTPException(status_code=400, detail=f"Bağlantı doğrulanamadı. {health.detail}")
 
     row = (
         await db.execute(
@@ -148,7 +151,7 @@ async def sync_connector(
     try:
         result = await run_connector_sync(connector_name=name, org_id=org_id, db=db)
     except ConnectorError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        raise HTTPException(status_code=409, detail=str(exc)) from exc  # customer-text: ok our own sentence ("bağlantı yok", runner._load_connection)
     if result.not_connected:
         raise HTTPException(status_code=409, detail=result.error or "bağlantı yok")
     if not result.ok:
