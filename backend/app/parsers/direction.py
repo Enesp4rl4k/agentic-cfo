@@ -109,7 +109,7 @@ def parse_money(raw: Any) -> tuple[int, bool] | None:
         cents = int((Decimal(digits) * 100).to_integral_value(ROUND_HALF_UP))
     except ArithmeticError:
         return None
-    return cents, negative
+    return (cents, negative) if cents < 1 << 63 else None   # beyond the ledger's 64-bit integer: an id, not money
 
 
 def signed_money(raw: Any) -> int | None:

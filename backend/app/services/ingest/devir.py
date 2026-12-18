@@ -10,6 +10,7 @@ import re
 from app.parsers.acilis_satiri import OPENING_REASON, devir_satirlari, tr_para
 from app.parsers.direction import AMOUNT_COLUMNS, AMOUNT_VALUE_COLUMNS, BALANCE_ALIASES, norm_header
 from app.services.ingest.dosya_sinyalleri import isaretli_kurus, tutar_coz
+from app.services.ingest.ozet_zincir import ozet_satirlari
 
 _DATE_KEYS = ("date", "tarih", "islem tarihi")
 _DESCRIPTION_KEYS = ("description", "aciklama", "detay")
@@ -36,7 +37,9 @@ def devir_siniflari(
     dates = [_first(r, _DATE_KEYS) or None for r in rows]
     opening, ask = devir_satirlari(descs, amounts, bals, dates, uncoded, frozenset(notmoves))
     why = {i: OPENING_REASON.format(amount=tr_para(amounts[i] or 0)) for i in opening}
-    return why, ask
+    # Page totals / carry lines the balance chain proves moved no money (ozet_zincir): skipped with their reason.
+    totals = ozet_satirlari(descs, amounts, bals, dates, uncoded, frozenset(notmoves) | frozenset(why))
+    return {**totals, **why}, ask - set(totals)
 
 
 def metin_satiri(row: dict[str, str]) -> bool:
