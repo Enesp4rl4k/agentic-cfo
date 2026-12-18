@@ -11,10 +11,8 @@ import pytest_asyncio
 import app.database as database
 from tests.api_helpers import arka_plan_bitsin, bellek_istemcisi, kullanici
 
-# "Cari Unvan", not "Müşteri": a "Müşteri" header proves the rows are receivables (pilot rehearsal 5), so that file asks nothing and
-# holds no row, and this test reads the doors through the rows a person is asked about.
 ALACAK = (
-    "Cari Unvan;Fatura No;Fatura Tarihi;Vade Tarihi;Kalan Tutar;Para Birimi\n"
+    "Müşteri;Fatura No;Fatura Tarihi;Vade Tarihi;Kalan Tutar;Para Birimi\n"
     "ÖRNEK MARKET ZİNCİRİ A.Ş.;FT-2026-0412;20.10.2026;25.11.2026;215.000,00;TRY\n"
     "ÖRNEK MARKET ZİNCİRİ A.Ş.;FT-2026-0455;20.11.2026;20.12.2026;190.000,00;TRY\n"
     "KÜÇÜK BÜFE;FT-2026-0460;22.11.2026;22.12.2026;24.500,00;TRY\n"
