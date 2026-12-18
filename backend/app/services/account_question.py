@@ -77,3 +77,8 @@ async def rows_to_wait(db: AsyncSession | None, org_id: str | None, rows: list[d
         if any(bool(other[4]) != bool(account) for rows_ in others.values() for other in rows_ if other[1] == near):
             waiting += 1
     return waiting
+
+
+def new_rows(accepted: int, already: int | None, waiting: int) -> int | None:
+    """What the preview calls "new": accepted rows that are neither already there nor waiting for the account question."""
+    return None if already is None else max(accepted - already - waiting, 0)

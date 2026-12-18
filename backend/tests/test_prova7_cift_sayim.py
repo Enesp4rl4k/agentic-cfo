@@ -13,6 +13,9 @@ from sqlalchemy import select
 
 from app.models.analysis_job import AnalysisJob, JobStatus
 from app.models.canonical_transaction import CanonicalTransaction
+from app.models.direction_mapping import (
+    DirectionMapping,  # noqa: F401  (registers the table the preview reads)
+)
 from app.models.transaction import Transaction
 from app.services.account_question import rows_to_wait
 from app.services.ledger import append_job
@@ -124,3 +127,13 @@ async def test_the_result_says_what_is_in_the_totals_and_what_waits(client):
         assert held["totals"]["state"] == "awaiting_approval" and held["totals"]["active"] == 0
         assert await with_totals(db, job, None) is None
         assert await with_totals(db, job, {"processed": 2}) == {"processed": 2}     # no row counts: nothing to qualify
+
+
+def test_the_preview_does_not_call_waiting_rows_new():
+    """Finding 2: "Yeni eklenecek 5" next to "Daha önce yüklenmiş olabilir 5" said two things about the same rows."""
+    from app.services.account_question import new_rows
+
+    assert new_rows(5, 0, 5) == 0
+    assert new_rows(5, 2, 3) == 0
+    assert new_rows(5, 1, 0) == 4
+    assert new_rows(5, None, 5) is None          # the duplicate check could not run: no number is invented

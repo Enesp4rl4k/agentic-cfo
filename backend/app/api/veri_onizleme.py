@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.data_ingestion import _belgeyi_al, _uncertain_rows_wait
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
-from app.services.account_question import rows_to_wait
+from app.services.account_question import new_rows, rows_to_wait
 from app.services.account_scope import scope_of_result
 from app.services.ingest import schemas as S
 from app.services.ingest.ekle import (
@@ -281,6 +281,7 @@ async def _ekstre_onizle(
     gunler = sorted(g for g in (_gun(r) for r in [*kabul, *bekleyen]) if g)
     hesap = scope_of_result(patch)
     tekrar = await _tekrarlar(db, sahip.org_id, kabul, hesap)
+    bekleyecek = await rows_to_wait(db, sahip.org_id, kabul, hesap)
     olasi, olasi_kabul, olasi_bekleyen = await _olasi_mukerrer(db, sahip, kabul, bekleyen, hazir)
     ileri = ileri_tarihli([*kabul, *bekleyen])
     taban = await confirmed_base_of(db, sahip.org_id) if db is not None and sahip.org_id else None
@@ -290,8 +291,8 @@ async def _ekstre_onizle(
         "eslesme": _eslesme(hazir),
         "sayilar": {
             "okunan": int(counts.get("read", 0)) or len(kabul) + len(bekleyen), "kabul": len(kabul), "bekleyen": len(bekleyen),
-            "tekrar": tekrar, "yeni": None if tekrar is None else len(kabul) - tekrar, "hesaplanamayan": int(counts.get("unaccounted", 0)),
-            "olasi_mukerrer": olasi["adet"], "ileri_tarihli": ileri["adet"], "hesap_sorusu": await rows_to_wait(db, sahip.org_id, kabul, hesap),
+            "tekrar": tekrar, "yeni": new_rows(len(kabul), tekrar, bekleyecek), "hesaplanamayan": int(counts.get("unaccounted", 0)),
+            "olasi_mukerrer": olasi["adet"], "ileri_tarihli": ileri["adet"], "hesap_sorusu": bekleyecek,
         },
         "olasi_mukerrer": olasi,
         "sutun_kararlari": sutun_kararlari(hazir.karar_tablosu or hazir.tablo) if hazir.tablo is not None else [],

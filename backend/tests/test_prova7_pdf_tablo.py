@@ -95,6 +95,7 @@ async def test_ekstre_pdf_okunur_yonu_bakiye_zinciri_verir_ve_durum_kaydedilir(y
     s = await oku_pdf(yol, monkeypatch)
     kontrol_noktasina_yazilir(s["patch"])
     assert (s["giris"], s["cikis"]) == (3_237_500, 1_619_074)
+    assert all(r["category"] for r in s["kabul"])      # the `transactions.category` column is NOT NULL: the last step failed on this
     assert [r["description"] for r in s["kabul"]] == ["P1-1", "P1-2", "P1-3", "P1-4", "P1-5"]
     # the opening line is asked (one question), never counted; nothing else waits
     assert [r["description"] for r in s["bekleyen"]] == ["Devir"]
@@ -133,3 +134,15 @@ def test_hucre_toplama_tablo_olmayan_metne_dokunmaz():
     assert hucreleri_satira_topla(hucre).splitlines() == [
         "Tarih  Aciklama  Borc  Alacak  Bakiye", "01.12.2026  A  5,00  9,00", "02.12.2026  B  1,00  8,00",
     ]
+
+
+def test_a_direction_settled_from_the_balance_chain_brings_its_category():
+    """The plain-text PDF's rows reach the ledger with a direction read off the balance: their category is not left empty."""
+    from app.services.ingest.kategori_tamamla import fill_categories
+
+    rows = [{"type": "income", "category": None, "description": "SATIS"}, {"type": "expense", "category": None, "description": "KIRA"},
+            {"type": None, "category": None, "description": "?"}, {"type": "expense", "category": "tax_payment", "description": "VERGI"}]
+    fill_categories(rows)
+    assert rows[0]["category"] and rows[1]["category"]
+    assert rows[2]["category"] is None            # direction still unknown: chosen once a person gives it
+    assert rows[3]["category"] == "tax_payment"   # a category already there is never replaced
