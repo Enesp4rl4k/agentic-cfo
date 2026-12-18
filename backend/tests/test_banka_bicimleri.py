@@ -108,7 +108,7 @@ def test_fixture_dosyalari_uretecle_ayni() -> None:
         if d.uzanti == "xlsx":
             assert hucreler(yol.read_bytes()) == hucreler(d.veri), yol.name
         else:
-            assert yol.read_bytes() == d.veri, yol.name
+            assert yol.read_bytes().replace(b"\r\n", b"\n") == d.veri.replace(b"\r\n", b"\n"), yol.name   # git may store CRLF as LF
     assert (O.KLASOR / "manifest.json").read_text(encoding="utf-8") == O.manifest(list(DOSYALAR.values()))
 
 
