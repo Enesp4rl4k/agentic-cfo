@@ -104,7 +104,7 @@ describe("P&L and cash flow follow the payload's currency", () => {
       cashflow: cashflow({ currency: "TRY", base_state: "ambiguous", other_currencies: [{ currency: "USD", cash_in_cents: 5_000_000, cash_out_cents: 0, rows: 1 }] }),
     };
     const view = wrap(<PnLPage />);
-    expect(screen.getByTestId("base-currency-notice").textContent).toContain("Şirket para biriminizi seçin");
+    expect(screen.getByTestId("base-currency-notice").textContent).toContain("Şirket para birimi henüz seçilmedi");
     const lines = screen.getByTestId("pnl-per-currency").textContent ?? "";
     expect(lines).toMatch(/TRY: /);
     expect(lines).toMatch(/USD: /);
@@ -115,7 +115,7 @@ describe("P&L and cash flow follow the payload's currency", () => {
     view.unmount();
 
     const cash = wrap(<CashflowPage />);
-    expect(screen.getByTestId("base-currency-notice").textContent).toContain("Şirket para biriminizi seçin");
+    expect(screen.getByTestId("base-currency-notice").textContent).toContain("Şirket para birimi henüz seçilmedi");
     expect(screen.getByTestId("dominant-caption").textContent).toContain("yalnızca TRY");
     expect(cash.container.textContent).toMatch(/USD: /);
   });

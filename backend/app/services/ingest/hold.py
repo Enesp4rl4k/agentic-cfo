@@ -46,6 +46,8 @@ SUMMARY_SUSPECT = "summary_suspect"   # looks like a total / carried-balance lin
 BALANCE_MISMATCH = "balance_mismatch"   # this row's balance step does not reconcile
 OUTSIDE_CHAIN = "balance_outside_chain"   # no balance, in a statement whose other rows have one: nothing checks it
 WITH_DOCUMENT = "document_held_together"
+# The first row's amount is its own balance: a carried opening balance or a real first movement; nobody can tell (acilis_satiri).
+OPENING_QUESTION = {"income": "opening_or_deposit", "expense": "opening_or_withdrawal", None: "opening_or_movement"}
 
 
 def resolve_currency(
@@ -127,6 +129,8 @@ def row_reasons(row: dict[str, Any]) -> list[str]:
         reasons.append(BALANCE_MISMATCH)
     if row.get("outside_chain"):
         reasons.append(OUTSIDE_CHAIN)
+    if row.get("opening_question"):
+        reasons.append(OPENING_QUESTION.get(row.get("type"), OPENING_QUESTION[None]))
     if row.get("direction_file"):
         reasons.append(DIRECTION_FILE)
     elif row.get("type") not in ("income", "expense") and not row.get("balance_mismatch") and not row.get("outside_chain"):

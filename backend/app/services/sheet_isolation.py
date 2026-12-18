@@ -89,9 +89,12 @@ _TEXTS: dict[str, tuple[str, str]] = {
         "Dosya okunamadı: dosya bellek sınırını aştı; dosyayı daha küçük parçalara bölüp yükleyin.",
         "The file could not be read: it exceeded the memory limit; split the file into smaller parts and upload them separately.",
     ),
+    "sheet_not_excel": (
+        "Dosyanın adı .{ext} ile bitiyor ama içeriği bir Excel dosyası değil.",
+        "The file name ends in .{ext} but its content is not an Excel workbook.",
+    ),
     "sheet_unreadable": (
-        "Excel dosyası açılamadı; bozuk ya da parola korumalı olabilir. Parolayı kaldırıp ya da dosyayı "
-        "Excel'de yeniden kaydedip tekrar yükleyin.",
+        "Excel dosyası açılamadı; dosya bozuk ya da parola korumalı olabilir.",
         "The Excel file could not be opened; it may be damaged or password-protected. "
         "Remove the password or re-save it in Excel and upload it again.",
     ),
@@ -99,11 +102,12 @@ _TEXTS: dict[str, tuple[str, str]] = {
 
 
 class SheetOkunamadi(OkunamayanDosya):
-    """The spreadsheet or CSV was refused or could not be read safely. `str(exc)` is Turkish, then English."""
+    """The spreadsheet or CSV was refused or could not be read safely. `str(exc)` is Turkish only: it reaches the person
+    as it is (the English text stays in `.en` for an English-speaking API caller; it used to be appended to every refusal)."""
 
     def __init__(self, code: str, **params: Any) -> None:
         self.code = code if code in _TEXTS else "sheet_unreadable"
-        self.params = {"sheet": "", "members": 0, **params}
+        self.params = {"sheet": "", "members": 0, "ext": "xlsx", **params}
         super().__init__(self.user_text)
 
     @property
@@ -116,7 +120,7 @@ class SheetOkunamadi(OkunamayanDosya):
 
     @property
     def user_text(self) -> str:
-        return f"{self.tr}\n{self.en}"
+        return self.tr
 
 
 def limits_from_settings() -> dict[str, int]:
@@ -149,6 +153,8 @@ def read_sheets_full(data: bytes, ext: str) -> list[tuple[str | None, list[list[
     s = get_settings()
     ext = ext.lower().lstrip(".")
     limits = limits_from_settings()
+    if ext == "xlsx" and not data[:4].startswith(b"PK"):     # a workbook is a zip: plain text under that name is not one
+        raise SheetOkunamadi("sheet_not_excel", ext=ext)
     if len(data) > limits["max_bytes"]:
         raise SheetOkunamadi("sheet_too_large", size_mb=f"{len(data) / 1024 / 1024:.1f}", limit_mb=s.max_upload_size_mb)
     argv = [

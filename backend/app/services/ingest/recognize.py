@@ -34,6 +34,7 @@ from app.services.ingest.dosya_sinyalleri import (
 from app.services.ingest.mt940_tablo import ETIKET as MT940_ETIKET
 from app.services.ingest.mt940_tablo import UZANTILAR as MT940_UZANTILARI
 from app.services.ingest.mt940_tablo import mt940_oku
+from app.services.ingest.pdf_kaniti import pdf_finansal_kaniti
 from app.services.ingest.table import (
     OkunamayanDosya,
     Tablo,
@@ -89,6 +90,8 @@ class Tanima:
     satir_sayisi: int = 0
     sayfa: str | None = None
     ozet: str = ""
+    # The file itself cannot be read (damaged, wrong kind of file, empty): asking "which type is it?" is pointless, it is refused.
+    okunamaz: bool = False
     tablo: Tablo | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -290,6 +293,8 @@ def tani(veri: bytes, dosya_adi: str) -> Tanima:
     if uzanti == "xml" and edefter_turu(veri) == "e-Defter yevmiye defteri":
         return Tanima(KESIN, tur=FINANSAL_BELGE, alan="cfo", etiket="e-Defter yevmiye defteri",
                       ozet="Yevmiye defteri: gelir tablosu tahakkuk esasıyla okunacak.")
+    if uzanti == "pdf" and (neden := pdf_finansal_kaniti(veri)) is not None:
+        return Tanima(TANINMADI, ozet=neden, okunamaz=True)
     if uzanti in ("pdf", "xml"):
         return Tanima(KESIN, tur=FINANSAL_BELGE, alan="cfo", etiket="Finansal belge (ekstre / fatura)",
                       ozet="Finansal belge: banka ekstresi, e-Fatura ya da makbuz olarak okunacak.")
@@ -304,12 +309,12 @@ def tani(veri: bytes, dosya_adi: str) -> Tanima:
     try:
         sayfalar = satirlari_oku(veri, uzanti)
     except OkunamayanDosya as exc:
-        return Tanima(TANINMADI, ozet=str(exc))
+        return Tanima(TANINMADI, ozet=str(exc), okunamaz=True)
 
     if not any(not bos(c) for _ad, rows in sayfalar for row in rows for c in row):
-        return Tanima(TANINMADI, ozet=DOSYA_BOS_METNI)
+        return Tanima(TANINMADI, ozet=DOSYA_BOS_METNI, okunamaz=True)
     if uzanti != "xls" and _ikili_mi(sayfalar):      # bozuk eski .xls: aşağıdaki açıklama ("Excel (.xlsx) olarak kaydedin") daha yararlı
-        return Tanima(TANINMADI, ozet=OKUNAMAYAN_DOSYA_METNI)
+        return Tanima(TANINMADI, ozet=OKUNAMAYAN_DOSYA_METNI, okunamaz=True)
     sonuclar: list[Tanima] = []
     for ad, rows in sayfalar:
         tablo = tabloyu_bul(rows, BILINEN, sayfa=ad)

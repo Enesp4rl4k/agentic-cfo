@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useWaitingCounts } from "@/hooks/useWaitingCounts";
 import { IngestCounts } from "@/components/held-rows/IngestCounts";
 import { baslangicDurumu, firmaOlustur, type BaslangicDurumu } from "@/lib/api/baslangic";
 import { kurulumAdimlari } from "@/lib/kurulum-adimlari";
@@ -165,10 +166,22 @@ function Hesaplaniyor() {
 }
 
 /** Every required step done (Hazır artboard): the first report is ready and where to read it. */
-function Hazir() {
+function Hazir({ bekleyen = 0 }: Readonly<{ bekleyen?: number }>) {
   const { t } = useI18n();
   const copy = t.baslangic.ready;
   const { focusMode } = useOrgSettings();
+  // A decision waiting in the approvals queue: "ready" is not said (the same list the page's analysis step counts).
+  if (bekleyen > 0) {
+    return (
+      <section className="flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-6 text-center" data-testid="kurulum-bekleyen">
+        <h2 className="tc-display m-0 text-[28px] leading-tight">{copy.waitingTitle.replace("{count}", String(bekleyen))}</h2>
+        <p className="m-0 max-w-md text-sm text-muted-foreground">{copy.waitingBody.replace("{count}", String(bekleyen))}</p>
+        <Button asChild className="min-h-[44px]">
+          <Link href="/onay">{copy.toApprovals}</Link>
+        </Button>
+      </section>
+    );
+  }
   return (
     <section className="flex flex-col items-center gap-3 rounded-xl border-[1.5px] bg-card px-6 py-8 text-center" style={{ borderColor: "var(--tc-ember)" }}>
       <span className="text-foreground" aria-hidden="true">
@@ -219,6 +232,11 @@ function Adimlar({
   const { zorunlu, tamam: tamamSayisi, toplam: ADIM_SAYISI } = kurulumAdimlari(durum, radar.data?.starting_cash_cents != null);
   const [firmaTamam, veriTamam, analizTamam, radarTamam] = zorunlu;
   const siradaki = zorunlu.findIndex((x) => !x); // -1 → hepsi tamam
+  // "Setup complete / first report ready" is a claim about the whole: not made while a decision still waits for a person,
+  // nor while that is not yet known. The count is the one the approvals badge and /onay show (`useWaitingCounts`).
+  const waiting = useWaitingCounts();
+  const bekleyenKarar = waiting.total;
+  const bilinir = !waiting.loading && !waiting.failed;
 
   const d = (i: number): AdimDurumu =>
     zorunlu[i] ? "tamam" : i === siradaki ? "sirada" : "bekliyor";
@@ -228,16 +246,18 @@ function Adimlar({
       <div className="space-y-2">
         <div className="flex items-baseline justify-between text-sm">
           <span className="font-medium">
-            {tamamSayisi === ADIM_SAYISI
-              ? bs.progress.complete
-              : bs.progress.count.replace("{done}", String(tamamSayisi)).replace("{total}", String(ADIM_SAYISI))}
+            {tamamSayisi === ADIM_SAYISI && bekleyenKarar > 0
+              ? bs.progress.completeWaiting.replace("{count}", String(bekleyenKarar))
+              : tamamSayisi === ADIM_SAYISI && bilinir
+                ? bs.progress.complete
+                : bs.progress.count.replace("{done}", String(tamamSayisi)).replace("{total}", String(ADIM_SAYISI))}
           </span>
           <span className="text-muted-foreground">{tamamSayisi}/{ADIM_SAYISI}</span>
         </div>
         <Progress value={(tamamSayisi / ADIM_SAYISI) * 100} aria-label={bs.progress.aria} />
       </div>
 
-      {tamamSayisi === ADIM_SAYISI && <Hazir />}
+      {tamamSayisi === ADIM_SAYISI && (bilinir || bekleyenKarar > 0) && <Hazir bekleyen={bekleyenKarar} />}
 
       <div className="space-y-3">
         <Adim

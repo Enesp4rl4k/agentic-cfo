@@ -336,7 +336,8 @@ def test_balance_alone_can_read_a_statement_that_says_nothing_else() -> None:
     # the first row has no balance before it: it waits on its own, the rest are read from the arithmetic
     assert [r["type"] for r in rows] == [None, "expense", "income", "expense"]
     assert all("direction_file" not in r for r in rows)
-    assert row_reasons({**rows[0], "currency": "TRY"}) == ["direction_unknown"]
+    # A row named "Açılış" whose amount is not its balance also carries the opening question (prova 6): it may be a carry-over.
+    assert row_reasons({**rows[0], "currency": "TRY"}) == ["opening_or_movement", "direction_unknown"]
 
 
 def test_both_columns_filled_holds_that_row_only() -> None:

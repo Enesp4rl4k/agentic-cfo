@@ -97,8 +97,12 @@ async def existing_rows(db: AsyncSession, org_id: str, ids: list[str]) -> dict[s
 
 async def others_by_money(
     db: AsyncSession, org_id: str, job_id: str, days: list[date]
-) -> dict[tuple[int, str, str], list[tuple[date, str, str, str]]]:
-    """Rows from other uploads around these dates: what a new row might repeat."""
+) -> dict[tuple[int, str, str], list[tuple[date, str, str, str, str]]]:
+    """Rows from other uploads around these dates: what a new row might repeat. Each carries the account its statement
+    states ("" when it states none): a row of another account is not a repeat (`repeats`)."""
+    from app.models.analysis_job import AnalysisJob
+    from app.services.account_scope import scope_of_meta
+
     window = timedelta(days=DUPLICATE_WINDOW_DAYS)
     rows = await db.execute(
         select(
@@ -118,11 +122,15 @@ async def others_by_money(
             CanonicalTransaction.transaction_date <= datetime.combine(max(days) + window, time.max, UTC),
         )
     )
-    found: dict[tuple[int, str, str], list[tuple[date, str, str, str]]] = defaultdict(list)
+    rows = list(rows)
+    metas = dict((await db.execute(select(AnalysisJob.id, AnalysisJob.result_metadata).where(
+        AnalysisJob.id.in_({r.source_job_id for r in rows if r.source_job_id})))).all()) if rows else {}
+    found: dict[tuple[int, str, str], list[tuple[date, str, str, str, str]]] = defaultdict(list)
     for r in rows:
         if r.source_job_id != job_id:
             found[(r.amount_cents, r.direction, r.basis)].append(
-                (day_of(r.transaction_date), r.id, r.source_record_id, normalise(r.currency))
+                (day_of(r.transaction_date), r.id, r.source_record_id, normalise(r.currency),
+                 scope_of_meta(metas.get(r.source_job_id)) or "")
             )
     return found
 
@@ -132,7 +140,7 @@ def _is_document_key(record_id: str) -> bool:
 
 
 def repeats(
-    others: dict[tuple[int, str, str], list[tuple[date, str, str, str]]], tx: Transaction, record_id: str
+    others: dict[tuple[int, str, str], list[tuple[date, str, str, str, str]]], tx: Transaction, record_id: str
 ) -> str | None:
     """The nearest row this one may repeat in the duplicate window, if any is close enough.
 
@@ -145,8 +153,9 @@ def repeats(
     day = day_of(tx.transaction_date)
     near = [
         (abs((other - day).days), row_id)
-        for other, row_id, other_record_id, other_currency in others.get((tx.amount_kurus, tx.type, basis_of(tx)), [])
+        for other, row_id, other_record_id, other_currency, other_account in others.get((tx.amount_kurus, tx.type, basis_of(tx)), [])
         if abs((other - day).days) <= DUPLICATE_WINDOW_DAYS
+        and not (getattr(tx, "account_scope", "") and other_account and tx.account_scope != other_account)
         and not (_is_document_key(record_id) and _is_document_key(other_record_id))
         and same_currency(tx.currency, other_currency)
     ]
@@ -210,7 +219,7 @@ def _is_unique_document_key(record_id: str) -> bool:
 
 async def same_document_other_id(
     db: AsyncSession, tx: Transaction, record_id: str,
-    others: dict[tuple[int, str, str], list[tuple[date, str, str, str]]],
+    others: dict[tuple[int, str, str], list[tuple[date, str, str, str, str]]],
     aliases: dict[str, str], cache: dict[str, list[Transaction]],
 ) -> str | None:
     """The row this document may be, when it was read under a different kind of identity.
@@ -227,7 +236,7 @@ async def same_document_other_id(
         return None
     mine_unique = _is_unique_document_key(record_id)
     day = day_of(tx.transaction_date)
-    for other_day, row_id, other_record_id, other_currency in others.get(
+    for other_day, row_id, other_record_id, other_currency, _account in others.get(
         (tx.amount_kurus, tx.type, basis_of(tx)), []
     ):
         if (
@@ -283,9 +292,12 @@ async def hold_reason(
 
 
 async def job_transactions(db: AsyncSession, job_id: str) -> list[Transaction]:
-    return list((await db.execute(
+    from app.services.account_scope import scope_of_job, stamp
+
+    rows = list((await db.execute(
         select(Transaction).where(Transaction.job_id == job_id).order_by(Transaction.transaction_date)
     )).scalars().all())
+    return stamp(rows, await scope_of_job(db, job_id))
 
 
 async def load_aliases(db: AsyncSession, org_id: str) -> dict[str, str]:

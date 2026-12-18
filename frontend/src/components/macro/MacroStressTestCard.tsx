@@ -111,10 +111,10 @@ export function MacroStressTestCard() {
   const liveMacro = macro && macroProvenance(macro.data_source) === "real" ? macro : null;
   const live = liveMacro !== null;
   const tickers = [
-    { label: m.usdTry, icon: DollarSign, value: liveMacro ? fmtRate(liveMacro.usd_try) : m.unavailable },
-    { label: m.eurTry, icon: Euro, value: liveMacro ? fmtRate(liveMacro.eur_try) : m.unavailable },
-    { label: m.policyRate, icon: Percent, value: liveMacro ? fmtPct(liveMacro.policy_rate_pct) : m.unavailable },
-    { label: m.inflation, icon: Percent, value: liveMacro ? fmtPct(liveMacro.inflation_pct) : m.unavailable },
+    { label: m.usdTry, icon: DollarSign, value: liveMacro?.usd_try != null ? fmtRate(liveMacro.usd_try) : m.unavailable },
+    { label: m.eurTry, icon: Euro, value: liveMacro?.eur_try != null ? fmtRate(liveMacro.eur_try) : m.unavailable },
+    { label: m.policyRate, icon: Percent, value: liveMacro?.policy_rate_pct != null ? fmtPct(liveMacro.policy_rate_pct) : m.unavailable },
+    { label: m.inflation, icon: Percent, value: liveMacro?.inflation_pct != null ? fmtPct(liveMacro.inflation_pct) : m.unavailable },
   ];
 
   const sliders: {

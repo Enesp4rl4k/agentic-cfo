@@ -93,7 +93,13 @@ export const NAV_GROUPS: { label: MenuGroupKey; items: NavEntry[] }[] = [
 ];
 
 /** The entries of the experimental group, by path. */
-export const EXPERIMENTAL_HREFS: readonly string[] = NAV_GROUPS.filter((g) => g.label === EXPERIMENTAL_GROUP).flatMap((g) => g.items.map((i) => i.href));
+export const EXPERIMENTAL_HREFS: readonly string[] = [
+  ...NAV_GROUPS.filter((g) => g.label === EXPERIMENTAL_GROUP).flatMap((g) => g.items.map((i) => i.href)),
+  // Reachable only by typing the address (no menu entry): the first shows fixed macro figures, the second a benchmark that
+  // does not exist for the pilot. Closed in focus mode like the rest (pilot rehearsal 6, finding 3).
+  "/analytics",
+  "/comparison",
+];
 
 /** Whether an in-app path (query and hash ignored) is an experimental screen or one below it. */
 export function isExperimentalHref(path: string): boolean {

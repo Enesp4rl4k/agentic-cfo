@@ -7,10 +7,13 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const { api, session } = vi.hoisted(() => ({
+const { api, session, waiting } = vi.hoisted(() => ({
   api: { baslangicDurumu: vi.fn(), firmaOlustur: vi.fn() },
   session: { update: vi.fn(), orgId: null as string | null },
+  // The decisions waiting for a person, as the approvals badge counts them (hooks/useWaitingCounts).
+  waiting: { total: 0, loading: false, failed: false },
 }));
+vi.mock("@/hooks/useWaitingCounts", () => ({ useWaitingCounts: () => waiting }));
 vi.mock("@/lib/api/baslangic", () => api);
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ status: "authenticated", data: { user: { orgId: session.orgId, role: "owner" } }, update: session.update }),
@@ -70,6 +73,7 @@ describe("Başlangıç", () => {
     session.update.mockReset();
     session.update.mockResolvedValue(null);
     session.orgId = null;
+    Object.assign(waiting, { total: 0, loading: false, failed: false });
     window.localStorage.clear();
     ledgerSpies.getCashRadar.mockReset();
     ledgerSpies.getCashRadar.mockResolvedValue(radar());
@@ -230,6 +234,34 @@ describe("Başlangıç", () => {
     expect(await screen.findByText("İlk raporun hazır")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nakit radarını aç" })).toHaveAttribute("href", "/nakit-radari");
     expect(screen.getByRole("link", { name: "Seyir Defteri'ni aç" })).toHaveAttribute("href", "/bulten");
+  });
+
+  it("does not say the setup is complete or the report ready while a decision waits in the approvals queue", async () => {
+    // pilot rehearsal 6, finding 4: "Kurulum tamam 4/4 · İlk raporun hazır" stood above one decision nobody had answered
+    waiting.total = 1;   // a role result waits for approval: it is not in `onay_bekleyen`, it is in the badge's count
+    api.baslangicDurumu.mockResolvedValue(durum({ tamamlanan_analiz: 1 }));
+    renderPage();
+    expect(await screen.findByText("Kurulum adımları tamam; 1 karar bekliyor")).toBeInTheDocument();
+    expect(screen.queryByText("Kurulum tamam")).toBeNull();
+    expect(screen.queryByText("İlk raporun hazır")).toBeNull();
+    expect(screen.getByTestId("kurulum-bekleyen").textContent).toContain("Onay bekleyenler'de 1 karar duruyor.");
+    expect(screen.getByRole("link", { name: "Onay bekleyenler'i aç" })).toHaveAttribute("href", "/onay");
+  });
+
+  it("states the waiting count of every decision, not only the first", async () => {
+    waiting.total = 2;
+    api.baslangicDurumu.mockResolvedValue(durum({ tamamlanan_analiz: 2 }));
+    renderPage();
+    expect(await screen.findByText("Kurulum adımları tamam; 2 karar bekliyor")).toBeInTheDocument();
+  });
+
+  it("does not claim completeness while the waiting count is not known yet or could not be read", async () => {
+    Object.assign(waiting, { loading: true });
+    api.baslangicDurumu.mockResolvedValue(durum({ tamamlanan_analiz: 1 }));
+    renderPage();
+    await screen.findByText(/4 adımdan/);
+    expect(screen.queryByText("Kurulum tamam")).toBeNull();
+    expect(screen.queryByText("İlk raporun hazır")).toBeNull();
   });
 
   it("does not say the report is ready while a step is still open", async () => {
