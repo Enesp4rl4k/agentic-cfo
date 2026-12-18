@@ -53,6 +53,8 @@ export default function BaglanPage() {
   // Bank statements read and shown back, waiting for the person to confirm. Nothing of them is stored yet.
   const [onizlemeler, setOnizlemeler] = useState<Record<string, OnizlemeSonucu>>({});
   const [onayHatasi, setOnayHatasi] = useState<Record<string, string>>({});
+  // The preview said which rows had no currency and took the company's confirmed one; the result card keeps saying it.
+  const [paraNotlari, setParaNotlari] = useState<Record<string, { count: number; code: string }>>({});
   const [dosyalar, setDosyalar] = useState<Record<string, File>>({});
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
@@ -124,11 +126,15 @@ export default function BaglanPage() {
   async function onizlemeyiOnayla(dosya: string) {
     const f = dosyalar[dosya];
     const imza = onizlemeler[dosya]?.onizleme?.imza;
+    const para = onizlemeler[dosya]?.onizleme?.para;
     if (!f || !imza) return;
     setYukleniyor(true);
     setOnayHatasi((h) => ({ ...h, [dosya]: "" }));
     try {
       await ekle([f], undefined, { [dosya]: imza });
+      if (para && para.varsayilan_uygulanan > 0 && para.taban_onayli) {
+        setParaNotlari((prev) => ({ ...prev, [dosya]: { count: para.varsayilan_uygulanan, code: para.taban_onayli as string } }));
+      }
       setOnizlemeler((prev) => omit(prev, dosya));
     } catch (e) {
       const durum = (e as { response?: { status?: number } }).response?.status;
@@ -271,6 +277,7 @@ export default function BaglanPage() {
                 turler={turler}
                 mesgul={yukleniyor}
                 tekrarGonderilebilir={Boolean(dosyalar[s.dosya])}
+                paraNotu={paraNotlari[s.dosya]}
                 onSec={(tur) => buTurdeEkle(s.dosya, tur)}
               />
             ))}
@@ -330,12 +337,13 @@ function TurGrubu({ baslik, liste }: Readonly<{ baslik: string; liste: TurSecene
 }
 
 function DosyaKarti({
-  sonuc, turler, mesgul, tekrarGonderilebilir, onSec,
+  sonuc, turler, mesgul, tekrarGonderilebilir, paraNotu, onSec,
 }: {
   sonuc: DosyaSonucu;
   turler: TurSecenegi[];
   mesgul: boolean;
   tekrarGonderilebilir: boolean;
+  paraNotu?: { count: number; code: string };
   onSec: (tur: string) => void;
 }) {
   const [acik, setAcik] = useState(false);
@@ -379,6 +387,11 @@ function DosyaKarti({
             <p className="text-xs text-muted-foreground">
               {sonuc.mesaj ?? tanima.ozet}
             </p>
+            {durum === "eklendi" && paraNotu && (
+              <p className="text-xs text-muted-foreground" data-testid="ingest-currency-assumed">
+                {t.heldRows.ingestCurrencyAssumed.replace("{code}", paraNotu.code).replace("{count}", String(paraNotu.count))}
+              </p>
+            )}
           </div>
           {durum === "eklendi" && sonuc.sayfa && isLinkOffered(sonuc.sayfa, focusMode) && (
             <Link href={sonuc.sayfa} className="shrink-0 text-xs font-medium text-primary hover:underline">

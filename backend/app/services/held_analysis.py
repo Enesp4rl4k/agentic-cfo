@@ -116,8 +116,8 @@ def has_no_rows(job: AnalysisJob) -> bool:
     return isinstance(ingest, dict) and not int(ingest.get("processed") or 0) and not int(ingest.get("held") or 0)
 
 
-async def live_counts(db: AsyncSession, org_id: str | None, job_ids: list[str]) -> dict[str, int]:
-    """Rows of each job that wait for a person now (status pending); a job with none maps to 0."""
+async def live_counts(db: AsyncSession, org_id: str | None, job_ids: list[str], status: str | None = None) -> dict[str, int]:
+    """Rows of each job that wait for a person now (status pending, or the `status` asked for); a job with none maps to 0."""
     if not org_id or not job_ids:
         return {}
     from sqlalchemy import func
@@ -126,10 +126,22 @@ async def live_counts(db: AsyncSession, org_id: str | None, job_ids: list[str]) 
 
     found = dict((await db.execute(
         select(HeldTransaction.job_id, func.count())
-        .where(HeldTransaction.org_id == org_id, HeldTransaction.status == PENDING, HeldTransaction.job_id.in_(job_ids))
+        .where(HeldTransaction.org_id == org_id, HeldTransaction.status == (status or PENDING), HeldTransaction.job_id.in_(job_ids))
         .group_by(HeldTransaction.job_id)
     )).all())
     return {j: int(found.get(j) or 0) for j in job_ids}
+
+
+def ingest_now(ingest: dict[str, Any] | None, waiting: int | None, released: int) -> dict[str, Any] | None:
+    """The upload's row counts as they stand now: the rows still waiting, and the saved ones including those a person
+    released since. The run recorded the counts of the upload moment; shown as they were they said "6 waiting, 0 saved"
+    next to a list that already read 5 waiting. Without a live count (None) the record is returned as it is."""
+    if not ingest or waiting is None:
+        return ingest
+    at_upload = int(ingest.get("held") or 0)
+    if waiting == at_upload:
+        return ingest
+    return {**ingest, "held": waiting, "processed": int(ingest.get("processed") or 0) + released, "summary": ""}
 
 
 def describe(job: AnalysisJob, live_held: int | None = None) -> dict[str, Any]:

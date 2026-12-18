@@ -44,7 +44,7 @@ describe("Nakit Radarı: an old freshest statement", () => {
     show(radar(STALE));
     const headline = await screen.findByTestId("stale-verdict");
     expect(headline.textContent).toContain("Son ekstre 4 Mayıs 2024 — 274 gün önce. Bu haftanın nakit durumu bu veriyle söylenemez.");
-    expect(within(headline).getByRole("link", { name: "Güncel ekstreyi yükleyin" }).getAttribute("href")).toBe("/baglan");
+    expect(within(headline).getByRole("link", { name: "Güncel ekstre yükle" }).getAttribute("href")).toBe("/baglan");
     expect(document.body.textContent).not.toMatch(VERDICT);
   });
 
@@ -96,7 +96,7 @@ describe("Nakit Radarı: a stale second account next to a current one", () => {
     expect(line.textContent).toContain("banka_akbank_csv.csv: son ekstre 24 Mart 2024 (267 gün önce), bakiyesi");
     expect(line.textContent).toContain("bakiyesi ₺5.975.960 —");
     expect(line.textContent).toContain("güncel olmadığı için kasaya eklenmedi.");
-    expect(within(line).getByRole("link", { name: "Güncel ekstreyi yükleyin." }).getAttribute("href")).toBe("/baglan");
+    expect(within(line).getByRole("link", { name: "Güncel ekstre yükle" }).getAttribute("href")).toBe("/baglan");
     expect(screen.getAllByText("₺80.000").length).toBeGreaterThan(0); // the starting cash is the current account's alone
   });
 

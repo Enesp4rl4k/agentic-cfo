@@ -229,7 +229,7 @@ async def assemble_monday_briefing(
         top_rec = max(week_1.receivables, key=lambda r: r["amount_cents"])
         action_type = "collection_followup"
         action_title = f"Tahsilat takibi: {top_rec.get('counterparty') or 'Müşteri'}"
-        action_detail = f"{_fmt(top_rec['amount_cents'], radar.currency)} tutarındaki alacağın zamanında tahsilatını teyit edin."
+        action_detail = f"{_fmt(top_rec['amount_cents'], radar.currency)} tutarındaki alacağın bu hafta tahsil edilmesi bekleniyor."
         action_amount = top_rec["amount_cents"]
         action_items = [] if top_rec.get("instrument") in ("recurring", "tax") else [item_ref(top_rec, "receivable", radar.currency)]
     else:
@@ -405,8 +405,8 @@ async def record_briefing_response(
         raise ValueError(f"response must be one of {valid_responses}, got: {response}")
     if briefing.action_type == bstate.NO_ACTION or not briefing.action_title:
         raise BriefingNoAction(
-            "Bu bültende yanıtlanacak bir eylem yok: şirketiniz için henüz yeterli veri yok. "
-            "Önce banka ekstrenizi ve faturalarınızı yükleyin."
+            "Bu bültende yanıtlanacak bir eylem yok: şirketiniz için henüz yeterli veri yok; "
+            "banka ekstresi ve faturalar yüklenince bülten hazırlanır."
             if not briefing.has_data
             else "Bu bültende yanıtlanacak bir eylem yok; bir karar kaydı açılmadı."
         )
@@ -417,8 +417,8 @@ async def record_briefing_response(
         return earlier
     if seen_fingerprint != briefing.fingerprint:
         raise BriefingChanged(
-            "Bülten siz gördükten sonra değişti (yeni veri geldi). "
-            "Güncel bülteni okuyup yeniden yanıtlayın."
+            "Bülten siz gördükten sonra değişti (yeni veri geldi); yanıtınız kaydedilmedi, "
+            "güncel bülten ekranda."
         )
 
     # "Yaptım" is the owner's word, not a verified fact: nothing here has seen the payment.

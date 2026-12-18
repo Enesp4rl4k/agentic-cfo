@@ -54,7 +54,7 @@ async def test_no_data_says_not_enough_data_and_proposes_nothing(client):
     b = await _briefing(client, org_id)
     assert (b.has_data, b.state, b.balance_known) == (False, "no_data", False)
     _no_calm(b)
-    assert "henüz veri yok" in b.sentence_radar and "yükleyin" in b.sentence_action
+    assert "henüz veri yok" in b.sentence_radar and "yüklendikten sonra" in b.sentence_action
     assert b.upload_path == "/baglan" and b.runway_line == ""
 
 

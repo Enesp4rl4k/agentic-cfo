@@ -279,7 +279,7 @@ def _bank_matched_line(matched: list[dict[str, Any]], currency: str) -> str | No
     parts = [x for x in (
         f"{_fmt(inflow, currency)} alacak" if inflow else "", f"{_fmt(outflow, currency)} borç" if outflow else "") if x]
     return (
-        f"Bankada eşleşen ödeme var, onaylayın: {len(matched)} faturanın ({' ve '.join(parts)}) bir banka hareketiyle "
+        f"Bankada eşleşen ödeme var: {len(matched)} faturanın ({' ve '.join(parts)}) bir banka hareketiyle "
         "eşleşme önerisi bekliyor. Bu tutarlar haftalarda hâlâ sayılıyor; ödeme banka bakiyesinde zaten olabileceği için "
         "iki kez sayılmış olabilirler. Eşleşmeyi onaylarsanız haftalardan çıkarılırlar; reddederseniz sayılmaya devam eder."
     )

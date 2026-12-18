@@ -122,6 +122,12 @@ async def baslangic(
     held = await held_analysis.list_held(db, org_id, current_user.id)
     held = [j for j in held if not held_analysis.has_no_rows(j)]  # an analysis with no row in it has nothing to approve: not a waiting decision
 
+    # The rows waiting NOW, one count for this page and for the approvals list (`analysis.py` asks the same function): the run's
+    # own record is the count of the upload moment and read "6 waiting" after one of them was answered.
+    ids = [j.id for j in held] + ([son.id] if son is not None else [])
+    waiting = await held_analysis.live_counts(db, org_id, ids)
+    released = await held_analysis.live_counts(db, org_id, ids, status="released")
+
     parasut = None
     eposta = False
     if org_id:
@@ -150,7 +156,7 @@ async def baslangic(
                 "dosya": son.filename,
                 "hata": son.error_message,
                 "olusturma": son.created_at.isoformat() if son.created_at else None,
-                "ingest": (son.result_metadata or {}).get("ingest"),
+                "ingest": held_analysis.ingest_now((son.result_metadata or {}).get("ingest"), waiting.get(son.id) if org_id else None, released.get(son.id, 0)),
             },
             "tamamlanan_analiz": tamamlanan,
             "analizler": {
@@ -164,7 +170,7 @@ async def baslangic(
                     "id": j.id,
                     "dosya": j.filename,
                     "guven": float(j.min_confidence) if j.min_confidence is not None else None,
-                    "nedenler": held_analysis.why_held(j),
+                    "nedenler": held_analysis.why_held(j, waiting.get(j.id) if org_id else None),
                     "bakiye_kanitli": held_analysis.proves_balance(j),
                     "olusturma": j.created_at.isoformat() if j.created_at else None,
                 }

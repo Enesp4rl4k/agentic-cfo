@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Download,
@@ -26,6 +27,8 @@ import { fetchWithAuth } from "@/lib/api/client";
 import { formatMoment } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
+import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { DECISIONS_ROUTE, WEEK_PRINT_ROUTE } from "@/lib/routes";
 import { PageHead } from "@/components/brand-app/PageHead";
 import { ForecastScorecard } from "@/components/radar/ForecastScorecard";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
@@ -358,13 +361,39 @@ function EmptyReports() {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
+/**
+ * What a pilot company can take out of the product: the weekly summary on paper and the decision history as a
+ * spreadsheet. The generated analysis reports (full report, P&L, forecast with random trials) rest on assumptions the
+ * pilot does not promise and their preview reads a file that may not exist, so a focus-mode company is not offered them.
+ */
+function PilotExports() {
+  const { t } = useI18n();
+  const rep = t.reports.pilotExports;
+  return (
+    <section className="space-y-2" data-testid="pilot-exports">
+      <p className="text-sm text-muted-foreground">{rep.intro}</p>
+      <ul className="space-y-2">
+        <li className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
+          <Link href={WEEK_PRINT_ROUTE} className="font-medium text-primary underline-offset-4 hover:underline">{rep.weekLabel}</Link>
+          <p className="mt-0.5 text-xs text-muted-foreground">{rep.weekNote}</p>
+        </li>
+        <li className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
+          <Link href={DECISIONS_ROUTE} className="font-medium text-primary underline-offset-4 hover:underline">{rep.decisionsLabel}</Link>
+          <p className="mt-0.5 text-xs text-muted-foreground">{rep.decisionsNote}</p>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
 export default function ReportsPage() {
+  const { focusMode } = useOrgSettings();
   const searchParams = useSearchParams();
   const linked = searchParams.get("job");
   const [chosen, setChosen] = useState<string | null>(null);
 
   const { data: jobs, isLoading: jobsLoading, isError: jobsError } = useJobs();
-  const jobId = pickReportJob(jobs, chosen, linked);
+  const jobId = focusMode ? null : pickReportJob(jobs, chosen, linked);
   const finished = (jobs ?? [])
     .filter((j) => j.status === "completed")
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -376,10 +405,12 @@ export default function ReportsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-8">
-      <PageHead step={3} title={rep.title} subtitle={rep.subtitle} />
+      <PageHead step={3} title={rep.title} subtitle={focusMode ? rep.pilotSubtitle : rep.subtitle} />
       <ForecastScorecard />
 
-      {finished.length > 1 && (
+      {focusMode && <PilotExports />}
+
+      {!focusMode && finished.length > 1 && (
         <label className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">{rep.pickAnalysis}</span>
           <select
@@ -398,7 +429,7 @@ export default function ReportsPage() {
         </label>
       )}
 
-      {jobsError && !jobId && (
+      {!focusMode && jobsError && !jobId && (
         <div
           role="alert"
           className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm text-destructive"
@@ -409,9 +440,9 @@ export default function ReportsPage() {
       )}
 
       {/* No finished upload yet is an empty state with the way forward, not an error. */}
-      {!jobId && !jobsLoading && !jobsError && <EmptyReports />}
+      {!focusMode && !jobId && !jobsLoading && !jobsError && <EmptyReports />}
 
-      {((jobsLoading && !jobId) || (jobId && isLoading)) && (
+      {!focusMode && ((jobsLoading && !jobId) || (jobId && isLoading)) && (
         <div className="space-y-3">
           {[...Array(3)].map((_, i) => (
             <div key={i} className="h-20 animate-pulse rounded-lg bg-muted" />

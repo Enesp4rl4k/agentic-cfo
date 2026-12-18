@@ -270,7 +270,7 @@ describe("Başlangıç", () => {
     );
     renderPage();
     expect(await screen.findByTestId("stale-verdict")).toHaveTextContent("21 gün önce. Bu haftanın nakit durumu bu veriyle söylenemez.");
-    expect(screen.getByRole("link", { name: "Güncel ekstreyi yükleyin" })).toHaveAttribute("href", "/baglan");
+    expect(screen.getByRole("link", { name: "Güncel ekstre yükle" })).toHaveAttribute("href", "/baglan");
     expect(screen.getByText(/14.11.2026 tarihinde/)).toBeInTheDocument();
   });
 

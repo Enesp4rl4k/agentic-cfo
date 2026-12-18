@@ -319,7 +319,7 @@ describe("Bu hafta", () => {
     const recv = await screen.findByRole("region", { name: "Bu hafta tahsil edilecekler" });
     fireEvent.click((await within(recv).findAllByText("Aradım / hatırlattım"))[0]);
     fireEvent.click(within(recv).getByText("Kaydet"));
-    expect(await within(recv).findByText("İşaret kaydedilemedi. Yeniden deneyin.")).toBeTruthy();
+    expect(await within(recv).findByText("İşaret kaydedilemedi.")).toBeTruthy();
     expect(recv.textContent).not.toContain("Arandı:");
     expect((within(recv).getByText("Kaydet") as HTMLButtonElement).disabled).toBe(false);
   });

@@ -163,7 +163,7 @@ def facts_lines(facts: MorningFacts) -> list[str]:
         )
     elif facts.base_state == "ambiguous":
         lines.append(
-            "Şirket para biriminizi seçin: birden fazla para birimi var ve hiçbiri onaylı değil, "
+            "Şirket para birimi seçilmedi: birden fazla para birimi var ve hiçbiri onaylı değil, "
             f"bu yüzden tek bir toplam gösterilmiyor ({facts.confirm_path})."
         )
     for code, revenue, expense in facts.other_currencies:

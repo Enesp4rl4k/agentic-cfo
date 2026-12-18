@@ -143,8 +143,7 @@ def currency_note(
     if state == SINGLE_UNCONFIRMED:
         lead = f"Şirket para birimi henüz onaylanmadı; veride yalnızca {base} var. "
     elif state == AMBIGUOUS:
-        lead = (f"Şirket para birimi seçilmediği için hesap, en çok satırı olan {base} ile yapıldı. "
-                "Şirket para biriminizi seçin. ")
+        lead = (f"Şirket para birimi seçilmediği için hesap, en çok satırı olan {base} ile yapıldı. ")
     if not foreign:
         return lead.strip() or None
     keys = (("cash_in_cents", "giriş"), ("cash_out_cents", "çıkış")) if kind == "cash" else (
@@ -297,7 +296,7 @@ def currency_notes(state: str, currency: str, foreign_items: Mapping[str, Mappin
     if state == SINGLE_UNCONFIRMED:
         lines.append(f"Şirket para birimi henüz onaylanmadı: radar yalnızca {currency} kalemlerini içeriyor")
     elif state == AMBIGUOUS:
-        lines.append(f"Şirket para biriminizi seçin: radar, en çok kalemi olan {currency} ile hesaplandı")
+        lines.append(f"Şirket para birimi seçilmedi: radar, en çok kalemi olan {currency} ile hesaplandı")
     for code, v in sorted(foreign_items.items()):
         sums = ", ".join(
             f"{fmt_money(v[k], code)} {word}"

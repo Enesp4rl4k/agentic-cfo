@@ -122,7 +122,7 @@ async def test_the_monday_briefing_says_what_is_missing_not_a_week_end_balance_o
         briefing = await assemble_monday_briefing(db, org_id, anchor_date=TODAY)
     assert briefing.sentence_radar.startswith(STALE_SENTENCE)
     assert "tahmini hafta sonu bakiyesi" not in briefing.full_text
-    assert "güncel ekstreyi yükleyin" in briefing.sentence_action
+    assert "güncel ekstre yüklenene kadar verilmez" in briefing.sentence_action
     assert briefing.action_type == "none" or "açık" not in briefing.action_title.lower()
 
 

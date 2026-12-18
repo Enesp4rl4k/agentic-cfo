@@ -160,7 +160,7 @@ def check_xlsx_not_empty(data: bytes) -> None:
     except (zipfile.BadZipFile, RuntimeError, NotImplementedError, OSError, ValueError):
         return
     if sheets:
-        raise FileValidationError("Dosya reddedildi: Excel dosyasında hiç satır yok. Veri içeren bir dosya yükleyin.")
+        raise FileValidationError("Dosya reddedildi: Excel dosyasında hiç satır yok.")
 
 
 def check_csv_rows(data: bytes, max_rows: int) -> None:
@@ -223,7 +223,7 @@ def pdf_page_count(data: bytes) -> int | None:
 def check_pdf_pages(data: bytes, max_pages: int) -> None:
     pages = pdf_page_count(data)
     if pages == 0:
-        raise FileValidationError("Dosya reddedildi: PDF'de hiç sayfa yok. Veri içeren bir dosya yükleyin.")
+        raise FileValidationError("Dosya reddedildi: PDF'de hiç sayfa yok.")
     if pages is not None and pages > max_pages:
         raise UploadLimitError(f"Dosya reddedildi: PDF'de {pages} sayfa var; en fazla {max_pages} sayfaya izin verilir.")
 
@@ -233,7 +233,7 @@ def check_upload_bytes(ext: str, data: bytes) -> None:
     ext = ext.lower().lstrip(".")
     lim = limits_from_settings()
     if not data and ext in ("xlsx", "xlsm", "pdf"):
-        raise FileValidationError("Dosya reddedildi: dosya boş (0 bayt). Veri içeren bir dosya yükleyin.")
+        raise FileValidationError("Dosya reddedildi: dosya boş (0 bayt).")
     if ext in ZIP_EXTENSIONS:
         check_zip(data, lim)
         if ext in ("xlsx", "xlsm"):

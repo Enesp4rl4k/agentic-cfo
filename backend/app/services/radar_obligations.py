@@ -17,7 +17,7 @@ The rule (stated on the row, so the owner can read it):
    amount and day); the statement payment only confirms it.
 3. Anything else that looks like the same payment (same kind and the same month, but more than one candidate,
    or amounts that differ, or dates further apart) is NOT merged and NOT dropped: both rows are counted and
-   each is flagged "Aynı ödeme olabilir — siz karar verin", naming the other.
+   each is flagged "Aynı ödeme olabilir; karar sizin", naming the other.
 
 `sources` on a row lists every source that was merged into it. Nothing is guessed: a pair that cannot be
 decided stays two rows.
@@ -51,7 +51,7 @@ PAIR_DAYS = 10
 SRC_STATEMENT = "ekstredeki düzenli ödeme"
 SRC_CALENDAR = "vergi takvimi"
 SRC_INVOICE = "açık fatura"
-DUPLICATE_NOTE = "Aynı ödeme olabilir — siz karar verin."
+DUPLICATE_NOTE = "Aynı ödeme olabilir; karar sizin."
 MERGE_RULE = (
     "Aynı tür, 10 gün içinde, tek aday ve %15 içinde tutar: tek ödeme sayıldı. Vergide tutar ekstredeki düzenli "
     "ödemeden, tarih vergi takviminden; faturada fatura esas alındı."

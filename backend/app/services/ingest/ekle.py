@@ -32,6 +32,7 @@ from app.services.ingest.recognize import (
     FINANSAL_BELGE,
     GIT_LOG,
     KESIN,
+    OKUNAMAYAN_DOSYA_SOZLERI,
     Tanima,
     edefter_ret_nedeni,
     tabloyu_sec,
@@ -97,11 +98,11 @@ class Sahip:
 
 async def _yapi_siniri(uzanti: str, veri: bytes) -> str | None:
     """The structural limits (zip bomb, pages, rows) of the pre-parse guard; the refusal's message, or None."""
-    from app.services.ingest.upload_limits import UploadLimitError, acheck_upload_bytes
+    from app.services.ingest.upload_limits import acheck_upload_bytes
 
     try:
         await acheck_upload_bytes(uzanti, veri)
-    except UploadLimitError as exc:
+    except FileValidationError as exc:      # a limit, an empty file, a PDF without pages: a refusal about the file, not a 500
         return str(exc)
     return None
 
@@ -254,7 +255,7 @@ async def _kapida_kontrol(ad: str, veri: bytes) -> dict[str, Any]:
     uzanti = _uzanti(ad)
     max_mb = get_settings().max_upload_size_mb
     if uzanti not in _UZANTILAR:
-        sonuc.update(durum=REDDEDILDI, mesaj="Bu dosya türü desteklenmiyor. Excel, CSV, PDF ya da e-Fatura XML yükleyin.")
+        sonuc.update(durum=REDDEDILDI, mesaj="Bu dosya türü desteklenmiyor; okunabilen türler Excel, CSV, PDF ve e-Fatura XML.")
     elif len(veri) > max_mb * 1024 * 1024:
         sonuc.update(durum=REDDEDILDI, mesaj=f"Dosya {max_mb} MB'tan büyük.")
     elif uzanti != "xml":
@@ -324,7 +325,7 @@ async def dosyalari_ekle(
         if tanima.durum == BELIRSIZ:
             sonuc.update(durum=SECIM_GEREKLI, mesaj=tanima.ozet)
         elif tanima.durum != KESIN or not tanima.tur or not tanima.alan:
-            sonuc.update(durum=TANINMADI, mesaj=tanima.ozet)
+            sonuc.update(durum=REDDEDILDI if tanima.ozet in OKUNAMAYAN_DOSYA_SOZLERI else TANINMADI, mesaj=tanima.ozet)
         elif tanima.tur == S.MIZAN:
             # Read and checked, shown back, and not saved: a mizan is a snapshot of
             # balances (see services/ingest/mizan.py), and no analysis starts from it.

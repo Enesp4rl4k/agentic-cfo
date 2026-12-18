@@ -400,13 +400,16 @@ function DashboardShell({
 }) {
   const { t } = useI18n();
   // The floating assistant calls a language model: it is drawn only where one runs here.
-  const { aiEnabled } = useOrgSettings();
+  const { aiEnabled, focusMode, loading: orgLoading } = useOrgSettings();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const jobId = searchParams.get("job");
   const [mobileOpen, setMobileOpen] = useState(false);
   const { data: session } = useSession();
   const refused = isViewerRefusedPage(session?.user?.role, pathname);
+  // A pilot company (focus mode) is not offered the experimental screens by address either: they rest on assumptions
+  // the pilot does not promise. Until the company's settings are known nothing of them is drawn, so no request leaves.
+  const closedInPilot = !refused && isExperimentalHref(pathname) && (orgLoading || focusMode);
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -498,8 +501,15 @@ function DashboardShell({
         {/* Page content. The chat button floats over the bottom right corner: room is left under it and, on a phone,
             beside it, so the last column of a list (the amounts) is never behind it. */}
         <main className="flex-1 overflow-auto pb-24 pr-16 lg:pr-0">
-          {isExperimentalHref(pathname) && <ExperimentalNotice />}
-          {refused ? (
+          {isExperimentalHref(pathname) && !closedInPilot && <ExperimentalNotice />}
+          {closedInPilot ? (
+            orgLoading ? null : (
+              <div className="space-y-3 p-5" data-testid="closed-in-pilot-page">
+                <p className="text-sm">{t.menu.closedInPilot}</p>
+                <Link href={WEEK_ROUTE} className="inline-block text-sm font-medium text-primary underline-offset-4 hover:underline">{t.roleGate.backToWeek}</Link>
+              </div>
+            )
+          ) : refused ? (
             <div className="space-y-3 p-5" data-testid="viewer-refused-page">
               <NoPermissionNotice />
               <Link href={WEEK_ROUTE} className="inline-block text-sm font-medium text-primary underline-offset-4 hover:underline">{t.roleGate.backToWeek}</Link>

@@ -169,10 +169,10 @@ async def test_several_currencies_and_none_confirmed_show_per_currency_totals_an
         facts = await build_facts(db, org, job_count=0, critical_count=0, high_count=0, today=TODAY)
     assert view is not None
     assert (view.base_currency, view.base_state) == ("TRY", "ambiguous")             # TRY has 3 rows to USD's 2
-    assert any("Şirket para biriminizi seçin" in line for line in radar.not_included)
+    assert any("Şirket para birimi seçilmedi" in line for line in radar.not_included)
     assert radar.currency == view.base_currency
     lines = facts_lines(facts)
-    assert any("Şirket para biriminizi seçin" in line for line in lines)
+    assert any("Şirket para birimi seçilmedi" in line for line in lines)
     assert any(line.startswith("USD:") for line in lines) and any(line.startswith("TRY:") for line in lines)
     assert facts.revenue_cents is None                                               # no single revenue claimed
 
@@ -183,7 +183,7 @@ async def test_several_currencies_and_none_confirmed_show_per_currency_totals_an
     from app.agents.pnl_agent import _compute_pnl
 
     pnl = _compute_pnl(patch["transactions"], patch["base_currency"], patch["foreign_totals"], patch["base_state"])
-    assert "Şirket para biriminizi seçin" in pnl["currency_note"] and pnl["currency"] == "TRY"
+    assert "Şirket para birimi seçilmediği için" in pnl["currency_note"] and pnl["currency"] == "TRY"
 
 
 @pytest.mark.asyncio

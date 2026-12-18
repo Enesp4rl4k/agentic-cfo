@@ -235,7 +235,7 @@ app.add_middleware(
 
 # ── SEC-8: Global Exception Handlers (Prevent traceback leakage) ──────────────
 from fastapi import Request
-from fastapi.exceptions import RequestValidationError
+from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -374,6 +374,23 @@ async def db_interface_error_handler(request: Request, exc: sa_exc.InterfaceErro
     return await global_unhandled_exception_handler(request, exc)  # driver misuse: a defect, still a 500
 
 
+def _cors_headers_for(request: Request) -> dict[str, str]:
+    """This answer is built outside the CORS middleware: without these headers the browser calls a 500 "network error"
+    and the page tells the person the connection is down while the server did answer."""
+    origin = request.headers.get("origin")
+    if origin and origin in settings.cors_origins:
+        return {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Vary": "Origin"}
+    return {}
+
+
+@app.exception_handler(ResponseValidationError)
+async def response_validation_handler(request: Request, exc: ResponseValidationError):
+    """The server built an answer its own schema refuses: a defect of ours. The log names WHERE (for example
+    "response.data.weeks.3.receivables.0.expected_date:string_type"), so the row shape that broke it can be found."""
+    logger.error("Response refused by its schema on %s %s at %s", request.method, request.url.path, validation_summary(exc.errors()))
+    return await global_unhandled_exception_handler(request, exc)
+
+
 @app.exception_handler(Exception)
 async def global_unhandled_exception_handler(request: Request, exc: Exception):
     # Runs in ServerErrorMiddleware, outside RequestIDMiddleware: re-bind the ID for the log line and add the header.
@@ -394,7 +411,7 @@ async def global_unhandled_exception_handler(request: Request, exc: Exception):
             "status_code": 500,
             "request_id": rid,
         },
-        headers={"X-Request-ID": rid} if rid else None,
+        headers={**({"X-Request-ID": rid} if rid else {}), **_cors_headers_for(request)},
     )
 
 

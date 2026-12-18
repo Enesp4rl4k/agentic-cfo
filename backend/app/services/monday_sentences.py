@@ -157,7 +157,7 @@ def _generate_deterministic_sentences(
             filter(
                 None,
                 (
-                    f"Bu haftanın en önemli tek eylemi: {action_title} ({action_detail}).",
+                    f"Bu hafta radarda öne çıkan kalem: {action_title.replace(': ', ' — ', 1)} ({action_detail.rstrip('.')}).",
                     gap_context,
                     inflow_note,
                 ),
@@ -166,10 +166,10 @@ def _generate_deterministic_sentences(
     elif not balance_known:
         sentence_3 = (
             "Başlangıç bakiyesi bilinmediği için nakit açığı hesaplanamadı; "
-            "son banka ekstrenizi yükleyin."
+            "bakiye sütunu olan bir banka ekstresi yüklenene kadar hesaplanmaz."
         )
     elif balance_stale:
-        sentence_3 = "Güncel bir ekstre olmadan bu hafta için nakit açığı yargısı verilemez; güncel ekstreyi yükleyin."
+        sentence_3 = "Güncel bir ekstre olmadan bu hafta için nakit açığı yargısı verilemez; güncel ekstre yüklenene kadar verilmez."
     else:
         sentence_3 = "Radarda görünen kalemlerle bu hafta acil bir nakit açığı eylemi gerekmiyor."
         if horizon_estimated_share > ESTIMATED_MAJORITY:
