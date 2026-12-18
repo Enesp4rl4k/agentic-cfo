@@ -565,6 +565,10 @@ def _tablo_ekstresi(
     if not any(t.satirlar for t in tablolar):
         # A statement table was found (its header and everything above it) and holds no movement row: an EMPTY statement.
         # It is said so; the line readers must not run over the title block and make a "row" of the period line.
+        for t in tablolar:
+            ledger.read += t.bos + t.baslik_tekrari
+            ledger.blank += t.bos
+            ledger.header_repeats += t.baslik_tekrari
         return []
     from app.services.statement_account import header_identity
 
