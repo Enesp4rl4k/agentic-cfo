@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.data_ingestion import _belgeyi_al, _uncertain_rows_wait
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
+from app.services.account_question import rows_to_wait
 from app.services.account_scope import scope_of_result
 from app.services.ingest import schemas as S
 from app.services.ingest.ekle import (
@@ -240,6 +241,8 @@ def _uyarilar(p: dict[str, Any], hazir: Hazir, counts: dict[str, Any]) -> list[d
                for k in p["sutun_kararlari"])
     if p["sayilar"]["hesaplanamayan"]:
         out.append({"kod": "satir_hesaba_katilamadi", "params": {"adet": p["sayilar"]["hesaplanamayan"]}})
+    if p["sayilar"].get("hesap_sorusu"):
+        out.append({"kod": "daha_once_yuklenmis_olabilir", "params": {"adet": p["sayilar"]["hesap_sorusu"]}})
     if p["sayilar"]["tekrar"] and not p["hesap"]["bilinen"]:
         out.append({"kod": "hesap_bilinmiyor_tekrar", "params": {"adet": p["sayilar"]["tekrar"]}})
     if p["sayilar"]["tekrar"] and p["sayilar"]["tekrar"] == p["sayilar"]["kabul"] and not p["sayilar"]["bekleyen"]:
@@ -276,7 +279,7 @@ async def _ekstre_onizle(
         "sayilar": {
             "okunan": int(counts.get("read", 0)) or len(kabul) + len(bekleyen), "kabul": len(kabul), "bekleyen": len(bekleyen),
             "tekrar": tekrar, "yeni": None if tekrar is None else len(kabul) - tekrar, "hesaplanamayan": int(counts.get("unaccounted", 0)),
-            "olasi_mukerrer": olasi["adet"],
+            "olasi_mukerrer": olasi["adet"], "hesap_sorusu": await rows_to_wait(db, sahip.org_id, kabul, hesap),
         },
         "olasi_mukerrer": olasi,
         "sutun_kararlari": sutun_kararlari(hazir.karar_tablosu or hazir.tablo) if hazir.tablo is not None else [],

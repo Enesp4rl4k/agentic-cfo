@@ -48,7 +48,7 @@ export function OnizlemeKarti({
   const sayimlar: Array<[string, number | null]> = [
     [o.counts.read, sayilar.okunan], [o.counts.accepted, sayilar.kabul], [o.counts.waiting, sayilar.bekleyen],
     [o.counts.duplicate, sayilar.tekrar], [o.counts.fresh, sayilar.yeni], [o.counts.unaccounted, sayilar.hesaplanamayan],
-    [o.counts.possible, sayilar.olasi_mukerrer],
+    [o.counts.possible, sayilar.olasi_mukerrer], [o.counts.mayBeBefore, sayilar.hesap_sorusu > 0 ? sayilar.hesap_sorusu : null],
   ];
   const kodlar = Object.entries(onizleme.para.kodlar);
   const gosterilenUyarilar = onizleme.uyarilar.filter((u) => !kararUyarisiMi(u, onizleme.sutun_kararlari));
@@ -104,6 +104,7 @@ export function OnizlemeKarti({
               </div>
             ))}
           </dl>
+          <p className="mt-1 text-xs text-muted-foreground">{o.countsNote}</p>
           {onizleme.tarih_araligi && (
             <p className="mt-1 text-xs text-muted-foreground">
               {doldur(o.dateRange, { first: formatDate(onizleme.tarih_araligi.ilk, yerel), last: formatDate(onizleme.tarih_araligi.son, yerel) })}

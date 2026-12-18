@@ -16,6 +16,8 @@ export interface IngestSummary {
   balance_check?: "verified" | "verified_partial" | "unverified" | null;
   /** Rows with no balance in a statement whose other rows have one: held, not vouched for by the chain. */
   outside_chain?: number;
+  /** Where the upload's rows stand against the company's totals (the ledger's own count; `ingest_totals.py`). */
+  totals?: { state: "awaiting_approval" | "adding" | "added"; active: number; held_duplicates: number; excluded: number; already: number };
   /** Rows whose currency the file did not state, taken as the company's confirmed currency (the codes used). */
   currency_assumed?: number;
   currency_assumed_codes?: string[];
@@ -75,9 +77,14 @@ export function IngestCounts({ ingest }: Readonly<{ ingest?: IngestSummary | nul
   if (!ingest.rows_read) return <><AssumedCurrency ingest={ingest} /><PagesNotRead ingest={ingest} /></>;
   const skipped = ingest.summary_lines_skipped ?? 0;
   const transfers = ingest.account_lines_skipped ?? 0;
-  const sentence = copy.ingestRead
+  const totals = ingest.totals;
+  // "In the totals" is said only of rows the ledger holds: an accepted row of a held run is waiting, not saved.
+  const template = !totals ? copy.ingestRead
+    : totals.state === "awaiting_approval" ? copy.ingestReadApproval
+    : totals.state === "adding" ? copy.ingestReadAdding : copy.ingestReadAdded;
+  const sentence = template
     .replace("{read}", String(ingest.rows_read))
-    .replace("{saved}", String(ingest.processed ?? 0))
+    .replace("{saved}", String(totals?.state === "added" ? totals.active : ingest.processed ?? 0))
     .replace("{held}", String(ingest.held ?? 0))
     .replace("{skipped}", String(skipped));
   const lines = ingest.skipped_lines ?? [];
@@ -87,6 +94,13 @@ export function IngestCounts({ ingest }: Readonly<{ ingest?: IngestSummary | nul
         {sentence}
         {transfers > 0 && `, ${copy.ingestTransfers.replace("{count}", String(transfers))}`}
       </p>
+      {totals?.state === "awaiting_approval" && <p className="text-xs text-muted-foreground">{copy.ingestWhereApprove}</p>}
+      {totals?.state === "added" && totals.held_duplicates > 0 && (
+        <p className="text-xs text-amber-500">{copy.ingestDuplicatesWaiting.replace("{count}", String(totals.held_duplicates))}</p>
+      )}
+      {totals?.state === "added" && totals.already > 0 && (
+        <p className="text-xs text-muted-foreground">{copy.ingestAlready.replace("{count}", String(totals.already))}</p>
+      )}
       {lines.length > 0 && (
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer">{copy.ingestSkippedTitle}</summary>

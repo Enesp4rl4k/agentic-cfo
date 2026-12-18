@@ -22,6 +22,8 @@ from app.models.open_item import OpenItem
 from app.models.open_item_match import OpenItemMatch
 from app.models.transaction import Transaction
 from app.models.user import User
+from app.services.account_question import REASON as ACCOUNT_REASON
+from app.services.account_question import question_of
 from app.services.acting_role import acting_role
 from app.services.cash_radar import compute_cash_radar
 from app.services.duplicate_resolution import settle_resolution
@@ -122,6 +124,7 @@ async def get_possible_duplicates(
             **await _with_counterparty(db, row, aliases),
             "reason": (reason := await hold_reason(db, row, aliases, cache)),
             "reason_text": HOLD_REASONS_TR[reason],
+            "account_question": await question_of(db, row, match) if reason == ACCOUNT_REASON and match else None,
             "matches": [await _with_counterparty(db, match, aliases)] if match else [],
         })
     return {"data": data, "error": None}

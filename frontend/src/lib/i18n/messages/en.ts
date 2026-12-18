@@ -280,6 +280,11 @@ export type MessageTree = {
     candidate: string;
     dueOn: string;
     noCounterparty: string;
+    accountAskedHere: string;
+    accountAskedThere: string;
+    accountSame: string;
+    accountOther: string;
+    accountNote: string;
     duplicateHint: string;
     actionFailed: string;
     oneTapStart: string;
@@ -1681,6 +1686,7 @@ export type MessageTree = {
         "fresh": string;
         "unaccounted": string;
         "possible": string;
+        "mayBeBefore": string;
       };
       "skippedTitle": string;
       "skipped": {
@@ -1692,6 +1698,7 @@ export type MessageTree = {
       };
       "skippedExamples": string;
       "waitingTitle": string;
+      "countsNote": string;
       "waitingNote": string;
       "linesSuffix": string;
       "unknownIssue": string;
@@ -1796,6 +1803,7 @@ export type MessageTree = {
         "okuyucu_degisti": string;
         "satir_hesaba_katilamadi": string;
         "hesap_bilinmiyor_tekrar": string;
+        "daha_once_yuklenmis_olabilir": string;
         "hepsi_zaten_kayitli": string;
         "okuma_notu": string;
         "iki_haneli_yil": string;
@@ -3526,6 +3534,12 @@ export type MessageTree = {
     mappingRevoke: string;
     assumedCurrency: string;
     ingestRead: string;
+    ingestReadAdded: string;
+    ingestReadAdding: string;
+    ingestReadApproval: string;
+    ingestWhereApprove: string;
+    ingestDuplicatesWaiting: string;
+    ingestAlready: string;
     ingestCurrencyAssumed: string; // {code} {count}
     ingestTransfers: string;
     ingestSkippedTitle: string;
@@ -5037,6 +5051,11 @@ export const en: MessageTree = {
     candidate: "Invoice it may close",
     dueOn: "due {date}",
     noCounterparty: "No counterparty",
+    accountAskedHere: "This file ({file}) states no account number. It looks the same as {n} rows of the upload «{other}»: is it a statement of the same account, or of another account?",
+    accountAskedThere: "The file «{other}» stated no account number. {n} rows of this file ({file}) look the same as it: is it a statement of the same account, or of another account?",
+    accountSame: "Same account: {n} rows are not added",
+    accountOther: "Another account: {n} rows are added",
+    accountNote: "Until you answer, these rows are in no total.",
     duplicateHint: "This record looks like one uploaded earlier. If it is the same payment it stays out of the totals.",
     actionFailed: "Your decision could not be saved. Try again.",
     oneTapStart: "Decide with one tap",
@@ -6551,6 +6570,7 @@ export const en: MessageTree = {
         "fresh": "New to be added",
         "unaccounted": "Not accounted for",
         "possible": "May be the same transaction (your decision)",
+        "mayBeBefore": "May have been uploaded before (your decision)",
       },
       "skippedTitle": "Skipped rows and why",
       "skipped": {
@@ -6562,6 +6582,7 @@ export const en: MessageTree = {
       },
       "skippedExamples": "e.g. {value}",
       "waitingTitle": "Held rows",
+      "countsNote": "Accepted rows enter the totals one of two ways: when the upload finishes, if the file's confidence score is high enough; otherwise when you approve it on the Approvals page. Until approved they are not in the totals.",
       "waitingNote": "These rows are uploaded but enter no total until you decide. They appear on the Held records page.",
       "linesSuffix": " (row {lines})",
       "unknownIssue": "{count} rows could not be read ({code})",
@@ -6666,6 +6687,7 @@ export const en: MessageTree = {
         "okuyucu_degisti": "The file could not be read by the first reader and another one was used; review the rows.",
         "satir_hesaba_katilamadi": "{adet} rows could not be accounted for.",
         "hesap_bilinmiyor_tekrar": "The file states no account number (IBAN); {adet} rows count as already uploaded because their date, description and amount are the same. They count the same even if they belong to another account.",
+        "daha_once_yuklenmis_olabilir": "May have been uploaded before: {adet} rows. The same rows are in another upload and only one of the two files states an account number (IBAN); whether it is the same account or another is unknown. These rows enter no total; you decide with one question on the Approvals page.",
         "hepsi_zaten_kayitli": "Every movement in this file is already recorded; confirming adds no new records.",
         "okuma_notu": "{metin}",
         "iki_haneli_yil": "MT940 dates carry a two-digit year; years were read as 20YY.",
@@ -8637,7 +8659,13 @@ export const en: MessageTree = {
     mappingsLink: "Remembered answers and standing rules",
     mappingRevoke: "Forget",
     assumedCurrency: "assumed",
-    ingestRead: "{read} rows read: {saved} saved, {held} waiting for your decision, {skipped} summary lines skipped",
+    ingestRead: "{read} rows read: {saved} processed, {held} waiting for your decision, {skipped} summary lines skipped",
+    ingestReadAdded: "{read} rows read: {saved} rows entered the totals, {held} waiting for your decision, {skipped} summary lines skipped",
+    ingestReadAdding: "{read} rows read: {saved} rows being added to the totals, {held} waiting for your decision, {skipped} summary lines skipped",
+    ingestReadApproval: "{read} rows read: {saved} rows wait for your approval and are in no total yet, {held} waiting for your decision, {skipped} summary lines skipped",
+    ingestWhereApprove: "They are approved on the Approvals page.",
+    ingestDuplicatesWaiting: "{count} rows may have been uploaded before: not in the totals, waiting for your decision on the Approvals page with one question.",
+    ingestAlready: "{count} rows were already recorded; they were not counted a second time.",
     ingestCurrencyAssumed: "The file does not state a currency; the company currency {code} was assumed for {count} rows. Those rows are marked as assumed in the transaction list.",
     ingestTransfers: "{count} transfer/closing postings skipped",
     ingestSkippedTitle: "Skipped summary lines",

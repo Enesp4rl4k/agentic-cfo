@@ -15,7 +15,21 @@ const base = { rows_read: 8, processed: 5, held: 1, summary_lines_skipped: 2, sk
 describe("IngestCounts", () => {
   it("says how many rows were read and where each went", () => {
     renderWithQuery(<IngestCounts ingest={base} />);
-    expect(screen.getByText("8 satır okundu: 5 kaydedildi, 1 kararınızı bekliyor, 2 özet satırı atlandı")).toBeInTheDocument();
+    expect(screen.getByText("8 satır okundu: 5 satır işlendi, 1 kararınızı bekliyor, 2 özet satırı atlandı")).toBeInTheDocument();
+  });
+
+  it("never says a row entered the totals while its run waits for approval", () => {
+    renderWithQuery(<IngestCounts ingest={{ ...base, totals: { state: "awaiting_approval", active: 0, held_duplicates: 0, excluded: 0, already: 0 } }} />);
+    expect(screen.getByText(/5 satır onayınızı bekliyor ve henüz hiçbir toplamda değil/)).toBeInTheDocument();
+    expect(screen.getByText("Onay bekleyenler ekranında onaylanır.")).toBeInTheDocument();
+    expect(screen.queryByText(/kaydedildi|toplamlara girdi/)).not.toBeInTheDocument();
+  });
+
+  it("counts only the ledger's active rows as in the totals and names the rows waiting for the question", () => {
+    renderWithQuery(<IngestCounts ingest={{ ...base, processed: 5, totals: { state: "added", active: 2, held_duplicates: 3, excluded: 0, already: 1 } }} />);
+    expect(screen.getByText(/2 satır toplamlara girdi/)).toBeInTheDocument();
+    expect(screen.getByText(/3 satır daha önce yüklenmiş olabilir: toplamda değil/)).toBeInTheDocument();
+    expect(screen.getByText(/1 satır zaten kayıtlıydı/)).toBeInTheDocument();
   });
 
   it("lists the skipped summary lines and the transfer postings", () => {

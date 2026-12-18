@@ -15,6 +15,7 @@ from app.models.transaction import Transaction
 from app.models.user import User
 from app.services import held_analysis
 from app.services.decisions import record_decision
+from app.services.ingest_totals import with_totals
 
 router = APIRouter()
 
@@ -286,7 +287,7 @@ async def get_analysis_status(
             "ledger_stalled": _ledger_stalled(job),
             # "N kayıt işlendi, M kayıt incelemenizi bekliyor", the rows without a
             # readable date, the rows whose currency was assumed.
-            "ingest": (job.result_metadata or {}).get("ingest"),
+            "ingest": await with_totals(db, job, (job.result_metadata or {}).get("ingest")),
             "company_view": (job.result_metadata or {}).get("company_view"),
             "logs": job.logs or [],
             "error": job.error_message,
