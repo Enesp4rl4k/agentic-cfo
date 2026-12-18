@@ -1,0 +1,142 @@
+{
+ "akbank_benzeri_xlsx_excel_seri_saat": {
+  "aciklama": "xlsx, Excel seri tarih, ayrı Saat sütunu",
+  "dosya": "akbank_benzeri_xlsx_excel_seri_saat.xlsx"
+ },
+ "altbilgi_toplam_ve_kapanis": {
+  "aciklama": "Toplam Borç/Alacak, Genel Toplam, Kapanış Bakiyesi, sayfa no",
+  "dosya": "altbilgi_toplam_ve_kapanis.csv"
+ },
+ "baslik_adi_degiskesi_1": {
+  "aciklama": "başlıklar: Tarih/Saat / İşlem Açıklaması / İşlem Tutarı (TL) / Bakiye (TL)",
+  "dosya": "baslik_adi_degiskesi_1.csv"
+ },
+ "baslik_adi_degiskesi_2": {
+  "aciklama": "başlıklar: İşlem Tarihi / Hareket Açıklaması / Hareket Tutarı / Kalan Bakiye",
+  "dosya": "baslik_adi_degiskesi_2.csv"
+ },
+ "baslik_adi_degiskesi_3": {
+  "aciklama": "başlıklar: TARİH / AÇIKLAMA / TUTAR / BAKİYE",
+  "dosya": "baslik_adi_degiskesi_3.csv"
+ },
+ "baslik_adi_degiskesi_4": {
+  "aciklama": "başlıklar: Tarih / Açıklama / Detay / Tutar TL / Bakiye TL",
+  "dosya": "baslik_adi_degiskesi_4.csv"
+ },
+ "baslik_adi_degiskesi_5": {
+  "aciklama": "başlıklar: İşlem Tarihi / Detay / Tutar / Bakiye",
+  "dosya": "baslik_adi_degiskesi_5.csv"
+ },
+ "bos_ekstre_hareket_yok": {
+  "aciklama": "hareket yok",
+  "dosya": "bos_ekstre_hareket_yok.csv"
+ },
+ "cok_satirli_aciklama_csv": {
+  "aciklama": "tırnak içinde satır sonu olan açıklama",
+  "dosya": "cok_satirli_aciklama_csv.csv"
+ },
+ "cok_satirli_aciklama_xlsx": {
+  "aciklama": "hücre içinde satır sonu olan açıklama (xlsx)",
+  "dosya": "cok_satirli_aciklama_xlsx.xlsx"
+ },
+ "doviz_hesabi_eur_xlsx": {
+  "aciklama": "EUR hesap, xlsx",
+  "dosya": "doviz_hesabi_eur_xlsx.xlsx"
+ },
+ "doviz_hesabi_tl_karsiligi_sutunu": {
+  "aciklama": "USD hesap + Kur + TL Karşılığı: para birimi tek anlamlı değil, satırlar bekler",
+  "dosya": "doviz_hesabi_tl_karsiligi_sutunu.csv"
+ },
+ "doviz_hesabi_usd_baslik_blogunda": {
+  "aciklama": "USD hesap, para birimi yalnız başlık bloğunda",
+  "dosya": "doviz_hesabi_usd_baslik_blogunda.csv"
+ },
+ "doviz_hesabi_usd_nokta_ondalik": {
+  "aciklama": "USD hesap, 1,250.50 biçimi, gg/aa/yyyy",
+  "dosya": "doviz_hesabi_usd_nokta_ondalik.csv"
+ },
+ "garanti_benzeri_utf8bom_tek_isaretli": {
+  "aciklama": "UTF-8 BOM, tek işaretli, boş Etiket sütunu",
+  "dosya": "garanti_benzeri_utf8bom_tek_isaretli.csv"
+ },
+ "isbank_benzeri_xlsx_tek_isaretli": {
+  "aciklama": "xlsx, tarih ve tutar gerçek hücre, tek işaretli, valör, toplam",
+  "dosya": "isbank_benzeri_xlsx_tek_isaretli.xlsx"
+ },
+ "kodlama_iso_8859_9": {
+  "aciklama": "ISO-8859-9, Türkçe harfler",
+  "dosya": "kodlama_iso_8859_9.csv"
+ },
+ "mt940_kapanis_tutmuyor": {
+  "aciklama": "MT940: açılış + hareketler != :62F: kapanış (1 kuruş): kapanış doğrulanmaz, söylenir",
+  "dosya": "mt940_kapanis_tutmuyor.sta"
+ },
+ "mt940_try_cok_satirli_86": {
+  "aciklama": "MT940, TRY, :86: iki satır",
+  "dosya": "mt940_try_cok_satirli_86.sta"
+ },
+ "mt940_usd_hesabi": {
+  "aciklama": "MT940, USD hesabı: para birimi :60F:'den",
+  "dosya": "mt940_usd_hesabi.sta"
+ },
+ "muhasebe_muavin_102_borc_alacak": {
+  "aciklama": "muavin dökümü: 102 Bankalar, Borç = giriş, bakiye 'B' ekli",
+  "dosya": "muhasebe_muavin_102_borc_alacak.csv"
+ },
+ "nokta_ondalik_isaretli_iso_tarih": {
+  "aciklama": "ondalık nokta, ISO tarih, İngilizce başlık",
+  "dosya": "nokta_ondalik_isaretli_iso_tarih.csv"
+ },
+ "nokta_ondalik_virgullu_binlik": {
+  "aciklama": "1,250.50 biçimi (virgül binlik, nokta ondalık)",
+  "dosya": "nokta_ondalik_virgullu_binlik.csv"
+ },
+ "okunamayan_borc_hucresi": {
+  "aciklama": "Borç/Alacak: bir hücre okunamaz; 4 satırlık dosyada zincir kanıtlanamaz, dosya bekler (büyük dosya: bkz. test_ekstre_tek_bozuk_satir)",
+  "dosya": "okunamayan_borc_hucresi.csv"
+ },
+ "okunamayan_tutar_satiri": {
+  "aciklama": "tek işaretli sütunda bir tutar okunamaz: işaret kuralı kanıtlanamaz, dosya bekler (küçük dosya)",
+  "dosya": "okunamayan_tutar_satiri.csv"
+ },
+ "para_birimi_hic_yok": {
+  "aciklama": "para birimi yok, kuruluş tabanı da yok",
+  "dosya": "para_birimi_hic_yok.csv"
+ },
+ "para_birimi_yok_taban_try_varsayim": {
+  "aciklama": "para birimi dosyada yok, kuruluş tabanı TRY: kabul, 'varsayım' diye işaretli",
+  "dosya": "para_birimi_yok_taban_try_varsayim.csv"
+ },
+ "qnb_benzeri_ba_bayragi_ters": {
+  "aciklama": "B/A anlamı bakiyeye ters: tahmin edilmez, dosya tek soruyla bekler",
+  "dosya": "qnb_benzeri_ba_bayragi_ters.csv"
+ },
+ "qnb_benzeri_sekme_ba_bayragi": {
+  "aciklama": "TAB, mutlak tutar + B/A bayrağı (B=borç=çıkış; bakiye zinciri doğrular)",
+  "dosya": "qnb_benzeri_sekme_ba_bayragi.csv"
+ },
+ "tarih_gg_aa_yyyy_egik_cizgi": {
+  "aciklama": "gg/aa/yyyy, kanıtlı gün-önce",
+  "dosya": "tarih_gg_aa_yyyy_egik_cizgi.csv"
+ },
+ "tarih_gun_ay_belirsiz": {
+  "aciklama": "02/03/2026: gün/ay kanıtsız, satırlar bekler",
+  "dosya": "tarih_gun_ay_belirsiz.csv"
+ },
+ "yapikredi_benzeri_virgul_ayracli": {
+  "aciklama": "',' ayraç, hepsi tırnaklı, tek işaretli",
+  "dosya": "yapikredi_benzeri_virgul_ayracli.csv"
+ },
+ "yeniden_eskiye_borc_alacak_xlsx_sayi": {
+  "aciklama": "xlsx, en yeni üstte, Borç/Alacak sayı hücresi, boş yerine 0",
+  "dosya": "yeniden_eskiye_borc_alacak_xlsx_sayi.xlsx"
+ },
+ "yeniden_eskiye_sira_bakiyeli": {
+  "aciklama": "en yeni satır üstte, bakiyeli",
+  "dosya": "yeniden_eskiye_sira_bakiyeli.csv"
+ },
+ "ziraat_benzeri_cp1254_borc_alacak": {
+  "aciklama": "cp1254, ayrı Borç/Alacak, Valör, logo+IBAN bloğu, toplam satırı",
+  "dosya": "ziraat_benzeri_cp1254_borc_alacak.csv"
+ }
+}
