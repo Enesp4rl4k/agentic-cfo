@@ -16,6 +16,7 @@ from app.core.turkish import fold
 from app.parsers.base import ParsedStatement
 from app.parsers.direction import (
     AMOUNT_COLUMNS,
+    AMOUNT_VALUE_COLUMNS,
     BALANCE_ALIASES,
     CREDIT_ALIASES,
     DEBIT_ALIASES,
@@ -438,6 +439,7 @@ def _try_parse_csv(
         if count_read:
             ledger.read += yielded
         uncoded, phrased, notmoves = hareket_siniflari(rows)
+        notmoves |= {i for i, r in enumerate(rows) if i not in malformed and _metin_satiri(r)}
         date_keys = ("date", "tarih", "islem tarihi")
         suspects = phrased - notmoves
         # EVERY date and amount cell of the file is read here, once, by the file's own evidence (dosya_sinyalleri): the
@@ -502,6 +504,20 @@ def _ozet_metni(row: dict[str, str]) -> str:
     """What names the line: its description, or when that is empty the first cell that says anything
     (exports put "TOPLAM" in the date column of a totals row)."""
     return _ilk(row, "description", "aciklama", "detay") or next((v for v in row.values() if v), "")
+
+
+_TARIH_GIBI = re.compile(r"\d{1,4}[./-]\d{1,2}[./-]\d{1,4}")
+
+
+def _metin_satiri(row: dict[str, str]) -> bool:
+    """A line of the table with ONE cell of text and nothing else: "Sayfa 1 / 1", a legal note, the second line of a
+    description that was not quoted. It carries no money, date or balance, so it is no movement: listed with the
+    skipped lines, not held. A lone date or amount cell is not text (a row with only that is still held)."""
+    dolu = [(k, v) for k, v in row.items() if v]
+    if len(dolu) != 1:
+        return False
+    k, v = dolu[0]
+    return norm_header(k) not in AMOUNT_VALUE_COLUMNS and tutar_coz(v).kurus is None and not _TARIH_GIBI.search(v)
 
 
 def _bakiye_hucresi(r_lower: dict[str, str]) -> str:
