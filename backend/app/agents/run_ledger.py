@@ -24,7 +24,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.log_safe import exc_summary
+from app.core.log_safe import exc_summary, log_value
 from app.models.agent_run import AgentRun
 from app.models.llm_call_log import LLMCallLog
 from app.platform.run_gate import evaluate
@@ -112,7 +112,7 @@ async def agent_run(
         if await _erased(db, org_id):
             raise
         row.status = "failed"
-        logger.error("Agent run failed: pipeline=%s org=%s job=%s: %s", pipeline, org_id, job_id, exc_summary(exc))
+        logger.error("Agent run failed: pipeline=%s org=%s job=%s: %s", log_value(pipeline), log_value(org_id), log_value(job_id), exc_summary(exc))
         row.error = WORKER_FAILED_MESSAGE  # the run list is a customer screen: one sentence; class and frames are in the log
         row.latency_ms = round((time.monotonic() - t0) * 1000, 1)
         row.finished_at = datetime.now(UTC)

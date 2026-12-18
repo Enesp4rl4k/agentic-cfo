@@ -23,7 +23,7 @@ from app.api.auth import get_current_user
 from app.connectors import get_connector, has_connector, list_connectors, run_connector_sync
 from app.connectors.base import ConnectorError
 from app.connectors.crypto import encrypt_secret
-from app.core.log_safe import exc_summary
+from app.core.log_safe import exc_summary, log_value
 from app.database import get_db
 from app.models.connector_connection import ConnectorConnection
 from app.models.user import User
@@ -102,7 +102,7 @@ async def connect_connector(
     try:
         health = await connector.health(config=body.config, secret=body.secret)
     except ConnectorError as exc:
-        logger.warning("connector %s health check refused for org=%s: %s", name, org_id, exc_summary(exc))
+        logger.warning("connector %s health check refused for org=%s: %s", log_value(name), org_id, exc_summary(exc))
         raise HTTPException(status_code=400, detail=f"Bağlantı doğrulanamadı. {sync_failure_message(exc)}") from exc
     if not health.ok:
         raise HTTPException(status_code=400, detail=f"Bağlantı doğrulanamadı. {health.detail}")

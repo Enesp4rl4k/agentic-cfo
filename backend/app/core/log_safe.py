@@ -30,6 +30,11 @@ def exc_summary(exc: BaseException) -> str:
     return f"{type(exc).__name__} at {where}" if where else type(exc).__name__
 
 
+def log_value(value: object) -> str:
+    """A caller-supplied value (a path parameter, an id) made safe for one log line: no line breaks, bounded length."""
+    return str(value).replace("\r", " ").replace("\n", " ")[:120]
+
+
 def file_tag(name: str | os.PathLike[str] | None) -> str:
     """A file named in a log as `<10 hex of the name's hash>.<ext>`: the name itself can hold a company or person."""
     text = os.fspath(name) if name is not None else ""
