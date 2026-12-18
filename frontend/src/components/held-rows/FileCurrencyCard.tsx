@@ -20,11 +20,22 @@ export function FileCurrencyCard({
   pending,
   failed,
   onAnswer,
-}: Readonly<{ question: CurrencyQuestion; pending: boolean; failed: boolean; onAnswer: (currency: string) => void }>) {
+  offerCompanyCurrency = false,
+}: Readonly<{
+  question: CurrencyQuestion;
+  pending: boolean;
+  failed: boolean;
+  /** `alsoCompany`: the person left the visible box ticked, so the company currency is confirmed with this answer. */
+  onAnswer: (currency: string, alsoCompany: boolean) => void;
+  /** The company currency is not confirmed yet and this person may confirm it: the same answer can do both, by their choice. */
+  offerCompanyCurrency?: boolean;
+}>) {
   const { t } = useI18n();
   const copy = t.heldRows.fileCurrency;
   const [other, setOther] = useState(false);
   const [typed, setTyped] = useState("");
+  // Offered ticked and plainly visible: the person decides by leaving it or unticking it; nothing is set unseen.
+  const [alsoCompany, setAlsoCompany] = useState(true);
   const file = question.filename ?? question.job_id;
   const count = String(question.rows);
 
@@ -38,15 +49,27 @@ export function FileCurrencyCard({
 
   const code = question.suggested;
   const decided = code && !other;
+  const chosen = decided ? code : typed;
+  const offer = offerCompanyCurrency && chosen.length === 3;
   return (
     <Card className="space-y-3 p-4" data-testid="file-currency-card">
       <p className="text-sm font-semibold">
         {decided ? fill(copy.title, { count, code }) : fill(copy.pickTitle, { count })}
       </p>
       {code && <p className="text-sm text-muted-foreground">{fill(question.fixed ? copy.bodyMentioned : copy.body, { file, count, code })}</p>}
+      {code && !offerCompanyCurrency && !question.fixed && <p className="text-sm text-muted-foreground">{copy.noCompanyChange}</p>}
+      {offer && (
+        <div className="space-y-1">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={alsoCompany} onChange={(e) => setAlsoCompany(e.target.checked)} disabled={pending} />
+            {fill(copy.companyOffer, { code: chosen })}
+          </label>
+          <p className="text-xs text-muted-foreground">{fill(copy.companyOfferHint, { code: chosen })}</p>
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-2">
         {decided && (
-          <Button disabled={pending} onClick={() => onAnswer(code)}>
+          <Button disabled={pending} onClick={() => onAnswer(code, offer && alsoCompany)}>
             {fill(copy.yes, { count, code })}
           </Button>
         )}
@@ -66,7 +89,7 @@ export function FileCurrencyCard({
                 onChange={(e) => setTyped(e.target.value.toUpperCase())}
               />
             </div>
-            <Button disabled={pending || typed.length !== 3} onClick={() => onAnswer(typed)}>{copy.otherYes}</Button>
+            <Button disabled={pending || typed.length !== 3} onClick={() => onAnswer(typed, offer && alsoCompany)}>{copy.otherYes}</Button>
           </>
         )}
       </div>

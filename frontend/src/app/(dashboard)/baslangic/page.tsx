@@ -33,6 +33,7 @@ import { isForbidden } from "@/lib/forbidden";
 import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
 import { refetchWhilePending, useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
 import { SizeProfileCard } from "@/components/org/SizeProfileCard";
+import { isLinkOffered } from "@/lib/nav-focus";
 
 type AdimDurumu = "tamam" | "sirada" | "bekliyor";
 
@@ -166,6 +167,7 @@ function Hesaplaniyor() {
 function Hazir() {
   const { t } = useI18n();
   const copy = t.baslangic.ready;
+  const { focusMode } = useOrgSettings();
   return (
     <section className="flex flex-col items-center gap-3 rounded-xl border-[1.5px] bg-card px-6 py-8 text-center" style={{ borderColor: "var(--tc-ember)" }}>
       <span className="text-foreground" aria-hidden="true">
@@ -177,9 +179,11 @@ function Hazir() {
         <Button asChild className="min-h-[44px]">
           <Link href="/nakit-radari">{copy.toRadar}</Link>
         </Button>
-        <Button asChild variant="outline" className="min-h-[44px]">
-          <Link href="/bulten">{copy.toLogbook}</Link>
-        </Button>
+        {isLinkOffered("/bulten", focusMode) && (
+          <Button asChild variant="outline" className="min-h-[44px]">
+            <Link href="/bulten">{copy.toLogbook}</Link>
+          </Button>
+        )}
       </div>
     </section>
   );
@@ -541,6 +545,7 @@ function AnalizAdimi({ durum, veriTamam }: { durum: BaslangicDurumu; veriTamam: 
   const { t } = useI18n();
   const bs = t.baslangic;
   const held = t.heldAnalysis;
+  const { focusMode } = useOrgSettings();
   const analiz = durum.son_analiz;
   const bekleyen = durum.onay_bekleyen;
   const { calisan, tamamlanan } = durum.analizler;
@@ -573,9 +578,11 @@ function AnalizAdimi({ durum, veriTamam }: { durum: BaslangicDurumu; veriTamam: 
               <Button size="sm" className="min-h-[44px]" asChild>
                 <Link href="/onay">{held.setup.waitingCta} <ArrowRight className="h-4 w-4" /></Link>
               </Button>
-              <Button variant="outline" size="sm" className="min-h-[44px]" asChild>
-                <Link href={`/pnl?job=${bekleyen[0].id}`}>{bs.analysis.viewResults}</Link>
-              </Button>
+              {isLinkOffered("/pnl", focusMode) && (
+                <Button variant="outline" size="sm" className="min-h-[44px]" asChild>
+                  <Link href={`/pnl?job=${bekleyen[0].id}`}>{bs.analysis.viewResults}</Link>
+                </Button>
+              )}
             </div>
           </AlertDescription>
         </Alert>

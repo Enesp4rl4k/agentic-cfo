@@ -76,7 +76,7 @@ describe("Raporlar page", () => {
     jobsBox.current = { data: [job("p", "analyzing", "2026-11-20")], isLoading: false, isError: false };
     render(<ReportsPage />);
     expect(screen.getByText("Henüz rapor yok")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Belge yükle" })).toHaveAttribute("href", "/upload");
+    expect(screen.getByRole("link", { name: "Belge yükle" })).toHaveAttribute("href", "/baglan");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(document.body.textContent).not.toMatch(/job kimli|kimliğiyle/i);

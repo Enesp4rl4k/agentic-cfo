@@ -133,16 +133,26 @@ test.describe("Pilot flow", () => {
     await expect(main.getByText(/tarihinde ₺/)).toHaveCount(0);
   });
 
-  test("3. the owner uploads the bank statement and the invoice list", async ({ page }) => {
+  test("3. the owner uploads the bank statement and the invoice list through the one upload door", async ({ page, request }) => {
     await loginInBrowser(page, OWNER);
-    const jobs: string[] = [];
     for (const file of [bank, invoices]) {
+      // The old address leads to the one door; the menu has no second upload entry.
       await page.goto("/upload");
+      await page.waitForURL(/\/baglan/, { timeout: 30_000 });
       await page.locator('input[type="file"]').first().setInputFiles({ name: file.name, mimeType: file.mimeType, buffer: file.buffer });
-      // The upload screen sends the person to the result once the job is accepted.
-      await page.waitForURL(/\/pnl\?job=/, { timeout: 90_000 });
-      jobs.push(new URL(page.url()).searchParams.get("job") as string);
+      // A bank statement is read and shown back first; the person confirms it. A list is added at once.
+      const confirm = page.getByRole("button", { name: "Onayla ve yükle" });
+      const added = page.getByText("Analiz başlatıldı.").first();
+      await expect(confirm.or(added)).toBeVisible({ timeout: 90_000 });
+      if (await confirm.isVisible()) await confirm.click();
+      await expect(added).toBeVisible({ timeout: 90_000 });
     }
+    const owner = await login(request, OWNER);
+    const list = async () =>
+      ((await (await request.get(`${API}/jobs`, { headers: bearer(owner.token) })).json()).data as { job_id: string; created_at: string }[])
+        .sort((x, y) => x.created_at.localeCompare(y.created_at));
+    await expect.poll(async () => (await list()).length, { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
+    const jobs = (await list()).map((j) => j.job_id);
     S.bankJob = jobs[0];
     S.jobs = jobs;
   });

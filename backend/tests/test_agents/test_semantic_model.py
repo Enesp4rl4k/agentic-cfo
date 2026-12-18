@@ -135,14 +135,14 @@ def test_decision_brief_localizes_turkish() -> None:
     tr_brief = build_from_snapshot(snap("tr-TR"))
     assert tr_brief.headline.startswith("Şirket sağlığı")
     assert any("Nakit koşu süresi" in f.statement for f in tr_brief.findings)
-    assert tr_brief.options[0].title == "Nakit koşusunu koru"
+    assert tr_brief.options[0].title == "Nakit koşusunun korunması"
     assert tr_brief.recommendation is not None
-    assert tr_brief.recommendation.title == "Nakit koşusunu koru"
+    assert tr_brief.recommendation.title == "Nakit koşusunun korunması"
 
     en_brief = build_from_snapshot(snap("en-US"))
     assert en_brief.headline.startswith("Company health")
     assert any("Cash runway" in f.statement for f in en_brief.findings)
-    assert en_brief.options[0].title == "Protect runway"
+    assert en_brief.options[0].title == "Protecting runway"
 
 
 def test_project_from_cmo() -> None:
@@ -328,7 +328,7 @@ def test_brief_gives_no_advice_without_a_basis_in_the_data() -> None:
 def test_brief_advice_quotes_the_figure_it_rests_on() -> None:
     brief = _brief_for(MetricPoint("finance.runway_months", 4.0, "months", confidence=0.9))
     titles = [o.title for o in brief.options]
-    assert titles == ["Nakit koşusunu koru", "Yeni işe alımı bekletin"]
+    assert titles == ["Nakit koşusunun korunması", "Yeni işe alımın zamanlaması"]
     assert all("4,0 ay" in o.impact_summary for o in brief.options)
     assert all("9 ay" not in o.impact_summary for o in brief.options)
     assert brief.recommendation is not None and brief.recommendation.option_index == 0
@@ -336,7 +336,7 @@ def test_brief_advice_quotes_the_figure_it_rests_on() -> None:
 
 def test_brief_growth_option_only_when_roas_is_low() -> None:
     low = _brief_for(MetricPoint("growth.overall_roas", 1.2, "ratio", confidence=0.9))
-    assert [o.title for o in low.options] == ["Bütçeyi yeniden dağıt"]
+    assert [o.title for o in low.options] == ["Büyüme bütçesinin dağılımı"]
     assert low.recommendation is not None and low.recommendation.option_index == 0
     assert "1.20x" in low.options[0].impact_summary
     fine = _brief_for(MetricPoint("growth.overall_roas", 3.0, "ratio", confidence=0.9))

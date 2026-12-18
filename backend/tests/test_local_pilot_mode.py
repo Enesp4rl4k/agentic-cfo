@@ -195,3 +195,38 @@ async def test_the_guard_does_nothing_when_the_mode_is_off(monkeypatch):
     monkeypatch.setattr(get_settings(), "local_pilot_mode", False)
     sent = await _call("203.0.113.9")
     assert sent[0]["status"] == 200
+
+
+# ── the menu: a pilot company starts in focus mode ──────────────────────────────────────
+
+async def test_a_local_pilot_company_starts_in_focus_mode_as_a_default_not_a_choice(client, monkeypatch):
+    turn_on(monkeypatch)
+    made, headers = await sign_up_and_create_company(client)
+    assert made.status_code == 201, made.text
+    org_id = made.json()["data"]["org_id"]
+    me = (await client.get(f"{P}/org/me", headers=headers)).json()["data"]
+    assert me["focus_mode"] is True
+    from app.models.organization import Organization
+
+    async with client._maker() as db:
+        assert (await db.get(Organization, org_id)).focus_mode_explicit is False
+    # a person's own choice still wins
+    off = await client.patch(f"{P}/org/me", headers=headers, json={"focus_mode": False})
+    assert off.json()["data"]["focus_mode"] is False
+
+
+async def test_confirming_a_large_size_does_not_take_focus_mode_from_a_local_pilot_company(client, monkeypatch):
+    turn_on(monkeypatch)
+    _, headers = await sign_up_and_create_company(client)
+    r = await client.post(f"{P}/org/me/size-profile/confirm", headers=headers, json={"profile": "medium"})
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["focus_mode"] is True
+
+
+async def test_a_company_outside_the_local_pilot_does_not_start_in_focus_mode(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "local_pilot_mode", False)
+    monkeypatch.setattr(get_settings(), "registration_mode", "open")
+    monkeypatch.setattr(get_settings(), "email_verification_required", False)
+    made, headers = await sign_up_and_create_company(client, email="disari@example.com")
+    assert made.status_code == 201, made.text
+    assert (await client.get(f"{P}/org/me", headers=headers)).json()["data"]["focus_mode"] is False

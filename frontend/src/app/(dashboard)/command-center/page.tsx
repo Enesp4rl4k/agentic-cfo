@@ -317,7 +317,7 @@ export default function CommandCenterPage() {
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
           {canUpload && (
             <Link
-              href="/upload"
+              href="/baglan"
               className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
             >
               {t.ccPage.noDataUpload}
@@ -384,7 +384,7 @@ export default function CommandCenterPage() {
       />
       )}
 
-      {brief && (
+      {brief && brief.health_score != null && (
         <div className="rounded-lg border border-border bg-card p-6">
           <CompanyHealthGauge avgScore={brief.health_score} subtitle={t.ccPage.semanticBrief} />
         </div>

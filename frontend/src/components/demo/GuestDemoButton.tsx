@@ -44,7 +44,7 @@ export function GuestDemoButton({
 
     const ok = await startGuestDemo();
     if (ok) {
-      router.push("/upload");
+      router.push("/baglan");
       router.refresh();
       return;
     }

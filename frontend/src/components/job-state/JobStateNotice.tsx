@@ -81,7 +81,7 @@ export function FailedNotice({ job, jobId }: Readonly<{ job?: AnalysisJob; jobId
             {retry.isPending ? state.retrying : state.retry}
           </button>
         )}
-        <Link href="/upload" className="font-medium underline underline-offset-2">
+        <Link href="/baglan" className="font-medium underline underline-offset-2">
           {state.uploadOther}
         </Link>
       </div>

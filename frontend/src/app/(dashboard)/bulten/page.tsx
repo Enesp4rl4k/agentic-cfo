@@ -102,7 +102,7 @@ function BriefingRunway({ briefing }: Readonly<{ briefing: MondayBriefing }>) {
       text={briefing.runway_line}
       attention={briefing.runway_attention}
       cashGone={briefing.runway_cash_gone}
-      uploadHref={briefing.runway_attention && briefing.runway_basis === "assumed" ? "/upload" : null}
+      uploadHref={briefing.runway_attention && briefing.runway_basis === "assumed" ? "/baglan" : null}
       copy={t.cashRadar}
       locale={org?.locale || "tr-TR"}
     />
@@ -269,10 +269,6 @@ export default function BultenPage() {
         </>
       )}
 
-      <div className="flex flex-wrap items-baseline gap-3 pt-2">
-        <span className="tc-display text-[22px] italic">{copy.carpe}</span>
-        <span className="tc-eyebrow text-[11px] text-muted-foreground">{copy.carpeSub}</span>
-      </div>
       <OodaFooter />
     </div>
   );

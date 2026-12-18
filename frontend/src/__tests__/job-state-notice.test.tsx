@@ -55,7 +55,7 @@ describe.each([
     expect(await screen.findByText(held.failedTitle)).toBeInTheDocument();
     expect(screen.getByText(state.failedBody)).toBeInTheDocument();
     expect(screen.queryByText(/Traceback|KeyError/)).toBeNull();
-    expect(screen.getByRole("link", { name: state.uploadOther })).toHaveAttribute("href", "/upload");
+    expect(screen.getByRole("link", { name: state.uploadOther })).toHaveAttribute("href", "/baglan");
     expect(cfo.getDashboard).not.toHaveBeenCalled(); // a failed run has no dashboard: not asked for
     fireEvent.click(screen.getByRole("button", { name: state.retry }));
     await waitFor(() => expect(cfo.startAnalysis).toHaveBeenCalledWith("job-1"));

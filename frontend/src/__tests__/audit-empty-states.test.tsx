@@ -96,7 +96,7 @@ describe("/risk with no data", () => {
     render(<RiskPage />);
     expect(screen.getByText(/Henüz şirket verisi yok/)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("Şirket verisi mevcut");
-    expect(screen.getByRole("link", { name: "Belge yükle" })).toHaveAttribute("href", "/upload");
+    expect(screen.getByRole("link", { name: "Belge yükle" })).toHaveAttribute("href", "/baglan");
     expect(screen.queryByRole("button", { name: "Risk Analizini Başlat" })).toBeNull();
   });
 

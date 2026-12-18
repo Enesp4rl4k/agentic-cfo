@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useAnalysisJob } from "@/hooks/useAnalysisJob";
 import { OpeningLatest } from "@/components/job-state/OpeningLatest";
 import { NoResultForJob } from "@/components/job-state/NoResultForJob";
@@ -18,7 +19,7 @@ import {
 import { Upload, TrendingUp, TrendingDown, ChevronDown, ChevronRight, BarChart3, ChevronUp, RefreshCw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
-import { useDashboard } from "@/hooks/useCFO";
+import { useDashboard, useJobs } from "@/hooks/useCFO";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { CurrencyScope, useCurrencyFormat, useCurrencySymbol } from "@/hooks/useCurrencyFormat";
@@ -427,7 +428,7 @@ function EmptyState() {
         {empty.body}
       </p>
       <a
-        href="/upload"
+        href="/baglan"
         className={cn(
           "mt-5 inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground",
           "transition-opacity hover:opacity-90",
@@ -442,12 +443,19 @@ function EmptyState() {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
+/** The file name of an analysis, when the list of analyses is readable and names it. */
+function fileName(jobs: { job_id: string; filename: string }[] | undefined, jobId: string): string | null {
+  return jobs?.find((j) => j.job_id === jobId)?.filename || null;
+}
+
 export default function PnLPage() {
   const { jobId, loading: jobsLoading } = useAnalysisJob();
 
   const { data: dashboard, isLoading, running, job, ledgerPending, ledgerStalled } = useDashboard(jobId);
   const ledgerUpdate = ledgerPending ? "guncelleniyor" : ledgerStalled ? "takildi" : null;
   const { t } = useI18n();
+  const named = Boolean(useSearchParams()?.get("job"));
+  const jobs = useJobs();
 
   if (!jobId) return jobsLoading ? <OpeningLatest /> : <EmptyState />;
   if (running) return <RunningNotice job={job} jobId={jobId} />;
@@ -500,6 +508,14 @@ export default function PnLPage() {
         <p className="mt-0.5 text-sm text-muted-foreground">
           {t.pnl.subtitle}
         </p>
+        {/* No ?job=: the page chose the newest analysis itself, so its figures are one file's, not the company's. */}
+        {!named && dashboard!.covered_period?.source !== "ledger" && (
+          <p role="note" data-testid="pnl-single-file" className="mt-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm font-medium">
+            {fileName(jobs.data, jobId)
+              ? t.pnl.singleFile.replace("{file}", fileName(jobs.data, jobId)!)
+              : t.pnl.singleFileUnnamed}
+          </p>
+        )}
         <PnLCoverage covered={dashboard!.covered_period} />
       </div>
 

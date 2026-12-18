@@ -50,7 +50,7 @@ async def new_data(db: AsyncSession, org_id: str, cutoff: datetime, jobs: list[A
     resolved = await _count_held(db, org_id, HeldTransaction.resolved_at.is_not(None), HeldTransaction.resolved_at > cutoff)
     records = [
         {"id": j.id, "label": j.filename, "status": j.status, "created_at": aware(j.created_at).isoformat(),
-         "rows_added": added.get(j.id, 0), "path": "/upload"}
+         "rows_added": added.get(j.id, 0), "path": "/baglan"}
         for j in jobs[:RECORD_LIMIT]
     ]
     return {

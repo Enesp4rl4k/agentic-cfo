@@ -49,3 +49,12 @@ describe("cross-signal empty state", () => {
     expect(container.textContent?.toLowerCase()).not.toContain("agent");
   });
 });
+
+describe("a brief without a health score", () => {
+  it("draws no 0/100 or any other number badge, and keeps the headline as the server wrote it", () => {
+    const noScore = { ...(brief as object), health_score: null, headline: "Şirket sağlığı için ölçülmüş bir mali rakam yok; puan verilmiyor." } as never;
+    const { container } = render(<DecisionBriefPanel brief={noScore} />);
+    expect(container.textContent).not.toMatch(/\d+\/100/);
+    expect(screen.getByText(/puan verilmiyor/)).toBeTruthy();
+  });
+});

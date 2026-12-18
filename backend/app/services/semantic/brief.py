@@ -64,9 +64,17 @@ def _num(v: Any) -> float | None:
         return None
 
 
-def compute_health_score(snapshot: CompanySemanticSnapshot) -> tuple[int, float]:
-    """Weighted health 0–100. Returns (score, min_confidence_among_used)."""
+# The finance figures that are MEASURED from the books. A score needs at least one of them: `finance.critical_anomalies`
+# is "0" whenever no anomaly was found, which is also what an unmeasured company looks like, so on its own it proves
+# nothing (it used to carry a company with no figures to 100/100 "stable").
+_MEASURED_FINANCE = ("finance.runway_months", "finance.net_margin")
+
+
+def compute_health_score(snapshot: CompanySemanticSnapshot) -> tuple[int | None, float]:
+    """Weighted health 0–100, or None when no finance figure was measured. Returns (score, min_confidence_among_used)."""
     mmap = snapshot.metric_map()
+    if not any((m := mmap.get(mid)) is not None and m.value is not None for mid in _MEASURED_FINANCE):
+        return None, 0.0
     total_w = 0.0
     acc = 0.0
     min_conf = 1.0
@@ -119,7 +127,7 @@ def compute_health_score(snapshot: CompanySemanticSnapshot) -> tuple[int, float]
         total_w += weight
 
     if total_w <= 0 or used == 0:
-        return 50, 0.5
+        return None, 0.0
     score = round(100 * (acc / total_w))
     return max(0, min(100, score)), min_conf
 
@@ -272,22 +280,22 @@ def build_from_snapshot(
         rec_idx = 0
         options.append(
             BriefOption(
-                title="Nakit koşusunu koru" if tr else "Protect runway",
+                title="Nakit koşusunun korunması" if tr else "Protecting runway",
                 impact_summary=(
-                    f"Nakit koşu süresi {months} ay. Kritik olmayan giderleri erteleyin; tahsilatları hızlandırın."
+                    f"Nakit koşu süresi {months} ay. Kritik olmayan giderlerin ertelenmesi ve tahsilatların hızlanması bu süreyi uzatır."
                     if tr
-                    else f"Cash runway is {months} months. Defer non-critical opex; accelerate collections."
+                    else f"Cash runway is {months} months. Deferring non-critical opex and speeding up collections lengthens it."
                 ),
                 linked_cf_action="cost_cut",
             )
         )
         options.append(
             BriefOption(
-                title="Yeni işe alımı bekletin" if tr else "Hold new hiring",
+                title="Yeni işe alımın zamanlaması" if tr else "Timing of new hires",
                 impact_summary=(
-                    f"Nakit koşu süresi {months} ay; yeni kadro açmadan önce bu süre uzayana kadar bekleyin."
+                    f"Nakit koşu süresi {months} ay; yeni kadro aylık çıkışı artırır ve bu süreyi kısaltır."
                     if tr
-                    else f"Cash runway is {months} months; hold net-new headcount until it lengthens."
+                    else f"Cash runway is {months} months; new headcount raises monthly outflow and shortens it."
                 ),
                 linked_cf_action="headcount_change",
             )
@@ -297,11 +305,11 @@ def build_from_snapshot(
             rec_idx = len(options)
         options.append(
             BriefOption(
-                title="Bütçeyi yeniden dağıt" if tr else "Reallocate growth spend",
+                title="Büyüme bütçesinin dağılımı" if tr else "Growth spend allocation",
                 impact_summary=(
-                    f"Birleşik ROAS {roas:.2f}x. Düşük getirili kanallardan kanıtlanmış kohortlara bütçe kaydırın."
+                    f"Birleşik ROAS {roas:.2f}x; getirisi düşük kanallar bu oranı aşağı çeker."
                     if tr
-                    else f"Blended ROAS is {roas:.2f}x. Shift budget from low-ROAS channels to proven cohorts."
+                    else f"Blended ROAS is {roas:.2f}x; low-ROAS channels pull it down."
                 ),
                 linked_cf_action="marketing_invest",
             )
@@ -313,7 +321,13 @@ def build_from_snapshot(
     if any(f.severity == "critical" for f in findings):
         awaiting = True
 
-    if health >= 75:
+    if health is None:
+        headline = (
+            "Şirket sağlığı için ölçülmüş bir mali rakam yok; puan verilmiyor."
+            if tr
+            else "No measured financial figure yet; no health score is given."
+        )
+    elif health >= 75:
         headline = (
             f"Şirket sağlığı {health}/100 — {snapshot.period.key} için istikrarlı seyir."
             if tr

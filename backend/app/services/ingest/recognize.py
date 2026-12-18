@@ -153,6 +153,9 @@ def _tur_satiri(a: Aday) -> str:
     return f"{a.etiket}: {', '.join(gerek)}." + (f" Bu dosyada olmayan: {', '.join(eksik)}." if eksik else "")
 
 
+DOSYA_BOS_METNI = "Dosya boş: içinde okunacak bir satır yok. Veri içeren bir dosya yükleyin."
+
+
 def gorulen_basliklar(basliklar: list[str]) -> str:
     """The header cells of the file as the person wrote them (never more than a screenful, each cut short)."""
     dolu = [h.strip()[:40] for h in basliklar if h and h.strip()]
@@ -300,6 +303,8 @@ def tani(veri: bytes, dosya_adi: str) -> Tanima:
     except OkunamayanDosya as exc:
         return Tanima(TANINMADI, ozet=str(exc))
 
+    if not any(not bos(c) for _ad, rows in sayfalar for row in rows for c in row):
+        return Tanima(TANINMADI, ozet=DOSYA_BOS_METNI)
     sonuclar: list[Tanima] = []
     for ad, rows in sayfalar:
         tablo = tabloyu_bul(rows, BILINEN, sayfa=ad)
@@ -474,6 +479,11 @@ def para_sutunu_var(tablo: Tablo) -> bool:
     """Whether the table has a currency column under one of the known names (a column of currency codes under another name is
     not one: see `sayfalar._adsiz_kod_sutunu`)."""
     return any(h and anahtar(h) in _PARA_SUTUNLARI for h in tablo.basliklar)
+
+
+def para_sutunu_mu(baslik: str | None) -> bool:
+    """Whether this header is one of the known currency column names (such a column is read, never "kept as it is")."""
+    return bool(baslik) and anahtar(str(baslik)) in _PARA_SUTUNLARI
 
 
 GIZLI_SUTUNLAR = (BELIRSIZ_TARIH_SUTUNU, BELIRSIZ_TUTAR_SUTUNU, BELIRSIZ_PARA_SUTUNU, HUCRE_PARA_SUTUNU)

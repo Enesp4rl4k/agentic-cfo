@@ -185,6 +185,11 @@ class SkillResult:
     halt: bool = False
     detail: str | None = None
 
+    @property
+    def every_row_waits(self) -> bool:
+        """The file was read and every row waits for a person: a hold of the gate, not a step that broke (no error: `duplicate_upload.run_failed`)."""
+        return not self.ok and self.needs_review and bool(self.patch.get("held_transactions")) and not self.patch.get("unreadable")
+
 
 # ---------------------------------------------------------------------------
 # Run config — injected into every node via LangGraph config

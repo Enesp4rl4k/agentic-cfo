@@ -91,8 +91,8 @@ def test_no_other_kind_is_ever_sent_to_a_supplier(kind) -> None:
 def test_a_salary_says_the_fact_and_never_negotiation() -> None:
     action = _pay(OUTFLOWS[gp.PAYROLL])
     assert action["title"] == "Personel ödemesi"
-    assert "ertelenmesi önerilmez" in action["detail"]
-    assert "diğer kalemlere bakın" in action["detail"]
+    assert "bu bir personel ödemesi" in action["detail"]
+    assert "ertelenmesi önerilmez" not in action["detail"] and "bakın" not in action["detail"]   # a statement, not an order
 
 
 def test_tax_and_cheque_get_no_deferral_advice_and_a_loan_only_the_bank() -> None:
@@ -129,7 +129,7 @@ def test_the_financing_line_says_it_is_the_deepest_balance_not_the_first_gap() -
 
 def test_the_advice_sentences_live_only_in_the_one_table() -> None:
     """The e-mail, the screen and the print view read `Shortfall.actions`; no other file writes these sentences."""
-    for phrase in ("tedarikçiyle görüşülebilir", "bankayla görüşülebilir", "ertelenmesi önerilmez", "Tahsilatı öne çek"):
+    for phrase in ("tedarikçiyle görüşülebilir", "bankayla görüşülebilir", "bu bir personel ödemesi", "Tahsilatı öne çek"):
         found = [p.name for p in APP.rglob("*.py") if phrase in p.read_text(encoding="utf-8")]
         assert found == ["gap_proposals.py"], (phrase, found)
 

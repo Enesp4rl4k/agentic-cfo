@@ -106,7 +106,10 @@ async def prepare_grounded_chat(
                 lines.append(f"- {mid} = {val} (confidence={conf:.2f})")
             if snap.brief:
                 lines.append(f"- decision_brief.headline = {snap.brief.headline}")
-                lines.append(f"- decision_brief.health_score = {snap.brief.health_score}")
+                if snap.brief.health_score is not None:
+                    lines.append(f"- decision_brief.health_score = {snap.brief.health_score}")
+                else:
+                    lines.append("- decision_brief.health_score = not given (no measured finance figure)")
             semantic_block = "\n".join(lines)
     except Exception:
         pass

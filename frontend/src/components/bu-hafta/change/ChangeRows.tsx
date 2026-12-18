@@ -156,7 +156,7 @@ export function NewDataCard({ data, locale }: Props & Readonly<{ data: NewData }
         )}
       </Line>
       <Note>{copy.newDataNote}</Note>
-      <ChangeRecords records={data.files.records} more={data.files.more} locale={locale} href="/upload" />
+      <ChangeRecords records={data.files.records} more={data.files.more} locale={locale} href="/baglan" />
     </RowCard>
   );
 }

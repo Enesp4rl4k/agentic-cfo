@@ -148,7 +148,7 @@ def months_phrase(months: float, *, balance_cents: int | None = None, basis: str
 
 
 UPLOAD_PROMPT = "Güncel durumu görmek için yeni ekstre yükleyin."
-UPLOAD_PATH = "/upload"
+UPLOAD_PATH = "/baglan"
 
 COMPUTED = "computed"
 NOT_BURNING = "not_burning"

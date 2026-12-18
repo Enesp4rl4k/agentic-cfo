@@ -99,8 +99,6 @@ describe("getMessages", () => {
     ["Portal", "same word in Turkish"], ["Benchmark", "term used untranslated by Turkish analysts"], ["{level} risk", "same word in Turkish"], ["{plan} plan", "same word in Turkish"],
     // locale endonyms are written in their own language by design
     ["English (US)", "endonym"], ["English (UK)", "endonym"], ["Türkçe", "endonym"], ["Deutsch", "endonym"], ["Türkiye", "same in both"],
-    // the loop's words are Turkish on owner screens; only the Latin motto stays
-    ["Carpe diem.", "motto"],
     // example values in input placeholders
     ["Slack Webhook URL", "technical term"], ["Slack webhook URL", "technical term"], ["→ CFO", "title as used in Turkish"], ["({size} KB)", "unit"],
     ["Delta GmbH", "fictional sample company name"], ["Excel", "file format name"], ["ops@company.com", "example e-mail"], ["cfo@sirket.com, ceo@sirket.com", "example e-mails"], ["#finance-alerts", "example channel"],

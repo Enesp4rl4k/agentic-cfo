@@ -159,6 +159,7 @@ async def test_ingestion_node_applies_rules_before_downstream(monkeypatch):
         detail = "ok"
         confidence = 0.95
         needs_review = False
+        every_row_waits = False
         patch = {"transactions": [
             {"category": "other_expense", "vendor": None,
              "description": "TURKCELL ILETISIM FATURA", "amount_cents": 100, "type": "expense",

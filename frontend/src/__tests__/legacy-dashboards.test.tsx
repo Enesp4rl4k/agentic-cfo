@@ -101,9 +101,9 @@ describe("sidebar", () => {
     vi.stubEnv("NEXT_PUBLIC_LEGACY_DASHBOARDS", "true");
     const shown = hrefsOf(visibleNavGroups(NAV_GROUPS, OPTIONS[0]));
     for (const href of LEGACY_DASHBOARD_HREFS) expect(shown).toContain(href);
-    // in focus mode they stay in the collapsed "Deneysel" group, never in the main menu
+    // in focus mode the experimental group is not drawn at all (they still open by address)
     const focusShown = hrefsOf(visibleNavGroups(NAV_GROUPS, OPTIONS[1]));
-    for (const href of LEGACY_DASHBOARD_HREFS) expect(focusShown).toContain(href);
+    for (const href of LEGACY_DASHBOARD_HREFS) expect(focusShown).not.toContain(href);
   });
 });
 
@@ -116,6 +116,14 @@ describe("command palette", () => {
     for (const id of legacyCommandIds) expect(ids).not.toContain(id);
     for (const c of commands) expect(c.href ? isLegacyHref(c.href) : false, c.id).toBe(false);
     for (const id of ["risk", "pnl", "upload", "settings"]) expect(ids).toContain(id);
+  });
+
+  it("offers no experimental screen in focus mode, and every one of them without it", () => {
+    const focused = availableCommands("Deneysel", true).map((c) => c.href ?? "");
+    for (const href of ["/pnl", "/forecast", "/cashflow", "/risk", "/trends", "/anomalies", "/simulation"]) expect(focused).not.toContain(href);
+    for (const href of ["/reports", "/settings/workspace"]) expect(focused).toContain(href);
+    const full = availableCommands("Deneysel").map((c) => c.href ?? "");
+    for (const href of ["/pnl", "/forecast", "/risk"]) expect(full).toContain(href);
   });
 
   it("offers them again when on", () => {

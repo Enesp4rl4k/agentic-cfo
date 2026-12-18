@@ -200,7 +200,7 @@ export default function DashboardError({ error, reset }: ErrorPageProps) {
           {/* Upload CTA for pages that need data */}
           {(agentMeta?.uploadRequired || errorCategory === "notfound") && (
             <Link
-              href="/upload"
+              href="/baglan"
               className={cn(
                 "inline-flex items-center gap-2 rounded-lg border border-primary/30",
                 "bg-primary/10 px-4 py-2 text-sm font-medium text-primary",

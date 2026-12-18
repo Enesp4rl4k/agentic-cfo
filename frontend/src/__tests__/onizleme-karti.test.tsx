@@ -88,6 +88,25 @@ describe("balance check", () => {
   });
 });
 
+describe("a balance line without a currency", () => {
+  it("does not begin with a colon: the sentence starts at its first word", () => {
+    const o = kopya(bozukBakiye);
+    o.mutabakat[0] = { durum: "tutuyor", acilis: "100.00", hareket_toplami: "50.00", kapanis: "150.00" };
+    const { container } = ciz(o);
+    const metin = container.textContent ?? "";
+    expect(metin).toContain("Açılış 100,00");
+    expect(metin).not.toMatch(/(^|\s):\s*açılış/i);
+    expect(metin).not.toContain(": açılış");
+  });
+
+  it("keeps the currency lead when the file names one", () => {
+    const o = kopya(bozukBakiye);
+    o.mutabakat[0] = { durum: "tutuyor", para: "USD", acilis: "100.00", hareket_toplami: "50.00", kapanis: "150.00" };
+    const { container } = ciz(o);
+    expect(container.textContent).toContain("USD: açılış");
+  });
+});
+
 describe("possible duplicates", () => {
   it("counts them, lists them with both rows' details, flags the sample rows, and blocks nothing", () => {
     const { container, onOnayla } = ciz(kopya(olasiMukerrer));

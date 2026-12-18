@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, FormEvent } from "react";
+import { useEffect, useState, FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { APP_HOME } from "@/lib/routes";
@@ -21,6 +21,8 @@ const FEATURES = [
   { icon: BarChart3, text: "Önerileri siz onaylarsınız" },
   { icon: Shield,    text: "Eksik veri eksik olarak gösterilir" },
 ];
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 // ── SSO providers ─────────────────────────────────────────────────────────────
 const SSO_PROVIDERS = [
@@ -66,6 +68,23 @@ export default function LoginPage() {
   const [email, setEmail]           = useState("");
   const [password, setPassword]     = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  // The server says which providers it has set up (none until it is told); a button for any other would do nothing.
+  const [enabledSso, setEnabledSso] = useState<string[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => fetch(`${API_BASE}/api/v1/auth/sso/providers`))
+      .then((res) => res.json())
+      .then((body) => {
+        const list = body?.data?.providers;
+        if (!cancelled && Array.isArray(list)) setEnabledSso(list.map(String));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const offeredSso = SSO_PROVIDERS.filter((p) => enabledSso.includes(p.id));
   const [loading, setLoading]       = useState(false);
   const [error, setError]           = useState<string | null>(null);
   const [unverified, setUnverified] = useState(false);
@@ -133,9 +152,10 @@ export default function LoginPage() {
             </div>
           )}
 
-          {/* SSO buttons */}
+          {/* SSO buttons: only the providers this server has set up; none configured, nothing drawn. */}
+          {offeredSso.length > 0 && (
           <div className="mb-5 space-y-2">
-            {SSO_PROVIDERS.map((p) => (
+            {offeredSso.map((p) => (
               <button
                 key={p.id}
                 type="button"
@@ -147,8 +167,10 @@ export default function LoginPage() {
               </button>
             ))}
           </div>
+          )}
 
           {/* Divider */}
+          {offeredSso.length > 0 && (
           <div className="relative mb-5">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-border" />
@@ -159,6 +181,7 @@ export default function LoginPage() {
               </span>
             </div>
           </div>
+          )}
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -269,9 +292,12 @@ export default function LoginPage() {
           </form>
 
           {/* Guest demo (D1) — try the product without signing up */}
+          {/* The guest demo exists only where the backend runs in demo mode: a button that cannot work is not drawn. */}
+          {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
           <GuestDemoButton className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card text-sm font-medium transition-colors hover:bg-muted press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50">
             Kayıt olmadan demoyu dene
           </GuestDemoButton>
+          )}
 
           {/* Footer */}
           <p className="mt-6 text-center text-sm text-muted-foreground">

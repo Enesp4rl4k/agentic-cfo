@@ -3,7 +3,7 @@
  * The menu entries are listed here by hand, from what the pilot flow needs.
  */
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { FINANCE_HREFS, FOCUS_HREFS, PROFILE_NAV, hiddenNavItems, visibleNavGroups, type SizeProfile } from "@/lib/nav-focus";
+import { FINANCE_HREFS, FOCUS_HREFS, PROFILE_NAV, hiddenNavItems, isLinkOffered, visibleNavGroups, type SizeProfile } from "@/lib/nav-focus";
 import { NAV_GROUPS } from "@/lib/nav-items";
 import { isHrefAvailable } from "@/lib/legacy-dashboards";
 
@@ -62,8 +62,8 @@ const PROFILES: SizeProfile[] = ["micro", "small", "medium"];
 // The owner sees every entry: some (the decision log) are drawn only for the roles that may read them.
 const FULL = { hasTrPack: true, focusMode: false, role: "owner" } as const;
 const EXPERIMENTAL = new Set(NAV_GROUPS.filter((g) => g.label === "deneysel").flatMap((g) => g.items.map((i) => i.href)));
-// Focus mode filters the main groups only; the experimental group is drawn as it is.
-const withExperimental = (hrefs: Iterable<string>) => new Set([...hrefs, ...EXPERIMENTAL].filter((href) => isHrefAvailable(href)));
+// Focus mode filters the main groups and draws no experimental entry; `EXPERIMENTAL` is what the full menu adds.
+const withExperimental = (hrefs: Iterable<string>) => new Set([...hrefs].filter((href) => isHrefAvailable(href)));
 const menu = (opts: { focusMode: boolean; sizeProfile?: SizeProfile | null }) =>
   new Set(hrefs(visibleNavGroups(NAV_GROUPS, { hasTrPack: true, role: "owner", ...opts })));
 
@@ -95,11 +95,11 @@ describe("PROFILE_NAV: the menu by company-size profile", () => {
     expect(new Set(hidden).size).toBe(hidden.length);
     expect(hidden).toContain("/billing");
     expect(hidden).toContain("/settings/privacy");
-    // The experimental group is not "hidden": it is always drawn, collapsed, at the bottom.
+    // The experimental group is neither drawn nor listed under "Daha fazla" in focus mode.
     expect(hidden).not.toContain("/forecast");
     expect(hiddenNavItems(NAV_GROUPS, FULL)).toEqual([]);
     const shownAndHidden = new Set([...menu({ focusMode: true, sizeProfile: "micro" }), ...hidden]);
-    expect(shownAndHidden).toEqual(menu({ focusMode: false }));
+    expect(shownAndHidden).toEqual(new Set([...menu({ focusMode: false })].filter((href) => !EXPERIMENTAL.has(href))));
   });
 });
 
@@ -119,5 +119,18 @@ describe("a read-only member (the invited accountant) is offered only what reads
     for (const role of ["owner", "admin", "cfo", "smmm", "analyst"]) {
       expect(hrefs(visibleNavGroups(NAV_GROUPS, { ...options, role })).length).toBeGreaterThan(3);
     }
+  });
+});
+
+describe("isLinkOffered: a pilot screen does not link into the experimental group in focus mode", () => {
+  it("drops an experimental target (with query) in focus mode and keeps it without", () => {
+    for (const href of ["/pnl", "/bulten", "/cfo", "/simulation", "/command-center"]) {
+      expect(isLinkOffered(href, true), href).toBe(false);
+      expect(isLinkOffered(href, false), href).toBe(true);
+    }
+  });
+
+  it("keeps the pilot screens in focus mode", () => {
+    for (const href of ["/nakit-radari", "/onay", "/bekleyen-kayitlar", "/reports", "/baglan"]) expect(isLinkOffered(href, true), href).toBe(true);
   });
 });

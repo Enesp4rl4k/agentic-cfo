@@ -15,7 +15,7 @@ Bir kırmızı "HATA" satırı görürseniz neyin eksik olduğunu ve ne yapacağ
 ## Pilot günü
 
 1. **Tiphys-Baslat** dosyasına çift tıklayın. Kurulu olduğu için yaklaşık yarım dakikada açılır; tarayıcı kendiliğinden açılır. Giriş yapın.
-2. **Yükle** sayfasından banka ekstrenizi (Excel ya da CSV) ve açık alacak/borç listenizi yükleyin.
+2. **Belgeler** sayfasından (menüdeki tek yükleme yeri) banka ekstrenizi (Excel ya da CSV) ve açık alacak/borç listenizi yükleyin.
 3. **Bekleyen kayıtlar** sayfasında bir soru çıkabilir: "Bu dosyadaki 27 satır TRY mi?". Doğruysa **bir kez** "Evet" deyin; o dosyanın bütün satırları birlikte kabul edilir, kararınız adınızla kaydedilir. Dosya birden fazla para birimi anıyorsa Tiphys sormaya devam eder; bu bilerek böyledir.
 4. Son satır karara bağlanınca ayrıca onay istenmez; **Nakit rotası** sayfasında bakiye görünür (örnek ekstrede ₺362.299,50).
 

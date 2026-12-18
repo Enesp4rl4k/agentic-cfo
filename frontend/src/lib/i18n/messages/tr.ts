@@ -707,7 +707,6 @@ export const tr: MessageTree = {
     approvalsBody: "{n} kalem sizin kararınızı bekliyor. Emin olunmayan yerde rakam tahmine katılmadan önce size soruluyor.",
     approvalsLink: "Onay bekleyenleri incele",
     noApprovals: "Şu an seni bekleyen bir karar yok.",
-    carpe: "Carpe diem.",
     release: {
       title: "Bülten e-postası",
       week: "Hafta: {week}",
@@ -728,7 +727,6 @@ export const tr: MessageTree = {
       changedConfirm: "Güncellenmiş e-postayı gönder",
       changeLine: "{label}: {old} → {new}",
     },
-    carpeSub: "Günü yakala.",
     savedDoneUnverified: "Yaptığınızı bildirdiniz, bu şekilde kaydedildi. Bir banka ekstresi satırı gösterene kadar doğrulanmış sayılmaz.",
     recorded: "Yanıtınız kayıtlı: {answer}.",
     previousAnswer: "Önceki öneriye yanıtınız: {answer} — {subject}, {date}.",
@@ -1533,6 +1531,8 @@ export const tr: MessageTree = {
   pnl: {
     title: "Gelir Tablosu (P&L)",
     subtitle: "Faaliyet gideri detayıyla kâr/zarar dökümü",
+    singleFile: "Bu rakamlar yalnızca \"{file}\" dosyasının sonucudur. Şirketin toplamı değildir.",
+    singleFileUnnamed: "Bu rakamlar yalnızca yüklenen tek bir dosyanın sonucudur. Şirketin toplamı değildir.",
     coverage: {
       scopeFile: "Bu tablo, yüklenen dosyanın tamamının tek seferlik hesabıdır; dönem seçilemez.",
       scopeLedger: "Bu tablo, şirket defterinin aşağıdaki dönem için okunmuş halidir; bu sayfada dönem seçilemez.",
@@ -3311,11 +3311,11 @@ export const tr: MessageTree = {
     saveFailed: "Kaydedilemedi",
   },
   settingsWorkspace: {
-    title: "Çalışma alanı ayarları",
+    title: "Şirket ayarları",
     subtitle: "Şirketinizi ve üyelerinizi yönetin",
     advanced: "Gelişmiş ayarlar",
     loading: "Yükleniyor…",
-    createWorkspace: "Çalışma alanı oluşturun →",
+    createWorkspace: "Şirket oluşturun →",
     planBadge: "{plan} planı",
     planUnknown: "Plan bilgisi okunamadı",
     memberCount: "{count} / {max} üye",
@@ -3328,7 +3328,7 @@ export const tr: MessageTree = {
       smmm: "Mali müşavir",
     },
     errors: {
-      noWorkspace: "Henüz bir çalışma alanına üye değilsiniz.",
+      noWorkspace: "Henüz bir şirkete üye değilsiniz.",
       loadFailed: "Veriler yüklenirken hata oluştu.",
       generic: "Hata oluştu.",
       inviteFailed: "Davet gönderilemedi.",
@@ -3534,6 +3534,7 @@ export const tr: MessageTree = {
         "Banka ekstrenizi ve açık fatura listenizi yükleyin. Haftanın ödemeleri, beklediğiniz tahsilatlar ve geciken müşteriler tek ekranda toplansın. " +
         "Önce kimi arayacağınızı görün, hatırlatma mesajınız da hazır olsun.",
       primary: "Davetle kayıt ol",
+      primaryOpen: "Kayıt ol",
       secondary: "Ekranları gör",
       sources: ["Banka ekstresi (Excel, CSV, MT940)", "Açık fatura listesi", "e-Fatura / e-Arşiv XML"],
       sceneLabel:
@@ -3678,9 +3679,11 @@ export const tr: MessageTree = {
       title: "İlk dosyanıza birlikte bakalım.",
       note: "Pilota şimdilik davetle alıyoruz. Davet bağlantınız varsa hesabınızı açabilirsiniz.",
       cta: "Davetle kayıt ol",
+      ctaOpen: "Kayıt ol",
+      noteOpen: "Hesabınızı birkaç dakikada açın, banka ekstrenizi ve açık fatura listenizi yükleyin.",
       demo: "Demoyu dene",
     },
-    footer: { sample: "Ekranlardaki şirket, ad ve rakamlar örnektir, kurgusaldır", carpe: "Carpe diem.", carpeSub: "GÜNÜ YAKALA" },
+    footer: { sample: "Ekranlardaki şirket, ad ve rakamlar örnektir, kurgusaldır" },
   },
   figureParts: {
     incomeCash: "{amount} bankaya girdi",
@@ -3743,7 +3746,10 @@ export const tr: MessageTree = {
     currencyBody: "Bazı belgelerde para birimi yazmıyor. Şirket para biriminizi onaylarsanız, yalnızca para birimi yüzünden bekleyen ve dosyası başka bir para birimi anmayan satırlar serbest kalır; kayıtta \"varsayıldı\" yazar.",
     fileCurrency: {
       title: "Bu dosyadaki {count} satır {code} mi?",
-      body: "{file} dosyası para birimi yazmıyor, biz de tahmin etmiyoruz. Evet derseniz bu {count} satırın hepsi {code} olarak birlikte kabul edilir; kararınız adınızla kayda yazılır. Şirket para biriminizi değiştirmez.",
+      body: "{file} dosyası para birimi yazmıyor, biz de tahmin etmiyoruz. Evet derseniz bu {count} satırın hepsi {code} olarak birlikte kabul edilir; kararınız adınızla kayda yazılır.",
+      noCompanyChange: "Şirket para biriminizi değiştirmez.",
+      companyOffer: "Şirketimin para birimi de {code} olsun",
+      companyOfferHint: "İşaretliyse şirket para biriminiz de {code} olur ve bu da adınızla kayda yazılır. İşareti kaldırırsanız yalnızca bu dosyanın satırları kabul edilir.",
       bodyMentioned: "{file} dosyasında satırların yanında {code} anılıyor ama her satırda yazmıyor. Evet derseniz bu {count} satırın hepsi {code} olarak birlikte kabul edilir; kararınız adınızla kayda yazılır.",
       yes: "Evet, {count} satırın hepsi {code}",
       other: "Başka bir para birimi",
@@ -4570,7 +4576,7 @@ export const tr: MessageTree = {
   },
   shell: {
     userMenu: "Kullanıcı menüsü",
-    workspaceSettings: "Çalışma alanı ayarları",
+    workspaceSettings: "Şirket ayarları",
     billing: "Faturalama",
     signOut: "Çıkış yap",
     criticalAnomalies: "{n} kritik anomali",
@@ -4773,6 +4779,9 @@ export const tr: MessageTree = {
       company: "Şirket",
       companyTitle: "Şirketinizi Oluşturun",
       companyNameLabel: "Şirket adı",
+      fullNamePlaceholder: "Adınız ve soyadınız",
+      companyNamePlaceholder: "Şirketinizin adı",
+      companyHint: "Ekibiniz bu şirket altında çalışacak.",
       createCompany: "Şirketi oluştur",
     },
     registerErrors: {
@@ -4936,7 +4945,7 @@ export const tr: MessageTree = {
   },
   notFound: {
     title: "Bu sayfa kullanılamıyor",
-    body: "Adres yanlış ya da bu ekran çalışma alanınızın parçası değil.",
+    body: "Adres yanlış ya da bu ekran şirketinizin parçası değil.",
     home: "Uygulamaya dön",
   },
   noticeGate: {

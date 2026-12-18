@@ -131,18 +131,20 @@ export function DecisionBriefPanel({
               <RefreshCw className={cn("h-3 w-3", rebuilding && "animate-spin")} aria-hidden="true" />
             </button>
           )}
-          <span
-            className={cn(
-              "rounded-md px-2.5 py-1 text-sm font-semibold tabular-nums",
-              brief.health_score >= 75
-                ? "bg-emerald-500/15 text-emerald-400"
-                : brief.health_score >= 50
-                ? "bg-amber-500/15 text-amber-400"
-                : "bg-red-500/15 text-red-400"
-            )}
-          >
-            {brief.health_score}/100
-          </span>
+          {brief.health_score != null && (
+            <span
+              className={cn(
+                "rounded-md px-2.5 py-1 text-sm font-semibold tabular-nums",
+                brief.health_score >= 75
+                  ? "bg-emerald-500/15 text-emerald-400"
+                  : brief.health_score >= 50
+                  ? "bg-amber-500/15 text-amber-400"
+                  : "bg-red-500/15 text-red-400"
+              )}
+            >
+              {brief.health_score}/100
+            </span>
+          )}
           {brief.awaiting_review ? (
             <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-amber-400">
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />

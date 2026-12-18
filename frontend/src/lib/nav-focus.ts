@@ -1,5 +1,5 @@
 import { isHrefAvailable } from "@/lib/legacy-dashboards";
-import { EXPERIMENTAL_GROUP } from "@/lib/nav-items";
+import { EXPERIMENTAL_GROUP, isExperimentalHref } from "@/lib/nav-items";
 import { hasRoleClass, isReadOnlyViewer, type RoleClass } from "@/lib/roles";
 
 /**
@@ -15,7 +15,6 @@ export const FOCUS_HREFS: ReadonlySet<string> = new Set([
   "/nakit-radari",
   "/cek-senet",
   "/baglan",
-  "/upload",
   "/bekleyen-kayitlar",
   "/settings/workspace",
   // The weekly loop closes with approval and the report (DESIGN.md: Observe, Orient, Decide, Act).
@@ -50,7 +49,7 @@ export type SizeProfile = "micro" | "small" | "medium";
 
 /**
  * The finance screens a "small" profile adds in focus mode. None any more: forecast, budget and tax are experimental
- * screens now and sit in the experimental group, which focus mode does not filter.
+ * screens now and sit in the experimental group, which focus mode does not draw.
  */
 export const FINANCE_HREFS: readonly string[] = [];
 
@@ -63,7 +62,8 @@ export const FINANCE_HREFS: readonly string[] = [];
  *   the finance screens; medium: the pilot flow when someone chose focus mode, otherwise the menu is full.
  *
  * Only the menu changes. Every route stays reachable by URL and nothing is permission-gated by profile.
- * The experimental group is not part of the flow and not filtered here: it is one collapsed group at the bottom.
+ * The experimental group is not part of the flow: with focus mode off it is one collapsed group at the bottom, with
+ * focus mode on it is not drawn at all.
  */
 export const PROFILE_NAV: Record<SizeProfile, { focusDefault: boolean; focusHrefs: ReadonlySet<string> }> = {
   micro: { focusDefault: true, focusHrefs: FOCUS_HREFS },
@@ -100,8 +100,13 @@ function shown(item: NavItem, options: NavOptions): boolean {
   return (sizeProfile ? PROFILE_NAV[sizeProfile].focusHrefs : FOCUS_HREFS).has(item.href);
 }
 
-/** An experimental entry is not in the pilot flow, so focus mode does not hide it; role, Turkey pack and legacy switches still do. */
+/**
+ * An experimental entry is not in the pilot flow: focus mode does not draw it (it is not listed under "Daha fazla" or
+ * offered by the command palette either; its address still opens). Without focus mode it is drawn as always; role,
+ * Turkey pack and legacy switches hide it in both cases.
+ */
 function shownExperimental(item: NavItem, options: NavOptions): boolean {
+  if (options.focusMode) return false;
   if (item.trPack && !options.hasTrPack) return false;
   return !roleHides(item, options) && isHrefAvailable(item.href);
 }
@@ -122,11 +127,21 @@ export function visibleNavGroups<T extends NavItem, G extends NavGroup<T>>(
 /** What focus mode hides from the menu, each entry once: it is listed under "Daha fazla" and still opens. */
 export function hiddenNavItems<G extends NavGroup<NavItem>>(groups: readonly G[], options: NavOptions): G["items"][number][] {
   const seen = new Set<string>();
-  // The experimental group is never "hidden": it is always drawn, collapsed, at the bottom.
+  // The experimental group is never offered under "Daha fazla": with focus mode off it is drawn, collapsed, at the
+  // bottom; with focus mode on it is not offered anywhere.
   return groups.filter((group) => group.label !== EXPERIMENTAL_GROUP).flatMap((group) => group.items).filter((item) => {
     // A legacy dashboard that is switched off is not "hidden": it does not exist, so it is not offered under "Daha fazla" either.
     if ((item.trPack && !options.hasTrPack) || roleHides(item, options) || !isHrefAvailable(item.href) || shown(item, options) || seen.has(item.href)) return false;
     seen.add(item.href);
     return true;
   });
+}
+
+/**
+ * Whether a pilot screen may link to this address. In focus mode no link leads into the experimental group (the menu
+ * and the palette do not offer it, so a button must not either); with focus mode off, a link is offered as long as the
+ * screen is not switched off.
+ */
+export function isLinkOffered(href: string, focusMode: boolean): boolean {
+  return isHrefAvailable(href) && !(focusMode && isExperimentalHref(href));
 }

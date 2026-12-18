@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,12 +17,15 @@ import { DirectionMappings } from "@/components/held-rows/DirectionMappings";
 import { DecisionHistoryToggle } from "@/components/decisions/DecisionHistoryToggle";
 import { BaseCurrencyCard } from "@/components/org/BaseCurrencyCard";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { hasRoleClass } from "@/lib/roles";
 import { FileDirectionCard } from "@/components/held-rows/FileDirectionCard";
 import { FileCurrencyCard } from "@/components/held-rows/FileCurrencyCard";
 import { isOpenItemQuestion, OpenItemDirectionCard } from "@/components/held-rows/OpenItemDirectionCard";
 import {
   answerFileCurrency,
   answerFileDirection,
+  confirmBaseCurrency,
+  getBaseCurrency,
   listCurrencyQuestions,
   listDirectionMappings,
   listFileQuestions,
@@ -70,6 +74,10 @@ export default function BekleyenKayitlarPage() {
   const files = useQuery({ queryKey: [...HELD_KEY, "files"], queryFn: listFileQuestions });
   const mappings = useQuery({ queryKey: [...HELD_KEY, "mappings"], queryFn: listDirectionMappings });
   const currencyFiles = useQuery({ queryKey: [...HELD_KEY, "currency-files"], queryFn: listCurrencyQuestions });
+  const { data: session } = useSession();
+  const baseCurrency = useQuery({ queryKey: ["base-currency"], queryFn: () => getBaseCurrency() });
+  // The same answer can also confirm the company currency, only when it is still open and this person may confirm it.
+  const offerCompanyCurrency = hasRoleClass(session?.user?.role, "decider") && baseCurrency.data?.confirmed === false;
 
   const refreshed = () => {
     setFailed(false);
@@ -91,7 +99,17 @@ export default function BekleyenKayitlarPage() {
     onError: () => setFailed(true),
   });
   const fileCurrency = useMutation({
-    mutationFn: (v: { jobId: string; currency: string }) => answerFileCurrency(v.jobId, v.currency),
+    mutationFn: async (v: { jobId: string; currency: string; alsoCompany: boolean }) => {
+      await answerFileCurrency(v.jobId, v.currency);
+      if (!v.alsoCompany) return;
+      // The person left the visible box ticked. If the server wants an acknowledgement (other currencies are in the
+      // ledger) it is not given for them: the company-currency card stays and asks, as it always does.
+      try {
+        await confirmBaseCurrency(v.currency, false);
+      } catch {
+        /* the file's rows are accepted; the company currency is still the card's question */
+      }
+    },
     onSuccess: () => {
       refreshed();
       for (const key of [["held-analyses"], ["jobs"], ["job"], ["dashboard"]]) queryClient.invalidateQueries({ queryKey: key });
@@ -132,7 +150,8 @@ export default function BekleyenKayitlarPage() {
           question={question}
           pending={fileCurrency.isPending}
           failed={fileCurrency.isError}
-          onAnswer={(currency) => fileCurrency.mutate({ jobId: question.job_id, currency })}
+          offerCompanyCurrency={offerCompanyCurrency}
+          onAnswer={(currency, alsoCompany) => fileCurrency.mutate({ jobId: question.job_id, currency, alsoCompany })}
         />
       ))}
 

@@ -16,13 +16,13 @@ vi.mock("@/lib/api/data_quality", () => ({
   validateAndUpload: async () => { state.calls += 1; if (state.fail) throw state.fail; return state.result; },
   acceptColumnMapping: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams("") }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams("client=c-1") }));
 vi.mock("next/link", async () => (await import("./dashboard-mocks")).nextLinkModule);
 vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
 vi.mock("@/hooks/useCan", () => ({ useCan: () => ({ allowed: true, reason: null }) }));
 vi.mock("@/components/upload/MultiBatchUpload", () => ({ MultiBatchUpload: () => null }));
 vi.mock("@/components/demo/QuickDemoBanner", () => ({ QuickDemoBanner: () => null }));
-vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn() } }));
+vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn().mockResolvedValue({ data: { clients: [] } }) } }));
 vi.mock("@/lib/api/cfo", () => ({ getJobStatus: vi.fn() }));
 const yuklemeHakki = vi.fn();
 vi.mock("@/lib/api/veri", () => ({ yuklemeHakki: () => yuklemeHakki() }));
