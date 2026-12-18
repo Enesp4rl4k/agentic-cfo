@@ -357,7 +357,7 @@ async def test_the_start_page_and_the_approvals_list_count_the_waiting_rows_the_
     approvals = (await client.get("/api/v1/analyses/held", headers=headers)).json()["data"][0]["reasons"]
     facts = (await client.get("/api/v1/baslangic", headers=headers)).json()["data"]
     [waiting] = facts["onay_bekleyen"]
-    assert [r for r in approvals if r["code"] == "rows_waiting"][0]["count"] == 5
-    start = [r for r in waiting["nedenler"] if r["code"] == "rows_waiting"][0]
+    assert next(r for r in approvals if r["code"] == "rows_waiting")["count"] == 5
+    start = next(r for r in waiting["nedenler"] if r["code"] == "rows_waiting")
     assert start["count"] == 5 and start.get("all_rows") is False and not start.get("summary")
     assert facts["son_analiz"]["ingest"]["held"] == 5 and facts["son_analiz"]["ingest"]["processed"] == 1

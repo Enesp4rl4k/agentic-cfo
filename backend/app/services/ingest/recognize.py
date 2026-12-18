@@ -155,6 +155,8 @@ def _tur_satiri(a: Aday) -> str:
 
 DOSYA_BOS_METNI = "Dosya boş: içinde okunacak bir satır yok."
 OKUNAMAYAN_DOSYA_METNI = "Bu dosya okunamadı: içinde okunabilen bir tablo ya da metin yok."
+# Bu iki söz dosyanın kendisinin okunamadığını söyler: ona "hangi tür?" diye sormanın anlamı yok, dosya reddedilir.
+OKUNAMAYAN_DOSYA_SOZLERI = frozenset({DOSYA_BOS_METNI, OKUNAMAYAN_DOSYA_METNI})
 
 
 def gorulen_basliklar(basliklar: list[str]) -> str:
@@ -306,7 +308,7 @@ def tani(veri: bytes, dosya_adi: str) -> Tanima:
 
     if not any(not bos(c) for _ad, rows in sayfalar for row in rows for c in row):
         return Tanima(TANINMADI, ozet=DOSYA_BOS_METNI)
-    if _ikili_mi(sayfalar):
+    if uzanti != "xls" and _ikili_mi(sayfalar):      # bozuk eski .xls: aşağıdaki açıklama ("Excel (.xlsx) olarak kaydedin") daha yararlı
         return Tanima(TANINMADI, ozet=OKUNAMAYAN_DOSYA_METNI)
     sonuclar: list[Tanima] = []
     for ad, rows in sayfalar:

@@ -405,7 +405,7 @@ export default function ReportsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-8">
-      <PageHead step={3} title={rep.title} subtitle={rep.subtitle} />
+      <PageHead step={3} title={rep.title} subtitle={focusMode ? rep.pilotSubtitle : rep.subtitle} />
       <ForecastScorecard />
 
       {focusMode && <PilotExports />}

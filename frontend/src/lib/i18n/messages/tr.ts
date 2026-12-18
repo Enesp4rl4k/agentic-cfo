@@ -2443,6 +2443,7 @@ export const tr: MessageTree = {
       failed: "Tahmin karnesi okunamadı.",
     },
     jsonOnly: "Sadece JSON",
+    pilotSubtitle: "Pilotta dışarı çıkan dosyalar",
     pilotExports: {
       intro: "Pilotta ürünün dışına iki dosya çıkar: haftalık özet ve karar geçmişi.",
       weekLabel: "Haftalık özet (yazdırılabilir sayfa, PDF olarak da kaydedilebilir)",
@@ -3799,7 +3800,7 @@ export const tr: MessageTree = {
     fileTitle: "Bu ekstrede tutarlar hangi yönde?",
     fileBodyNoSignal: "Bu dosyada tutarın yönünü gösteren bir sütun ya da işaret yok; sistem giriş ile çıkışı ayıramaz ve tahmin etmez. Satırları tek tek düzeltebilir ya da yön ya da bakiye sütunu olan bir dosya yükleyebilirsiniz. Dosyada gerçekten yalnızca tek tür varsa aşağıdan belirtin.",
     fileBodyBalance: "Bakiye sütunu, tutar sütunlarından okunan yönün tersini gösteriyor. Tek cevabınız dosyanın tüm satırlarına uygulanır.",
-    fileBodyConvention: "Borç/Alacak sözcüklerinin hangi tarafın defterine göre olduğu bankadan bankaya değişir ve bu dosyada bunu doğrulayacak bir bakiye sütunu yok. Tek cevabınız dosyanın tüm satırlarına uygulanır.",
+    fileBodyConvention: "Borç/Alacak sözcüklerinin hangi tarafın defterine göre olduğu bankadan bankaya değişir ve bu dosyada bunu doğrulayan bir bakiye adımı yok. Tek cevabınız dosyanın tüm satırlarına uygulanır.",
     fileBodyInconclusive: "Bakiye sütunu satırların yalnızca bir kısmını doğruluyor; dosya güvenle okunamadı.",
     fileConventionQuestion: "Bu ekstrede \"{label}\" hesabınızdan ÇIKAN para mı?",
     openTitle: "Bu açık fatura listesinde kim kime ödeyecek?",

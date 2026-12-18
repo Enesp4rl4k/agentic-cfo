@@ -473,7 +473,7 @@ def resolve_file(
                           i in outside) for i in range(n)], notes)
 
     state = verdict(mags, reads, bals, orders=orders)
-    if state == "confirmed" and ambiguous and convention_proof(mags, reads, bals, orders) != "proven":
+    if state == "confirmed" and ambiguous and convention_proof(mags, reads, bals, orders) not in ("proven", "weak"):
         state = "unverified"          # a debit/credit word's convention is proven only by a chain that tells them apart
     if state == "inverted":
         hints = [_flip(r) for r in reads]

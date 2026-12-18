@@ -1,0 +1,8 @@
+﻿Kurgusal Banka - Hesap Hareketleri
+Hesap Sahibi: Prova Gıda Ltd.
+IBAN: TR00 0000 0000 0000 0000 0000 33
+Dönem: 10.12.2026 - 17.12.2026
+
+Tarih;Açıklama;Borç;Alacak;Bakiye
+12.12.2026;Gelen havale - AA;;10.000,00;60.000,00
+17.12.2026;Giden havale - BB;2.000,00;;58.000,00

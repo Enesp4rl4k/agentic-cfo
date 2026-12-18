@@ -76,6 +76,18 @@ def _yon(v: Any) -> str:
     return metin
 
 
+# Başlığı yönü kendisi söyleyen cari sütunu: "Müşteri" listesindeki her satır alacaktır. "Tedarikçi" listesi (borç) BİLEREK
+# burada yok: yalnız giderden oluşan dosyada P&L'in geliri sıfırdır, `pnl_agent` güveni 0,50'ye çeker ve çalışma sahibin onayına
+# bekler (pilot provası 5'te ölçüldü); soru sormak o bekletmeden daha hafif. "Alıcı" / "Satıcı" / "Firma" / "Cari" yön söylemez.
+_MUSTERI_BASLIKLARI = frozenset({"musteri", "musteri adi", "musteri unvani", "customer", "customer name"})
+
+
+def baslik_yonu(cari_basligi: str | None) -> str | None:
+    """Cari sütununun başlığı alacağı kanıtlıyorsa "gelir" (müşteri), yoksa None (soru sorulur)."""
+    k = anahtar(cari_basligi) if cari_basligi else ""
+    return "gelir" if k in _MUSTERI_BASLIKLARI else None
+
+
 def _ozet_etiketi(hucreler: list[str]) -> str | None:
     return next((h for h in hucreler if h and is_summary_line(h)), None)
 
@@ -108,7 +120,8 @@ def _cikti_basliklari(basliklar: list[str], kullanilan: set[int], ayri: bool) ->
     return [*ust, *((KULLANILMAYAN + h) if h else "" for i, h in enumerate(basliklar) if i not in kullanilan)]
 
 
-def _satir(row: list[Any], rol: dict[str, int], tutar_rol: str | None, ayri: bool, kullanilan: set[int]) -> tuple[list[Any], str | None]:
+def _satir(row: list[Any], rol: dict[str, int], tutar_rol: str | None, ayri: bool, kullanilan: set[int],
+           baslik_yon: str | None = None) -> tuple[list[Any], str | None]:
     def hucre(ad: str) -> Any:
         i = rol.get(ad)
         return row[i] if i is not None and i < len(row) else None
@@ -118,7 +131,7 @@ def _satir(row: list[Any], rol: dict[str, int], tutar_rol: str | None, ayri: boo
     tarih_hucresi = hucre("tarih")
     tutarlar = [hucre(ad) for ad in (("borç", "alacak") if ayri else (tutar_rol,)) if ad]
     etiket = _toplam_mu(cari, no, vade, _metin(tarih_hucresi), any(not bos(t) for t in tutarlar), _metin(hucre("açıklama")))
-    yon = [] if ayri else [_yon(hucre("tür"))]
+    yon = [] if ayri else [_yon(hucre("tür")) or ((baslik_yon or "") if cari else "")]
     govde = [tarih_hucresi, aciklama, *tutarlar, *yon, _metin(hucre("para birimi")), no, cari, vade]
     if etiket is not None:                       # toplam satırı: tarihi, belgesi, carisi, vadesi yok; açıklaması etiketi
         govde[0], govde[1] = None, etiket
@@ -137,8 +150,10 @@ def oku(tablo: Tablo) -> AcikKalemOkuma:
     kullanilan = set(rol.values())
     satirlar: list[list[Any]] = []
     toplam = set(tablo.toplam_satirlari)
+    # Yön sütunu yoksa ve başlık yönü söylüyorsa her satırın yönü odur; "tür" sütunu varsa onun boş hücresi de sorulur.
+    baslik_yon = None if ayri or "tür" in rol else baslik_yonu(tablo.basliklar[rol["cari"]] if "cari" in rol else None)
     for n, row in enumerate(tablo.satirlar):
-        yeni, etiket = _satir(row, rol, tutar_rol, ayri, kullanilan)
+        yeni, etiket = _satir(row, rol, tutar_rol, ayri, kullanilan, baslik_yon)
         if etiket is not None:
             toplam.add(n)
         satirlar.append(yeni)

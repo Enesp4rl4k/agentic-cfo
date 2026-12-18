@@ -40,7 +40,14 @@ from app.services.ingest.hazirla import Hazir, bicim_bilgisi, hazirla
 from app.services.ingest.mutabakat import beyanlar, kontrol
 from app.services.ingest.olasi_mukerrer import olasi_mukerrerler
 from app.services.ingest.readers import KAYNAK_ADI
-from app.services.ingest.recognize import BELIRSIZ, KESIN, Tanima, para_sutunu_mu, para_sutunu_var
+from app.services.ingest.recognize import (
+    BELIRSIZ,
+    KESIN,
+    OKUNAMAYAN_DOSYA_SOZLERI,
+    Tanima,
+    para_sutunu_mu,
+    para_sutunu_var,
+)
 from app.services.ingest.sutun_kararlari import kararlar as sutun_kararlari
 from app.services.ingest.table import OkunamayanDosya
 from app.services.sheet_child import ayirici, kodlama_tani
@@ -293,7 +300,7 @@ async def onizle(
         if tanima.durum == BELIRSIZ:
             sonuc.update(durum=SECIM_GEREKLI, mesaj=tanima.ozet)
         elif tanima.durum != KESIN or not tanima.tur or not tanima.alan:
-            sonuc.update(durum=TANINMADI, mesaj=tanima.ozet)
+            sonuc.update(durum=REDDEDILDI if tanima.ozet in OKUNAMAYAN_DOSYA_SOZLERI else TANINMADI, mesaj=tanima.ozet)
         elif tanima.tur == S.MIZAN:
             sonuc.update(await _mizan_onizle(veri, ad))
         elif tanima.tur in (S.BANKA_EKSTRESI, S.ACIK_KALEM) and tanima.alan == "cfo":

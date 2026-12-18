@@ -2339,6 +2339,7 @@ export type MessageTree = {
     };
     jsonOnly: string;
     /** What a pilot company is offered on the reports page in place of the generated analysis reports. */
+    pilotSubtitle: string;
     pilotExports: { intro: string; weekLabel: string; weekNote: string; decisionsLabel: string; decisionsNote: string };
     generated: string;
     generatedPlural: string;
@@ -7190,6 +7191,7 @@ export const en: MessageTree = {
       failed: "The forecast scorecard could not be read.",
     },
     jsonOnly: "JSON only",
+    pilotSubtitle: "Files that leave the product in the pilot",
     pilotExports: {
       intro: "Two files leave the product in the pilot: the weekly summary and the decision history.",
       weekLabel: "Weekly summary (printable page, can be saved as PDF)",
@@ -8548,7 +8550,7 @@ export const en: MessageTree = {
     fileTitle: "Which way do the amounts in this statement go?",
     fileBodyNoSignal: "This file has no column or sign that says which way an amount moved; the system cannot tell money in from money out and does not guess. You can correct the rows one by one, or upload a file with a direction or balance column. If the file really holds only one kind, say so below.",
     fileBodyBalance: "The balance column shows the opposite of the direction read from the amount columns. Your one answer applies to every row of the file.",
-    fileBodyConvention: "Which party's books the debit/credit words follow differs from bank to bank, and this file has no balance column to check it against. Your one answer applies to every row of the file.",
+    fileBodyConvention: "Which party's books the debit/credit words follow differs from bank to bank, and this file has no balance step to check it against. Your one answer applies to every row of the file.",
     fileBodyInconclusive: "The balance column confirms only part of the rows; the file could not be read with confidence.",
     fileConventionQuestion: "In this statement, is \"{label}\" money going OUT of your account?",
     openTitle: "In this list of open invoices, who pays whom?",

@@ -385,11 +385,9 @@ def _cors_headers_for(request: Request) -> dict[str, str]:
 
 @app.exception_handler(ResponseValidationError)
 async def response_validation_handler(request: Request, exc: ResponseValidationError):
-    """The server built an answer its own schema refuses: a defect of ours. The log names WHERE (field paths and the rule
-    that failed), never the values: a figure or a name is not in the log, but "weeks.3.receivables.0.expected_date: string_type"
-    is enough to find the row shape that broke the answer."""
-    where = sorted({f"{'.'.join(str(p) for p in e.get('loc', ())[1:])}: {e.get('type')}" for e in exc.errors()})[:8]
-    logger.error("Response refused by its schema on %s %s at %s", request.method, request.url.path, "; ".join(where))
+    """The server built an answer its own schema refuses: a defect of ours. The log names WHERE (for example
+    "response.data.weeks.3.receivables.0.expected_date:string_type"), so the row shape that broke it can be found."""
+    logger.error("Response refused by its schema on %s %s at %s", request.method, request.url.path, validation_summary(exc.errors()))
     return await global_unhandled_exception_handler(request, exc)
 
 

@@ -32,6 +32,7 @@ from app.services.ingest.recognize import (
     FINANSAL_BELGE,
     GIT_LOG,
     KESIN,
+    OKUNAMAYAN_DOSYA_SOZLERI,
     Tanima,
     edefter_ret_nedeni,
     tabloyu_sec,
@@ -324,7 +325,7 @@ async def dosyalari_ekle(
         if tanima.durum == BELIRSIZ:
             sonuc.update(durum=SECIM_GEREKLI, mesaj=tanima.ozet)
         elif tanima.durum != KESIN or not tanima.tur or not tanima.alan:
-            sonuc.update(durum=TANINMADI, mesaj=tanima.ozet)
+            sonuc.update(durum=REDDEDILDI if tanima.ozet in OKUNAMAYAN_DOSYA_SOZLERI else TANINMADI, mesaj=tanima.ozet)
         elif tanima.tur == S.MIZAN:
             # Read and checked, shown back, and not saved: a mizan is a snapshot of
             # balances (see services/ingest/mizan.py), and no analysis starts from it.

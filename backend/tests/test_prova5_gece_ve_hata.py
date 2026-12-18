@@ -31,5 +31,5 @@ async def test_a_refused_answer_logs_where_it_broke_and_none_of_the_values(caplo
         reply = await response_validation_handler(request, exc)
     assert reply.status_code == 500
     text = " ".join(r.getMessage() for r in caplog.records)
-    assert "data.weeks.3.receivables.0.expected_date: string_type" in text
+    assert "response.data.weeks.3.receivables.0.expected_date:string_type" in text
     assert "ÖZEL MÜŞTERİ" not in text and "123456" not in text
