@@ -6,7 +6,10 @@ import { useEffect, useState } from "react";
 import { ArrowRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useBeyondViewerScope } from "@/hooks/useBeyondViewerScope";
+import { useQuery } from "@tanstack/react-query";
 import { baslangicDurumu } from "@/lib/api/baslangic";
+import { kurulumAdimlari } from "@/lib/kurulum-adimlari";
+import { getCashRadar } from "@/lib/api/ledger";
 import { STORAGE_PREFIX } from "@/lib/branding";
 
 const STORAGE_KEY = `${STORAGE_PREFIX}_baslangic_gizle`;
@@ -22,7 +25,7 @@ const STORAGE_KEY = `${STORAGE_PREFIX}_baslangic_gizle`;
  */
 export function OnboardingBanner() {
   const pathname = usePathname();
-  const [kalan, setKalan] = useState<number | null>(null);
+  const [durum, setDurum] = useState<Awaited<ReturnType<typeof baslangicDurumu>> | null>(null);
   const [gizli, setGizli] = useState(true);
   const beyondViewer = useBeyondViewerScope(); // the setup steps are the owner's: a read-only member's request is a 403
 
@@ -39,17 +42,22 @@ export function OnboardingBanner() {
     let iptal = false;
     baslangicDurumu()
       .then((d) => {
-        if (iptal) return;
-        const tamam = [
-          d.firma.var,
-          d.veri.analiz_sayisi > 0 || d.veri.parasut_bagli,
-          d.tamamlanan_analiz > 0,
-        ].filter(Boolean).length;
-        setKalan(3 - tamam);
+        if (!iptal) setDurum(d);
       })
-      .catch(() => setKalan(null));
+      .catch(() => setDurum(null));
     return () => { iptal = true; };
   }, [pathname, beyondViewer]);
+
+  // The same radar query the setup page reads (one cache entry): the opening balance is the fourth step.
+  const radar = useQuery({
+    queryKey: ["cash-radar"],
+    queryFn: getCashRadar,
+    enabled: beyondViewer && (durum?.tamamlanan_analiz ?? 0) > 0,
+  });
+  // Count only once the radar is known where it is asked, or the strip would read one step too many for a moment.
+  const radarAsked = (durum?.tamamlanan_analiz ?? 0) > 0;
+  const sayim = durum && (!radarAsked || !radar.isLoading) ? kurulumAdimlari(durum, radar.data?.starting_cash_cents != null) : null;
+  const kalan = sayim ? sayim.toplam - sayim.tamam : null;
 
   if (gizli || kalan === null || kalan === 0 || pathname === "/baslangic") return null;
 

@@ -64,16 +64,26 @@ def _num(v: Any) -> float | None:
         return None
 
 
-# The finance figures that are MEASURED from the books. A score needs at least one of them: `finance.critical_anomalies`
-# is "0" whenever no anomaly was found, which is also what an unmeasured company looks like, so on its own it proves
-# nothing (it used to carry a company with no figures to 100/100 "stable").
-_MEASURED_FINANCE = ("finance.runway_months", "finance.net_margin")
+# What "measured" means for the score. The score is a statement about how long the company's cash lasts and how it
+# is doing, so it needs the one figure that says how long: a runway. The projector hands a runway on only when it
+# is KNOWN (a proven bank balance and a burn over complete months, see `runway_for_display`), so a runway present
+# here already covers months, not a day. A net margin alone never carries a score: it says how the period went, not
+# how long the money lasts (a one-day statement used to lift 28/100 to 76/100 "stable" while the weekly view said
+# the runway was unknown). The margin joins the weighting only where the projector measured it over a month or more
+# of dated rows (`PNL_MIN_DAYS`). Every figure used must also clear the brief's confidence gate. `finance.critical_anomalies`
+# is "0" whenever no anomaly was found, which is also what an unmeasured company looks like: it proves nothing.
+_REQUIRED_FOR_SCORE = "finance.runway_months"
+_MEASURED_FINANCE = (_REQUIRED_FOR_SCORE, "finance.net_margin")
+
+
+def _is_measured(m: Any) -> bool:
+    return m is not None and m.value is not None and float(m.confidence) >= CONFIDENCE_GATE
 
 
 def compute_health_score(snapshot: CompanySemanticSnapshot) -> tuple[int | None, float]:
-    """Weighted health 0–100, or None when no finance figure was measured. Returns (score, min_confidence_among_used)."""
+    """Weighted health 0–100, or None when the runway was not measured. Returns (score, min_confidence_among_used)."""
     mmap = snapshot.metric_map()
-    if not any((m := mmap.get(mid)) is not None and m.value is not None for mid in _MEASURED_FINANCE):
+    if not _is_measured(mmap.get(_REQUIRED_FOR_SCORE)):
         return None, 0.0
     total_w = 0.0
     acc = 0.0
@@ -83,6 +93,8 @@ def compute_health_score(snapshot: CompanySemanticSnapshot) -> tuple[int | None,
     for mid, weight in HEALTH_WEIGHTS.items():
         m = mmap.get(mid)
         if not m or m.value is None:
+            continue
+        if mid in _MEASURED_FINANCE and not _is_measured(m):
             continue
         used += 1
         min_conf = min(min_conf, float(m.confidence))
@@ -132,6 +144,18 @@ def compute_health_score(snapshot: CompanySemanticSnapshot) -> tuple[int | None,
     return max(0, min(100, score)), min_conf
 
 
+# Metrics that read 0 or "good" when nothing was found, which is also what an unmeasured company looks like: they are
+# not a measurement of the company and never make a period "measured".
+_ABSENCE_METRICS = frozenset(
+    {"finance.critical_anomalies", "risk.critical_kri_count", "finance.canonical_quality_score"}
+)
+
+
+def nothing_measured(snapshot: CompanySemanticSnapshot) -> bool:
+    """True when the snapshot holds no measured figure at all (see `_ABSENCE_METRICS`)."""
+    return not any(m.value is not None and m.metric_id not in _ABSENCE_METRICS for m in snapshot.metrics)
+
+
 def build_from_snapshot(
     snapshot: CompanySemanticSnapshot,
     *,
@@ -141,6 +165,7 @@ def build_from_snapshot(
     mmap = snapshot.metric_map()
     health, _min_conf = compute_health_score(snapshot)
     tr = _is_turkish(snapshot.locale)
+    blank = nothing_measured(snapshot)
     findings: list[BriefFinding] = []
 
     runway = _num(values.get("finance.runway_months"))
@@ -257,17 +282,20 @@ def build_from_snapshot(
         )
 
     if not findings:
+        # "No alert" is a statement about figures that were looked at. With none measured it would be a reassurance
+        # the evidence does not carry: say that nothing was measured, with no confidence of its own.
         findings.append(
             BriefFinding(
                 severity="info",
                 domain="general",
                 statement=(
-                    "Bu dönem için dikkat çeken bir uyarı yok."
-                    if tr
-                    else "No alerts stand out for this period."
+                    ("Bu dönem için ölçülmüş bir rakam yok; bir uyarı olup olmadığı söylenemiyor." if tr
+                     else "No figure was measured for this period; whether anything needs attention cannot be said.")
+                    if blank
+                    else ("Bu dönem için dikkat çeken bir uyarı yok." if tr else "No alerts stand out for this period.")
                 ),
                 metric_ids=[],
-                confidence=0.9,
+                confidence=1.0 if blank else 0.9,
             )
         )
 
@@ -321,11 +349,17 @@ def build_from_snapshot(
     if any(f.severity == "critical" for f in findings):
         awaiting = True
 
-    if health is None:
+    if health is None and blank:
         headline = (
             "Şirket sağlığı için ölçülmüş bir mali rakam yok; puan verilmiyor."
             if tr
             else "No measured financial figure yet; no health score is given."
+        )
+    elif health is None:
+        headline = (
+            "Nakit ömrü ölçülemedi; şirket sağlığı için puan verilmiyor."
+            if tr
+            else "The cash runway could not be measured; no health score is given."
         )
     elif health >= 75:
         headline = (
@@ -335,15 +369,15 @@ def build_from_snapshot(
         )
     elif health >= 50:
         headline = (
-            f"Şirket sağlığı {health}/100 — karmaşık sinyaller; nakit ve büyüme verimliliğini önceliklendirin."
+            f"Şirket sağlığı {health}/100 — karmaşık sinyaller; nakit ve büyüme verimliliği öne çıkıyor."
             if tr
-            else f"Company health {health}/100 — mixed signals; prioritize cash and growth efficiency."
+            else f"Company health {health}/100 — mixed signals; cash and growth efficiency stand out."
         )
     else:
         headline = (
-            f"Şirket sağlığı {health}/100 — yüksek risk; yönetim düzeyinde aksiyon öneriliyor."
+            f"Şirket sağlığı {health}/100 — yüksek risk sinyalleri var."
             if tr
-            else f"Company health {health}/100 — elevated risk; executive action recommended."
+            else f"Company health {health}/100 — elevated risk signals."
         )
 
     return DecisionBrief(
@@ -365,6 +399,7 @@ def build_from_snapshot(
         ),
         conflicts=list(conflicts or []),
         awaiting_review=awaiting,
+        nothing_measured=blank,
     )
 
 

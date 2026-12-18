@@ -273,6 +273,25 @@ def test_a_hold_with_nothing_recorded_says_so_instead_of_inventing_a_reason():
     assert held_analysis.why_held(_job()) == [{"code": "unspecified"}]
 
 
+def test_a_file_with_some_rows_answered_and_some_waiting_is_not_called_a_failed_step_at_zero_percent():
+    """cur2.csv of the fourth rehearsal: every row waited at the run (its ingest step is logged `held`, 0%); one row
+    was answered since, so `processed` is 1 and the all-rows branch no longer applies. The card said "Dosya okuma
+    adımı tamamlanamadı, güven puanı %0" about a file that was read."""
+    job = _job(
+        min_confidence=0.0,
+        logs=[{"step": "data_ingestion", "ok": False, "detail": "0 kayıt işlendi, 6 kayıt incelemenizi bekliyor.",
+               "confidence": 0.0, "status": "held"}],
+        result_metadata={"ingest": {"processed": 1, "held": 5, "summary": "6 satır okundu: 1 kaydedildi, 5 kararınızı bekliyor."},
+                         "held_by": {"step": "data_ingestion", "detail": "", "confidence": 0.0}},
+    )
+    reasons = held_analysis.why_held(job, live_held=5)
+    assert [r["code"] for r in reasons] == ["rows_waiting"]
+    assert reasons[0]["count"] == 5
+    # a step that really failed (no `held` status) is still said
+    broken = _job(min_confidence=0.0, logs=[{"step": "data_ingestion", "ok": False, "detail": "x", "confidence": 0.0}])
+    assert "step_flagged" in [r["code"] for r in held_analysis.why_held(broken)]
+
+
 # ── the card says how many rows wait NOW, not how many waited at upload ──
 
 async def test_releasing_the_last_waiting_row_completes_a_run_held_for_nothing_else(ortam):

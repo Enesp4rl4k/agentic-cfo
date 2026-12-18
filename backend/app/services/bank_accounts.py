@@ -37,7 +37,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.core.currency_totals import DEFAULT_BASE, normalise
+from app.core.currency_totals import DEFAULT_BASE, fmt_money, normalise
 from app.models.analysis_job import AnalysisJob, JobStatus
 from app.services.bank_balance import aged_basis, basis_of, proof_reason
 from app.services.statement_account import kind, mask
@@ -255,13 +255,44 @@ def _left_out(a: dict[str, Any], freshest: str) -> dict[str, Any]:
     }
 
 
+def _follows(second: dict[str, Any], first: dict[str, Any]) -> bool:
+    """`second` opens on the balance `first` closed on and starts where `first` ended: it comes after it in the same account."""
+    a, b = first.get("extent") or {}, second.get("extent") or {}
+    return (
+        a.get("closing_cents") is not None and b.get("opening_cents") == a["closing_cents"]
+        and str(b.get("start") or "")[:10] >= str(a.get("end") or "")[:10] and bool(b.get("start"))
+    )
+
+
+def latest_statement(group: list[dict[str, Any]]) -> tuple[dict[str, Any], str | None]:
+    """(the statement that gives an account's balance, a sentence when same-day statements disagree).
+
+    The newest day wins. When several statements end on that day with different balances, the files decide where they
+    can: the one that opens on another's closing balance comes after it. Where they cannot (nothing links them), no
+    statement is picked silently: the LOWER balance is used (cash is not overstated), and the sentence names both."""
+    day = max(r["date"] for r in group)
+    same = sorted((r for r in group if r["date"] == day), key=lambda r: (r["balance_cents"], r["filename"] or "", r["job_id"]))
+    if len({r["balance_cents"] for r in same}) == 1:
+        return same[0], None            # the same fact in every file; the name is picked by content, not by a random id
+    later = [r for r in same if all(o["balance_cents"] == r["balance_cents"] or _follows(r, o) for o in same)]
+    if later and len({r["balance_cents"] for r in later}) == 1:
+        return later[0], None
+    shown = " ve ".join(f"{fmt_money(r['balance_cents'], r['currency'])} ({r['filename']})" for r in same[:3])
+    return same[0], (
+        f"{len(same)} ekstre {day} günü bitiyor ve farklı bakiye gösteriyor: {shown}. "
+        "Hangisinin daha sonra olduğu dosyalardan anlaşılamadı; en düşük bakiye kullanıldı"
+    )
+
+
 def _account(group: list[dict[str, Any]], newest: str, limit: int, names: dict[str, str]) -> dict[str, Any]:
-    last = max(group, key=lambda r: (r["date"], r["job_id"]))
+    last, disagree = latest_statement(group)
     ident = next((r["identity"] for r in group if _stated(r)), None)
     behind = (date.fromisoformat(newest) - date.fromisoformat(last["date"])).days
     name = next((names[r["job_id"]] for r in group if r["job_id"] in names), None) or last["filename"]
     # An account whose newest balance is older than the burn window against the other accounts' is only assumed.
     basis, note = aged_basis(last["basis"], last["reason"], behind, last["date"])
+    if disagree:
+        basis, note = "assumed", f"{note}; {disagree}" if note else disagree
     return {
         "name": name, "job_id": last["job_id"], "as_of": last["date"],
         "balance_cents": last["balance_cents"], "currency": last["currency"], "basis": basis,
@@ -329,7 +360,7 @@ async def proven_balances(db: AsyncSession, org_id: str, currency: str | None = 
         entries = [_account(g, newest, limit, names) for g in groups]
         used = set(range(len(groups)))
         for cluster in found["uncertain"]:
-            winner = max(cluster, key=lambda k: (entries[k]["as_of"], entries[k]["job_id"]))
+            winner = max(cluster, key=lambda k: (entries[k]["as_of"], -entries[k]["balance_cents"], entries[k]["job_id"]))
             used -= set(cluster) - {winner}
             entries[winner]["identity_uncertain"] = True
             entries[winner]["basis"] = "assumed"
@@ -406,7 +437,7 @@ async def account_groups(db: AsyncSession, org_id: str) -> list[dict[str, Any]]:
     unsure = {i for cluster in found["uncertain"] for i in cluster}
     out: list[dict[str, Any]] = []
     for i, group in enumerate(found["groups"]):
-        newest = max(group, key=lambda r: (r["date"], r["job_id"]))
+        newest, _ = latest_statement(group)
         out.append({
             "name": newest["filename"], "job_ids": sorted(r["job_id"] for r in group),
             "identity": next((r["identity"] for r in group if _stated(r)), None),

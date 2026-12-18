@@ -17,6 +17,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IngestCounts } from "@/components/held-rows/IngestCounts";
 import { baslangicDurumu, firmaOlustur, type BaslangicDurumu } from "@/lib/api/baslangic";
+import { kurulumAdimlari } from "@/lib/kurulum-adimlari";
 import { HeldReasons } from "@/components/held-analyses/HeldReasons";
 import { PageHead } from "@/components/brand-app/PageHead";
 import { SailMark } from "@/components/brand-landing/SailMark";
@@ -207,25 +208,16 @@ function Yukleniyor() {
 
 type RadarDurumu = Pick<UseQueryResult<CashRadar>, "data" | "isLoading" | "isError" | "refetch">;
 
-const ADIM_SAYISI = 4; // company, data, analysis, radar start; automation is optional
-
 function Adimlar({
   durum, yenile, radar,
 }: { durum: BaslangicDurumu; yenile: () => Promise<void>; radar: RadarDurumu }) {
   const { t } = useI18n();
   const bs = t.baslangic;
-  const firmaTamam = durum.firma.var;
-  const veriTamam = durum.veri.analiz_sayisi > 0 || durum.veri.parasut_bagli;
-  // Done means nothing of the person's is left in it: a completed analysis next to one that still
-  // waits for approval (or is running) is a step in progress, said as such inside the step.
-  const analizTamam = durum.tamamlanan_analiz > 0 && durum.onay_bekleyen.length === 0 && durum.analizler.calisan === 0;
   const otomatikTamam = durum.otomatik.eposta || durum.otomatik.parasut_otomatik;
 
-  // The opening balance is a fact of a completed statement, whatever else is still waiting.
-  const radarTamam = durum.tamamlanan_analiz > 0 && radar.data?.starting_cash_cents != null;
-
-  const zorunlu = [firmaTamam, veriTamam, analizTamam, radarTamam];
-  const tamamSayisi = zorunlu.filter(Boolean).length;
+  // The same count the strip above every page shows (`kurulumAdimlari`): one definition.
+  const { zorunlu, tamam: tamamSayisi, toplam: ADIM_SAYISI } = kurulumAdimlari(durum, radar.data?.starting_cash_cents != null);
+  const [firmaTamam, veriTamam, analizTamam, radarTamam] = zorunlu;
   const siradaki = zorunlu.findIndex((x) => !x); // -1 → hepsi tamam
 
   const d = (i: number): AdimDurumu =>

@@ -45,7 +45,7 @@ export function DirectionMappings({
           <li key={m.id} className="space-y-2 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span id={`mapping-${m.id}`}>
-                <span className="text-muted-foreground">{m.columns || m.signature}</span>
+                <span className="text-muted-foreground">{m.columns || copy.mappingUnnamed}</span>
                 {" — "}
                 {options[m.answer] ?? m.answer}
                 {m.account && <span className="text-muted-foreground">{` (${m.account})`}</span>}

@@ -71,7 +71,15 @@ def why_held(job: AnalysisJob, live_held: int | None = None) -> list[dict[str, A
     elif held_rows and not int(ingest.get("processed") or 0) and live_held in (None, at_upload):
         # Every row waits for a person: the run's 0% confidence is only that, not a judgement of the file.
         return [{"code": ROWS_WAITING, "count": held_rows, "all_rows": True, "summary": str(ingest.get("summary") or "")}]
+    # The run recorded that every row of the file waited (its ingest step is logged `held`): its 0% confidence and its
+    # "not ok" step are only that. Once some rows are answered `processed` is no longer 0, so the logs, which keep the
+    # state at the run, are what remembers it; without this a file with rows waiting read "step failed, 0%".
+    every_row_waited = any(
+        isinstance(log, dict) and log.get("status") == "held" and log.get("step") == "data_ingestion" for log in job.logs or []
+    )
     below_gate = job.min_confidence is not None and float(job.min_confidence) < CONFIDENCE_AUTO_PROCEED_MIN
+    if below_gate and every_row_waited and float(job.min_confidence) <= 0.0:  # type: ignore[arg-type]
+        below_gate = False
     if below_gate:
         reasons.append({
             "code": CONFIDENCE_LOW,
@@ -79,11 +87,11 @@ def why_held(job: AnalysisJob, live_held: int | None = None) -> list[dict[str, A
             "threshold": CONFIDENCE_AUTO_PROCEED_MIN,
         })
     weakest = meta.get("held_by")
-    if isinstance(weakest, dict) and weakest.get("step"):
+    if isinstance(weakest, dict) and weakest.get("step") and not (every_row_waited and weakest.get("step") == "data_ingestion"):
         reasons.append({"code": WEAKEST_STEP, **weakest})
     for log in job.logs or []:
         # A failed step other than the verifier (whose message is the gate itself).
-        if isinstance(log, dict) and log.get("ok") is False and log.get("step") != "verifier":
+        if isinstance(log, dict) and log.get("ok") is False and log.get("step") != "verifier" and log.get("status") != "held":
             reasons.append({
                 "code": STEP_FLAGGED,
                 "step": str(log.get("step") or ""),

@@ -387,8 +387,16 @@ async def review_queue(
         .where(AgentJob.org_id == org_id, AgentJob.status == AgentJobStatus.AWAITING_REVIEW)
         .order_by(AgentJob.created_at)
     )).scalars().all()
+    # The file a held company view was computed after: a person approving it must see which upload it is about.
+    from app.models.analysis_job import AnalysisJob
+
+    behind = {str((j.result_json or {}).get("job_id") or "") for j in rows} - {""}
+    names = dict((await db.execute(
+        select(AnalysisJob.id, AnalysisJob.filename).where(AnalysisJob.org_id == org_id, AnalysisJob.id.in_(behind))
+    )).all()) if behind else {}
     return {"data": [
-        {**_job_dict(j), "technical": is_technical_hold(j), "failed_steps": [s["step"] for s in failed_steps(j)]}
+        {**_job_dict(j), "technical": is_technical_hold(j), "failed_steps": [s["step"] for s in failed_steps(j)],
+         "source_file": names.get(str((j.result_json or {}).get("job_id") or ""))}
         for j in rows
     ], "error": None}
 
