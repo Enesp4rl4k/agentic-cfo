@@ -22,7 +22,17 @@ APP = pathlib.Path(__file__).resolve().parents[1] / "app"
 FIGURES = ("usd_try", "eur_try", "policy_rate_pct", "inflation_pct", "ppi_pct", "repo_rate_pct")
 
 
-async def test_without_a_source_every_figure_is_empty():
+async def _no_cached(self=None):
+    return None
+
+
+async def _no_save(self=None, snapshot=None):
+    return None
+
+
+async def test_without_a_source_every_figure_is_empty(monkeypatch):
+    # "No source" means no key AND nothing cached: a snapshot another test (or an earlier run) left in Redis is a source.
+    monkeypatch.setattr(TCMBMacroService, "_try_redis_cache", _no_cached)
     snap = await TCMBMacroService(api_key="").get_macro_snapshot()
     assert snap.data_source == UNAVAILABLE and snap.as_of is None
     assert all(getattr(snap, k) is None for k in FIGURES)
@@ -37,6 +47,7 @@ async def test_a_series_the_api_did_not_give_stays_empty(monkeypatch):
         return 31.0 if code == "TP.DK.USD.A" else None
 
     monkeypatch.setattr(svc, "_fetch_series", fetch)
+    monkeypatch.setattr(TCMBMacroService, "_save_redis_cache", _no_save)   # a test's made-up rate never reaches a shared cache
     snap = await svc.get_macro_snapshot(force_refresh=True)
     assert snap.usd_try == 31.0 and snap.data_source == "tcmb_api"
     assert snap.eur_try is None and snap.inflation_pct is None and snap.policy_rate_pct is None
