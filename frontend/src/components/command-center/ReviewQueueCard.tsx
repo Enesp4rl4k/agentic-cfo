@@ -65,15 +65,20 @@ export function ReviewQueueCard() {
           >
             <div className="min-w-0">
               <p className="text-sm font-medium uppercase">{job.agent_type}</p>
+              <p className="text-xs font-medium text-foreground" data-testid="review-source-file">
+                {job.source_file ? copy.fileLabel.replace("{file}", job.source_file) : copy.noFile}
+              </p>
               {job.gate?.reasons.map((reason) => (
                 <p key={reason} className="text-xs text-muted-foreground">{reason}</p>
               ))}
+              <p className="text-xs text-muted-foreground">{copy.approveEffect}</p>
             </div>
             <div className="flex shrink-0 gap-2">
               <Button
                 size="sm"
                 className="gap-1.5"
                 disabled={decide.isPending}
+                aria-label={job.source_file ? copy.approveNamed.replace("{file}", job.source_file) : undefined}
                 onClick={() => decide.mutate({ id: job.id, approve: true })}
               >
                 <Check className="h-4 w-4" aria-hidden="true" />

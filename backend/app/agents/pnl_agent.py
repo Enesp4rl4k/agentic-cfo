@@ -57,6 +57,30 @@ def _monthly_buckets(transactions: list[dict[str, Any]], tx_type: str) -> dict[s
     return dict(sorted(buckets.items()))
 
 
+def _covered_days(transactions: list[dict[str, Any]]) -> dict[str, Any]:
+    """The dated span the figures rest on: first day, last day and the days between (both included).
+
+    A margin of one day's rows is not a margin of the company; whoever reads the figure needs to know how long a
+    stretch it covers. Rows without a readable date add nothing to the span (None when no row has one)."""
+    from datetime import date
+
+    days: list[date] = []
+    for t in transactions:
+        raw = str(t.get("transaction_date") or t.get("date") or "")[:10]
+        try:
+            days.append(date.fromisoformat(raw))
+        except ValueError:
+            continue
+    if not days:
+        return {"period_start": None, "period_end": None, "period_days": None}
+    first, last = min(days), max(days)
+    return {
+        "period_start": first.isoformat(),
+        "period_end": last.isoformat(),
+        "period_days": (last - first).days + 1,
+    }
+
+
 def _compute_trend(monthly: dict[str, int]) -> dict[str, Any]:
     """
     Compute MoM and YoY trends from monthly bucketed data.
@@ -168,6 +192,8 @@ def _compute_pnl(
         "net_margin": net_margin,
         "total_expenses": cogs + total_opex + tax + loan_payments,
         "transaction_count": len(transactions),
+        # How long a stretch of dates these figures cover (see `_covered_days`).
+        **_covered_days(income_txs + expense_txs),
         # No row to add up (only another currency, or only balance-sheet movements): the zeros above are
         # not a result. Same convention as the forecast scenarios; the dashboard turns the figures into null.
         "computed": bool(income_txs or expense_txs),

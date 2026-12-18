@@ -16,6 +16,9 @@ export interface IngestSummary {
   balance_check?: "verified" | "verified_partial" | "unverified" | null;
   /** Rows with no balance in a statement whose other rows have one: held, not vouched for by the chain. */
   outside_chain?: number;
+  /** Rows whose currency the file did not state, taken as the company's confirmed currency (the codes used). */
+  currency_assumed?: number;
+  currency_assumed_codes?: string[];
   /** PDF pages that yielded no text (app/services/page_gap.py): per page, Turkish and English, and whether rows may be missing. */
   pages_not_read?: Array<{
     file: string;
@@ -53,11 +56,23 @@ function PagesNotRead({ ingest }: Readonly<{ ingest: IngestSummary }>) {
  * viewable. Nothing the reader was handed disappears unseen: a count that does not add up is said as such.
  * Renders nothing for an upload that reported no row counts (e.g. an invoice XML).
  */
+function AssumedCurrency({ ingest }: Readonly<{ ingest: IngestSummary }>) {
+  const { t } = useI18n();
+  const count = ingest.currency_assumed ?? 0;
+  const codes = (ingest.currency_assumed_codes ?? []).join("/");
+  if (count <= 0 || !codes) return null;
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="ingest-currency-assumed">
+      {t.heldRows.ingestCurrencyAssumed.replace("{code}", codes).replace("{count}", String(count))}
+    </p>
+  );
+}
+
 export function IngestCounts({ ingest }: Readonly<{ ingest?: IngestSummary | null }>) {
   const { t } = useI18n();
   const copy = t.heldRows;
   if (!ingest) return null;
-  if (!ingest.rows_read) return <PagesNotRead ingest={ingest} />;
+  if (!ingest.rows_read) return <><AssumedCurrency ingest={ingest} /><PagesNotRead ingest={ingest} /></>;
   const skipped = ingest.summary_lines_skipped ?? 0;
   const transfers = ingest.account_lines_skipped ?? 0;
   const sentence = copy.ingestRead
@@ -100,6 +115,7 @@ export function IngestCounts({ ingest }: Readonly<{ ingest?: IngestSummary | nul
         <p className="text-xs text-amber-500">{copy.ingestOutsideChain.replace("{count}", String(ingest.outside_chain))}</p>
       )}
       {ingest.reader_fallback && <p className="text-xs text-muted-foreground">{copy.ingestFallback}</p>}
+      <AssumedCurrency ingest={ingest} />
       <PagesNotRead ingest={ingest} />
     </div>
   );

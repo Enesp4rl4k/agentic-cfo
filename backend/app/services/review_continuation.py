@@ -109,6 +109,24 @@ async def sirket_defter_durumu(db: Any, org_id: str, now: datetime | None = None
     return "takildi" if "takildi" in asamalar else None
 
 
+async def _figures_missing_after_release(db: Any, job: Any) -> bool:
+    """True when the run was completed by a person's answers to rows it held whole, and its saved figures are still
+    the empty ones of the held run (every row waited, so no report was written at all).
+
+    The answers booked the rows (`held_rows`), but the P&L, cash flow and forecast of the run were computed over
+    nothing and stay so until the file is read again with the answers applied."""
+    from sqlalchemy import select
+
+    from app.models.report import Report, ReportFormat
+
+    if not ((job.result_metadata or {}).get("review") or {}).get("rows_released_at"):
+        return False
+    report = (await db.execute(
+        select(Report.data).where(Report.job_id == job.id, Report.report_format == ReportFormat.JSON).limit(1)
+    )).scalar_one_or_none()
+    return not report or (report.get("pnl") or {}).get("computed") is False
+
+
 async def devam_et(job_id: str) -> dict[str, Any]:
     """Run the held continuation for an approved job, once.
 
@@ -121,6 +139,7 @@ async def devam_et(job_id: str) -> dict[str, Any]:
     from app.database import session_factory
     from app.models.analysis_job import AnalysisJob, JobStatus
     from app.post_completion import continue_after_completion, saved_result
+    from app.released_figures import figures_from_released_rows
 
     now = datetime.now(UTC)
     async with session_factory()() as db:
@@ -149,6 +168,8 @@ async def devam_et(job_id: str) -> dict[str, Any]:
         from app.services.privacy.tombstone import OrgErasedError
 
         try:
+            if await _figures_missing_after_release(db, job):
+                await figures_from_released_rows(db, job)
             await continue_after_completion(job_id, str(job.org_id), await saved_result(job_id, db), db)
         except OrgErasedError:
             # Erased while the view was computed: every write is refused (privacy.write_guard); nothing to retry.

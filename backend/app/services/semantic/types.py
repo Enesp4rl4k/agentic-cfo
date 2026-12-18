@@ -149,6 +149,9 @@ class DecisionBrief:
     recommendation: BriefRecommendation | None = None
     conflicts: list[dict[str, Any]] = field(default_factory=list)
     awaiting_review: bool = False
+    # True when the period holds no measured figure at all: the page then shows no "checked" badge and no
+    # confidence percentage, since there is nothing a check or a confidence could be about.
+    nothing_measured: bool = False
     generated_at: str = field(default_factory=_utcnow_iso)
     schema_version: str = SCHEMA_VERSION
 
@@ -164,6 +167,7 @@ class DecisionBrief:
             "recommendation": self.recommendation.to_dict() if self.recommendation else None,
             "conflicts": self.conflicts,
             "awaiting_review": self.awaiting_review,
+            "nothing_measured": self.nothing_measured,
             "generated_at": self.generated_at,
             "schema_version": self.schema_version,
         }
@@ -206,6 +210,7 @@ class DecisionBrief:
             recommendation=rec,
             conflicts=list(raw.get("conflicts") or []),
             awaiting_review=bool(raw.get("awaiting_review")),
+            nothing_measured=bool(raw.get("nothing_measured")),
             generated_at=str(raw.get("generated_at") or _utcnow_iso()),
             schema_version=str(raw.get("schema_version") or SCHEMA_VERSION),
         )

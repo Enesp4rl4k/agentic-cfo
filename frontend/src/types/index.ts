@@ -269,6 +269,8 @@ export interface AnalysisJob {
   ingest?: import("@/components/held-rows/IngestCounts").IngestSummary | null;
   /** True from "completed" until the upload's rows are in the company ledger; missing on an older backend (= false). */
   ledger_pending?: boolean;
+  /** The run saved no report and none is coming until a person answers: the dashboard is not requested. */
+  no_dashboard_yet?: boolean;
   /** The ledger write is owed but stuck (failed or lost): not "updating", the system keeps retrying. */
   ledger_stalled?: boolean;
 }

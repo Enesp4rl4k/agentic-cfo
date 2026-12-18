@@ -734,6 +734,10 @@ export type MessageTree = {
     title: string;
     body: string;
     approve: string;
+    approveNamed: string; // {file}
+    approveEffect: string;
+    fileLabel: string; // {file}
+    noFile: string;
     reject: string;
     ownerOnly: string;
     status: string;
@@ -1713,6 +1717,7 @@ export type MessageTree = {
       "currencyCodes": string;
       "currencyMixed": string;
       "currencyNone": string;
+      "currencyNoneConfirmed": string;
       "currencyAssumed": string;
       "dateRange": string;
       "reconTitle": string;
@@ -3498,6 +3503,7 @@ export type MessageTree = {
     fileRoles: Record<string, string>;
     fileOptions: Record<string, string>;
     mappingsTitle: string;
+    mappingUnnamed: string;
     mappingsBody: string;
     mappingsEmpty: string;
     mappingsFailed: string;
@@ -3506,6 +3512,7 @@ export type MessageTree = {
     mappingRevoke: string;
     assumedCurrency: string;
     ingestRead: string;
+    ingestCurrencyAssumed: string; // {code} {count}
     ingestTransfers: string;
     ingestSkippedTitle: string;
     ingestLost: string;
@@ -5147,7 +5154,7 @@ export const en: MessageTree = {
     receivablesTitle: "To collect this week",
     receivablesEmpty: "No open invoices.",
     heldInvoicesAnswer: "Answer the question",
-    overdueOrderRule: "Call order within each group: the largest amount first, then the most days late.",
+    overdueOrderRule: "Order within each group: the largest amount first, then the most days late.",
     overdueNotCounted: "Overdue receivables not counted",
     receivablesWeek: "Expected this week",
     receivablesOverdue: "Overdue receivables",
@@ -5474,6 +5481,10 @@ export const en: MessageTree = {
     title: "{n} analyses await your approval",
     body: "You have the final say on these results: they are below the confidence threshold and await your approval. Once approved they are written to the company view and the next analyses start.",
     approve: "Approve",
+    approveNamed: "Approve the view after {file}",
+    approveEffect: "Approving writes this view into the company's current figures; rejecting leaves it out. A later upload recalculates it.",
+    fileLabel: "Computed after the file: {file}",
+    noFile: "The file this view was computed after is not on record.",
     reject: "Reject",
     ownerOnly: "That did not go through. Only the company owner can make this decision.",
     status: "Awaiting approval",
@@ -6562,7 +6573,8 @@ export const en: MessageTree = {
       "currencyTitle": "Currency",
       "currencyCodes": "{code}: {count} rows",
       "currencyMixed": "There are several currencies; they are never added together and are shown separately.",
-      "currencyNone": "The file does not state a currency and we do not guess. {count} rows will wait. After the upload the Held records page asks one question: \"Are these {count} rows TRY?\" If you say yes they are accepted together and your decision is recorded.",
+      "currencyNone": "The file does not state a currency and we do not guess. {count} rows will wait. After the upload the Held records page asks one question: \"What is the currency of these {count} rows?\" The currency you enter is applied to them together and your decision is recorded.",
+      "currencyNoneConfirmed": "The file does not state a currency. {count} rows will wait. After the upload the Held records page asks one question: \"Are these {count} rows {code}?\" If you say yes they are accepted together and your decision is recorded.",
       "currencyAssumed": "In {count} rows the file did not state the currency; the company currency you confirmed ({code}) was used and the rows are marked \"assumed\".",
       "dateRange": "Date range: {first} – {last}",
       "reconTitle": "Balance check (opening + movements = closing)",
@@ -8582,6 +8594,7 @@ export const en: MessageTree = {
       sign_inverted: "No, the opposite: plus = money out (expense), minus = money in or a reversal",
     },
     mappingsTitle: "Remembered statement directions",
+    mappingUnnamed: "Statement format with no recorded name",
     mappingsBody: "Statements in the same format are read with this answer and not asked again. If you remove it, the next upload asks again.",
     mappingsEmpty: "No statement direction is remembered. When you choose to remember one it is listed here, and you can forget it at any time.",
     mappingsFailed: "The remembered statement directions could not be read.",
@@ -8590,6 +8603,7 @@ export const en: MessageTree = {
     mappingRevoke: "Forget",
     assumedCurrency: "assumed",
     ingestRead: "{read} rows read: {saved} saved, {held} waiting for your decision, {skipped} summary lines skipped",
+    ingestCurrencyAssumed: "The file does not state a currency; the company currency {code} was assumed for {count} rows. Those rows are marked as assumed in the transaction list.",
     ingestTransfers: "{count} transfer/closing postings skipped",
     ingestSkippedTitle: "Skipped summary lines",
     ingestLost: "{count} rows could not be accounted for; please review the file.",

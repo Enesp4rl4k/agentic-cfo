@@ -45,6 +45,16 @@ def _cfo_dashboard(cfo: dict[str, Any]) -> dict[str, Any]:
     return cfo.get("dashboard") or cfo
 
 
+# A margin counts as measured only over at least this many dated days (about a month): the margin of one statement
+# day, or of one invoice list, says nothing about how the company is doing.
+PNL_MIN_DAYS = 28
+
+
+def _margin_is_measured(pnl: dict[str, Any]) -> bool:
+    days = pnl.get("period_days")
+    return isinstance(days, (int, float)) and not isinstance(days, bool) and days >= PNL_MIN_DAYS
+
+
 def project_from_cfo(
     last_cfo: dict[str, Any] | None,
     *,
@@ -90,8 +100,8 @@ def project_from_cfo(
     out: list[MetricPoint] = []
     for p in (
         _point("finance.revenue", revenue, "cents", currency=currency, source_agent="cfo", source_job_id=job_id, evidence=refs),
-        _point("finance.gross_margin", pnl.get("gross_margin"), "ratio", source_agent="cfo", source_job_id=job_id, evidence=refs),
-        _point("finance.net_margin", pnl.get("net_margin"), "ratio", source_agent="cfo", source_job_id=job_id, evidence=refs),
+        _point("finance.gross_margin", pnl.get("gross_margin") if _margin_is_measured(pnl) else None, "ratio", source_agent="cfo", source_job_id=job_id, evidence=refs),
+        _point("finance.net_margin", pnl.get("net_margin") if _margin_is_measured(pnl) else None, "ratio", source_agent="cfo", source_job_id=job_id, evidence=refs),
         _point("finance.ebitda", ebitda, "cents", currency=currency, source_agent="cfo", source_job_id=job_id, evidence=refs),
         _point("finance.operating_cashflow", op_cf, "cents", currency=currency, source_agent="cfo", source_job_id=job_id, evidence=refs),
         _point("finance.runway_months", runway, "months", source_agent="cfo", source_job_id=job_id, evidence=refs),

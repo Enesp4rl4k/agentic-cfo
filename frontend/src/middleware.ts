@@ -98,10 +98,10 @@ const authMiddleware = withAuth(
  * Paths behind the auth guard: everything except the public ones. Previously the whole matcher; now only the
  * guard's own scope, because the CSP has to reach the public pages too (landing, login, pricing).
  * Public: /, /pricing, /auth/*, /api/auth/*, /api/health (the container health check, the smoke test and an
- * uptime monitor must get 200, not a redirect to the login page), /_next/*, /favicon.ico
+ * uptime monitor must get 200, not a redirect to the login page), /_next/*, /favicon.ico, /icon.svg (the tab icon: behind the guard it answered a redirect to the login page, which the page's img-src refuses)
  */
 export const AUTH_PROTECTED_PATTERN =
-  "/((?!$|pricing|auth|api/auth|api/health$|_next/static|_next/image|favicon.ico).*)";
+  "/((?!$|pricing|auth|api/auth|api/health$|_next/static|_next/image|favicon.ico|icon.svg).*)";
 
 export function isAuthProtected(pathname: string): boolean {
   return new RegExp(`^${AUTH_PROTECTED_PATTERN}$`).test(pathname);
@@ -116,5 +116,5 @@ export default function middleware(req: NextRequest, event: NextFetchEvent) {
 
 export const config = {
   // Every page and route, not the build's static files and the icon (no document there to protect).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg).*)"],
 };

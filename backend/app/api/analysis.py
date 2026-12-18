@@ -239,6 +239,17 @@ def _ledger_pending(job: AnalysisJob) -> bool:
     return job.status == JobStatus.COMPLETED and devam_asamasi(job.result_metadata) == BEKLIYOR
 
 
+def _no_dashboard_yet(job: AnalysisJob) -> bool:
+    """The run saved no report, and asking for one answers 404: it held every row for a person (nothing was computed),
+    or a person's answers completed it and its figures are still owed (`review_continuation`). The page does not ask."""
+    meta = job.result_metadata or {}
+    ingest = meta.get("ingest") or {}
+    if job.status == JobStatus.AWAITING_REVIEW:
+        return bool(ingest.get("held")) and not int(ingest.get("processed") or 0)
+    released = bool((meta.get("review") or {}).get("rows_released_at"))
+    return job.status == JobStatus.COMPLETED and released and _ledger_pending(job)
+
+
 def _ledger_stalled(job: AnalysisJob) -> bool:
     """The continuation is owed but nothing finished it in time (failed or lost); the reaper retries it."""
     from app.services.review_continuation import devam_asamasi
@@ -269,6 +280,8 @@ async def get_analysis_status(
             # True from the moment the analysis reads "completed" until its rows are in the company ledger:
             # the radar, the runway and the Monday briefing read the ledger, so they do not count this upload yet.
             "ledger_pending": _ledger_pending(job),
+            # No report exists yet and none is coming until a person answers: the page does not request one (a 404).
+            "no_dashboard_yet": _no_dashboard_yet(job),
             # Owed but stuck (failed or lost): not "updating", and the screen says so instead of waiting for ever.
             "ledger_stalled": _ledger_stalled(job),
             # "N kayıt işlendi, M kayıt incelemenizi bekliyor", the rows without a

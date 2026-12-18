@@ -40,7 +40,7 @@ export function useDashboard(jobId: string | null) {
     queryKey: ["dashboard", jobId],
     queryFn: () => getDashboard(jobId!),
     // A failed run has no dashboard (the API answers 404): do not ask, and do not wait through retries.
-    enabled: !!jobId && statusKnown && !running && job.data?.status !== "failed",
+    enabled: !!jobId && statusKnown && !running && job.data?.status !== "failed" && job.data?.no_dashboard_yet !== true,
     staleTime: 30_000,
     // A refusal (401/403) is final: asking again only repeats the failed request.
     retry: shouldRetryQuery,

@@ -466,7 +466,8 @@ export default function PnLPage() {
     return (
       <>
         <div className="p-5 pb-0"><LedgerUpdateNotice state={ledgerUpdate} /></div>
-        {job?.status === "completed" ? <NoResultForJob /> : <EmptyState />}
+        {/* The run's own figures are computed after a person's answers (the continuation): while that is owed, the notice above says so and "no result" is not claimed. */}
+        {job?.status === "completed" ? (ledgerUpdate === "guncelleniyor" ? null : <NoResultForJob />) : <EmptyState />}
       </>
     );
   }

@@ -152,11 +152,13 @@ def _para(kabul: list[dict[str, Any]], bekleyen: list[dict[str, Any]], taban: st
     satirlar = [*kabul, *bekleyen]
     kodlar = Counter(str(r["currency"]) for r in satirlar if r.get("currency"))
     varsayilan = sum(1 for r in satirlar if r.get("currency_assumed"))
-    belirtilmemis = sum(1 for r in bekleyen if not r.get("currency")) + varsayilan
+    # Rows a question will come for: those still without a currency. Rows taken as the company's confirmed currency
+    # (`varsayilan`) ask nothing and are counted apart, so the preview never promises a question that will not come.
+    belirtilmemis = sum(1 for r in bekleyen if not r.get("currency"))
     durum = "belirtilmis"
     if len(kodlar) > 1:
         durum = "karisik"
-    if belirtilmemis:
+    if belirtilmemis or varsayilan:
         durum = "belirtilmemis"
     return {
         "kodlar": dict(kodlar), "belirtilmemis_satir": belirtilmemis, "varsayilan_uygulanan": varsayilan,

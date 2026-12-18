@@ -82,7 +82,7 @@ function detectCrossInsights(
       title: "Yetenek-Nakit Kaskadı",
       description: `Nakit ${runwayMonths.toFixed(1)} aylık runway, %${(attritionRate*100).toFixed(0)} attrition ve düşük mühendislik hızı aynı anda gerçekleşiyor. Üçünün bir arada olması öncelikli ele alınması gereken bir durum.`,
       domains: ["CFO", "CHRO", "CTO"],
-      recommendation: "Önce nakit sağlamlaştır (maliyet dondurma), sonra kilit çalışanları tut (retention paketi), ardından hız kurtarma sprinleri başlat.",
+      recommendation: "Üç sinyal aynı anda var: nakit baskısı, kilit çalışan kaybı riski ve teslim hızında düşüş. Maliyet, çalışanı elde tutma ve hız alanları ayrı ayrı karara bağlanabilir; sırayı siz belirlersiniz.",
       chatPrompt: "Nakit sıkışması, yüksek attrition ve düşük mühendislik hızı aynı anda yaşanıyor. Hangi önlemi önce almalıyım?",
       metric_ids: ["finance.runway_months", "people.attrition_rate", "tech.health_score"].filter(
         (id) => semanticMetrics && id in semanticMetrics
@@ -104,7 +104,7 @@ function detectCrossInsights(
       title: "ROAS Under Pressure (semantic)",
       description: `Blended ROAS ${roas.toFixed(2)}x with gross margin ${(grossMargin * 100).toFixed(1)}% — marketing efficiency needs reallocation.`,
       domains: ["CFO", "CMO"],
-      recommendation: "Shift spend to proven cohorts; pause sub-1.5x ROAS channels for 30 days.",
+      recommendation: "Spend by cohort and channels below 1.5x ROAS are what pull the blended return down; how the budget is split is the owner's decision.",
       chatPrompt: "ROAS is below 1.5x while margins are thin. Which channel should I cut first?",
       metric_ids: ["growth.overall_roas", "finance.gross_margin"],
     });
@@ -117,7 +117,7 @@ function detectCrossInsights(
       title: "Büyüme Verimliliği Krizi",
       description: `Brüt marj %${(grossMargin*100).toFixed(1)} ile düşük seyrederken pazarlama verimliliği de kritik seviyede. Müşteri kazanımı pahalılaşıyor, marjlar eriyiyor.`,
       domains: ["CFO", "CMO"],
-      recommendation: "En yüksek ROI pazarlama kanalına odaklan, diğerlerini geçici olarak durdur. Mevcut müşteri genişletmesine öncelik ver.",
+      recommendation: "Pazarlama getirisi kanallar arasında farklı; en yüksek getirili kanalla diğerleri arasındaki fark bütçe dağılımı kararının dayanağıdır.",
       chatPrompt: "Düşük brüt marj ve zayıf pazarlama verimliliği aynı anda var. Büyümeyi nasıl kârlı hale getirebilirim?",
     });
   }
@@ -138,7 +138,7 @@ function detectCrossInsights(
       title: "Yüksek Risk Yoğunlaşması",
       description: `Risk skoru ${riskScore}/100 ile kritik eşiğin üzerinde. Bu seviyede açık risk kalemleri, denetim ve uyum maliyetleri dramatik artabilir.`,
       domains: ["Risk"],
-      recommendation: "En yüksek öncelikli 3 risk kalemini bu hafta kapatmaya odaklan. Hukuk danışmanını devreye al.",
+      recommendation: "Skoru en yüksek öncelikli 3 risk kalemi belirliyor; bunların ne zaman kapatılacağı ve hukuk danışmanlığı gereksinimi sizin kararınızdır.",
       chatPrompt: "Risk skorum 70'in üzerinde. En önce hangi risk kalemini kapatmalıyım ve nasıl?",
     });
   }
@@ -152,7 +152,7 @@ function detectCrossInsights(
       title: "Nakit Yakma Uyarısı",
       description: `İşletme nakit akışı negatif ve ${runwayMonths.toFixed(1)} aylık runway kaldı. Mevcut hızda büyük bir düzeltme gerekiyor.`,
       domains: ["CFO"],
-      recommendation: "Acil nakit planı: En büyük 3 gider kalemini gözden geçir, geciktirilebilir ödemeleri ertele, alacakları hızlandır.",
+      recommendation: "Nakit çıkışını en büyük 3 gider kalemi, geciktirilebilir ödemeler ve alacakların tahsil hızı belirliyor.",
       chatPrompt: `Nakit ${runwayMonths.toFixed(1)} ayda bitiyor ve nakit akışım negatif. Hemen ne yapmalıyım?`,
     });
   }
@@ -167,7 +167,7 @@ function detectCrossInsights(
       title: "İşe Alım Dondurma Sinyali",
       description: `${runwayMonths.toFixed(1)} aylık nakit runway ile planlanan işe alımlar riske girebilir. CHRO ve CFO'nun işbirliği gerekiyor.`,
       domains: ["CFO", "CHRO"],
-      recommendation: "Kritik pozisyonları önceliklendir. Kritik olmayan işe alımları en az 90 gün ertele.",
+      recommendation: "Kritik olmayan işe alımların zamanlaması nakit süresini doğrudan etkiler.",
       chatPrompt: "Nakit kısıtlı olduğunda hangi pozisyonlara işe almaya devam etmeli, hangilerini durdurmalıyım?",
     });
   }
@@ -181,7 +181,7 @@ function detectCrossInsights(
       title: "Faaliyet Gideri Baskısı",
       description: `Net marj %${(netMargin*100).toFixed(1)} iken faaliyet giderleri cironun %${(opexRatio*100).toFixed(0)}'unu oluşturuyor. Kârlılık tehdit altında.`,
       domains: ["CFO"],
-      recommendation: "En büyük 3 gider kalemini incele. Her birinde %10-20 tasarruf hedefi koy.",
+      recommendation: "Net marj, en büyük 3 gider kalemindeki değişime duyarlıdır; bu kalemlerin her biri faaliyet giderlerinin belirleyicisidir.",
       chatPrompt: "Net marjım çok düşük, faaliyet giderlerim yüksek. Hangi gider kalemini önce kısmalıyım?",
     });
   }

@@ -23,3 +23,10 @@ describe("auth middleware: public routes", () => {
     },
   );
 });
+
+describe("the tab icon is public (prova 4)", () => {
+  it("is not behind the login guard: a redirect to the login page is not an image", () => {
+    expect(isProtected("/icon.svg")).toBe(false);
+    expect(isProtected("/pnl")).toBe(true);
+  });
+});

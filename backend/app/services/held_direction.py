@@ -39,6 +39,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.analysis_job import AnalysisJob
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.direction_mapping import DirectionMapping
 from app.models.held_transaction import HeldTransaction
@@ -294,7 +295,8 @@ async def answer_file(
     remembered = None
     if remember and can_store:
         asked = next((r.payload["direction_question"] for r in rows if r.payload.get("direction_question")), {})
-        remembered = await _remember(db, org_id, user_id, mark, answer, asked, standing)
+        source = await db.get(AnalysisJob, job_id)
+        remembered = await _remember(db, org_id, user_id, mark, answer, asked, standing, source.filename if source else None)
     await db.commit()
     result["still_waiting"] = await held_rows.pending_count(db, org_id)
     result["ledger"] = await held_rows.append_released(db, jobs)
@@ -330,14 +332,17 @@ async def _answer_again(
 
 async def _remember(
     db: AsyncSession, org_id: str, user_id: str, mark: dict[str, Any], answer: str, asked: dict[str, Any],
-    standing: bool = False,
+    standing: bool = False, filename: str | None = None,
 ) -> str:
-    """Store the answer for this format (replacing a previous one), as a decision. No commit."""
+    """Store the answer for this format (replacing a previous one), as a decision. No commit.
+
+    A format is listed by its column names; when the question carried none, by the file it was answered for: the list
+    never shows the format's internal signature."""
     now = datetime.now(UTC)
     for old in await active_mappings(db, org_id):
         if (old.signature, old.reason) == (mark["signature"], mark["reason"]):
             old.revoked_at, old.revoked_by = now, user_id
-    names = ", ".join(str(c.get("name")) for c in asked.get("columns", []))
+    names = ", ".join(str(c.get("name")) for c in asked.get("columns", [])) or str(filename or "")
     mapping = DirectionMapping(
         org_id=org_id, signature=mark["signature"], reason=mark["reason"], answer=answer,
         columns=names[:500], created_by=user_id, header_signature=mark.get("header_signature"),

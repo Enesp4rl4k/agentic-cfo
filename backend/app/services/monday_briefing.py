@@ -203,7 +203,7 @@ async def assemble_monday_briefing(
         days = _days_late(first, anchor)
         name = first.get("counterparty") or "Müşteri"
         action_type = "collection_followup"
-        action_title = f"Önce arayın: {name}"
+        action_title = f"Vadesi geçmiş alacaklarda ilk sırada: {name}"
         rest = "; ".join(
             f"{r.get('counterparty') or 'Müşteri'} {_fmt(r['amount_cents'], radar.currency)} ({_days_late(r, anchor)} gün)"
             for r in overdue_order[1:3]

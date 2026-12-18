@@ -40,6 +40,8 @@ export interface DecisionBrief {
   recommendation: { title: string; rationale: string; option_index: number } | null;
   conflicts: Record<string, unknown>[];
   awaiting_review: boolean;
+  /** True when the period holds no measured figure: no "checked" badge and no confidence figure are shown. */
+  nothing_measured?: boolean;
   generated_at: string;
   schema_version: string;
 }

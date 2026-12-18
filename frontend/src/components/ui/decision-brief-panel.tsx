@@ -150,7 +150,7 @@ export function DecisionBriefPanel({
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
               {d.awaitingReview}
             </span>
-          ) : (
+          ) : brief.nothing_measured ? null : (
             <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-400">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               {d.cleared}
@@ -199,9 +199,11 @@ export function DecisionBriefPanel({
                   ))}
                 </span>
               )}
-              <span className="ml-2 text-[10px] opacity-70">
-                {d.confidence} {Math.round(f.confidence * 100)}%
-              </span>
+              {!brief.nothing_measured && (
+                <span className="ml-2 text-[10px] opacity-70">
+                  {d.confidence} {Math.round(f.confidence * 100)}%
+                </span>
+              )}
             </li>
             );
           })}

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -168,8 +167,10 @@ export function OnizlemeKarti({
           {onizleme.para.durum === "karisik" && <p className="text-xs text-muted-foreground">{o.currencyMixed}</p>}
           {onizleme.para.belirtilmemis_satir > 0 && (
             <p className="text-xs text-muted-foreground">
-              {doldur(o.currencyNone, { count: onizleme.para.belirtilmemis_satir })}{" "}
-              <Link href="/bekleyen-kayitlar" className="font-medium text-primary hover:underline">→</Link>
+              {doldur(onizleme.para.taban_onayli ? o.currencyNoneConfirmed : o.currencyNone, {
+                count: onizleme.para.belirtilmemis_satir,
+                code: onizleme.para.taban_onayli ?? "",
+              })}
             </p>
           )}
           {onizleme.para.varsayilan_uygulanan > 0 && (

@@ -175,6 +175,10 @@ def _build_dashboard_json(state: CFOState) -> dict[str, Any]:
             "ebitda_margin": _ratio(pnl, "ebitda_margin"),
             "net_income": _lira(pnl, "net_income"),
             "net_margin": _ratio(pnl, "net_margin"),
+            # The dated stretch the figures cover (None: no dated row); a margin of one day is not a margin of the company.
+            "period_start": pnl.get("period_start"),
+            "period_end": pnl.get("period_end"),
+            "period_days": pnl.get("period_days"),
             "opex": {k: None if pnl.get("computed") is False else _lira(opex, k) for k in opex},
             "narrative": plain_turkish(pnl.get("narrative", "")),
             # The currency these figures are in, how it was decided, and what was left out of them.

@@ -18,6 +18,8 @@ export interface HeldAgentJob {
   technical?: boolean;
   /** The steps that broke (backend `agent_jobs.failed_steps`), by id: the notice names them. */
   failed_steps?: string[];
+  /** The file the held company view was computed after (backend `review_queue`); null when it is not on record. */
+  source_file?: string | null;
 }
 
 interface Envelope<T> {

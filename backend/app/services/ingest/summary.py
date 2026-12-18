@@ -18,6 +18,7 @@ def ingest_summary(
 ) -> dict[str, Any]:
     held_now = int(registered.get("new", 0)) + int(registered.get("already_waiting", 0))
     assumed = sum(1 for r in accepted if r.get("currency_assumed"))
+    assumed_codes = sorted({str(r["currency"]) for r in accepted if r.get("currency_assumed") and r.get("currency")})
     counts = counts or {}
     read = int(counts.get("read", 0))
     skipped = int(counts.get("summary_skipped", 0))
@@ -70,6 +71,8 @@ def ingest_summary(
         "processed": len(accepted),
         "held": held_now,
         "currency_assumed": assumed,
+        # Which currency the rows without one were taken as (the company's confirmed one): the file's result says so.
+        "currency_assumed_codes": assumed_codes,
         "already_rejected": int(registered.get("already_rejected", 0)),
         "rows_read": read,
         "summary_lines_skipped": skipped,

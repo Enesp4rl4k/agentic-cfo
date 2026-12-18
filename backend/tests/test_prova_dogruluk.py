@@ -123,6 +123,8 @@ async def test_the_one_action_is_the_largest_overdue_receivable_not_a_payment_se
         b = await assemble_monday_briefing(db, org_id, anchor_date=ANCHOR)
     assert b.action_type == "collection_followup"
     assert "ÖRNEK MARKET" in b.action_title and "Personel" not in b.action_title
+    # A fact about the list, not an order to the owner (prova 4): no imperative in the title or the sentence.
+    assert b.action_title.startswith("Vadesi geçmiş alacaklarda ilk sırada") and "arayın" not in b.sentence_action.lower()
     assert b.action_amount_cents == 21_500_000
     assert "22 gün" in b.action_detail
     # The rule is on the screen in one line, and the second in line is named by it.
@@ -154,7 +156,7 @@ async def test_with_nothing_overdue_the_future_gap_still_leads(client):
         await db.commit()
         b = await assemble_monday_briefing(db, org_id, anchor_date=ANCHOR)
     assert b.action_type != "collection_followup"
-    assert "Önce arayın" not in b.action_title
+    assert "ilk sırada" not in b.action_title
 
 
 # ── 4. the Monday headline ────────────────────────────────────────────────────
