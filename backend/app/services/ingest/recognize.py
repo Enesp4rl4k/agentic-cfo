@@ -153,12 +153,13 @@ def _tur_satiri(a: Aday) -> str:
     return f"{a.etiket}: {', '.join(gerek)}." + (f" Bu dosyada olmayan: {', '.join(eksik)}." if eksik else "")
 
 
-DOSYA_BOS_METNI = "Dosya boş: içinde okunacak bir satır yok. Veri içeren bir dosya yükleyin."
+DOSYA_BOS_METNI = "Dosya boş: içinde okunacak bir satır yok."
+OKUNAMAYAN_DOSYA_METNI = "Bu dosya okunamadı: içinde okunabilen bir tablo ya da metin yok."
 
 
 def gorulen_basliklar(basliklar: list[str]) -> str:
     """The header cells of the file as the person wrote them (never more than a screenful, each cut short)."""
-    dolu = [h.strip()[:40] for h in basliklar if h and h.strip()]
+    dolu = [t[:40] for t in ("".join(c for c in h.strip() if c.isprintable()) for h in basliklar if h and h.strip()) if t]
     return ", ".join(dolu[:_MAX_GORULEN_BASLIK]) + (" ..." if len(dolu) > _MAX_GORULEN_BASLIK else "") if dolu else "(başlık satırı bulunamadı)"
 
 
@@ -305,6 +306,8 @@ def tani(veri: bytes, dosya_adi: str) -> Tanima:
 
     if not any(not bos(c) for _ad, rows in sayfalar for row in rows for c in row):
         return Tanima(TANINMADI, ozet=DOSYA_BOS_METNI)
+    if _ikili_mi(sayfalar):
+        return Tanima(TANINMADI, ozet=OKUNAMAYAN_DOSYA_METNI)
     sonuclar: list[Tanima] = []
     for ad, rows in sayfalar:
         tablo = tabloyu_bul(rows, BILINEN, sayfa=ad)
@@ -322,6 +325,16 @@ def tani(veri: bytes, dosya_adi: str) -> Tanima:
     sira = {KESIN: 0, BELIRSIZ: 1, TANINMADI: 2}
     # A workbook: the sheet that is most clearly something, then the one with the most rows.
     return sorted(sonuclar, key=lambda t: (sira[t.durum], -t.satir_sayisi))[0]
+
+
+def _ikili_mi(sayfalar: list[tuple[str | None, list[list[Any]]]]) -> bool:
+    """A file whose cells are mostly control characters or replacement marks is a program or an image under a table's name:
+    nothing of it is shown back (`gorulen_basliklar` would print its bytes as "headers")."""
+    metin = "".join(str(c) for _ad, rows in sayfalar[:1] for row in rows[:40] for c in row if isinstance(c, str))[:4000]
+    if not metin:
+        return False
+    kotu = sum(1 for ch in metin if ch == "\ufffd" or (not ch.isprintable() and ch not in "\t\n\r"))
+    return kotu / len(metin) > 0.02
 
 
 def _ilk_satir(sayfalar: list[tuple[str | None, list[list[Any]]]]) -> list[str]:

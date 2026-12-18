@@ -68,7 +68,7 @@ _BIGGEST = "{week}. haftadaki {amount} ödemesi o haftanın en büyük çıkış
 # kind -> the proposal for an outflow of that kind. The single source; `tests/test_gap_proposals.py` guards it.
 PAYMENT_PROPOSALS: dict[str, Proposal] = {
     SUPPLIER_INVOICE: Proposal(
-        DEFER, "Ödemeyi konuş", _BIGGEST + "; vade uzatımı için tedarikçiyle görüşülebilir.", True, (SUPPLIER_INVOICE,)
+        DEFER, "Vadesi uzatılabilecek ödeme", _BIGGEST + "; vade uzatımı için tedarikçiyle görüşülebilir.", True, (SUPPLIER_INVOICE,)
     ),
     PAYROLL: Proposal(
         NOTE, "Personel ödemesi", _BIGGEST + "; bu bir personel ödemesi.", False, (PAYROLL,)
@@ -90,7 +90,7 @@ PAYMENT_PROPOSALS: dict[str, Proposal] = {
 COLLECTION_PROPOSALS: dict[str, Proposal] = {
     CUSTOMER_INVOICE: Proposal(
         EARLY,
-        "Tahsilatı öne çek",
+        "Öne çekilebilecek tahsilat",
         "{amount} tutarındaki alacak {date} tarihinde bekleniyor; {week}. haftadan önce tahsil edilirse açık küçülür.",
         True,
         (CUSTOMER_INVOICE,),

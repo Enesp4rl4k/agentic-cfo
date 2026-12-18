@@ -48,20 +48,20 @@ def empty_sentences(state: str, held_invoices: dict[str, Any] | None = None) -> 
         return (
             "Yüklediğiniz dosyanın kayıtları deftere yazılıyor; bu birkaç dakika sürebilir.",
             "",
-            "Sayfayı biraz sonra yenileyin: bülten defter güncellendikten sonra hazırlanır.",
+            "Bülten, defter güncellendikten sonra hazırlanır.",
         )
     if state == NO_DATA and held_invoices:
         # Uploaded but waiting for their direction: "no data" would be a "no" about something that only awaits an answer.
         return (
             "Bülten hazırlanamadı: yüklediğiniz faturaların yönü sorusu cevabınızı bekliyor.",
             "",
-            "Faturaların kimin ödeyeceği sorusunu yanıtlayın: bülten ondan sonra hazırlanır.",
+            "Bülten, faturaların kimin ödeyeceği sorusu cevaplandıktan sonra hazırlanır.",
         )
     if state == NO_DATA:
         return (
             "Bülten hazırlanamadı: şirketiniz için henüz veri yok.",
             "",
-            "Başlamak için son banka ekstrenizi ve açık faturalarınızı yükleyin.",
+            "Bülten, son banka ekstresi ve açık faturalar yüklendikten sonra hazırlanır.",
         )
     return None
 

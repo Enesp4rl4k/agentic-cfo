@@ -329,6 +329,8 @@ export type MessageTree = {
     };
     /** The one-line notice shown on every experimental screen. */
     experimentalNotice: string;
+    /** What a pilot company reads when it opens an experimental screen by address. */
+    closedInPilot: string;
     more: string;
     items: {
       takvim: string;
@@ -2336,6 +2338,8 @@ export type MessageTree = {
       failed: string;
     };
     jsonOnly: string;
+    /** What a pilot company is offered on the reports page in place of the generated analysis reports. */
+    pilotExports: { intro: string; weekLabel: string; weekNote: string; decisionsLabel: string; decisionsNote: string };
     generated: string;
     generatedPlural: string;
     empty: { heading: string; body: string; cta: string };
@@ -4828,7 +4832,7 @@ export const en: MessageTree = {
     startingCash: "Starting cash",
     asOf: "Statement date",
     unknownCash: "Bank balance unknown",
-    unknownCashBody: "Upload a bank statement with a balance column; once the balance is in, the radar also calculates the cash gap. Until then it shows movements.",
+    unknownCashBody: "Once a bank statement with a balance column is uploaded, the radar also calculates the cash gap; until then it shows only the movements.",
     noGap: "The balance does not go below zero within 13 weeks.",
     gapTitle: "Cash gap",
     gapWeek: "Starts in week",
@@ -4945,7 +4949,7 @@ export const en: MessageTree = {
     staleVerdictUpload: "Upload a current statement",
     staleWeeksNote: "These are only the known scheduled obligations; they are not netted against a current balance.",
     leftOutLine: "{account}: last statement {date} ({days} days ago), balance {amount} — not added to the cash because it is not current.",
-    leftOutUpload: "Upload a current statement.",
+    leftOutUpload: "Upload a current statement",
     leftOutUnnamed: "Unnamed account",
     basisKnown: "documented",
     basisEstimated: "estimated",
@@ -4972,9 +4976,9 @@ export const en: MessageTree = {
     otherCurrencyBalancesTitle: "Bank balances in other currencies",
     otherCurrencyBalancesNote: "Shown on their own, not converted and not added to the cash above.",
     unprovenTitle: "Statements left out of the balance",
-    unprovenNote: "Their running balances could not be proven, so they are not counted. Answer the waiting rows or upload a statement that reconciles.",
+    unprovenNote: "Their running balances could not be proven, so they are not counted; they can be counted once the waiting rows are answered or a statement that reconciles is uploaded.",
     openingAssumed: "The balance rests on weak evidence and is taken as an assumption:",
-    accountQuestionLink: "Answer: are these the same account?",
+    accountQuestionLink: "Question: are these the same account?",
     identityUncertainNote: "Statements that may be one account are not added together; only the newest balance is counted.",
     runwayAttention: "Attention",
     runwayUploadLink: "Upload a new statement",
@@ -5075,6 +5079,7 @@ export const en: MessageTree = {
       ayarlar: "Settings",
       deneysel: "Experimental",
     },
+    closedInPilot: "This screen is closed in the pilot: its results rest on assumptions and are not part of what the pilot promises.",
     experimentalNotice: "Experimental screen: the results here rest on assumptions and are not part of the weekly summary.",
     more: "More",
     items: {
@@ -5191,11 +5196,11 @@ export const en: MessageTree = {
     chaseDone: "Called: {date}",
     chaseStatement: "Your own statement; it does not mean payment was received and does not change the amount or the expected day.",
     chaseUndo: "Undo",
-    chaseFailed: "The mark could not be saved. Try again.",
-    chaseUndoFailed: "The mark could not be undone. Try again.",
+    chaseFailed: "The mark could not be saved.",
+    chaseUndoFailed: "The mark could not be undone.",
     chasesFailed: "The reminder marks could not be loaded; rows may look unmarked.",
     chasePromiseLabel: "Promised date (optional)",
-    chasePrivacyHint: "Do not write a person's name; write only what is needed and no personal data.",
+    chasePrivacyHint: "No person's name or personal data is expected in this field; only what is needed is noted.",
     chaseAgain: "Record a new call",
     chasePromise: "Promised: {date}",
     promisePassed: "Promised date passed ({n} days)",
@@ -7185,6 +7190,13 @@ export const en: MessageTree = {
       failed: "The forecast scorecard could not be read.",
     },
     jsonOnly: "JSON only",
+    pilotExports: {
+      intro: "Two files leave the product in the pilot: the weekly summary and the decision history.",
+      weekLabel: "Weekly summary (printable page, can be saved as PDF)",
+      weekNote: "The same page as the week, laid out as an A4 sheet.",
+      decisionsLabel: "Decision history (CSV and Excel)",
+      decisionsNote: "Who decided what and when, with the figures shown at that moment.",
+    },
     generated: "{count} report generated",
     generatedPlural: "{count} reports generated",
     empty: {

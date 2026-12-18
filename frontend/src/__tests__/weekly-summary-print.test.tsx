@@ -375,7 +375,7 @@ describe("Müşteri ve tedarikçi adlarını gizle", () => {
       renderWithQuery(<BuHaftaPage />);
       const section = await screen.findByTestId("stale-verdict");
       noVerdict(section.closest("section")?.textContent ?? "");
-      expect(within(section).getByRole("link", { name: "Güncel ekstreyi yükleyin" }).getAttribute("href")).toBe("/baglan");
+      expect(within(section).getByRole("link", { name: "Güncel ekstre yükle" }).getAttribute("href")).toBe("/baglan");
       expect(screen.getByText("Son bilinen bakiye")).toBeTruthy();
       expect(screen.queryByText("Başlangıç nakdi")).toBeNull();
     });
@@ -408,8 +408,8 @@ describe("Müşteri ve tedarikçi adlarını gizle", () => {
       const line = await within(cash).findByTestId("left-out-accounts");
       expect(line.textContent).toContain("banka_akbank_csv.csv: son ekstre 24 Mart 2024 (292 gün önce), bakiyesi");
       expect(line.textContent).toContain("5.975.960");
-      expect(line.textContent).toContain("güncel olmadığı için kasaya eklenmedi. Güncel ekstreyi yükleyin.");
-      expect(within(line).getByRole("link", { name: "Güncel ekstreyi yükleyin." }).getAttribute("href")).toBe("/baglan");
+      expect(line.textContent).toContain("güncel olmadığı için kasaya eklenmedi. Güncel ekstre yükle");
+      expect(within(line).getByRole("link", { name: "Güncel ekstre yükle" }).getAttribute("href")).toBe("/baglan");
       expect(cash.textContent).toContain("1 hesap, 9 Ocak ekstresi");
       expect(cash.textContent).not.toContain("6.504.538");
     });

@@ -340,3 +340,24 @@ async def test_the_held_card_reads_the_live_count_of_waiting_rows_when_another_r
     assert not any(r.get("summary") for r in after[0]["reasons"])      # no stored "6 kararınızı bekliyor, 0 kaydedildi"
     assert after[0]["reasons"][0] == {"code": "rows_resolved", "count": 6}
     assert "confidence_low" in codes
+
+
+async def test_the_start_page_and_the_approvals_list_count_the_waiting_rows_the_same_after_a_partial_answer(ortam):
+    """Pilot rehearsal 5: one of six held rows answered, the approvals list said 5 and the start page still "all 6 wait"."""
+    from app.models.held_transaction import RELEASED, HeldTransaction
+
+    client, tmp_path = ortam
+    headers, org_id, _ = await kullanici(client, "partial@x.com")
+    job_id = await upload_statement(client, tmp_path, org_id, currency_column=False)
+    async with client._maker() as db:
+        first = (await db.execute(select(HeldTransaction).where(HeldTransaction.job_id == job_id).limit(1))).scalar_one()
+        first.status = RELEASED
+        await db.commit()
+
+    approvals = (await client.get("/api/v1/analyses/held", headers=headers)).json()["data"][0]["reasons"]
+    facts = (await client.get("/api/v1/baslangic", headers=headers)).json()["data"]
+    [waiting] = facts["onay_bekleyen"]
+    assert [r for r in approvals if r["code"] == "rows_waiting"][0]["count"] == 5
+    start = [r for r in waiting["nedenler"] if r["code"] == "rows_waiting"][0]
+    assert start["count"] == 5 and start.get("all_rows") is False and not start.get("summary")
+    assert facts["son_analiz"]["ingest"]["held"] == 5 and facts["son_analiz"]["ingest"]["processed"] == 1

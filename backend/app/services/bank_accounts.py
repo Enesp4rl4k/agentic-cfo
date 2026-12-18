@@ -51,6 +51,7 @@ def _records(jobs: list[Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]
     """(proven statements, statements with balances that are not proven) of the completed jobs."""
     proven: list[dict[str, Any]] = []
     excluded: list[dict[str, Any]] = []
+    solo: list[tuple[dict[str, Any], dict[str, Any]]] = []     # (excluded entry, the one row it states)
     for job_id, filename, meta in jobs:
         m = meta or {}
         closing = m.get("closing_balance")
@@ -66,7 +67,49 @@ def _records(jobs: list[Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]
             })
         elif proof.get("has_balances") or (closing and not basis):
             excluded.append({"job_id": job_id, "filename": filename, "reason": proof_reason(m)})
-    return proven, excluded
+            if isinstance(proof.get("single_row"), dict):
+                solo.append((excluded[-1], {**proof["single_row"], "currency": proof.get("currency"), "identity": proof.get("identity")}))
+    return proven, _vouched(proven, excluded, solo)
+
+
+def _vouched(
+    proven: list[dict[str, Any]], excluded: list[dict[str, Any]], solo: list[tuple[dict[str, Any], dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    """Statements of one row that a proven statement vouches for join `proven` (as an assumption); the rest stay excluded.
+
+    A single row has nothing to chain to, so alone it proves nothing. When the balance it opened on is, to the cent,
+    the balance a proven statement of the same currency closed on, on that statement's last day or after it, the row
+    follows that statement and its own balance is the proven closing plus the row's money. The basis stays `assumed`: one
+    equality is a link, not a chain."""
+    kept = list(excluded)
+    for entry, row in solo:
+        match = next((p for p in proven if _opens_on(row, p)), None)
+        if match is None:
+            continue
+        kept.remove(entry)
+        proven.append({
+            "job_id": entry["job_id"], "filename": entry["filename"], "basis": "assumed", "date": row["date"],
+            "balance_cents": row["balance_cents"], "currency": row["currency"], "identity": row["identity"], "sha": None,
+            "extent": {"start": row["date"], "end": row["date"], "opening_cents": row["opening_cents"],
+                       "closing_cents": row["balance_cents"], "filename": entry["filename"]},
+            "points": {row["date"]: row["balance_cents"]}, "day_sha": {},
+            "reason": f"tek satırlı ekstre; açılış bakiyesi {match['filename']} ekstresinin kapanışıyla tutuyor",
+        })
+    return kept
+
+
+def _opens_on(row: dict[str, Any], other: dict[str, Any]) -> bool:
+    """The single row opened on the balance `other` closed on, on or after `other`'s last day, in the same currency."""
+    extent = other.get("extent") or {}
+    if extent.get("closing_cents") is None or str(row["date"]) < str(extent.get("end") or "9999")[:10]:
+        return False
+    ca, cb = normalise(row.get("currency")), normalise(other.get("currency"))
+    if ca and cb and ca != cb:
+        return False
+    a, b = _stated(row), _stated(other)
+    if a and b and kind(a) == kind(b) and a != b:      # two accounts the files themselves tell apart
+        return False
+    return extent["closing_cents"] == row["opening_cents"]
 
 
 def _stated(rec: dict[str, Any]) -> str | None:

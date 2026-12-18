@@ -97,11 +97,11 @@ class Sahip:
 
 async def _yapi_siniri(uzanti: str, veri: bytes) -> str | None:
     """The structural limits (zip bomb, pages, rows) of the pre-parse guard; the refusal's message, or None."""
-    from app.services.ingest.upload_limits import UploadLimitError, acheck_upload_bytes
+    from app.services.ingest.upload_limits import acheck_upload_bytes
 
     try:
         await acheck_upload_bytes(uzanti, veri)
-    except UploadLimitError as exc:
+    except FileValidationError as exc:      # a limit, an empty file, a PDF without pages: a refusal about the file, not a 500
         return str(exc)
     return None
 
@@ -254,7 +254,7 @@ async def _kapida_kontrol(ad: str, veri: bytes) -> dict[str, Any]:
     uzanti = _uzanti(ad)
     max_mb = get_settings().max_upload_size_mb
     if uzanti not in _UZANTILAR:
-        sonuc.update(durum=REDDEDILDI, mesaj="Bu dosya türü desteklenmiyor. Excel, CSV, PDF ya da e-Fatura XML yükleyin.")
+        sonuc.update(durum=REDDEDILDI, mesaj="Bu dosya türü desteklenmiyor; okunabilen türler Excel, CSV, PDF ve e-Fatura XML.")
     elif len(veri) > max_mb * 1024 * 1024:
         sonuc.update(durum=REDDEDILDI, mesaj=f"Dosya {max_mb} MB'tan büyük.")
     elif uzanti != "xml":

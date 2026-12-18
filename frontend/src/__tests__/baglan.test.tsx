@@ -266,6 +266,34 @@ describe("Verilerimi Bağla", () => {
       expect(screen.queryByText("Yüklemeden önce kontrol edin")).not.toBeInTheDocument();
     });
 
+    it("keeps the preview's currency note on the result card once the file is added (rehearsal 5)", async () => {
+      const para = { kodlar: {}, belirtilmemis_satir: 6, varsayilan_uygulanan: 6, taban_onayli: "TRY", durum: "varsayilan" };
+      veriOnizle.mockResolvedValue({ dosyalar: [sonuc({ para })] });
+      veriEkle.mockResolvedValue({
+        job_id: "job-9",
+        dosyalar: [{ dosya: "ekstre.csv", durum: "eklendi", sayfa: "/cfo", tanima: tanima({ etiket: "Banka ekstresi", satir_sayisi: 6 }) }],
+      });
+      render(<BaglanPage />);
+      drop([new File(["x"], "ekstre.csv")]);
+      fireEvent.click(await screen.findByRole("button", { name: "Onayla ve yükle" }));
+      expect((await screen.findByTestId("ingest-currency-assumed")).textContent)
+        .toContain("Dosyada para birimi yazmıyor; şirket para birimi TRY sayıldı (6 satır)");
+    });
+
+    it("shows no currency note when the file states its currency", async () => {
+      veriOnizle.mockResolvedValue({ dosyalar: [sonuc()] });
+      veriEkle.mockResolvedValue({
+        job_id: "job-9",
+        dosyalar: [{ dosya: "ekstre.csv", durum: "eklendi", sayfa: "/cfo", tanima: tanima({ etiket: "Banka ekstresi", satir_sayisi: 5 }) }],
+      });
+      render(<BaglanPage />);
+      drop([new File(["x"], "ekstre.csv")]);
+      fireEvent.click(await screen.findByRole("button", { name: "Onayla ve yükle" }));
+      await waitFor(() => expect(veriEkle).toHaveBeenCalled());
+      await screen.findByText("Banka ekstresi");
+      expect(screen.queryByTestId("ingest-currency-assumed")).toBeNull();
+    });
+
     it("drops the preview on cancel without saving anything", async () => {
       veriOnizle.mockResolvedValue({ dosyalar: [sonuc()] });
       render(<BaglanPage />);

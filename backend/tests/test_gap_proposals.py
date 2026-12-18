@@ -116,7 +116,7 @@ def test_a_cheque_or_note_to_be_received_is_not_asked_to_be_paid_sooner() -> Non
     assert gp.collection_candidates(rows) == []
     invoice = Row("invoice", "Müşteri A", None, 10_000_00)
     actions = _actions(3, (-5_000_00, 3), [*rows, invoice], [])
-    assert actions[0]["title"] == "Tahsilatı öne çek: Müşteri A"
+    assert actions[0]["title"] == "Öne çekilebilecek tahsilat: Müşteri A"
 
 
 def test_the_financing_line_says_it_is_the_deepest_balance_not_the_first_gap() -> None:
@@ -129,7 +129,7 @@ def test_the_financing_line_says_it_is_the_deepest_balance_not_the_first_gap() -
 
 def test_the_advice_sentences_live_only_in_the_one_table() -> None:
     """The e-mail, the screen and the print view read `Shortfall.actions`; no other file writes these sentences."""
-    for phrase in ("tedarikçiyle görüşülebilir", "bankayla görüşülebilir", "bu bir personel ödemesi", "Tahsilatı öne çek"):
+    for phrase in ("tedarikçiyle görüşülebilir", "bankayla görüşülebilir", "bu bir personel ödemesi", "Öne çekilebilecek tahsilat"):
         found = [p.name for p in APP.rglob("*.py") if phrase in p.read_text(encoding="utf-8")]
         assert found == ["gap_proposals.py"], (phrase, found)
 

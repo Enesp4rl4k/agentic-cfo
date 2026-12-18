@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const SRC = path.resolve(__dirname, "..");
-const PHRASES = ["tedarikçiyle görüşülebilir", "vade uzatımı", "bankayla görüşülebilir", "Tahsilatı öne çek", "Ödemeyi konuş", "kredi limiti"];
+const PHRASES = ["tedarikçiyle görüşülebilir", "vade uzatımı", "bankayla görüşülebilir", "Öne çekilebilecek tahsilat", "Vadesi uzatılabilecek ödeme", "kredi limiti"];
 
 function sources(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

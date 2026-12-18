@@ -607,6 +607,12 @@ async def _nightly_intelligence_run(now: datetime | None = None) -> RunReport:
     return report
 
 
+def _anomaly_items(found: Any) -> list[dict[str, Any]]:
+    """The anomalies of a stored dashboard: the list the anomaly agent writes (older reports: {"items": [...]})."""
+    items = found.get("items") if isinstance(found, dict) else found
+    return [a for a in items or [] if isinstance(a, dict)]
+
+
 async def _process_org_nightly(org, db, cutoff, notification_svc) -> None:
     """Process a single org in the nightly run."""
     from sqlalchemy import desc, select
@@ -665,7 +671,7 @@ async def _process_org_nightly(org, db, cutoff, notification_svc) -> None:
                 ))
 
         # Extract anomaly-based alerts
-        for anomaly in (d.get("anomalies") or {}).get("items") or []:
+        for anomaly in _anomaly_items(d.get("anomalies")):
             severity = anomaly.get("severity", "medium")
             level = "critical" if severity == "critical" else (
                 "error" if severity == "high" else "warning"

@@ -161,7 +161,7 @@ describe("Bir yükümlülük, bir satır", () => {
         weeks: [
           week(1, { end_balance_cents: 100_000_00 }),
           week(2, { outflow_cents: 121_000_00, end_balance_cents: -21_000_00, payables: [row("tax_sgk_1", {})] }),
-          week(3, { outflow_cents: 20_000_00, end_balance_cents: -41_000_00, payables: [row("rec_x", { instrument: "recurring", sources: ["ekstredeki düzenli ödeme"], possible_duplicate_of: ["tax_sgk_2"], duplicate_note: "Aynı ödeme olabilir — siz karar verin." })] }),
+          week(3, { outflow_cents: 20_000_00, end_balance_cents: -41_000_00, payables: [row("rec_x", { instrument: "recurring", sources: ["ekstredeki düzenli ödeme"], possible_duplicate_of: ["tax_sgk_2"], duplicate_note: "Aynı ödeme olabilir; karar sizin." })] }),
         ],
       }),
     );
@@ -169,6 +169,6 @@ describe("Bir yükümlülük, bir satır", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Haftayı göster".replace("Haftayı göster", "2. haftayı göster") }));
     expect((await screen.findByTestId("merged-sources")).textContent).toBe("Birleştirilen kaynaklar: ekstredeki düzenli ödeme + vergi takvimi");
     fireEvent.click(screen.getByRole("button", { name: "3. haftayı göster" }));
-    expect((await screen.findByTestId("possible-duplicate")).textContent).toBe("Aynı ödeme olabilir — siz karar verin.");
+    expect((await screen.findByTestId("possible-duplicate")).textContent).toBe("Aynı ödeme olabilir; karar sizin.");
   });
 });

@@ -168,6 +168,10 @@ def assess(
     if ordered is None:
         part = segment_chain(rows)
         if part is None:
+            if (single := single_row(rows)) is not None:
+                # One row has nothing to chain to: it proves nothing alone. What it states (its balance and the balance
+                # it opened on) is kept so that a statement CLOSING on that opening balance can vouch for it.
+                return {**out, "single_row": single, "reason": "tek satırlı ekstre: bakiye zinciri kurulamıyor"}
             return {**out, "reason": "satır bakiyeleri birbirini tutmuyor" if out["has_balances"] else None}
         return _assess_segments(out, part, c, recheck)
     steps = len(ordered) - 1
@@ -195,6 +199,24 @@ def assess(
         **out, "state": "weak", "basis": "assumed",
         "reason": f"yalnızca {steps} bakiye adımıyla doğrulandı",
     }
+
+
+def single_row(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """{"date", "balance_cents", "opening_cents"} of a statement of exactly one row with a stated direction, else None.
+
+    The opening balance is the row's balance less its money, in the direction the file states (separate debit and
+    credit columns, a word): never one the balance itself decided."""
+    if len(rows) != 1:
+        return None
+    r = rows[0]
+    amount = r.get("amount_cents")
+    if (
+        r.get("balance_cents") is None or not r.get("transaction_date") or r.get("type") not in ("income", "expense")
+        or not isinstance(amount, int) or isinstance(amount, bool) or r.get("direction_from_balance") or r.get("hold_reasons")
+    ):
+        return None
+    return {"date": str(r["transaction_date"])[:10], "balance_cents": int(r["balance_cents"]),
+            "opening_cents": int(r["balance_cents"]) - signed(r)}
 
 
 def _assess_segments(out: dict[str, Any], part: SegmentChain, c: dict[str, Any], recheck: bool) -> dict[str, Any]:
