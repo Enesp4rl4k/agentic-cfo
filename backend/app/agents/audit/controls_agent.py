@@ -9,11 +9,15 @@ Pure calculation — no LLM required.
 from __future__ import annotations
 
 import csv
+import logging
 from collections import Counter
 from datetime import datetime
 from typing import Any
 
 from app.agents.audit.state import AuditState, AuditStepLog
+from app.services.job_state import step_failed_message
+
+logger = logging.getLogger(__name__)
 
 # ── Parsing ────────────────────────────────────────────────────────────────────
 
@@ -193,7 +197,8 @@ async def run_controls_agent(state: AuditState, config: dict) -> dict[str, Any]:
             message=f"Evaluated {len(rows)} controls",
             metrics={"overall_control_score": metrics["overall_control_score"]},
         ))
-    except Exception as exc:
-        result["error"] = f"controls_agent failed: {exc}"
-        logs.append(AuditStepLog(node="controls_agent", status="failed", message=str(exc)))
+    except Exception:
+        logger.exception("Denetim: kontroller adımı başarısız (job=%s)", state.get("job_id"))
+        result["error"] = step_failed_message("Denetim: kontroller")
+        logs.append(AuditStepLog(node="controls_agent", status="failed", message=step_failed_message("Denetim: kontroller")))
     return result

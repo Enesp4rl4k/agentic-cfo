@@ -14,6 +14,8 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from app.services.job_state import sync_failure_message
+
 logger = logging.getLogger(__name__)
 
 
@@ -60,9 +62,10 @@ async def run_scheduled_erp_sync(db: Any) -> dict[str, Any]:
                 # Nobody is watching a timer. Say it once where they will see
                 # it — not again every hour while it stays broken.
                 if onceki_durum != "error":
+                    said = str(exc) if type(exc) is ValueError else sync_failure_message(exc)  # ours, or told by kind
                     db.add(InAppNotification(
                         org_id=integration.org_id, level="warning", domain="cfo", source="parasut",
-                        message=f"Paraşüt faturaları otomatik alınamadı: {exc} Entegrasyonlar sayfasından "
+                        message=f"Paraşüt faturaları otomatik alınamadı: {said} Entegrasyonlar sayfasından "
                                 "bağlantıyı kontrol edin.",
                     ))
                     await db.commit()
@@ -84,7 +87,7 @@ async def run_scheduled_erp_sync(db: Any) -> dict[str, Any]:
                 "org_id":   integration.org_id,
                 "provider": integration.provider,
                 "ok":       False,
-                "error":    str(exc),
+                "error":    type(exc).__name__,  # the scheduler's result; the text is in the log above
             })
 
     return {"synced": len(results), "results": results}

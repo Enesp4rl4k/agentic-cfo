@@ -6,11 +6,15 @@ Pure calculation — no LLM required.
 """
 
 import csv
+import logging
 from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any
 
 from app.agents.compliance.state import ComplianceState, ComplianceStepLog
+from app.services.job_state import step_failed_message
+
+logger = logging.getLogger(__name__)
 
 
 def _parse_datetime(raw: str) -> datetime | None:
@@ -249,12 +253,13 @@ async def run_policies_agent(state: ComplianceState, config: dict) -> dict[str, 
         )
         result["logs"].append(log)
 
-    except Exception as e:
-        result["error"] = f"Policies agent failed: {e!s}"
+    except Exception:
+        logger.exception("Politikalar adımı başarısız (job=%s)", state.get("job_id"))
+        result["error"] = step_failed_message("Politikalar")
         log = ComplianceStepLog(
             node="policies_agent",
             status="failed",
-            message=str(e),
+            message=step_failed_message("Politikalar"),
         )
         result["logs"].append(log)
 

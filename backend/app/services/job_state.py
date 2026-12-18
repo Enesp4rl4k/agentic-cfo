@@ -153,6 +153,59 @@ WORKER_FAILED_MESSAGE = (
     f"sorun sürerse destek ekibine yazın (hata kodu: {WORKER_FAILED_CODE})."
 )
 
+STEP_FAILED_CODE = "adim_basarisiz"
+
+
+def step_failed_message(step: str) -> str:
+    """The sentence a step's failure leaves on the job (its `logs` and `error`): which part is missing and what to do.
+    The exception is logged by the step (with the job id); it never goes into what the API returns."""
+    return (
+        f"{step} adımı tamamlanamadı; bu bölümün sonucu eksik. Analizi yeniden çalıştırmayı deneyin; "
+        f"sorun sürerse destek ekibine yazın (hata kodu: {STEP_FAILED_CODE})."
+    )
+
+
+SYNC_FAILED_CODE = "baglanti_basarisiz"
+_SYNC_RETRY = "Entegrasyonlar sayfasından bağlantıyı kontrol edip yeniden deneyin"
+SYNC_MESSAGES = {
+    "auth": f"Karşı sistem bağlantı bilgilerinizi reddetti. {_SYNC_RETRY}; gerekirse bağlantıyı yeniden kurun.",
+    "config": f"Bağlantı ayarları eksik ya da hatalı. {_SYNC_RETRY}.",
+    "unreachable": "Karşı sisteme ulaşılamadı. İnternet bağlantısı ya da karşı sistemin durumu sorun olabilir; biraz sonra yeniden deneyin.",
+    "rate_limited": "Karşı sistem çok sık istek yapıldığını bildirdi. Birkaç dakika bekleyip yeniden deneyin.",
+    "upstream": "Karşı sistem şu an hata veriyor. Biraz sonra yeniden deneyin; veriniz değişmedi.",
+    "stored_secret": "Kayıtlı bağlantı bilgileri okunamadı. Bağlantıyı Entegrasyonlar sayfasından yeniden kurun.",
+    "other": f"Veri karşı sistemden alınamadı. {_SYNC_RETRY}; sorun sürerse destek ekibine yazın (hata kodu: {SYNC_FAILED_CODE}).",
+}
+
+
+def sync_failure_kind(exc: BaseException) -> str:
+    """What kind of failure a connector or feed pull ended in, from the exception's TYPE and HTTP status only
+    (named by class, so this module needs no HTTP client)."""
+    from app.connectors.base import ConnectorAuthError, ConnectorConfigError
+
+    if isinstance(exc, ConnectorAuthError):
+        return "auth"
+    if isinstance(exc, ConnectorConfigError):
+        return "config"
+    kinds = {c.__name__ for c in type(exc).__mro__}
+    if "HTTPStatusError" in kinds:
+        code = int(getattr(getattr(exc, "response", None), "status_code", 0) or 0)
+        if code in (401, 403):
+            return "auth"
+        if code == 429:
+            return "rate_limited"
+        return "upstream" if code >= 500 else "other"
+    if kinds & {"TimeoutException", "TransportError", "ConnectionError", "TimeoutError"}:
+        return "unreachable"
+    return "other"
+
+
+def sync_failure_message(exc: BaseException) -> str:
+    """The sentence a failed pull leaves on the sync run, the connection and the schedule: which kind of failure it was
+    and what to do. The exception's own text (an upstream's body, a URL, a path) is logged by the caller, never stored."""
+    return SYNC_MESSAGES[sync_failure_kind(exc)]
+
+
 ENQUEUE_FAILED_MESSAGE = (
     "Dosya yüklendi ancak analiz sırasına alınamadı: işlem kuyruğuna şu an ulaşılamıyor. "
     "Yükleme hakkınız geri verildi; biraz sonra dosyayı yeniden yükleyin."

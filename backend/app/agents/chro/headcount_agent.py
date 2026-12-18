@@ -6,12 +6,16 @@ Pure calculation — no LLM required.
 """
 
 import csv
+import logging
 from datetime import datetime
 from typing import Any
 
 from app.agents.chro.state import CHROState, CHROStepLog
 from app.core.clock import business_today
 from app.core.financial import format_currency_try
+from app.services.job_state import step_failed_message
+
+logger = logging.getLogger(__name__)
 
 
 def _parse_headcount_csv(csv_text: str) -> list[dict[str, Any]]:
@@ -277,12 +281,13 @@ async def run_headcount_agent(state: CHROState, config: dict) -> dict[str, Any]:
         )
         result["logs"].append(log)
 
-    except Exception as e:
-        result["error"] = f"Headcount agent failed: {e!s}"
+    except Exception:
+        logger.exception("Kadro adımı başarısız (job=%s)", state.get("job_id"))
+        result["error"] = step_failed_message("Kadro")
         log = CHROStepLog(
             node="headcount_agent",
             status="failed",
-            message=str(e),
+            message=step_failed_message("Kadro"),
         )
         result["logs"].append(log)
 

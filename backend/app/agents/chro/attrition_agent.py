@@ -14,6 +14,7 @@ from typing import Any
 from app.agents.chro.state import CHROState, CHROStepLog
 from app.agents.narrative_guard import labels_skipped_ai_step
 from app.core.financial import format_currency_try
+from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
 
@@ -340,12 +341,13 @@ async def run_attrition_agent(state: CHROState, config: dict) -> dict[str, Any]:
         )
         result["logs"].append(log)
 
-    except Exception as e:
-        result["error"] = f"Attrition agent failed: {e!s}"
+    except Exception:
+        logger.exception("İşten ayrılma adımı başarısız (job=%s)", state.get("job_id"))
+        result["error"] = step_failed_message("İşten ayrılma")
         log = CHROStepLog(
             node="attrition_agent",
             status="failed",
-            message=str(e),
+            message=step_failed_message("İşten ayrılma"),
         )
         result["logs"].append(log)
 

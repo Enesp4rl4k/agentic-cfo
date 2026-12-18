@@ -218,7 +218,7 @@ class AlertDispatcher:
                 target=webhook_url,
                 severity="warning",
                 title=f"Webhook: {event_type}",
-                message=f"Dispatch error: {exc}",
+                message="Webhook gönderilemedi; adresi kontrol edip yeniden deneyin.",
                 delivered=False,
                 status_code=500,
                 timestamp=ts,

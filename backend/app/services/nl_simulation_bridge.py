@@ -32,11 +32,17 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.log_safe import exc_summary
 from app.services.counterfactual_engine import CounterfactualInputsMissing
 from app.services.nl_simulation_needs import NeedsInput as _NeedsInput
 from app.services.nl_simulation_needs import missing_assumptions
 
 logger = logging.getLogger(__name__)
+
+SIMULATION_FAILED_MESSAGE = (
+    "Simülasyon şu an çalıştırılamadı, bu yüzden bir sonuç hesaplanmadı. Sorunuzu biraz sonra yeniden sorun; "
+    "sorun sürerse destek ekibine yazın."
+)
 
 
 class IntentResult(str):
@@ -534,16 +540,16 @@ class NLSimulationBridge:
                 follow_up_questions = [],
             )
         except Exception as exc:
-            logger.error("NL Simulation Bridge hatasi: intent=%s err=%s", intent, exc)
+            logger.error("NL Simulation Bridge hatasi: intent=%s err=%s", intent, exc_summary(exc))
             return SimulationQueryResult(
                 original_query     = query,
                 simulation_type    = intent,
                 intent_confidence  = confidence,
                 extracted_params   = params,
                 simulation_result  = None,
-                answer             = f"Simülasyon çalıştırılırken hata oluştu: {exc}",
+                answer             = SIMULATION_FAILED_MESSAGE,
                 follow_up_questions = [],
-                error              = str(exc),
+                error              = SIMULATION_FAILED_MESSAGE,
             )
 
     async def _load_context(self, org_id: str) -> dict[str, Any]:

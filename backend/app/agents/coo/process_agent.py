@@ -30,6 +30,7 @@ from typing import Any
 
 from app.agents.coo.state import COOState
 from app.agents.narrative_guard import labels_skipped_ai_step
+from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
 
@@ -481,6 +482,6 @@ async def run_process_agent(state: COOState, config: dict) -> dict[str, Any]:
         )
         return {"processes": metrics}
 
-    except Exception as exc:
+    except Exception:
         logger.exception("COO ProcessAgent failed for job=%s", state.get("job_id"))
-        return {"processes": None, "error": f"ProcessAgent error: {exc}"}
+        return {"processes": None, "error": step_failed_message("Süreç")}

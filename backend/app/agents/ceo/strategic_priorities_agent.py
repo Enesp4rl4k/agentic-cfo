@@ -19,6 +19,7 @@ import logging
 from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
+from app.services.job_state import step_failed_message
 from app.services.runway_display import view_from_fin
 
 logger = logging.getLogger(__name__)
@@ -200,6 +201,6 @@ async def run_strategic_priorities_agent(
             detail=f"Generated {len(priorities)} strategic priorities",
         )
 
-    except Exception as exc:
+    except Exception:
         logger.exception("CEO StrategicPriorities failed for job=%s", state.get("job_id"))
-        return CEOSkillResult(ok=False, detail=f"StrategicPriorities error: {exc}")
+        return CEOSkillResult(ok=False, detail=step_failed_message("Stratejik öncelikler"))

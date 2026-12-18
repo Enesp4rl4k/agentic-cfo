@@ -25,6 +25,7 @@ from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
 from app.core.currency_totals import fmt_money
 from app.services.coverage import usable_months
+from app.services.job_state import step_failed_message
 from app.services.runway import (
     NO_BALANCE,
     RUNWAY_MIN_MONTHS,
@@ -515,6 +516,6 @@ async def run_forecast(state: CFOState, config: AgentRunConfig) -> SkillResult:
                 f"monte_carlo={'ok' if monte_carlo else 'atlandı'}"
             ),
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("Forecast agent failed for job=%s", state.get("job_id"))
-        return SkillResult(ok=False, detail=f"Forecast error: {exc}", halt=True)
+        return SkillResult(ok=False, detail=step_failed_message("Tahmin"), halt=True)

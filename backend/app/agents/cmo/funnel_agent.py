@@ -22,6 +22,7 @@ from typing import Any
 
 from app.agents.cmo.state import CMOState
 from app.agents.narrative_guard import labels_skipped_ai_step
+from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
 
@@ -331,6 +332,6 @@ async def run_funnel_agent(state: CMOState, config: dict) -> dict[str, Any]:
         )
         return {"funnel": metrics}
 
-    except Exception as exc:
+    except Exception:
         logger.exception("CMO FunnelAgent failed for job=%s", state.get("job_id"))
-        return {"funnel": None, "error": f"FunnelAgent error: {exc}"}
+        return {"funnel": None, "error": step_failed_message("Satış hunisi")}

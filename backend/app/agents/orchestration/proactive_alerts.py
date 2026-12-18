@@ -176,7 +176,7 @@ class ProactiveAlertOrchestrator:
         except Exception as exc:
             logger.error("Proactive scan hatasi: org=%s err=%s", org_id, exc)
             await self._abandon_org(org_id)
-            return {"alerts_created": 0, "error": str(exc)}
+            return {"alerts_created": 0, "error": type(exc).__name__}
 
     async def run_scheduled_scan(self) -> dict[str, Any]:
         """
@@ -216,7 +216,7 @@ class ProactiveAlertOrchestrator:
         except Exception as exc:
             logger.error("Scheduled scan hatasi: %s", exc)
             self.failed_orgs.append("*")
-            return {"scanned": 0, "error": str(exc)}
+            return {"scanned": 0, "error": type(exc).__name__}
 
     async def _abandon_org(self, org_id: str) -> None:
         """An org's scan failed: drop its uncommitted work so the next org starts clean, and remember it.

@@ -34,6 +34,7 @@ from app.models.decision import DecidedVia, DecisionKind
 from app.models.user import User, UserRole
 from app.platform.run_gate import GATE_STEP, evaluate
 from app.services.decisions import record_decision
+from app.services.job_state import WORKER_FAILED_MESSAGE
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -211,7 +212,7 @@ async def _run_agent_pipeline(job_id: str, agent_type: str, input_data: dict) ->
                     )
 
         except Exception as exc:
-            logger.error("AgentJob %s (%s) failed: %s", job_id, agent_type, exc, exc_info=True)
+            logger.error("AgentJob %s (%s) org=%s failed: %s", job_id, agent_type, job.org_id, exc_summary(exc), exc_info=True)
             # The failed commit left the session in a rolled-back state — clear
             # it first or the FAILED status write below raises PendingRollbackError
             # and the job stays RUNNING forever.
@@ -219,7 +220,7 @@ async def _run_agent_pipeline(job_id: str, agent_type: str, input_data: dict) ->
             job.status = AgentJobStatus.FAILED
             job.progress = 0
             job.lease_expires_at = None
-            job.error_message = exc_summary(exc)[:1000]  # class and frames: the message can quote the row that failed
+            job.error_message = WORKER_FAILED_MESSAGE  # the exception is in the log above; the job row is a customer screen
             job.completed_at = datetime.now(UTC)
             await db.commit()
 

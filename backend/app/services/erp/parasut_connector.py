@@ -42,7 +42,9 @@ import httpx
 
 from app.config import get_settings
 from app.core.clock import business_today
+from app.core.log_safe import exc_summary
 from app.services.ingest.feed import Feed, FeedResult, iso_date, item_is_blank, rows_for_pipeline
+from app.services.job_state import sync_failure_message
 
 logger = logging.getLogger(__name__)
 
@@ -427,9 +429,12 @@ class ParasutConnector:
             log.status, log.transactions_synced = durum, len(sonuc.rows)
             return sonuc
         except (ValueError, httpx.HTTPError, KeyError) as exc:
-            integration.last_sync_status, integration.last_error = "error", str(exc)[:500]
-            log.status, log.error_message = "error", str(exc)[:500]
-            raise ValueError(str(exc)) from exc
+            logger.error("Parasut pull failed integration=%s org=%s: %s", integration.id, integration.org_id, exc_summary(exc))
+            # Exactly ValueError is our own Turkish sentence ("oturum sona erdi; yeniden bağlanın"); a JSON or HTTP error is told by kind.
+            said = str(exc) if type(exc) is ValueError else sync_failure_message(exc)
+            integration.last_sync_status, integration.last_error = "error", said
+            log.status, log.error_message = "error", said
+            raise ValueError(said) from exc
         finally:
             # A pull that failed did not look at the books: it does not move "last synced" forward.
             if integration.last_sync_status != "error":

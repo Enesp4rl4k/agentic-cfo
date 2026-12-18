@@ -21,6 +21,7 @@ import logging
 from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
+from app.services.job_state import step_failed_message
 from app.services.runway_display import runway_for_display, view_from_fin
 
 logger = logging.getLogger(__name__)
@@ -791,6 +792,6 @@ async def run_synthesis_agent(
             detail=f"Cross-domain risks: {len(cross_risks)} ({critical_count} critical)",
         )
 
-    except Exception as exc:
+    except Exception:
         logger.exception("CEO SynthesisAgent failed for job=%s", state.get("job_id"))
-        return CEOSkillResult(ok=False, detail=f"SynthesisAgent error: {exc}")
+        return CEOSkillResult(ok=False, detail=step_failed_message("CEO özeti"))

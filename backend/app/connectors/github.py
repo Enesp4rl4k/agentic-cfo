@@ -6,6 +6,7 @@ stable `source_record_id` so re-syncs upsert instead of duplicating.
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, ClassVar
@@ -15,11 +16,16 @@ from app.connectors.base import (
     Connector,
     ConnectorAuthError,
     ConnectorConfigError,
+    ConnectorError,
     ConnectorHealth,
     ConnectorPayload,
     Watermark,
 )
 from app.connectors.registry import register
+from app.core.log_safe import exc_summary
+from app.services.job_state import sync_failure_message
+
+logger = logging.getLogger(__name__)
 
 # When a connection has never synced, look back this far on the first pull.
 _FIRST_SYNC_LOOKBACK_DAYS = 30
@@ -68,7 +74,8 @@ class GitHubConnector(Connector):
             client = self._client(secret)
             user = await client.validate_token()
         except Exception as exc:
-            return ConnectorHealth(ok=False, detail=f"token check failed: {exc}")
+            logger.warning("github health check failed: %s", exc_summary(exc))
+            return ConnectorHealth(ok=False, detail=sync_failure_message(exc))
         owner, repo = self._owner_repo(config)
         return ConnectorHealth(
             ok=True,
@@ -99,7 +106,7 @@ class GitHubConnector(Connector):
 
         data = await client.fetch(owner=owner, repo=repo, days=lookback_days)
         if data.error:
-            raise ConnectorAuthError(f"github fetch failed: {data.error}")
+            raise ConnectorError(data.error)  # already a plain sentence by kind (services/github_connector.py)
 
         rows: list[CanonicalRow] = []
 
