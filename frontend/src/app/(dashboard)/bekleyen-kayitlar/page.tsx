@@ -131,6 +131,15 @@ export default function BekleyenKayitlarPage() {
   const fileList = files.data?.files ?? [];
   const canRemember = files.data?.canRemember ?? false;
   const reasonText = (code: string) => (copy.reasons as Record<string, string>)[code] ?? copy.reasons.unknown;  // a code with no wording is never shown raw
+  // The opening-balance question is "devir mi, gerçek hareket mi?": its two buttons answer it in those words (release = a real
+  // movement, which counts; reject = an opening balance, which counts for nothing). Other questions keep the general words.
+  const openingKind = (reasons: string[]) => reasons.find((c) => c.startsWith("opening_or_"));
+  const releaseLabel = (reasons: string[]) => {
+    const kind = openingKind(reasons);
+    if (!kind) return copy.release;
+    return kind === "opening_or_deposit" ? copy.openingIsDeposit : kind === "opening_or_withdrawal" ? copy.openingIsWithdrawal : copy.openingIsMovement;
+  };
+  const rejectLabel = (reasons: string[]) => (openingKind(reasons) ? copy.openingIsBalance : copy.reject);
   const sameDocument = (row: HeldRow) =>
     row.document_id ? list.filter((o) => o.job_id === row.job_id && o.document_id === row.document_id) : [];
 
@@ -258,7 +267,7 @@ export default function BekleyenKayitlarPage() {
                     title={missing.length > 0 ? copy.blocked : undefined}
                     onClick={() => answer.mutate({ release: true, action: { ids: [row.id] } })}
                   >
-                    {copy.release}
+                    {releaseLabel(row.reasons)}
                   </Button>
                   {missing.length > 0 && (
                     <Button variant="outline" onClick={() => { setEditing(row.id); setDraft({}); }}>
@@ -266,7 +275,7 @@ export default function BekleyenKayitlarPage() {
                     </Button>
                   )}
                   <Button variant="outline" onClick={() => answer.mutate({ release: false, action: { ids: [row.id] } })}>
-                    {copy.reject}
+                    {rejectLabel(row.reasons)}
                   </Button>
                   {mates.length > 1 && (
                     <Button

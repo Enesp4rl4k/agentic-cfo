@@ -116,7 +116,8 @@ export function HeldAnalysesSection() {
                   </Button>
                 )}
               </div>
-              {analysis.can_approve !== false && <DecisionPacketPanel jobId={analysis.id} />}
+              {/* The decision packet lists options (hiring, spend) that no bank statement states: it is not drawn in the pilot. */}
+              {analysis.can_approve !== false && !focusMode && <DecisionPacketPanel jobId={analysis.id} />}
             </Card>
           </li>
         ))}

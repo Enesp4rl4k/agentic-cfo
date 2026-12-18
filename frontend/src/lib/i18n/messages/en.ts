@@ -3450,6 +3450,10 @@ export type MessageTree = {
     linkJob: string;
     from: string;
     release: string;
+    openingIsDeposit: string;
+    openingIsWithdrawal: string;
+    openingIsMovement: string;
+    openingIsBalance: string;
     correct: string;
     reject: string;
     save: string;
@@ -8145,7 +8149,7 @@ export const en: MessageTree = {
       trPackTitle: "Turkey regional pack",
       trPackBody: "Enables THP CoA, SMMM approval queue, and e-Fatura flows.",
       focusTitle: "Focused menu",
-      focusBody: "Shows only the cash flow: connect documents, ledger, cash and settings. Other screens stay available by link.",
+      focusBody: "While on, only the cash-flow screens are shown: connect documents, ledger, cash and settings. Experimental screens are not in the menu and, even when opened by address, are closed in the pilot; they open when you turn this off.",
       save: "Save locale",
       saved: "Saved",
       saveFailed: "Save failed.",
@@ -8530,6 +8534,10 @@ export const en: MessageTree = {
     linkJob: "{count} rows from this upload are waiting for your review",
     from: "Source document",
     release: "Accept as is",
+    openingIsDeposit: "Real deposit",
+    openingIsWithdrawal: "Real withdrawal",
+    openingIsMovement: "Real movement",
+    openingIsBalance: "Opening balance (not a movement)",
     correct: "Correct and accept",
     reject: "Reject",
     save: "Correct and accept",
@@ -9445,7 +9453,7 @@ export const en: MessageTree = {
     titleUnknown: "Subscription status could not be read",
     bodyUnknown: "Your company's plan could not be read right now. This page does not mean a payment went through; see the Billing page for the status.",
     back: "Back to billing",
-    open: "Open Command Center",
+    open: "Home",
     popular: "Popular",
   },
   conflicts: {
