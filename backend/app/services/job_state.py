@@ -172,7 +172,7 @@ SYNC_MESSAGES = {
     "config": f"Bağlantı ayarları eksik ya da hatalı. {_SYNC_RETRY}.",
     "unreachable": "Karşı sisteme ulaşılamadı. İnternet bağlantısı ya da karşı sistemin durumu sorun olabilir; biraz sonra yeniden deneyin.",
     "rate_limited": "Karşı sistem çok sık istek yapıldığını bildirdi. Birkaç dakika bekleyip yeniden deneyin.",
-    "upstream": "Karşı sistem şu an hata veriyor. Biraz sonra yeniden deneyin; veriniz değişmedi.",
+    "upstream": "Karşı sistem şu an hata veriyor. Biraz sonra yeniden deneyin.",
     "stored_secret": "Kayıtlı bağlantı bilgileri okunamadı. Bağlantıyı Entegrasyonlar sayfasından yeniden kurun.",
     "other": f"Veri karşı sistemden alınamadı. {_SYNC_RETRY}; sorun sürerse destek ekibine yazın (hata kodu: {SYNC_FAILED_CODE}).",
 }

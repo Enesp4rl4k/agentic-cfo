@@ -267,7 +267,7 @@ class StripeService:
             return {"cancelled": True, "subscription_id": subscription_id, "error": None}
         except Exception as e:
             logger.error("Stripe subscription cancellation failed subscription=%s: %s", subscription_id, exc_summary(e))
-            return {"cancelled": False, "error": "Abonelik iptal edilemedi; aboneliğiniz değişmedi. Lütfen daha sonra tekrar deneyin."}
+            return {"cancelled": False, "error": "Abonelik iptali tamamlanamadı. Aboneliğinizin durumunu kontrol edip daha sonra tekrar deneyin."}
 
     def parse_webhook(self, payload: bytes, signature: str) -> Any | None:
         """
