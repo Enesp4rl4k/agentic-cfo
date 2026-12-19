@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getJobStatus } from "@/lib/api/cfo";
 import type { AnalysisJob } from "@/types";
@@ -16,7 +16,7 @@ const GIVE_UP_AFTER = 45; // polls (about 90 seconds); the Belgeler list below k
  * bekliyor". It reads the same ingest summary as the pending-rows screen (`/bekleyen-kayitlar?job=`), polled until the
  * rows were read and the ledger holds them, so a person never has to know that address to see where their rows went.
  */
-export function UploadResult({ jobId }: Readonly<{ jobId: string }>) {
+export function UploadResult({ jobId, onSettled }: Readonly<{ jobId: string; onSettled?: () => void }>) {
   const { t } = useI18n();
   const [job, setJob] = useState<AnalysisJob | null>(null);
   const [gaveUp, setGaveUp] = useState(false);
@@ -56,6 +56,13 @@ export function UploadResult({ jobId }: Readonly<{ jobId: string }>) {
   const ingest = job?.ingest;
   const copy = t.baglan;
   const ended = job?.status === "failed" ? copy.resultFailed : job?.status === "completed" && !ingest && job.ledger_pending !== true ? copy.resultNoCounts : null;
+  // The card has its answer (counts, or that there are none): what was said while it was being read is superseded.
+  const settled = Boolean(ingest && job?.ledger_pending !== true) || Boolean(ended);
+  const notify = useRef(onSettled);
+  notify.current = onSettled;
+  useEffect(() => {
+    if (settled) notify.current?.();
+  }, [settled]);
   const waiting = (ingest?.held ?? 0) > 0 || ingest?.totals?.state === "awaiting_approval";
   return (
     <div className="mt-2 space-y-2 border-t border-border pt-2" data-testid="upload-result">

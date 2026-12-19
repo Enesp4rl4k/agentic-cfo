@@ -51,7 +51,7 @@ export function AddForm() {
   });
 
   if (!open) {
-    return <button type="button" className={button} onClick={() => setOpen(true)}>{copy.add}</button>;
+    return <button type="button" className={`${button} print:hidden`} onClick={() => setOpen(true)}>{copy.add}</button>;
   }
   return (
     <form

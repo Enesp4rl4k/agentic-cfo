@@ -58,7 +58,7 @@ export function BulkAdd() {
   });
   const template = useMutation({ mutationFn: (f: "xlsx" | "csv") => downloadBulkTemplate(f) });
 
-  if (!open) return <button type="button" className={button} onClick={() => setOpen(true)}>{copy.bulkOpen}</button>;
+  if (!open) return <button type="button" className={`${button} print:hidden`} onClick={() => setOpen(true)}>{copy.bulkOpen}</button>;
   const n = rows ? counts(rows) : null;
   return (
     <section aria-label={copy.bulkTitle} className="w-full min-w-0 space-y-3 rounded-md border border-border p-4">

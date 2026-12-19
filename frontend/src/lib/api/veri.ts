@@ -46,6 +46,8 @@ export interface DosyaSonucu {
   dosya: string;
   durum: EklemeDurumu;
   mesaj?: string;
+  /** Whether the analysis was started ("queued" / "inline") or not; written by the server beside `mesaj`. */
+  dispatch?: string;
   tanima: Tanima;
   job_id?: string;
   source_id?: string;

@@ -13,7 +13,7 @@ export function OodaFooter({ current }: { current?: 0 | 1 | 2 | 3 }) {
   const { t } = useI18n();
   const copy = t.ooda;
   return (
-    <footer className="mt-6 space-y-3 border-t border-border pt-5" aria-label={copy.label}>
+    <footer className="mt-6 space-y-3 border-t border-border pt-5 print:hidden" aria-label={copy.label}>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <span className="tc-eyebrow text-muted-foreground" style={{ letterSpacing: "0.2em" }}>{copy.eyebrow}</span>
         <span className="tc-display text-[17px] font-medium italic text-muted-foreground">{copy.motto}</span>

@@ -45,7 +45,7 @@ export function CekRow({ item, canEdit, locale, fmt }: Readonly<{ item: CekItem;
       {item.has_proposed_match && <p className="m-0 text-xs">{copy.proposedMatch}</p>}
       {item.owner_stated && <p className="m-0 text-xs text-muted-foreground">{copy.ownerStated}</p>}
       {canEdit && item.cancellable && !asking && (
-        <button type="button" className={buttonClass} onClick={() => setAsking(true)}>{copy.cancelAction}</button>
+        <button type="button" className={`${buttonClass} print:hidden`} onClick={() => setAsking(true)}>{copy.cancelAction}</button>
       )}
       {asking && (
         <form

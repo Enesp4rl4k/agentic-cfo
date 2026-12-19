@@ -225,7 +225,7 @@ describe("Nakit Radarı: the Monday answer in one sentence", () => {
     expect(sentence.textContent).toContain("Kira, maaş, vergi gibi ödemeler girilmedi; girilirse tablo değişir.");
     expect(screen.queryByText("Girilen kalemlere göre kasa 13 hafta içinde eksiye düşmüyor.")).toBeNull();
     expect(screen.queryByText("13 hafta içinde bakiye eksiye düşmüyor.")).toBeNull();
-    expect(document.body.textContent).toContain("Girilmiş ödeme ya da alacak yok; yalnız ekstre geçmişinden çıkarılan tahmini çıkışlarla");
+    expect(document.body.textContent).toContain("Girilmiş ödeme ya da alacak yok. Yalnız ekstre geçmişinden çıkarılan tahmini çıkışlara göre");
   });
 
   it("a payload that does not say what the route rests on is not called reassuring either", async () => {

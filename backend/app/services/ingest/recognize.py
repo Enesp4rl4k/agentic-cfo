@@ -171,9 +171,28 @@ def gorulen_basliklar(basliklar: list[str]) -> str:
     return ", ".join(dolu[:_MAX_GORULEN_BASLIK]) + (" ..." if len(dolu) > _MAX_GORULEN_BASLIK else "") if dolu else "(başlık satırı bulunamadı)"
 
 
+_KISA_TUTAR = {S.BANKA_EKSTRESI: "Tutar (ya da Borç ve Alacak)", S.ACIK_KALEM: "Tutar (ya da Kalan)", S.MIZAN: "Borç ve Alacak"}
+
+
+def _kisa_tur_satiri(a: Aday) -> str:
+    """One supported type, short: only the column names a person must write (no synonyms, no list of what is missing)."""
+    sema = S.SEMA_BY_TUR[a.tur]
+    gerek = [f.ad.split(" / ")[0].title() for f in sema.alanlar if f.zorunlu]
+    if sema.en_az_biri:
+        gerek.append(_KISA_TUTAR[a.tur])
+    return f"{a.etiket}: {', '.join(gerek)}."
+
+
 def anlayamadim_metni(basliklar: list[str], adaylar: list[Aday]) -> str:
     """The refusal when no supported type fits, or two do: what the file has, and what each supported type needs."""
     mali = sorted((a for a in adaylar if a.tur in _MALI_TURLER), key=lambda a: _MALI_TURLER.index(a.tur))
+    if max((len(a.eslesen) for a in mali), default=0) < 2:
+        # Hardly anything (at most one column, usually a date) looks like a supported table: the per-type "what is missing" would only repeat the whole
+        # list, so the refusal is the headers seen and the few names to write.
+        return ("Bu dosyanın türünü anlayamadım. Dosyada gördüğüm başlıklar: " + gorulen_basliklar(basliklar) + ". "
+                "Okuyabildiğim dosyalar ve gerektirdikleri başlıklar: " + " ".join(_kisa_tur_satiri(a) for a in mali)
+                + " Matrah / KDV dökümü gibi ön muhasebe listeleri bu sürümde okunmaz. "
+                "Başlıkları bu adlarla yazıp dosyayı yeniden yükleyin. " + _BASKA_YOL)
     return ("Bu dosyanın türünü anlayamadım. Dosyada gördüğüm başlıklar: " + gorulen_basliklar(basliklar) + ". "
             "Okuyabildiğim dosyalar ve gerektirdikleri başlıklar: " + " ".join(_tur_satiri(a) for a in mali)
             + " Fatura ya da ön muhasebe listesiyse (matrah / KDV dökümü gibi) bu sürüm okumaz; yalnızca kalan tutarı olan açık "

@@ -12,6 +12,7 @@ import { PageHead } from "@/components/brand-app/PageHead";
 import { invalidateLedgerReaders } from "@/hooks/useLedgerRefresh";
 import { useI18n } from "@/hooks/useI18n";
 import { formatCurrencyExact } from "@/lib/utils";
+import { formatDate } from "@/lib/format-date";
 import { getJobStatus } from "@/lib/api/cfo";
 import { IngestCounts } from "@/components/held-rows/IngestCounts";
 import { DirectionMappings } from "@/components/held-rows/DirectionMappings";
@@ -151,8 +152,6 @@ export default function BekleyenKayitlarPage() {
       {failed && <p role="alert" className="text-sm text-destructive">{copy.actionFailed}</p>}
       {rows.isError && <p role="alert" className="text-sm text-destructive">{copy.failed}</p>}
 
-      <BaseCurrencyCard orgId={org?.org_id} />
-
       {currencyQuestions.map((question) => (
         <FileCurrencyCard
           key={`currency-${question.job_id}`}
@@ -192,14 +191,6 @@ export default function BekleyenKayitlarPage() {
         <p className="text-sm text-muted-foreground">{copy.empty}</p>
       )}
 
-      <DirectionMappings
-        mappings={mappings.data ?? []}
-        status={mappings.isLoading ? "loading" : mappings.isError ? "error" : "ready"}
-        pending={forget.isPending}
-        canRevoke={canRemember}
-        onRevoke={(id) => forget.mutate(id)}
-      />
-
       <ul className="space-y-3">
         {list.map((row) => {
           const missing = lacking(row);
@@ -219,7 +210,7 @@ export default function BekleyenKayitlarPage() {
                     {row.amount_cents ? formatCurrencyExact(row.amount_cents / 100, row.currency, org?.locale || "tr-TR", copy.unknownCurrency) : copy.unknownAmount}
                     {row.currency_assumed && <span className="ml-1 text-xs text-muted-foreground">({copy.assumedCurrency})</span>}
                     <p className="text-xs text-muted-foreground">
-                      {row.transaction_date?.slice(0, 10) ?? copy.unknownDate} ·{" "}
+                      {row.transaction_date ? formatDate(row.transaction_date, org?.locale || "tr-TR") : copy.unknownDate} ·{" "}
                       {row.type ? (row.type === "income" ? copy.income : copy.expense) : copy.unknownDirection}
                     </p>
                   </div>
@@ -292,6 +283,17 @@ export default function BekleyenKayitlarPage() {
           );
         })}
       </ul>
+
+      {/* The questions about the uploaded files and rows come first; the company currency and the remembered answers are below them. */}
+      <BaseCurrencyCard orgId={org?.org_id} />
+
+      <DirectionMappings
+        mappings={mappings.data ?? []}
+        status={mappings.isLoading ? "loading" : mappings.isError ? "error" : "ready"}
+        pending={forget.isPending}
+        canRevoke={canRemember}
+        onRevoke={(id) => forget.mutate(id)}
+      />
     </div>
   );
 }

@@ -22,6 +22,7 @@ import { OnizlemeKarti } from "@/components/veri/OnizlemeKarti";
 import { EpostaKutusu } from "@/components/veri/EpostaKutusu";
 import { RecentUploads } from "@/components/veri/RecentUploads";
 import { UploadResult } from "@/components/veri/UploadResult";
+import { settledMessage } from "@/lib/upload-message";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import { isLinkOffered } from "@/lib/nav-focus";
 import { QuickDemoBanner } from "@/components/demo/QuickDemoBanner";
@@ -349,6 +350,7 @@ function DosyaKarti({
 }) {
   const [acik, setAcik] = useState(false);
   const [secilen, setSecilen] = useState("");
+  const [okundu, setOkundu] = useState(false);
   const { focusMode } = useOrgSettings();
   const { t } = useI18n();
   const baglan = t.baglan;
@@ -386,9 +388,9 @@ function DosyaKarti({
               </p>
             )}
             <p className="text-xs text-muted-foreground">
-              {sonuc.mesaj ?? tanima.ozet}
+              {settledMessage(sonuc.mesaj, sonuc.dispatch, okundu) ?? (sonuc.mesaj ? "" : tanima.ozet)}
             </p>
-            {durum === "eklendi" && sonuc.job_id && <UploadResult jobId={sonuc.job_id} />}
+            {durum === "eklendi" && sonuc.job_id && <UploadResult jobId={sonuc.job_id} onSettled={() => setOkundu(true)} />}
             {durum === "eklendi" && paraNotu && (
               <p className="text-xs text-muted-foreground" data-testid="ingest-currency-assumed">
                 {t.heldRows.ingestCurrencyAssumed.replace("{code}", paraNotu.code).replace("{count}", String(paraNotu.count))}
