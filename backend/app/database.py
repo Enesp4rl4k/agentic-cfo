@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import threading
 
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -63,6 +64,27 @@ def postgres_server_settings(settings, role: str) -> dict[str, str]:
     return {name: str(ms) for name, ms in limits.items() if ms > 0}
 
 
+def _is_file_sqlite(url: str) -> bool:
+    return url.startswith("sqlite") and ":memory:" not in url and "mode=memory" not in url
+
+
+def _write_ahead_log(dbapi_connection, _record) -> None:  # noqa: ANN001
+    """A file SQLite database is opened in write-ahead-log mode (every new connection).
+
+    In the default rollback-journal mode ONE reader that never ends its transaction is enough to wedge the file: a writer
+    that wants to commit waits for it and takes the PENDING lock, after which every new connection (readers too, even a
+    plain `sqlite3.connect` from outside) answers "database is locked" until the process that holds the reader is
+    restarted. That is the local pilot's lock-up (prova 9, finding 3): without a broker the API process runs every
+    analysis and its follow-ups itself, many tasks and the screens' polling on one file. In WAL mode readers never block
+    the writer and the writer never blocks readers; writers still queue, bounded by `sqlite_busy_timeout_sec`."""
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+    finally:
+        cursor.close()
+
+
 def _build_engine():
     settings = get_settings()
     if settings.database_url.startswith("sqlite"):
@@ -91,7 +113,10 @@ def _build_engine():
         server_settings = postgres_server_settings(settings, _process_role)
         if server_settings:
             kwargs["connect_args"] = {"server_settings": server_settings}
-    return create_async_engine(settings.database_url, **kwargs)
+    built = create_async_engine(settings.database_url, **kwargs)
+    if _is_file_sqlite(settings.database_url):
+        event.listen(built.sync_engine, "connect", _write_ahead_log)
+    return built
 
 
 def engine():
