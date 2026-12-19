@@ -166,8 +166,14 @@ def _reachable(fn, seen=None, depth=0) -> set:
         if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("app."):
             module = importlib.import_module(node.module)
             for alias in node.names:
-                if hasattr(module, alias.name):
-                    scope[alias.asname or alias.name] = getattr(module, alias.name)
+                if not hasattr(module, alias.name):
+                    # `from app.services import answer_undo`: a submodule only becomes an attribute once something
+                    # imported it, so whether the walk saw it depended on which tests ran first. Import it here.
+                    try:
+                        importlib.import_module(f"{node.module}.{alias.name}")
+                    except ImportError:
+                        continue
+                scope[alias.asname or alias.name] = getattr(module, alias.name)
     targets: list = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and node.id in scope:
