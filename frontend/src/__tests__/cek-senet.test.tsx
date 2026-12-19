@@ -139,7 +139,7 @@ describe("Çek ve senetler page", () => {
     expect(totals).toHaveLength(2);
     expect(totals[0].textContent).toContain("3 adet");
     expect(totals[1].textContent).toContain("1 adet");
-    expect(within(pay).getAllByText("Sizin beyanınız").length).toBeGreaterThan(0);
+    expect(within(pay).getAllByText("Sizin girdiğiniz").length).toBeGreaterThan(0);
   });
 
   it("empty: explains what to add; a reader is told who can", async () => {
@@ -178,7 +178,7 @@ describe("Çek ve senetler page", () => {
     getCekSenet.mockResolvedValue(listing([item({ amount_cents: 50_000_00, due_date: "2025-01-12" })]));
     getCashRadar.mockResolvedValue(radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { end_balance_cents: 10_000_00, payables: [{ id: "i1" }] })] }));
     const first = show();
-    const cash = await screen.findByRole("region", { name: "Nakit ile bağlantısı: önümüzdeki 30 gün" });
+    const cash = await screen.findByRole("region", { name: "Nakit rotasındaki yeri: önümüzdeki 30 gün" });
     expect(await within(cash).findByText(/Bu hafta vadesi gelen verdiğimiz çek\/senet/)).toBeTruthy();
     expect(within(cash).getByText(/Bunlar ödendikten sonra hafta sonu öngörülen bakiye/).textContent).toContain("(nakit radarından)");
     // 500.000 due against a 100.000 balance: still no comparison sentence, since the balance already has it subtracted.
@@ -197,7 +197,7 @@ describe("Çek ve senetler page", () => {
     getCekSenet.mockResolvedValue(listing([item({ id: "r1", direction: "receivable", amount_cents: 50_000_00, due_date: "2025-01-15" })]));
     getCashRadar.mockResolvedValue(radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { receivables: [{ id: "r1" }] })] }));
     show();
-    const cash = await screen.findByRole("region", { name: "Nakit ile bağlantısı: önümüzdeki 30 gün" });
+    const cash = await screen.findByRole("region", { name: "Nakit rotasındaki yeri: önümüzdeki 30 gün" });
     expect(await within(cash).findByText("Bugünkü bakiyeye dahil değil; vadesinde Nakit rotasında 'tahsil edilirse' diye gösterilir.")).toBeTruthy();
     // The old, contradictory sentence for an item the radar DOES hold must not appear.
     expect(within(cash).queryByText(/ufkunun dışında/)).toBeNull();
@@ -212,7 +212,7 @@ describe("Çek ve senetler page", () => {
     ]));
     getCashRadar.mockResolvedValue(radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { end_balance_cents: 90_000_00, payables: [{ id: "a" }] })] }));
     const first = show();
-    const cash = await screen.findByRole("region", { name: "Nakit ile bağlantısı: önümüzdeki 30 gün" });
+    const cash = await screen.findByRole("region", { name: "Nakit rotasındaki yeri: önümüzdeki 30 gün" });
     expect(await within(cash).findByText("1 kalem başka para biriminde olduğu için bu bakiyeye dahil değil.")).toBeTruthy();
     expect(within(cash).getByText("1 kalemin vade tarihi yok; bu bakiyeye dahil değil.")).toBeTruthy();
     first.unmount();
@@ -238,7 +238,7 @@ describe("Çek ve senetler page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Çek/senet ekle" }));
     const form = screen.getByRole("form", { name: "Çek/senet ekle" });
     for (const name of ["Tür", "Yön", "Para birimi"]) expect((within(form).getByLabelText(name) as HTMLSelectElement).value).toBe("");
-    expect(within(form).getByText(/sizin beyanınız olarak saklanır/)).toBeTruthy();
+    expect(within(form).getByText(/sizin girdiğiniz bilgi olarak saklanır/)).toBeTruthy();
     fireEvent.change(within(form).getByLabelText("Tür"), { target: { value: "cheque" } });
     fireEvent.change(within(form).getByLabelText("Yön"), { target: { value: "receivable" } });
     fireEvent.change(within(form).getByLabelText("Cari"), { target: { value: "Yeni Müşteri" } });

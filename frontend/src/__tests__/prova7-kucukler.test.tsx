@@ -37,14 +37,14 @@ describe("the radar headline with accounts left out of the cash", () => {
     renderWithQuery(<NakitRadariPage />);
     const summary = await screen.findByTestId("left-out-summary");
     expect(summary.textContent).toBe("Kasaya eklenmeyen 2 hesap var: f3.csv, eski.csv. Bunlardan 1 tanesinin son bilinen bakiyesi eksi.");
-    expect(document.body.textContent).toContain("Kasaya eklenen 1 hesapta bakiye önümüzdeki haftalarda eksiye düşmüyor.");
-    expect(document.body.textContent).not.toContain("Önümüzdeki haftalarda kasanız eksiye düşmüyor.");
+    expect(document.body.textContent).toContain("Girilen kalemlere göre, kasaya eklenen 1 hesapta bakiye 13 hafta içinde eksiye düşmüyor.");
+    expect(document.body.textContent).not.toContain("Girilen kalemlere göre kasa 13 hafta içinde eksiye düşmüyor.");
   });
 
   it("keeps the plain headline when nothing is left out", async () => {
     ledgerSpies.getCashRadar.mockResolvedValue(radar([]));
     renderWithQuery(<NakitRadariPage />);
-    expect(await screen.findByText("Önümüzdeki haftalarda kasanız eksiye düşmüyor.")).toBeInTheDocument();
+    expect(await screen.findByText("Girilen kalemlere göre kasa 13 hafta içinde eksiye düşmüyor.")).toBeInTheDocument();
     expect(screen.queryByTestId("left-out-summary")).toBeNull();
   });
 });

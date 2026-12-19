@@ -267,7 +267,7 @@ describe("hatırlanan ekstre yönleri", () => {
     listHeldRows.mockResolvedValue([]);
     listDirectionMappings.mockResolvedValue([directionMappingFixture]);
     renderWithQuery(<BekleyenKayitlarPage />);
-    expect(await screen.findByText("Hatırlanan ekstre yönleri")).toBeInTheDocument();
+    expect(await screen.findByText("Sonraki yüklemelerde kullanılacak ekstre yönleri")).toBeInTheDocument();
     expect(screen.getByText(/tarih, açıklama, tutar/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Unut" }));
     await waitFor(() => expect(revokeDirectionMapping).toHaveBeenCalledWith("m9"));
@@ -278,7 +278,7 @@ describe("hatırlanan ekstre yönleri", () => {
     listHeldRows.mockResolvedValue([]);
     listDirectionMappings.mockResolvedValue([directionMappingFixture]);
     renderWithQuery(<BekleyenKayitlarPage />);
-    await screen.findByText("Hatırlanan ekstre yönleri");
+    await screen.findByText("Sonraki yüklemelerde kullanılacak ekstre yönleri");
     expect(screen.queryByRole("button", { name: "Unut" })).toBeNull();
   });
 
@@ -305,7 +305,7 @@ describe("hatırlanan ekstre yönleri", () => {
     listHeldRows.mockResolvedValue([]);
     listDirectionMappings.mockResolvedValue([directionMappingFixture]);
     renderWithQuery(<BekleyenKayitlarPage />);
-    await screen.findByText("Hatırlanan ekstre yönleri");
+    await screen.findByText("Sonraki yüklemelerde kullanılacak ekstre yönleri");
     expect(screen.getByRole("button", { name: "Karar geçmişi" })).toHaveAttribute("aria-expanded", "false");
     await user.click(screen.getByRole("button", { name: "Karar geçmişi" }));
     expect(screen.getByRole("button", { name: "Karar geçmişi" })).toHaveAttribute("aria-expanded", "true");

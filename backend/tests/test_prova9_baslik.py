@@ -102,8 +102,8 @@ def test_the_monday_briefing_names_what_is_missing_and_never_says_no_action_is_n
         "approaching_amount_cents": 0, "approaching_date": None, "action_title": "", "action_detail": "", "action_amount_cents": 0,
     }
     s1, _, s3 = _generate_deterministic_sentences(**base, missing_essentials=("rent", "payroll", "tax"))
-    assert "kira, maaş ve vergi girilmedi" in s1 and "önemli bir net hareket beklenmemektedir" not in s1
-    assert "acil bir nakit açığı eylemi gerekmiyor" not in s3 and "kira, maaş ve vergi girilmedi" in s3
+    assert "kira, maaş ve vergi girilmedi" in s1 and "Radardaki kalemlere göre bu hafta kasada büyük bir hareket görünmüyor" not in s1
+    assert "Radardaki kalemlerle bu hafta nakit açığı görünmüyor" not in s3 and "kira, maaş ve vergi girilmedi" in s3
     _, _, s3_tax = _generate_deterministic_sentences(**base, missing_essentials=("tax",))
     assert "vergi girilmedi" in s3_tax and "kira" not in s3_tax
 

@@ -239,7 +239,7 @@ test.describe("Pilot flow", () => {
     const approvals = screen(page);
     // The six rows that wait for the currency are decisions too, so the total is more than the one analysis.
     await expect(approvals.getByText(/karar sizi bekliyor/)).toBeVisible({ timeout: 60_000 });
-    await expect(approvals.getByRole("heading", { name: "Kendi sorusu olmayan 1 analiz" })).toBeVisible();
+    await expect(approvals.getByRole("heading", { name: "Ayrıca onay istemeyen 1 analiz" })).toBeVisible();
     await expect(approvals.getByText("banka-ekstresi-para-birimsiz.csv")).toBeVisible();
     await expect(approvals.getByText(/kapanış bakiyesinden başlar/)).toBeVisible();
   });
@@ -260,7 +260,7 @@ test.describe("Pilot flow", () => {
     // Releasing the last row completes the run: no second approval is asked (the decision is recorded below).
     await page.goto("/onay");
     await expect(screen(page).getByText(/karar sizi bekliyor/)).toHaveCount(0, { timeout: 60_000 });
-    await expect(screen(page).getByRole("heading", { name: /Onayınızı bekleyen|Kendi sorusu olmayan/ })).toHaveCount(0);
+    await expect(screen(page).getByRole("heading", { name: /Onayınızı bekleyen|Ayrıca onay istemeyen/ })).toHaveCount(0);
 
     await page.goto("/nakit-radari");
     await expect(screen(page).getByText("Başlangıç nakdi")).toBeVisible({ timeout: 60_000 });

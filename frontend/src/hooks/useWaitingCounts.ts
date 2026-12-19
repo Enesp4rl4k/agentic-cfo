@@ -9,6 +9,7 @@ import { listHeldRows } from "@/lib/api/heldRows";
 import { getPossibleDuplicates, getProposedSettlements } from "@/lib/api/ledger";
 import { listPlanChanges } from "@/lib/api/planChanges";
 import { followsItsRows, rowQuestions } from "@/lib/waiting-questions";
+import { splitAccountQuestions } from "@/components/approvals/AccountFileQuestion";
 
 // The query keys are the ones the approvals screen (/onay) and its sections use, so the screen, the
 // menu badge and the setup page share one fetch and refresh together when a decision is made.
@@ -80,7 +81,8 @@ export function useWaitingCounts(enabled = true): WaitingCounts {
   const counts = {
     analyses: analyses.data?.filter((a) => a.can_approve !== false && !followsItsRows(a)).length ?? 0,  // an analysis with no row has nothing to decide; one that only waits for its rows follows their answer
     rows: questions.questions,
-    duplicates: duplicates.data?.length ?? 0,
+    // One question per file when the rows were held for the same reason ("aynı hesap mı?"): 5 rows, 1 decision.
+    duplicates: ((split) => split.groups.length + split.rest.length)(splitAccountQuestions(duplicates.data ?? [])),
     settlements: settlements.data?.length ?? 0,
     plans: plans.data?.changes.length ?? 0,
     agents: agents.data?.filter((a) => !a.technical).length ?? 0,  // a failed step is the system's fault: shown as a status, not asked

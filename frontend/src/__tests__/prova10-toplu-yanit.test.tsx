@@ -39,3 +39,18 @@ describe("tek yanıt, tek istek", () => {
     expect(resolveDuplicate).not.toHaveBeenCalled();
   });
 });
+
+import { renderHook, waitFor as waitForHook } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useWaitingCounts } from "@/hooks/useWaitingCounts";
+
+describe("karar sayısı", () => {
+  it("five rows of one file's account question are one decision waiting, not five", async () => {
+    getPossibleDuplicates.mockResolvedValue(["a", "b", "c", "d", "e"].map(row));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useWaitingCounts(), { wrapper });
+    await waitForHook(() => expect(result.current.duplicates).toBe(1));
+    expect(result.current.total).toBeGreaterThanOrEqual(1);
+  });
+});
