@@ -42,7 +42,17 @@ export function leftOutSummary(left: NonNullable<CashRadar["opening_cash"]>["lef
  * (the balance and outflows that recurred in the past) says what it was built from and that rent, payroll and tax
  * were not entered. A payload that does not say is treated as history only: no reassurance without evidence.
  */
+/** "kira, maaş ve vergi": the essential categories (rent, payroll, tax) that no entered item covers. */
+export function missingPhrase(radar: CashRadar, copy: Copy): string {
+  const names: Record<string, string> = { rent: copy.missingRent, payroll: copy.missingPayroll, tax: copy.missingTax };
+  const list = (radar.verdict?.missing ?? radar.missing_essentials ?? []).map((c) => names[c] ?? c);
+  return list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")}${copy.missingAnd}${list[list.length - 1]}`;
+}
+
 function clearText(radar: CashRadar, copy: Copy, locale: string, scoped: boolean, accounts: number): string {
+  if (radar.verdict?.evidence === "partial") {
+    return (scoped ? copy.answerPartialScoped.replace("{n}", String(accounts)) : copy.answerPartial).replace("{missing}", missingPhrase(radar, copy));
+  }
   if (radar.verdict?.evidence === "entered") {
     return scoped ? copy.answerClearScoped.replace("{n}", String(accounts)) : copy.answerClear;
   }
@@ -64,8 +74,13 @@ export function RadarAnswer({ radar, copy, fmt, locale }: { radar: CashRadar; co
   const gapTemplate = radar.inflow_scope?.none_recorded ? copy.answerGapNoReceivables : copy.answerGap;
   const left = radar.opening_cash?.left_out ?? [];
   const accounts = Math.max(1, radar.opening_cash?.accounts?.length ?? 1);
+  // The headline names the week the balance first goes below zero AND the week of the lowest point (`lowest_week`):
+  // they are two different weeks whenever the balance keeps falling after it first turns negative.
+  const lowestTemplate = gap && gap.lowest_week && gap.lowest_week !== gap.week ? copy.lowestLater : copy.lowestSame;
   const text = gap
     ? gapTemplate
+        .replace("{lowest}", lowestTemplate)
+        .replace("{lowWeek}", String(gap.lowest_week ?? gap.week))
         .replace("{week}", String(gap.week))
         .replace("{start} – {end}", formatDateRange(gap.week_start, gap.week_end, locale))
         .replace("{amount}", fmt(-gap.shortfall_cents / 100))

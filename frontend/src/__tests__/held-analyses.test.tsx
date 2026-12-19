@@ -123,6 +123,14 @@ describe("HeldAnalysesSection", () => {
     expect(screen.getByRole("link", { name: copy.viewResults })).toHaveAttribute("href", "/pnl?job=job-1");
   });
 
+  it("does not promise the cash starts here for a statement dated after today (prova 9)", async () => {
+    held.listHeldAnalyses.mockResolvedValue([analysis({ balance_future_date: "2026-12-30" })]);
+    renderWithQuery(<HeldAnalysesSection />);
+    expect(await screen.findByText(/30 Aralık 2026 tarihli, yani bugünden ileri/)).toBeInTheDocument();
+    expect(screen.getByText(/kasa bu ekstreden başlamaz/)).toBeInTheDocument();
+    expect(screen.queryByText(copy.balanceProven)).not.toBeInTheDocument();
+  });
+
   it("offers no approval, and no decision packet, for an analysis with no row in it; rejecting stays possible", async () => {
     held.listHeldAnalyses.mockResolvedValue([analysis({
       rows: 0, can_approve: false, proves_balance: false,

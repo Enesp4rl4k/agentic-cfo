@@ -16,6 +16,7 @@ Rows of one document are resolved together, as they were held together.
 from __future__ import annotations
 
 import hashlib
+import uuid
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -75,6 +76,10 @@ REASON_TEXT: dict[str, str] = {
     "document_held_together": "aynı belgenin başka bir satırı bekliyor",
 }
 CURRENCY_REASON = "currency_unknown"
+# An answered row keeps what it was before the answer and the Transaction the answer wrote, so a person can take the
+# answer back and every figure returns to what it was (`services/answer_undo.py`). Both stay in the row's own payload.
+UNANSWERED = "_unanswered"
+TRANSACTION_KEY = "_transaction_id"
 _CORRECTABLE = ("type", "currency", "transaction_date", "amount_cents")
 
 
@@ -421,10 +426,12 @@ async def resolve_uncommitted(
             continue
         payload = final[row.id]
         status = RELEASED if release else REJECTED
+        transaction_id = str(uuid.uuid4()) if release else None
+        kept = {**payload, UNANSWERED: dict(row.payload), **({TRANSACTION_KEY: transaction_id} if transaction_id else {})}
         won = await db.execute(
             update(HeldTransaction)
             .where(HeldTransaction.id == row.id, HeldTransaction.org_id == org_id, HeldTransaction.status == PENDING)
-            .values(status=status, resolved_at=now, resolved_by=user_id, payload=payload)
+            .values(status=status, resolved_at=now, resolved_by=user_id, payload=kept)
             .execution_options(synchronize_session=False)
         )
         if won.rowcount != 1:       # someone else resolved it first
@@ -432,7 +439,9 @@ async def resolve_uncommitted(
             continue
         corrected = release and _snapshot(payload) != _snapshot(row.payload)
         if release:
-            db.add(build_transaction(row.job_id, payload))
+            written = build_transaction(row.job_id, payload)
+            written.id = transaction_id
+            db.add(written)
             jobs.add(row.job_id)
         decision = await record_decision(
             db,

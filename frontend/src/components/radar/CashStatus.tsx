@@ -9,6 +9,7 @@ import { RunwayCard } from "@/components/radar/RunwayCard";
 import Link from "next/link";
 import { formatDay, formatDayYear, StaleBalanceNotice } from "@/components/radar/basis";
 import { isStaleVerdict } from "@/lib/radar-verdict";
+import { missingPhrase } from "@/components/radar/RadarAnswer";
 
 type Copy = ReturnType<typeof useI18n>["t"]["cashRadar"];
 type Fmt = (value: number) => string;
@@ -126,6 +127,9 @@ export function InflowScopeNote({ radar }: Readonly<{ radar: CashRadar }>) {
 function noGapText(radar: CashRadar, copy: Copy): string {
   const scoped = (radar.opening_cash?.left_out?.length ?? 0) > 0;
   if (radar.verdict?.evidence === "entered") return scoped ? copy.noGapScoped : copy.noGap;
+  if (radar.verdict?.evidence === "partial") {
+    return (scoped ? copy.noGapPartialScoped : copy.noGapPartial).replace("{missing}", missingPhrase(radar, copy));
+  }
   return scoped ? copy.noGapHistoryScoped : copy.noGapHistory;
 }
 

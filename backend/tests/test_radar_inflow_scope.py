@@ -126,7 +126,7 @@ async def test_the_driver_line_does_not_predict_when_no_receivable_is_recorded(c
     assert "yalnızca bilinen ödemeler düşüldüğünde bakiye eksi görünüyor" in radar.shortfall.driver
     assert "eksiye düşüyor" not in radar.shortfall.driver
     # With a receivable recorded the other side's sentence is unchanged.
-    assert driver_sentence(None, 3, "") == "3. haftada çıkışlar mevcut nakdi aşıyor."
+    assert driver_sentence(None, 3, "") == "3. haftada yeni çıkış yok; bakiye bu haftadan önce de eksiydi."
     org2 = await _company(client, "g5", receivable_cents=10_000_00)
     async with client._maker() as db:
         radar2 = await compute_cash_radar(db, org2, anchor_date=ANCHOR)

@@ -18,6 +18,7 @@ import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { isLinkOffered } from "@/lib/nav-focus";
 import { APPROVAL_AFFECTED_KEYS } from "@/hooks/useWaitingCounts";
 import { approveJob } from "@/lib/api/cfo";
+import { formatDayYear } from "@/components/radar/basis";
 import { listHeldAnalyses, rejectAnalysis, type HeldAnalysis } from "@/lib/api/heldAnalyses";
 
 export const HELD_ANALYSES_KEY = ["held-analyses"];
@@ -39,7 +40,7 @@ type Pending = { analysis: HeldAnalysis; action: "approve" | "reject" } | null;
  * none wait. The decision packet (options, consequences, data freshness) sits under each, before signing.
  */
 export function HeldAnalysesSection() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const copy = t.heldAnalysis;
   const { focusMode } = useOrgSettings();
   const queryClient = useQueryClient();
@@ -77,6 +78,8 @@ export function HeldAnalysesSection() {
   });
 
   const balanceNote = (analysis: HeldAnalysis) => {
+    // A statement dated after today sets no opening cash when approved: say what will happen, not the usual promise.
+    if (analysis.balance_future_date) return copy.balanceFuture.replace("{date}", formatDayYear(analysis.balance_future_date, locale));
     const count = heldRowCount(analysis);
     return count === null ? copy.confirmBalanceNote : copy.confirmBalanceNoteRows.replace("{count}", String(count));
   };
@@ -108,7 +111,9 @@ export function HeldAnalysesSection() {
               <p className="m-0 text-sm font-medium">{analysis.filename}</p>
               {/* No row in it: nothing to approve, so no approve button, no balance claim and no decision packet. */}
               <HeldReasons reasons={analysis.can_approve === false ? [{ code: "no_rows" }] : analysis.reasons} />
-              {analysis.can_approve !== false && analysis.proves_balance && <p className="m-0 text-sm">{copy.balanceProven}</p>}
+              {analysis.can_approve !== false && analysis.proves_balance && (
+                <p className="m-0 text-sm">{analysis.balance_future_date ? balanceNote(analysis) : copy.balanceProven}</p>
+              )}
               <div className="flex flex-wrap items-center gap-2">
                 {analysis.can_approve !== false && (
                   <CanButton action="edit" className="min-h-[44px]" disabled={decide.isPending} onClick={() => setPending({ analysis, action: "approve" })}>

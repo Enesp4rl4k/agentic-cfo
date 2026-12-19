@@ -9,6 +9,7 @@ from typing import Any
 from app.core.turkish import fold, lower_first
 from app.services.briefing_text import balance_note as _balance_note
 from app.services.cash_radar import _fmt
+from app.services.essential_obligations import missing_phrase_tr
 from app.services.radar_verdict import stale_sentence
 
 # Above this share of estimated or assumed money the sentences say the week rests on estimates.
@@ -84,6 +85,8 @@ def _generate_deterministic_sentences(
     late_payer: tuple[int, int, list[str]] = (0, 0, []),
     gap_context: str = "",
     history_only: bool = False,
+    missing_essentials: tuple[str, ...] = (),
+    action_week: int = 1,
 ) -> tuple[str, str, str]:
     """Build the canonical 3-sentence briefing from verified radar facts."""
     balance_known = starting_cash_cents is not None
@@ -117,6 +120,12 @@ def _generate_deterministic_sentences(
         sentence_1 = (
             f"Bu hafta için girilmiş bir ödeme ya da alacak yok; radarda yalnız ekstre geçmişinden çıkarılan tahminler var "
             f"(bakiye: {_fmt(end_balance_cents, currency)}{note})."
+        )
+    elif balance_known and missing_essentials and not balance_stale:
+        # Something was entered, but not everything that makes a quiet week believable (rent, payroll, tax).
+        sentence_1 = (
+            f"Bu hafta girilen kalemlerde net bir nakit hareketi görünmüyor (bakiye: {_fmt(end_balance_cents, currency)}{note}); "
+            f"{missing_phrase_tr(missing_essentials)} girilmedi."
         )
     elif balance_known:
         label = "son bilinen bakiye" if balance_stale else "bakiye"
@@ -164,7 +173,13 @@ def _generate_deterministic_sentences(
             filter(
                 None,
                 (
-                    f"Bu hafta radarda öne çıkan kalem: {action_title.replace(': ', ' — ', 1)} ({action_detail.rstrip('.')}).",
+                    (
+                        f"Bu hafta radarda öne çıkan kalem: {action_title.replace(': ', ' — ', 1)} ({action_detail.rstrip('.')})."
+                        if action_week <= 1
+                        # The item belongs to a later week (where the cash first goes below zero): it is not "this week's".
+                        else f"Radarda ilk açık {action_week}. haftada görünüyor, bu haftanın kalemi değil: "
+                        f"{action_title.replace(': ', ' — ', 1)} ({action_detail.rstrip('.')})."
+                    ),
                     gap_context,
                     inflow_note,
                 ),
@@ -182,6 +197,16 @@ def _generate_deterministic_sentences(
             "Girilmiş bir ödeme ya da alacak olmadığı için bu hafta bir nakit açığı yargısı verilmiyor; "
             "kira, maaş, vergi gibi ödemeler girilirse tablo değişir."
         )
+        if not_included:
+            items = "; ".join(lower_first(x).replace(": ", " — ", 1) for x in not_included)
+            sentence_3 += f" Radara dahil değil: {items}."
+    elif missing_essentials:
+        sentence_3 = (
+            f"Girilen kalemlere göre bu hafta bir nakit açığı görünmüyor; {missing_phrase_tr(missing_essentials)} girilmedi, "
+            "girilirse tablo değişir."
+        )
+        if horizon_estimated_share > ESTIMATED_MAJORITY:
+            sentence_3 += " Beklenen girişlerin çoğu tahmine dayandığı için bu kesin değildir."
         if not_included:
             items = "; ".join(lower_first(x).replace(": ", " — ", 1) for x in not_included)
             sentence_3 += f" Radara dahil değil: {items}."

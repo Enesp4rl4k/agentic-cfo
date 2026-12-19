@@ -160,7 +160,9 @@ class VerdictOut(BaseModel):
     upload_path: str = "/baglan"
     # What a "clear" rests on: "entered" (documents a person entered fall in the weeks) or "history" (only what the
     # statement history suggests: no promise about the future). None when not known.
-    evidence: Literal["entered", "history"] | None = None
+    # "partial": something was entered but rent, payroll or tax (`missing`) is still missing: no reassuring headline.
+    evidence: Literal["entered", "partial", "history"] | None = None
+    missing: list[Literal["rent", "payroll", "tax"]] = []
 
 
 class OpeningCashOut(BaseModel):
@@ -208,6 +210,10 @@ class ShortfallOut(BaseModel):
     shortfall_cents: int
     driver: str
     actions: list[RadarActionOut]
+    # The week whose end balance is the lowest (`shortfall_cents`); `week` is only where the balance first goes below zero.
+    lowest_week: int = 0
+    lowest_week_start: str = ""
+    lowest_week_end: str = ""
 
 
 class HeldWeekOut(BaseModel):
@@ -333,6 +339,7 @@ class CashRadarOut(BaseModel):
     other_currency_totals: list[OtherCurrencyTotalOut] = []
     other_currency_balances: list[OtherCurrencyBalanceOut] = []
     entered_items: int = 0
+    missing_essentials: list[Literal["rent", "payroll", "tax"]] = []
     unproven_statements: list[UnprovenStatementOut] = []
     account_questions: list[AccountQuestionOut] = []
     runway: RunwayOut | None = None

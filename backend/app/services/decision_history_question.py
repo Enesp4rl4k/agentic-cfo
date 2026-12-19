@@ -20,6 +20,7 @@ _HELD_ROW = {
     "corrected_released": "Evet, düzeltilerek: toplamlara girdi",
     "rejected": "Hayır: toplamlara girmedi",
 }
+_DIRECTION = {"income": "Gelir", "expense": "Gider"}
 _ACCOUNT = {"same": "Aynı hesap: tek hesap sayıldı", "different": "Farklı hesaplar: bakiyeleri ayrı hesap olarak sayıldı"}
 
 
@@ -34,7 +35,9 @@ def question_answer(kind: str, outcome: str, after: dict[str, Any] | None) -> tu
     if kind == "file_direction_answer":
         return "Bu dosyadaki tutarların yönü (giriş / çıkış) nasıl okunsun?", outcome_label(outcome)
     if kind == "held_row_resolution" and outcome in _HELD_ROW:
-        return "Bekleyen satır toplamlara girsin mi?", _HELD_ROW[outcome]
+        # The direction a person chose is part of the answer: "Evet, düzeltilerek: toplamlara girdi · Yön: Gelir".
+        chosen = _DIRECTION.get(str((after or {}).get("type") or ""))
+        return "Bekleyen satır toplamlara girsin mi?", _HELD_ROW[outcome] + (f" · Yön: {chosen}" if chosen else "")
     if kind == "held_run_release":
         return "Onay bekleyen analiz tamamlansın mı?", outcome_label(outcome)
     return None, None

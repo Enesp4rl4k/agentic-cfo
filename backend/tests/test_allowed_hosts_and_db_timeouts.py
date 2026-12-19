@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -95,18 +96,22 @@ def test_postgres_engine_carries_the_server_settings_and_sqlite_does_not(monkeyp
     captured: dict[str, Any] = {}
     # Another test (random order) may have switched this process to the worker role; this one is about the API's.
     monkeypatch.setattr(database, "_process_role", "api")
-    monkeypatch.setattr(database, "create_async_engine", lambda url, **kw: captured.update(kw) or object())
+    monkeypatch.setattr(database, "create_async_engine", lambda url, **kw: captured.update(kw) or SimpleNamespace(sync_engine="engine"))
+    hooks: list[tuple[Any, str, Any]] = []
+    monkeypatch.setattr(database.event, "listen", lambda target, name, fn: hooks.append((target, name, fn)))
     pg = _settings(use_sqlite=False, database_url_override="postgresql+asyncpg://u:p@db:5432/x",
                    db_statement_timeout_ms=30_000, db_lock_timeout_ms=5_000)
     monkeypatch.setattr(database, "get_settings", lambda: pg)
     database._build_engine()
     assert captured["connect_args"] == {"server_settings": {"statement_timeout": "30000", "lock_timeout": "5000"}}
+    assert hooks == []  # nothing SQLite-specific on Postgres
 
     captured.clear()
     lite = _settings(use_sqlite=True, database_url_override="sqlite+aiosqlite:///./x.db")
     monkeypatch.setattr(database, "get_settings", lambda: lite)
     database._build_engine()
     assert set(captured["connect_args"]) == {"check_same_thread", "timeout"}
+    assert [(t, n, f) for t, n, f in hooks] == [("engine", "connect", database._write_ahead_log)]  # a file database opens in WAL mode
 
 
 def test_set_process_role_rebuilds_the_engine_and_rejects_unknown_roles(monkeypatch: pytest.MonkeyPatch) -> None:

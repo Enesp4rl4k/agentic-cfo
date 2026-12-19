@@ -48,13 +48,13 @@ async def test_a_route_built_from_the_statement_alone_is_not_called_clear_on_evi
     assert radar.verdict["evidence"] == "history"
 
 
-async def test_a_route_with_an_entered_invoice_says_the_evidence_is_entered_documents(radar_client):
+async def test_a_route_with_an_entered_invoice_is_still_partial_while_rent_payroll_and_tax_are_missing(radar_client):
     _, org_id, _ = await kullanici(radar_client, "p8h2@example.com")
     await upload(radar_client, org_id, meta=_stmt("2026-09-01", "2026-11-24", 1_000_00, 100_000_00, identity=IBAN_A), filename="a.csv")
     await _belge(radar_client, org_id, _sale("2026-12-01"))
     async with radar_client._maker() as db:
         radar = await compute_cash_radar(db, org_id, anchor_date=ANCHOR)
-    assert radar.entered_items == 1 and radar.verdict["evidence"] == "entered"
+    assert radar.entered_items == 1 and radar.verdict["evidence"] == "partial"  # prova 9: one invoice is not rent, payroll and tax
 
 
 def test_the_monday_briefing_does_not_say_no_movement_is_expected_when_nothing_was_entered():

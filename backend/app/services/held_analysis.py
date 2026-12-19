@@ -107,6 +107,15 @@ def proves_balance(job: AnalysisJob) -> bool:
     return bool((job.result_metadata or {}).get("closing_balance"))
 
 
+def balance_future_date(job: AnalysisJob) -> str | None:
+    """The statement's closing day when it lies after the business day: such a statement sets no opening cash today
+    (`account_cluster.future_split`: "tarih geldiğinde hesaba katılır"), so the approval screen must not promise it."""
+    from app.core.clock import business_today
+
+    day = str(((job.result_metadata or {}).get("closing_balance") or {}).get("date") or "")[:10]
+    return day if day and day > business_today().isoformat() else None
+
+
 def has_no_rows(job: AnalysisJob) -> bool:
     """True when the run itself recorded that it booked nothing and holds nothing (`ingest`: processed 0, held 0).
 
@@ -153,6 +162,7 @@ def describe(job: AnalysisJob, live_held: int | None = None) -> dict[str, Any]:
         "min_confidence": float(job.min_confidence) if job.min_confidence is not None else None,
         "reasons": why_held(job, live_held),
         "proves_balance": proves_balance(job),
+        "balance_future_date": balance_future_date(job),
         "created_at": job.created_at.isoformat() if job.created_at else None,
     }
 

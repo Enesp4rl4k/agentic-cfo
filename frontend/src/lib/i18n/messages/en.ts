@@ -88,6 +88,8 @@ export type MessageTree = {
     unknownCashBody: string;
     noGap: string;
     noGapScoped: string;
+    noGapPartial: string;
+    noGapPartialScoped: string;
     noGapHistory: string;
     noGapHistoryScoped: string;
     gapTitle: string;
@@ -182,8 +184,16 @@ export type MessageTree = {
     weekPick: string;
     openSources: string;
     answerGap: string;
+    lowestSame: string;
+    lowestLater: string;
     answerClear: string;
     answerClearScoped: string;
+    answerPartial: string;
+    answerPartialScoped: string;
+    missingRent: string;
+    missingPayroll: string;
+    missingTax: string;
+    missingAnd: string;
     answerHistory: string;
     answerHistoryScoped: string;
     leftOutSummary: string;
@@ -1858,6 +1868,8 @@ export type MessageTree = {
     records: string;
     goToPage: string;
     resultReading: string;
+    resultFailed: string;
+    resultNoCounts: string;
     resultHeldLink: string;
     columnsRead: string;
     thisFile: string;
@@ -3683,6 +3695,7 @@ export type MessageTree = {
     rejected: string;
     actionFailed: string;
     balanceProven: string;
+    balanceFuture: string;
     confirmBalanceNote: string;
     confirmBalanceNoteRows: string;
     alreadyDecided: string;
@@ -4888,6 +4901,8 @@ export const en: MessageTree = {
     unknownCashBody: "Once a bank statement with a balance column is uploaded, the radar also calculates the cash gap; until then it shows only the movements.",
     noGap: "The balance does not go below zero within 13 weeks.",
     noGapScoped: "In the accounts added to the cash, the balance does not go below zero within 13 weeks.",
+    noGapPartial: "Based on what was entered, the balance does not go below zero within 13 weeks; {missing} not entered.",
+    noGapPartialScoped: "Based on what was entered, in the accounts added to the cash the balance does not go below zero within 13 weeks; {missing} not entered.",
     noGapHistory: "No payments or receivables entered; with only outflows inferred from statement history, the balance does not go below zero within 13 weeks.",
     noGapHistoryScoped: "No payments or receivables entered; with only outflows inferred from statement history, the balance of the accounts added to the cash does not go below zero within 13 weeks.",
     gapTitle: "Cash gap",
@@ -4981,9 +4996,17 @@ export const en: MessageTree = {
     weekDetailLate: "overdue",
     weekPick: "Show week {week}",
     openSources: "Open the source documents",
-    answerGap: "Your cash goes negative in week {week} ({start} – {end}). The lowest point is {amount}.",
+    answerGap: "Your cash goes negative in week {week} ({start} – {end}). {lowest}",
+    lowestSame: "The lowest point is {amount}.",
+    lowestLater: "The lowest point is at the end of week {lowWeek}: {amount}.",
     answerClear: "Your cash does not go negative in the weeks ahead.",
     answerClearScoped: "In the {n} accounts added to the cash, the balance does not go below zero in the weeks ahead.",
+    answerPartial: "Based on what was entered, your cash does not go below zero; {missing} not entered.",
+    answerPartialScoped: "Based on what was entered, in the {n} accounts added to the cash the balance does not go below zero; {missing} not entered.",
+    missingRent: "rent",
+    missingPayroll: "payroll",
+    missingTax: "tax",
+    missingAnd: " and ",
     answerHistory: "Calculated from the {date} balance and outflows that recurred in the past. Rent, payroll and tax payments were not entered; the table changes once they are.",
     answerHistoryScoped: "Calculated from the {date} balance of the {n} accounts added to the cash and outflows that recurred in the past. Rent, payroll and tax payments were not entered; the table changes once they are.",
     leftOutSummary: "{n} accounts are not added to the cash: {names}.",
@@ -5048,7 +5071,7 @@ export const en: MessageTree = {
     reasonTaxMerged: "The recurring payment in your statements and the tax calendar were counted as one obligation: amount from the statements ({median}, last {months} months), date from the tax calendar.",
     sourcesLabel: "Merged sources: {sources}",
     gapTitleKnownOnly: "Gap with known payments only",
-    answerGapNoReceivables: "No receivables are recorded; only known payments were deducted. With those payments the balance reaches its lowest, {amount}, in week {week} ({start} – {end}).",
+    answerGapNoReceivables: "No receivables are recorded; only known payments were deducted. With those payments the balance shows below zero in week {week} ({start} – {end}). {lowest}",
     runwayUnderMonth: "Under 1 month",
     runwayCashGone: "Cash has run out",
     runwayCashGoneAssumed: "Cash appears to have run out per the last statement",
@@ -6519,6 +6542,8 @@ export const en: MessageTree = {
     records: "{count} records",
     goToPage: "Go to page →",
     resultReading: "The file is being read; the row counts appear here when ready.",
+    resultFailed: "The file could not be processed; no row went into any total. You can see its status in the documents list and upload it again.",
+    resultNoCounts: "The file was processed; row counts cannot be shown for this file. Details are in the documents list.",
     resultHeldLink: "Go to the rows waiting for your decision →",
     columnsRead: "Which columns were read",
     thisFile: "This file:",
@@ -8603,7 +8628,7 @@ export const en: MessageTree = {
       body: "The file {file} does not state a currency and we do not guess. If you say yes, all {count} rows are accepted together as {code}; the decision is recorded in your name.",
       noCompanyChange: "It does not change the company currency.",
       companyOffer: "Make my company currency {code} too",
-      companyOfferHint: "If ticked, your company currency also becomes {code}, and that is recorded in your name too. If you untick it, only the rows of this file are accepted.",
+      companyOfferHint: "If you tick it, your company currency also becomes {code}, and that is recorded in your name too. If you leave it unticked, only the rows of this file are accepted.",
       bodyMentioned: "The file {file} mentions {code} next to the rows but does not write it on every row. If you say yes, all {count} rows are accepted together as {code}; the decision is recorded in your name.",
       yes: "Yes, all {count} rows are {code}",
       other: "A different currency",
@@ -8851,6 +8876,7 @@ export const en: MessageTree = {
     rejected: "Analysis rejected.",
     actionFailed: "The decision was not saved. Make sure you may edit the books, and try again.",
     balanceProven: "This statement's running balances chain: if you approve it, the cash radar starts from its closing balance.",
+    balanceFuture: "This statement is dated {date}, which is after today. Even if you approve it, the cash does not start from it: it is not today's cash and is counted once that day comes.",
     confirmBalanceNote: "The radar will start from the statement's closing balance. That is the bank's figure for the whole statement, so it also includes any rows still waiting for a decision.",
     confirmBalanceNoteRows: "The radar will start from the statement's closing balance. That is the bank's figure for the whole statement, so it also includes the {count} rows still waiting for a decision.",
     alreadyDecided: "This analysis was already decided, probably in another tab or by someone else. The list has been refreshed.",

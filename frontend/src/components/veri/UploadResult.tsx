@@ -31,7 +31,10 @@ export function UploadResult({ jobId }: Readonly<{ jobId: string }>) {
         const next = await getJobStatus(jobId);
         if (!alive) return;
         setJob(next);
-        done = Boolean(next.ingest) && next.ledger_pending !== true;
+        // A run that ended without row counts (failed, or finished with none to show) is as final as one with them:
+        // the card says so instead of "Dosya okunuyor" for ever.
+        done = (Boolean(next.ingest) && next.ledger_pending !== true) || next.status === "failed"
+          || (next.status === "completed" && !next.ingest && next.ledger_pending !== true);
       } catch {
         // A failed read is tried again; the card says nothing it does not know.
       }
@@ -52,10 +55,11 @@ export function UploadResult({ jobId }: Readonly<{ jobId: string }>) {
 
   const ingest = job?.ingest;
   const copy = t.baglan;
+  const ended = job?.status === "failed" ? copy.resultFailed : job?.status === "completed" && !ingest && job.ledger_pending !== true ? copy.resultNoCounts : null;
   const waiting = (ingest?.held ?? 0) > 0 || ingest?.totals?.state === "awaiting_approval";
   return (
     <div className="mt-2 space-y-2 border-t border-border pt-2" data-testid="upload-result">
-      {ingest ? <IngestCounts ingest={ingest} /> : !gaveUp && <p className="m-0 text-xs text-muted-foreground">{copy.resultReading}</p>}
+      {ingest ? <IngestCounts ingest={ingest} /> : ended ? <p className="m-0 text-xs text-muted-foreground" data-testid="upload-result-ended">{ended}</p> : !gaveUp && <p className="m-0 text-xs text-muted-foreground">{copy.resultReading}</p>}
       <LedgerUpdateNotice state={job?.ledger_pending ? "guncelleniyor" : job?.ledger_stalled ? "takildi" : null} />
       {waiting && (
         <Link href={`/bekleyen-kayitlar?job=${jobId}`} className="inline-flex min-h-[44px] items-center text-xs font-medium text-primary underline-offset-4 hover:underline">

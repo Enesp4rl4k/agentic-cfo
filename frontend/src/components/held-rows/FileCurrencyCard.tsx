@@ -25,7 +25,7 @@ export function FileCurrencyCard({
   question: CurrencyQuestion;
   pending: boolean;
   failed: boolean;
-  /** `alsoCompany`: the person left the visible box ticked, so the company currency is confirmed with this answer. */
+  /** `alsoCompany`: the person ticked the (unticked by default) box, so the company currency is confirmed with this answer. */
   onAnswer: (currency: string, alsoCompany: boolean) => void;
   /** The company currency is not confirmed yet and this person may confirm it: the same answer can do both, by their choice. */
   offerCompanyCurrency?: boolean;
@@ -34,8 +34,8 @@ export function FileCurrencyCard({
   const copy = t.heldRows.fileCurrency;
   const [other, setOther] = useState(false);
   const [typed, setTyped] = useState("");
-  // Offered ticked and plainly visible: the person decides by leaving it or unticking it; nothing is set unseen.
-  const [alsoCompany, setAlsoCompany] = useState(true);
+  // Offered unticked: no default answer. The company currency changes only when the person ticks the box.
+  const [alsoCompany, setAlsoCompany] = useState(false);
   const file = question.filename ?? question.job_id;
   const count = String(question.rows);
 

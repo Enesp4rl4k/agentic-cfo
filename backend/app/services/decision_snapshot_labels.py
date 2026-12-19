@@ -29,6 +29,7 @@ FIELD_LABELS: dict[str, str] = {
     "ledger_status": "Kayıt durumu",
     "verification": "Doğrulama",
     "direction": "Yön",
+    "type": "Yön",  # a held row's direction (income | expense), before and after a person's answer
     "counterparty": "Karşı taraf",
     "vendor": "Tedarikçi",
     "customer": "Müşteri",
@@ -79,7 +80,7 @@ FIELD_LABELS: dict[str, str] = {
 # The keys whose value is a code (not a name or a number): written through VALUE_LABELS.
 CODED_KEYS = frozenset({
     "action_type", "action_kind", "action", "status", "durum", "ledger_status", "verification", "direction",
-    "instrument", "tone", "mode", "severity", "role", "acting_role", "source", "answer", "result", "framework",
+    "type", "instrument", "tone", "mode", "severity", "role", "acting_role", "source", "answer", "result", "framework",
     "size_profile", "basis",
 })
 MONEY_KEYS = ("amount_cents", "action_amount_cents")
@@ -160,6 +161,9 @@ def snapshot_pairs(snapshot: Mapping[str, Any] | None) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     for key, value in snapshot.items():
         label = FIELD_LABELS.get(str(key))
+        if label is not None and key == "type" and value is None:
+            out.append((label, UNKNOWN_VALUE))  # the direction nobody could place is said as unknown, not left out
+            continue
         if label is None or value is None or isinstance(value, dict | list):
             continue
         text = _value_text(str(key), value, currency)

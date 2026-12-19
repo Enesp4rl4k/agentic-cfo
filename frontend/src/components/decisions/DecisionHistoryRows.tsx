@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { CustomerLink } from "@/components/musteri/CustomerLink";
 import { useI18n } from "@/hooks/useI18n";
 import type { HistoryRow } from "@/lib/api/decisionHistory";
-import { changeText, kindLabel, moneyText, outcomeLabel, stateLabel, whoText, type MemberNames } from "@/lib/decision-history";
+import { canUndo, changeText, kindLabel, moneyText, outcomeLabel, stateLabel, whoText, type MemberNames } from "@/lib/decision-history";
 import { formatDay } from "@/lib/decision-outcome";
 import { formatDateTime } from "@/lib/format-date";
 
@@ -70,7 +70,7 @@ export function DecisionHistoryRows({
                 {r.answer && <> <span className="font-medium text-muted-foreground">{h.colAnswer}: </span><span className="font-medium">{r.answer}</span></>}
               </p>
             )}
-            {onUndo && r.kind === "account_identity" && (r.outcome === "same" || r.outcome === "different") && !r.superseded_by_id && (
+            {onUndo && canUndo(r) && (
               <p className="m-0 mt-1 text-xs">
                 <button type="button" className="underline" onClick={() => onUndo(r)} data-testid="history-undo">{h.undo}</button>
                 <span className="ml-2 text-muted-foreground">{h.undoHint}</span>

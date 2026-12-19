@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { BeyondViewerOnly } from "@/components/ui/beyond-viewer-only";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { undoAccountAnswer } from "@/lib/api/accountQuestions";
+import { undoAccountAnswer, undoRowOrDuplicateAnswer } from "@/lib/api/accountQuestions";
+import { apiErrorMessage } from "@/lib/api/client";
 import { APPROVAL_AFFECTED_KEYS } from "@/hooks/useWaitingCounts";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -57,7 +58,7 @@ function DecisionHistory() {
   const queryClient = useQueryClient();
   // Taking an account answer back reopens its question: the figures that read it are asked for again.
   const undo = useMutation({
-    mutationFn: (id: string) => undoAccountAnswer(id),
+    mutationFn: (row: { id: string; kind: string }) => (row.kind === "account_identity" ? undoAccountAnswer(row.id) : undoRowOrDuplicateAnswer(row.id)),
     onSuccess: () => {
       for (const key of [["decision-history"], ...APPROVAL_AFFECTED_KEYS]) queryClient.invalidateQueries({ queryKey: [...key] });
     },
@@ -158,8 +159,8 @@ function DecisionHistory() {
       {log.data?.truncated && <p className="m-0 text-xs text-muted-foreground">{h.truncated.replace("{n}", String(SCAN_LIMIT))}</p>}
       {log.data && log.data.rows.length > 0 && (
         <>
-          {undo.isError && <p role="alert" className="m-0 text-sm text-destructive">{h.undoFailed}</p>}
-          <DecisionHistoryRows rows={log.data.rows} names={names} onOpen={(r) => setOpenId(r.id)} onUndo={(r) => undo.mutate(r.id)} />
+          {undo.isError && <p role="alert" className="m-0 text-sm text-destructive">{`${h.undoFailed} ${apiErrorMessage(undo.error)}`}</p>}
+          <DecisionHistoryRows rows={log.data.rows} names={names} onOpen={(r) => setOpenId(r.id)} onUndo={(r) => undo.mutate({ id: r.id, kind: r.kind })} />
           <nav className="flex items-center gap-3 text-sm" aria-label={d.page.replace("{n}", String(page + 1))}>
             <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>{d.prev}</Button>
             <span>{d.page.replace("{n}", `${page + 1} / ${pages}`)}</span>
