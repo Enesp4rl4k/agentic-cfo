@@ -9,7 +9,11 @@ from datetime import date
 import pytest_asyncio
 
 from app.services.cash_radar import compute_cash_radar
-from app.services.essential_obligations import essential_category, missing_essentials, missing_phrase_tr
+from app.services.essential_obligations import (
+    essential_category,
+    missing_essentials,
+    missing_phrase_tr,
+)
 from app.services.monday_sentences import _generate_deterministic_sentences
 from tests.api_helpers import bellek_istemcisi, kullanici
 from tests.radar_helpers import statement_meta as _stmt
@@ -140,3 +144,15 @@ async def test_the_api_carries_the_lowest_week(radar_client):
     body = resp.json()["data"]
     assert resp.status_code == 200, body
     assert body["shortfall"]["week"] == 2 and body["shortfall"]["lowest_week"] == 5
+
+
+def test_a_gap_action_of_a_later_week_is_not_called_this_weeks_item():
+    base = {
+        "net_change_cents": 0, "end_balance_cents": 48_626_00, "starting_cash_cents": 48_626_00, "approaching_title": "",
+        "approaching_amount_cents": 0, "approaching_date": None, "action_title": "Kira ödemesi",
+        "action_detail": "7. haftadaki ₺11.458,00 ödemesi o haftanın en büyük çıkışı.", "action_amount_cents": 11_458_00,
+    }
+    later = " ".join(_generate_deterministic_sentences(**base, action_week=7))
+    assert "bu haftanın kalemi değil" in later and "Bu hafta radarda öne çıkan kalem" not in later
+    now = " ".join(_generate_deterministic_sentences(**base, action_week=1))
+    assert "Bu hafta radarda öne çıkan kalem" in now

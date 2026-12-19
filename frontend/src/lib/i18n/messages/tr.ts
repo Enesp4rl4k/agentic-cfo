@@ -259,7 +259,7 @@ export const tr: MessageTree = {
     reasonTaxMerged: "Ekstredeki düzenli ödeme ve vergi takvimi aynı yükümlülük sayıldı: tutar ekstreden ({median}, son {months} ay), tarih vergi takviminden.",
     sourcesLabel: "Birleştirilen kaynaklar: {sources}",
     gapTitleKnownOnly: "Bilinen ödemelerle görünen açık",
-    answerGapNoReceivables: "Kayıtlı alacak yok; yalnızca bilinen ödemeler düşüldü. Bu ödemelerle kasa {week}. haftada ({start} – {end}) eksiye düşüyor. {lowest}",
+    answerGapNoReceivables: "Kayıtlı alacak yok; yalnızca bilinen ödemeler düşüldü. Bu ödemelerle kasa {week}. haftada ({start} – {end}) eksi görünüyor. {lowest}",
     runwayUnderMonth: "1 aydan az",
     runwayCashGone: "Nakit bitmiş",
     runwayCashGoneAssumed: "Son ekstreye göre nakit bitmiş görünüyor",

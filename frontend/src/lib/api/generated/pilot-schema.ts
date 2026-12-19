@@ -433,6 +433,11 @@ export interface components {
             inflow_scope?: components["schemas"]["InflowScopeOut"] | null;
             /** Ledger Update */
             ledger_update?: string | null;
+            /**
+             * Missing Essentials
+             * @default []
+             */
+            missing_essentials: ("rent" | "payroll" | "tax")[];
             /** Not Included */
             not_included: string[];
             opening_cash?: components["schemas"]["OpeningCashOut"] | null;
@@ -1387,6 +1392,21 @@ export interface components {
             actions: components["schemas"]["RadarActionOut"][];
             /** Driver */
             driver: string;
+            /**
+             * Lowest Week
+             * @default 0
+             */
+            lowest_week: number;
+            /**
+             * Lowest Week End
+             * @default
+             */
+            lowest_week_end: string;
+            /**
+             * Lowest Week Start
+             * @default
+             */
+            lowest_week_start: string;
             /** Shortfall Cents */
             shortfall_cents: number;
             /** Week */
@@ -1452,7 +1472,12 @@ export interface components {
             /** As Of */
             as_of?: string | null;
             /** Evidence */
-            evidence?: ("entered" | "history") | null;
+            evidence?: ("entered" | "partial" | "history") | null;
+            /**
+             * Missing
+             * @default []
+             */
+            missing: ("rent" | "payroll" | "tax")[];
             /**
              * State
              * @enum {string}

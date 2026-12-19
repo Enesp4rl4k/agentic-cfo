@@ -661,6 +661,19 @@
             ],
             "title": "Ledger Update"
           },
+          "missing_essentials": {
+            "default": [],
+            "items": {
+              "enum": [
+                "rent",
+                "payroll",
+                "tax"
+              ],
+              "type": "string"
+            },
+            "title": "Missing Essentials",
+            "type": "array"
+          },
           "not_included": {
             "items": {
               "type": "string"
@@ -3117,6 +3130,21 @@
             "title": "Driver",
             "type": "string"
           },
+          "lowest_week": {
+            "default": 0,
+            "title": "Lowest Week",
+            "type": "integer"
+          },
+          "lowest_week_end": {
+            "default": "",
+            "title": "Lowest Week End",
+            "type": "string"
+          },
+          "lowest_week_start": {
+            "default": "",
+            "title": "Lowest Week Start",
+            "type": "string"
+          },
           "shortfall_cents": {
             "title": "Shortfall Cents",
             "type": "integer"
@@ -3327,6 +3355,7 @@
               {
                 "enum": [
                   "entered",
+                  "partial",
                   "history"
                 ],
                 "type": "string"
@@ -3336,6 +3365,19 @@
               }
             ],
             "title": "Evidence"
+          },
+          "missing": {
+            "default": [],
+            "items": {
+              "enum": [
+                "rent",
+                "payroll",
+                "tax"
+              ],
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
           },
           "state": {
             "enum": [

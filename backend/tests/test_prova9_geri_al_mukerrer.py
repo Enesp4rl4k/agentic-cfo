@@ -68,7 +68,7 @@ async def test_excluding_a_row_is_taken_back_to_the_kurus_and_can_be_answered_ag
 
 
 async def test_the_withdrawal_is_in_the_history_and_a_second_undo_is_refused(client):
-    headers, org_id, held = await _two_spellings(client, "p9d3@example.com")
+    headers, _org_id, held = await _two_spellings(client, "p9d3@example.com")
     await _resolve(client, headers, held.id, "keep")
     answer = await _answer_id(client, held.id)
     assert (await client.post(UNDO, headers=headers, json={"decision_id": answer})).status_code == 200

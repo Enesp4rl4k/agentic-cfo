@@ -30,12 +30,12 @@ from app.services import briefing_answer, decisions
 from app.services import briefing_state as bstate
 from app.services.briefing_answer import existing_log, key_for, same_answer, statement_target
 from app.services.briefing_held import held_caveat, held_only_sentence
-from app.services.essential_obligations import missing_phrase_tr
 from app.services.briefing_numbers import _date_parts, verify_narrative_numbers
 from app.services.briefing_promises import frozen_promises, promise_section, shown_text
 from app.services.briefing_references import frozen_references, item_ref
 from app.services.briefing_text import tr_date as _tr_date
 from app.services.cash_radar import _fmt, compute_cash_radar
+from app.services.essential_obligations import missing_phrase_tr
 from app.services.monday_sentences import (
     COLLECTION_ORDER_RULE,
     ESTIMATED_MAJORITY,
@@ -197,6 +197,7 @@ async def assemble_monday_briefing(
     # Top single action
     action_items: list[dict[str, Any]] = []
     gap_context = ""
+    action_week = 1  # the week the proposed action belongs to; later than 1 only for a gap action
     overdue_order = overdue_call_order(list(radar.overdue_receivables), anchor)
     if overdue_order:
         # Money already owed and late comes before any projection: who to call first, by one rule shown beside it.
@@ -226,6 +227,7 @@ async def assemble_monday_briefing(
         action_detail = top_act.get("detail", "")
         action_amount = top_act.get("amount_cents", radar.shortfall.shortfall_cents)
         action_items = list(top_act.get("items") or [])
+        action_week = radar.shortfall.week
     elif week_1 and week_1.receivables:
         top_rec = max(week_1.receivables, key=lambda r: r["amount_cents"])
         action_type = "collection_followup"
@@ -262,6 +264,7 @@ async def assemble_monday_briefing(
         gap_context=gap_context,
         history_only=radar.entered_items == 0,
         missing_essentials=tuple(radar.missing_essentials),
+        action_week=action_week,
     )
     # A company whose every document is held has an empty radar for a reason a person can fix:
     # saying "nothing to report" (or sending no briefing at all) would hide the queue.

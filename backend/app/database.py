@@ -68,7 +68,7 @@ def _is_file_sqlite(url: str) -> bool:
     return url.startswith("sqlite") and ":memory:" not in url and "mode=memory" not in url
 
 
-def _write_ahead_log(dbapi_connection, _record) -> None:  # noqa: ANN001
+def _write_ahead_log(dbapi_connection, _record) -> None:
     """A file SQLite database is opened in write-ahead-log mode (every new connection).
 
     In the default rollback-journal mode ONE reader that never ends its transaction is enough to wedge the file: a writer

@@ -86,6 +86,7 @@ def _generate_deterministic_sentences(
     gap_context: str = "",
     history_only: bool = False,
     missing_essentials: tuple[str, ...] = (),
+    action_week: int = 1,
 ) -> tuple[str, str, str]:
     """Build the canonical 3-sentence briefing from verified radar facts."""
     balance_known = starting_cash_cents is not None
@@ -172,7 +173,13 @@ def _generate_deterministic_sentences(
             filter(
                 None,
                 (
-                    f"Bu hafta radarda öne çıkan kalem: {action_title.replace(': ', ' — ', 1)} ({action_detail.rstrip('.')}).",
+                    (
+                        f"Bu hafta radarda öne çıkan kalem: {action_title.replace(': ', ' — ', 1)} ({action_detail.rstrip('.')})."
+                        if action_week <= 1
+                        # The item belongs to a later week (where the cash first goes below zero): it is not "this week's".
+                        else f"Radarda ilk açık {action_week}. haftada görünüyor, bu haftanın kalemi değil: "
+                        f"{action_title.replace(': ', ' — ', 1)} ({action_detail.rstrip('.')})."
+                    ),
                     gap_context,
                     inflow_note,
                 ),

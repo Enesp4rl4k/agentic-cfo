@@ -111,7 +111,7 @@ async def test_a_rejected_row_is_taken_back_to_the_kurus(client):
 
 async def test_another_companys_answer_cannot_be_taken_back(client):
     _, org_a, user_a = await kullanici(client, "p9u3@example.com")
-    headers_b, org_b, _ = await kullanici(client, "p9u4@example.com")
+    headers_b, _org_b, _ = await kullanici(client, "p9u4@example.com")
     job_id, ids = await _held_statement(client, org_a, _rows(*FOUR))
     await _answer(client, org_a, user_a, [ids[0]])
     res = await client.post(UNDO, headers=headers_b, json={"decision_id": await _decision_for(client, ids[0])})

@@ -149,7 +149,13 @@ async def undo_row_answer(db: AsyncSession, org_id: str, user_id: str, decision_
 
 async def undo_duplicate_answer(db: AsyncSession, org_id: str, user_id: str, decision_id: str) -> dict[str, Any]:
     """Put a "same row as another upload?" answer back to the question. No commit. Raises `UndoRefused`."""
-    from app.services.ledger_documents import ACTIVE, EXCLUDED, POSSIBLE_DUPLICATE, MatchedMoney, drop_open_item
+    from app.services.ledger_documents import (
+        ACTIVE,
+        EXCLUDED,
+        POSSIBLE_DUPLICATE,
+        MatchedMoney,
+        drop_open_item,
+    )
 
     d = await _standing(db, org_id, DecisionKind.DUPLICATE_RESOLUTION, decision_id, DUPLICATE_OUTCOMES)
     row = await db.get(CanonicalTransaction, d.target_id)

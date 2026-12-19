@@ -5071,7 +5071,7 @@ export const en: MessageTree = {
     reasonTaxMerged: "The recurring payment in your statements and the tax calendar were counted as one obligation: amount from the statements ({median}, last {months} months), date from the tax calendar.",
     sourcesLabel: "Merged sources: {sources}",
     gapTitleKnownOnly: "Gap with known payments only",
-    answerGapNoReceivables: "No receivables are recorded; only known payments were deducted. With those payments the balance goes negative in week {week} ({start} – {end}). {lowest}",
+    answerGapNoReceivables: "No receivables are recorded; only known payments were deducted. With those payments the balance shows below zero in week {week} ({start} – {end}). {lowest}",
     runwayUnderMonth: "Under 1 month",
     runwayCashGone: "Cash has run out",
     runwayCashGoneAssumed: "Cash appears to have run out per the last statement",
