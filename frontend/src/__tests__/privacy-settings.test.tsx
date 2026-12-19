@@ -225,6 +225,33 @@ describe("Veri ve gizlilik", () => {
     }));
   });
 
+  it("asks the owner to type the company's own name, in Turkish, and enables the button only for it (prova 11)", async () => {
+    serve(overview());
+    client.post.mockImplementation(async (path: string) => {
+      if (path === "/compliance/org-erasure/request") return { data: { data: { request_id: "r1", confirmation_phrase: "Deneme Defter Ltd." } } };
+      return { data: { data: { execute_after: "2026-12-26T00:00:00Z" } } };
+    });
+    render(<PrivacyPanel />);
+    fireEvent.click(await screen.findByText(tr.settingsPrivacy.company.eraseRequest));
+    expect(await screen.findByText("Onaylamak için şirketin adını aynen yazın: Deneme Defter Ltd.")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("ERASE");
+    const button = screen.getByText(tr.settingsPrivacy.company.eraseConfirm) as HTMLButtonElement;
+    const box = document.getElementById("erase-phrase") as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "Deneme Defter" } });
+    expect(button.disabled).toBe(true);
+    fireEvent.change(box, { target: { value: "deneme defter ltd." } });
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    await waitFor(() => expect(client.post).toHaveBeenCalledWith("/compliance/org-erasure/r1/confirm", { confirmation_phrase: "deneme defter ltd." }));
+  });
+
+  it("tells a sole owner what to do first, in words that do not offer what the pilot cannot do", () => {
+    const text = tr.settingsPrivacy.mine.soleOwner;
+    expect(text).toContain("şirket verisinin silinmesini isteyin");
+    expect(text).toContain("şirketle birlikte silinir");
+    expect(text).not.toContain("devredin");
+  });
+
   describe("erasure request state, owner only", () => {
     const row = (status: string, over: Record<string, unknown> = {}) => ({
       request_id: "abcdef12-0000-4000-8000-000000000000", scope: "org", status, execute_after: null, about_me: false,

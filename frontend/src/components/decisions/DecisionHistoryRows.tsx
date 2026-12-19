@@ -59,7 +59,7 @@ export function DecisionHistoryRows({
                 {formatDay(r.decided_at, locale)}{" "}{formatDateTime(r.decided_at, locale).slice(-5)}
               </time>
               <span className="font-medium">{kindLabel(d, r.kind)}</span>
-              <Badge variant="outline">{outcomeLabel(d, r.outcome)}</Badge>
+              <Badge variant="outline">{r.outcome_text ?? outcomeLabel(d, r.outcome)}</Badge>
               <span className="text-muted-foreground">{whoText(r, names, d)}</span>
               <button type="button" className="ml-auto text-xs underline" onClick={() => onOpen(r)}>{h.open}</button>
             </div>

@@ -417,7 +417,7 @@ function DashboardShell({
 
       {/* Desktop sidebar */}
       <aside
-        className="dark hidden w-64 shrink-0 border-r border-border bg-background text-foreground lg:flex lg:flex-col"
+        className="dark hidden w-64 shrink-0 border-r border-border bg-background text-foreground print:!hidden lg:flex lg:flex-col"
         aria-label={t.shell.sidebarNav}
       >
         <SidebarContent pathname={pathname} jobId={jobId} />
@@ -435,7 +435,7 @@ function DashboardShell({
       {/* Mobile drawer */}
       <aside
         className={cn(
-          "dark fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-background text-foreground",
+          "dark fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-background text-foreground print:hidden",
           "transition-transform duration-200 ease-out lg:hidden",
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         )}
@@ -456,10 +456,10 @@ function DashboardShell({
 
         {/* Demo/onboarding banners */}
         {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && <DemoBanner />}
-        <OnboardingBanner />
+        <div className="print:hidden"><OnboardingBanner /></div>
 
         {/* Top bar */}
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md sm:px-5">
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md print:hidden sm:px-5">
 
           {/* Mobile hamburger */}
           <button
@@ -500,7 +500,7 @@ function DashboardShell({
 
         {/* Page content. The chat button floats over the bottom right corner: room is left under it and, on a phone,
             beside it, so the last column of a list (the amounts) is never behind it. */}
-        <main className="flex-1 overflow-auto pb-24 pr-16 lg:pr-0">
+        <main className="flex-1 overflow-auto pb-24 pr-16 print:overflow-visible print:pb-0 print:pr-0 lg:pr-0">
           {isExperimentalHref(pathname) && !closedInPilot && <ExperimentalNotice />}
           {closedInPilot ? (
             orgLoading ? null : (

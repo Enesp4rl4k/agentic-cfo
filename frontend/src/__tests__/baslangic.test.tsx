@@ -90,7 +90,7 @@ describe("Başlangıç", () => {
     api.baslangicDurumu.mockResolvedValue(durum({ firma: { var: false, ad: null }, veri: { analiz_sayisi: 0, parasut_bagli: false } }));
     api.firmaOlustur.mockResolvedValue(undefined);
     renderPage();
-    expect(await screen.findByText("Gerekli 4 adımdan 0'i tamam; beşinci adım isteğe bağlı, sayıya girmez")).toBeInTheDocument();
+    expect(await screen.findByText("Gerekli adımlar: 0/4 tamam (beşinci adım isteğe bağlı)")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Firma adı"), { target: { value: "Yıldız Tekstil" } });
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(api.firmaOlustur).toHaveBeenCalledWith("Yıldız Tekstil"));
@@ -123,7 +123,7 @@ describe("Başlangıç", () => {
   it("heals a session that still carries no company when the server says the company exists", async () => {
     api.baslangicDurumu.mockResolvedValue(durum());
     renderPage();
-    await screen.findByText(/Gerekli 4 adımdan/);
+    await screen.findByText(/Gerekli adımlar: \d\/4/);
     await waitFor(() => expect(session.update).toHaveBeenCalled());
   });
 
@@ -259,7 +259,7 @@ describe("Başlangıç", () => {
     Object.assign(waiting, { loading: true });
     api.baslangicDurumu.mockResolvedValue(durum({ tamamlanan_analiz: 1 }));
     renderPage();
-    await screen.findByText(/4 adımdan/);
+    await screen.findByText(/Gerekli adımlar: \d\/4/);
     expect(screen.queryByText("Kurulum tamam")).toBeNull();
     expect(screen.queryByText("İlk raporun hazır")).toBeNull();
   });
@@ -267,7 +267,7 @@ describe("Başlangıç", () => {
   it("does not say the report is ready while a step is still open", async () => {
     api.baslangicDurumu.mockResolvedValue(durum({ tamamlanan_analiz: 0 }));
     renderPage();
-    await screen.findByText(/4 adımdan/);
+    await screen.findByText(/Gerekli adımlar: \d\/4/);
     expect(screen.queryByText("İlk raporun hazır")).toBeNull();
   });
 
@@ -284,7 +284,7 @@ describe("Başlangıç", () => {
   it("numbers the steps in order", async () => {
     api.baslangicDurumu.mockResolvedValue(durum());
     renderPage();
-    await screen.findByText(/4 adımdan/);
+    await screen.findByText(/Gerekli adımlar: \d\/4/);
     for (const n of ["01", "02", "03", "04", "05"]) expect(screen.getByText(n)).toBeInTheDocument();
   });
 

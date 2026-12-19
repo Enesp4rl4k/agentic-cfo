@@ -1,3 +1,4 @@
+import { unbreakable } from "@/lib/utils";
 // Dashboard utility functions for formatting and styling
 
 /**
@@ -24,12 +25,14 @@ export function formatCurrency(
 ): string {
   const resolved = currency === "₺" ? "TRY" : currency;
   try {
-    return new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency: resolved,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
+    return unbreakable(
+      new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency: resolved,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(value),
+    );
   } catch {
     return `${currency}${value.toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
   }

@@ -3,6 +3,7 @@
  * and a share the same way ("%100,0" in Turkish, "100.0%" in English). `formatCurrency` (utils) is the whole-lira
  * figure of cards and charts; a balance check needs the kuruş, so these keep two decimals.
  */
+import { unbreakable } from "@/lib/utils";
 
 /** A decimal string or number as an amount with two decimals; nothing (null, "", not a number) is "—", not 0. */
 export function formatAmountText(
@@ -16,13 +17,13 @@ export function formatAmountText(
   const code = (currency ?? "").trim();
   if (/^[A-Za-z]{3}$/.test(code)) {
     try {
-      return new Intl.NumberFormat(locale, { style: "currency", currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+      return unbreakable(new Intl.NumberFormat(locale, { style: "currency", currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value));
     } catch {
       // a code Intl rejects is as unknown as none: the number, then the code as the server wrote it
     }
   }
   const bare = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-  return code ? `${bare} ${code}` : bare;
+  return code ? `${unbreakable(bare)} ${code}` : unbreakable(bare);
 }
 
 /** A ratio (0.6 = 60 %) as the locale writes a percentage with one decimal. null is "—". */

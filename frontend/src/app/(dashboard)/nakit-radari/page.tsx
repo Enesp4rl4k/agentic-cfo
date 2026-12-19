@@ -31,6 +31,7 @@ import { getConsolidatedRadar } from "@/lib/api/consolidation";
 import { GuestSampleBadge } from "@/components/demo/GuestSampleBadge";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import { RadarCurve } from "@/components/radar/RadarCurve";
+import { ChequeLines } from "@/components/radar/ChequeLines";
 import { RetryError } from "@/components/ui/retry-error";
 import { BriefingAnswer } from "@/components/bulten/BriefingAnswer";
 import { RadarAnswer } from "@/components/radar/RadarAnswer";
@@ -169,19 +170,16 @@ function WeekRow({
       </td>
       <td className="hidden px-3 py-2 text-xs text-muted-foreground tabular-nums sm:table-cell">{formatDateRange(week.start_date, week.end_date, locale)}</td>
       <td className="px-2 py-2 text-right tabular-nums sm:px-3">
-        {week.inflow_cents ? fmt(week.inflow_cents / 100) : "–"}
+        <span className="whitespace-nowrap">{week.inflow_cents ? fmt(week.inflow_cents / 100) : "–"}</span>
         <BasisSplitLine split={week.inflow_basis} copy={copy} fmt={fmt} />
-        {week.cheque_inflow_cents > 0 && (
-          <span className="block text-xs text-muted-foreground" data-testid="week-cheque-in">
-            {copy.weekChequeIn.replace("{amount}", fmt(week.cheque_inflow_cents / 100))}
-          </span>
-        )}
+        <ChequeLines week={week} side="in" copy={copy} fmt={fmt} />
       </td>
       <td className="px-2 py-2 text-right tabular-nums sm:px-3">
-        {week.outflow_cents ? fmt(week.outflow_cents / 100) : "–"}
+        <span className="whitespace-nowrap">{week.outflow_cents ? fmt(week.outflow_cents / 100) : "–"}</span>
         <BasisSplitLine split={week.outflow_basis} copy={copy} fmt={fmt} />
+        <ChequeLines week={week} side="out" copy={copy} fmt={fmt} />
       </td>
-      <td className={cn("sticky right-0 bg-card px-2 py-2 text-right font-medium tabular-nums sm:px-3", below && "text-destructive")} data-testid="balance-cell">
+      <td className={cn("sticky right-0 whitespace-nowrap bg-card px-2 py-2 text-right font-medium tabular-nums sm:px-3", below && "text-destructive")} data-testid="balance-cell">
         {fmt(week.end_balance_cents / 100)}
       </td>
     </tr>

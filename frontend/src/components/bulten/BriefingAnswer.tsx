@@ -119,7 +119,7 @@ export function BriefingAnswer({ briefing, copy }: Readonly<{ briefing: MondayBr
   const previous = briefing.previous_answer as PreviousAnswer | null | undefined;
   const history = previousLine(previous, copy, locale, briefing.week_start, buttons.find(([response]) => response === previous?.response)?.[1]);
   return (
-    <Card className="space-y-3 p-5">
+    <Card className="space-y-3 p-5 print:hidden">
       <h2 className="tc-display m-0 text-[22px] leading-tight">{copy.answerTitle}</h2>
       {history && (
         <p className="m-0 text-sm text-muted-foreground" data-testid="briefing-previous-answer">

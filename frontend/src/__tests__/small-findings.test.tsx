@@ -147,7 +147,7 @@ describe("words", () => {
   });
 
   it("counts four required steps and says the fifth does not count", () => {
-    expect(tr.baslangic.progress.count).toBe("Gerekli {total} adımdan {done}'i tamam; beşinci adım isteğe bağlı, sayıya girmez");
+    expect(tr.baslangic.progress.count).toBe("Gerekli adımlar: {done}/{total} tamam (beşinci adım isteğe bağlı)");
   });
 });
 

@@ -48,7 +48,7 @@ describe("dates", () => {
 describe("amounts and shares", () => {
   it("a balance in a sentence is the locale's amount with kuruş", () => {
     expect(formatAmountText("10000.00", "TRY", "tr-TR")).toBe("₺10.000,00");
-    expect(formatAmountText("-6995.95", "TRY", "tr-TR")).toMatch(/^-₺6\.995,95$/);
+    expect(formatAmountText("-6995.95", "TRY", "tr-TR")).toMatch(/^\u2212₺6\.995,95$/);
     expect(formatAmountText("10000.00", "TRY", "en-US")).toBe("TRY\u00a010,000.00");
   });
 
