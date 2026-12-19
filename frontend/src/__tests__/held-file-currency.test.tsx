@@ -31,22 +31,24 @@ beforeEach(() => {
 });
 
 describe("the same answer can also set the company currency, only as a visible choice", () => {
-  it("offers the box ticked while the company currency is open, and confirms it with the answer", async () => {
+  it("offers the box unticked while the company currency is open, and confirms it with the answer once ticked", async () => {
     listCurrencyQuestions.mockResolvedValue([question()]);
     const user = userEvent.setup();
     renderWithQuery(<BekleyenKayitlarPage />);
     const box = await screen.findByRole("checkbox", { name: "Şirketimin para birimi de TRY olsun" });
+    expect(box).not.toBeChecked();
+    await user.click(box);
     expect(box).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Evet, 27 satırın hepsi TRY" }));
     await waitFor(() => expect(answerFileCurrency).toHaveBeenCalledWith("j1", "TRY"));
     await waitFor(() => expect(confirmBaseCurrency).toHaveBeenCalledWith("TRY", false));
   });
 
-  it("changes nothing about the company currency when the person unticks it", async () => {
+  it("changes nothing about the company currency when the box is left alone (nothing is pre-selected)", async () => {
     listCurrencyQuestions.mockResolvedValue([question()]);
     const user = userEvent.setup();
     renderWithQuery(<BekleyenKayitlarPage />);
-    await user.click(await screen.findByRole("checkbox", { name: "Şirketimin para birimi de TRY olsun" }));
+    await screen.findByRole("checkbox", { name: "Şirketimin para birimi de TRY olsun" });
     await user.click(screen.getByRole("button", { name: "Evet, 27 satırın hepsi TRY" }));
     await waitFor(() => expect(answerFileCurrency).toHaveBeenCalledWith("j1", "TRY"));
     expect(confirmBaseCurrency).not.toHaveBeenCalled();

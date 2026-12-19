@@ -1868,6 +1868,8 @@ export type MessageTree = {
     records: string;
     goToPage: string;
     resultReading: string;
+    resultFailed: string;
+    resultNoCounts: string;
     resultHeldLink: string;
     columnsRead: string;
     thisFile: string;
@@ -6540,6 +6542,8 @@ export const en: MessageTree = {
     records: "{count} records",
     goToPage: "Go to page →",
     resultReading: "The file is being read; the row counts appear here when ready.",
+    resultFailed: "The file could not be processed; no row went into any total. You can see its status in the documents list and upload it again.",
+    resultNoCounts: "The file was processed; row counts cannot be shown for this file. Details are in the documents list.",
     resultHeldLink: "Go to the rows waiting for your decision →",
     columnsRead: "Which columns were read",
     thisFile: "This file:",
@@ -8624,7 +8628,7 @@ export const en: MessageTree = {
       body: "The file {file} does not state a currency and we do not guess. If you say yes, all {count} rows are accepted together as {code}; the decision is recorded in your name.",
       noCompanyChange: "It does not change the company currency.",
       companyOffer: "Make my company currency {code} too",
-      companyOfferHint: "If ticked, your company currency also becomes {code}, and that is recorded in your name too. If you untick it, only the rows of this file are accepted.",
+      companyOfferHint: "If you tick it, your company currency also becomes {code}, and that is recorded in your name too. If you leave it unticked, only the rows of this file are accepted.",
       bodyMentioned: "The file {file} mentions {code} next to the rows but does not write it on every row. If you say yes, all {count} rows are accepted together as {code}; the decision is recorded in your name.",
       yes: "Yes, all {count} rows are {code}",
       other: "A different currency",
