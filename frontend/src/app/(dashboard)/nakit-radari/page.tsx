@@ -171,6 +171,11 @@ function WeekRow({
       <td className="px-2 py-2 text-right tabular-nums sm:px-3">
         {week.inflow_cents ? fmt(week.inflow_cents / 100) : "–"}
         <BasisSplitLine split={week.inflow_basis} copy={copy} fmt={fmt} />
+        {week.cheque_inflow_cents > 0 && (
+          <span className="block text-xs text-muted-foreground" data-testid="week-cheque-in">
+            {copy.weekChequeIn.replace("{amount}", fmt(week.cheque_inflow_cents / 100))}
+          </span>
+        )}
       </td>
       <td className="px-2 py-2 text-right tabular-nums sm:px-3">
         {week.outflow_cents ? fmt(week.outflow_cents / 100) : "–"}

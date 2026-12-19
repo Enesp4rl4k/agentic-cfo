@@ -207,7 +207,7 @@ describe("Nakit Radarı: the Monday answer in one sentence", () => {
       }),
     );
     show();
-    const sentence = await screen.findByText(/Kasan 3\. haftada eksiye düşüyor/);
+    const sentence = await screen.findByText(/Kasanız 3\. haftada eksiye düşüyor/);
     expect(sentence.textContent).toContain("3–9 Aralık 2026");
     expect(sentence.textContent).toMatch(/En düşük nokta .*70\.000/);
   });

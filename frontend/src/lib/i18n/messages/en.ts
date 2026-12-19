@@ -179,6 +179,7 @@ export type MessageTree = {
     weekDetailPayments: string;
     weekDetailCollections: string;
     weekDetailChequeIn: string;
+    weekChequeIn: string;
     weekDetailChequeOut: string;
     chequeIfCollected: string;
     chequeGapLowest: string;
@@ -5000,6 +5001,7 @@ export const en: MessageTree = {
     weekDetailPayments: "Payments",
     weekDetailCollections: "Collections",
     weekDetailChequeIn: "Cheque/note received · only if collected",
+    weekChequeIn: "cheque, only if collected: {amount}",
     weekDetailChequeOut: "Cheques/notes we gave",
     chequeIfCollected: "if the cheque is collected",
     chequeGapLowest: "This assumes the cheque is collected; if it is not, the lowest point is {amount}.",
