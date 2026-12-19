@@ -50,11 +50,12 @@ export default defineConfig({
     timezoneId: "Europe/Istanbul",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    video: process.env.E2E_BROWSER_CHANNEL ? "off" : "retain-on-failure", // the video encoder is not installed with an installed browser
     actionTimeout: 20_000,
     navigationTimeout: 60_000,
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // E2E_BROWSER_CHANNEL=msedge runs the journey in an installed browser where the bundled Chromium cannot start.
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], ...(process.env.E2E_BROWSER_CHANNEL ? { channel: process.env.E2E_BROWSER_CHANNEL } : {}) } }],
   webServer: [
     {
       command: "python e2e/support/llm_stub.py",
