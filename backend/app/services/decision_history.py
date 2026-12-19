@@ -35,6 +35,7 @@ from app.models.open_item import OpenItem
 from app.models.open_item_match import OpenItemMatch
 from app.models.payment_plan_change import PaymentPlanChange
 from app.services import decisions as svc
+from app.services.decision_history_question import question_answer
 from app.services.decision_outcome import briefing_outcomes
 from app.services.decision_snapshot_labels import snapshot_lines
 
@@ -260,6 +261,7 @@ def state_of(decision: Decision, facts: list[dict[str, Any]]) -> str:
 def row_of(decision: Decision, lk: Lookups) -> dict[str, Any]:
     facts = facts_of(decision, lk)
     shown, week = shown_of(decision, lk)
+    question, answer = question_answer(decision.kind, decision.outcome, decision.after)
     return {
         "id": decision.id, "decided_at": _aware(decision.decided_at), "decided_by": decision.decided_by,
         "decided_via": decision.decided_via, "rule_id": decision.rule_id, "kind": decision.kind,
@@ -268,6 +270,7 @@ def row_of(decision: Decision, lk: Lookups) -> dict[str, Any]:
         "before_lines": snapshot_lines(clean_snapshot(decision.before)), "after_lines": snapshot_lines(clean_snapshot(decision.after)),
         "shown_text": shown, "shown_week_start": week, "state": state_of(decision, facts), "facts": facts,
         "supersedes_id": decision.supersedes_id, "superseded_by_id": lk.superseded.get(decision.id),
+        "question": question, "answer": answer,
     }
 
 

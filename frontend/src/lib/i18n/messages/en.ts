@@ -88,6 +88,8 @@ export type MessageTree = {
     unknownCashBody: string;
     noGap: string;
     noGapScoped: string;
+    noGapHistory: string;
+    noGapHistoryScoped: string;
     gapTitle: string;
     gapWeek: string;
     gapLowest: string;
@@ -110,6 +112,8 @@ export type MessageTree = {
     connect: string;
     loading: string;
     failed: string;
+    unavailableTitle: string;
+    unavailableNote: string;
     briefingTitle: string;
     briefingSubtitle: string;
     briefingVerified: string;
@@ -180,6 +184,8 @@ export type MessageTree = {
     answerGap: string;
     answerClear: string;
     answerClearScoped: string;
+    answerHistory: string;
+    answerHistoryScoped: string;
     leftOutSummary: string;
     leftOutNegative: string;
     roadmapNote: string;
@@ -1851,6 +1857,8 @@ export type MessageTree = {
     };
     records: string;
     goToPage: string;
+    resultReading: string;
+    resultHeldLink: string;
     columnsRead: string;
     thisFile: string;
     choose: string;
@@ -3881,6 +3889,11 @@ export type MessageTree = {
       colSubject: string;
       colDecision: string;
       colShown: string;
+      colQuestion: string;
+      undo: string;
+      undoHint: string;
+      undoFailed: string;
+      colAnswer: string;
       colLater: string;
       shownNone: string;
       changeRecorded: string;
@@ -4875,6 +4888,8 @@ export const en: MessageTree = {
     unknownCashBody: "Once a bank statement with a balance column is uploaded, the radar also calculates the cash gap; until then it shows only the movements.",
     noGap: "The balance does not go below zero within 13 weeks.",
     noGapScoped: "In the accounts added to the cash, the balance does not go below zero within 13 weeks.",
+    noGapHistory: "No payments or receivables entered; with only outflows inferred from statement history, the balance does not go below zero within 13 weeks.",
+    noGapHistoryScoped: "No payments or receivables entered; with only outflows inferred from statement history, the balance of the accounts added to the cash does not go below zero within 13 weeks.",
     gapTitle: "Cash gap",
     gapWeek: "Starts in week",
     gapLowest: "Lowest balance",
@@ -4897,9 +4912,11 @@ export const en: MessageTree = {
     connect: "Connect my data",
     loading: "Preparing the cash radar…",
     failed: "The cash radar could not be loaded.",
+    unavailableTitle: "The cash radar could not be calculated",
+    unavailableNote: "No figures are shown; this screen makes nothing up.",
     briefingTitle: "Logbook",
     briefingSubtitle: "Weekly brief of three sentences written from the ledger and the radar; every number comes from a known record.",
-    briefingVerified: "Verified by Ledger",
+    briefingVerified: "Bank balance verified against the statement",
     briefingActionLabel: "Recommended Action",
     briefingLoading: "Preparing the logbook…",
     simTitle: "What-If Scenario Simulator",
@@ -4967,6 +4984,8 @@ export const en: MessageTree = {
     answerGap: "Your cash goes negative in week {week} ({start} – {end}). The lowest point is {amount}.",
     answerClear: "Your cash does not go negative in the weeks ahead.",
     answerClearScoped: "In the {n} accounts added to the cash, the balance does not go below zero in the weeks ahead.",
+    answerHistory: "Calculated from the {date} balance and outflows that recurred in the past. Rent, payroll and tax payments were not entered; the table changes once they are.",
+    answerHistoryScoped: "Calculated from the {date} balance of the {n} accounts added to the cash and outflows that recurred in the past. Rent, payroll and tax payments were not entered; the table changes once they are.",
     leftOutSummary: "{n} accounts are not added to the cash: {names}.",
     leftOutNegative: " {k} of them have a last known balance below zero.",
     roadmapNote: "The route is always computed from the latest uploaded documents.",
@@ -6499,6 +6518,8 @@ export const en: MessageTree = {
     },
     records: "{count} records",
     goToPage: "Go to page →",
+    resultReading: "The file is being read; the row counts appear here when ready.",
+    resultHeldLink: "Go to the rows waiting for your decision →",
     columnsRead: "Which columns were read",
     thisFile: "This file:",
     choose: "Choose…",
@@ -9148,6 +9169,11 @@ export const en: MessageTree = {
       colSubject: "Subject",
       colDecision: "Decision",
       colShown: "Shown at the time",
+      colQuestion: "Question",
+      undo: "Take the answer back",
+      undoHint: "If you take it back the question opens again and the figures return to what they were before the answer.",
+      undoFailed: "The answer could not be taken back.",
+      colAnswer: "Answer chosen",
       colLater: "What happened after",
       shownNone: "no record",
       changeRecorded: "Recorded",

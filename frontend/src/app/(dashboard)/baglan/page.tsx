@@ -21,6 +21,7 @@ import {
 import { OnizlemeKarti } from "@/components/veri/OnizlemeKarti";
 import { EpostaKutusu } from "@/components/veri/EpostaKutusu";
 import { RecentUploads } from "@/components/veri/RecentUploads";
+import { UploadResult } from "@/components/veri/UploadResult";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import { isLinkOffered } from "@/lib/nav-focus";
 import { QuickDemoBanner } from "@/components/demo/QuickDemoBanner";
@@ -387,6 +388,7 @@ function DosyaKarti({
             <p className="text-xs text-muted-foreground">
               {sonuc.mesaj ?? tanima.ozet}
             </p>
+            {durum === "eklendi" && sonuc.job_id && <UploadResult jobId={sonuc.job_id} />}
             {durum === "eklendi" && paraNotu && (
               <p className="text-xs text-muted-foreground" data-testid="ingest-currency-assumed">
                 {t.heldRows.ingestCurrencyAssumed.replace("{code}", paraNotu.code).replace("{count}", String(paraNotu.count))}

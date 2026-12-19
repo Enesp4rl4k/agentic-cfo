@@ -158,6 +158,9 @@ class VerdictOut(BaseModel):
     age_days: int | None = None
     text: str | None = None
     upload_path: str = "/baglan"
+    # What a "clear" rests on: "entered" (documents a person entered fall in the weeks) or "history" (only what the
+    # statement history suggests: no promise about the future). None when not known.
+    evidence: Literal["entered", "history"] | None = None
 
 
 class OpeningCashOut(BaseModel):
@@ -297,6 +300,8 @@ class BankMatchedOut(BaseModel):
 
 
 class CashRadarOut(BaseModel):
+    # "hesaplanamadı: <neden>" when the radar could not be computed (every figure is then empty); None otherwise.
+    unavailable: str | None = None
     bank_matched: list[BankMatchedOut] = []
     # "Bankada eşleşen ödeme var, onaylayın": what these are and why they are in no week; None when there are none.
     bank_matched_line: str | None = None
@@ -327,6 +332,7 @@ class CashRadarOut(BaseModel):
     base_state: str = "confirmed"
     other_currency_totals: list[OtherCurrencyTotalOut] = []
     other_currency_balances: list[OtherCurrencyBalanceOut] = []
+    entered_items: int = 0
     unproven_statements: list[UnprovenStatementOut] = []
     account_questions: list[AccountQuestionOut] = []
     runway: RunwayOut | None = None

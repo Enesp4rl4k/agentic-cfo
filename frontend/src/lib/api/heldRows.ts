@@ -120,6 +120,8 @@ export interface FileQuestion {
     columns: Array<{ name: string; role: string | null }>;
     samples: Array<Record<string, string>>;
     note?: string;
+    /** The first row whose balance does not follow from the row above (`note` says so in words); the whole file waits for it. */
+    chain_break?: { index: number; date: string; description: string };
     /** For a debit/credit reading nobody could verify: what each word was read as. */
     mapping?: Array<{ label: string; means: "income" | "expense" }>;
     /** For a sign question: what each reading would book, in kuruş, and whether the file has one sign only. */

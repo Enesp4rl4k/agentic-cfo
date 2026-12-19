@@ -410,7 +410,7 @@ export default function NakitRadariPage() {
             <h1 className="tc-display m-0 text-4xl leading-[1.05] sm:text-[44px]">{copy.title}</h1>
             <p className="m-0 text-sm text-muted-foreground">{copy.subtitle}</p>
           </div>
-          {(viewMode === "individual" || !experimental) && radar && !isEmpty(radar) && <Headline radar={radar} copy={copy} fmt={fmt} />}
+          {(viewMode === "individual" || !experimental) && radar && !radar.unavailable && !isEmpty(radar) && <Headline radar={radar} copy={copy} fmt={fmt} />}
         </div>
         <GuestSampleBadge />
         <ReadOnlyNotice />
@@ -437,12 +437,19 @@ export default function NakitRadariPage() {
 
         {isLoading && <p className="text-sm text-muted-foreground">{copy.loading}</p>}
         {isError && <RetryError message={copy.failed} onRetry={() => void retryRadar()} />}
+        {radar?.unavailable && (
+          <Card className="space-y-1 p-4" role="alert" data-testid="radar-unavailable">
+            <p className="m-0 text-sm font-semibold">{copy.unavailableTitle}</p>
+            <p className="m-0 text-sm">{radar.unavailable.charAt(0).toUpperCase() + radar.unavailable.slice(1)}.</p>
+            <p className="m-0 text-xs text-muted-foreground">{copy.unavailableNote}</p>
+          </Card>
+        )}
 
         {experimental && viewMode === "consolidated" && consolidatedRadar && (
           <ConsolidatedRadarView radar={consolidatedRadar} copy={copy} fmt={fmt} />
         )}
 
-        {(viewMode === "individual" || !experimental) && radar && (
+        {(viewMode === "individual" || !experimental) && radar && !radar.unavailable && (
           <>
             <LedgerUpdateNotice state={ledgerUpdate} />
             {settling ? null : (

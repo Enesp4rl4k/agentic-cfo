@@ -32,6 +32,11 @@ export async function listAccountQuestions(): Promise<{ questions: AccountQuesti
   return { questions: res.data.data.questions, canDecide: res.data.data.can_decide };
 }
 
+/** Owner or admin only: takes an answer back (by its decision id); the question is open again and the cash is what it was. */
+export async function undoAccountAnswer(decisionId: string): Promise<void> {
+  await apiClient.post("/held-rows/account-questions/undo", { decision_id: decisionId });
+}
+
 /** Owner or admin only. Recorded as a decision; answering again changes the answer. */
 export async function answerAccountQuestion(q: AccountQuestion, answer: "same" | "different"): Promise<void> {
   await apiClient.post("/held-rows/account-questions/answer", { answer, job_ids_a: q.job_ids_a, job_ids_b: q.job_ids_b });

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { BeyondViewerOnly } from "@/components/ui/beyond-viewer-only";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { undoAccountAnswer } from "@/lib/api/accountQuestions";
+import { APPROVAL_AFFECTED_KEYS } from "@/hooks/useWaitingCounts";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHead } from "@/components/brand-app/PageHead";
@@ -52,6 +54,14 @@ function DecisionHistory() {
   const names = Object.fromEntries((members.data ?? []).map((m) => [m.user_id, m.full_name || m.email]));
 
   const log = useQuery({ queryKey: ["decision-history", filters, page], queryFn: () => listHistory(filters, page), retry: false });
+  const queryClient = useQueryClient();
+  // Taking an account answer back reopens its question: the figures that read it are asked for again.
+  const undo = useMutation({
+    mutationFn: (id: string) => undoAccountAnswer(id),
+    onSuccess: () => {
+      for (const key of [["decision-history"], ...APPROVAL_AFFECTED_KEYS]) queryClient.invalidateQueries({ queryKey: [...key] });
+    },
+  });
   const total = log.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
 
@@ -148,7 +158,8 @@ function DecisionHistory() {
       {log.data?.truncated && <p className="m-0 text-xs text-muted-foreground">{h.truncated.replace("{n}", String(SCAN_LIMIT))}</p>}
       {log.data && log.data.rows.length > 0 && (
         <>
-          <DecisionHistoryRows rows={log.data.rows} names={names} onOpen={(r) => setOpenId(r.id)} />
+          {undo.isError && <p role="alert" className="m-0 text-sm text-destructive">{h.undoFailed}</p>}
+          <DecisionHistoryRows rows={log.data.rows} names={names} onOpen={(r) => setOpenId(r.id)} onUndo={(r) => undo.mutate(r.id)} />
           <nav className="flex items-center gap-3 text-sm" aria-label={d.page.replace("{n}", String(page + 1))}>
             <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>{d.prev}</Button>
             <span>{d.page.replace("{n}", `${page + 1} / ${pages}`)}</span>

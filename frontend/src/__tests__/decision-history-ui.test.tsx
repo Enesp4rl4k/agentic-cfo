@@ -8,7 +8,8 @@ import { en } from "@/lib/i18n/messages/en";
 import { tr } from "@/lib/i18n/messages/tr";
 
 const get = vi.fn();
-vi.mock("@/lib/api/client", () => ({ apiClient: { get: (...a: unknown[]) => get(...a) } }));
+const post = vi.fn();
+vi.mock("@/lib/api/client", () => ({ apiClient: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) } }));
 vi.mock("@/hooks/useI18n", () => ({ useI18n: () => ({ locale: "tr", t: tr }) }));
 vi.mock("@/hooks/useOrgSettings", () => ({ useOrgSettings: () => ({ org: { locale: "tr-TR", base_currency: "TRY" } }) }));
 vi.mock("@/components/decisions/WeeklyDecisionOutcomes", () => ({ WeeklyDecisionOutcomes: () => null }));
@@ -56,6 +57,42 @@ function view() {
 const text = () => document.body.textContent ?? "";
 beforeEach(() => {
   get.mockReset();
+});
+
+describe("karar geçmişi: the question, the chosen answer and taking an answer back (prova 8)", () => {
+  const account = (over: Partial<HistoryRow> = {}) => row("acc", {
+    kind: "account_identity", outcome: "different", subject: subject({ counterparty: null, amount_cents: null, currency: null, direction: null }),
+    question: "Bu ekstreler aynı banka hesabına mı ait? (kuzey.csv / g1.csv)",
+    answer: "Farklı hesaplar: bakiyeleri ayrı hesap olarak sayıldı", ...over,
+  });
+
+  it("a row says what was asked and which answer was chosen, and the time of day", async () => {
+    serve([account()]);
+    view();
+    const li = (await screen.findAllByTestId("history-row"))[0];
+    const q = within(li).getByTestId("history-question").textContent ?? "";
+    expect(q).toContain("Soru: Bu ekstreler aynı banka hesabına mı ait? (kuzey.csv / g1.csv)");
+    expect(q).toContain("Seçilen yanıt: Farklı hesaplar: bakiyeleri ayrı hesap olarak sayıldı");
+    expect(li.textContent).toMatch(/\d{2}:\d{2}/);
+  });
+
+  it("a kind that asks nothing shows no question line", async () => {
+    serve([row("a")]);
+    view();
+    const li = (await screen.findAllByTestId("history-row"))[0];
+    expect(within(li).queryByTestId("history-question")).toBeNull();
+    expect(within(li).queryByTestId("history-undo")).toBeNull();
+  });
+
+  it("a current account answer can be taken back; one already superseded cannot", async () => {
+    post.mockResolvedValue({ data: { data: { withdrawn: 1 } } });
+    serve([account(), account({ id: "old", superseded_by_id: "acc" })]);
+    view();
+    const buttons = await screen.findAllByTestId("history-undo");
+    expect(buttons).toHaveLength(1);
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/held-rows/account-questions/undo", { decision_id: "acc" }));
+  });
 });
 
 describe("karar geçmişi page", () => {

@@ -83,6 +83,7 @@ def _generate_deterministic_sentences(
     inflow_note: str = "",
     late_payer: tuple[int, int, list[str]] = (0, 0, []),
     gap_context: str = "",
+    history_only: bool = False,
 ) -> tuple[str, str, str]:
     """Build the canonical 3-sentence briefing from verified radar facts."""
     balance_known = starting_cash_cents is not None
@@ -110,6 +111,12 @@ def _generate_deterministic_sentences(
         sentence_1 = (
             f"Bu hafta net nakit pozisyonunuzda {move} "
             f"(tahmini hafta sonu bakiyesi: {_fmt(end_balance_cents, currency)}{note})."
+        )
+    elif balance_known and history_only and not balance_stale:
+        # Nothing was entered for the week and the statement history suggests nothing: that is no "no movement expected".
+        sentence_1 = (
+            f"Bu hafta için girilmiş bir ödeme ya da alacak yok; radarda yalnız ekstre geçmişinden çıkarılan tahminler var "
+            f"(bakiye: {_fmt(end_balance_cents, currency)}{note})."
         )
     elif balance_known:
         label = "son bilinen bakiye" if balance_stale else "bakiye"
@@ -170,6 +177,14 @@ def _generate_deterministic_sentences(
         )
     elif balance_stale:
         sentence_3 = "Güncel bir ekstre olmadan bu hafta için nakit açığı yargısı verilemez; güncel ekstre yüklenene kadar verilmez."
+    elif history_only:
+        sentence_3 = (
+            "Girilmiş bir ödeme ya da alacak olmadığı için bu hafta bir nakit açığı yargısı verilmiyor; "
+            "kira, maaş, vergi gibi ödemeler girilirse tablo değişir."
+        )
+        if not_included:
+            items = "; ".join(lower_first(x).replace(": ", " — ", 1) for x in not_included)
+            sentence_3 += f" Radara dahil değil: {items}."
     else:
         sentence_3 = "Radarda görünen kalemlerle bu hafta acil bir nakit açığı eylemi gerekmiyor."
         if horizon_estimated_share > ESTIMATED_MAJORITY:

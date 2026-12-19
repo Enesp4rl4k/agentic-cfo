@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { useI18n } from "@/hooks/useI18n";
 
 /** What a section needs to know about the query that feeds it. */
-export type SectionQuery = { isLoading: boolean; isError: boolean; refetch: () => unknown };
+export type SectionQuery = { isLoading: boolean; isError: boolean; refetch: () => unknown; unavailable?: string | null };
 
 /**
  * One section of /bu-hafta with its own loading, error and empty states. A section that cannot load says so
@@ -37,8 +37,10 @@ export function Section({
   if (query.isLoading) {
     body = <Card className="p-4"><p role="status" className="m-0 text-sm text-muted-foreground">{copy.loading}</p></Card>;
   } else if (query.isError) {
+    // A radar that answered "hesaplanamadı: <neden>" says why, in the server's own words.
+    const message = query.unavailable ? `${failedText ?? copy.failed} ${query.unavailable.charAt(0).toUpperCase()}${query.unavailable.slice(1)}.` : (failedText ?? copy.failed);
     body = (
-      <Card className="p-4"><RetryError message={failedText ?? copy.failed} onRetry={() => void query.refetch()} /></Card>
+      <Card className="p-4"><RetryError message={message} onRetry={() => void query.refetch()} /></Card>
     );
   } else if (empty) {
     body = <Card className="p-4"><p className="m-0 text-sm text-muted-foreground">{empty}</p></Card>;

@@ -1,7 +1,7 @@
 /**
  * Nakit Radarı: bir ekranda birbirini yalanlayan cümleler yan yana bulunamaz.
  *
- * Her çift için iki yönü de sınanır: "Defterle Doğrulandı" ile "zayıf kanıta dayanıyor", "nakit pisti" ile tarihli açık,
+ * Her çift için iki yönü de sınanır: "Banka bakiyesi ekstreyle doğrulandı" ile "zayıf kanıta dayanıyor", "nakit pisti" ile tarihli açık,
  * "tek toplam gösterilmiyor" ile üstte duran toplam, "eksiye düşüyor" ile kayıtlı alacağın olmayışı.
  */
 import React from "react";
@@ -58,7 +58,7 @@ beforeEach(() => {
   getMondayBriefing.mockReset();
 });
 
-describe("Defterle Doğrulandı ile zayıf kanıt aynı ekranda bulunmaz", () => {
+describe("Banka bakiyesi ekstreyle doğrulandı ile zayıf kanıt aynı ekranda bulunmaz", () => {
   it.each([
     ["known", false, true],
     ["assumed", true, false],
@@ -69,7 +69,7 @@ describe("Defterle Doğrulandı ile zayıf kanıt aynı ekranda bulunmaz", () =>
     );
     show();
     await screen.findByText("Seyir Defteri");
-    await waitFor(() => expect(screen.queryByText("Defterle Doğrulandı") !== null).toBe(badgeShown));
+    await waitFor(() => expect(screen.queryByText("Banka bakiyesi ekstreyle doğrulandı") !== null).toBe(badgeShown));
     expect(screen.queryByText(new RegExp(WEAK)) !== null).toBe(weakShown);
   });
 
@@ -79,7 +79,7 @@ describe("Defterle Doğrulandı ile zayıf kanıt aynı ekranda bulunmaz", () =>
       getCashRadar.mockResolvedValue(radar({ opening_cash: { ...openingCashFixture, basis, basis_note: "not" } }));
       const view = show();
       await screen.findByText("Seyir Defteri");
-      const badge = screen.queryByText("Defterle Doğrulandı") !== null;
+      const badge = screen.queryByText("Banka bakiyesi ekstreyle doğrulandı") !== null;
       const weak = screen.queryByText(new RegExp(WEAK)) !== null;
       expect(badge && weak).toBe(false);
       view.unmount();

@@ -113,7 +113,7 @@ export function FileDirectionCard({
           {copy.fileConventionMapping.replace("{mapping}", mapping.map(meaning).join(" · "))}
         </p>
       )}
-      {file.question?.note && file.reason === "balance_inconclusive" && (
+      {file.question?.note && (file.reason === "balance_inconclusive" || file.question.chain_break) && (
         <p className="text-xs text-muted-foreground">{file.question.note}</p>
       )}
 

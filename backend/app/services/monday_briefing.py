@@ -259,6 +259,7 @@ async def assemble_monday_briefing(
         inflow_note=(radar.inflow_scope or {}).get("text", "") if radar.shortfall and radar.verdict.get("state") != STALE else "",
         late_payer=late_payer,
         gap_context=gap_context,
+        history_only=radar.entered_items == 0,
     )
     # A company whose every document is held has an empty radar for a reason a person can fix:
     # saying "nothing to report" (or sending no briefing at all) would hide the queue.

@@ -181,6 +181,11 @@ class CashRadar:
     # week (0-based) the amount is counted in, None when it is in no week (undated, overdue receivable, beyond).
     bank_matched: list[dict[str, Any]] = field(default_factory=list)
     bank_matched_line: str | None = None
+    # Invoices, cheques and notes a person entered that fall in the 13 weeks (the history-derived rent, payroll and tax
+    # rows are not counted): 0 means the weeks hold only what the statement history suggests.
+    entered_items: int = 0
+    # Why there is no radar ("hesaplanamadı: ..."), when it could not be computed; None otherwise (`cash_radar_unavailable`).
+    unavailable: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -298,7 +303,7 @@ async def compute_cash_radar(
 
     effective = await effective_base_of(db, org_id)
     cur = effective.run_currency or DEFAULT_BASE
-    balances = await proven_balances(db, org_id, cur)
+    balances = await proven_balances(db, org_id, cur, today=anchor)
     balance = balances["opening"]
     moved = await effective_dates(db, org_id)
     delays = {
@@ -403,6 +408,9 @@ async def compute_cash_radar(
             if bank_row is not None:
                 bank_row["week"] = index
 
+    # Documents a person entered or uploaded (invoices, cheques) that fall in a week: counted BEFORE the obligations that
+    # the statement history suggests (rent, payroll, tax) are added, so "nothing was entered" can be said as such.
+    entered_items = sum(len(w) for w in receivables) + sum(len(w) for w in payables)
     # Rent, payroll and the statutory tax calendar, one row per obligation (`radar_obligations`).
     projected = await projected_obligations(db, org_id, anchor, cur, payables)
     total_recurring_cents, total_tax_cents = projected.recurring_cents, projected.tax_cents
@@ -487,7 +495,7 @@ async def compute_cash_radar(
 
     opening_cash = _opening_cash(balance, anchor)
     held_invoices = await held_open_invoices(db, org_id)
-    verdict = cash_verdict(balance["balance_cents"] if balance else None, opening_cash, shortfall)
+    verdict = cash_verdict(balance["balance_cents"] if balance else None, opening_cash, shortfall, entered_items)
     if verdict["state"] == STALE:
         # A week-end balance that starts from a past day's balance is no gap and no financing need: the proposals
         # sized by it go too (`radar_verdict.balance_figures`). The weeks keep their movements; the screens print them
@@ -510,6 +518,7 @@ async def compute_cash_radar(
         tax_obligations_cents=total_tax_cents,
         opening_cash=opening_cash,
         verdict=verdict,
+        entered_items=entered_items,
         other_currency_balances=balances["other_currencies"],
         unproven_statements=balances["excluded"],
         account_questions=balances["questions"],

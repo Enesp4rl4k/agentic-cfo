@@ -6,6 +6,7 @@ import { useI18n } from "@/hooks/useI18n";
 import type { HistoryRow } from "@/lib/api/decisionHistory";
 import { changeText, kindLabel, moneyText, outcomeLabel, stateLabel, whoText, type MemberNames } from "@/lib/decision-history";
 import { formatDay } from "@/lib/decision-outcome";
+import { formatDateTime } from "@/lib/format-date";
 
 /** The subject line: who it was about (or the briefing's title) and the amount in its own currency. */
 function Subject({ row, locale }: { row: HistoryRow; locale: string }) {
@@ -36,10 +37,13 @@ export function DecisionHistoryRows({
   rows,
   names,
   onOpen,
+  onUndo,
 }: {
   rows: HistoryRow[];
   names: MemberNames;
   onOpen: (row: HistoryRow) => void;
+  /** Takes a current account answer back; omitted where it is not offered. */
+  onUndo?: (row: HistoryRow) => void;
 }) {
   const { t, locale } = useI18n();
   const d = t.decisionLog;
@@ -51,13 +55,27 @@ export function DecisionHistoryRows({
         return (
           <li key={r.id} className="rounded-md border border-border p-3" data-testid="history-row">
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <time dateTime={r.decided_at} className="text-muted-foreground">{formatDay(r.decided_at, locale)}</time>
+              <time dateTime={r.decided_at} className="text-muted-foreground" title={formatDateTime(r.decided_at, locale)}>
+                {formatDay(r.decided_at, locale)}{" "}{formatDateTime(r.decided_at, locale).slice(-5)}
+              </time>
               <span className="font-medium">{kindLabel(d, r.kind)}</span>
               <Badge variant="outline">{outcomeLabel(d, r.outcome)}</Badge>
               <span className="text-muted-foreground">{whoText(r, names, d)}</span>
               <button type="button" className="ml-auto text-xs underline" onClick={() => onOpen(r)}>{h.open}</button>
             </div>
             <p className="m-0 mt-1 text-sm" data-testid="history-subject"><Subject row={r} locale={locale} /></p>
+            {r.question && (
+              <p className="m-0 mt-1 text-sm" data-testid="history-question">
+                <span className="font-medium text-muted-foreground">{h.colQuestion}: </span>{r.question}
+                {r.answer && <> <span className="font-medium text-muted-foreground">{h.colAnswer}: </span><span className="font-medium">{r.answer}</span></>}
+              </p>
+            )}
+            {onUndo && r.kind === "account_identity" && (r.outcome === "same" || r.outcome === "different") && !r.superseded_by_id && (
+              <p className="m-0 mt-1 text-xs">
+                <button type="button" className="underline" onClick={() => onUndo(r)} data-testid="history-undo">{h.undo}</button>
+                <span className="ml-2 text-muted-foreground">{h.undoHint}</span>
+              </p>
+            )}
             {(change.before || change.after) && (
               <p className="m-0 mt-1 text-xs text-muted-foreground" data-testid="history-change">
                 {changeLine(change, h)}

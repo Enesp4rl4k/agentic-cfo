@@ -423,6 +423,11 @@ export interface components {
              * @default TRY
              */
             currency: string;
+            /**
+             * Entered Items
+             * @default 0
+             */
+            entered_items: number;
             held_documents?: components["schemas"]["HeldDocumentsOut"] | null;
             held_open_invoices?: components["schemas"]["HeldOpenInvoicesOut"] | null;
             inflow_scope?: components["schemas"]["InflowScopeOut"] | null;
@@ -463,6 +468,8 @@ export interface components {
              * @default 0
              */
             tax_obligations_cents: number;
+            /** Unavailable */
+            unavailable?: string | null;
             /** Undated Payables Cents */
             undated_payables_cents: number;
             /** Undated Receivables Cents */
@@ -1444,6 +1451,8 @@ export interface components {
             age_days?: number | null;
             /** As Of */
             as_of?: string | null;
+            /** Evidence */
+            evidence?: ("entered" | "history") | null;
             /**
              * State
              * @enum {string}

@@ -213,9 +213,35 @@ describe("Nakit Radarı: the Monday answer in one sentence", () => {
   });
 
   it("says the route stays above zero only when a balance was proven", async () => {
-    getCashRadar.mockResolvedValue(radar([week(1, 100_000, { inflow_cents: 1 }), week(2, 120_000)]));
+    getCashRadar.mockResolvedValue(radar([week(1, 100_000, { inflow_cents: 1 }), week(2, 120_000)], { verdict: { state: "clear", evidence: "entered" } }));
     show();
     expect(await screen.findByText("Önümüzdeki haftalarda kasanız eksiye düşmüyor.")).toBeTruthy();
+  });
+
+  it("says what the route was built from when nothing was entered (prova 8): no reassurance about the future", async () => {
+    getCashRadar.mockResolvedValue(radar([week(1, 100_000), week(2, 120_000)], { verdict: { state: "clear", evidence: "history" } }));
+    show();
+    const sentence = await screen.findByText(/bakiyesi ve geçmişte tekrarlayan çıkışlarla hesaplandı/);
+    expect(sentence.textContent).toContain("Kira, maaş, vergi gibi ödemeler girilmedi; girilirse tablo değişir.");
+    expect(screen.queryByText("Önümüzdeki haftalarda kasanız eksiye düşmüyor.")).toBeNull();
+    expect(screen.queryByText("13 hafta içinde bakiye eksiye düşmüyor.")).toBeNull();
+    expect(document.body.textContent).toContain("Girilmiş ödeme ya da alacak yok; yalnız ekstre geçmişinden çıkarılan tahmini çıkışlarla");
+  });
+
+  it("a payload that does not say what the route rests on is not called reassuring either", async () => {
+    getCashRadar.mockResolvedValue(radar([week(1, 100_000), week(2, 120_000)]));
+    show();
+    await screen.findByText(/geçmişte tekrarlayan çıkışlarla hesaplandı/);
+    expect(screen.queryByText("Önümüzdeki haftalarda kasanız eksiye düşmüyor.")).toBeNull();
+  });
+
+  it("a radar that could not be computed says why and shows no figure", async () => {
+    getCashRadar.mockResolvedValue(radar([], { unavailable: "hesaplanamadı: veri tabanı şu an meşgul", starting_cash_cents: null, starting_cash_as_of: null, opening_cash: null }));
+    show();
+    const note = await screen.findByTestId("radar-unavailable");
+    expect(note.textContent).toContain("Hesaplanamadı: veri tabanı şu an meşgul.");
+    expect(note.textContent).toContain("Rakam gösterilmiyor");
+    expect(screen.queryByText(/eksiye düşmüyor|eksiye düşüyor/)).toBeNull();
   });
 
   it("claims nothing without a starting balance", async () => {

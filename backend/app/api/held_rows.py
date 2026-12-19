@@ -213,10 +213,27 @@ async def answer_account_question(
     body: AccountAnswer, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> dict:
     try:
-        out = await account_identity.answer(
+        out = await account_identity.answer_for_file(
             db, _org(user), user.id, answer=body.answer, job_ids_a=body.job_ids_a,
             job_ids_b=body.job_ids_b, name_a=body.name_a, name_b=body.name_b, note=body.note,
         )
+    except account_identity.AnswerRefused as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    await db.commit()
+    return {"data": out, "error": None}
+
+
+class AccountUndo(BaseModel):
+    decision_id: str = Field(min_length=1, max_length=36)
+
+
+@router.post("/held-rows/account-questions/undo", dependencies=[Depends(require_decider)])
+async def undo_account_answer(
+    body: AccountUndo, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> dict:
+    """Owner or admin: take an answer back; the question is open again and the cash is what it was before the answer."""
+    try:
+        out = await account_identity.undo(db, _org(user), user.id, body.decision_id)
     except account_identity.AnswerRefused as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     await db.commit()

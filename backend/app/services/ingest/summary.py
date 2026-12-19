@@ -13,6 +13,19 @@ from __future__ import annotations
 from typing import Any
 
 
+def rows_read(counts: dict[str, Any] | None) -> int:
+    """The lines the reader took for ROWS: what "N satır okundu" counts (prova 8, finding 3b).
+
+    `read` is every physical line the reader was handed, and a text (PDF) statement hands over its title, column header,
+    address and page footer lines too, so six movements were announced as "12 satır okundu" beside "5 + 1" accounted for.
+    A line that is a title, a footer, a blank, a repeated header or the wrapped end of a row above is not a row and is not
+    counted; the invariant that every line has a bucket (`okuma.check`) still runs on `read`."""
+    c = counts or {}
+    return max(0, int(c.get("read", 0)) - sum(
+        int(c.get(k, 0)) for k in ("blank", "header_repeats", "non_row_lines", "continuation")
+    ))
+
+
 def ingest_summary(
     accepted: list[dict[str, Any]], registered: dict[str, Any], counts: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -20,7 +33,7 @@ def ingest_summary(
     assumed = sum(1 for r in accepted if r.get("currency_assumed"))
     assumed_codes = sorted({str(r["currency"]) for r in accepted if r.get("currency_assumed") and r.get("currency")})
     counts = counts or {}
-    read = int(counts.get("read", 0))
+    read = rows_read(counts)
     skipped = int(counts.get("summary_skipped", 0))
     transfers = int(counts.get("account_skipped", 0))
     lost = int(counts.get("unaccounted", 0))
