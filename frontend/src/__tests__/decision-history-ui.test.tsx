@@ -110,6 +110,18 @@ describe("karar geçmişi: a held row's and a duplicate answer can be taken back
     expect(within(li).getByTestId("history-change").textContent).toContain("Yön: belirsiz → Yön: Gelir");
   });
 
+  it("an opening-balance answer is on the row as the choice made, not as a rejection (prova 11)", async () => {
+    serve([heldRow({
+      outcome: "rejected", outcome_text: "Devir bakiyesi", question: "Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir giriş mi?",
+      answer: "Devir bakiyesi olarak işaretlendi; gelir sayılmadı", before_lines: ["Yön: Gelir"], after_lines: [],
+    })]);
+    view();
+    const li = (await screen.findAllByTestId("history-row"))[0];
+    expect(li.textContent).toContain("Devir bakiyesi");
+    expect(li.textContent).not.toContain("Reddedildi");
+    expect(within(li).getByTestId("history-question").textContent).toContain("Seçilen yanıt: Devir bakiyesi olarak işaretlendi; gelir sayılmadı");
+  });
+
   it("a row answer and a duplicate answer go to the one undo route; a withdrawn one has no button", async () => {
     post.mockResolvedValue({ data: { data: { withdrawn: 1 } } });
     serve([heldRow(), heldRow({ id: "hr-old", superseded_by_id: "hr" }), row("dup", { kind: "duplicate_resolution", outcome: "same_document" }), row("w", { kind: "held_row_resolution", outcome: "withdrawn" })]);

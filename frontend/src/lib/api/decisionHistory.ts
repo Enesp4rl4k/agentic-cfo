@@ -44,6 +44,8 @@ export interface HistoryRow {
   shown_text: string | null;
   shown_week_start: string | null;
   /** What was asked and what was chosen, in words (server-made); null for a kind that asks nothing. */
+  /** The badge word when the stored outcome is not the person's choice ("Devir bakiyesi" for a row answered as an opening balance). */
+  outcome_text?: string | null;
   question?: string | null;
   answer?: string | null;
   state: HistoryState | string;

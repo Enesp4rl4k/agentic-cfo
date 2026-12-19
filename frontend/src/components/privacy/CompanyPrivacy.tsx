@@ -158,7 +158,7 @@ export function CompanyPrivacy({ isOwner, initialExport, coolingOffDays, support
               className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
               autoComplete="off"
             />
-            <button type="button" disabled={typed.trim() !== phrase.text} onClick={() => void confirmErasure()} className="rounded-lg bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground disabled:opacity-50">
+            <button type="button" disabled={typed.trim().toLocaleLowerCase("tr") !== phrase.text.toLocaleLowerCase("tr")} onClick={() => void confirmErasure()} className="rounded-lg bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground disabled:opacity-50">
               {c.eraseConfirm}
             </button>
           </div>

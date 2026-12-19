@@ -180,6 +180,8 @@ export type MessageTree = {
     weekDetailCollections: string;
     weekDetailChequeIn: string;
     weekChequeIn: string;
+    weekChequeOut: string;
+    curveCheque: string;
     weekDetailChequeOut: string;
     chequeIfCollected: string;
     chequeGapLowest: string;
@@ -5002,6 +5004,8 @@ export const en: MessageTree = {
     weekDetailCollections: "Collections",
     weekDetailChequeIn: "Cheque/note received · only if collected",
     weekChequeIn: "cheque, only if collected: {amount}",
+    weekChequeOut: "cheque/note we gave: {amount}",
+    curveCheque: "Dashed line: if the cheque is collected",
     weekDetailChequeOut: "Cheques/notes we gave",
     chequeIfCollected: "if the cheque is collected",
     chequeGapLowest: "This assumes the cheque is collected; if it is not, the lowest point is {amount}.",
@@ -9183,6 +9187,7 @@ export const en: MessageTree = {
       sign_inverted: "Sign is inverted",
       verified: "Verified",
       unverified: "Could not be verified",
+      weak: "Verified on assumption only",
       accept_a: "View A accepted",
       accept_b: "View B accepted",
       custom: "Custom decision",
@@ -9918,7 +9923,7 @@ export const en: MessageTree = {
       deleteButton: "Delete my account",
       working: "Saving…",
       scheduled: "Deletion scheduled: it will happen on {date}. You can cancel until then.",
-      soleOwner: "You are the only owner of this company. Transfer ownership first, or start the erasure of the company's data.",
+      soleOwner: "You are the only owner of this company, so the account is not deleted on its own. First ask for the company's data to be erased below. When the company is erased, accounts that belong only to it are erased with it; you do not need to delete the account separately.",
       wrongEmail: "The address you typed must be the one on your account.",
       failed: "The request could not be made. Try again in a moment.",
     },
@@ -9939,7 +9944,7 @@ export const en: MessageTree = {
       eraseTitle: "Ask for the company's data to be erased",
       eraseIntro: "{days} days after you confirm, the company's personal data is erased; accounting records are kept for the statutory period but their personal fields are cleared; uploaded files are deleted. This cannot be undone; you can cancel while you wait.",
       eraseRequest: "Create an erasure request",
-      erasePhrase: "To confirm, type: {phrase}",
+      erasePhrase: "To confirm, type the company name exactly: {phrase}",
       eraseConfirm: "Confirm the erasure",
       eraseScheduled: "Erasure scheduled: it will happen on {date}.",
       eraseCancel: "Cancel the request",

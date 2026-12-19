@@ -57,6 +57,9 @@ export function RadarCurve({
     : copy.curveAriaFlat;
   const step = weeks.length > 1 ? width / (weeks.length - 1) : width;
   const labelEvery = weeks.length > 9 ? 2 : 1;
+  // The line is drawn as if every received cheque is collected: from the first such week on it is dashed and said so.
+  const chequeAt = weeks.findIndex((w) => w.cheque_inflow_cents > 0);
+  const dashed = known && chequeAt >= 0 ? chequeAt : -1;
 
   return (
     <figure className="m-0 space-y-3">
@@ -65,6 +68,12 @@ export function RadarCurve({
           <span className="inline-block h-[3px] w-[22px] bg-foreground" aria-hidden="true" />
           {known ? copy.curveUnit : copy.curveMovementUnit}
         </span>
+        {dashed >= 0 && (
+          <span className="inline-flex items-center gap-2" data-testid="curve-cheque-legend">
+            <span className="inline-block w-[22px] border-t-[3px] border-dashed border-foreground" aria-hidden="true" />
+            {copy.curveCheque}
+          </span>
+        )}
         <span className="ml-auto inline-flex items-center gap-2">
           <span
             className="inline-block h-2.5 w-2.5 rounded-sm"
@@ -113,13 +122,24 @@ export function RadarCurve({
           ) : null,
         )}
         <polyline
-          points={polyline(geo.points)}
+          points={polyline(dashed >= 0 ? geo.points.slice(0, dashed) : geo.points)}
           fill="none"
           stroke="var(--foreground)"
           strokeWidth={3}
           strokeLinejoin="round"
           strokeLinecap="round"
         />
+        {dashed >= 0 && (
+          <polyline
+            points={polyline(geo.points.slice(Math.max(0, dashed - 1)))}
+            fill="none"
+            stroke="var(--foreground)"
+            strokeWidth={3}
+            strokeDasharray="9 7"
+            strokeLinejoin="round"
+            data-testid="curve-cheque-dashed"
+          />
+        )}
         {geo.points.map((p, i) => {
           const week = weeks[i];
           const isLow = goesNegative && i === geo.lowIndex;

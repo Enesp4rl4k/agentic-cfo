@@ -30,6 +30,7 @@ export const WAITING_KEYS = {
 export const APPROVAL_AFFECTED_KEYS: readonly (readonly string[])[] = [
   ...Object.values(WAITING_KEYS),
   ["cash-radar"],
+  ["monday-briefing"],
   ["ledger-summary"],
 ];
 

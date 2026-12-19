@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { GuestSampleBadge } from "@/components/demo/GuestSampleBadge";
 import { PageHead } from "@/components/brand-app/PageHead";
+import { invalidateLedgerReaders } from "@/hooks/useLedgerRefresh";
 import { useI18n } from "@/hooks/useI18n";
 import { formatCurrencyExact } from "@/lib/utils";
 import { getJobStatus } from "@/lib/api/cfo";
@@ -83,9 +84,8 @@ export default function BekleyenKayitlarPage() {
     setFailed(false);
     setEditing(null);
     setDraft({});
-    for (const key of [HELD_KEY, ["base-currency"], ["cash-radar"], ["ledger-summary"]]) {
-      queryClient.invalidateQueries({ queryKey: key });
-    }
+    for (const key of [HELD_KEY, ["base-currency"]]) queryClient.invalidateQueries({ queryKey: key });
+    void invalidateLedgerReaders(queryClient);
   };
   const answer = useMutation({
     mutationFn: ({ release, action }: { release: boolean; action: HeldAction }) =>

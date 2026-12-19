@@ -162,6 +162,9 @@ OKUNAMAYAN_DOSYA_METNI = "Bu dosya okunamadı: içinde okunabilen bir tablo ya d
 OKUNAMAYAN_DOSYA_SOZLERI = frozenset({DOSYA_BOS_METNI, OKUNAMAYAN_DOSYA_METNI})
 
 
+DUZ_YAZI_METNI = "Bu dosyanın türünü anlayamadım: düz yazı gibi görünüyor, içinde sütunlu bir tablo yok. " + _BASKA_YOL
+
+
 def gorulen_basliklar(basliklar: list[str]) -> str:
     """The header cells of the file as the person wrote them (never more than a screenful, each cut short)."""
     dolu = [t[:40] for t in ("".join(c for c in h.strip() if c.isprintable()) for h in basliklar if h and h.strip()) if t]
@@ -320,6 +323,9 @@ def tani(veri: bytes, dosya_adi: str) -> Tanima:
         tablo = tabloyu_bul(rows, BILINEN, sayfa=ad)
         if tablo is not None:
             sonuclar.append(tabloyu_tani(tablo))
+    if not sonuclar and uzanti == "txt":
+        # Düz yazı: başlık listesi ve her türün sütunları yazının içinden çıkarılmaz; kısa söylenir, ne yapılacağı bir cümle.
+        return Tanima(TANINMADI, ozet=DUZ_YAZI_METNI)
     if not sonuclar:
         return Tanima(TANINMADI, ozet=anlayamadim_metni(_ilk_satir(sayfalar), [_eslestir(s, []) for s in S.SEMALAR]))
     fatura_sayfalari = [t for t in sonuclar if t.durum == KESIN and t.tur == S.ACIK_KALEM]

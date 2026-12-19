@@ -34,27 +34,38 @@ export function formatCurrencyExact(
   return formatMoney(value, currency, locale, unknownLabel, 2);
 }
 
+/**
+ * One written form of a negative amount for the screen and the paper: a real minus sign (U+2212, which does not
+ * break from its number the way a hyphen does) and no ordinary space between the number and its mark. A hyphen-minus
+ * let "-" sit alone at the end of one line and "₺25.748" start the next.
+ */
+export function unbreakable(text: string): string {
+  return text.replace(/^-/, "\u2212").replace(/ /g, "\u00a0");
+}
+
 function formatMoney(value: number, currency: string | null, locale: string, unknownLabel: string, maxFraction: 0 | 2): string {
   // With kuruş the amount always shows both digits ("61.500,50", never "61.500,5"); whole amounts stay whole.
   const minFraction = maxFraction === 2 && Math.abs(value * 100 - Math.round(value * 100)) < 1e-6 && Math.round(value * 100) % 100 !== 0 ? 2 : 0;
   const bare = new Intl.NumberFormat(locale, { minimumFractionDigits: minFraction, maximumFractionDigits: maxFraction });
-  if (currency === null) return bare.format(value);
+  if (currency === null) return unbreakable(bare.format(value));
   const code = currency.trim();
   if (/^[A-Za-z]{3}$/.test(code)) {
     try {
-      return new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency: code,
-        minimumFractionDigits: minFraction,
-        maximumFractionDigits: maxFraction,
-      }).format(value);
+      return unbreakable(
+        new Intl.NumberFormat(locale, {
+          style: "currency",
+          currency: code,
+          minimumFractionDigits: minFraction,
+          maximumFractionDigits: maxFraction,
+        }).format(value),
+      );
     } catch {
       // fall through: a code Intl rejects is as unknown as no code
     }
   }
   // A string that is not a currency code (the backend sends "?" for rows that name none): the number and
   // an explicit label, never a symbol. Guessing dollars or lira would put a wrong unit on a real amount.
-  return `${bare.format(value)} (${unknownLabel})`;
+  return `${unbreakable(bare.format(value))} (${unknownLabel})`;
 }
 
 /** A ratio as a percentage; one that was never computed (null) is "—", not 0%. */

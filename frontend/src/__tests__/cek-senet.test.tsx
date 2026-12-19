@@ -274,6 +274,23 @@ describe("Çek ve senetler page", () => {
     await waitFor(() => expect(getCashRadar.mock.calls.length).toBeGreaterThan(1));
   });
 
+  it("a cancelled cheque asks the briefing again with the radar: no screen keeps the old first-gap week (prova 11)", async () => {
+    getCekSenet.mockResolvedValue(listing([item()]));
+    cancelCekSenet.mockResolvedValue(undefined);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const spy = vi.spyOn(client, "invalidateQueries");
+    render(<QueryClientProvider client={client}><CekSenetPage /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "İptal et" }));
+    fireEvent.change(screen.getByLabelText("İptal gerekçesi"), { target: { value: "Yanlış girildi" } });
+    fireEvent.click(screen.getByRole("button", { name: "İptali kaydet" }));
+    await waitFor(() => expect(cancelCekSenet).toHaveBeenCalled());
+    await waitFor(() => {
+      const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
+      expect(keys).toContain(JSON.stringify(["cash-radar"]));
+      expect(keys).toContain(JSON.stringify(["monday-briefing"]));
+    });
+  });
+
   it("cancel asks for a reason and sends it; a reader gets no cancel button", async () => {
     getCekSenet.mockResolvedValue(listing([item()]));
     cancelCekSenet.mockResolvedValue(undefined);

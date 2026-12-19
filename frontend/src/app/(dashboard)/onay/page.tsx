@@ -18,6 +18,7 @@ import { DecisionHistoryToggle } from "@/components/decisions/DecisionHistoryTog
 import { HeldAnalysesSection } from "@/components/held-analyses/HeldAnalysesSection";
 import { WaitingSummary } from "@/components/approvals/WaitingSummary";
 import { ReviewQueueCard } from "@/components/command-center/ReviewQueueCard";
+import { invalidateLedgerReaders } from "@/hooks/useLedgerRefresh";
 import { useWaitingCounts } from "@/hooks/useWaitingCounts";
 import { OneTapQueue, type OneTapDecision } from "@/components/approvals/OneTapQueue";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
@@ -37,7 +38,6 @@ import { decidePlanChange, listPlanChanges, withdrawPlanChange } from "@/lib/api
 const SETTLEMENTS_KEY = ["ledger-settlements"];
 const DUPLICATES_KEY = ["ledger-duplicates"];
 const SUMMARY_KEY = ["ledger-summary"];
-const RADAR_KEY = ["cash-radar"];
 const PLAN_KEY = ["plan-changes", "pending"];
 
 const day = (iso: string) => iso.slice(0, 10);
@@ -87,9 +87,10 @@ function OnayContent() {
 
   const refreshed = () => {
     setActionFailed(false);
-    for (const key of [SETTLEMENTS_KEY, DUPLICATES_KEY, SUMMARY_KEY, RADAR_KEY, PLAN_KEY]) {
+    for (const key of [SETTLEMENTS_KEY, DUPLICATES_KEY, SUMMARY_KEY, PLAN_KEY]) {
       queryClient.invalidateQueries({ queryKey: key });
     }
+    void invalidateLedgerReaders(queryClient);
   };
   const settle = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "confirm" | "reject" }) => resolveSettlement(id, action),

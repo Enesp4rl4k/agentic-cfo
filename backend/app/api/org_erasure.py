@@ -36,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.access import ensure_tenant, is_platform_operator, require_platform_operator
 from app.api.auth import get_current_user
 from app.config import get_settings
+from app.core.turkish import fold
 from app.database import get_db
 from app.models.erasure_record import OrgErasureRecord, OrgErasureRequest
 from app.models.in_app_notification import InAppNotification
@@ -84,7 +85,19 @@ def _require_mode_allowed(mode: str) -> None:
 
 
 def _phrase(slug: str) -> str:
+    """The operator's phrase (a platform person working from the runbook): `ERASE <slug>`."""
     return f"ERASE {slug}"
+
+
+def _owner_phrase(org: Organization) -> str:
+    """What the owner types to confirm, in Turkish and in words they know: the company's own name ("SİL" for a name too short to be a check)."""
+    name = (org.name or "").strip()
+    return name if len(name) >= 3 else "SİL"
+
+
+def _owner_confirms(typed: str, org: Organization) -> bool:
+    """Case and Turkish letters do not decide (i/İ/ı); the words do."""
+    return fold(typed.strip()) == fold(_owner_phrase(org))
 
 
 async def _refuse_while_subscribed(db: AsyncSession, org_id: str, *, operator: bool = False) -> None:
@@ -147,6 +160,18 @@ async def request_org_erasure(
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     await _refuse_while_subscribed(db, org_id)
     now = datetime.now(UTC)
+    # A second press on "request" is not a second request: the one still waiting for its confirmation is the answer.
+    waiting = (await db.execute(
+        select(OrgErasureRequest).where(
+            OrgErasureRequest.target_org_id == org_id, OrgErasureRequest.scope == "org",
+            OrgErasureRequest.status == erasure_flow.PENDING, OrgErasureRequest.mode == body.mode,
+            OrgErasureRequest.requested_by_user_id == str(current_user.id),
+        ).order_by(OrgErasureRequest.requested_at.desc())
+    )).scalars().all()
+    for old in waiting:
+        stamp = old.expires_at if old.expires_at.tzinfo else old.expires_at.replace(tzinfo=UTC)
+        if stamp > now:
+            return _asked(old, org)
     req = OrgErasureRequest(
         target_org_id=org_id, org_hash=hash_id("org", org_id), mode=body.mode, status="pending",
         requested_by_user_id=str(current_user.id),
@@ -156,12 +181,16 @@ async def request_org_erasure(
     db.add(req)
     await db.commit()
     logger.info("org erasure requested: request=%s mode=%s", req.id, body.mode)
+    return _asked(req, org)
+
+
+def _asked(req: OrgErasureRequest, org: Organization) -> dict[str, Any]:
     window = erasure_flow.cooling_off("owner")
     return {
         "data": {
-            "request_id": req.id, "status": "pending", "mode": body.mode,
+            "request_id": req.id, "status": "pending", "mode": req.mode,
             "expires_at": req.expires_at.isoformat(),
-            "confirmation_phrase": _phrase(org.slug),
+            "confirmation_phrase": _owner_phrase(org),
             "irreversible": True,
             "cooling_off_days": window.days,
             "note": "The organisation owner must confirm with the phrase. Nothing is erased yet. An active paid "
@@ -194,7 +223,7 @@ async def confirm_org_erasure(
         await db.commit()
         raise HTTPException(status_code=409, detail="Talebin süresi doldu; yeniden talep edin.")
     org = await db.get(Organization, str(req.target_org_id))
-    if org is None or body.confirmation_phrase.strip() != _phrase(org.slug):
+    if org is None or not _owner_confirms(body.confirmation_phrase, org):
         raise HTTPException(status_code=422, detail="Onay ifadesi eşleşmiyor.")
     await _refuse_while_subscribed(db, str(req.target_org_id))
 

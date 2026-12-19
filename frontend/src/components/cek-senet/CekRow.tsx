@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/hooks/useI18n";
 import { CEK_KEY } from "@/hooks/useCekSenet";
-import { RADAR_KEY } from "@/hooks/useBuHaftaRadar";
+import { invalidateLedgerReaders } from "@/hooks/useLedgerRefresh";
 import { cancelCekSenet, type CekItem } from "@/lib/api/cek-senet";
 import { formatFullDay } from "@/lib/cek-senet";
 
@@ -20,7 +20,7 @@ export function CekRow({ item, canEdit, locale, fmt }: Readonly<{ item: CekItem;
   const [reason, setReason] = useState("");
   const cancel = useMutation({
     mutationFn: () => cancelCekSenet(item.id, reason),
-    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: CEK_KEY }), client.invalidateQueries({ queryKey: RADAR_KEY })]),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: CEK_KEY }), invalidateLedgerReaders(client)]),
   });
   const statusText = {
     not_due: copy.statusNotDue,

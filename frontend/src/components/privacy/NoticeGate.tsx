@@ -66,7 +66,7 @@ export function NoticeGate({ children }: { children: ReactNode }) {
     return (
       <>
         {waiting.length > 0 && (
-          <p role="status" className="m-0 border-b border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+          <p role="status" className="m-0 border-b border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground print:hidden">
             {waiting.map((n) => g.notPublished.replace("{doc}", n.label)).join(" ")}
           </p>
         )}
