@@ -17,7 +17,7 @@ import os
 import shutil
 import uuid
 from collections import Counter
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.data_ingestion import _belgeyi_al, _uncertain_rows_wait
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
+from app.core.clock import business_today
 from app.services.account_question import new_rows, rows_to_wait
 from app.services.account_scope import scope_of_result
 from app.services.ingest import schemas as S
@@ -197,7 +198,7 @@ async def _tekrarlar(
 def ileri_tarihli(satirlar: list[dict[str, Any]], bugun: date | None = None) -> dict[str, Any]:
     """The rows dated after today, as a fact for the preview ("N rows are dated after today, the latest D"). Nothing is blocked:
     a statement may carry a value date ahead of the upload day; the person is told so, not stopped."""
-    gun = bugun or datetime.now(UTC).date()
+    gun = bugun or business_today()
     ilerisi = sorted(g for g in (_gun(r) for r in satirlar) if g and g > gun.isoformat())
     return {"adet": len(ilerisi), "son": ilerisi[-1] if ilerisi else None}
 
