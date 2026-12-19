@@ -234,7 +234,7 @@ describe("Bu hafta", () => {
     expect(await within(recv).findByText("Arandı: 12 Aralık")).toBeTruthy();
     expect(markReceivableChased).toHaveBeenCalledWith("r1", "Salı aradım", null);
     expect(recv.textContent).toContain("Salı aradım");
-    expect(recv.textContent).toContain("Sizin beyanınız; ödeme alındığı anlamına gelmez");
+    expect(recv.textContent).toContain("Sizin girdiğiniz bilgi; ödeme alındığı anlamına gelmez");
     expect(getCashRadar.mock.calls.length).toBe(radarCalls);
     fireEvent.click(within(recv).getByText("Geri al"));
     await waitFor(() => expect(within(recv).queryByText("Arandı: 12 Aralık")).toBeNull());

@@ -31,7 +31,7 @@ export function niceStep(range: number, target = 3): number {
   return mult * pow;
 }
 
-export function buildCurve(values: number[]): CurveGeometry {
+export function buildCurve(values: number[], width: number = CURVE_WIDTH): CurveGeometry {
   const lo = Math.min(0, ...values);
   const hi = Math.max(0, ...values);
   const step = niceStep(hi - lo);
@@ -43,7 +43,7 @@ export function buildCurve(values: number[]): CurveGeometry {
 
   const n = values.length;
   const points = values.map((value, i) => ({
-    x: n <= 1 ? CURVE_WIDTH / 2 : (i / (n - 1)) * CURVE_WIDTH,
+    x: n <= 1 ? width / 2 : (i / (n - 1)) * width,
     y: yOf(value),
     value,
   }));
@@ -66,3 +66,8 @@ export function buildCurve(values: number[]): CurveGeometry {
 export function polyline(points: CurvePoint[]): string {
   return points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 }
+
+/** Plot widths: the wide one for a desktop card, the narrow one that fits all weeks in a phone-width card (no scrolling). */
+export const CURVE_WIDTH_NARROW = 300;
+/** Room left of the plot for the axis numbers (plain Turkish form, e.g. "−1.000.000"). */
+export const CURVE_LEFT = 88;

@@ -194,6 +194,10 @@ class RadarWeekOut(BaseModel):
     payables: list[RadarItemOut]
     inflow_basis: BasisSplitOut
     outflow_basis: BasisSplitOut
+    # Cheques/notes entered by a person, inside the inflow/outflow above, and the balance if no received cheque is collected.
+    cheque_inflow_cents: int = 0
+    cheque_outflow_cents: int = 0
+    end_balance_without_cheques_cents: int = 0
 
 
 class RadarActionOut(BaseModel):
@@ -266,6 +270,19 @@ class OtherCurrencyTotalOut(BaseModel):
     tax_payable_cents: int = 0
 
 
+class ChequeRouteOut(BaseModel):
+    """What the entered cheques change in the route: they are not in today's balance, only in their due week, if collected."""
+
+    received_cents: int
+    given_cents: int
+    gap_depends: bool
+    lowest_depends: bool
+    end_depends: bool
+    phrase: str
+    gap_week_without: int | None = None
+    lowest_cents_without: int
+
+
 class InflowScopeOut(BaseModel):
     """What the radar's inflows are: only recorded open receivables, never new sales; the count and total behind it."""
 
@@ -276,6 +293,10 @@ class InflowScopeOut(BaseModel):
     statement: str
     no_receivables: str | None = None
     included_line: str
+    # Received cheques/notes among the inflows (counted only if collected): count, cents and the sentence that says so.
+    cheque_count: int = 0
+    cheque_cents: int = 0
+    cheque_line: str | None = None
     # Past-due receivables (not an inflow: no day to collect) and payables (written into week 1), with counts and amounts.
     overdue_line: str | None = None
     text: str
@@ -315,6 +336,7 @@ class CashRadarOut(BaseModel):
     ledger_update: str | None = None
     inflow_scope: InflowScopeOut | None = None
     held_open_invoices: HeldOpenInvoicesOut | None = None
+    cheque_route: ChequeRouteOut | None = None
     anchor_date: str
     starting_cash_cents: int | None
     starting_cash_as_of: str | None

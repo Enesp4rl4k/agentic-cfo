@@ -11,7 +11,7 @@ KIND_LABELS: dict[str, str] = {
     "settlement_match": "Banka eşleşmesi",
     "held_run_release": "Bekleyen analiz kararı",
     "held_row_resolution": "Bekleyen satır yanıtı",
-    "balance_reverification": "Bakiye zincirinin yeniden doğrulanması",
+    "balance_reverification": "Satır bakiyelerinin yeniden kontrolü",
     "account_identity": "Hesap kimliği",
     "own_transfer": "Hesaplar arası aktarım",
     "base_currency_confirmation": "Şirket para birimi",

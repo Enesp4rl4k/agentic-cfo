@@ -92,3 +92,10 @@ export function notInRadar(items: readonly CekItem[], radar: Pick<CashRadar, "we
 export function formatFullDay(iso: string, locale: string): string {
   return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
+
+/** Which directions the radar actually holds an open cheque or note of: the page says what the radar does with each. */
+export function placedDirections(items: readonly CekItem[], radar: Pick<CashRadar, "weeks">): { receivable: boolean; payable: boolean } {
+  const held = new Set<string>(radar.weeks.flatMap((w: Week) => [...w.receivables, ...w.payables].map((r) => r.id)));
+  const open = items.filter((i) => i.status !== "matched" && held.has(i.id));
+  return { receivable: open.some((i) => i.direction === "receivable"), payable: open.some((i) => i.direction === "payable") };
+}

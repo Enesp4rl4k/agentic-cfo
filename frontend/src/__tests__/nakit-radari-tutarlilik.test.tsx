@@ -142,7 +142,7 @@ describe("Girişlerin kapsamı", () => {
     getMondayBriefing.mockResolvedValue(null);
     getCashRadar.mockResolvedValue(radar({ shortfall: gap, inflow_scope: scope() }));
     show();
-    expect(await screen.findByText(/Kasan 3\. haftada eksiye düşüyor/)).toBeTruthy();
+    expect(await screen.findByText(/Kasanız 3\. haftada eksiye düşüyor/)).toBeTruthy();
     expect(screen.getByTestId("inflow-scope").textContent).toContain("Dahil edilen girişler: 2 kalem, ₺150.000,00.");
   });
 });

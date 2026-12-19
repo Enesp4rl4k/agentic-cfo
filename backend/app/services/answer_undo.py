@@ -87,6 +87,7 @@ async def _take_from_ledger(db: AsyncSession, org_id: str, job_id: str, tx: Tran
         decided = (await db.execute(select(Decision.id).where(
             Decision.org_id == org_id, Decision.kind == DecisionKind.DUPLICATE_RESOLUTION.value, Decision.target_id == row.id,
         ).limit(1))).first()
+        decided = decided or await _group_decided(db, org_id, str(row.id))
         if tied or (item is not None and item.paid_cents) or decided:
             raise UndoRefused("Bu satıra bağlı bir banka eşleşmesi ya da başka bir karar var; önce onu geri alın.")
         if item is not None:
@@ -147,8 +148,14 @@ async def undo_row_answer(db: AsyncSession, org_id: str, user_id: str, decision_
     return {"withdrawn": 1, "kind": "held_row", "balance_proof": proof}
 
 
-async def undo_duplicate_answer(db: AsyncSession, org_id: str, user_id: str, decision_id: str) -> dict[str, Any]:
-    """Put a "same row as another upload?" answer back to the question. No commit. Raises `UndoRefused`."""
+async def _group_decided(db: AsyncSession, org_id: str, row_id: str) -> bool:
+    """A standing one-answer-for-many-rows decision (`duplicate_resolution.settle_group`) names this row."""
+    rows, _ = await list_decisions(db, org_id, kind=DecisionKind.DUPLICATE_RESOLUTION.value, current_only=True, limit=500)
+    return any(row_id in ((d.after or {}).get("batch") or {}) for d in rows)
+
+
+async def _put_row_back(db: AsyncSession, user_id: str, row_id: str, org_id: str, *, keep: bool, effect: Any) -> None:
+    """One row of a "same row as another upload?" answer goes back to the question. Raises `UndoRefused`."""
     from app.services.ledger_documents import (
         ACTIVE,
         EXCLUDED,
@@ -157,12 +164,9 @@ async def undo_duplicate_answer(db: AsyncSession, org_id: str, user_id: str, dec
         drop_open_item,
     )
 
-    d = await _standing(db, org_id, DecisionKind.DUPLICATE_RESOLUTION, decision_id, DUPLICATE_OUTCOMES)
-    row = await db.get(CanonicalTransaction, d.target_id)
-    keep = d.outcome == "kept_separate"
+    row = await db.get(CanonicalTransaction, row_id)
     if row is None or str(row.org_id) != org_id or row.ledger_status != (ACTIVE if keep else EXCLUDED):
         raise UndoRefused("Bu kayıt artık bu yanıtın durumunda değil; geri alınamaz.")
-    effect = (d.after or {}).get("open_item")
     if keep:
         if effect == "opened":
             try:
@@ -174,6 +178,24 @@ async def undo_duplicate_answer(db: AsyncSession, org_id: str, user_id: str, dec
     elif effect != "unchanged":
         raise UndoRefused("Bu yanıt bir açık kalemi kaldırmıştı; geri alınamaz.")
     row.ledger_status = POSSIBLE_DUPLICATE
+
+
+async def undo_duplicate_answer(db: AsyncSession, org_id: str, user_id: str, decision_id: str) -> dict[str, Any]:
+    """Put a "same row as another upload?" answer back to the question. No commit. Raises `UndoRefused`.
+
+    An answer given for several rows at once (`duplicate_resolution.settle_group`) is ONE decision and goes back as one:
+    every row or none (a refusal on any row writes nothing: the caller rolls the transaction back), then ONE `withdrawn`
+    decision, so no half state is ever visible."""
+    d = await _standing(db, org_id, DecisionKind.DUPLICATE_RESOLUTION, decision_id, DUPLICATE_OUTCOMES)
+    keep = d.outcome == "kept_separate"
+    batch = (d.after or {}).get("batch")
+    if isinstance(batch, dict) and batch:
+        for row_id, effect in batch.items():
+            await _put_row_back(db, user_id, str(row_id), org_id, keep=keep, effect=effect)
+        await db.flush()
+        await _withdraw(db, org_id, user_id, d, "ledger_rows")
+        return {"withdrawn": 1, "kind": "duplicate", "rows": len(batch)}
+    await _put_row_back(db, user_id, d.target_id, org_id, keep=keep, effect=(d.after or {}).get("open_item"))
     await db.flush()
     await _withdraw(db, org_id, user_id, d, "ledger_row")
     return {"withdrawn": 1, "kind": "duplicate"}

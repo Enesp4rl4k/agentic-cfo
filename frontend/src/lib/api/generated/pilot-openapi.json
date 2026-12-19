@@ -610,6 +610,16 @@
             "title": "Beyond Horizon Cents",
             "type": "integer"
           },
+          "cheque_route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChequeRouteOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "currency": {
             "default": "TRY",
             "title": "Currency",
@@ -828,6 +838,61 @@
           "verdict"
         ],
         "title": "CashRadarOut",
+        "type": "object"
+      },
+      "ChequeRouteOut": {
+        "description": "What the entered cheques change in the route: they are not in today's balance, only in their due week, if collected.",
+        "properties": {
+          "end_depends": {
+            "title": "End Depends",
+            "type": "boolean"
+          },
+          "gap_depends": {
+            "title": "Gap Depends",
+            "type": "boolean"
+          },
+          "gap_week_without": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap Week Without"
+          },
+          "given_cents": {
+            "title": "Given Cents",
+            "type": "integer"
+          },
+          "lowest_cents_without": {
+            "title": "Lowest Cents Without",
+            "type": "integer"
+          },
+          "lowest_depends": {
+            "title": "Lowest Depends",
+            "type": "boolean"
+          },
+          "phrase": {
+            "title": "Phrase",
+            "type": "string"
+          },
+          "received_cents": {
+            "title": "Received Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "received_cents",
+          "given_cents",
+          "gap_depends",
+          "lowest_depends",
+          "end_depends",
+          "phrase",
+          "lowest_cents_without"
+        ],
+        "title": "ChequeRouteOut",
         "type": "object"
       },
       "CurrencyPartsOut": {
@@ -1404,6 +1469,27 @@
       "InflowScopeOut": {
         "description": "What the radar's inflows are: only recorded open receivables, never new sales; the count and total behind it.",
         "properties": {
+          "cheque_cents": {
+            "default": 0,
+            "title": "Cheque Cents",
+            "type": "integer"
+          },
+          "cheque_count": {
+            "default": 0,
+            "title": "Cheque Count",
+            "type": "integer"
+          },
+          "cheque_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cheque Line"
+          },
           "currency": {
             "title": "Currency",
             "type": "string"
@@ -2760,8 +2846,23 @@
       },
       "RadarWeekOut": {
         "properties": {
+          "cheque_inflow_cents": {
+            "default": 0,
+            "title": "Cheque Inflow Cents",
+            "type": "integer"
+          },
+          "cheque_outflow_cents": {
+            "default": 0,
+            "title": "Cheque Outflow Cents",
+            "type": "integer"
+          },
           "end_balance_cents": {
             "title": "End Balance Cents",
+            "type": "integer"
+          },
+          "end_balance_without_cheques_cents": {
+            "default": 0,
+            "title": "End Balance Without Cheques Cents",
             "type": "integer"
           },
           "end_date": {

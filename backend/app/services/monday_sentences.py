@@ -130,7 +130,7 @@ def _generate_deterministic_sentences(
     elif balance_known:
         label = "son bilinen bakiye" if balance_stale else "bakiye"
         sentence_1 = (
-            f"Bu hafta nakit pozisyonunuzda önemli bir net hareket beklenmemektedir "
+            f"Radardaki kalemlere göre bu hafta kasada büyük bir hareket görünmüyor "
             f"({label}: {_fmt(end_balance_cents, currency)}{note})."
         )
     elif move:
@@ -163,8 +163,11 @@ def _generate_deterministic_sentences(
             f"{_fmt(approaching_amount_cents, currency)} tutarındaki {approaching_title} ödemesidir."
         )
     else:
+        # "No tax shown" is not reassurance while no tax was entered: say that it was not entered.
         sentence_2 = (
-            "Radarda bu hafta vadesi gelen bir vergi veya kritik tedarikçi ödemesi görünmüyor."
+            "Radarda bu hafta vadesi gelen bir ödeme görünmüyor; vergi girilmedi."
+            if missing_essentials is None or "tax" in missing_essentials
+            else "Radarda bu hafta vadesi gelen bir vergi veya büyük tedarikçi ödemesi görünmüyor."
         )
 
     # Sentence 3: Single Most Important Action
@@ -211,7 +214,7 @@ def _generate_deterministic_sentences(
             items = "; ".join(lower_first(x).replace(": ", " — ", 1) for x in not_included)
             sentence_3 += f" Radara dahil değil: {items}."
     else:
-        sentence_3 = "Radarda görünen kalemlerle bu hafta acil bir nakit açığı eylemi gerekmiyor."
+        sentence_3 = "Radardaki kalemlerle bu hafta nakit açığı görünmüyor."
         if horizon_estimated_share > ESTIMATED_MAJORITY:
             sentence_3 += " Beklenen girişlerin çoğu tahmine dayandığı için bu kesin değildir."
         if not_included:

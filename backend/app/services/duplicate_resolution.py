@@ -20,6 +20,7 @@ Two decisions, never one:
 """
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -106,6 +107,18 @@ async def propose_alias(
     return AliasProposal(alias, canonical, mine.counterparty if mine else None, theirs.counterparty if theirs else None)
 
 
+async def _apply(db: AsyncSession, *, user: User, row: CanonicalTransaction, action: str) -> tuple[str, list[str]]:
+    """What a resolved row does to the books (its open item opens or goes). Returns (open_item effect, rejected proposals).
+    Raises `MatchedMoney` (see `drop_open_item`). No decision is recorded here."""
+    if action == "keep":
+        opened = await open_item_for_row(db, row)
+        if opened:
+            await reconcile_org(db, str(row.org_id))
+        return ("opened" if opened else "unchanged"), []
+    outcome, rejected = await drop_open_item(db, row, str(user.id))
+    return ("removed" if outcome == "removed" else "unchanged"), rejected
+
+
 async def settle_resolution(
     db: AsyncSession, *, user: User, row: CanonicalTransaction, action: str
 ) -> dict[str, Any]:
@@ -118,13 +131,7 @@ async def settle_resolution(
     if match is not None and str(match.org_id) != org_id:
         match = None
     keep = action == "keep"
-    opened, outcome, rejected = False, "unchanged", []
-    if keep:
-        opened = await open_item_for_row(db, row)
-        if opened:
-            await reconcile_org(db, org_id)
-    else:
-        outcome, rejected = await drop_open_item(db, row, str(user.id))
+    effect, rejected = await _apply(db, user=user, row=row, action=action)
     evidence = [{"type": "ledger_row", "id": str(row.id)}]
     if match is not None:
         evidence.append({"type": "ledger_row", "id": str(match.id)})
@@ -134,8 +141,7 @@ async def settle_resolution(
         decided_via=DecidedVia.HUMAN, decided_by=str(user.id), evidence_refs=evidence,
         before={"ledger_status": "possible_duplicate", "source_record_id": row.source_record_id},
         # What it did to the open item is kept so that the answer can be taken back (`answer_undo`).
-        after={"ledger_status": "active" if keep else "excluded",
-               "open_item": "opened" if opened else ("removed" if outcome == "removed" else "unchanged")},
+        after={"ledger_status": "active" if keep else "excluded", "open_item": effect},
     )
     proposal = None
     if not keep:
@@ -144,13 +150,36 @@ async def settle_resolution(
         except AliasRefused:
             proposal = None
     return {
-        "open_item": "opened" if opened else ("removed" if outcome == "removed" else "unchanged"),
+        "open_item": effect,
         "rejected_proposals": rejected,
         "decision_id": str(decision.id),
         # Excluding is not a statement about suppliers. A person who thinks these two names are one
         # supplier confirms it separately (POST /ledger/counterparty-aliases) after reading this text.
         "proposed_alias": proposal,
     }
+
+
+async def settle_group(
+    db: AsyncSession, *, user: User, rows: list[CanonicalTransaction], action: str
+) -> dict[str, Any]:
+    """One person's ONE answer for several rows (a file's "same account / other account"): every row is settled and ONE
+    decision is recorded for the whole answer, so the history holds one entry and `answer_undo` takes all of it back at
+    once. `after["batch"]` keeps each row's effect on its open item (what the undo needs). Does not commit; raises
+    `MatchedMoney` for the first row money is tied to (the caller rolls everything back)."""
+    org_id = str(rows[0].org_id)
+    keep = action == "keep"
+    effects: dict[str, str] = {}
+    for row in rows:
+        effects[str(row.id)], _ = await _apply(db, user=user, row=row, action=action)
+    decision = await record_decision(
+        db, org_id=org_id, kind=DecisionKind.DUPLICATE_RESOLUTION, target_type="ledger_rows",
+        target_id=str(uuid.uuid4()), outcome="kept_separate" if keep else "same_document",
+        decided_via=DecidedVia.HUMAN, decided_by=str(user.id),
+        evidence_refs=[{"type": "ledger_row", "id": str(r.id)} for r in rows[:40]],
+        before={"ledger_status": "possible_duplicate"},
+        after={"ledger_status": "active" if keep else "excluded", "rows": len(rows), "batch": effects},
+    )
+    return {"decision_id": str(decision.id), "rows": len(rows), "open_items_opened": sum(v == "opened" for v in effects.values())}
 
 
 async def confirm_alias(db: AsyncSession, *, user: User, row: CanonicalTransaction) -> dict[str, Any]:

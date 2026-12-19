@@ -47,7 +47,8 @@ const listing = (items: CekItem[], over: Record<string, unknown> = {}) => ({
 });
 const week = (n: number, start: string, end: string, over: Record<string, unknown> = {}) => ({
   week: n, start_date: start, end_date: end, inflow_cents: 0, outflow_cents: 0, net_cents: 0, end_balance_cents: 0,
-  receivables: [], payables: [], inflow_basis: noBasis, outflow_basis: noBasis, ...over,
+  receivables: [], payables: [], inflow_basis: noBasis, outflow_basis: noBasis,
+  cheque_inflow_cents: 0, cheque_outflow_cents: 0, end_balance_without_cheques_cents: 0, ...over,
 });
 const radar = (over: Record<string, unknown> = {}) => ({
   anchor_date: "2025-01-10", currency: "TRY", starting_cash_cents: 100_000_00, starting_cash_as_of: "2025-01-09", opening_cash: openingCashFixture,
@@ -138,7 +139,7 @@ describe("Çek ve senetler page", () => {
     expect(totals).toHaveLength(2);
     expect(totals[0].textContent).toContain("3 adet");
     expect(totals[1].textContent).toContain("1 adet");
-    expect(within(pay).getAllByText("Sizin beyanınız").length).toBeGreaterThan(0);
+    expect(within(pay).getAllByText("Sizin girdiğiniz").length).toBeGreaterThan(0);
   });
 
   it("empty: explains what to add; a reader is told who can", async () => {
@@ -177,17 +178,30 @@ describe("Çek ve senetler page", () => {
     getCekSenet.mockResolvedValue(listing([item({ amount_cents: 50_000_00, due_date: "2025-01-12" })]));
     getCashRadar.mockResolvedValue(radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { end_balance_cents: 10_000_00, payables: [{ id: "i1" }] })] }));
     const first = show();
-    const cash = await screen.findByRole("region", { name: "Nakit ile bağlantısı: önümüzdeki 30 gün" });
+    const cash = await screen.findByRole("region", { name: "Nakit rotasındaki yeri: önümüzdeki 30 gün" });
     expect(await within(cash).findByText(/Bu hafta vadesi gelen verdiğimiz çek\/senet/)).toBeTruthy();
     expect(within(cash).getByText(/Bunlar ödendikten sonra hafta sonu öngörülen bakiye/).textContent).toContain("(nakit radarından)");
     // 500.000 due against a 100.000 balance: still no comparison sentence, since the balance already has it subtracted.
     expect(within(cash).queryByText(/büyük/)).toBeNull();
     expect(within(cash).queryByText("Hafta sonu öngörülen bakiye eksiye düşüyor.")).toBeNull();
-    expect(within(cash).getByText(/Nakit radarının tuttuğu çek\/senetler radara dahildir/)).toBeTruthy();
+    // A cheque we gave: not deducted from today's balance, an outflow in its due week.
+    expect(within(cash).getByText("Verdiğimiz çek/senet bugünkü bakiyeden düşülmedi; vadesinde Nakit rotasında çıkış olarak gösterilir.")).toBeTruthy();
+    expect(within(cash).queryByText(/tahsil edilirse/)).toBeNull();
     first.unmount();
     getCashRadar.mockResolvedValue(radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { end_balance_cents: -5_00, payables: [{ id: "i1" }] })] }));
     show();
     expect(await screen.findByText("Hafta sonu öngörülen bakiye eksiye düşüyor.")).toBeTruthy();
+  });
+
+  it("a cheque we are to collect: not in today's balance, in the cash route as 'if collected' (prova 10 bulgu 1)", async () => {
+    getCekSenet.mockResolvedValue(listing([item({ id: "r1", direction: "receivable", amount_cents: 50_000_00, due_date: "2025-01-15" })]));
+    getCashRadar.mockResolvedValue(radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { receivables: [{ id: "r1" }] })] }));
+    show();
+    const cash = await screen.findByRole("region", { name: "Nakit rotasındaki yeri: önümüzdeki 30 gün" });
+    expect(await within(cash).findByText("Bugünkü bakiyeye dahil değil; vadesinde Nakit rotasında 'tahsil edilirse' diye gösterilir.")).toBeTruthy();
+    // The old, contradictory sentence for an item the radar DOES hold must not appear.
+    expect(within(cash).queryByText(/ufkunun dışında/)).toBeNull();
+    expect(within(cash).queryByText(/Verdiğimiz çek\/senet bugünkü bakiyeden/)).toBeNull();
   });
 
   it("cash link: items the radar does not hold are named by group as not in that balance; unknown balance stays unknown", async () => {
@@ -198,7 +212,7 @@ describe("Çek ve senetler page", () => {
     ]));
     getCashRadar.mockResolvedValue(radar({ weeks: [week(1, "2025-01-10", "2025-01-16", { end_balance_cents: 90_000_00, payables: [{ id: "a" }] })] }));
     const first = show();
-    const cash = await screen.findByRole("region", { name: "Nakit ile bağlantısı: önümüzdeki 30 gün" });
+    const cash = await screen.findByRole("region", { name: "Nakit rotasındaki yeri: önümüzdeki 30 gün" });
     expect(await within(cash).findByText("1 kalem başka para biriminde olduğu için bu bakiyeye dahil değil.")).toBeTruthy();
     expect(within(cash).getByText("1 kalemin vade tarihi yok; bu bakiyeye dahil değil.")).toBeTruthy();
     first.unmount();
@@ -224,7 +238,7 @@ describe("Çek ve senetler page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Çek/senet ekle" }));
     const form = screen.getByRole("form", { name: "Çek/senet ekle" });
     for (const name of ["Tür", "Yön", "Para birimi"]) expect((within(form).getByLabelText(name) as HTMLSelectElement).value).toBe("");
-    expect(within(form).getByText(/sizin beyanınız olarak saklanır/)).toBeTruthy();
+    expect(within(form).getByText(/sizin girdiğiniz bilgi olarak saklanır/)).toBeTruthy();
     fireEvent.change(within(form).getByLabelText("Tür"), { target: { value: "cheque" } });
     fireEvent.change(within(form).getByLabelText("Yön"), { target: { value: "receivable" } });
     fireEvent.change(within(form).getByLabelText("Cari"), { target: { value: "Yeni Müşteri" } });
@@ -240,6 +254,24 @@ describe("Çek ve senetler page", () => {
     expect(addCekSenet.mock.calls[0][0]).toMatchObject({
       instrument: "cheque", direction: "receivable", counterparty: "Yeni Müşteri", amount_cents: 1_250_075, currency: "TRY", due_date: "2025-02-01",
     });
+  });
+
+  it("adding a cheque makes the page ask the cash radar again, so both screens tell one story (prova 10 bulgu 1)", async () => {
+    getCekSenet.mockResolvedValue(listing([item()]));
+    addCekSenet.mockResolvedValue({ id: "n1" });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Çek/senet ekle" }));
+    await waitFor(() => expect(getCashRadar).toHaveBeenCalledTimes(1));
+    const form = screen.getByRole("form", { name: "Çek/senet ekle" });
+    fireEvent.change(within(form).getByLabelText("Tür"), { target: { value: "cheque" } });
+    fireEvent.change(within(form).getByLabelText("Yön"), { target: { value: "receivable" } });
+    fireEvent.change(within(form).getByLabelText("Cari"), { target: { value: "Demir Yapı" } });
+    fireEvent.change(within(form).getByLabelText(/^Tutar/), { target: { value: "50.000" } });
+    fireEvent.change(within(form).getByLabelText("Para birimi"), { target: { value: "TRY" } });
+    fireEvent.change(within(form).getByLabelText("Vade"), { target: { value: "2025-02-01" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(addCekSenet).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(getCashRadar.mock.calls.length).toBeGreaterThan(1));
   });
 
   it("cancel asks for a reason and sends it; a reader gets no cancel button", async () => {

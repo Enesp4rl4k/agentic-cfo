@@ -76,7 +76,7 @@ describe("Toplu ekle", () => {
     await waitFor(() => expect(writeBulk).toHaveBeenCalledTimes(1));
     const sent = writeBulk.mock.calls[0][0] as { row_no: number; allow_duplicate: boolean }[];
     expect(sent.map((r) => [r.row_no, r.allow_duplicate])).toEqual([[2, false], [4, true]]);
-    expect(await screen.findByText(/2 çek\/senet eklendi\. Sizin beyanınız olarak saklandı/)).toBeTruthy();
+    expect(await screen.findByText(/2 çek\/senet eklendi\. Sizin girdiğiniz bilgi olarak saklandı/)).toBeTruthy();
   });
 
   it("the result state has exactly one Kapat button", async () => {

@@ -52,6 +52,7 @@ from app.services.gap_proposals import (
 )
 from app.services.held_open_invoices import held_open_invoices
 from app.services.payment_plan import effective_dates
+from app.services.radar_cheques import cheque_cents, cheque_route
 from app.services.radar_currency import other_currency_projections
 from app.services.radar_held import BasisSplit, HeldDocuments, held_documents
 from app.services.radar_inflow_scope import inflow_scope, overdue_line
@@ -123,6 +124,10 @@ class RadarWeek:
     payables: list[dict[str, Any]]
     inflow_basis: BasisSplit
     outflow_basis: BasisSplit
+    # Cheques and notes a person entered, inside inflow/outflow above; and the balance if no received cheque is collected.
+    cheque_inflow_cents: int = 0
+    cheque_outflow_cents: int = 0
+    end_balance_without_cheques_cents: int = 0
 
 
 @dataclass(frozen=True)
@@ -180,6 +185,8 @@ class CashRadar:
     verdict: dict[str, Any] = field(default_factory=dict)
     # Open invoices uploaded but held for the "who pays whom?" answer (`held_open_invoices`): in no figure, and said.
     held_open_invoices: dict[str, Any] | None = None
+    # What the entered cheques change in the route (`radar_cheques.cheque_route`); None when none falls in the weeks.
+    cheque_route: dict[str, Any] | None = None
     # Open invoices a bank movement may have paid (a proposal nobody answered): shown and named, and still counted in
     # every figure until a person confirms the match. `bank_matched_line` says it in one sentence; `week` is the radar
     # week (0-based) the amount is counted in, None when it is in no week (undated, overdue receivable, beyond).
@@ -458,12 +465,15 @@ async def compute_cash_radar(
 
     weeks: list[RadarWeek] = []
     running = balance["balance_cents"] if balance else 0
+    running_without = running  # the same route if no received cheque is collected (`radar_cheques`)
     lowest: tuple[int, int] | None = None  # (balance, week index)
     first_gap: int | None = None
     for i, (start, end) in enumerate(ranges):
         inflow = sum(r.amount_cents for r in receivables[i])
         outflow = sum(p.amount_cents for p in payables[i])
         running += inflow - outflow
+        cheque_in, cheque_out = cheque_cents(receivables[i]), cheque_cents(payables[i])
+        running_without += inflow - cheque_in - outflow
         if balance and running < 0:
             first_gap = i if first_gap is None else first_gap
             lowest = (running, i) if lowest is None or running < lowest[0] else lowest
@@ -480,8 +490,15 @@ async def compute_cash_radar(
                 payables=[asdict(p) for p in payables[i]],
                 inflow_basis=_split(receivables[i]),
                 outflow_basis=_split(payables[i]),
+                cheque_inflow_cents=cheque_in,
+                cheque_outflow_cents=cheque_out,
+                end_balance_without_cheques_cents=running_without,
             )
         )
+    route_with_cheques = cheque_route(
+        balance is not None, [w.end_balance_cents for w in weeks], [w.end_balance_without_cheques_cents for w in weeks],
+        [w.cheque_inflow_cents for w in weeks], [w.cheque_outflow_cents for w in weeks],
+    )
 
     shortfall: Shortfall | None = None
     if first_gap is not None and lowest is not None:
@@ -554,6 +571,7 @@ async def compute_cash_radar(
             ),
         ),
         held_open_invoices=held_invoices,
+        cheque_route=route_with_cheques,
         bank_matched=bank_matched,
         bank_matched_line=_bank_matched_line(bank_matched, cur),
     )

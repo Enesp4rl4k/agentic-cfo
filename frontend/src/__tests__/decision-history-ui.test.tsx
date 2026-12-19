@@ -161,7 +161,7 @@ describe("karar geçmişi page", () => {
     expect(lines.map((l) => l.textContent)).toEqual([
       expect.stringMatching(/₺1\.500 · borç · 2 olgu/), expect.stringMatching(/\$70 · borç · 1 olgu/),
     ]);
-    expect(screen.getByTestId("digest-not-a-measure").textContent).toBe("Bu sayılar bir başarı ölçüsü değildir.");
+    expect(screen.getByTestId("digest-not-a-measure").textContent).toBe("Bu sayılar yalnızca kayıtlı kararları sayar; sonucu ölçmez.");
     expect(text()).toContain("1 tanesinin sonradan kaydedilmiş bir olgusu var");
   });
 

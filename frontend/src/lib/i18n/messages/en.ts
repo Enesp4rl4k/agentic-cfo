@@ -178,6 +178,14 @@ export type MessageTree = {
     weekDetailTitle: string;
     weekDetailPayments: string;
     weekDetailCollections: string;
+    weekDetailChequeIn: string;
+    weekChequeIn: string;
+    weekDetailChequeOut: string;
+    chequeIfCollected: string;
+    chequeGapLowest: string;
+    chequeGapWeek: string;
+    chequeClear: string;
+    chequeClearMissing: string;
     weekDetailEmpty: string;
     weekDetailItem: string;
     weekDetailLate: string;
@@ -643,6 +651,7 @@ export type MessageTree = {
     cancelFailed: string;
     cashTitle: string;
     radarIncluded: string;
+    radarIncludedGiven: string;
     weekFact: string;
     weekBalance: string;
     radarSource: string;
@@ -4991,6 +5000,14 @@ export const en: MessageTree = {
     weekDetailTitle: "What makes up this week",
     weekDetailPayments: "Payments",
     weekDetailCollections: "Collections",
+    weekDetailChequeIn: "Cheque/note received · only if collected",
+    weekChequeIn: "cheque, only if collected: {amount}",
+    weekDetailChequeOut: "Cheques/notes we gave",
+    chequeIfCollected: "if the cheque is collected",
+    chequeGapLowest: "This assumes the cheque is collected; if it is not, the lowest point is {amount}.",
+    chequeGapWeek: "This assumes the cheque is collected; if it is not, the balance goes below zero in week {week} and the lowest point is {amount}.",
+    chequeClear: "If the cheque is collected the cash stays above zero; if it is not, it shows below zero in week {week}.",
+    chequeClearMissing: "{missing} not entered.",
     weekDetailEmpty: "No recorded movement for this week.",
     weekDetailItem: "Unnamed item",
     weekDetailLate: "overdue",
@@ -5458,7 +5475,8 @@ export const en: MessageTree = {
     cancelNote: "The cancellation is not erased: it stays in the decision record with its reason.",
     cancelFailed: "It could not be cancelled; a bank match may exist for it.",
     cashTitle: "Link to cash: the next 30 days",
-    radarIncluded: "The cheques and notes the cash radar holds are already in it; do not add them again.",
+    radarIncluded: "Not in today's balance; on its due date it shows in the cash route as 'if collected'.",
+    radarIncludedGiven: "A cheque or note we gave is not deducted from today's balance; on its due date it shows in the cash route as an outflow.",
     weekFact: "{start} – {end}",
     radarSource: "(from the cash radar)",
     negative: "The projected balance at week end goes below zero.",

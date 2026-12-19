@@ -152,6 +152,9 @@ SAFE: dict[str, tuple[str, Callable[[], None] | None]] = {
     "services/cash_radar.py::_split": (
         "splits the radar's items by basis; the radar only holds items in its own currency",
         _radar_items_are_one_currency),
+    "services/radar_cheques.py::cheque_cents": (
+        "adds the cheque rows among items of ONE radar week; the radar only holds items in its own currency",
+        _radar_items_are_one_currency),
     "services/monday_sentences.py::late_payer_dependency": (
         "adds this week's radar receivables of customers that are also overdue; the radar holds one currency",
         _radar_items_are_one_currency),

@@ -127,7 +127,7 @@ describe("words", () => {
   it("addresses the owner as 'siz' on every screen the run found mixing in 'sen'", () => {
     expect(tr.onay.subtitle).toBe("Sistem emin olmadığı kalemi tahmin etmez; seçimi size bırakır. Siz onaylamadan o kalem rotaya girmez.");
     expect(tr.bulten.savedDoneUnverified).toContain("Yaptığınızı bildirdiniz");
-    expect(tr.cashRadar.answerClear).toBe("Önümüzdeki haftalarda kasanız eksiye düşmüyor.");
+    expect(tr.cashRadar.answerClear).toBe("Girilen kalemlere göre kasa 13 hafta içinde eksiye düşmüyor.");
   });
 
   it("names the first breadcrumb step in Turkish, and shows no English or parameter name in the screens of the run", () => {

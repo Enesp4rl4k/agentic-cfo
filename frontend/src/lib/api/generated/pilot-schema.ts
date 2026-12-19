@@ -418,6 +418,7 @@ export interface components {
             base_state: string;
             /** Beyond Horizon Cents */
             beyond_horizon_cents: number;
+            cheque_route?: components["schemas"]["ChequeRouteOut"] | null;
             /**
              * Currency
              * @default TRY
@@ -487,6 +488,28 @@ export interface components {
             verdict: components["schemas"]["VerdictOut"];
             /** Weeks */
             weeks: components["schemas"]["RadarWeekOut"][];
+        };
+        /**
+         * ChequeRouteOut
+         * @description What the entered cheques change in the route: they are not in today's balance, only in their due week, if collected.
+         */
+        ChequeRouteOut: {
+            /** End Depends */
+            end_depends: boolean;
+            /** Gap Depends */
+            gap_depends: boolean;
+            /** Gap Week Without */
+            gap_week_without?: number | null;
+            /** Given Cents */
+            given_cents: number;
+            /** Lowest Cents Without */
+            lowest_cents_without: number;
+            /** Lowest Depends */
+            lowest_depends: boolean;
+            /** Phrase */
+            phrase: string;
+            /** Received Cents */
+            received_cents: number;
         };
         /** CurrencyPartsOut */
         CurrencyPartsOut: {
@@ -705,6 +728,18 @@ export interface components {
          * @description What the radar's inflows are: only recorded open receivables, never new sales; the count and total behind it.
          */
         InflowScopeOut: {
+            /**
+             * Cheque Cents
+             * @default 0
+             */
+            cheque_cents: number;
+            /**
+             * Cheque Count
+             * @default 0
+             */
+            cheque_count: number;
+            /** Cheque Line */
+            cheque_line?: string | null;
             /** Currency */
             currency: string;
             /** Included Cents */
@@ -1252,8 +1287,23 @@ export interface components {
         };
         /** RadarWeekOut */
         RadarWeekOut: {
+            /**
+             * Cheque Inflow Cents
+             * @default 0
+             */
+            cheque_inflow_cents: number;
+            /**
+             * Cheque Outflow Cents
+             * @default 0
+             */
+            cheque_outflow_cents: number;
             /** End Balance Cents */
             end_balance_cents: number;
+            /**
+             * End Balance Without Cheques Cents
+             * @default 0
+             */
+            end_balance_without_cheques_cents: number;
             /** End Date */
             end_date: string;
             inflow_basis: components["schemas"]["BasisSplitOut"];

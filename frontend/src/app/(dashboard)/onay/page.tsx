@@ -27,6 +27,7 @@ import {
   getPossibleDuplicates,
   getProposedSettlements,
   resolveDuplicate,
+  resolveDuplicatesTogether,
   resolveSettlement,
   type LedgerRow,
   type ProposedSettlement,
@@ -103,7 +104,7 @@ function OnayContent() {
 
   const decideFile = useMutation({
     mutationFn: ({ rows, action }: { rows: LedgerRow[]; action: "keep" | "exclude" }) =>
-      Promise.all(rows.map((r) => resolveDuplicate(r.id, action))),
+      resolveDuplicatesTogether(rows.map((r) => r.id), action),
     onSuccess: refreshed,
     onError: () => setActionFailed(true),
   });
@@ -167,8 +168,8 @@ function OnayContent() {
       amount: "",
       meta: "",
       options: [
-        { label: copy.accountSame.replace("{n}", String(rows.length)), run: () => Promise.all(rows.map((r) => resolveDuplicate(r.id, "exclude"))).then(refreshed) },
-        { label: copy.accountOther.replace("{n}", String(rows.length)), run: () => Promise.all(rows.map((r) => resolveDuplicate(r.id, "keep"))).then(refreshed) },
+        { label: copy.accountSame.replace("{n}", String(rows.length)), run: () => resolveDuplicatesTogether(rows.map((r) => r.id), "exclude").then(refreshed) },
+        { label: copy.accountOther.replace("{n}", String(rows.length)), run: () => resolveDuplicatesTogether(rows.map((r) => r.id), "keep").then(refreshed) },
       ],
     })),
     ...duplicateRows.map((row) => ({

@@ -63,10 +63,10 @@ def test_the_monday_briefing_does_not_say_no_movement_is_expected_when_nothing_w
         "approaching_amount_cents": 0, "approaching_date": None, "action_title": "", "action_detail": "", "action_amount_cents": 0,
     }
     legacy = _generate_deterministic_sentences(**base)
-    assert "önemli bir net hareket beklenmemektedir" in legacy[0] and "acil bir nakit açığı eylemi gerekmiyor" in legacy[2]
+    assert "Radardaki kalemlere göre bu hafta kasada büyük bir hareket görünmüyor" in legacy[0] and "Radardaki kalemlerle bu hafta nakit açığı görünmüyor" in legacy[2]
     s1, _, s3 = _generate_deterministic_sentences(**base, history_only=True)
-    assert "önemli bir net hareket beklenmemektedir" not in s1 and "girilmiş bir ödeme ya da alacak yok" in s1
-    assert "acil bir nakit açığı eylemi gerekmiyor" not in s3 and "kira, maaş, vergi gibi ödemeler girilirse tablo değişir" in s3
+    assert "Radardaki kalemlere göre bu hafta kasada büyük bir hareket görünmüyor" not in s1 and "girilmiş bir ödeme ya da alacak yok" in s1
+    assert "Radardaki kalemlerle bu hafta nakit açığı görünmüyor" not in s3 and "kira, maaş, vergi gibi ödemeler girilirse tablo değişir" in s3
 
 
 # --- 4b / 5. a text statement: rows read, and why a broken chain waits ------------------------------------------
