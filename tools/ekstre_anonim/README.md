@@ -9,6 +9,15 @@ python -m tools.ekstre_anonim girdi.csv -o cikti.csv
 python -m tools.ekstre_anonim girdi.xlsx -o cikti.xlsx
 ```
 
+## Çift tıkla (teknik olmayan kullanıcı için)
+
+`Ekstreyi-Anonimlestir.cmd` dosyasına çift tıklayın (ya da ekstre dosyasını bu dosyanın üstüne sürükleyip bırakın). Dosya seçme penceresi
+açılır; sonra tek soru sorulur: tutarlar da değişsin mi? **E**: gizli katsayıyla ölçeklenir (daha gizli, rakamlar gerçek değil).
+**H**: tutarlar ve bakiye aynı kalır (bankadaki bakiyeyle karşılaştırılabilir); adlar, IBAN ve numaralar yine değişir
+(`--tutar-olcegi 1` ile aynı şey). Çıktı kaynağın yanına `<ad>-anonim.<uzantı>` yazılır; kaynak dosyaya yazılmaz, var olan çıktının
+üzerine sormadan yazılmaz. Gerekli olan tek şey bilgisayarda kurulu Python 3'tür (+ XLSX için `openpyxl`); başlatıcı hiçbir şey indirmez
+ya da kurmaz, Python yoksa bunu söyler. Çekirdek: `baslat.py` (`python tools/ekstre_anonim/baslat.py dosya.csv --tutar H`).
+
 Depo kökünden çalıştırılır. CSV ve XLSX desteklenir. **PDF, eski .xls ve MT940 açıkça reddedilir** (nedeniyle birlikte).
 Çalışması için yalnız standart kütüphane + `openpyxl` (depoda zaten kurulu) gerekir; ürün okuyucusuyla karşılaştırma için
 `backend/` bağımlılıkları da kuruluysa o da yapılır (aşağıda).
