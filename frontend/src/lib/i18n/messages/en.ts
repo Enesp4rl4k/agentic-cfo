@@ -3693,6 +3693,7 @@ export type MessageTree = {
     rejected: string;
     actionFailed: string;
     balanceProven: string;
+    balanceFuture: string;
     confirmBalanceNote: string;
     confirmBalanceNoteRows: string;
     alreadyDecided: string;
@@ -8871,6 +8872,7 @@ export const en: MessageTree = {
     rejected: "Analysis rejected.",
     actionFailed: "The decision was not saved. Make sure you may edit the books, and try again.",
     balanceProven: "This statement's running balances chain: if you approve it, the cash radar starts from its closing balance.",
+    balanceFuture: "This statement is dated {date}, which is after today. Even if you approve it, the cash does not start from it: it is not today's cash and is counted once that day comes.",
     confirmBalanceNote: "The radar will start from the statement's closing balance. That is the bank's figure for the whole statement, so it also includes any rows still waiting for a decision.",
     confirmBalanceNoteRows: "The radar will start from the statement's closing balance. That is the bank's figure for the whole statement, so it also includes the {count} rows still waiting for a decision.",
     alreadyDecided: "This analysis was already decided, probably in another tab or by someone else. The list has been refreshed.",

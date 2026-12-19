@@ -13,6 +13,8 @@ export interface HeldAnalysis {
   reasons: HeldAnalysisReason[];
   /** The statement's running balances chain: approving it gives the cash radar its starting balance. */
   proves_balance: boolean;
+  /** The closing day when it is after today: such a statement sets no opening cash until that day. */
+  balance_future_date?: string | null;
   /** Rows the analysis holds (booked or waiting). 0 = nothing to approve: `can_approve` is false and the screen offers no approval. */
   rows?: number | null;
   can_approve?: boolean;
