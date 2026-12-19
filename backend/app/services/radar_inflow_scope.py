@@ -15,11 +15,16 @@ from typing import Any
 
 from app.core.currency_totals import fmt_money
 from app.services.held_open_invoices import sentence as held_sentence_of
+from app.services.radar_cheques import CHEQUE_INSTRUMENTS
 from app.services.radar_items import RadarItem
 
 STATEMENT = (
     "Girişlerde yalnızca kayıtlı açık alacaklar var (söz verilen tarihler hesaba katılmaz); yeni satışlar dahil "
-    "değil. Bu yüzden ileri haftalar olduğundan kötü görünebilir."
+    "değil. İleri haftalar gerçekte olduğundan kötü görünebilir."
+)
+STATEMENT_WITH_CHEQUES = (
+    "Girişlerde kayıtlı açık alacaklar ve sizin girdiğiniz çekler var (söz verilen tarihler hesaba katılmaz); yeni "
+    "satışlar dahil değil. İleri haftalar gerçekte olduğundan kötü görünebilir."
 )
 NO_RECEIVABLES = "Kayıtlı alacak yok; yalnızca bilinen ödemeler düşüldü."
 
@@ -57,6 +62,15 @@ def inflow_scope(
     items = [r for week in receivables for r in week]
     count, total = len(items), sum(r.amount_cents for r in items)
     none = count == 0
+    cheques = [r for r in items if r.instrument in CHEQUE_INSTRUMENTS]
+    cheque_total = sum(r.amount_cents for r in cheques)
+    statement = STATEMENT_WITH_CHEQUES if cheques else STATEMENT
+    cheque_line = (
+        f"Bunların {len(cheques)} kalemi ({fmt_money(cheque_total, currency)}) çektir: bankada kanıtlanmış para değil, "
+        "yalnız tahsil edilirse sayılır."
+        if cheques
+        else None
+    )
     line = (
         "Dahil edilen giriş yok (0 kalem)."
         if none
@@ -67,12 +81,15 @@ def inflow_scope(
         "included_count": count,
         "included_cents": total,
         "none_recorded": none,
-        "statement": STATEMENT,
+        "statement": statement,
+        "cheque_count": len(cheques),
+        "cheque_cents": cheque_total,
+        "cheque_line": cheque_line,
         "no_receivables": _no_receivables(none, held_invoices),
         "included_line": line,
         "overdue_line": overdue,
         "text": " ".join(
-            x for x in ((held_sentence(held_invoices) if held_invoices else NO_RECEIVABLES) if none else None, STATEMENT, line, overdue) if x
+            x for x in ((held_sentence(held_invoices) if held_invoices else NO_RECEIVABLES) if none else None, statement, line, cheque_line, overdue) if x
         ),
     }
 

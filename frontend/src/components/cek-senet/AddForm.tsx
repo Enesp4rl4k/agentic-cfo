@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/hooks/useI18n";
 import { CEK_KEY } from "@/hooks/useCekSenet";
+import { RADAR_KEY } from "@/hooks/useBuHaftaRadar";
 import { addCekSenet, type Direction, type Instrument } from "@/lib/api/cek-senet";
 import { parseAmountToCents } from "@/lib/cek-senet";
 
@@ -43,7 +44,7 @@ export function AddForm() {
       });
     },
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: CEK_KEY });
+      await Promise.all([client.invalidateQueries({ queryKey: CEK_KEY }), client.invalidateQueries({ queryKey: RADAR_KEY })]);
       setOpen(false);
       setKind(""); setDirection(""); setCounterparty(""); setAmount(""); setCurrency(""); setDue(""); setBank(""); setNumber(""); setNote("");
     },

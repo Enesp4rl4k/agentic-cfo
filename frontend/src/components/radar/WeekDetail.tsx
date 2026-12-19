@@ -47,6 +47,10 @@ function Group({ label, items, copy, fmt, locale }: { label: string; items: Rada
 /** What the chosen week is made of, item by item, with the way to the source documents. */
 export function WeekDetail({ week, copy, fmt, locale }: { week: RadarWeek; copy: Copy; fmt: (v: number) => string; locale: string }) {
   const empty = week.payables.length === 0 && week.receivables.length === 0;
+  // Cheques and notes a person entered are listed apart: they are not bank-proven money and count only if collected.
+  const isCheque = (i: RadarItem) => i.instrument === "cheque" || i.instrument === "promissory_note";
+  const rest = (items: RadarItem[]) => items.filter((i) => !isCheque(i));
+  const cheques = (items: RadarItem[]) => items.filter(isCheque);
   return (
     <section
       aria-label={copy.weekDetailTitle}
@@ -63,8 +67,10 @@ export function WeekDetail({ week, copy, fmt, locale }: { week: RadarWeek; copy:
         <p className="text-sm text-muted-foreground">{copy.weekDetailEmpty}</p>
       ) : (
         <>
-          <Group label={copy.weekDetailPayments} items={week.payables} copy={copy} fmt={fmt} locale={locale} />
-          <Group label={copy.weekDetailCollections} items={week.receivables} copy={copy} fmt={fmt} locale={locale} />
+          <Group label={copy.weekDetailPayments} items={rest(week.payables)} copy={copy} fmt={fmt} locale={locale} />
+          <Group label={copy.weekDetailChequeOut} items={cheques(week.payables)} copy={copy} fmt={fmt} locale={locale} />
+          <Group label={copy.weekDetailCollections} items={rest(week.receivables)} copy={copy} fmt={fmt} locale={locale} />
+          <Group label={copy.weekDetailChequeIn} items={cheques(week.receivables)} copy={copy} fmt={fmt} locale={locale} />
           {hasUnverifiedTax(week.payables) && <TaxRulesNote copy={copy} />}
         </>
       )}

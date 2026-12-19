@@ -40,6 +40,7 @@ import { mayShowVerifiedBadge } from "@/lib/radar-evidence";
 import { HeldInvoicesNote } from "@/components/radar/HeldInvoicesNote";
 import { isStaleVerdict, routeWeeks } from "@/lib/radar-verdict";
 import { WeekDetail } from "@/components/radar/WeekDetail";
+import { chequeFigureNote } from "@/components/radar/chequeRoute";
 import { BasisSplitLine, hasUnverifiedTax, TaxRulesNote } from "@/components/radar/basis";
 
 const RADAR_KEY = ["cash-radar"];
@@ -351,10 +352,12 @@ function Headline({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; fmt: Fmt
       <div className="flex flex-col">
         <span className="text-[12.5px] text-muted-foreground">{known ? copy.lowestCash : copy.lowestMovement}</span>
         <span className={cn("tc-mono text-[22px]", tone(lowest))}>{fmt(lowest / 100)}</span>
+        {chequeFigureNote(radar, copy, "lowest") && <span className="text-[11.5px] text-muted-foreground" data-testid="cheque-lowest-note">{chequeFigureNote(radar, copy, "lowest")}</span>}
       </div>
       <div className="flex flex-col">
         <span className="text-[12.5px] text-muted-foreground">{copy.periodEnd}</span>
         <span className={cn("tc-mono text-[22px]", tone(last))}>{fmt(last / 100)}</span>
+        {chequeFigureNote(radar, copy, "end") && <span className="text-[11.5px] text-muted-foreground" data-testid="cheque-end-note">{chequeFigureNote(radar, copy, "end")}</span>}
       </div>
     </div>
   );

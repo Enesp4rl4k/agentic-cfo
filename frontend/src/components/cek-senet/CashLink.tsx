@@ -6,7 +6,7 @@ import { formatDay } from "@/components/radar/basis";
 import { useBuHaftaRadar } from "@/hooks/useBuHaftaRadar";
 import { useI18n } from "@/hooks/useI18n";
 import type { CekItem } from "@/lib/api/cek-senet";
-import { notInRadar, weekFacts } from "@/lib/cek-senet";
+import { notInRadar, placedDirections, weekFacts } from "@/lib/cek-senet";
 import { formatCurrency } from "@/lib/utils";
 
 /**
@@ -21,13 +21,14 @@ export function CashLink({ items }: Readonly<{ items: CekItem[] }>) {
   const open = items.filter((i) => i.status !== "matched");
   const facts = radar ? weekFacts(items, radar) : [];
   const missing = radar ? notInRadar(open, radar) : { otherCurrency: 0, noDate: 0, other: 0 };
-  const missingTotal = missing.otherCurrency + missing.noDate + missing.other;
+  const placed = radar ? placedDirections(open, radar) : { receivable: false, payable: false };
   const money = (cents: number) => formatCurrency(cents / 100, radar?.currency ?? null, locale);
   return (
     <Section title={copy.cashTitle} query={query}>
       {radar && (
         <Card className="space-y-3 p-4">
-          {open.length > 0 && missingTotal < open.length && <p className="m-0 text-sm">{copy.radarIncluded}</p>}
+          {placed.receivable && <p className="m-0 text-sm" data-testid="cheque-in-radar">{copy.radarIncluded}</p>}
+          {placed.payable && <p className="m-0 text-sm" data-testid="cheque-given-in-radar">{copy.radarIncludedGiven}</p>}
           {([["notInCurrency", missing.otherCurrency], ["notInNoDate", missing.noDate], ["notInOther", missing.other]] as const).map(
             ([key, count]) => count > 0 && <p key={key} className="m-0 text-sm">{copy[key].replace("{count}", String(count))}</p>,
           )}

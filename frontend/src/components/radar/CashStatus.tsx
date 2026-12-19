@@ -10,6 +10,7 @@ import Link from "next/link";
 import { formatDay, formatDayYear, StaleBalanceNotice } from "@/components/radar/basis";
 import { isStaleVerdict } from "@/lib/radar-verdict";
 import { missingPhrase } from "@/components/radar/RadarAnswer";
+import { chequeClearText, chequeGapNote } from "@/components/radar/chequeRoute";
 
 type Copy = ReturnType<typeof useI18n>["t"]["cashRadar"];
 type Fmt = (value: number) => string;
@@ -118,6 +119,7 @@ export function InflowScopeNote({ radar }: Readonly<{ radar: CashRadar }>) {
       {scope.no_receivables && <p className="m-0 font-medium text-foreground">{scope.no_receivables}</p>}
       <p className="m-0">{scope.statement}</p>
       <p className="m-0 tabular-nums">{scope.included_line}</p>
+      {scope.cheque_line && <p className="m-0" data-testid="cheque-scope">{scope.cheque_line}</p>}
       {scope.overdue_line && <p className="m-0">{scope.overdue_line}</p>}
     </div>
   );
@@ -125,6 +127,8 @@ export function InflowScopeNote({ radar }: Readonly<{ radar: CashRadar }>) {
 
 /** "No gap" in the words its evidence allows: a route built from the statement alone says so (see `RadarAnswer`). */
 function noGapText(radar: CashRadar, copy: Copy): string {
+  const onCheque = chequeClearText(radar, copy, radar.verdict?.evidence === "partial" ? missingPhrase(radar, copy) : "");
+  if (onCheque) return onCheque;
   const scoped = (radar.opening_cash?.left_out?.length ?? 0) > 0;
   if (radar.verdict?.evidence === "entered") return scoped ? copy.noGapScoped : copy.noGap;
   if (radar.verdict?.evidence === "partial") {
@@ -159,6 +163,7 @@ export function Shortfall({ radar, copy, fmt, locale }: { radar: CashRadar; copy
         </div>
       </dl>
       <p className="text-sm">{gap.driver}</p>
+      {chequeGapNote(radar, copy, fmt) && <p className="text-sm" data-testid="cheque-gap-note">{chequeGapNote(radar, copy, fmt).trim()}</p>}
       <InflowScopeNote radar={radar} />
       <div>
         <p className="text-xs font-medium text-muted-foreground">{copy.gapActions}</p>

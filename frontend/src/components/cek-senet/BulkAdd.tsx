@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BulkPreview } from "@/components/cek-senet/BulkPreview";
 import { CEK_KEY } from "@/hooks/useCekSenet";
+import { RADAR_KEY } from "@/hooks/useBuHaftaRadar";
 import { useI18n } from "@/hooks/useI18n";
 import { apiErrorMessage } from "@/lib/api/client";
 import {
@@ -48,7 +49,7 @@ export function BulkAdd() {
   const add = useMutation({
     mutationFn: () => writeBulk((rows ?? []).filter((r) => r.ticked).map(toRowIn)),
     onSuccess: async (r) => {
-      await client.invalidateQueries({ queryKey: CEK_KEY });
+      await Promise.all([client.invalidateQueries({ queryKey: CEK_KEY }), client.invalidateQueries({ queryKey: RADAR_KEY })]);
       setDone(r.count);
       setRows(null);
       setText("");

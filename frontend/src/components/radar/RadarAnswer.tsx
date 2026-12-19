@@ -6,6 +6,7 @@ import { useI18n } from "@/hooks/useI18n";
 import type { CashRadar } from "@/lib/api/ledger";
 import { formatDayYear } from "@/components/radar/basis";
 import { verdictState } from "@/lib/radar-verdict";
+import { chequeClearText, chequeGapNote } from "@/components/radar/chequeRoute";
 
 type Copy = ReturnType<typeof useI18n>["t"]["cashRadar"];
 
@@ -50,6 +51,8 @@ export function missingPhrase(radar: CashRadar, copy: Copy): string {
 }
 
 function clearText(radar: CashRadar, copy: Copy, locale: string, scoped: boolean, accounts: number): string {
+  const onCheque = chequeClearText(radar, copy, radar.verdict?.evidence === "partial" ? missingPhrase(radar, copy) : "");
+  if (onCheque) return onCheque;
   if (radar.verdict?.evidence === "partial") {
     return (scoped ? copy.answerPartialScoped.replace("{n}", String(accounts)) : copy.answerPartial).replace("{missing}", missingPhrase(radar, copy));
   }
@@ -83,7 +86,7 @@ export function RadarAnswer({ radar, copy, fmt, locale }: { radar: CashRadar; co
         .replace("{lowWeek}", String(gap.lowest_week ?? gap.week))
         .replace("{week}", String(gap.week))
         .replace("{start} – {end}", formatDateRange(gap.week_start, gap.week_end, locale))
-        .replace("{amount}", fmt(-gap.shortfall_cents / 100))
+        .replace("{amount}", fmt(-gap.shortfall_cents / 100)) + chequeGapNote(radar, copy, fmt)
     : clearText(radar, copy, locale, left.length > 0, accounts);
   // Accounts left out of the cash are named beside the headline: it speaks only of the accounts counted.
   return (
