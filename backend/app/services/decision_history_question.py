@@ -15,6 +15,10 @@ _DUPLICATE = {
     "kept_separate": "Hayır, ayrı bir kayıt: toplamlarda sayıldı",
     "same_document": "Evet, aynı kayıt: ikinci kez sayılmadı",
 }
+_DUPLICATE_MANY = {
+    "kept_separate": "Hayır, ayrı kayıtlar: {n} satır toplamlarda sayıldı",
+    "same_document": "Evet, aynı kayıtlar: {n} satır ikinci kez sayılmadı",
+}
 _HELD_ROW = {
     "released": "Evet: toplamlara girdi",
     "corrected_released": "Evet, düzeltilerek: toplamlara girdi",
@@ -30,6 +34,10 @@ def question_answer(kind: str, outcome: str, after: dict[str, Any] | None) -> tu
         names = [str(n) for n in ((after or {}).get("name_a"), (after or {}).get("name_b")) if n]
         which = f" ({' / '.join(names)})" if names else ""
         return f"Bu ekstreler aynı banka hesabına mı ait?{which}", _ACCOUNT.get(outcome, outcome_label(outcome))
+    if kind == "duplicate_resolution" and outcome in _DUPLICATE and int((after or {}).get("rows") or 0) > 1:
+        # One answer for several rows (a file's "same account" / "other account"): ONE entry that says how many rows.
+        n = int((after or {}).get("rows") or 0)
+        return "Bu dosyadaki satırlar, başka bir yüklemedeki satırların aynısı mı?", _DUPLICATE_MANY[outcome].format(n=n)
     if kind == "duplicate_resolution" and outcome in _DUPLICATE:
         return "Bu satır, başka bir yüklemedeki satırın aynısı mı?", _DUPLICATE[outcome]
     if kind == "file_direction_answer":

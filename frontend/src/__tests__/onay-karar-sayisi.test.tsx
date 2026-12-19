@@ -21,6 +21,7 @@ vi.mock("@/lib/api/ledger", () => ({
   getPossibleDuplicates: (...a: unknown[]) => getPossibleDuplicates(...a),
   resolveSettlement: vi.fn(),
   resolveDuplicate: vi.fn(),
+  resolveDuplicatesTogether: vi.fn(),
 }));
 vi.mock("@/lib/api/planChanges", () => ({
   listPlanChanges: (...a: unknown[]) => listPlanChanges(...a),

@@ -105,6 +105,11 @@ export async function resolveDuplicate(rowId: string, action: "keep" | "exclude"
   await apiClient.post(`/ledger/rows/${rowId}/resolve`, { action });
 }
 
+/** One answer for several rows (a file's "same account" / "other account"): one decision, one undo, all rows or none. */
+export async function resolveDuplicatesTogether(rowIds: string[], action: "keep" | "exclude"): Promise<void> {
+  await apiClient.post("/ledger/rows/resolve-group", { action, row_ids: rowIds });
+}
+
 export interface SettlementItem {
   counterparty: string | null;
   description: string | null;

@@ -6,7 +6,7 @@ from datetime import date
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,7 +29,7 @@ from app.services.account_question import question_of
 from app.services.acting_role import acting_role
 from app.services.cash_radar import compute_cash_radar
 from app.services.cash_radar_unavailable import reason_of, unavailable_radar
-from app.services.duplicate_resolution import settle_resolution
+from app.services.duplicate_resolution import settle_group, settle_resolution
 from app.services.ledger import (
     ACTIVE,
     EXCLUDED,
@@ -56,6 +56,11 @@ router = APIRouter()
 
 class ResolveRequest(BaseModel):
     action: Literal["keep", "exclude"]
+
+
+class ResolveGroupRequest(BaseModel):
+    action: Literal["keep", "exclude"]
+    row_ids: list[str] = Field(min_length=1, max_length=500)
 
 
 class SettlementRequest(BaseModel):
@@ -387,3 +392,57 @@ async def resolve_possible_duplicate(
     await db.commit()
     _refresh_view(org_id)
     return {"data": {"id": row_id, "action": body.action, **effects}, "error": None}
+
+
+@router.post(
+    "/ledger/rows/resolve-group",
+    dependencies=[Depends(require_writer)],
+    responses={
+        404: {"description": "A row is not in this organisation."},
+        409: {"description": "A row is not waiting for a decision, or money is tied to it."},
+    },
+)
+async def resolve_possible_duplicates_together(
+    body: ResolveGroupRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """One answer for several rows (a file's "same account" / "other account"): all rows or none, ONE decision, ONE undo.
+
+    The rows are settled in one transaction and recorded as a single decision (`settle_group`), so the history holds
+    one entry for the one answer and `POST /held-rows/answers/undo` puts every row back at once.
+    """
+    org_id = _org(user)
+    ids = list(dict.fromkeys(body.row_ids))
+    rows = sorted(
+        (await db.execute(
+            select(CanonicalTransaction).where(CanonicalTransaction.id.in_(ids), CanonicalTransaction.org_id == org_id)
+        )).scalars(),
+        key=lambda r: str(r.id),
+    )
+    if len(rows) != len(ids):
+        raise HTTPException(404, "Kayıt bulunamadı.")
+    won = await db.execute(
+        update(CanonicalTransaction)
+        .where(CanonicalTransaction.id.in_(ids), CanonicalTransaction.org_id == org_id,
+               CanonicalTransaction.ledger_status == POSSIBLE_DUPLICATE)
+        .values(ledger_status=ACTIVE if body.action == "keep" else EXCLUDED)
+        .execution_options(synchronize_session=False)
+    )
+    if won.rowcount != len(ids):
+        await db.rollback()
+        raise HTTPException(409, "Bu kayıtlardan biri karar beklemiyor.")
+    for row in rows:
+        await db.refresh(row)
+    try:
+        effects = await settle_group(db, user=user, rows=rows, action=body.action)
+    except MatchedMoney as exc:
+        await db.rollback()
+        raise HTTPException(409, {
+            "reason": "matched_money",
+            "message": "Bu belgeye onaylı bir banka eşleşmesi bağlı; önce eşleşmeyi geri alın.",
+            "match_ids": exc.match_ids,
+        }) from exc
+    await db.commit()
+    _refresh_view(org_id)
+    return {"data": {"action": body.action, **effects}, "error": None}
