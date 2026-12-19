@@ -30,7 +30,7 @@ APP = Path(__file__).resolve().parents[1] / "app"
 # Keys the code freezes into a snapshot that are NOT words for a person: ids, hashes, tokens, lists of internals.
 # A new key must be given a word in FIELD_LABELS or be added here on purpose.
 LEFT_OUT = frozenset({
-    "a", "b", "acknowledged_rows_left_out", "affected_users", "agents_with_results", "alias_token", "awaiting_review",
+    "a", "b", "acknowledged_rows_left_out", "open_item", "affected_users", "agents_with_results", "alias_token", "awaiting_review",
     "balance_reverifications", "bank", "batch", "basis_text", "break_glass", "canonical_token", "certifier_role", "cidrs",
     "column_mapping", "confirmed_previous", "content_hash", "currency", "deadline_72h", "discovered_at", "email",
     "execute_after", "focus_mode", "hesap_kodu", "identity", "in_id", "initiated_by", "keyword",

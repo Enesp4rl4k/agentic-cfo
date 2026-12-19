@@ -37,6 +37,14 @@ export async function undoAccountAnswer(decisionId: string): Promise<void> {
   await apiClient.post("/held-rows/account-questions/undo", { decision_id: decisionId });
 }
 
+/**
+ * Takes a held row's answer (released, corrected, rejected) or a "same row?" answer back (writers): the question is open
+ * again and every figure is what it was. The server refuses, with the reason in `detail`, what it cannot undo exactly.
+ */
+export async function undoRowOrDuplicateAnswer(decisionId: string): Promise<void> {
+  await apiClient.post("/held-rows/answers/undo", { decision_id: decisionId });
+}
+
 /** Owner or admin only. Recorded as a decision; answering again changes the answer. */
 export async function answerAccountQuestion(q: AccountQuestion, answer: "same" | "different"): Promise<void> {
   await apiClient.post("/held-rows/account-questions/answer", { answer, job_ids_a: q.job_ids_a, job_ids_b: q.job_ids_b });

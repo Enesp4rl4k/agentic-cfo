@@ -95,6 +95,34 @@ describe("karar geçmişi: the question, the chosen answer and taking an answer 
   });
 });
 
+describe("karar geçmişi: a held row's and a duplicate answer can be taken back (prova 9)", () => {
+  const heldRow = (over: Partial<HistoryRow> = {}) => row("hr", {
+    kind: "held_row_resolution", outcome: "corrected_released", subject: subject({ counterparty: null, amount_cents: null, currency: null, direction: null }),
+    question: "Bekleyen satır toplamlara girsin mi?", answer: "Evet, düzeltilerek: toplamlara girdi · Yön: Gelir",
+    before_lines: ["Yön: belirsiz"], after_lines: ["Yön: Gelir"], ...over,
+  });
+
+  it("the chosen direction is on the row, before and after", async () => {
+    serve([heldRow()]);
+    view();
+    const li = (await screen.findAllByTestId("history-row"))[0];
+    expect(within(li).getByTestId("history-question").textContent).toContain("Yön: Gelir");
+    expect(within(li).getByTestId("history-change").textContent).toContain("Yön: belirsiz → Yön: Gelir");
+  });
+
+  it("a row answer and a duplicate answer go to the one undo route; a withdrawn one has no button", async () => {
+    post.mockResolvedValue({ data: { data: { withdrawn: 1 } } });
+    serve([heldRow(), heldRow({ id: "hr-old", superseded_by_id: "hr" }), row("dup", { kind: "duplicate_resolution", outcome: "same_document" }), row("w", { kind: "held_row_resolution", outcome: "withdrawn" })]);
+    view();
+    const buttons = await screen.findAllByTestId("history-undo");
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/held-rows/answers/undo", { decision_id: "hr" }));
+    fireEvent.click(buttons[1]);
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/held-rows/answers/undo", { decision_id: "dup" }));
+  });
+});
+
 describe("karar geçmişi page", () => {
   it("a row: date, who, kind in words, subject with its own currency, before → after, nothing shown yet", async () => {
     serve([row("a")]);

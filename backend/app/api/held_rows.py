@@ -240,6 +240,37 @@ async def undo_account_answer(
     return {"data": out, "error": None}
 
 
+@router.post("/held-rows/answers/undo", dependencies=[Depends(require_writer)])
+async def undo_answer(
+    body: AccountUndo, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> dict:
+    """Take back a held row's answer (released, corrected, rejected) or a "same row?" answer: the question is open
+    again and every figure is what it was before. Refused (422, with the reason) when it cannot be exact."""
+    from app.models.decision import Decision, DecisionKind
+    from app.services import answer_undo
+
+    org_id = _org(user)
+    found = await db.get(Decision, body.decision_id)
+    if found is None or str(found.org_id) != org_id:
+        raise HTTPException(status_code=422, detail="Geri alınacak bir yanıt bulunamadı (başka bir şirkete ait ya da zaten geri alınmış).")
+    undo = {
+        DecisionKind.HELD_ROW_RESOLUTION.value: answer_undo.undo_row_answer,
+        DecisionKind.DUPLICATE_RESOLUTION.value: answer_undo.undo_duplicate_answer,
+    }.get(found.kind)
+    if undo is None:
+        raise HTTPException(status_code=422, detail="Bu karar türü geri alınamaz.")
+    try:
+        out = await undo(db, org_id, user.id, body.decision_id)
+    except answer_undo.UndoRefused as exc:
+        await db.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    await db.commit()
+    from app.api.ledger import _refresh_view
+
+    _refresh_view(org_id)  # the company's view follows what the ledger counts
+    return {"data": out, "error": None}
+
+
 class TransferAnswer(BaseModel):
     out_id: str = Field(min_length=1, max_length=36)
     in_id: str = Field(min_length=1, max_length=36)

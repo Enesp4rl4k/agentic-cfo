@@ -15,6 +15,17 @@ export function moneyText(cents: number | null | undefined, currency: string | n
   return formatCurrency(cents / 100, currency, locale);
 }
 
+const UNDOABLE: Record<string, readonly string[]> = {
+  account_identity: ["same", "different"],
+  held_row_resolution: ["released", "corrected_released", "rejected"],
+  duplicate_resolution: ["kept_separate", "same_document"],
+};
+
+/** A standing answer that can be taken back from the history: an account, a held row's or a "same row?" answer. */
+export function canUndo(row: Pick<HistoryRow, "kind" | "outcome" | "superseded_by_id">): boolean {
+  return !row.superseded_by_id && (UNDOABLE[row.kind] ?? []).includes(row.outcome);
+}
+
 /** A snapshot in words: the server's own lines , never the record's raw keys. */
 export function snapshotText(lines: readonly string[] | null | undefined): string {
   return (lines ?? []).join("; ");

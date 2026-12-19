@@ -133,7 +133,9 @@ async def settle_resolution(
         target_id=str(row.id), outcome="kept_separate" if keep else "same_document",
         decided_via=DecidedVia.HUMAN, decided_by=str(user.id), evidence_refs=evidence,
         before={"ledger_status": "possible_duplicate", "source_record_id": row.source_record_id},
-        after={"ledger_status": "active" if keep else "excluded"},
+        # What it did to the open item is kept so that the answer can be taken back (`answer_undo`).
+        after={"ledger_status": "active" if keep else "excluded",
+               "open_item": "opened" if opened else ("removed" if outcome == "removed" else "unchanged")},
     )
     proposal = None
     if not keep:
