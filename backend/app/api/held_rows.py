@@ -253,14 +253,14 @@ async def undo_answer(
     found = await db.get(Decision, body.decision_id)
     if found is None or str(found.org_id) != org_id:
         raise HTTPException(status_code=422, detail="Geri alınacak bir yanıt bulunamadı (başka bir şirkete ait ya da zaten geri alınmış).")
-    undo = {
-        DecisionKind.HELD_ROW_RESOLUTION.value: answer_undo.undo_row_answer,
-        DecisionKind.DUPLICATE_RESOLUTION.value: answer_undo.undo_duplicate_answer,
-    }.get(found.kind)
-    if undo is None:
+    if found.kind not in (DecisionKind.HELD_ROW_RESOLUTION.value, DecisionKind.DUPLICATE_RESOLUTION.value):
         raise HTTPException(status_code=422, detail="Bu karar türü geri alınamaz.")
     try:
-        out = await undo(db, org_id, user.id, body.decision_id)
+        # Each undo writes its own `withdrawn` decision (answer_undo._withdraw -> record_decision), in this transaction.
+        if found.kind == DecisionKind.HELD_ROW_RESOLUTION.value:
+            out = await answer_undo.undo_row_answer(db, org_id, user.id, body.decision_id)
+        else:
+            out = await answer_undo.undo_duplicate_answer(db, org_id, user.id, body.decision_id)
     except answer_undo.UndoRefused as exc:
         await db.rollback()
         raise HTTPException(status_code=422, detail=str(exc)) from exc

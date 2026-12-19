@@ -1,6 +1,7 @@
 """Prova 9, bulgu 4: "bu satır başka yüklemenin aynısı mı?" yanıtı geri alınır; radar ve defter rakamları kuruşu kuruşuna döner."""
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 import pytest_asyncio
@@ -86,7 +87,7 @@ async def test_a_kept_row_with_confirmed_money_is_refused_and_left_as_it_is(clie
     async with client._maker() as db:
         item = (await db.execute(select(OpenItem).where(OpenItem.document_id == open_item_key(held.source_record_id)))).scalar_one()
         db.add(OpenItemMatch(org_id=org_id, open_item_id=item.id, ledger_row_id=held.id, amount_cents=1_000, method="test",
-                             status="confirmed", matched_on=__import__("datetime").date(2026, 11, 20)))
+                             status="confirmed", matched_on=date(2026, 11, 20)))
         await db.commit()
     before = await _figures(client, org_id)
     res = await client.post(UNDO, headers=headers, json={"decision_id": await _answer_id(client, held.id)})
