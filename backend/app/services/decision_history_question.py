@@ -24,12 +24,49 @@ _HELD_ROW = {
     "corrected_released": "Evet, düzeltilerek: toplamlara girdi",
     "rejected": "Hayır: toplamlara girmedi",
 }
+# A row the system held as "opening balance or a real movement?": the person's "Devir bakiyesi" answer is stored as a rejection
+# of the row (it enters no total), so what they CHOSE is read from the question the row was held with (`before.hold_reasons`).
+_OPENING = {
+    "opening_or_deposit": ("Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir giriş mi?", "gelir"),
+    "opening_or_withdrawal": ("Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir çıkış mi?", "gider"),
+    "opening_or_movement": ("Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir hareket mi?", "hareket"),
+}
+_OWN_TRANSFER = {
+    "confirm": "Evet, kendi hesaplarım arasında aktarım: iki satır da toplamlara girmedi",
+    "reject": "Hayır, aktarım değil: satırlar toplamlarda sayıldı",
+}
+_SETTLEMENT = {
+    "confirmed": "Evet, ödeme bu kalemi kapattı: kalem haftalardan çıkarıldı",
+    "rejected": "Hayır, ödeme bu kalemle ilgili değil: kalem haftalarda sayılmaya devam ediyor",
+}
 _DIRECTION = {"income": "Gelir", "expense": "Gider"}
 _ACCOUNT = {"same": "Aynı hesap: tek hesap sayıldı", "different": "Farklı hesaplar: bakiyeleri ayrı hesap olarak sayıldı"}
 
 
-def question_answer(kind: str, outcome: str, after: dict[str, Any] | None) -> tuple[str | None, str | None]:
+def _opening_reason(before: dict[str, Any] | None) -> str | None:
+    return next((r for r in ((before or {}).get("hold_reasons") or []) if r in _OPENING), None)
+
+
+def outcome_text(kind: str, outcome: str, before: dict[str, Any] | None) -> str | None:
+    """The word for the badge when the stored outcome ("rejected") is not what the person chose; None: the outcome's own word."""
+    if kind == "held_row_resolution" and outcome == "rejected" and _opening_reason(before):
+        return "Devir bakiyesi"
+    return None
+
+
+def question_answer(
+    kind: str, outcome: str, after: dict[str, Any] | None, before: dict[str, Any] | None = None,
+) -> tuple[str | None, str | None]:
     """(the question asked, the answer chosen) of one decision; (None, None) when the kind asks no question."""
+    if kind == "held_row_resolution" and outcome == "rejected" and (reason := _opening_reason(before)):
+        question, what = _OPENING[reason]
+        return question, f"Devir bakiyesi olarak işaretlendi; {what} sayılmadı"
+    if kind == "own_transfer" and outcome in _OWN_TRANSFER:
+        return "Bu iki satır, kendi hesaplarınız arasındaki bir aktarım mı?", _OWN_TRANSFER[outcome]
+    if kind == "settlement_match" and outcome in _SETTLEMENT:
+        return "Bu banka hareketi bu kalemin ödemesi mi?", _SETTLEMENT[outcome]
+    if kind == "base_currency_confirmation" and len(outcome) == 3 and outcome.isalpha():
+        return "Şirketin para birimi hangisi?", f"{outcome.upper()} olarak onaylandı"
     if kind == "account_identity":
         names = [str(n) for n in ((after or {}).get("name_a"), (after or {}).get("name_b")) if n]
         which = f" ({' / '.join(names)})" if names else ""

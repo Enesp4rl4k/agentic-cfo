@@ -74,7 +74,7 @@ def export_cells(row: Mapping[str, Any], names: Mapping[str, str]) -> list[Any]:
     cents = s["amount_cents"]
     return [
         row["decided_at"].astimezone(business_tz()).strftime("%Y-%m-%d %H:%M"), safe_text(_who(row, names)),
-        safe_text(kind_label(row["kind"])), safe_text(outcome_label(row["outcome"])),
+        safe_text(kind_label(row["kind"])), safe_text(row.get("outcome_text") or outcome_label(row["outcome"])),
         safe_text(s["counterparty"] or s["title"] or ""), _DIRECTION.get(s["direction"] or "", ""),
         None if cents is None else Decimal(cents) / 100, s["currency"] or "",
         safe_text(_snapshot_text(row["before"])), safe_text(_snapshot_text(row["after"])),

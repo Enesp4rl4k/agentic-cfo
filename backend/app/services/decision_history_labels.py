@@ -116,6 +116,7 @@ OUTCOME_LABELS: dict[str, str] = {
     "sign_inverted": "İşaret ters",
     "verified": "Doğrulandı",
     "unverified": "Doğrulanamadı",
+    "weak": "Yalnızca varsayımla doğrulandı",
     "accept_a": "A görüşü kabul edildi",
     "accept_b": "B görüşü kabul edildi",
     "custom": "Özel karar",

@@ -71,6 +71,7 @@ class HistoryRow(BaseModel):
     rule_id: str | None
     kind: str
     outcome: str
+    outcome_text: str | None = None  # the badge's word when the stored outcome is not what the person chose ("Devir bakiyesi")
     target_type: str
     target_id: str
     subject: Subject

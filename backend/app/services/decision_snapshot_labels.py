@@ -102,6 +102,9 @@ VALUE_LABELS: dict[str, str] = {
     "bekliyor": "Bekliyor", "onaylandi": _OK, "duzeltildi": "Düzeltildi", "reddedildi": "Reddedildi",
     "active": "Etkin", "excluded": "Dışarıda bırakıldı", "possible_duplicate": "Olası mükerrer",
     "approved": _OK, "released": "Serbest bırakıldı", "held": "Bekletildi", "proposed": "Önerildi",
+    # what a figure rests on (`basis`): a balance chain that holds, or one taken on assumption; a forecast or a ledger read
+    "known": "Kanıtlı", "assumed": "Varsayıma dayanıyor", "scenario": "Senaryo", "monte_carlo": "Olasılık simülasyonu",
+    "ledger": "Defter kayıtları",
     # who said so
     "owner_stated": "Sahibi bildirdi", "bank_confirmed": "Banka hareketiyle doğrulandı", "verified": "Doğrulandı",
     # directions and documents

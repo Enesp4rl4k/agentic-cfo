@@ -49,6 +49,14 @@ LIVE = (erasure_flow.SCHEDULED, erasure_flow.PENDING, erasure_flow.FAILED, erasu
 LISTED = (*LIVE, erasure_flow.BLOCKED)
 
 
+SOLE_OWNER_MESSAGE = (
+    "sole_owner: Bu şirketin tek sahibisiniz; sahipsiz şirket kalmaması için hesap tek başına silinmez. "
+    "Önce Ayarlar > Veri ve gizlilik bölümünden şirket verisinin silinmesini isteyin. Şirket silindiğinde "
+    "yalnızca bu şirkette bulunan hesaplar da şirketle birlikte silinir; ayrıca hesap silmeniz gerekmez. "
+    "Şirketin başka bir sahibi varsa hesabınızı tek başına silebilirsiniz."
+)
+
+
 class MemberErasureBody(BaseModel):
     # The e-mail address of the person to be erased, typed back: a deliberate act, not a stray click.
     confirmation: str = Field(min_length=3, max_length=255)
@@ -72,7 +80,7 @@ async def _schedule_member(
     if await blockers(db, str(target.id)):
         raise HTTPException(
             status_code=409,
-            detail="sole_owner: bu kişi bir şirketin tek sahibi. Önce sahipliği devredin veya şirket verisinin silinmesini başlatın.",
+            detail=SOLE_OWNER_MESSAGE,
         )
     if await _live_requests(db, target_user_id=str(target.id)):
         raise HTTPException(status_code=409, detail="Bu kişi için bekleyen bir silme talebi var.")
