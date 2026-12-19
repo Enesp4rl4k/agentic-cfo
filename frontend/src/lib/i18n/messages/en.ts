@@ -88,6 +88,8 @@ export type MessageTree = {
     unknownCashBody: string;
     noGap: string;
     noGapScoped: string;
+    noGapPartial: string;
+    noGapPartialScoped: string;
     noGapHistory: string;
     noGapHistoryScoped: string;
     gapTitle: string;
@@ -182,8 +184,16 @@ export type MessageTree = {
     weekPick: string;
     openSources: string;
     answerGap: string;
+    lowestSame: string;
+    lowestLater: string;
     answerClear: string;
     answerClearScoped: string;
+    answerPartial: string;
+    answerPartialScoped: string;
+    missingRent: string;
+    missingPayroll: string;
+    missingTax: string;
+    missingAnd: string;
     answerHistory: string;
     answerHistoryScoped: string;
     leftOutSummary: string;
@@ -4888,6 +4898,8 @@ export const en: MessageTree = {
     unknownCashBody: "Once a bank statement with a balance column is uploaded, the radar also calculates the cash gap; until then it shows only the movements.",
     noGap: "The balance does not go below zero within 13 weeks.",
     noGapScoped: "In the accounts added to the cash, the balance does not go below zero within 13 weeks.",
+    noGapPartial: "Based on what was entered, the balance does not go below zero within 13 weeks; {missing} not entered.",
+    noGapPartialScoped: "Based on what was entered, in the accounts added to the cash the balance does not go below zero within 13 weeks; {missing} not entered.",
     noGapHistory: "No payments or receivables entered; with only outflows inferred from statement history, the balance does not go below zero within 13 weeks.",
     noGapHistoryScoped: "No payments or receivables entered; with only outflows inferred from statement history, the balance of the accounts added to the cash does not go below zero within 13 weeks.",
     gapTitle: "Cash gap",
@@ -4981,9 +4993,17 @@ export const en: MessageTree = {
     weekDetailLate: "overdue",
     weekPick: "Show week {week}",
     openSources: "Open the source documents",
-    answerGap: "Your cash goes negative in week {week} ({start} – {end}). The lowest point is {amount}.",
+    answerGap: "Your cash goes negative in week {week} ({start} – {end}). {lowest}",
+    lowestSame: "The lowest point is {amount}.",
+    lowestLater: "The lowest point is at the end of week {lowWeek}: {amount}.",
     answerClear: "Your cash does not go negative in the weeks ahead.",
     answerClearScoped: "In the {n} accounts added to the cash, the balance does not go below zero in the weeks ahead.",
+    answerPartial: "Based on what was entered, your cash does not go below zero; {missing} not entered.",
+    answerPartialScoped: "Based on what was entered, in the {n} accounts added to the cash the balance does not go below zero; {missing} not entered.",
+    missingRent: "rent",
+    missingPayroll: "payroll",
+    missingTax: "tax",
+    missingAnd: " and ",
     answerHistory: "Calculated from the {date} balance and outflows that recurred in the past. Rent, payroll and tax payments were not entered; the table changes once they are.",
     answerHistoryScoped: "Calculated from the {date} balance of the {n} accounts added to the cash and outflows that recurred in the past. Rent, payroll and tax payments were not entered; the table changes once they are.",
     leftOutSummary: "{n} accounts are not added to the cash: {names}.",
@@ -5048,7 +5068,7 @@ export const en: MessageTree = {
     reasonTaxMerged: "The recurring payment in your statements and the tax calendar were counted as one obligation: amount from the statements ({median}, last {months} months), date from the tax calendar.",
     sourcesLabel: "Merged sources: {sources}",
     gapTitleKnownOnly: "Gap with known payments only",
-    answerGapNoReceivables: "No receivables are recorded; only known payments were deducted. With those payments the balance reaches its lowest, {amount}, in week {week} ({start} – {end}).",
+    answerGapNoReceivables: "No receivables are recorded; only known payments were deducted. With those payments the balance goes negative in week {week} ({start} – {end}). {lowest}",
     runwayUnderMonth: "Under 1 month",
     runwayCashGone: "Cash has run out",
     runwayCashGoneAssumed: "Cash appears to have run out per the last statement",

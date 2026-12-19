@@ -30,6 +30,7 @@ from app.services import briefing_answer, decisions
 from app.services import briefing_state as bstate
 from app.services.briefing_answer import existing_log, key_for, same_answer, statement_target
 from app.services.briefing_held import held_caveat, held_only_sentence
+from app.services.essential_obligations import missing_phrase_tr
 from app.services.briefing_numbers import _date_parts, verify_narrative_numbers
 from app.services.briefing_promises import frozen_promises, promise_section, shown_text
 from app.services.briefing_references import frozen_references, item_ref
@@ -260,6 +261,7 @@ async def assemble_monday_briefing(
         late_payer=late_payer,
         gap_context=gap_context,
         history_only=radar.entered_items == 0,
+        missing_essentials=tuple(radar.missing_essentials),
     )
     # A company whose every document is held has an empty radar for a reason a person can fix:
     # saying "nothing to report" (or sending no briefing at all) would hide the queue.
@@ -282,6 +284,10 @@ async def assemble_monday_briefing(
         # "Balanced" is said only when it was computed: a proven, fresh balance in a confirmed currency, no gap.
         action_type, action_title = "monitor", "Nakit takibi"
         action_detail = "Radardaki kalemlerle bu hafta nakit açığı görünmüyor."
+        if radar.missing_essentials:
+            action_detail = (
+                f"Girilen kalemlere göre bu hafta nakit açığı görünmüyor; {missing_phrase_tr(radar.missing_essentials)} girilmedi."
+            )
     empty = bstate.empty_sentences(state, radar.held_open_invoices)  # nothing to compute from: say so, offer no action
     if empty:
         s1, s2, s3 = empty

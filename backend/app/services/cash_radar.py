@@ -42,6 +42,7 @@ from app.services.bank_balance import aged_basis, balance_age
 from app.services.briefing_held import held_line as _held_line
 from app.services.briefing_references import item_ref
 from app.services.company_runway import company_runway
+from app.services.essential_obligations import missing_essentials as _missing_essentials
 from app.services.gap_proposals import (
     collection_action,
     collection_candidates,
@@ -132,6 +133,9 @@ class Shortfall:
     shortfall_cents: int  # the lowest the balance goes, below zero
     driver: str
     actions: list[dict[str, Any]]
+    lowest_week: int = 0  # the week whose END balance is the lowest (`shortfall_cents`); `week` is where it first goes below zero
+    lowest_week_start: str = ""
+    lowest_week_end: str = ""
 
 
 @dataclass(frozen=True)
@@ -184,6 +188,7 @@ class CashRadar:
     # Invoices, cheques and notes a person entered that fall in the 13 weeks (the history-derived rent, payroll and tax
     # rows are not counted): 0 means the weeks hold only what the statement history suggests.
     entered_items: int = 0
+    missing_essentials: list[str] = field(default_factory=list)  # rent / payroll / tax with no entered item
     # Why there is no radar ("hesaplanamadı: ..."), when it could not be computed; None otherwise (`cash_radar_unavailable`).
     unavailable: str | None = None
 
@@ -411,6 +416,7 @@ async def compute_cash_radar(
     # Documents a person entered or uploaded (invoices, cheques) that fall in a week: counted BEFORE the obligations that
     # the statement history suggests (rent, payroll, tax) are added, so "nothing was entered" can be said as such.
     entered_items = sum(len(w) for w in receivables) + sum(len(w) for w in payables)
+    missing_essentials = _missing_essentials(p for week in payables for p in week)
     # Rent, payroll and the statutory tax calendar, one row per obligation (`radar_obligations`).
     projected = await projected_obligations(db, org_id, anchor, cur, payables)
     total_recurring_cents, total_tax_cents = projected.recurring_cents, projected.tax_cents
@@ -491,11 +497,16 @@ async def compute_cash_radar(
             shortfall_cents=amount,
             driver=driver,
             actions=_actions(first_gap + 1, lowest, collect, pays, cur),
+            lowest_week=lowest[1] + 1,
+            lowest_week_start=ranges[lowest[1]][0].isoformat(),
+            lowest_week_end=ranges[lowest[1]][1].isoformat(),
         )
 
     opening_cash = _opening_cash(balance, anchor)
     held_invoices = await held_open_invoices(db, org_id)
-    verdict = cash_verdict(balance["balance_cents"] if balance else None, opening_cash, shortfall, entered_items)
+    verdict = cash_verdict(
+        balance["balance_cents"] if balance else None, opening_cash, shortfall, entered_items, missing_essentials,
+    )
     if verdict["state"] == STALE:
         # A week-end balance that starts from a past day's balance is no gap and no financing need: the proposals
         # sized by it go too (`radar_verdict.balance_figures`). The weeks keep their movements; the screens print them
@@ -519,6 +530,7 @@ async def compute_cash_radar(
         opening_cash=opening_cash,
         verdict=verdict,
         entered_items=entered_items,
+        missing_essentials=missing_essentials,
         other_currency_balances=balances["other_currencies"],
         unproven_statements=balances["excluded"],
         account_questions=balances["questions"],
