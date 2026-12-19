@@ -615,6 +615,11 @@
             "title": "Currency",
             "type": "string"
           },
+          "entered_items": {
+            "default": 0,
+            "title": "Entered Items",
+            "type": "integer"
+          },
           "held_documents": {
             "anyOf": [
               {
@@ -755,6 +760,17 @@
             "default": 0,
             "title": "Tax Obligations Cents",
             "type": "integer"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable"
           },
           "undated_payables_cents": {
             "title": "Undated Payables Cents",
@@ -3305,6 +3321,21 @@
               }
             ],
             "title": "As Of"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "entered",
+                  "history"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
           },
           "state": {
             "enum": [

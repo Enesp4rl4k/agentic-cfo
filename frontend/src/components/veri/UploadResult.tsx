@@ -1,0 +1,67 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { getJobStatus } from "@/lib/api/cfo";
+import type { AnalysisJob } from "@/types";
+import { IngestCounts } from "@/components/held-rows/IngestCounts";
+import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
+import { useI18n } from "@/hooks/useI18n";
+
+const EVERY_MS = 2000;
+const GIVE_UP_AFTER = 45; // polls (about 90 seconds); the Belgeler list below keeps the real status after that
+
+/**
+ * The result card of one upload, on the screen the upload was made on: "N satır okundu: X toplamlara girdi, Y onayınızı
+ * bekliyor". It reads the same ingest summary as the pending-rows screen (`/bekleyen-kayitlar?job=`), polled until the
+ * rows were read and the ledger holds them, so a person never has to know that address to see where their rows went.
+ */
+export function UploadResult({ jobId }: Readonly<{ jobId: string }>) {
+  const { t } = useI18n();
+  const [job, setJob] = useState<AnalysisJob | null>(null);
+  const [gaveUp, setGaveUp] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      let done = false;
+      try {
+        const next = await getJobStatus(jobId);
+        if (!alive) return;
+        setJob(next);
+        done = Boolean(next.ingest) && next.ledger_pending !== true;
+      } catch {
+        // A failed read is tried again; the card says nothing it does not know.
+      }
+      tries += 1;
+      if (done || !alive) return;
+      if (tries >= GIVE_UP_AFTER) {
+        setGaveUp(true);
+        return;
+      }
+      timer = setTimeout(() => void tick(), EVERY_MS);
+    };
+    void tick();
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [jobId]);
+
+  const ingest = job?.ingest;
+  const copy = t.baglan;
+  const waiting = (ingest?.held ?? 0) > 0 || ingest?.totals?.state === "awaiting_approval";
+  return (
+    <div className="mt-2 space-y-2 border-t border-border pt-2" data-testid="upload-result">
+      {ingest ? <IngestCounts ingest={ingest} /> : !gaveUp && <p className="m-0 text-xs text-muted-foreground">{copy.resultReading}</p>}
+      <LedgerUpdateNotice state={job?.ledger_pending ? "guncelleniyor" : job?.ledger_stalled ? "takildi" : null} />
+      {waiting && (
+        <Link href={`/bekleyen-kayitlar?job=${jobId}`} className="inline-flex min-h-[44px] items-center text-xs font-medium text-primary underline-offset-4 hover:underline">
+          {copy.resultHeldLink}
+        </Link>
+      )}
+    </div>
+  );
+}

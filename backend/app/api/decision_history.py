@@ -80,6 +80,8 @@ class HistoryRow(BaseModel):
     after_lines: list[str] = []
     shown_text: str | None
     shown_week_start: str | None
+    question: str | None = None  # what was asked (in words) and the choice made; None for a kind that asks nothing
+    answer: str | None = None
     state: str
     facts: list[Fact]
     supersedes_id: str | None

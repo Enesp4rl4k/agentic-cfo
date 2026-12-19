@@ -77,7 +77,7 @@ describe("Nakit Radarı: an old freshest statement", () => {
   });
 
   it("keeps the verdict for a current balance", async () => {
-    show(radar({}));
+    show(radar({}, { verdict: { state: "clear", evidence: "entered" } }));
     expect(await screen.findByText("Önümüzdeki haftalarda kasanız eksiye düşmüyor.")).toBeTruthy();
     expect(screen.queryByTestId("stale-verdict")).toBeNull();
     expect(screen.getByText("En düşük kasa")).toBeTruthy();

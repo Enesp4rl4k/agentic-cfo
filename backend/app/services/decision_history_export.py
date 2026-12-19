@@ -24,7 +24,7 @@ from app.services.decision_snapshot_labels import snapshot_lines, tr_amount
 
 HEADERS = (
     "Tarih", "Kim", "Tür", "Karar", "Karşı taraf / konu", "Yön", "Tutar", "Para birimi", "Önce", "Sonra",
-    "O an gösterilen", "Sonucu belli mi", "Sonra olanlar", "Karar no",
+    "O an gösterilen", "Sonucu belli mi", "Sonra olanlar", "Soru", "Seçilen yanıt", "Karar no",
 )
 _DIRECTION = {"receivable": "Alacak", "payable": "Borç"}
 _STATE = {KNOWN: "Evet", NOT_TRACKED: "Bu tür için izlenmiyor"}
@@ -79,7 +79,7 @@ def export_cells(row: Mapping[str, Any], names: Mapping[str, str]) -> list[Any]:
         None if cents is None else Decimal(cents) / 100, s["currency"] or "",
         safe_text(_snapshot_text(row["before"])), safe_text(_snapshot_text(row["after"])),
         safe_text(row["shown_text"] or NO_RECORD), _STATE.get(row["state"], UNDETERMINED_TEXT),
-        safe_text(_later(row)), row["id"],
+        safe_text(_later(row)), safe_text(row.get("question") or ""), safe_text(row.get("answer") or ""), row["id"],
     ]
 
 

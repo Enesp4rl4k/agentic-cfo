@@ -122,6 +122,13 @@ export function InflowScopeNote({ radar }: Readonly<{ radar: CashRadar }>) {
   );
 }
 
+/** "No gap" in the words its evidence allows: a route built from the statement alone says so (see `RadarAnswer`). */
+function noGapText(radar: CashRadar, copy: Copy): string {
+  const scoped = (radar.opening_cash?.left_out?.length ?? 0) > 0;
+  if (radar.verdict?.evidence === "entered") return scoped ? copy.noGapScoped : copy.noGap;
+  return scoped ? copy.noGapHistoryScoped : copy.noGapHistory;
+}
+
 export function Shortfall({ radar, copy, fmt, locale }: { radar: CashRadar; copy: Copy; fmt: Fmt; locale: string }) {
   const gap = radar.shortfall;
   // A route from a balance that is too old is no verdict: neither a gap nor the absence of one is said.
@@ -130,7 +137,7 @@ export function Shortfall({ radar, copy, fmt, locale }: { radar: CashRadar; copy
     // No gap is only a claim when a balance was proven.
     return radar.starting_cash_cents === null ? null : (
       <p className="text-sm text-muted-foreground">
-        {(radar.opening_cash?.left_out?.length ?? 0) > 0 ? copy.noGapScoped : copy.noGap}
+        {noGapText(radar, copy)}
       </p>
     );
   }

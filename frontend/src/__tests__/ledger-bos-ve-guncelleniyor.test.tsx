@@ -87,7 +87,7 @@ describe("a company with no data (finding 2)", () => {
     getMondayBriefing.mockResolvedValue(noDataBriefing());
     show();
     expect(await screen.findByText(/şirketiniz için henüz veri yok/)).toBeTruthy();
-    expect(screen.queryByText("Defterle Doğrulandı")).toBeNull();
+    expect(screen.queryByText("Banka bakiyesi ekstreyle doğrulandı")).toBeNull();
     expect(screen.queryByText("Önerilen Aksiyon")).toBeNull();
     for (const name of ["Yaptım", "Ertele", "Gerek yok"]) expect(screen.queryByRole("button", { name })).toBeNull();
     expect(screen.queryByText(/dengeli/i)).toBeNull();
@@ -101,7 +101,7 @@ describe("a company with no data (finding 2)", () => {
       action_detail: "Radardaki kalemlerle bu hafta nakit açığı görünmüyor.", full_text: "Metin.", upload_path: null,
     }));
     show();
-    expect(await screen.findByText("Defterle Doğrulandı")).toBeTruthy();
+    expect(await screen.findByText("Banka bakiyesi ekstreyle doğrulandı")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Yaptım" })).toBeTruthy();
   });
 
@@ -110,7 +110,7 @@ describe("a company with no data (finding 2)", () => {
     getMondayBriefing.mockResolvedValue(noDataBriefing({ has_data: true, balance_known: false, state: "no_balance", full_text: "Bakiye bilinmiyor." }));
     show();
     expect(await screen.findByText("Bakiye bilinmiyor.")).toBeTruthy();
-    expect(screen.queryByText("Defterle Doğrulandı")).toBeNull();
+    expect(screen.queryByText("Banka bakiyesi ekstreyle doğrulandı")).toBeNull();
     expect(screen.queryByRole("button", { name: "Yaptım" })).toBeNull();
   });
 });

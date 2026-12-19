@@ -39,6 +39,9 @@ from app.services.ingest.recognize import (
     tani,
 )
 from app.services.ingest.table import OkunamayanDosya
+from app.services.ingest.yeniden_yukleme import KEY as UPLOAD_SHA_KEY
+from app.services.ingest.yeniden_yukleme import earlier_upload
+from app.services.ingest.yeniden_yukleme import sentence as tekrar_cumlesi
 from app.services.upload_service import (
     FileValidationError,
     UploadResult,
@@ -126,6 +129,7 @@ async def _finansal_ekle(
         hazir = await asyncio.to_thread(hazirla, veri, dosya_adi, tanima)
     except OkunamayanDosya as exc:      # a list the reader will not guess at (several sheets): said, nothing saved
         return {"durum": REDDEDILDI, "mesaj": str(exc)}
+    ham_imza = hashlib.sha256(veri).hexdigest()
     veri, uzanti, kaynak = hazir.veri, hazir.uzanti, hazir.kaynak
     try:
         validate_magic_bytes(uzanti, veri[:8])
@@ -139,6 +143,8 @@ async def _finansal_ekle(
         except UsageLimitExceeded as exc:
             return {"durum": REDDEDILDI, "mesaj": f"Paket limitiniz doldu: {exc}"}
 
+    # A PDF has no preview to say "daha önce yüklenmiş": the same bytes seen before are named here (`yeniden_yukleme`).
+    onceki = await earlier_upload(db, str(sahip.org_id), ham_imza) if uzanti == "pdf" and sahip.org_id else None
     job_id = str(uuid.uuid4())
     settings = get_settings()
     yol = await asyncio.to_thread(
@@ -154,13 +160,16 @@ async def _finansal_ekle(
     if besleme:
         job.result_metadata = {**(job.result_metadata or {}), "feed": besleme}
         await db.commit()
+    if uzanti == "pdf":
+        job.result_metadata = {**(job.result_metadata or {}), UPLOAD_SHA_KEY: ham_imza}
+        await db.commit()
     if sahip.org_id:
         await meter_upload(db, str(sahip.org_id), str(job.id))
 
     # The analysis is started once, after every file in this request has been
     # attached (see dosyalari_ekle). Starting it here meant three invoices
     # dropped together ran three analyses, each with its own review to clear.
-    return {"durum": EKLENDI, "job_id": job.id, "mesaj": "Eklendi."}
+    return {"durum": EKLENDI, "job_id": job.id, "mesaj": "Eklendi.", **({"tekrar_yukleme": onceki} if onceki else {})}
 
 
 async def _mizan_onizle(veri: bytes, dosya_adi: str) -> dict[str, Any]:
@@ -371,6 +380,8 @@ async def dosyalari_ekle(
                 d["dispatch"] = dispatch
                 d["mesaj"] = (mesaj if belge_sayisi == 1 else
                               f"{belge_sayisi} belge tek analizde birleştirildi. {mesaj}")
+                if d.get("tekrar_yukleme"):
+                    d["mesaj"] = f"{d['mesaj']} {tekrar_cumlesi(d['tekrar_yukleme'])}"
     # The analysis this request belongs to: the one its financial documents
     # opened or were added to, else the job the domain files attached to.
     is_id = yeni_is or (hedef_finansal.id if hedef_finansal else None) or (hedef.id if hedef else None)

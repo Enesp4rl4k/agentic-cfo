@@ -37,6 +37,20 @@ export function leftOutSummary(left: NonNullable<CashRadar["opening_cash"]>["lef
 }
 
 /**
+ * What "the route does not go below zero" may be called. Only a route that rests on documents a person entered
+ * (`verdict.evidence === "entered"`) may be said to keep the cash above zero; a route built from the statement alone
+ * (the balance and outflows that recurred in the past) says what it was built from and that rent, payroll and tax
+ * were not entered. A payload that does not say is treated as history only: no reassurance without evidence.
+ */
+function clearText(radar: CashRadar, copy: Copy, locale: string, scoped: boolean, accounts: number): string {
+  if (radar.verdict?.evidence === "entered") {
+    return scoped ? copy.answerClearScoped.replace("{n}", String(accounts)) : copy.answerClear;
+  }
+  const date = formatDayYear(radar.opening_cash?.as_of ?? radar.starting_cash_as_of ?? "", locale);
+  return (scoped ? copy.answerHistoryScoped.replace("{n}", String(accounts)) : copy.answerHistory).replace("{date}", date);
+}
+
+/**
  * The Monday answer as one sentence: where the route first goes negative and how
  * low it gets, or that it does not. It says nothing when no balance was proven: a
  * route without a starting balance cannot tell a gap from a missing statement. When
@@ -55,7 +69,7 @@ export function RadarAnswer({ radar, copy, fmt, locale }: { radar: CashRadar; co
         .replace("{week}", String(gap.week))
         .replace("{start} – {end}", formatDateRange(gap.week_start, gap.week_end, locale))
         .replace("{amount}", fmt(-gap.shortfall_cents / 100))
-    : left.length > 0 ? copy.answerClearScoped.replace("{n}", String(accounts)) : copy.answerClear;
+    : clearText(radar, copy, locale, left.length > 0, accounts);
   // Accounts left out of the cash are named beside the headline: it speaks only of the accounts counted.
   return (
     <div className="space-y-1">

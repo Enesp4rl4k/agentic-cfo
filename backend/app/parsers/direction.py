@@ -55,6 +55,7 @@ from app.parsers.balance_chain import (
     sign_preview,
     verdict,
 )
+from app.parsers.chain_break import no_signal
 from app.parsers.hesap_kimligi import statement_identity  # noqa: F401
 
 OUTSIDE_NOTE = "bakiye zincirinin dışında kalan satır"
@@ -521,7 +522,6 @@ def settle_rows(
     A direction a parser took from the sign alone (`direction_basis == "sign"`) is the same as in a table:
     only a verifying chain (or a remembered answer, applied later) lets it book; otherwise the file is asked.
     A row with no balance among rows that have one is outside the chain: held on its own (`outside_chain`).
-
     Mutates `rows` when the file is held whole (every `type` cleared, `direction_file` set by the
     caller) and returns the hold; returns None otherwise. A row a parser could not place has
     type None/"" and stays held on its own; a statement where none was placed is held whole.
@@ -569,7 +569,7 @@ def settle_rows(
     if rows and not any(reads):
         derived = _from_balance(mags, bals, orders)
         if derived is None:
-            return hold(NO_SIGNAL, "Tutarların yönünü gösteren bir sütun ya da işaret bulunamadı.")
+            return hold(NO_SIGNAL, *no_signal(rows))
         for r, d in zip(rows, derived, strict=True):
             r["type"] = d
             if d is not None:

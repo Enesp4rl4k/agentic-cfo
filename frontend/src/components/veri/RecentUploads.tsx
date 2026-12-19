@@ -13,6 +13,10 @@ const TONE: Record<string, string> = {
   awaiting_review: "text-warning",
 };
 
+/** Statuses that are not a resting state: the job is queued or being worked on. */
+const RUNNING = new Set(["pending", "queued", "ingesting", "analyzing", "running"]);
+const REFRESH_MS = 3000;
+
 /**
  * The latest uploads and where each stands. Only what the jobs list really
  * holds: the file name, the stage it reached and when it came. How many rows
@@ -28,17 +32,26 @@ export function RecentUploads({ version }: { version: number }) {
 
   useEffect(() => {
     let alive = true;
-    listJobs()
-      .then((rows) => {
-        if (!alive) return;
-        setFailed(false);
-        setJobs([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8));
-      })
-      .catch(() => {
-        if (alive) setFailed(true);
-      });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () => {
+      listJobs()
+        .then((rows) => {
+          if (!alive) return;
+          setFailed(false);
+          const latest = [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8);
+          setJobs(latest);
+          // A job still being read or analysed changes by itself: ask again until every one has reached a resting state,
+          // so "Sırada" never stays on the screen after the analysis ended.
+          if (latest.some((j) => RUNNING.has(j.status))) timer = setTimeout(load, REFRESH_MS);
+        })
+        .catch(() => {
+          if (alive) setFailed(true);
+        });
+    };
+    load();
     return () => {
       alive = false;
+      if (timer) clearTimeout(timer);
     };
   }, [version]);
 

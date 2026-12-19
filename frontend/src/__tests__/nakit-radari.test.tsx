@@ -202,7 +202,7 @@ describe("Nakit Radarı", () => {
     });
     show();
     expect(await screen.findByText("Seyir Defteri")).toBeTruthy();
-    expect(screen.getByText("Defterle Doğrulandı")).toBeTruthy();
+    expect(screen.getByText("Banka bakiyesi ekstreyle doğrulandı")).toBeTruthy();
     expect(screen.getByText(/Bu hafta net nakit pozisyonunuzda/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Yaptım" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ertele" })).toBeTruthy();

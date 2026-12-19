@@ -64,11 +64,16 @@ def balance_figures(known: bool, stale: bool, as_of: str | None, age_days: int |
     return {"available": True, "reason": None, "text": None}
 
 
-def cash_verdict(starting_cash_cents: int | None, opening: Any, shortfall: Any) -> dict[str, Any]:
+def cash_verdict(
+    starting_cash_cents: int | None, opening: Any, shortfall: Any, entered_items: int | None = None,
+) -> dict[str, Any]:
     """{"state", "as_of", "age_days", "text", "upload_path"}: what the radar may say about this week's cash.
 
     `opening` is the radar's `OpeningCash` (or None), `shortfall` its first gap (or None). `text` is set only when
     the verdict is the missing-data state; the gap and clear sentences are the screens' own (they carry the figures).
+    `evidence` says what a "clear" rests on: "entered" when invoices or notes a person entered fall in the weeks, "history"
+    when the weeks hold only what the statement history suggests (nothing was entered): such a "clear" is not a promise
+    about the future, and the screens say so instead of "your cash does not go negative". None when not known.
     """
     figures_as_of = opening.as_of if opening is not None else None
     figures_age = opening.age_days if opening is not None else None
@@ -83,9 +88,10 @@ def cash_verdict(starting_cash_cents: int | None, opening: Any, shortfall: Any) 
             "text": figures["text"], "upload_path": UPLOAD_PATH,
         }
     state = GAP if shortfall is not None else CLEAR
+    evidence = None if entered_items is None else ("entered" if entered_items > 0 else "history")
     return {
         "state": state, "as_of": opening.as_of if opening else None, "age_days": opening.age_days if opening else None,
-        "text": None, "upload_path": UPLOAD_PATH,
+        "text": None, "upload_path": UPLOAD_PATH, "evidence": evidence,
     }
 
 

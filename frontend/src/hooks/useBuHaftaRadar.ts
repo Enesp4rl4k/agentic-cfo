@@ -18,12 +18,15 @@ export function useBuHaftaRadar() {
   const orgFmt = useCurrencyFormat();
   const { org } = useOrgSettings();
   const locale = org?.locale || "tr-TR";
-  const query = useQuery({
+  const base = useQuery({
     queryKey: RADAR_KEY,
     queryFn: getCashRadar,
     // The ledger is written some seconds after an upload reads "completed": ask again until it is.
     refetchInterval: (q) => refetchWhilePending(q.state.data?.ledger_update === "guncelleniyor"),
   });
+  // A radar that could not be computed answers 200 with its reason (`unavailable`): the sections show that, not empty figures.
+  const unavailable = base.data?.unavailable ?? null;
+  const query = unavailable ? { ...base, isError: true, unavailable } : base;
   const currency = query.data?.currency;
   const fmt = (value: number) => (currency ? formatCurrency(value, currency, locale) : orgFmt(value));
   return { query, fmt, locale };

@@ -39,12 +39,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.core.currency_totals import DEFAULT_BASE, fmt_money, normalise
 from app.models.analysis_job import AnalysisJob, JobStatus
+from app.services.account_cluster import future_split, plan_cluster
 from app.services.bank_balance import aged_basis, basis_of, proof_reason
 from app.services.statement_account import kind, mask
-
-UNCERTAIN_NOTE = (
-    "{n} ekstrenin aynı hesaba mı ait olduğu bilinmiyor; yalnızca en güncel bakiye ({date}) kullanıldı"
-)
 
 
 def _records(jobs: list[Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -359,7 +356,9 @@ async def _answers(db: AsyncSession, org_id: str) -> list[dict[str, Any]]:
     ]
 
 
-async def proven_balances(db: AsyncSession, org_id: str, currency: str | None = None) -> dict[str, Any]:
+async def proven_balances(
+    db: AsyncSession, org_id: str, currency: str | None = None, today: date | None = None,
+) -> dict[str, Any]:
     """The company's proven cash: {"opening", "accounts", "excluded", "other_currencies", "currency", "questions"}.
 
     `currency` is the one the figures are in (default: the organisation's effective base,
@@ -367,6 +366,10 @@ async def proven_balances(db: AsyncSession, org_id: str, currency: str | None = 
     {date (newest balance date), balance_cents, job_id, filename (the newest account's), basis,
     accounts, extents, uncertain, identity_note, gaps}. `questions` are the pairs of statements nothing
     links or separates (see the module docstring), each to be answered by a person.
+
+    `today` (default: the business day) is the day the cash is for: a statement that closes after it is no cash today,
+    so it is listed in `excluded` as "ileri tarihli" and takes no part in any figure. A statement that states no account
+    next to statements that do is held out the same way until its question is answered (`account_cluster`).
     """
     if currency is None:
         from app.services.ledger_base import effective_base_of
@@ -384,6 +387,10 @@ async def proven_balances(db: AsyncSession, org_id: str, currency: str | None = 
     # refresh must not make the golden org look fresh through jobs nobody has published.
     jobs = [j for j in jobs if not (j[2] or {}).get(YENILEME_ISARETI)]
     proven, excluded = _records([tuple(j) for j in jobs])
+    from app.core.clock import business_today
+
+    proven, later = future_split(proven, (today or business_today()).isoformat())
+    excluded = [*excluded, *later]
     for r in proven:
         r["currency"] = normalise(r["currency"]) or None
     answers = await _answers(db, org_id)
@@ -401,21 +408,20 @@ async def proven_balances(db: AsyncSession, org_id: str, currency: str | None = 
         found = resolve_accounts(proven, answers)
         groups = found["groups"]
         entries = [_account(g, newest, limit, names) for g in groups]
+        for e in entries:
+            e["currency_assumed"] = not e["currency"]
+            e["currency"] = e["currency"] or base
         used = set(range(len(groups)))
         for cluster in found["uncertain"]:
-            winner = max(cluster, key=lambda k: (entries[k]["as_of"], -entries[k]["balance_cents"], entries[k]["job_id"]))
-            used -= set(cluster) - {winner}
-            entries[winner]["identity_uncertain"] = True
-            entries[winner]["basis"] = "assumed"
-            notes.append(UNCERTAIN_NOTE.format(n=len(cluster), date=entries[winner]["as_of"]))
-            for i in cluster:
-                for j in cluster:
-                    if i < j and (i, j) not in found["separate"]:
-                        questions.append(_question(entries[i], entries[j], groups[i], groups[j]))
+            plan = plan_cluster(cluster, groups, entries, found["separate"], _question)
+            used -= plan.dropped
+            for k in plan.flagged:
+                entries[k]["identity_uncertain"] = True
+                entries[k]["basis"] = "assumed"
+            notes.extend(plan.notes)
+            questions.extend(plan.questions)
+            excluded.extend(plan.held)
         accounts = [entries[i] for i in sorted(used)]
-        for a in accounts:
-            a["currency_assumed"] = not a["currency"]
-            a["currency"] = a["currency"] or base
     in_base = [a for a in accounts if a["currency"] == base]
     mine, left_out = split_stale(in_base, limit)
     others: dict[str, dict[str, Any]] = {}

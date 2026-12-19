@@ -26,6 +26,7 @@ const radar = (left: unknown[]) => ({
   opening_cash: { ...openingCashFixture, balance_cents: 80_000_00, as_of: "2025-01-30", age_days: 2, left_out: left },
   weeks: [week(1, 80_000_00), week(2, 80_000_00)], shortfall: null, overdue_receivables: [], overdue_payables_cents: 0,
   undated_receivables_cents: 0, undated_payables_cents: 0, beyond_horizon_cents: 0, other_currency_items: 0, not_included: [], currency: "TRY",
+  verdict: { state: "clear", evidence: "entered" },  // the headline under test is the one an entered-documents route may carry
 });
 
 beforeEach(() => ledgerSpies.getCashRadar.mockReset());

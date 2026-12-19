@@ -33,7 +33,7 @@ vi.mock("@/lib/api/veri", () => ({
 }));
 
 const listJobs = vi.fn();
-vi.mock("@/lib/api/cfo", () => ({ listJobs: (...args: unknown[]) => listJobs(...args) }));
+vi.mock("@/lib/api/cfo", () => ({ listJobs: (...args: unknown[]) => listJobs(...args), getJobStatus: vi.fn().mockResolvedValue({ ingest: null }) }));
 
 const setActiveCFOJob = vi.fn();
 vi.mock("@/store/companyContext", () => ({
