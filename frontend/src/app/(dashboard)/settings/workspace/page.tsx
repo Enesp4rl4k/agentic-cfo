@@ -363,7 +363,7 @@ function LocaleSettingsPanel({
   onUpdated: (next: OrgData) => void;
 }) {
   const { t } = useI18n();
-  const { refresh } = useOrgSettings();
+  const { refresh, focusMode } = useOrgSettings();
   const ws = t.settingsWorkspace;
   const [locale, setLocale] = useState(org.locale ?? "en-US");
   const [currency, setCurrency] = useState(org.base_currency ?? "USD");
@@ -464,7 +464,8 @@ function LocaleSettingsPanel({
             onChange={(e) => setLocale(e.target.value)}
             className="w-full rounded border border-input bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50"
           >
-            {LOCALE_OPTIONS.map((o) => (
+            {/* A pilot company (focus mode) is offered Turkish and what it has now: the other languages are not part of the pilot. */}
+            {LOCALE_OPTIONS.filter((o) => !focusMode || o === "tr-TR" || o === org.locale).map((o) => (
               <option key={o} value={o}>{ws.localeOptions[o]}</option>
             ))}
           </select>
@@ -633,6 +634,8 @@ function inviteSentText(
 export default function WorkspaceSettingsPage() {
   const { t, locale } = useI18n();
   const { planName } = usePlan();
+  // The pilot company sends nothing out through this product: Slack, alert e-mail and the Monday bulletin are closed screens.
+  const { focusMode: pilotMode } = useOrgSettings();
   const ws = t.settingsWorkspace;
   const dateTag = locale === "tr" ? "tr-TR" : "en-US";
   const { data: session } = useSession();
@@ -815,7 +818,7 @@ export default function WorkspaceSettingsPage() {
       {org && loaded && !error && isAdmin && <SizeProfileCard />}
       {org && loaded && !error && isAdmin && <MaterialityCard />}
       {org && loaded && !error && isAdmin && <IpAllowListCard />}
-      {org && loaded && !error && isAdmin && <BriefingRecipientsCard />}
+      {org && loaded && !error && isAdmin && !pilotMode && <BriefingRecipientsCard />}
 
       {org && loaded && !error && (
         <LocaleSettingsPanel
@@ -834,8 +837,8 @@ export default function WorkspaceSettingsPage() {
         </details>
       )}
 
-      {loaded && !error && <AlertPreferencesPanel />}
-      {loaded && !error && isAdmin && <DeliveryStatusCard />}
+      {loaded && !error && !pilotMode && <AlertPreferencesPanel />}
+      {loaded && !error && isAdmin && !pilotMode && <DeliveryStatusCard />}
       {loaded && !error && isAdmin && (
         <Link href="/bekleyen-kayitlar#hatirlanan-cevaplar" className="block text-sm underline underline-offset-4">
           {t.heldRows.mappingsLink}

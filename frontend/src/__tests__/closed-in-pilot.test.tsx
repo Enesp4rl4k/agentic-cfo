@@ -61,7 +61,7 @@ beforeEach(() => {
 });
 
 describe("the experimental screens in focus mode", () => {
-  it.each(["/command-center", "/simulation", "/pnl", "/cashflow", "/chat", "/analytics/monte-carlo", "/analytics", "/comparison"])(
+  it.each(["/command-center", "/simulation", "/pnl", "/cashflow", "/chat", "/analytics/monte-carlo", "/analytics", "/comparison", "/settings/alerts", "/smmm-onay"])(
     "%s shows one plain sentence and the way back, and nothing of the page",
     async (path) => {
       expect(EXPERIMENTAL_HREFS.some((h) => path === h || path.startsWith(`${h}/`))).toBe(true);
@@ -80,7 +80,7 @@ describe("the experimental screens in focus mode", () => {
     // Open in focus mode on purpose (not part of the experimental screens): the pilot flow itself and the account pages.
     const openOnPurpose = new Set([
       "baglan", "baslangic", "bekleyen-kayitlar", "bu-hafta", "cek-senet", "kararlar", "musteriler", "nakit-radari", "onay", "reports",
-      "takvim", "settings", "billing", "notifications", "pilot", "smmm-onay", "upload",
+      "takvim", "settings", "billing", "notifications", "pilot", "upload",
     ]);
     const forgotten = dirs.map((d) => `/${d.name}`).filter((h) => !openOnPurpose.has(h.slice(1)) && !isExperimentalHref(h));
     expect(forgotten).toEqual([]);

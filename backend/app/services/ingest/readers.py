@@ -30,6 +30,10 @@ def _read_pdf(file_path: str) -> str:
 
     result = extract_text_from_pdf(file_path)
     raise_if_refused(result)
+    if result.strategy_used == "native":      # a bordered table comes out one cell per line: put its rows back
+        from app.services.ingest.pdf_hucre import hucreleri_satira_topla
+
+        result.text = hucreleri_satira_topla(result.text)
 
     if result.needs_llm_fallback:
         # Prepend low-confidence marker for LLM extraction path

@@ -122,7 +122,7 @@ def _pdf_yonu(
     """
     from app.parsers.acilis_satiri import devir_satirlari
     from app.parsers.direction import settle_rows, verdict
-
+    from app.services.ingest.kategori_tamamla import fill_categories
     # A carry-over line (or a first row that may be one) is never counted in silence: the statement's lines cannot be
     # removed from here (the door keeps them aligned with the parser's), so each waits for the one question.
     opening, ask = devir_satirlari(
@@ -140,6 +140,7 @@ def _pdf_yonu(
 
     identity = account_identity(raw_text) or ""
     hold = settle_rows(transactions, f"{bank}||{identity}", ambiguous=ambiguous, identity=bool(identity), account=identity)
+    fill_categories(transactions)      # a direction settled from the balance chain brings its category (kategori_tamamla.py)
     # A footer-like line with a date and an amount is not part of the chain: it is held, and the statement is
     # never called verified (the summary says how many rows were outside the chain).
     outside = sum(1 for tx in transactions if tx.get("outside_chain"))

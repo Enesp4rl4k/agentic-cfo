@@ -200,7 +200,7 @@ describe("letters line", () => {
     const o = kopya(azinlikTarih);
     o.bicim.kodlama_sorunlu = true;
     ciz(o);
-    expect(screen.getByText("Bazı harfler okunamadı — dosyayı UTF-8 olarak kaydedip yeniden yükleyin")).toHaveAttribute("title", "Karakter kodlaması: cp1254");
+    expect(screen.getByText("Bazı harfler okunamadı; dosya UTF-8 olarak kaydedildiğinde okunabilir")).toHaveAttribute("title", "Karakter kodlaması: cp1254");
   });
 
   it("claims nothing when the server does not say (older server)", () => {

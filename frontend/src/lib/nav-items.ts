@@ -99,6 +99,10 @@ export const EXPERIMENTAL_HREFS: readonly string[] = [
   // does not exist for the pilot. Closed in focus mode like the rest (pilot rehearsal 6, finding 3).
   "/analytics",
   "/comparison",
+  // Screens that speak of sending (Slack, alert e-mail) or of a queue of their own ("kuyruk boş" beside decisions waiting
+  // elsewhere): closed in the pilot like the rest (pilot rehearsal 7, finding 5).
+  "/settings/alerts",
+  "/smmm-onay",
 ];
 
 /** Whether an in-app path (query and hash ignored) is an experimental screen or one below it. */

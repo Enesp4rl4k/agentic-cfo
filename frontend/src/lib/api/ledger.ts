@@ -78,6 +78,9 @@ export interface LedgerRow {
   direction: string;
   description: string | null;
   matches?: LedgerRow[];
+  /** Why a row is held (`HOLD_REASONS_TR` keys); "account_not_stated" is answered once per file. */
+  reason?: string;
+  account_question?: { job_id: string; this_file: string | null; other_file: string | null; this_states_account: boolean } | null;
 }
 
 interface Envelope<T> {

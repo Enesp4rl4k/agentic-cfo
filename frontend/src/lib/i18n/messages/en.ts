@@ -87,6 +87,7 @@ export type MessageTree = {
     unknownCash: string;
     unknownCashBody: string;
     noGap: string;
+    noGapScoped: string;
     gapTitle: string;
     gapWeek: string;
     gapLowest: string;
@@ -178,6 +179,9 @@ export type MessageTree = {
     openSources: string;
     answerGap: string;
     answerClear: string;
+    answerClearScoped: string;
+    leftOutSummary: string;
+    leftOutNegative: string;
     roadmapNote: string;
     tagEstimated: string;
     tagAssumed: string;
@@ -280,6 +284,11 @@ export type MessageTree = {
     candidate: string;
     dueOn: string;
     noCounterparty: string;
+    accountAskedHere: string;
+    accountAskedThere: string;
+    accountSame: string;
+    accountOther: string;
+    accountNote: string;
     duplicateHint: string;
     actionFailed: string;
     oneTapStart: string;
@@ -1681,6 +1690,7 @@ export type MessageTree = {
         "fresh": string;
         "unaccounted": string;
         "possible": string;
+        "mayBeBefore": string;
       };
       "skippedTitle": string;
       "skipped": {
@@ -1692,6 +1702,7 @@ export type MessageTree = {
       };
       "skippedExamples": string;
       "waitingTitle": string;
+      "countsNote": string;
       "waitingNote": string;
       "linesSuffix": string;
       "unknownIssue": string;
@@ -1772,6 +1783,10 @@ export type MessageTree = {
         "dateMajority": string;
         "decimalMajority": string;
         "dateConflict": string;
+        "dateHeld": string;
+        "dateNoneHeld": string;
+        "decimalHeld": string;
+        "decimalNoneHeld": string;
         "decimalConflict": string;
         "unknown": string;
       };
@@ -1796,6 +1811,8 @@ export type MessageTree = {
         "okuyucu_degisti": string;
         "satir_hesaba_katilamadi": string;
         "hesap_bilinmiyor_tekrar": string;
+        "daha_once_yuklenmis_olabilir": string;
+        "ileri_tarihli": string;
         "hepsi_zaten_kayitli": string;
         "okuma_notu": string;
         "iki_haneli_yil": string;
@@ -3442,6 +3459,10 @@ export type MessageTree = {
     linkJob: string;
     from: string;
     release: string;
+    openingIsDeposit: string;
+    openingIsWithdrawal: string;
+    openingIsMovement: string;
+    openingIsBalance: string;
     correct: string;
     reject: string;
     save: string;
@@ -3526,6 +3547,12 @@ export type MessageTree = {
     mappingRevoke: string;
     assumedCurrency: string;
     ingestRead: string;
+    ingestReadAdded: string;
+    ingestReadAdding: string;
+    ingestReadApproval: string;
+    ingestWhereApprove: string;
+    ingestDuplicatesWaiting: string;
+    ingestAlready: string;
     ingestCurrencyAssumed: string; // {code} {count}
     ingestTransfers: string;
     ingestSkippedTitle: string;
@@ -3630,6 +3657,8 @@ export type MessageTree = {
   },
   heldAnalysis: {
     title: string;
+    titleFollowing: string;
+    followingNote: string;
     hint: string;
     approve: string;
     reject: string;
@@ -3710,6 +3739,7 @@ export type MessageTree = {
       running: string;
       analysesRunning: string;
       analysesHeld: string;
+      analysesFollowing: string;
       analysesDone: string;
     };
     pnl: {
@@ -4844,6 +4874,7 @@ export const en: MessageTree = {
     unknownCash: "Bank balance unknown",
     unknownCashBody: "Once a bank statement with a balance column is uploaded, the radar also calculates the cash gap; until then it shows only the movements.",
     noGap: "The balance does not go below zero within 13 weeks.",
+    noGapScoped: "In the accounts added to the cash, the balance does not go below zero within 13 weeks.",
     gapTitle: "Cash gap",
     gapWeek: "Starts in week",
     gapLowest: "Lowest balance",
@@ -4935,6 +4966,9 @@ export const en: MessageTree = {
     openSources: "Open the source documents",
     answerGap: "Your cash goes negative in week {week} ({start} – {end}). The lowest point is {amount}.",
     answerClear: "Your cash does not go negative in the weeks ahead.",
+    answerClearScoped: "In the {n} accounts added to the cash, the balance does not go below zero in the weeks ahead.",
+    leftOutSummary: "{n} accounts are not added to the cash: {names}.",
+    leftOutNegative: " {k} of them have a last known balance below zero.",
     roadmapNote: "The route is always computed from the latest uploaded documents.",
     tagEstimated: "estimated",
     tagAssumed: "assumed",
@@ -5037,6 +5071,11 @@ export const en: MessageTree = {
     candidate: "Invoice it may close",
     dueOn: "due {date}",
     noCounterparty: "No counterparty",
+    accountAskedHere: "This file ({file}) states no account number. It looks the same as {n} rows of the upload «{other}»: is it a statement of the same account, or of another account?",
+    accountAskedThere: "The file «{other}» stated no account number. {n} rows of this file ({file}) look the same as it: is it a statement of the same account, or of another account?",
+    accountSame: "Same account: {n} rows are not added",
+    accountOther: "Another account: {n} rows are added",
+    accountNote: "Until you answer, these rows are in no total.",
     duplicateHint: "This record looks like one uploaded earlier. If it is the same payment it stays out of the totals.",
     actionFailed: "Your decision could not be saved. Try again.",
     oneTapStart: "Decide with one tap",
@@ -6508,7 +6547,7 @@ export const en: MessageTree = {
         "other": "File",
       },
       "encodingOk": "Letters were read without problems",
-      "encodingBad": "Some letters could not be read — save the file as UTF-8 and upload it again",
+      "encodingBad": "Some letters could not be read; they can be read once the file is saved as UTF-8",
       "encodingTitle": "Character encoding: {value}",
       "delimiter": "Delimiter: {value}",
       "delimiters": {
@@ -6551,6 +6590,7 @@ export const en: MessageTree = {
         "fresh": "New to be added",
         "unaccounted": "Not accounted for",
         "possible": "May be the same transaction (your decision)",
+        "mayBeBefore": "May have been uploaded before (your decision)",
       },
       "skippedTitle": "Skipped rows and why",
       "skipped": {
@@ -6562,6 +6602,7 @@ export const en: MessageTree = {
       },
       "skippedExamples": "e.g. {value}",
       "waitingTitle": "Held rows",
+      "countsNote": "Accepted rows enter the totals one of two ways: when the upload finishes, if the file's confidence score is high enough; otherwise when you approve it on the Approvals page. Until approved they are not in the totals.",
       "waitingNote": "These rows are uploaded but enter no total until you decide. They appear on the Held records page.",
       "linesSuffix": " (row {lines})",
       "unknownIssue": "{count} rows could not be read ({code})",
@@ -6641,8 +6682,12 @@ export const en: MessageTree = {
         },
         "dateMajority": "In the “{column}” column, {won} of the {total} cells that show the order are {order}; {minority} cell(s) disagree, so {held} were held{lines}.",
         "decimalMajority": "In the “{column}” columns, {won} of the {total} cells that show the decimal sign use {sign}; {minority} cell(s) disagree, so {held} were held{lines}.",
-        "dateConflict": "The day/month or month/day order of the “{column}” column could not be decided: {day} cells say day/month, {month} say month/day, and neither reached the threshold of at least {percent}% and at least {min} cells. Rows with an unclear date are held. You can write the dates in one order and upload again, or decide those rows yourself on the Held records page.",
-        "decimalConflict": "The decimal sign of the “{column}” columns could not be decided: {comma} cells show a comma, {dot} show a dot, and neither reached the threshold of at least {percent}% and at least {min} cells. Rows with an unclear amount are held. You can write the amounts in one format and upload again, or decide those rows yourself on the Held records page.",
+        "dateConflict": "The day/month or month/day order of the “{column}” column could not be decided: {day} cells say day/month, {month} say month/day, and neither reached the threshold of at least {percent}% and at least {min} cells. {held}",
+        "dateHeld": "Rows with an unclear date are held. You can write the dates in one order and upload again, or decide those rows yourself on the Held records page.",
+        "dateNoneHeld": "No row is held because of this.",
+        "decimalConflict": "The decimal sign of the “{column}” columns could not be decided: {comma} cells show a comma, {dot} show a dot, and neither reached the threshold of at least {percent}% and at least {min} cells. {held}",
+        "decimalHeld": "Rows with an unclear amount are held. You can write the amounts in one format and upload again, or decide those rows yourself on the Held records page.",
+        "decimalNoneHeld": "No row is held because of this.",
         "unknown": "A reading decision was recorded for the “{column}” column but we do not know its kind ({code}); its detail cannot be shown.",
       },
       "sampleTitle": "Sample of the rows read",
@@ -6666,6 +6711,8 @@ export const en: MessageTree = {
         "okuyucu_degisti": "The file could not be read by the first reader and another one was used; review the rows.",
         "satir_hesaba_katilamadi": "{adet} rows could not be accounted for.",
         "hesap_bilinmiyor_tekrar": "The file states no account number (IBAN); {adet} rows count as already uploaded because their date, description and amount are the same. They count the same even if they belong to another account.",
+        "daha_once_yuklenmis_olabilir": "May have been uploaded before: {adet} rows. The same rows are in another upload and only one of the two files states an account number (IBAN); whether it is the same account or another is unknown. These rows enter no total; you decide with one question on the Approvals page.",
+        "ileri_tarihli": "This file has {adet} rows dated after today; the latest date is {son}. Nothing is blocked: the rows are added with the dates in the file.",
         "hepsi_zaten_kayitli": "Every movement in this file is already recorded; confirming adds no new records.",
         "okuma_notu": "{metin}",
         "iki_haneli_yil": "MT940 dates carry a two-digit year; years were read as 20YY.",
@@ -7896,11 +7943,11 @@ export const en: MessageTree = {
     },
     steps: {
       company: {
-        title: "Define your company",
+        title: "Company details",
         body: "Analyses and reports are issued in this company's name.",
       },
       data: {
-        title: "Connect your data",
+        title: "Data",
         body: "Drop the file you exported from your accounting program, and a bank statement that has a balance column — the system works out what each file is.",
         cta: "Connect my data",
         parasutConnected: "Paraşüt connected",
@@ -7924,7 +7971,7 @@ export const en: MessageTree = {
       },
       auto: {
         title: "Let the data arrive on its own",
-        body: "Instead of uploading files by hand every time, send them to your dedicated email address or put your Paraşüt connection on autopilot.",
+        body: "Files can be uploaded by hand each time, or sent to your dedicated email address, or your Paraşüt connection can be put on autopilot.",
         cta: "Set it to automatic",
         emailOn: "Email address enabled",
         parasutAuto: "Paraşüt automatic",
@@ -8123,7 +8170,7 @@ export const en: MessageTree = {
       trPackTitle: "Turkey regional pack",
       trPackBody: "Enables THP CoA, SMMM approval queue, and e-Fatura flows.",
       focusTitle: "Focused menu",
-      focusBody: "Shows only the cash flow: connect documents, ledger, cash and settings. Other screens stay available by link.",
+      focusBody: "While on, only the cash-flow screens are shown: connect documents, ledger, cash and settings. Experimental screens are not in the menu and, even when opened by address, are closed in the pilot; they open when you turn this off.",
       save: "Save locale",
       saved: "Saved",
       saveFailed: "Save failed.",
@@ -8508,6 +8555,10 @@ export const en: MessageTree = {
     linkJob: "{count} rows from this upload are waiting for your review",
     from: "Source document",
     release: "Accept as is",
+    openingIsDeposit: "Real deposit",
+    openingIsWithdrawal: "Real withdrawal",
+    openingIsMovement: "Real movement",
+    openingIsBalance: "Opening balance (not a movement)",
     correct: "Correct and accept",
     reject: "Reject",
     save: "Correct and accept",
@@ -8637,7 +8688,13 @@ export const en: MessageTree = {
     mappingsLink: "Remembered answers and standing rules",
     mappingRevoke: "Forget",
     assumedCurrency: "assumed",
-    ingestRead: "{read} rows read: {saved} saved, {held} waiting for your decision, {skipped} summary lines skipped",
+    ingestRead: "{read} rows read: {saved} processed, {held} waiting for your decision, {skipped} summary lines skipped",
+    ingestReadAdded: "{read} rows read: {saved} rows entered the totals, {held} waiting for your decision, {skipped} summary lines skipped",
+    ingestReadAdding: "{read} rows read: {saved} rows being added to the totals, {held} waiting for your decision, {skipped} summary lines skipped",
+    ingestReadApproval: "{read} rows read: {saved} rows wait for your approval and are in no total yet, {held} waiting for your decision, {skipped} summary lines skipped",
+    ingestWhereApprove: "They are approved on the Approvals page.",
+    ingestDuplicatesWaiting: "{count} rows may have been uploaded before: not in the totals, waiting for your decision on the Approvals page with one question.",
+    ingestAlready: "{count} rows were already recorded; they were not counted a second time.",
     ingestCurrencyAssumed: "The file does not state a currency; the company currency {code} was assumed for {count} rows. Those rows are marked as assumed in the transaction list.",
     ingestTransfers: "{count} transfer/closing postings skipped",
     ingestSkippedTitle: "Skipped summary lines",
@@ -8753,6 +8810,8 @@ export const en: MessageTree = {
   },
   heldAnalysis: {
     title: "{n} analyses await your approval",
+    titleFollowing: "{n} analyses with no question of their own",
+    followingNote: "{n} more analyses carry no question of their own: they wait for the answer on their rows, or hold no rows. Not counted above.",
     hint: "These analyses finished but were not written to the company view: they wait for a person's decision. Until approved they are not used in the route, the radar or the reports.",
     approve: "Approve and finish",
     reject: "Reject",
@@ -8835,6 +8894,7 @@ export const en: MessageTree = {
       running: "The analysis is running; the opening balance appears here when it ends.",
       analysesRunning: "{count} analyses running…",
       analysesHeld: "{count} analyses await your approval",
+      analysesFollowing: "{count} analyses wait for the answer on their rows",
       analysesDone: "{count} analyses complete.",
     },
     pnl: {
@@ -9417,7 +9477,7 @@ export const en: MessageTree = {
     titleUnknown: "Subscription status could not be read",
     bodyUnknown: "Your company's plan could not be read right now. This page does not mean a payment went through; see the Billing page for the status.",
     back: "Back to billing",
-    open: "Open Command Center",
+    open: "Home",
     popular: "Popular",
   },
   conflicts: {

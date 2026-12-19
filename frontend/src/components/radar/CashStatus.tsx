@@ -129,7 +129,9 @@ export function Shortfall({ radar, copy, fmt, locale }: { radar: CashRadar; copy
   if (gap === null) {
     // No gap is only a claim when a balance was proven.
     return radar.starting_cash_cents === null ? null : (
-      <p className="text-sm text-muted-foreground">{copy.noGap}</p>
+      <p className="text-sm text-muted-foreground">
+        {(radar.opening_cash?.left_out?.length ?? 0) > 0 ? copy.noGapScoped : copy.noGap}
+      </p>
     );
   }
   return (

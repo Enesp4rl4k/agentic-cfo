@@ -8,6 +8,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import ensure_tenant, require_writer
@@ -15,6 +16,7 @@ from app.api.auth import get_current_user
 from app.api.contract import Envelope
 from app.api.ledger_schema import LedgerSummaryOut
 from app.api.radar_schema import CashRadarOut
+from app.core import degraded
 from app.core.clock import business_today
 from app.database import get_db
 from app.models.canonical_transaction import CanonicalTransaction
@@ -22,6 +24,8 @@ from app.models.open_item import OpenItem
 from app.models.open_item_match import OpenItemMatch
 from app.models.transaction import Transaction
 from app.models.user import User
+from app.services.account_question import REASON as ACCOUNT_REASON
+from app.services.account_question import question_of
 from app.services.acting_role import acting_role
 from app.services.cash_radar import compute_cash_radar
 from app.services.duplicate_resolution import settle_resolution
@@ -122,6 +126,7 @@ async def get_possible_duplicates(
             **await _with_counterparty(db, row, aliases),
             "reason": (reason := await hold_reason(db, row, aliases, cache)),
             "reason_text": HOLD_REASONS_TR[reason],
+            "account_question": await question_of(db, row, match) if reason == ACCOUNT_REASON and match else None,
             "matches": [await _with_counterparty(db, match, aliases)] if match else [],
         })
     return {"data": data, "error": None}
@@ -307,8 +312,15 @@ async def get_cash_radar(
     from app.services.radar_forecast_log import knows_something, record_forecast
 
     if knows_something(result):
-        await record_forecast(db, org_id, result, today=business_today())
-        await db.commit()
+        # Reading the radar must not fail because the log of it could not be written: on SQLite a read that turns into
+        # a write while the worker holds the file is refused at once (rehearsal 7, two 503s during an upload). The
+        # figures were computed; only today's forecast record is skipped, and the next read writes it.
+        try:
+            await record_forecast(db, org_id, result, today=business_today())
+            await db.commit()
+        except OperationalError as exc:
+            degraded.report("radar.forecast_log", exc)
+            await db.rollback()
     return {"data": replace(result, ledger_update=await sirket_defter_durumu(db, org_id)).to_dict(), "error": None}
 
 

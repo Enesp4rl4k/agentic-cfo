@@ -13,6 +13,7 @@ import { PageHead } from "@/components/brand-app/PageHead";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import Link from "next/link";
 import { AccountQuestions } from "@/components/approvals/AccountQuestions";
+import { AccountFileQuestion, accountQuestionText, splitAccountQuestions } from "@/components/approvals/AccountFileQuestion";
 import { DecisionHistoryToggle } from "@/components/decisions/DecisionHistoryToggle";
 import { HeldAnalysesSection } from "@/components/held-analyses/HeldAnalysesSection";
 import { WaitingSummary } from "@/components/approvals/WaitingSummary";
@@ -100,6 +101,13 @@ function OnayContent() {
     onError: () => setActionFailed(true),
   });
 
+  const decideFile = useMutation({
+    mutationFn: ({ rows, action }: { rows: LedgerRow[]; action: "keep" | "exclude" }) =>
+      Promise.all(rows.map((r) => resolveDuplicate(r.id, action))),
+    onSuccess: refreshed,
+    onError: () => setActionFailed(true),
+  });
+
   const planDecision = useMutation({
     mutationFn: ({ id, action, ack }: { id: string; action: "approve" | "reject"; ack?: string }) =>
       ack ? decidePlanChange(id, action, reasons[id], ack) : decidePlanChange(id, action, reasons[id]),
@@ -115,7 +123,9 @@ function OnayContent() {
   const loading = settlements.isLoading || duplicates.isLoading || plans.isLoading;
   const failed = settlements.isError || duplicates.isError || plans.isError;
   const settlementRows: ProposedSettlement[] = settlements.data ?? [];
-  const duplicateRows: LedgerRow[] = duplicates.data ?? [];
+  const allDuplicateRows: LedgerRow[] = duplicates.data ?? [];
+  // Rows held because the same lines are in another upload that states (or does not state) an account: one question per file.
+  const { groups: accountGroups, rest: duplicateRows } = splitAccountQuestions(allDuplicateRows);
   const planRows = plans.data?.changes ?? [];
   const canDecide = Boolean(plans.data?.canDecide);
   // Deciding one's own proposal is one honest step (the button says proposer and approver are the same
@@ -148,6 +158,17 @@ function OnayContent() {
       options: [
         { label: ledger.settleYes, run: () => resolveSettlement(s.id, "confirm").then(refreshed) },
         { label: ledger.settleNo, run: () => resolveSettlement(s.id, "reject").then(refreshed) },
+      ],
+    })),
+    ...accountGroups.map((rows) => ({
+      key: `a-${rows[0].account_question?.job_id}`,
+      kind: copy.kindDuplicate,
+      title: accountQuestionText(copy, rows),
+      amount: "",
+      meta: "",
+      options: [
+        { label: copy.accountSame.replace("{n}", String(rows.length)), run: () => Promise.all(rows.map((r) => resolveDuplicate(r.id, "exclude"))).then(refreshed) },
+        { label: copy.accountOther.replace("{n}", String(rows.length)), run: () => Promise.all(rows.map((r) => resolveDuplicate(r.id, "keep"))).then(refreshed) },
       ],
     })),
     ...duplicateRows.map((row) => ({
@@ -305,6 +326,18 @@ function OnayContent() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {accountGroups.length > 0 && (
+        <section id="hesap-sorusu" aria-label={ledger.duplicatesTitle.replace("{n}", String(allDuplicateRows.length - duplicateRows.length))} className="scroll-mt-20 space-y-3">
+          <h2 className="tc-display m-0 text-[26px] leading-[1.1]">
+            {ledger.duplicatesTitle.replace("{n}", String(allDuplicateRows.length - duplicateRows.length))}
+          </h2>
+          {accountGroups.map((rows) => (
+            <AccountFileQuestion key={rows[0].account_question?.job_id} rows={rows} busy={decideFile.isPending}
+              onAnswer={(r, action) => decideFile.mutate({ rows: r, action })} />
+          ))}
         </section>
       )}
 

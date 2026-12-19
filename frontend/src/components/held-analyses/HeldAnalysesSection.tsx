@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CanButton } from "@/components/ui/can-button";
+import { followsItsRows } from "@/lib/waiting-questions";
 import { DecisionPacketPanel } from "@/components/ui/decision-packet-panel";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -81,14 +82,21 @@ export function HeldAnalysesSection() {
   };
 
   const held = data ?? [];
+  // One count for every screen: an analysis that only waits for its rows (or holds none) is not a question of its own
+  // (`useWaitingCounts`, the summary above the lists, counts the same way).
+  const own = held.filter((a) => a.can_approve !== false && !followsItsRows(a));
+  const following = held.length - own.length;
   if (held.length === 0 && !done) return null;
 
   return (
-    <section aria-label={copy.title.replace("{n}", String(held.length))} className="space-y-3">
+    <section aria-label={own.length > 0 ? copy.title.replace("{n}", String(own.length)) : copy.titleFollowing.replace("{n}", String(held.length))} className="space-y-3">
       {held.length > 0 && (
         <>
-          <h2 className="tc-display m-0 text-[26px] leading-[1.1]">{copy.title.replace("{n}", String(held.length))}</h2>
+          <h2 className="tc-display m-0 text-[26px] leading-[1.1]">
+            {own.length > 0 ? copy.title.replace("{n}", String(own.length)) : copy.titleFollowing.replace("{n}", String(held.length))}
+          </h2>
           <p className="m-0 text-sm text-muted-foreground">{copy.hint}</p>
+          {own.length > 0 && following > 0 && <p className="m-0 text-xs text-muted-foreground">{copy.followingNote.replace("{n}", String(following))}</p>}
         </>
       )}
       {done && <p role="status" className="text-sm font-medium">{done}</p>}
@@ -116,7 +124,8 @@ export function HeldAnalysesSection() {
                   </Button>
                 )}
               </div>
-              {analysis.can_approve !== false && <DecisionPacketPanel jobId={analysis.id} />}
+              {/* The decision packet lists options (hiring, spend) that no bank statement states: it is not drawn in the pilot. */}
+              {analysis.can_approve !== false && !focusMode && <DecisionPacketPanel jobId={analysis.id} />}
             </Card>
           </li>
         ))}

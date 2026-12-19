@@ -25,7 +25,7 @@ Bu yüzden aşağıdaki hiçbir dosya "Paraşüt formatı", "Garanti formatı" d
 | `banka_csv_cp1254_sonda_eksi.csv` | `;` ayraçlı, Windows-1254, üst blok, saatli tarih, sonda eksi (`7.500,00-`), Dekont No | https://pypi.org/project/ekstre/ (zayıf kaynak: yazarın kendi varsayımları, gerçek bankadan değil) | Hiçbiri | Hepsi |
 | `banka_html_xls.xls` | HTML tablosu, uzantısı .xls | aynı (zayıf) kaynak | Hiçbiri | Hepsi; gerçek bir bankanın böyle dosya verdiği doğrulanmadı |
 | `banka_pdf_metin.pdf` | Enpara adlı, metin PDF'i, Tarih/Açıklama/Tutar/Bakiye | https://chillmatin.github.io/enpara-transactions-parser/docs/ ("Enpara Hesap Hareketleri.pdf" adlı PDF'ler okunuyor, iki PDF türü var) | Yalnız dosya adı ve iki türün varlığı | Sütunlar, yazı tipi, ASCII metin (PDF aracı Türkçe harf basmaz) |
-| `banka_pdf_bilinmeyen_banka.pdf` | Ayrıştırıcısı olmayan bir bankanın metin PDF'i | yok | Hiçbiri | Hepsi |
+| `banka_pdf_bilinmeyen_banka.pdf` | Ayrıştırıcısı olmayan bir bankanın metin PDF'i; sütunlarından tanınır, bakiye zincirinin kanıtladığı 2 satır okunur, ilk satır bekler | yok | Hiçbiri | Hepsi |
 
 MT940 (İş Bankası https://www.isbank.com.tr/en/commercial/mt940, Akbank https://www.akbank.com/kurumsal/nakit-yonetimi/e-hizmetler/elektronik-ekstre
 ve Ziraat bunu kurumsal müşterilere sunar) için fixture `ekstre_sentetik/mt940_txt.txt` (reddedilir); burada tekrarlanmadı.

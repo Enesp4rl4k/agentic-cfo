@@ -43,6 +43,7 @@ def _ensure_parsers_registered() -> None:
     from app.parsers.banks.akbank import AkbankParser
     from app.parsers.banks.enpara import EnparaParser
     from app.parsers.banks.garanti import GarantiParser
+    from app.parsers.banks.genel_ekstre import GenelEkstreParser
     from app.parsers.banks.isbank import IsBankParser
     from app.parsers.banks.qnb import QNBParser
     from app.parsers.banks.yapkredi import YapiKrediParser
@@ -64,6 +65,8 @@ def _ensure_parsers_registered() -> None:
         QNBParser,
         YapiKrediParser,
         ZiraatParser,
+        # A plain-text statement recognised by its columns, before the accounting markers ("BORÇ", "ALACAK") claim it
+        GenelEkstreParser,
         # Accounting parsers
         LogoTigerParser,
         NetsisParser,

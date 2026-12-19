@@ -17,6 +17,7 @@ import os
 import shutil
 import uuid
 from collections import Counter
+from datetime import date
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +25,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.data_ingestion import _belgeyi_al, _uncertain_rows_wait
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
+from app.core.clock import business_today
+from app.services.account_question import new_rows, rows_to_wait
 from app.services.account_scope import scope_of_result
 from app.services.ingest import schemas as S
 from app.services.ingest.ekle import (
@@ -192,6 +195,14 @@ async def _tekrarlar(
     return len(await existing_rows(db, org_id, [i for i, _ in ids]))
 
 
+def ileri_tarihli(satirlar: list[dict[str, Any]], bugun: date | None = None) -> dict[str, Any]:
+    """The rows dated after today, as a fact for the preview ("N rows are dated after today, the latest D"). Nothing is blocked:
+    a statement may carry a value date ahead of the upload day; the person is told so, not stopped."""
+    gun = bugun or business_today()
+    ilerisi = sorted(g for g in (_gun(r) for r in satirlar) if g and g > gun.isoformat())
+    return {"adet": len(ilerisi), "son": ilerisi[-1] if ilerisi else None}
+
+
 def _satir_ozeti(r: dict[str, Any], hazir: Hazir, kaynak: str | None) -> dict[str, Any]:
     return {"satir": _satir_no(r, hazir), "tarih": _gun(r) or None, "aciklama": str(r.get("description") or "")[:80],
             "tutar_kurus": r.get("amount_cents"), "yon": r.get("type"), "para": r.get("currency"), "kaynak": kaynak}
@@ -240,6 +251,10 @@ def _uyarilar(p: dict[str, Any], hazir: Hazir, counts: dict[str, Any]) -> list[d
                for k in p["sutun_kararlari"])
     if p["sayilar"]["hesaplanamayan"]:
         out.append({"kod": "satir_hesaba_katilamadi", "params": {"adet": p["sayilar"]["hesaplanamayan"]}})
+    if p["sayilar"].get("ileri_tarihli"):
+        out.append({"kod": "ileri_tarihli", "params": {"adet": p["sayilar"]["ileri_tarihli"], "son": p["tarih_araligi"]["son"] if p.get("tarih_araligi") else ""}})
+    if p["sayilar"].get("hesap_sorusu"):
+        out.append({"kod": "daha_once_yuklenmis_olabilir", "params": {"adet": p["sayilar"]["hesap_sorusu"]}})
     if p["sayilar"]["tekrar"] and not p["hesap"]["bilinen"]:
         out.append({"kod": "hesap_bilinmiyor_tekrar", "params": {"adet": p["sayilar"]["tekrar"]}})
     if p["sayilar"]["tekrar"] and p["sayilar"]["tekrar"] == p["sayilar"]["kabul"] and not p["sayilar"]["bekleyen"]:
@@ -267,7 +282,9 @@ async def _ekstre_onizle(
     gunler = sorted(g for g in (_gun(r) for r in [*kabul, *bekleyen]) if g)
     hesap = scope_of_result(patch)
     tekrar = await _tekrarlar(db, sahip.org_id, kabul, hesap)
+    bekleyecek = await rows_to_wait(db, sahip.org_id, kabul, hesap)
     olasi, olasi_kabul, olasi_bekleyen = await _olasi_mukerrer(db, sahip, kabul, bekleyen, hazir)
+    ileri = ileri_tarihli([*kabul, *bekleyen])
     taban = await confirmed_base_of(db, sahip.org_id) if db is not None and sahip.org_id else None
     p: dict[str, Any] = {
         "imza": hashlib.sha256(veri).hexdigest(),
@@ -275,8 +292,8 @@ async def _ekstre_onizle(
         "eslesme": _eslesme(hazir),
         "sayilar": {
             "okunan": int(counts.get("read", 0)) or len(kabul) + len(bekleyen), "kabul": len(kabul), "bekleyen": len(bekleyen),
-            "tekrar": tekrar, "yeni": None if tekrar is None else len(kabul) - tekrar, "hesaplanamayan": int(counts.get("unaccounted", 0)),
-            "olasi_mukerrer": olasi["adet"],
+            "tekrar": tekrar, "yeni": new_rows(len(kabul), tekrar, bekleyecek), "hesaplanamayan": int(counts.get("unaccounted", 0)),
+            "olasi_mukerrer": olasi["adet"], "ileri_tarihli": ileri["adet"], "hesap_sorusu": bekleyecek,
         },
         "olasi_mukerrer": olasi,
         "sutun_kararlari": sutun_kararlari(hazir.karar_tablosu or hazir.tablo) if hazir.tablo is not None else [],

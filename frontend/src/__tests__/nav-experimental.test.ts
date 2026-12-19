@@ -81,7 +81,9 @@ describe("experimental routes", () => {
     expect(isExperimentalHref("/analytics/monte-carlo")).toBe(true);
     expect(isExperimentalHref("/risk/cascade/")).toBe(true);
     expect(isExperimentalHref("/chat?job=1")).toBe(true);
-    expect(isExperimentalHref("/smmm-onay")).toBe(false);
+    expect(isExperimentalHref("/smmm-onay")).toBe(true);        // closed in the pilot (rehearsal 7, finding 5)
+    expect(isExperimentalHref("/settings/alerts")).toBe(true);
+    expect(isExperimentalHref("/settings/workspace")).toBe(false);
     expect(isExperimentalHref("/bu-hafta")).toBe(false);
     expect(EXPERIMENTAL_HREFS.length).toBeGreaterThan(20);
   });

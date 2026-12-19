@@ -64,18 +64,23 @@ function cogunluk(k: SutunKarari, o: OnizlemeMetinleri): string {
   return doldur(d.decimalMajority, { ...ortak, sign: (d.sign as Record<string, string>)[sonuc] ?? sonuc });
 }
 
-function celiskili(k: SutunKarari, o: OnizlemeMetinleri): string {
+/** The hold reasons the preview lists (`bekleyen.sorunlar`): a conflict is said to hold rows only when rows are held for it. */
+function celiskili(k: SutunKarari, o: OnizlemeMetinleri, bekleyenKodlar: readonly string[]): string {
   const d = o.columnDecisions;
   const esik = { percent: Math.round(k.esik.oran * 100), min: k.esik.en_az };
-  if (k.karar === "tarih_sirasi") return doldur(d.dateConflict, { column: k.sutun, day: k.kanit.gun_once ?? 0, month: k.kanit.ay_once ?? 0, ...esik });
-  return doldur(d.decimalConflict, { column: k.sutun, comma: k.kanit[","] ?? 0, dot: k.kanit["."] ?? 0, ...esik });
+  if (k.karar === "tarih_sirasi") {
+    const held = bekleyenKodlar.includes("date_ambiguous") ? d.dateHeld : d.dateNoneHeld;
+    return doldur(d.dateConflict, { column: k.sutun, day: k.kanit.gun_once ?? 0, month: k.kanit.ay_once ?? 0, ...esik, held });
+  }
+  const held = bekleyenKodlar.includes("amount_uncertain") ? d.decimalHeld : d.decimalNoneHeld;
+  return doldur(d.decimalConflict, { column: k.sutun, comma: k.kanit[","] ?? 0, dot: k.kanit["."] ?? 0, ...esik, held });
 }
 
 /** One plain sentence for one column decision. */
-export function sutunKarariMetni(k: SutunKarari, o: OnizlemeMetinleri): string {
+export function sutunKarariMetni(k: SutunKarari, o: OnizlemeMetinleri, bekleyenKodlar: readonly string[] = ["date_ambiguous", "amount_uncertain"]): string {
   const bilinen = (SIRALAR as Record<string, readonly string[]>)[k.karar];
   if (!bilinen) return bilinmeyenKarar(k, o);
-  if (k.durum === "celiskili") return celiskili(k, o);
+  if (k.durum === "celiskili") return celiskili(k, o, bekleyenKodlar);
   if (k.durum === "cogunlukla" && k.sonuc !== null && bilinen.includes(k.sonuc)) return cogunluk(k, o);
   return bilinmeyenKarar(k, o);
 }
@@ -83,7 +88,12 @@ export function sutunKarariMetni(k: SutunKarari, o: OnizlemeMetinleri): string {
 /** A warning's sentence: its template; else the server's own text; else the generic line that names the code. */
 export function uyariMetni(u: OnizlemeUyari, o: OnizlemeMetinleri): string {
   const sablon = (o.warnings as Record<string, string>)[u.kod];
-  if (sablon) return doldur(sablon, u.params ?? {});
+  if (sablon) {
+    const son = u.params?.son;
+    // An ISO day is read as day.month.year in the sentence.
+    const params = typeof son === "string" && /^\d{4}-\d{2}-\d{2}$/.test(son) ? { ...u.params, son: son.split("-").reverse().join(".") } : (u.params ?? {});
+    return doldur(sablon, params);
+  }
   return u.mesaj || doldur(o.unknownWarning, { code: u.kod });
 }
 

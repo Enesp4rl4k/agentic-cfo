@@ -260,6 +260,7 @@ HOLD_REASONS_TR = {
     "same_document_different_id": "aynı belge farklı kimlikle okunmuş olabilir",
     "same_number_may_be_a_different_document": "aynı numara, farklı belge olabilir",
     "same_amount_close_in_time": "aynı tutar, yakın tarih",
+    "account_not_stated": "hesap numarası yazmayan ekstre, aynı satırlar",
 }
 
 
@@ -278,6 +279,10 @@ async def hold_reason(
         match = None
     if match is None:
         return "same_amount_close_in_time"
+    from app.services.account_question import REASON, states_account_differently
+
+    if await states_account_differently(db, row, match):
+        return REASON
     number = key_number(row.source_record_id)
     if number and number == key_number(match.source_record_id):
         if base_key(row.source_record_id) != base_key(match.source_record_id) and match.amount_cents == row.amount_cents:

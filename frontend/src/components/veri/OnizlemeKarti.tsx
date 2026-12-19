@@ -48,7 +48,7 @@ export function OnizlemeKarti({
   const sayimlar: Array<[string, number | null]> = [
     [o.counts.read, sayilar.okunan], [o.counts.accepted, sayilar.kabul], [o.counts.waiting, sayilar.bekleyen],
     [o.counts.duplicate, sayilar.tekrar], [o.counts.fresh, sayilar.yeni], [o.counts.unaccounted, sayilar.hesaplanamayan],
-    [o.counts.possible, sayilar.olasi_mukerrer],
+    [o.counts.possible, sayilar.olasi_mukerrer], [o.counts.mayBeBefore, sayilar.hesap_sorusu > 0 ? sayilar.hesap_sorusu : null],
   ];
   const kodlar = Object.entries(onizleme.para.kodlar);
   const gosterilenUyarilar = onizleme.uyarilar.filter((u) => !kararUyarisiMi(u, onizleme.sutun_kararlari));
@@ -104,6 +104,7 @@ export function OnizlemeKarti({
               </div>
             ))}
           </dl>
+          <p className="mt-1 text-xs text-muted-foreground">{o.countsNote}</p>
           {onizleme.tarih_araligi && (
             <p className="mt-1 text-xs text-muted-foreground">
               {doldur(o.dateRange, { first: formatDate(onizleme.tarih_araligi.ilk, yerel), last: formatDate(onizleme.tarih_araligi.son, yerel) })}
@@ -153,7 +154,7 @@ export function OnizlemeKarti({
               {onizleme.sutun_kararlari.map((k) => (
                 <li key={`${k.karar}-${k.sutun}`} className="flex items-start gap-1.5">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
-                  <span>{sutunKarariMetni(k, o)}</span>
+                  <span>{sutunKarariMetni(k, o, onizleme.bekleyen.sorunlar.map((s) => s.kod))}</span>
                 </li>
               ))}
             </ul>

@@ -36,6 +36,7 @@ import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
 import { refetchWhilePending, useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
 import { SizeProfileCard } from "@/components/org/SizeProfileCard";
 import { isLinkOffered } from "@/lib/nav-focus";
+import { followsItsRows } from "@/lib/waiting-questions";
 
 type AdimDurumu = "tamam" | "sirada" | "bekliyor";
 
@@ -560,6 +561,7 @@ function AnalizAdimi({ durum, veriTamam }: { durum: BaslangicDurumu; veriTamam: 
   const { focusMode } = useOrgSettings();
   const analiz = durum.son_analiz;
   const bekleyen = durum.onay_bekleyen;
+  const ownCount = bekleyen.filter((a) => !followsItsRows({ reasons: a.nedenler as never })).length;
   const { calisan, tamamlanan } = durum.analizler;
 
   if (!analiz && bekleyen.length === 0 && calisan === 0 && tamamlanan === 0) {
@@ -577,7 +579,10 @@ function AnalizAdimi({ durum, veriTamam }: { durum: BaslangicDurumu; veriTamam: 
           <CircleAlert className="h-4 w-4" />
           <AlertTitle>{bs.analysis.approvalTitle}</AlertTitle>
           <AlertDescription className="mt-1 space-y-3">
-            <p className="font-medium">{held.setup.analysesHeld.replace("{count}", String(bekleyen.length))}</p>
+            <p className="font-medium">{
+              // The same count as the approvals page: an analysis that only waits for its rows is not a question of its own.
+              (ownCount > 0 ? held.setup.analysesHeld : held.setup.analysesFollowing).replace("{count}", String(ownCount > 0 ? ownCount : bekleyen.length))
+            }</p>
             <ul className="m-0 list-none space-y-2 p-0">
               {bekleyen.map((a) => (
                 <li key={a.id}>

@@ -59,7 +59,10 @@ OKUMA: dict[str, tuple[list[tuple[str, int, str]], int, str]] = {
     "gider_listesi_tutar_isaretsiz.csv": ([], 2, "direction_file_unknown"),
     # PDF: ayrıştırıcı satırları okur ama yön/para birimi doğrulanamaz: hepsi bekler, Excel/CSV önerilir.
     "banka_pdf_metin.pdf": ([], 3, "direction_file_unknown"),
-    "banka_pdf_bilinmeyen_banka.pdf": ([], 3, "amount_uncertain"),
+    # Adı bilinmeyen bankanın düz metin PDF'i sütunlarından tanınır (genel_ekstre): yönü ve tutarı bakiye zinciri
+    # KANITLAYAN satırlar okunur (11.250,00 → 3.750,00 → 7.230,50); zincirin öncesi olmayan ilk satır bekler.
+    "banka_pdf_bilinmeyen_banka.pdf": ([("2026-11-04", 750_000, "expense"), ("2026-11-05", 348_050, "income")],
+                                       1, "direction_unknown"),
 }
 
 

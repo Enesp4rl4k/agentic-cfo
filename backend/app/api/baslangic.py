@@ -118,6 +118,7 @@ async def baslangic(
         return sum(by_status.get(str(n.value), 0) for n in names)
 
     from app.services import held_analysis
+    from app.services.ingest_totals import with_totals
 
     held = await held_analysis.list_held(db, org_id, current_user.id)
     held = [j for j in held if not held_analysis.has_no_rows(j)]  # an analysis with no row in it has nothing to approve: not a waiting decision
@@ -156,7 +157,8 @@ async def baslangic(
                 "dosya": son.filename,
                 "hata": son.error_message,
                 "olusturma": son.created_at.isoformat() if son.created_at else None,
-                "ingest": held_analysis.ingest_now((son.result_metadata or {}).get("ingest"), waiting.get(son.id) if org_id else None, released.get(son.id, 0)),
+                "ingest": await with_totals(db, son, held_analysis.ingest_now(
+                    (son.result_metadata or {}).get("ingest"), waiting.get(son.id) if org_id else None, released.get(son.id, 0))),
             },
             "tamamlanan_analiz": tamamlanan,
             "analizler": {

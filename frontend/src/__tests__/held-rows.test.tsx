@@ -73,6 +73,23 @@ describe("İncelemenizi bekleyen kayıtlar", () => {
     );
   });
 
+  it("answers the opening-balance question in its own words, with the same effect as before", async () => {
+    const user = userEvent.setup();
+    listHeldRows.mockResolvedValue([
+      { ...heldRowFixture, id: "o1", description: "Devir", reasons: ["opening_or_deposit"] },
+      { ...heldRowFixture, id: "o2", description: "Devir 2", reasons: ["opening_or_withdrawal"] },
+    ]);
+    renderWithQuery(<BekleyenKayitlarPage />);
+    await screen.findByText("Devir");
+    expect(screen.queryByRole("button", { name: "Olduğu gibi kabul et" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reddet" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Gerçek giriş" }));           // a real movement: counts (release)
+    await waitFor(() => expect(releaseHeldRows).toHaveBeenCalledWith({ ids: ["o1"] }));
+    await user.click(screen.getAllByRole("button", { name: "Devir bakiyesi (hareket değil)" })[1]);   // an opening balance: counts for nothing (reject)
+    await waitFor(() => expect(rejectHeldRows).toHaveBeenCalledWith({ ids: ["o2"] }));
+    expect(screen.getByRole("button", { name: "Gerçek çıkış" })).toBeInTheDocument();
+  });
+
   it("rejects a row", async () => {
     const user = userEvent.setup();
     renderWithQuery(<BekleyenKayitlarPage />);
