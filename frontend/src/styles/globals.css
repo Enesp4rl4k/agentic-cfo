@@ -466,3 +466,37 @@
   .tc-eyebrow { font-family: var(--tc-font-cinzel), serif; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; }
   .tc-mono { font-family: var(--tc-font-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 }
+
+/* Paper is always white with black ink, whatever theme the screen is in: a dark theme never prints a dark page. */
+@media print {
+  :root,
+  .dark {
+    --background: #fff;
+    --foreground: #1a1a1f;
+    --card: #fff;
+    --card-foreground: #1a1a1f;
+    --muted: #eee;
+    --muted-foreground: #4a4a4a;
+    --border: #b5b5b5;
+    --input: #fff;
+    --primary: #1a1a1f;
+    --primary-foreground: #fff;
+    --secondary: #eee;
+    --secondary-foreground: #1a1a1f;
+    --success: #1f5a35;
+    --warning: #6b4600;
+    --destructive: #8a1a28;
+    --tc-ember-text: #8a3a0c;
+    --tc-zone: transparent;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #1a1a1f !important;
+  }
+  /* Pale warning text (amber, yellow) is unreadable on white paper. */
+  [class*="text-amber-"],
+  [class*="text-yellow-"] {
+    color: #6b4600 !important;
+  }
+}

@@ -393,7 +393,7 @@ describe("Müşteri ve tedarikçi adlarını gizle", () => {
       showPrint();
       const cash = await within(sheet()).findByRole("region", { name: "Nakit durumu" });
       expect(within(cash).queryByTestId("stale-verdict")).toBeNull();
-      expect(cash.textContent).toContain("13 hafta içinde bakiye eksiye düşmüyor.");
+      expect(cash.textContent).toContain("13 hafta içinde eksiye inmiyor; kira, maaş ve vergi gibi ödemeler girilmedi, bu yüzden bu bir güvence değil.");
     });
 
     it("lists a stale second account apart, with its date, age and balance, and says it was not added", async () => {

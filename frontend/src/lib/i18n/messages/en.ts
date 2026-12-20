@@ -172,6 +172,8 @@ export type MessageTree = {
     curveAriaFlat: string;
     curveZero: string;
     lowestCash: string;
+    lowestHistoryNote: string;
+    lowestPartialNote: string;
     lowestMovement: string;
     periodEnd: string;
     weekDetailEyebrow: string;
@@ -4168,6 +4170,7 @@ export type MessageTree = {
     mobileNav: string;
     closeMenu: string;
     openMenu: string;
+    printedOn: string;
   };
   feedback: {
     open: string;
@@ -4914,8 +4917,8 @@ export const en: MessageTree = {
     noGapScoped: "In the accounts added to the cash, the balance does not go below zero within 13 weeks.",
     noGapPartial: "Based on what was entered, the balance does not go below zero within 13 weeks; {missing} not entered.",
     noGapPartialScoped: "Based on what was entered, in the accounts added to the cash the balance does not go below zero within 13 weeks; {missing} not entered.",
-    noGapHistory: "No payments or receivables entered; with only outflows inferred from statement history, the balance does not go below zero within 13 weeks.",
-    noGapHistoryScoped: "No payments or receivables entered; with only outflows inferred from statement history, the balance of the accounts added to the cash does not go below zero within 13 weeks.",
+    noGapHistory: "No payments or receivables entered. Going only by outflows inferred from statement history, the balance does not go below zero within 13 weeks; rent, payroll, tax and similar payments were not entered, so this is no assurance.",
+    noGapHistoryScoped: "No payments or receivables entered. Going only by outflows inferred from statement history, the balance of the accounts added to the cash does not go below zero within 13 weeks; rent, payroll, tax and similar payments were not entered, so this is no assurance.",
     gapTitle: "Cash gap",
     gapWeek: "Starts in week",
     gapLowest: "Lowest balance",
@@ -4996,6 +4999,8 @@ export const en: MessageTree = {
     curveAriaFlat: "Cash curve; it stays at or above zero every week.",
     curveZero: "Zero line",
     lowestCash: "Lowest cash",
+    lowestHistoryNote: "Only from outflows inferred from statement history; rent, payroll and tax were not entered.",
+    lowestPartialNote: "Based on what was entered; {missing} not entered.",
     lowestMovement: "Lowest accumulated movement",
     periodEnd: "End of period",
     weekDetailEyebrow: "Week {week} · {start} – {end}",
@@ -9514,6 +9519,7 @@ export const en: MessageTree = {
     mobileNav: "Mobile navigation",
     closeMenu: "Close menu",
     openMenu: "Open menu",
+    printedOn: "Printed on {date}",
   },
   feedback: {
     open: "Feedback",

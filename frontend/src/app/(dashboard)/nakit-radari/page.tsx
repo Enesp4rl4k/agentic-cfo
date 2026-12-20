@@ -34,7 +34,7 @@ import { RadarCurve } from "@/components/radar/RadarCurve";
 import { ChequeLines } from "@/components/radar/ChequeLines";
 import { RetryError } from "@/components/ui/retry-error";
 import { BriefingAnswer } from "@/components/bulten/BriefingAnswer";
-import { RadarAnswer } from "@/components/radar/RadarAnswer";
+import { missingPhrase, RadarAnswer } from "@/components/radar/RadarAnswer";
 import { BalanceDetails } from "@/components/radar/BalanceDetails";
 import { Runway, Shortfall, StartingCash } from "@/components/radar/CashStatus";
 import { mayShowVerifiedBadge } from "@/lib/radar-evidence";
@@ -350,11 +350,15 @@ function Headline({ radar, copy, fmt }: { radar: CashRadar; copy: Copy; fmt: Fmt
   const lowest = Math.min(...radar.weeks.map((w) => w.end_balance_cents));
   const last = radar.weeks[radar.weeks.length - 1].end_balance_cents;
   const tone = (cents: number) => (known && cents < 0 ? "text-destructive" : "text-foreground");
+  // A figure from a route built without rent, payroll or tax says what it rests on; no evidence on the payload counts as history only.
+  const evidence = radar.verdict?.evidence ?? "history";
+  const basisNote = evidence === "entered" ? "" : evidence === "partial" ? copy.lowestPartialNote.replace("{missing}", missingPhrase(radar, copy)) : copy.lowestHistoryNote;
   return (
     <div className="flex flex-wrap gap-6">
       <div className="flex flex-col">
         <span className="text-[12.5px] text-muted-foreground">{known ? copy.lowestCash : copy.lowestMovement}</span>
         <span className={cn("tc-mono text-[22px]", tone(lowest))}>{fmt(lowest / 100)}</span>
+        {known && basisNote && <span className="max-w-xs text-[11.5px] text-muted-foreground" data-testid="lowest-basis-note">{basisNote}</span>}
         {chequeFigureNote(radar, copy, "lowest") && <span className="text-[11.5px] text-muted-foreground" data-testid="cheque-lowest-note">{chequeFigureNote(radar, copy, "lowest")}</span>}
       </div>
       <div className="flex flex-col">

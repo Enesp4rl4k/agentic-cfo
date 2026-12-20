@@ -46,6 +46,7 @@ import { useWaitingCounts } from "@/hooks/useWaitingCounts";
 import { useNoCompanyYet } from "@/hooks/useNoCompanyYet";
 import { recentAnalyses } from "@/lib/recent-analyses";
 import { APP_HOME, RECENT_ANALYSIS_ROUTE, WEEK_PRINT_ROUTE, WEEK_ROUTE } from "@/lib/routes";
+import { PrintHeader } from "@/components/shell/PrintHeader";
 
 /** One line on every experimental screen: what is read here is an assumption, not the weekly summary. */
 function ExperimentalNotice() {
@@ -412,7 +413,7 @@ function DashboardShell({
   const closedInPilot = !refused && isExperimentalHref(pathname) && (orgLoading || focusMode);
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen bg-background print:block print:min-h-0">
       <DocumentLang />
 
       {/* Desktop sidebar */}
@@ -497,6 +498,9 @@ function DashboardShell({
             <UserMenu />
           </div>
         </header>
+
+        {/* Whose paper this is and the day it was printed; on paper only, and outside <main> so no page query meets it twice. */}
+        <div className="px-5 print:px-0"><PrintHeader /></div>
 
         {/* Page content. The chat button floats over the bottom right corner: room is left under it and, on a phone,
             beside it, so the last column of a list (the amounts) is never behind it. */}

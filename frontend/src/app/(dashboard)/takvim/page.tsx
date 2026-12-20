@@ -160,7 +160,7 @@ export default function TakvimPage() {
           </div>
           <p className="m-0 text-sm text-muted-foreground">{readOnly ? copy.readOnlyHint : copy.dragHint}</p>
 
-          <ol className="flex gap-3 overflow-x-auto pb-2" aria-label={copy.title}>
+          <ol className="flex gap-3 overflow-x-auto pb-2 print:flex-wrap print:overflow-visible" aria-label={copy.title}>
             {radar.weeks.map((w, index) => {
               const here = items.filter((i) => weekOf(i, moves) === w.week);
               const closing = result.scenario[index];
@@ -181,7 +181,7 @@ export default function TakvimPage() {
                     if (id) move(id, w.week);
                   }}
                   className={cn(
-                    "flex min-h-[220px] w-[190px] shrink-0 flex-col gap-2 rounded-xl border bg-card p-3",
+                    "flex min-h-[220px] w-[190px] shrink-0 flex-col gap-2 rounded-xl border bg-card p-3 print:min-h-0",
                     over === w.week ? "border-[color:var(--tc-ember)]" : "border-border",
                   )}
                 >
