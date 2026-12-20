@@ -43,6 +43,7 @@ from app.services.ingest.ebelge import _try_parse_ubl_xml
 from app.services.ingest.hold import resolve_currency, split_uncertain
 from app.services.ingest.llm_parca import kismi_okumayi_belirt, parca_parca_oku
 from app.services.ingest.okuma import ReadLedger, merge_counts, reconcile
+from app.services.ingest.pdf_yon import yon_belirsiz_mi
 from app.services.ingest.readers import (
     PDF_ONERISI,
     _pdf_embedded_xml,
@@ -480,10 +481,9 @@ async def _belgeyi_oku(
                 # A PDF/OCR invoice is read against this organisation's own VKN, as the
                 # UBL path is, not the deployment's one.
                 from app.services.org_identity import own_vkn as org_vkn
-
                 parser = detected_bank(own_vkn=await org_vkn(state.get("org_id")))
             # ONE door (app.services.ingest.door): every line accounted for, a held row for what no pattern took.
-            ambiguous = bool(getattr(detected_bank, "debit_credit_layout", False))
+            ambiguous = yon_belirsiz_mi(detected_bank, file_type)
             if issubclass(detected_bank, TurkishInvoiceParser):
                 door = await asyncio.to_thread(read_document, parser, raw_text, file_path, ambiguous=ambiguous)
             else:

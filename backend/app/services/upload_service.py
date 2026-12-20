@@ -51,9 +51,9 @@ def get_extension(filename: str) -> str:
 def validate_extension(ext: str) -> None:
     """Raise FileValidationError if extension is not in the allowlist."""
     if ext not in ALLOWED_EXTENSIONS:
-        allowed = sorted(ALLOWED_EXTENSIONS)
+        # Same sentence as the upload page's own door (ingest/ekle.py): the person is told what CAN be read, not shown a code list.
         raise FileValidationError(
-            f"Desteklenmeyen dosya türü '.{ext}'. İzin verilenler: {allowed}"
+            f"Bu dosya türü desteklenmiyor{f' (.{ext})' if ext else ''}; okunabilen türler Excel, CSV, PDF ve e-Fatura XML."
         )
 
 
