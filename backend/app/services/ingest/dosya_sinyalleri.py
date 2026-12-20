@@ -29,7 +29,7 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
-from app.services.ingest.table import bos, tarih
+from app.services.ingest.table import bos, tarih, yuzyilli_yil
 
 GUN_ONCE = "gun_once"
 AY_ONCE = "ay_once"
@@ -44,6 +44,7 @@ BELIRSIZ_PARA_SUTUNU = "__belirsiz_para"
 HUCRE_PARA_SUTUNU = "__hucre_para"
 
 _TAM_EGIK = re.compile(r"^\s*(\d{1,2})([/-])(\d{1,2})\2(\d{2}|\d{4})(?:[ T](\d{1,2}:\d{2}(?::\d{2})?))?\s*$")
+_NOKTALI_IKI_HANE = re.compile(r"^\s*(\d{1,2})\.(\d{1,2})\.(\d{2})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?\s*$")
 
 
 # Her sütun düzeyi karar, kendi okunan hücrelerinin ÇOĞUNLUĞUNDAN alınır: tek bozuk hücre bütün sütunu bekletmez.
@@ -101,10 +102,13 @@ def tarih_hucresi(v: Any, sira: str) -> tuple[str | None, str | None]:
     metin = str(v).strip()
     m = _TAM_EGIK.match(metin)
     if m is None:
+        if (n := _NOKTALI_IKI_HANE.match(metin)) is not None and yuzyilli_yil(n.group(3)) is None:
+            return None, None                 # "02.12.99": yüzyıl uydurulmaz (noktalı tarih gün-ilk, kesindir; yalnız yıl okunamaz)
         return tarih(v), None
     a, b, yil, saat = int(m.group(1)), int(m.group(3)), m.group(4), m.group(5)
     if len(yil) == 2:
-        return None, None                     # "31/12/99": yüzyıl bilinmez, 2099 uydurulmaz (ana dalda da okunamıyordu)
+        if (yil := str(yuzyilli_yil(yil) or "")) == "":
+            return None, None                 # "31/12/99": yüzyıl bilinmez, 2099 uydurulmaz; "02/12/26" 2026'dır (gün/ay sırası yine kanıtla)
     if a > 12 and b > 12:
         return None, None                     # hiçbir sırayla geçerli değil: okunamaz
     if sira == CELISKILI or (sira == BELIRSIZ and a != b):

@@ -1766,6 +1766,13 @@ export type MessageTree = {
       "currencyNoneConfirmed": string;
       "currencyAssumed": string;
       "dateRange": string;
+      "totalsTitle": string;
+      "totalsNote": string;
+      "totalsIncome": string;
+      "totalsExpense": string;
+      "totalsCount": string;
+      "totalsUnknownCurrency": string;
+      "totalsUnsummed": string;
       "reconTitle": string;
       "recon": {
         "tutuyor": string;
@@ -6710,6 +6717,13 @@ export const en: MessageTree = {
       "currencyNoneConfirmed": "The file does not state a currency. {count} rows will wait. After the upload the Held records page asks one question: \"Are these {count} rows {code}?\" If you say yes they are accepted together and your decision is recorded.",
       "currencyAssumed": "In {count} rows the file did not state the currency; the company currency you confirmed ({code}) was used and the rows are marked \"assumed\".",
       "dateRange": "Date range: {first} – {last}",
+      "totalsTitle": "Totals of the rows in the file",
+      "totalsNote": "Only the sum of the rows in this file; it is not a balance, and currencies are never added together. You can set it beside the totals on your bank's own screen.",
+      "totalsIncome": "Total in",
+      "totalsExpense": "Total out",
+      "totalsCount": "Number of movements",
+      "totalsUnknownCurrency": "Currency not stated",
+      "totalsUnsummed": "{count} rows are not in these totals because their amount or direction is not known.",
       "reconTitle": "Balance check (opening + movements = closing)",
       "recon": {
         "tutuyor": "{currency}: opening {opening} + movements {movements} = closing {closing}. It matches.",

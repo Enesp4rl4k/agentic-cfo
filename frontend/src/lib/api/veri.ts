@@ -163,6 +163,19 @@ export interface OnizlemeUyari {
   params?: Record<string, string | number | null>;
 }
 
+/**
+ * What the file's rows add up to for one currency (accepted and held rows alike). Not a balance, and currencies are never added:
+ * `para` null is the group of rows whose currency the file does not state. Rows without a readable amount or direction are in
+ * `toplanamayan`, outside both sums.
+ */
+export interface DosyaToplami {
+  para: string | null;
+  hareket: number;
+  giris_kurus: number;
+  cikis_kurus: number;
+  toplanamayan: number;
+}
+
 export interface Onizleme {
   imza: string;
   bicim: OnizlemeBicim;
@@ -197,6 +210,8 @@ export interface Onizleme {
   /** The running-balance column's check, as the pipeline counted it; null when the file has none. */
   bakiye_zinciri: Record<string, unknown> | null;
   mutabakat: OnizlemeMutabakat[];
+  /** Absent on an older server. */
+  dosya_toplamlari?: DosyaToplami[];
   ornek: OnizlemeSatir[];
   uyarilar: OnizlemeUyari[];
   onaylanabilir: boolean;

@@ -27,6 +27,7 @@ import olasiMukerrer from "./fixtures/onizleme/olasi-mukerrer.json";
 import azinlikTarih from "./fixtures/onizleme/azinlik-tarih.json";
 import celiskiliTarih from "./fixtures/onizleme/celiskili-tarih.json";
 import mt940 from "./fixtures/onizleme/mt940-bozuk-61.json";
+import dosyaToplamlari from "./fixtures/onizleme/dosya-toplamlari.json";
 
 const FIXTURES = { bozukBakiye, bekleyenToplamda, olasiMukerrer, azinlikTarih, celiskiliTarih, mt940 };
 const kopya = (f: unknown): Onizleme => JSON.parse(JSON.stringify(f)) as Onizleme;
@@ -246,5 +247,44 @@ describe("guard: no ISO date and no raw decimal in any of the cards", () => {
     const { container } = ciz(kopya(f));
     expect(container.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect(container.textContent).not.toMatch(/\d+\.\d{2}(?!\d)(?<![\d.,]\d{3}\.\d{2})/);
+  });
+});
+
+describe("the totals of the file's rows", () => {
+  it("shows total in, total out and number of movements without any opening or closing label in the file", () => {
+    const o = kopya(dosyaToplamlari);
+    expect(o.mutabakat).toEqual([]);
+    ciz(o);
+    const blok = screen.getByLabelText("TRY");
+    expect(within(blok).getByText("Toplam giriş").nextSibling).toHaveTextContent("50,50");
+    expect(within(blok).getByText("Toplam çıkış").nextSibling).toHaveTextContent("350,00");
+    expect(within(blok).getByText("Hareket sayısı").nextSibling).toHaveTextContent("4");
+    expect(screen.getByText(/bakiye değildir ve para birimleri birbirine eklenmez/)).toBeInTheDocument();
+    expect(screen.queryByText(/kapanış/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps currencies apart, shows the rows with no stated currency as their own block, and names the rows left out", () => {
+    const o = kopya(dosyaToplamlari);
+    o.dosya_toplamlari = [
+      { para: "TRY", hareket: 3, giris_kurus: 1000, cikis_kurus: 250, toplanamayan: 1 },
+      { para: "USD", hareket: 2, giris_kurus: 500, cikis_kurus: 0, toplanamayan: 0 },
+      { para: null, hareket: 2, giris_kurus: 9, cikis_kurus: 70, toplanamayan: 0 },
+    ];
+    ciz(o);
+    expect(within(screen.getByLabelText("USD")).getByText("Toplam giriş").nextSibling).toHaveTextContent("5,00");
+    expect(within(screen.getByLabelText("Para birimi belirsiz")).getByText("Toplam çıkış").nextSibling).toHaveTextContent("0,70");
+    expect(screen.getByText("1 satırın tutarı ya da yönü belli olmadığı için bu toplamlara girmedi.")).toBeInTheDocument();
+    expect(screen.getAllByText("Toplam giriş")).toHaveLength(3);
+  });
+
+  it("is absent for an older server that does not send it", () => {
+    const o = kopya(dosyaToplamlari);
+    delete o.dosya_toplamlari;
+    ciz(o);
+    expect(screen.queryByText("Dosyadaki satırların toplamı")).not.toBeInTheDocument();
+  });
+
+  it("carries the fields the type declares", () => {
+    expect(Object.keys(dosyaToplamlari.dosya_toplamlari[0]).sort()).toEqual(["cikis_kurus", "giris_kurus", "hareket", "para", "toplanamayan"]);
   });
 });
