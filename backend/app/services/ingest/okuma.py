@@ -63,12 +63,14 @@ class ReadLedger:
     # Rows with an amount and no balance inside a statement whose other rows have one: held, outside the chain.
     # Not a bucket of the invariant (the row is still emitted); it only changes what the summary may claim.
     outside_chain: int = 0
+    # A PDF: "sutun" = read by the positions of its words as a table, "metin" = read as plain text (ingest.pdf_tablo); None otherwise.
+    pdf_yolu: str | None = None
 
     def reset(self) -> None:
         """A reader gave up: the next one starts from nothing (the failure itself is remembered)."""
-        failed = self.reader_failed
+        failed, yol = self.reader_failed, self.pdf_yolu
         self.__init__()  # type: ignore[misc]
-        self.reader_failed = failed
+        self.reader_failed, self.pdf_yolu = failed, yol
 
     def add(self, other: ReadLedger) -> None:
         """Another reader's counts, added in (every number, the listed lines, the flags)."""
@@ -101,7 +103,7 @@ class ReadLedger:
     def as_dict(self) -> dict[str, Any]:
         return {k: getattr(self, k) for k in SUMMED} | {
             "summary_lines": list(self.summary_lines), "notes": list(self.notes), "reader_failed": self.reader_failed,
-            "balance_check": self.balance_check, "outside_chain": self.outside_chain,
+            "balance_check": self.balance_check, "outside_chain": self.outside_chain, "pdf_yolu": self.pdf_yolu,
         }
 
 
@@ -116,6 +118,8 @@ def merge_counts(a: dict[str, Any] | None, b: dict[str, Any] | None) -> dict[str
     checks = {c for c in (a.get("balance_check"), b.get("balance_check")) if c}
     out["balance_check"] = None if not checks else "unverified" if "unverified" in checks else "verified"
     out["outside_chain"] = int(a.get("outside_chain", 0)) + int(b.get("outside_chain", 0))
+    yollar = {y for y in (a.get("pdf_yolu"), b.get("pdf_yolu")) if y}
+    out["pdf_yolu"] = next(iter(yollar)) if len(yollar) == 1 else ("karisik" if yollar else None)
     return out
 
 

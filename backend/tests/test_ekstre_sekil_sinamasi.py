@@ -26,11 +26,6 @@ from tests.ekstre_yol import dogrudan, yukleme
 
 URET = Path(__file__).resolve().parent / "fixtures" / "ekstre_sekil_sinamasi" / "uret.py"
 
-# Konumlu PDF'ler (her sütun ayrı metin parçası olarak çıkıyor): bugün hiçbir satır okunmuyor, hepsi bekliyor. Güvenli ama
-# kullanışsız; ideal sonuç "okunur". Düzelince bu küme küçülür, test `bekler`i `okunur` yapar.
-BILINEN_EKSIK = {"16_pdf_borc_alacak_bakiyeli.pdf", "17_pdf_tek_isaretli_bakiyeli_devirsiz.pdf", "18_pdf_tek_isaretli_bakiyeli_devirli.pdf",
-                 "19_pdf_borc_alacak_bakiyesiz.pdf"}
-
 # Dosya yönü kendinden söyleyemeyince sorulan sorunun nedeni (doğru neden: kullanıcı doğru soruyu görür)
 BEKLENEN_NEDEN = {
     "01_tek_isaretli_bakiyesiz.csv": "sign_unconfirmed",
@@ -39,7 +34,11 @@ BEKLENEN_NEDEN = {
     "06_tutar_ba_bayrakli_bakiyesiz.csv": "convention_unverified",
     "12b_cok_para_birimli_ic_ice.csv": "balance_inconclusive",
     "15_xlsx_tek_isaretli_bakiyesiz.xlsx": "sign_unconfirmed",
+    "19_pdf_borc_alacak_bakiyesiz.pdf": "convention_unverified",
     "20_pdf_satir_borc_alacak_bakiyesiz.pdf": "convention_unverified",
+    "26_pdf_sag_hizali_borc_alacak_bakiyesiz.pdf": "convention_unverified",
+    "27_pdf_cok_sayfali_tek_isaretli_bakiyesiz.pdf": "sign_unconfirmed",
+    "28_pdf_sag_hizali_borc_alacak_ters_ihracat.pdf": "balance_contradicts",
 }
 
 
@@ -123,11 +122,10 @@ async def test_dosya_gercege_gore_okunur_ya_da_soruyla_bekler_asla_yanlis_degil(
         assert all(r["giris_kurus"] == 0 and r["cikis_kurus"] == 0 for r in toplamlar.values())
         sorular = [r for r in bekleyen if r.get("direction_question")]
         assert len(sorular) == 1, f"{ad}: dosya için TEK soru beklenirdi, {len(sorular)} var"
-        if ad not in BILINEN_EKSIK:
-            nedenler = {(r.get("direction_file") or {}).get("reason") for r in bekleyen}
-            assert nedenler == {BEKLENEN_NEDEN[ad]}, f"{ad}: soru nedeni {nedenler}"
-            # satır sayısı kaybolmadı: her gerçek hareket bekleyende
-            assert len(bekleyen) == t["satir"]
+        nedenler = {(r.get("direction_file") or {}).get("reason") for r in bekleyen}
+        assert nedenler == {BEKLENEN_NEDEN[ad]}, f"{ad}: soru nedeni {nedenler}"
+        # satır sayısı kaybolmadı: her gerçek hareket bekleyende
+        assert len(bekleyen) == t["satir"]
 
 
 @pytest.mark.parametrize("ad", ADLAR)

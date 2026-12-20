@@ -12,6 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
+# Which way a PDF was read, said to the person: by the positions of its columns, or as plain text (where a column is not known).
+PDF_YOLU_METNI = {
+    "sutun": "PDF'in sütunları konumlarından tablo olarak okundu",
+    "metin": "PDF'te tablo sütunları konumlarından bulunamadı, düz metin olarak okundu",
+}
+
 
 def rows_read(counts: dict[str, Any] | None) -> int:
     """The lines the reader took for ROWS: what "N satır okundu" counts (prova 8, finding 3b).
@@ -66,6 +72,8 @@ def ingest_summary(
     elif check == "unverified":
         # A text (PDF) statement whose running balance could not be chained is never presented as reconciled.
         parts.append("bakiye ile doğrulanamadı")
+    if counts.get("pdf_yolu") in PDF_YOLU_METNI:
+        parts.append(PDF_YOLU_METNI[counts["pdf_yolu"]])
     parts.extend(str(n) for n in counts.get("notes", []))     # skipped duplicate / hidden sheets, several accounts
     if lost:
         parts.append(f"{lost} satır hesaba katılamadı; dosya gözden geçirilmeli")
@@ -96,6 +104,7 @@ def ingest_summary(
         "unaccounted": lost,
         "reader_fallback": bool(counts.get("reader_failed")),
         "balance_check": check,
+        "pdf_yolu": counts.get("pdf_yolu"),
         "outside_chain": outside,
         "summary": "; ".join(parts) + ".",
     }

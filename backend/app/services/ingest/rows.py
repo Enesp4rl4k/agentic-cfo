@@ -542,13 +542,13 @@ def _tutarli(row: dict[str, str]) -> bool:
 def _tablo_ekstresi(
     file_path: str, atlanan: list[str] | None = None, ledger: ReadLedger | None = None,
 ) -> list[dict[str, Any]] | None:
-    """The statement table(s) inside a spreadsheet, found under any title rows, as transactions.
-
+    """The statement table(s) inside a spreadsheet (or a PDF read by position), found under any title rows, as transactions.
     Every visible sheet that holds a complete statement table is read, each judged on its own columns, balances and
     header (currency, account, period). Sheets are NEVER merged silently (`_birlestir`): a sheet that repeats the
     rows of the others is left out and said, sheets of different accounts or currencies wait, hidden sheets are not
     read and said.
     """
+    from app.services.ingest.pdf_tablo import pdf_tablolari
     from app.services.ingest.recognize import standart_csv, tablolari_sec
     from app.services.ingest.sayfalar import _birlestir, _sayfa_para_birimi
     from app.services.ingest.schemas import BANKA_EKSTRESI
@@ -558,7 +558,7 @@ def _tablo_ekstresi(
     try:
         with open(file_path, "rb") as f:
             veri = f.read()
-        tablolar = tablolari_sec(veri, file_path, BANKA_EKSTRESI)
+        tablolar = pdf_tablolari(file_path, ledger) if veri[:5] == b"%PDF-" else tablolari_sec(veri, file_path, BANKA_EKSTRESI)
     except (OSError, OkunamayanDosya):
         return None
     if not tablolar:
