@@ -169,10 +169,10 @@ def _tablo_satirlari(sayfalar: list[list[list[Any]]], bilinen: set[str], aciklam
         idx = {_bolge_no(k, bolgeler) for k in g}
         if len(idx) != 1 or None in idx:
             return None
-        i = next(iter(idx))
-        if baslik_hucre[i]:
+        hucre_no = next(iter(idx))
+        if hucre_no is None or baslik_hucre[hucre_no]:
             return None
-        baslik_hucre[i] = " ".join(k[2] for k in g)
+        baslik_hucre[hucre_no] = " ".join(k[2] for k in g)
     aciklama_no = next((i for i, b in enumerate(baslik_hucre) if anahtar(b) in aciklama), None)
     ust = [" ".join(k[2] for k in s.kelimeler) for s in satirlar[:bas] if s.sayfa == 0][-_UST_SATIR:]
     out: list[list[str]] = [[t] for t in ust] + [baslik_hucre]
