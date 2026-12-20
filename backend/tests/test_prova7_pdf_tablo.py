@@ -97,9 +97,16 @@ async def test_ekstre_pdf_okunur_yonu_bakiye_zinciri_verir_ve_durum_kaydedilir(y
     assert (s["giris"], s["cikis"]) == (3_237_500, 1_619_074)
     assert all(r["category"] for r in s["kabul"])      # the `transactions.category` column is NOT NULL: the last step failed on this
     assert [r["description"] for r in s["kabul"]] == ["P1-1", "P1-2", "P1-3", "P1-4", "P1-5"]
-    # the opening line is asked (one question), never counted; nothing else waits
-    assert [r["description"] for r in s["bekleyen"]] == ["Devir"]
     assert not any(r.get("amount_cents", 0) > 10**12 for r in s["bekleyen"])
+    if yap is tablo_pdf:
+        # the columns are read by position (ingest.pdf_tablo): the "Devir" line is recognised as the carried opening balance, the
+        # way a CSV's is (counted and listed, never a movement); nothing waits
+        assert s["bekleyen"] == []
+        c = s["patch"]["ingest_counts"]
+        assert c["pdf_yolu"] == "sutun" and c["summary_skipped"] == 1 and [x["description"] for x in c["summary_lines"]] == ["Devir"]
+    else:
+        # plain text keeps no columns: the opening line is asked (one question), never counted; nothing else waits
+        assert [r["description"] for r in s["bekleyen"]] == ["Devir"]
 
 
 async def test_devirsiz_ilk_satir_yonsuz_bekler_tahmin_edilmez(tmp_path, monkeypatch):
@@ -107,10 +114,13 @@ async def test_devirsiz_ilk_satir_yonsuz_bekler_tahmin_edilmez(tmp_path, monkeyp
     tablo_pdf(yol, SATIRLAR[1:])
     s = await oku_pdf(yol, monkeypatch)
     kontrol_noktasina_yazilir(s["patch"])
-    # the first row has no balance before it, so nothing says which way it went: it waits; the four after it follow the chain
-    assert [r["description"] for r in s["bekleyen"]] == ["P1-1"]
-    assert [r["description"] for r in s["kabul"]] == ["P1-2", "P1-3", "P1-4", "P1-5"]
-    assert (s["giris"], s["cikis"]) == (1_942_500, 1_619_074)
+    # The columns are known (read by position, `ingest.pdf_tablo`): the bordered table is a Borç/Alacak table like an XLSX one. The first
+    # row has no balance before it, but the four after it verify that Borç = out and Alacak = in, so it is booked by its column
+    # (exactly what the same table as XLSX does). Totals equal the truth: in 12.950,00 + 19.425,00; out 3.237,50 + 8.096,99 + 4.856,25.
+    assert s["bekleyen"] == []
+    assert [r["description"] for r in s["kabul"]] == ["P1-1", "P1-2", "P1-3", "P1-4", "P1-5"]
+    assert (s["giris"], s["cikis"]) == (3_237_500, 1_619_074)
+    assert s["patch"]["ingest_counts"]["pdf_yolu"] == "sutun"
 
 
 def test_bozuk_iban_rakamlari_tutar_degildir():
