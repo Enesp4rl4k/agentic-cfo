@@ -1,0 +1,276 @@
+"""Sentetik ekstre şekilleri + DOĞRU toplamlar (gerçek veri yok; adlar ve IBAN'lar açıkça uydurma).
+
+Kullanım:  python uret.py <hedef_klasor>   ->  dosyalar + truth.json
+
+`truth.json` her dosya için gerçeği yazar: satır sayısı, para birimi başına giriş/çıkış (kuruş) ve dosyanın kendisinden
+yönün anlaşılıp anlaşılamadığı (`beklenen`: okunur = her hareket doğru yönle kabul; kismen = kabul edilenler doğru, kalanı soruyla bekler; bekler = dosya bütünüyle bir soruyla bekler, hiçbir şey kabul edilmez). Gerçek, dosyayı yazmadan ÖNCE hareket listesinden
+hesaplanır; okuyucunun çıktısından hiçbir şey kopyalanmaz.
+
+Tüm tutarlar kuruş (int); işaret: + para girdi, - para çıktı (hesap sahibinin gözünden).
+"""
+from __future__ import annotations
+
+import csv
+import json
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+BANKA = "ÖRNEK BANKA A.Ş. (UYDURMA)"
+IBAN = "TR00 0000 0000 0000 0000 0000 01"
+IBAN_USD = "TR00 0000 0000 0000 0000 0000 02"
+
+# (gün.ay, açıklama, tutar kuruş; + giriş / - çıkış)
+HAREKET = [
+    ("01.03.2026", "Müşteri tahsilatı ÖRNEK LTD", 1_234_567),
+    ("02.03.2026", "Kira ödemesi", -450_000),
+    ("03.03.2026", "POS komisyonu", -8_735),
+    ("05.03.2026", "Havale gelen ORNEK MUSTERI", 123_456),
+    ("07.03.2026", "Elektrik faturası", -125_010),
+    ("09.03.2026", "Satış tahsilatı", 2_500_000),
+    ("10.03.2026", "Vergi ödemesi", -333_333),
+    ("12.03.2026", "Maaş ödemesi", -1_000_000),
+]
+ACILIS = 1_000_000  # 10.000,00
+
+HAREKET_USD = [
+    ("02.03.2026", "Export payment ACME FAKE INC", 500_000),
+    ("04.03.2026", "Software subscription", -12_345),
+    ("08.03.2026", "Export payment FAKE CO", 250_050),
+    ("11.03.2026", "Freight", -99_999),
+]
+ACILIS_USD = 100_000
+
+ECSV = Callable[[], None]
+
+
+def sayi(kurus: int, stil: str = "tr") -> str:
+    """Mutlak değer, binlik ve ondalık ayraçlı: tr=1.234,56  en=1,234.56  duz=1234.56"""
+    m = abs(kurus)
+    t, k = divmod(m, 100)
+    if stil == "tr":
+        return f"{t:,}".replace(",", ".") + f",{k:02d}"
+    if stil == "en":
+        return f"{t:,}.{k:02d}"
+    return f"{t}.{k:02d}"
+
+
+def isaretli(kurus: int, stil: str = "tr") -> str:
+    return ("-" if kurus < 0 else "") + sayi(kurus, stil)
+
+
+def bakiyeler(acilis: int, hareket: list[tuple[str, str, int]]) -> list[int]:
+    b, cikti = acilis, []
+    for _, _, t in hareket:
+        b += t
+        cikti.append(b)
+    return cikti
+
+
+def gercek(hareket: list[tuple[str, str, int]], para: str = "TRY") -> dict[str, Any]:
+    return {"giris": sum(t for *_, t in hareket if t > 0), "cikis": -sum(t for *_, t in hareket if t < 0), "satir": len(hareket)}
+
+
+def toplam(*bloklar: tuple[str, list[tuple[str, str, int]]], bos_tutar: int = 0) -> dict[str, Any]:
+    """{'para': {TRY: {giris, cikis, satir}}, 'satir': n, 'tutarsiz': bos_tutar}"""
+    para = {k: gercek(h, k) for k, h in bloklar}
+    # her gerçek hareket: [ISO tarih, mutlak tutar (kuruş), yön, para birimi]; okuyucunun kabul ettiği her satır bunlardan biri olmalı
+    satirlar = [[f"{t[6:]}-{t[3:5]}-{t[:2]}", abs(a), "income" if a > 0 else "expense", k] for k, h in bloklar for t, _, a in h]
+    return {"para": para, "satir": sum(v["satir"] for v in para.values()) + bos_tutar, "tutarsiz": bos_tutar, "satirlar": satirlar}
+
+
+def baslik_blogu(para: str = "TRY", iban: str = IBAN) -> list[list[str]]:
+    return [[BANKA], ["Hesap Hareketleri Ekstresi"], [f"IBAN: {iban}"], [f"Para Birimi: {para}"],
+            ["Dönem: 01.03.2026 - 31.03.2026"], []]
+
+
+def yaz_csv(yol: Path, satirlar: list[list[str]], ayirac: str = ";", kodlama: str = "utf-8-sig") -> None:
+    with yol.open("w", encoding=kodlama, newline="") as f:
+        csv.writer(f, delimiter=ayirac, lineterminator="\r\n").writerows(satirlar)
+
+
+def yaz_xlsx(yol: Path, satirlar: list[list[str]]) -> None:
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    for s in satirlar:
+        ws.append(s)
+    wb.save(yol)
+
+
+def yaz_pdf(yol: Path, satirlar: list[list[str]]) -> None:
+    """Metin tabanlı PDF: her hücre kendi sütun konumuna yazılır (bankaların PDF ekstresi gibi, çizgisiz tablo).
+    Boş hücre yazılmaz: metin çıkarmada Borç/Alacak ayrımını yalnız konum taşır."""
+    import pymupdf
+
+    sutun_x = [30, 95, 230, 300, 370, 440]   # tarih, açıklama, ... (6 sütuna kadar)
+    doc = pymupdf.open()
+    sayfa = doc.new_page()
+    y = 60
+    for s in satirlar:
+        if y > 780:
+            sayfa, y = doc.new_page(), 60
+        if len(s) <= 1:   # üst bilgi satırı: tek parça
+            if s:
+                sayfa.insert_text((30, y), s[0], fontsize=8, fontname="helv")
+        else:
+            for i, hucre in enumerate(s):
+                if hucre != "":
+                    sayfa.insert_text((sutun_x[min(i, 5)], y), hucre, fontsize=8, fontname="helv")
+        y += 13
+    doc.save(str(yol))
+    doc.close()
+
+
+def yaz_pdf_satir(yol: Path, satirlar: list[list[str]]) -> None:
+    """Metin tabanlı PDF, her tablo satırı TEK metin satırı (dolu hücreler boşlukla birleşir; boş Borç/Alacak hücresi iz bırakmaz).
+    Satır satır metin çıkaran PDF üreticilerinin çıktısı budur."""
+    import pymupdf
+
+    doc = pymupdf.open()
+    sayfa = doc.new_page()
+    y = 60
+    for s in satirlar:
+        sayfa.insert_text((30, y), "   ".join(x for x in s if x != ""), fontsize=8, fontname="helv")
+        y += 13
+    doc.save(str(yol))
+    doc.close()
+
+
+def govde(hareket: list[tuple[str, str, int]], sutunlar: str, stil: str, acilis: int = ACILIS, para: str = "TRY") -> tuple[list[str], list[list[str]]]:
+    """Başlık satırı + veri satırları. `sutunlar`: tek | borc_alacak | ba | ba_bakiye | tek_bakiye | borc_alacak_bakiye | mutlak_bakiye"""
+    bak = bakiyeler(acilis, hareket)
+    baslik: list[str]
+    satir: list[list[str]] = []
+    for (tarih, ack, t), b in zip(hareket, bak, strict=True):
+        if sutunlar == "tek":
+            satir.append([tarih, ack, isaretli(t, stil), para])
+        elif sutunlar == "tek_bakiye":
+            satir.append([tarih, ack, isaretli(t, stil), sayi(b, stil), para])
+        elif sutunlar in ("borc_alacak", "borc_alacak_bakiye"):
+            # müşterinin hesap özeti: Borç = hesaptan ÇIKAN, Alacak = hesaba GİREN
+            r = [tarih, ack, sayi(-t, stil) if t < 0 else "", sayi(t, stil) if t > 0 else ""]
+            satir.append(r + ([sayi(b, stil)] if sutunlar.endswith("bakiye") else []) + [para])
+        elif sutunlar == "borc_alacak_ters_bakiye":
+            # bankanın defter görünümü: Borç = hesaba GİREN (bankanın müşteriye borcu azalır) -> ters ihracat
+            satir.append([tarih, ack, sayi(t, stil) if t > 0 else "", sayi(-t, stil) if t < 0 else "", sayi(b, stil), para])
+        elif sutunlar in ("ba", "ba_bakiye"):
+            bayrak = "A" if t > 0 else "B"
+            satir.append([tarih, ack, sayi(t, stil), bayrak] + ([sayi(b, stil)] if sutunlar == "ba_bakiye" else []) + [para])
+        elif sutunlar == "mutlak_bakiye":   # tutar işaretsiz, yön yalnız bakiyeden çıkar
+            satir.append([tarih, ack, sayi(t, stil), sayi(b, stil), para])
+        else:
+            raise ValueError(sutunlar)
+    basliklar = {
+        "tek": ["Tarih", "Açıklama", "Tutar", "Para Birimi"],
+        "tek_bakiye": ["Tarih", "Açıklama", "Tutar", "Bakiye", "Para Birimi"],
+        "borc_alacak": ["Tarih", "Açıklama", "Borç", "Alacak", "Para Birimi"],
+        "borc_alacak_bakiye": ["Tarih", "Açıklama", "Borç", "Alacak", "Bakiye", "Para Birimi"],
+        "borc_alacak_ters_bakiye": ["Tarih", "Açıklama", "Borç", "Alacak", "Bakiye", "Para Birimi"],
+        "ba": ["Tarih", "Açıklama", "Tutar", "B/A", "Para Birimi"],
+        "ba_bakiye": ["Tarih", "Açıklama", "Tutar", "B/A", "Bakiye", "Para Birimi"],
+        "mutlak_bakiye": ["Tarih", "Açıklama", "Tutar", "Bakiye", "Para Birimi"],
+    }
+    baslik = basliklar[sutunlar]
+    return baslik, satir
+
+
+def alt_toplam(satir_sayisi: int, hareket: list[tuple[str, str, int]], sutunlar: str, stil: str) -> list[list[str]]:
+    """Altbilgi: toplam satırı (okuyucu bunu hareket saymamalı)."""
+    g, c = gercek(hareket)["giris"], gercek(hareket)["cikis"]
+    if sutunlar.startswith("borc_alacak"):
+        return [["", "TOPLAM", sayi(c, stil), sayi(g, stil)]]
+    return [["", "TOPLAM", sayi(g - c, stil)]]
+
+
+# ── dosya tanımları ──────────────────────────────────────────────────────────
+# ad -> (biçim, kurucu) ; kurucu (hedef) -> (satırlar, gerçek, beklenen)
+def _ekstre(sutunlar: str, stil: str = "tr", baslik: bool = False, altbilgi: bool = False, bos: int = 0, devir: bool = False):
+    h = list(HAREKET)
+    b, s = govde(h, sutunlar, stil)
+    if devir:   # bankanın "Devir Bakiye" satırı: tutarı kendi bakiyesine eşit, hareket değil
+        s = [["01.03.2026", "Devir Bakiye", *([sayi(ACILIS, stil)] * (2 if sutunlar in ("mutlak_bakiye", "tek_bakiye") else 0)), "TRY"], *s]
+        assert sutunlar in ("mutlak_bakiye", "tek_bakiye")
+    ek_bos: list[list[str]] = []
+    if bos:   # tutarı boş satırlar: bakiye değişmez (bilgi satırı)
+        tutar_sutunu = b.index("Tutar") if "Tutar" in b else b.index("Borç")
+        son_bakiye = bakiyeler(ACILIS, h)[-1]
+        for i in range(bos):
+            r = [f"{20 + i}.03.2026", f"Bilgi satırı {i + 1}"] + [""] * (len(b) - 2)
+            if "Bakiye" in b:
+                r[b.index("Bakiye")] = sayi(son_bakiye, stil)
+            r[b.index("Para Birimi")] = "TRY"
+            assert r[tutar_sutunu] == ""
+            ek_bos.append(r)
+    satirlar = ([*baslik_blogu()] if baslik else []) + [b, *s, *ek_bos] + (alt_toplam(len(s), h, sutunlar, stil) if altbilgi else [])
+    return satirlar, toplam(("TRY", h), bos_tutar=bos)
+
+
+# Konumlu (sütunları ayrı metin parçaları olarak çıkan) PDF'ler: bugün hiçbir satırı okunmaz, hepsi bekler. İdeal: okunur.
+# Test dosyası bunu açıkça `BILINEN_EKSIK` ile adlandırır.
+def kurucular() -> dict[str, tuple[str, Callable[[], tuple[list[list[str]], dict[str, Any], str]]]]:
+    """ad -> (uzantı, kurucu). `beklenen`: okunur | bekler  (yön dosyanın kendisinden belirlenebilir mi)."""
+    def k(sutunlar: str, beklenen: str, **kw: Any) -> Callable[[], tuple[list[list[str]], dict[str, Any], str]]:
+        def yap() -> tuple[list[list[str]], dict[str, Any], str]:
+            satirlar, g = _ekstre(sutunlar, **kw)
+            return satirlar, g, beklenen
+        return yap
+
+    def cok_para() -> tuple[list[list[str]], dict[str, Any], str]:
+        bt, st = govde(HAREKET, "borc_alacak_bakiye", "tr")
+        _, su = govde(HAREKET_USD, "borc_alacak_bakiye", "tr", acilis=ACILIS_USD, para="USD")
+        # iki hesap alt alta (TL hesabı, sonra USD hesabı): bakiye her hesabın kendi zinciri
+        return [bt, *st, *su], toplam(("TRY", HAREKET), ("USD", HAREKET_USD)), "kismen"
+
+    def cok_para_ic_ice() -> tuple[list[list[str]], dict[str, Any], str]:
+        bt, st = govde(HAREKET, "borc_alacak_bakiye", "tr")
+        _, su = govde(HAREKET_USD, "borc_alacak_bakiye", "tr", acilis=ACILIS_USD, para="USD")
+        # iki hesabın satırları tarih sırasında iç içe: tek "Bakiye" sütununda iki ayrı para birimi zinciri
+        hepsi = sorted([*st, *su], key=lambda r: (r[0][6:], r[0][3:5], r[0][:2]))
+        return [bt, *hepsi], toplam(("TRY", HAREKET), ("USD", HAREKET_USD)), "bekler"
+
+    return {
+        "01_tek_isaretli_bakiyesiz": ("csv", k("tek", "bekler")),
+        "02_tek_isaretli_bakiyeli": ("csv", k("tek_bakiye", "okunur")),
+        "03_borc_alacak_bakiyesiz": ("csv", k("borc_alacak", "bekler")),
+        "04_borc_alacak_bakiyeli_musteri_gozu": ("csv", k("borc_alacak_bakiye", "okunur")),
+        "05_borc_alacak_bakiyeli_ters_ihracat": ("csv", k("borc_alacak_ters_bakiye", "bekler")),
+        "06_tutar_ba_bayrakli_bakiyesiz": ("csv", k("ba", "bekler")),
+        "07_tutar_ba_bayrakli_bakiyeli": ("csv", k("ba_bakiye", "okunur")),
+        "08_isaretsiz_tutar_yalniz_bakiye_devirsiz": ("csv", k("mutlak_bakiye", "kismen")),
+        "08b_isaretsiz_tutar_yalniz_bakiye_devirli": ("csv", k("mutlak_bakiye", "okunur", devir=True)),
+        "09_binlik_nokta_ondalik_virgul": ("csv", k("tek_bakiye", "okunur", stil="tr")),
+        "10_binlik_virgul_ondalik_nokta": ("csv", k("tek_bakiye", "okunur", stil="en")),
+        "11_ust_bilgi_blogu_ve_alt_toplam": ("csv", k("borc_alacak_bakiye", "okunur", baslik=True, altbilgi=True)),
+        "12_cok_para_birimli_hesap_hesap": ("csv", cok_para),
+        "12b_cok_para_birimli_ic_ice": ("csv", cok_para_ic_ice),
+        "13_bos_tutarli_satirlar": ("csv", k("tek_bakiye", "okunur", bos=2)),
+        "14_xlsx_borc_alacak_bakiyeli": ("xlsx", k("borc_alacak_bakiye", "okunur", baslik=True)),
+        "15_xlsx_tek_isaretli_bakiyesiz": ("xlsx", k("tek", "bekler", baslik=True)),
+        "16_pdf_borc_alacak_bakiyeli": ("pdf", k("borc_alacak_bakiye", "bekler", baslik=True)),
+        "17_pdf_tek_isaretli_bakiyeli_devirsiz": ("pdf", k("tek_bakiye", "bekler", baslik=True)),
+        "18_pdf_tek_isaretli_bakiyeli_devirli": ("pdf", k("tek_bakiye", "bekler", baslik=True, devir=True)),
+        "19_pdf_borc_alacak_bakiyesiz": ("pdf", k("borc_alacak", "bekler", baslik=True)),
+        "20_pdf_satir_borc_alacak_bakiyesiz": ("pdf_satir", k("borc_alacak", "bekler", baslik=True)),
+        "21_pdf_satir_borc_alacak_bakiyeli": ("pdf_satir", k("borc_alacak_bakiye", "kismen", baslik=True)),
+        "22_pdf_satir_tek_isaretli_bakiyeli": ("pdf_satir", k("tek_bakiye", "kismen", baslik=True)),
+    }
+
+
+def uret(hedef: Path) -> dict[str, Any]:
+    hedef.mkdir(parents=True, exist_ok=True)
+    truth: dict[str, Any] = {}
+    for ad, (uzanti, kur) in kurucular().items():
+        satirlar, gercek_, beklenen = kur()
+        yol = hedef / f"{ad}.{uzanti.split('_')[0]}"
+        {"csv": yaz_csv, "xlsx": yaz_xlsx, "pdf": yaz_pdf, "pdf_satir": yaz_pdf_satir}[uzanti](yol, satirlar)
+        truth[yol.name] = {**gercek_, "beklenen": beklenen}
+    (hedef / "truth.json").write_text(json.dumps(truth, ensure_ascii=False, indent=2), encoding="utf-8")
+    return truth
+
+
+if __name__ == "__main__":
+    uret(Path(sys.argv[1]))
+    print("ok")
