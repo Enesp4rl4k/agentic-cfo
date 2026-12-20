@@ -7,6 +7,7 @@ import { formatAmountText } from "@/lib/format-amount";
 import { formatDate } from "@/lib/format-date";
 import { useI18n } from "@/hooks/useI18n";
 import type { Onizleme, OnizlemeMutabakat, OnizlemeSatir } from "@/lib/api/veri";
+import { DosyaToplamlari } from "./DosyaToplamlari";
 import { OlasiMukerrerBolumu } from "./OlasiMukerrerBolumu";
 import { anahtarlar, bekleyenDahilMetni, doldur, hesaplanamadiMetni, kararUyarisiMi, kodlamaParcasi, sutunKarariMetni, uyariMetni } from "./onizleme-metin";
 
@@ -180,6 +181,12 @@ export function OnizlemeKarti({
             </p>
           )}
         </Bolum>
+
+        {(onizleme.dosya_toplamlari?.length ?? 0) > 0 && (
+          <Bolum baslik={o.totalsTitle}>
+            <DosyaToplamlari toplamlar={onizleme.dosya_toplamlari ?? []} o={o} yerel={yerel} />
+          </Bolum>
+        )}
 
         {onizleme.mutabakat.length > 0 && (
           <Bolum baslik={o.reconTitle}>

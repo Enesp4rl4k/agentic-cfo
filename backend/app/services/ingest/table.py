@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from app.core.clock import business_today
 from app.core.turkish import fold
 from app.parsers.direction import _SUMMARY_LINES, norm_header
 from app.services.sheet_child import ayirici as _ayirici  # noqa: F401 (re-exported)
@@ -172,6 +173,43 @@ _TARIH_BICIMLERI = ("%d.%m.%Y", "%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d", "%Y/%m/%d", 
                     "%d/%m/%Y %H:%M", "%Y-%m")
 
 
+# Month names as banks write them in a date cell ("2 Aralık 2026", "02 Ara 2026", "02-Dec-2026"), folded (`fold`): a name is
+# the month it says, so such a date needs no day/month evidence. Turkish full and three-letter forms, and the English ones.
+_AY_ADLARI: dict[str, int] = {
+    **{a: n for n, a in enumerate(("ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"), 1)},
+    **{a: n for n, a in enumerate(("oca", "sub", "mar", "nis", "may", "haz", "tem", "agu", "eyl", "eki", "kas", "ara"), 1)},
+    **{a: n for n, a in enumerate(("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+                                    "november", "december"), 1)},
+    **{a: n for n, a in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)},
+}
+# One structure, disjoint character classes between the parts: linear on any input (uploaded text is hostile).
+_AY_ADLI_TARIH = re.compile(r"^(\d{1,2})[ .\-/]+([a-z]+)\.?[ .,\-/]+(\d{4}|\d{2})(?:[ T]+(\d{1,2}:\d{2})(?::(\d{2}))?)?$")
+
+
+def yuzyilli_yil(iki_hane: str) -> int | None:
+    """A two-digit year as a statement year: 20yy, when that is not later than next year. None otherwise ("99" is not 2099, and no
+    century is invented either way: a statement from 1999 is held, not read as 1999)."""
+    yil = 2000 + int(iki_hane)
+    return yil if yil <= business_today().year + 1 else None
+
+
+def _ay_adli_tarih(metin: str) -> str | None:
+    if len(metin) > 40:
+        return None
+    m = _AY_ADLI_TARIH.match(fold(metin).strip())
+    if m is None or (ay := _AY_ADLARI.get(m.group(2))) is None:
+        return None
+    yil = int(m.group(3)) if len(m.group(3)) == 4 else yuzyilli_yil(m.group(3))
+    if yil is None:
+        return None
+    saat, dakika = (int(x) for x in m.group(4).split(":")) if m.group(4) else (0, 0)
+    try:
+        gun = datetime(yil, ay, int(m.group(1)), saat, dakika, int(m.group(5) or 0))
+    except ValueError:
+        return None
+    return gun.isoformat() if (gun.hour or gun.minute or gun.second) else gun.date().isoformat()
+
+
 def is_summary_line(text: str) -> bool:
     """A summary phrase alone or followed by its amount ("Kapanış Bakiyesi: 1.149,50 TL"): what a table's footer says in ONE
     cell. For spreadsheet cells only; a line of a PDF's text keeps the stricter `is_summary_phrase`."""
@@ -210,4 +248,4 @@ def tarih(v: Any) -> str | None:
         except ValueError:
             continue
         return d.isoformat() if (d.hour or d.minute) else d.date().isoformat()
-    return None
+    return _ay_adli_tarih(t)

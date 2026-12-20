@@ -49,6 +49,17 @@ class Sema:
     en_az_biri: tuple[str, ...] = ()
 
 
+# Names a statement may use for a field but that are not certain: they are read only when the file has no other column for the
+# field, and when it has two of them and nothing stronger, NONE is chosen (recognition then asks, as it does for an unknown
+# name): the file is never silently read through one of two columns that both look like "the date" / "the description".
+# A value date ("Valör") is its own thing: the movement's own date column outranks it wherever the columns stand.
+ZAYIF_ESLER: dict[str, tuple[str, ...]] = {
+    "tarih": ("hareket tarihi", "hareket tarih"),
+    "açıklama": ("açıklamalar", "işlem açıklama", "hareket açıklama", "işlem adı", "hareket adı", "işlem bilgisi", "hareket bilgisi",
+                 "hareket detayı", "hareket detay", "açıklama bilgisi"),
+}
+
+
 def A(ad: str, tur: str, *esler: str, zorunlu: bool = False, aylik: tuple[str, ...] = ()) -> Alan:  # shorthand
     return Alan(ad, tur, zorunlu, (ad, *esler, *aylik), aylik)
 
@@ -56,15 +67,18 @@ def A(ad: str, tur: str, *esler: str, zorunlu: bool = False, aylik: tuple[str, .
 SEMALAR: tuple[Sema, ...] = (
     Sema(BANKA_EKSTRESI, "cfo", "Banka ekstresi / hesap hareketleri", (
         A("tarih", TARIH, "date", "transaction date", "işlem tarihi", "islem tarihi", "valör", "valör tarihi",
-          "tarih saat", "işlem tarih", zorunlu=True),
+          "tarih saat", "işlem tarih", *ZAYIF_ESLER["tarih"], zorunlu=True),
         A("açıklama", METIN, "description", "işlem açıklaması", "hareket açıklaması", "açıklama detayı", "açıklama detay", "detay", "işlem detayı",
-          "işlem", "karşı taraf", "aciklama", zorunlu=True),
-        A("tutar", SAYI, "amount", "işlem tutarı", "tutar tl", "hareket tutarı", zorunlu=False),
+          "işlem", "karşı taraf", "aciklama", *ZAYIF_ESLER["açıklama"], zorunlu=True),
+        A("tutar", SAYI, "amount", "işlem tutarı", "tutar tl", "hareket tutarı", "tutarı", "miktar", "işlem miktarı", zorunlu=False),
         A("borç", SAYI, "borç tutarı", "çıkan", "giden", "debit", "debit amount", "çıkış", "para çıkışı",
-          "ödeme", "ödemeler", "withdrawal", "withdrawals"),
+          "ödeme", "ödemeler", "withdrawal", "withdrawals", "çıkan tutar", "çıkan tutarı", "giden tutar", "giden tutarı",
+          "çıkış tutarı", "ödeme tutarı", "borç miktarı"),
         A("alacak", SAYI, "alacak tutarı", "giren", "gelen", "credit", "credit amount", "giriş", "para girişi",
-          "tahsilat", "tahsilatlar", "deposit", "deposits"),
-        A("bakiye", SAYI, "balance", "kalan bakiye", "hesap bakiyesi"),
+          "tahsilat", "tahsilatlar", "deposit", "deposits", "giren tutar", "giren tutarı", "gelen tutar", "gelen tutarı",
+          "giriş tutarı", "tahsilat tutarı", "alacak miktarı"),
+        A("bakiye", SAYI, "balance", "kalan bakiye", "hesap bakiyesi", "bakiye tutarı", "güncel bakiye", "running balance",
+          "işlem sonrası bakiye", "hareket sonrası bakiye"),
         # The words the direction resolver (`parsers.direction._DIRECTION`) reads a movement's direction from: the preview
         # reports a column it reads as read.
         A("tip", KATEGORI, "type", "işlem tipi", "işlem türü", "tür", "türü", "tipi", "yön", "işlem yönü", "hareket türü",

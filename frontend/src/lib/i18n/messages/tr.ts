@@ -1883,6 +1883,13 @@ export const tr: MessageTree = {
       "currencyNoneConfirmed": "Dosyada para birimi yazmıyor. {count} satır bekler. Yüklemeden sonra Bekleyen kayıtlar sayfasında tek bir soru çıkar: \"Bu dosyadaki {count} satır {code} mi?\" Onaylarsanız bu satırlar birlikte kabul edilir ve kararınız kayda yazılır.",
       "currencyAssumed": "{count} satırda para birimi dosyada yazmıyordu; onayladığınız şirket para birimi ({code}) kullanıldı ve satırlarda \"varsayıldı\" yazar.",
       "dateRange": "Tarih aralığı: {first} – {last}",
+      "totalsTitle": "Dosyadaki satırların toplamı",
+      "totalsNote": "Yalnız bu dosyadaki satırların toplamıdır; bakiye değildir ve para birimleri birbirine eklenmez. Bankanızın kendi ekranındaki toplamlarla yan yana koyup karşılaştırabilirsiniz.",
+      "totalsIncome": "Toplam giriş",
+      "totalsExpense": "Toplam çıkış",
+      "totalsCount": "Hareket sayısı",
+      "totalsUnknownCurrency": "Para birimi belirsiz",
+      "totalsUnsummed": "{count} satırın tutarı ya da yönü belli olmadığı için bu toplamlara girmedi.",
       "reconTitle": "Bakiye kontrolü (açılış + hareketler = kapanış)",
       "recon": {
         "tutuyor": "{currency}: açılış {opening} + hareketler {movements} = kapanış {closing}. Tutuyor.",

@@ -29,6 +29,7 @@ from app.core.clock import business_today
 from app.services.account_question import new_rows, rows_to_wait
 from app.services.account_scope import scope_of_result
 from app.services.ingest import schemas as S
+from app.services.ingest.dosya_toplami import dosya_toplamlari
 from app.services.ingest.ekle import (
     MUKERRER,
     ONIZLEME,
@@ -304,6 +305,7 @@ async def _ekstre_onizle(
         "tarih_araligi": {"ilk": gunler[0], "son": gunler[-1]} if gunler else None,
         "bakiye_zinciri": counts.get("balance_check"),
         "mutabakat": _mutabakat(hazir, kabul, bekleyen),
+        "dosya_toplamlari": dosya_toplamlari([*kabul, *bekleyen]),
         "ornek": [{"tarih": _gun(r) or None, "aciklama": str(r.get("description") or "")[:80], "tutar_kurus": r.get("amount_cents"),
                    "yon": r.get("type"), "para": r.get("currency"), "olasi_mukerrer": i in olasi_kabul}
                   for i, r in enumerate(kabul[:_ORNEK])],

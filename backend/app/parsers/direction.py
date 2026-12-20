@@ -150,24 +150,15 @@ def norm_header(header: str | None) -> str:
     return " ".join(w for w in words if w not in {"tl", "try", "trl", "usd", "eur", "gbp"})
 
 
-_DEBIT = frozenset({
-    "borc", "borc tutari", "borc tutar", "borclu", "cikan", "cikan tutar", "cikan tutari", "giden", "giden tutar",
-    "odeme", "odemeler", "odeme tutari", "cikis", "cikis tutari", "para cikisi", "gider",
-    "debit", "debit amount", "debits", "withdrawal", "withdrawals", "dr",
-})
-_CREDIT = frozenset({
-    "alacak", "alacak tutari", "alacak tutar", "alacakli", "giren", "giren tutar", "giren tutari", "gelen", "gelen tutar",
-    "tahsilat", "tahsilatlar", "tahsilat tutari", "giris", "giris tutari", "para girisi", "gelir",
-    "credit", "credit amount", "credits", "deposit", "deposits", "cr",
-})
-_AMOUNT = frozenset({"tutar", "amount", "islem tutari", "hareket tutari", "miktar", "tutar tl"})
-BALANCE_ALIASES = frozenset({"bakiye", "balance", "kalan bakiye", "hesap bakiyesi", "running balance"})
-_DIRECTION = frozenset({
-    "b a", "a b", "borc alacak", "alacak borc", "d c", "c d", "dc", "islem tipi", "islem turu", "hareket tipi",
-    "hareket turu", "tur", "tip", "type", "borc alacak durumu", "yon", "islem yonu", "hareket yonu",
-})
-_DATE = frozenset({"tarih", "date", "islem tarihi", "transaction date", "valor"})
-_DESCRIPTION = frozenset({"aciklama", "description", "detay", "islem aciklamasi", "aciklama detayi"})
+from app.parsers.direction_names import (
+    _AMOUNT,
+    _CREDIT,
+    _DATE,
+    _DEBIT,
+    _DESCRIPTION,
+    _DIRECTION,
+    BALANCE_ALIASES,
+)
 
 DEBIT_ALIASES = _DEBIT
 CREDIT_ALIASES = _CREDIT

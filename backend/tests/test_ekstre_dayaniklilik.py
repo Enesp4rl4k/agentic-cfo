@@ -340,8 +340,9 @@ def test_belirsiz_tarih_tahmin_edilmez_kanitli_olan_okunur() -> None:
     assert tarih_hucresi("05/05/2026", "belirsiz") == ("2026-05-05", None)     # iki okuma aynı gün
     assert tarih_hucresi("02/03/2026", "celiskili") == (None, "02/03/2026")
     assert tarih_hucresi("25/02/2026", "ay_once") == (None, None)               # kanıtlanan sıraya uymuyor: okunamadı
-    # iki haneli yıl (eğik çizgili/tireli): okunamaz, ana dalda da böyleydi; 2099 / 2026 uydurulmaz
-    assert tarih_hucresi("03/02/26", "gun_once") == (None, None)
+    # iki haneli yıl (eğik çizgili/tireli): 20yy okunur (sıra yine kanıtla); "99" 2099 diye uydurulmaz
+    assert tarih_hucresi("03/02/26", "gun_once") == ("2026-02-03", None)
+    assert tarih_hucresi("03/02/26", "belirsiz") == (None, "03/02/26")
     assert tarih_hucresi("31/12/99", "gun_once") == (None, None)
     assert tarih_hucresi("31-12-99", "belirsiz") == (None, None)
     assert tarih_hucresi("04.02.2026 10:15:30", "belirsiz")[0] == "2026-02-04T10:15:30"

@@ -103,6 +103,27 @@ class Tanima:
         }
 
 
+# Fields whose column is CHOSEN among several that carry the field's name (not simply the first): the date and the description.
+_SECILEN_ALANLAR = ("tarih", "açıklama")
+_ZAYIF: dict[str, frozenset[str]] = {ad: frozenset(anahtar(e) for e in es) for ad, es in S.ZAYIF_ESLER.items()}
+
+
+def _alan_sutunu(tur: str, basliklar: list[str], ad: str) -> int | None:
+    """The index of the header that plays field `ad` (`tarih` / `açıklama`), or None: no column for it, or several that look equally
+    like it. The movement's own date outranks a value date ("Valör"), wherever the columns stand. A statement's uncertain names
+    (`schemas.ZAYIF_ESLER`) count only when no other column has the field, and two of them are not chosen between: None."""
+    esler = _ESLER[tur]
+    adaylar = [i for i, h in enumerate(basliklar) if h and esler.get(anahtar(h)) == ad]
+    zayif = _ZAYIF.get(ad, frozenset()) if tur == S.BANKA_EKSTRESI else frozenset()
+    guclu = [i for i in adaylar if anahtar(basliklar[i]) not in zayif and not (ad == "tarih" and "valor" in anahtar(basliklar[i]))]
+    if guclu:
+        return guclu[0]
+    belirsiz = [i for i in adaylar if anahtar(basliklar[i]) in zayif]
+    if belirsiz:
+        return belirsiz[0] if len(belirsiz) == 1 else None
+    return adaylar[0] if adaylar else None
+
+
 def _eslestir(sema: S.Sema, basliklar: list[str]) -> Aday:
     esler = _ESLER[sema.tur]
     eslesen: dict[str, str] = {}
@@ -110,6 +131,13 @@ def _eslestir(sema: S.Sema, basliklar: list[str]) -> Aday:
         ad = esler.get(anahtar(h)) if h else None
         if ad and ad not in eslesen:
             eslesen[ad] = h
+    for ad in _SECILEN_ALANLAR:
+        if ad in eslesen:
+            i = _alan_sutunu(sema.tur, basliklar, ad)
+            if i is None:
+                del eslesen[ad]
+            else:
+                eslesen[ad] = basliklar[i]
     eksik = [a.ad for a in sema.alanlar if a.zorunlu and a.ad not in eslesen]
     if sema.en_az_biri and not any(a in eslesen for a in sema.en_az_biri):
         eksik.append(" / ".join(sema.en_az_biri))
@@ -457,12 +485,12 @@ def standart_csv(tablo: Tablo, tur: str) -> tuple[str, dict[str, str]]:
     kullanilan: set[str] = set()
     eslesme: dict[str, str] = {}
     # A value date ("Valör") is an alias of the date column, but it is not the movement's date: when the file also
-    # has an own transaction-date column, that one is the date, wherever the columns stand.
-    tarih_basliklari = [i for i, h in enumerate(tablo.basliklar) if h and esler.get(anahtar(h)) == "tarih"]
-    tercih = next((i for i in tarih_basliklari if "valor" not in anahtar(tablo.basliklar[i])), None)
+    # has an own transaction-date column, that one is the date, wherever the columns stand. Two columns that look equally like
+    # the date (or the description) are not chosen between: neither is read as it (`_alan_sutunu`).
+    secilen = {ad: _alan_sutunu(tur, tablo.basliklar, ad) for ad in _SECILEN_ALANLAR}
     for i, h in enumerate(tablo.basliklar):
         ad = esler.get(anahtar(h)) if h else None
-        if ad == "tarih" and tercih is not None and i != tercih:
+        if ad in secilen and secilen[ad] != i:
             ad = None
         if ad and ad not in kullanilan:
             kullanilan.add(ad)

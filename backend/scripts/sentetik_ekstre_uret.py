@@ -844,13 +844,13 @@ def _ucuncu_inceleme(H: list[str]) -> list[Fixture]:
                         [("Hesap", [["Hesap Para Birimi: TRY"], HG, ["03/01/2026", "R001 a", "", "100,00"], ["25/01/2026", "R002 b", "20,00", ""]], False),
                          ("Kart", [["Hesap Para Birimi: TRY"], ["Date", "Description", "Withdrawal", "Deposit"], ["03/01/2026", "R101 d", "10,00", ""], ["01/25/2026", "R102 e", "", "4,00"]], False)],
                         _bek([_s("R001", "2026-01-03", 10_000), _s("R002", "2026-01-25", -2_000), _s("R101", "2026-03-01", -1_000), _s("R102", "2026-01-25", 400)])))
-    # B3: iki haneli yıl (eğik çizgili / tireli) ana dalda okunamıyor sayılır; 2099 uydurulmaz
+    # B3: iki haneli yıl (eğik çizgili / tireli): 20yy okunur (gün/ay sırası yine dosyanın kanıtından), "99" 2099 diye uydurulmaz
     H5 = [*HG, "Para Birimi"]
-    f.append(_elle_csv("tarih_iki_haneli_yil_99", "tarih", "'31/12/99', '15/12/99', '31-12-99', '03/02/26': iki haneli yıl okunamaz, satırlar bekler (2099 / 2026 uydurulmaz)",
+    f.append(_elle_csv("tarih_iki_haneli_yil_99", "tarih", "'31/12/99', '15/12/99', '31-12-99' okunamaz, satırlar bekler (2099 uydurulmaz); '03/02/26' 2026'dır (gün-önce kanıtlı)",
                        [H5, ["31/12/99", "R001 a", "", "100,00", "TRY"], ["15/12/99", "R002 b", "10,00", "", "TRY"], ["31-12-99", "R003 c", "", "5,00", "TRY"],
                         ["03/02/26", "R004 d", "6,00", "", "TRY"]],
                        _bek([_s("R001", "2099-12-31", 10_000, neden="date_unreadable"), _s("R002", "2099-12-15", -1_000, neden="date_unreadable"),
-                             _s("R003", "2099-12-31", 500, neden="date_unreadable"), _s("R004", "2026-02-03", -600, neden="date_unreadable")], "dosya_bekler")))
+                             _s("R003", "2099-12-31", 500, neden="date_unreadable"), _s("R004", "2026-02-03", -600)])))
     return f
 
 
@@ -1150,8 +1150,7 @@ def fixtureler() -> list[Fixture]:
     uzun = {"n": 28}
     f.append(_csv("tarih_gg_aa_yyyy_nokta", "tarih", "gg.aa.yyyy", _h("t1", **uzun), Bicim(tarih="gg.aa.yyyy")))
     f.append(_csv("tarih_gg_aa_yyyy_egik", "tarih", "gg/aa/yyyy (gün>12 satırlar yönü çözer)", _h("t2", **uzun), Bicim(tarih="gg/aa/yyyy")))
-    f.append(_csv("tarih_gg_aa_yy_egik", "tarih", "gg/aa/yy (iki haneli yıl): okunamaz, ana dalda da böyleydi", _h("t3", **uzun), Bicim(tarih="gg/aa/yy"),
-                  sonuc="dosya_bekler", neden="date_unreadable"))
+    f.append(_csv("tarih_gg_aa_yy_egik", "tarih", "gg/aa/yy (iki haneli yıl, 20yy): gün>12 satırlar yönü çözer", _h("t3", **uzun), Bicim(tarih="gg/aa/yy")))
     f.append(_csv("tarih_gg_aa_yy_nokta", "tarih", "gg.aa.yy (iki haneli yıl)", _h("t3b", **uzun), Bicim(tarih="gg.aa.yy")))
     f.append(_csv("tarih_iso", "tarih", "yyyy-aa-gg", _h("t4", **uzun), Bicim(tarih="yyyy-aa-gg")))
     f.append(_csv("tarih_gg_aa_yyyy_tire", "tarih", "gg-aa-yyyy", _h("t5", **uzun), Bicim(tarih="gg-aa-yyyy")))
@@ -1232,8 +1231,7 @@ def fixtureler() -> list[Fixture]:
     f.append(_csv("tekrar_ayni_islem_iki_kez_giden_gelen", "tekrar", "aynı işlem iki kez, Giden/Gelen", ayni_ek, Bicim(duzen="cift", cift="giden_gelen")))
     yil = hareketler("y1", 22, date(2025, 12, 12), gun_atla=(0, 2))
     f.append(_csv("yil_sonu_gg_aa_yyyy", "yil", "12.2025 -> 01.2026 (gg.aa.yyyy)", yil, Bicim(tarih="gg.aa.yyyy")))
-    f.append(_csv("yil_sonu_gg_aa_yy", "yil", "yıl sonu, gg/aa/yy: iki haneli yıl okunamaz, bekler", yil, Bicim(tarih="gg/aa/yy"),
-                  sonuc="dosya_bekler", neden="date_unreadable"))
+    f.append(_csv("yil_sonu_gg_aa_yy", "yil", "yıl sonu, gg/aa/yy (iki haneli yıl, 20yy)", yil, Bicim(tarih="gg/aa/yy")))
     f.append(_csv("yil_sonu_ters", "yil", "yıl sonu, en yeni önce", yil, Bicim(tarih="yyyy-aa-gg", ters_sira=True)))
     f.append(_csv("hacim_800_satir", "hacim", "800 satır (sayım ve süre)", hareketler("h1", 800, date(2025, 1, 2), gun_atla=(0, 1)), Bicim(**ust)))
 

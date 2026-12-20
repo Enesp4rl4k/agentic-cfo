@@ -1,0 +1,121 @@
+{
+  "imza": "bf53a760a75fd35318c5a631ecee708b5b9abb1b18a12fa2052603f32c72f77e",
+  "bicim": {
+    "tur": "csv",
+    "sayfa": null,
+    "baslik_satiri": 2,
+    "sayfa_sayisi": 1,
+    "sayfalar": [],
+    "kodlama": "utf-8-sig",
+    "kodlama_sorunlu": false,
+    "ayirici": ";",
+    "tur_etiketi": "Banka ekstresi / hesap hareketleri"
+  },
+  "eslesme": {
+    "eslesen": [
+      {
+        "alan": "tarih",
+        "sutun": "Tarih"
+      },
+      {
+        "alan": "açıklama",
+        "sutun": "Açıklama"
+      },
+      {
+        "alan": "borç",
+        "sutun": "Çıkan Tutar"
+      },
+      {
+        "alan": "alacak",
+        "sutun": "Giren Tutar"
+      }
+    ],
+    "tutulan": [],
+    "para_sutunu": false
+  },
+  "sayilar": {
+    "okunan": 4,
+    "kabul": 4,
+    "bekleyen": 0,
+    "tekrar": null,
+    "yeni": null,
+    "hesaplanamayan": 0,
+    "olasi_mukerrer": 0,
+    "ileri_tarihli": 0,
+    "hesap_sorusu": 0
+  },
+  "olasi_mukerrer": {
+    "adet": 0,
+    "satirlar": []
+  },
+  "sutun_kararlari": [],
+  "atlanan": [],
+  "bekleyen": {
+    "sorunlar": [],
+    "satirlar": []
+  },
+  "para": {
+    "kodlar": {
+      "TRY": 4
+    },
+    "belirtilmemis_satir": 0,
+    "varsayilan_uygulanan": 0,
+    "taban_onayli": null,
+    "durum": "belirtilmis"
+  },
+  "hesap": {
+    "bilinen": false,
+    "ipucu": null
+  },
+  "tarih_araligi": {
+    "ilk": "2026-12-01",
+    "son": "2026-12-04"
+  },
+  "bakiye_zinciri": null,
+  "mutabakat": [],
+  "dosya_toplamlari": [
+    {
+      "para": "TRY",
+      "hareket": 4,
+      "giris_kurus": 5050,
+      "cikis_kurus": 35000,
+      "toplanamayan": 0
+    }
+  ],
+  "ornek": [
+    {
+      "tarih": "2026-12-01",
+      "aciklama": "URETILMIS FIRMA A",
+      "tutar_kurus": 10000,
+      "yon": "expense",
+      "para": "TRY",
+      "olasi_mukerrer": false
+    },
+    {
+      "tarih": "2026-12-02",
+      "aciklama": "URETILMIS FIRMA B",
+      "tutar_kurus": 4050,
+      "yon": "income",
+      "para": "TRY",
+      "olasi_mukerrer": false
+    },
+    {
+      "tarih": "2026-12-03",
+      "aciklama": "URETILMIS FIRMA C",
+      "tutar_kurus": 25000,
+      "yon": "expense",
+      "para": "TRY",
+      "olasi_mukerrer": false
+    },
+    {
+      "tarih": "2026-12-04",
+      "aciklama": "URETILMIS FIRMA D",
+      "tutar_kurus": 1000,
+      "yon": "income",
+      "para": "TRY",
+      "olasi_mukerrer": false
+    }
+  ],
+  "uyarilar": [],
+  "onaylanabilir": true
+}
