@@ -55,7 +55,7 @@ from app.parsers.balance_chain import (
     sign_preview,
     verdict,
 )
-from app.parsers.chain_break import no_signal
+from app.parsers.chain_break import CHAIN_END_NOTE, no_signal
 from app.parsers.hesap_kimligi import statement_identity  # noqa: F401
 
 OUTSIDE_NOTE = "bakiye zincirinin dışında kalan satır"
@@ -459,7 +459,7 @@ def resolve_file(
             if i in outside:
                 notes_per_row[i] = OUTSIDE_NOTE
             elif mags[i] and reads[i] is None:
-                notes_per_row[i] = "bakiye ile uyuşmuyor" if i in mismatch else "bakiye zincirinin ucu: yön okunamadı"
+                notes_per_row[i] = "bakiye ile uyuşmuyor" if i in mismatch else CHAIN_END_NOTE
         return FileDirection(
             [RowDirection(None if i in outside else reads[i], mags[i], reads[i], None, notes_per_row[i], i in mismatch,
                           i in outside) for i in range(n)], notes)
@@ -474,7 +474,7 @@ def resolve_file(
         rate = reconciliation_rate(mags, reads, bals, orders)
         return hold_file(
             BALANCE_INCONCLUSIVE,
-            f"Bakiye hareketi satırların yalnızca %{rate}'ini doğruluyor; dosya güvenle okunamadı.", reads, [None] * n)
+            f"Bakiye sütunundaki rakamlar satırların yalnızca %{rate}'inde tutarlarla örtüşüyor.", reads, [None] * n)
     if state == "unverified" and ambiguous:
         mapping = _convention_mapping(roles, rows, direction_column, split, labels)
         return hold_file(
@@ -577,7 +577,7 @@ def settle_rows(
         rate = reconciliation_rate(mags, reads, bals, orders)
         for r, d in zip(rows, reads, strict=True):
             r["direction_read"], r["type"] = d, None
-        return hold(BALANCE_INCONCLUSIVE, f"Bakiye hareketi satırların yalnızca %{rate}'ini doğruluyor.")
+        return hold(BALANCE_INCONCLUSIVE, f"Bakiye sütunundaki rakamlar satırların yalnızca %{rate}'inde tutarlarla örtüşüyor.")
     if state == "confirmed":
         for i in _chain(mags, reads, bals, orders).bad:
             rows[i]["type"], rows[i]["balance_mismatch"] = None, True

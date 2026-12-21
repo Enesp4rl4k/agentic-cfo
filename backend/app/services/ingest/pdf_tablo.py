@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.turkish import fold
+from app.services.ingest.hesap_gruplari import metin_basligi
 from app.services.ingest.table import _AY_ADLARI, Tablo, anahtar, tabloyu_bul
 
 _TARIH = re.compile(r"\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2})|\d{4}-\d{2}-\d{2}")
@@ -197,6 +198,11 @@ def _tablo_satirlari(sayfalar: list[list[list[Any]]], bilinen: set[str], aciklam
                 and all(c == "" for j, c in enumerate(hucre) if j != aciklama_no)):
             out[-1][aciklama_no] += " " + hucre[aciklama_no]          # the wrapped end of the description above
             onceki = s
+        elif metin_basligi(s.metin) is not None:
+            # A line that names a currency or an IBAN ("Para Birimi: USD") says which account the rows below belong to: kept as the
+            # one-cell title row an XLSX holds there, so a file that stacks accounts reads the same in both (hesap_gruplari).
+            out.append([s.metin, *[""] * (len(bolgeler) - 1)])
+            onceki = None
         elif s.sayfa in aralik and aralik[s.sayfa][0] < i < aralik[s.sayfa][1]:
             atilan += 1                        # text between two movements that is no description: said, not booked
     return out, atilan

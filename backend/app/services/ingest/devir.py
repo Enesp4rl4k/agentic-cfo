@@ -10,6 +10,7 @@ import re
 from app.parsers.acilis_satiri import OPENING_REASON, devir_satirlari, tr_para
 from app.parsers.direction import AMOUNT_COLUMNS, AMOUNT_VALUE_COLUMNS, BALANCE_ALIASES, norm_header
 from app.services.ingest.dosya_sinyalleri import isaretli_kurus, tutar_coz
+from app.services.ingest.hesap_gruplari import bolumler
 from app.services.ingest.ozet_zincir import ozet_satirlari
 
 _DATE_KEYS = ("date", "tarih", "islem tarihi")
@@ -35,11 +36,21 @@ def devir_siniflari(
     amounts = [_amount(r) for r in rows]
     bals = [isaretli_kurus(next((v for k, v in r.items() if v and norm_header(k) in BALANCE_ALIASES), "")) for r in rows]
     dates = [_first(r, _DATE_KEYS) or None for r in rows]
-    opening, ask = devir_satirlari(descs, amounts, bals, dates, uncoded, frozenset(notmoves))
+    # One balance chain per (account, currency) when the file names its groups (hesap_gruplari); a carry-over starts ITS group's chain.
+    parts = bolumler([rows[i] for i in uncoded])
+    chains = [uncoded] if parts is None else [[uncoded[p] for p in part] for part in parts]
+    opening: set[int] = set()
+    ask: set[int] = set()
+    for chain in chains:
+        o, a = devir_satirlari(descs, amounts, bals, dates, chain, frozenset(notmoves))
+        opening |= o
+        ask |= a
     why = {i: OPENING_REASON.format(amount=tr_para(amounts[i] or 0)) for i in opening}
     # Page totals / carry lines the balance chain proves moved no money (ozet_zincir): skipped with their reason.
-    totals = ozet_satirlari(descs, amounts, bals, dates, uncoded, frozenset(notmoves) | frozenset(why))
-    return {**totals, **why}, ask - set(totals)
+    totals: dict[int, str] = {}
+    for chain in chains:
+        totals |= ozet_satirlari(descs, amounts, bals, dates, chain, frozenset(notmoves) | frozenset(why))
+    return {**totals, **why}, ask - opening - set(totals)
 
 
 def metin_satiri(row: dict[str, str]) -> bool:

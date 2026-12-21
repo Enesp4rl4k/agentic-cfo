@@ -60,6 +60,7 @@ REASON_TEXT: dict[str, str] = {
     "direction_file_unknown": "yön belirsiz",
     "balance_mismatch": "bakiye ile uyuşmuyor",
     "balance_outside_chain": "bakiye zincirinin dışında kalan satır",
+    "balance_chain_start": "ekstrenin ilk satırı: öncesinde karşılaştıracak bakiye olmadığı için giriş mi çıkış mı olduğu doğrulanamadı. Siz giriş ya da çıkış seçip kabul edebilir, ya da satırı reddedebilirsiniz.",
     "summary_suspect": "özet satırı olabilir",
     "opening_or_deposit": "Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir giriş mi?",
     "opening_or_withdrawal": "Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir çıkış mı?",

@@ -47,6 +47,7 @@ BALANCE_MISMATCH = "balance_mismatch"   # this row's balance step does not recon
 OUTSIDE_CHAIN = "balance_outside_chain"   # no balance, in a statement whose other rows have one: nothing checks it
 WITH_DOCUMENT = "document_held_together"
 # The first row's amount is its own balance: a carried opening balance or a real first movement; nobody can tell (acilis_satiri).
+CHAIN_END = "balance_chain_start"   # the row at the end of the balance chain: nothing to compare its balance with
 OPENING_QUESTION = {"income": "opening_or_deposit", "expense": "opening_or_withdrawal", None: "opening_or_movement"}
 
 
@@ -134,7 +135,7 @@ def row_reasons(row: dict[str, Any]) -> list[str]:
     if row.get("direction_file"):
         reasons.append(DIRECTION_FILE)
     elif row.get("type") not in ("income", "expense") and not row.get("balance_mismatch") and not row.get("outside_chain"):
-        reasons.append(DIRECTION_UNKNOWN)  # income or expense is never assumed
+        reasons.append(CHAIN_END if row.get("chain_end") and not row.get("opening_question") else DIRECTION_UNKNOWN)  # income or expense is never assumed
     if "amount_cents" in row and row["amount_cents"] is None:
         reasons.append(AMOUNT_UNREADABLE)
     # A date nobody could read is not "today": the row waits (and so stays out of

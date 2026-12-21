@@ -18,6 +18,7 @@ from typing import Any
 
 from app.parsers.base import BankParser, ParsedStatement
 from app.parsers.lines import account_for_lines
+from app.services.ingest.devir_metin import acilis_ayir
 from app.services.ingest.okuma import ReadLedger, reconcile
 from app.services.ingest.rows import _pdf_yonu, _statement_to_transactions
 
@@ -54,6 +55,7 @@ def read_text_statement(
     rows = _statement_to_transactions(statement)
     ledger.emitted = len(rows)
     ledger.balance_check = _pdf_yonu(rows, bank_name or parser.bank_display_name, text, ambiguous, ledger)
+    rows, statement.transactions = acilis_ayir(rows, statement.transactions, ledger)   # a carry-over line is not a movement
     return DoorRead(statement, rows, ledger, ledger.balance_check or "unverified")
 
 

@@ -32,7 +32,10 @@ BEKLENEN_NEDEN = {
     "03_borc_alacak_bakiyesiz.csv": "convention_unverified",
     "05_borc_alacak_bakiyeli_ters_ihracat.csv": "balance_contradicts",
     "06_tutar_ba_bayrakli_bakiyesiz.csv": "convention_unverified",
-    "12b_cok_para_birimli_ic_ice.csv": "balance_inconclusive",
+    # satırlar iç içe ve dosya hangi satırın hangi para birimine ait olduğunu hiçbir sütun ya da başlıkla söylemiyor: tek zincir, tek soru
+    "12d_cok_para_birimli_ic_ice_ayirt_edilemez.csv": "balance_inconclusive",
+    "12d_cok_para_birimli_ic_ice_ayirt_edilemez_xlsx.xlsx": "balance_inconclusive",
+    "12d_cok_para_birimli_ic_ice_ayirt_edilemez_pdf.pdf": "balance_inconclusive",
     "15_xlsx_tek_isaretli_bakiyesiz.xlsx": "sign_unconfirmed",
     "19_pdf_borc_alacak_bakiyesiz.pdf": "convention_unverified",
     "20_pdf_satir_borc_alacak_bakiyesiz.pdf": "convention_unverified",

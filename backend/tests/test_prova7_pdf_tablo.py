@@ -98,15 +98,12 @@ async def test_ekstre_pdf_okunur_yonu_bakiye_zinciri_verir_ve_durum_kaydedilir(y
     assert all(r["category"] for r in s["kabul"])      # the `transactions.category` column is NOT NULL: the last step failed on this
     assert [r["description"] for r in s["kabul"]] == ["P1-1", "P1-2", "P1-3", "P1-4", "P1-5"]
     assert not any(r.get("amount_cents", 0) > 10**12 for r in s["bekleyen"])
-    if yap is tablo_pdf:
-        # the columns are read by position (ingest.pdf_tablo): the "Devir" line is recognised as the carried opening balance, the
-        # way a CSV's is (counted and listed, never a movement); nothing waits
-        assert s["bekleyen"] == []
-        c = s["patch"]["ingest_counts"]
-        assert c["pdf_yolu"] == "sutun" and c["summary_skipped"] == 1 and [x["description"] for x in c["summary_lines"]] == ["Devir"]
-    else:
-        # plain text keeps no columns: the opening line is asked (one question), never counted; nothing else waits
-        assert [r["description"] for r in s["bekleyen"]] == ["Devir"]
+    # The "Devir" line is recognised as the carried opening balance by ONE rule (`acilis_satiri`), whichever way the PDF was read (by the
+    # positions of its columns, or as plain text lines): counted and listed with its reason, never a movement, never a question.
+    assert s["bekleyen"] == []
+    c = s["patch"]["ingest_counts"]
+    assert c["pdf_yolu"] == ("sutun" if yap is tablo_pdf else "metin")
+    assert c["summary_skipped"] == 1 and [x["description"] for x in c["summary_lines"]] == ["Devir"]
 
 
 async def test_devirsiz_ilk_satir_yonsuz_bekler_tahmin_edilmez(tmp_path, monkeypatch):

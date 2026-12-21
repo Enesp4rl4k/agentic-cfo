@@ -65,7 +65,7 @@ describe("Bu ekstrede tutarlar hangi yönde?", () => {
   it("says honestly that a file with no signal cannot be split, and never offers to remember", async () => {
     const user = userEvent.setup();
     renderWithQuery(<BekleyenKayitlarPage />);
-    expect(await screen.findByText(/sistem giriş ile çıkışı ayıramaz ve tahmin etmez/)).toBeInTheDocument();
+    expect(await screen.findByText(/paranın hesaba girdiğini mi çıktığını mı gösteren bir sütun ya da işaret yok/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Bu ekstre biçimi için cevabımı hatırla")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Bu dosyada yalnızca çıkış (gider) var" }));
     await waitFor(() =>
@@ -121,7 +121,7 @@ describe("Bu ekstrede tutarlar hangi yönde?", () => {
       canRemember: true,
     });
     renderWithQuery(<BekleyenKayitlarPage />);
-    expect(await screen.findByText(/Bakiye sütunu, tutar sütunlarından okunan yönün tersini gösteriyor/)).toBeInTheDocument();
+    expect(await screen.findByText(/birbirinin tersi/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Bakiyenin gösterdiği gibi" })).toBeInTheDocument();
   });
 });

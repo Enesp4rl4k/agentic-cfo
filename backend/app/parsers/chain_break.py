@@ -11,6 +11,8 @@ from itertools import pairwise
 from typing import Any
 
 GENERIC = "Tutarların yönünü gösteren bir sütun ya da işaret bulunamadı."
+# The note of a row at the END of a balance chain (nothing on one side to compare its balance with): its direction cannot be read.
+CHAIN_END_NOTE = "bakiye zincirinin ucu: yön okunamadı"
 SENTENCE = "Bakiye zinciri {where} satırında tutmuyor; bu dosyanın satırları bu yüzden bekliyor."
 
 
@@ -51,3 +53,13 @@ def no_signal(rows: list[dict[str, Any]]) -> tuple[str, dict[str, Any] | None]:
         return GENERIC, None
     where = f"{_day(broke['date'])} tarihli “{broke['description']}”".strip() if broke["description"] else _day(broke["date"])
     return SENTENCE.format(where=where), {"chain_break": broke}
+
+
+def mark_chain_ends(rows: list[dict[str, Any]]) -> None:
+    """Text-read rows whose directions came off the balance (`direction_from_balance`): the first and last row left without a
+    direction are the ends of the chain, not wrong rows. They are marked (`chain_end`) so the person is told why, in plain words."""
+    if not any(r.get("direction_from_balance") for r in rows):
+        return
+    for r in (rows[0], rows[-1]) if rows else ():
+        if r.get("type") is None and r.get("amount_cents") and not (r.get("balance_mismatch") or r.get("outside_chain")):
+            r["chain_end"] = True

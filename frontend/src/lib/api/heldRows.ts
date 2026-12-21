@@ -12,6 +12,7 @@ export type HeldReason =
   | "direction_file_unknown"
   | "balance_mismatch"
   | "balance_outside_chain"
+  | "balance_chain_start"
   | "summary_suspect"
   | "opening_or_deposit"
   | "opening_or_withdrawal"
