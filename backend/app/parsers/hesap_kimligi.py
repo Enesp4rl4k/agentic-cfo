@@ -11,6 +11,12 @@ _BANKS = ("akbank", "garanti", "is bankasi", "ziraat", "yapi kredi", "qnb", "enp
           "denizbank", "teb", "ing", "kuveyt turk", "albaraka", "fibabanka", "odeabank", "sekerbank", "papara")
 
 
+def iban_in(text: str) -> str:
+    """The one IBAN a text names, spaces removed and upper-cased; "" when it names none or more than one."""
+    found = {re.sub(r"\s", "", m).upper() for m in _IBAN.findall(text or "")}
+    return next(iter(found)) if len(found) == 1 else ""
+
+
 def statement_identity(text: str) -> str:
     """Which account a statement is from, when its header says: IBAN, else account number, else bank name; "" if none."""
     head = (text or "")[:4000]

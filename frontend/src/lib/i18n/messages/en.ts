@@ -1747,6 +1747,7 @@ export type MessageTree = {
         "direction_file_unknown": string;
         "balance_mismatch": string;
         "balance_outside_chain": string;
+        "balance_chain_start": string;
         "summary_suspect": string;
         "opening_or_deposit": string;
         "opening_or_withdrawal": string;
@@ -6698,6 +6699,7 @@ export const en: MessageTree = {
         "direction_file_unknown": "It is unclear whether {count} rows are money in or out{lines}",
         "balance_mismatch": "Amount and balance disagree in {count} rows{lines}",
         "balance_outside_chain": "{count} rows fall outside the balance chain{lines}",
+        "balance_chain_start": "It could not be confirmed whether {count} rows are money in or out: the first row of the statement, with no earlier balance to compare it with{lines}",
         "summary_suspect": "{count} rows may be total rows{lines}",
         "opening_or_deposit": "{count} rows: is it the opening balance carried over, or a real deposit?{lines}",
         "opening_or_withdrawal": "{count} rows: is it the opening balance carried over, or a real payment?{lines}",
@@ -8705,12 +8707,13 @@ export const en: MessageTree = {
       amount_zero: "amount is zero",
       malformed_row: "columns may be misaligned",
       balance_outside_chain: "row outside the balance chain",
+      balance_chain_start: "first row of the statement: there is no earlier balance to compare it with, so we could not confirm whether it is money in or out. You can pick in or out and accept it, or reject the row.",
     },
     fileTitle: "Which way do the amounts in this statement go?",
-    fileBodyNoSignal: "This file has no column or sign that says which way an amount moved; the system cannot tell money in from money out and does not guess. You can correct the rows one by one, or upload a file with a direction or balance column. If the file really holds only one kind, say so below.",
-    fileBodyBalance: "The balance column shows the opposite of the direction read from the amount columns. Your one answer applies to every row of the file.",
-    fileBodyConvention: "Which party's books the debit/credit words follow differs from bank to bank, and this file has no balance step to check it against. Your one answer applies to every row of the file.",
-    fileBodyInconclusive: "The balance column confirms only part of the rows; the file could not be read with confidence.",
+    fileBodyNoSignal: "This file has no column or sign that says whether money came in or went out, and the balance column was not enough to tell. We do not guess. You can correct the rows one by one, or upload a file where the direction is clear. If the file really holds only one kind, say so below.",
+    fileBodyBalance: "The direction we read from the Debit/Credit columns and the direction the balance column shows are the opposite of each other. We cannot know which is right and we do not flip it ourselves; your one answer applies to every row of the file.",
+    fileBodyConvention: "Some banks write the money that left your account under \"Debit\", others the money that came in. This file has no balance column we could check it against, so we do not know which it is. Your one answer applies to every row of the file.",
+    fileBodyInconclusive: "The numbers in the balance column match the amounts in only some of the rows, so we could not confirm with confidence whether any row is money in or out. The file may mix several accounts or currencies; if it does not say which row belongs to which, we cannot check the balance. You can correct the rows one by one, or upload a file with an account or currency column.",
     fileConventionQuestion: "In this statement, is \"{label}\" money going OUT of your account?",
     openTitle: "In this list of open invoices, who pays whom?",
     openQuestionColumn: "In this list, is the \"{label}\" column an amount that is owed to you, or an amount you have to pay?",
@@ -8740,7 +8743,7 @@ export const en: MessageTree = {
     },
     openNotRemembered: "Your answer applies to this file only; the next list asks again.",
     fileConventionMapping: "Read as: {mapping}",
-    fileBodySign: "The amounts carry a minus or plus sign, but nothing in the file proves what the sign means: an expense list with a few reversals looks exactly like a statement that is mostly deposits. The system does not guess. Your one answer applies to every row of the file and, if you choose, to later files of this format.",
+    fileBodySign: "The amounts carry a minus or plus sign, but nothing says whether minus means money out or in: an expense list with a few reversals looks exactly like a statement that is mostly deposits. We do not guess. Your one answer applies to every row of the file and, if you choose, to later files of this format.",
     fileNoAccount: "This file does not say which bank account it is from; the answer applies to this file and cannot be remembered for the format.",
     fileRememberDenied: "Remembering this answer for the format needs an owner, admin or the accountant.",
     fileRows: "{count} rows waiting",
@@ -8794,7 +8797,7 @@ export const en: MessageTree = {
     ingestPagesHeld: "Rows may be missing from this file, so it waits for your review.",
     fileSignQuestion: "In this file, are minus amounts money out and plus amounts money in?",
     fileSignReading: "If minus is out: {inIncome} in, {inExpense} out. If it is the opposite: {outIncome} in, {outExpense} out.",
-    fileBodySignUniform: "Every amount in this file has the same sign, and there is no column or balance that says which way they went. The system does not guess.",
+    fileBodySignUniform: "Every amount in this file has the same sign, and there is no column or balance that says whether money came in or went out. We do not guess; if the file really holds only one kind, say so below.",
     ingestOutsideChain: "{count} rows have no balance and sit outside the balance chain; they wait for your decision and the chain does not vouch for them.",
     filePreviousAnswer: "In an earlier file with the same headers ({source}) you answered: \"{answer}\". Is that true for this file too? Nothing says it is the same source, so it was not applied.",
     fileConfirm: "Yes, same as before",

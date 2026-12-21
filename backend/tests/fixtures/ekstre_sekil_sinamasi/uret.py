@@ -20,6 +20,7 @@ from typing import Any
 BANKA = "ÖRNEK BANKA A.Ş. (UYDURMA)"
 IBAN = "TR00 0000 0000 0000 0000 0000 01"
 IBAN_USD = "TR00 0000 0000 0000 0000 0000 02"
+IBAN_B = "TR00 0000 0000 0000 0000 0000 03"   # aynı para biriminde (TL) ikinci hesap
 
 # (gün.ay, açıklama, tutar kuruş; + giriş / - çıkış)
 HAREKET = [
@@ -42,7 +43,23 @@ HAREKET_USD = [
 ]
 ACILIS_USD = 100_000
 
+HAREKET_B = [   # ikinci TL hesabı (ayrı bakiye zinciri)
+    ("03.03.2026", "Tedarikçi ödemesi (B hesabı)", -300_000),
+    ("04.03.2026", "Müşteri havalesi (B hesabı)", 800_000),
+    ("06.03.2026", "Nakliye (B hesabı)", -45_050),
+    ("08.03.2026", "Satış tahsilatı (B hesabı)", 1_200_000),
+    ("10.03.2026", "Sigorta (B hesabı)", -77_700),
+    ("11.03.2026", "Komisyon (B hesabı)", -1_250),
+]
+ACILIS_B = 5_000_000
+
 ECSV = Callable[[], None]
+
+# Birden çok hesap / para birimi taşıyan şekiller: her biri CSV + XLSX + konumlu PDF olarak üretilir.
+COK_HESAP = (
+    "12_cok_para_birimli_hesap_hesap", "12b_cok_para_birimli_ic_ice", "12c_cok_para_birimli_blok_basliklari",
+    "12d_cok_para_birimli_ic_ice_ayirt_edilemez", "12e_iki_hesap_ayni_para_iban_sutunlu", "12f_cok_para_birimli_devirli_isaretsiz_tutar",
+)
 
 
 def sayi(kurus: int, stil: str = "tr") -> str:
@@ -278,6 +295,8 @@ def _duzen(satirlar: list[list[str]], sag: bool, **kw: Any) -> dict[str, Any]:
     if sag:
         x = {4: [30, 110, 380, 520], 5: [30, 110, 340, 430, 520], 6: [30, 110, 340, 430, 520, 545]}[n]
         return {"sutun_x": x, "sag": tuple(range(2, n - 1)), **kw}
+    if n == 7:   # IBAN sütunu (26 karakter) açıklamayla borç sütunu arasında
+        return {"sutun_x": [30, 80, 205, 330, 385, 440, 505], **kw}
     return {"sutun_x": [30, 95, 230, 300, 370, 440][:n], **kw}
 
 
@@ -285,6 +304,7 @@ YAZICILAR: dict[str, Callable[[Path, list[list[str]]], None]] = {
     "csv": yaz_csv, "xlsx": yaz_xlsx, "pdf": yaz_pdf, "pdf_satir": yaz_pdf_satir,
     # konumlu PDF'ler: sağa hizalı geniş aralıklı tutarlar; çok sayfa + yinelenen başlık; açıklaması ikinci satıra sarılan
     "pdf_sag": lambda y, s: yaz_pdf_duzen(y, s, **_duzen(s, True)),
+    "pdf_konumlu": lambda y, s: yaz_pdf_duzen(y, s, **_duzen(s, False)),
     "pdf_sayfali": lambda y, s: yaz_pdf_duzen(y, s, **_duzen(s, False, sayfa_basina=3, baslik_tekrari=True)),
     "pdf_sarili": lambda y, s: yaz_pdf_duzen(y, s, **_duzen(s, False, sar=20)),
 }
@@ -304,16 +324,49 @@ def kurucular() -> dict[str, tuple[str, Callable[[], tuple[list[list[str]], dict
         bt, st = govde(HAREKET, "borc_alacak_bakiye", "tr")
         _, su = govde(HAREKET_USD, "borc_alacak_bakiye", "tr", acilis=ACILIS_USD, para="USD")
         # iki hesap alt alta (TL hesabı, sonra USD hesabı): bakiye her hesabın kendi zinciri
-        return [bt, *st, *su], toplam(("TRY", HAREKET), ("USD", HAREKET_USD)), "kismen"
+        return [bt, *st, *su], toplam(("TRY", HAREKET), ("USD", HAREKET_USD)), "okunur"
 
     def cok_para_ic_ice() -> tuple[list[list[str]], dict[str, Any], str]:
         bt, st = govde(HAREKET, "borc_alacak_bakiye", "tr")
         _, su = govde(HAREKET_USD, "borc_alacak_bakiye", "tr", acilis=ACILIS_USD, para="USD")
         # iki hesabın satırları tarih sırasında iç içe: tek "Bakiye" sütununda iki ayrı para birimi zinciri
         hepsi = sorted([*st, *su], key=lambda r: (r[0][6:], r[0][3:5], r[0][:2]))
-        return [bt, *hepsi], toplam(("TRY", HAREKET), ("USD", HAREKET_USD)), "bekler"
+        return [bt, *hepsi], toplam(("TRY", HAREKET), ("USD", HAREKET_USD)), "okunur"
 
-    return {
+    def tarih_sirasi(satirlar: list[list[str]]) -> list[list[str]]:
+        return sorted(satirlar, key=lambda r: (r[0][6:], r[0][3:5], r[0][:2]))   # kararlı: aynı günde dosyadaki sıra
+
+    def cok_para_bloklu() -> tuple[list[list[str]], dict[str, Any], str]:
+        """Hesap hesap alt alta; para birimi sütunu YOK, her bloğu bir başlık satırı adlandırır ("Para Birimi: USD", IBAN)."""
+        bt, st = govde(HAREKET, "borc_alacak_bakiye", "tr")
+        _, su = govde(HAREKET_USD, "borc_alacak_bakiye", "tr", acilis=ACILIS_USD, para="USD")
+        kes = lambda r: r[:-1]  # noqa: E731
+        return ([kes(bt), [f"Para Birimi: TRY   IBAN: {IBAN}"], *map(kes, st), [f"Para Birimi: USD   IBAN: {IBAN_USD}"], *map(kes, su)],
+                toplam(("TRY", HAREKET), ("USD", HAREKET_USD)), "okunur")
+
+    def cok_para_ic_ice_belirsiz() -> tuple[list[list[str]], dict[str, Any], str]:
+        """Satırlar iç içe, tek Bakiye sütunu ve dosyada hangi satırın hangi para birimine ait olduğunu söyleyen HİÇBİR şey yok."""
+        bt, st = govde(HAREKET, "borc_alacak_bakiye", "tr")
+        _, su = govde(HAREKET_USD, "borc_alacak_bakiye", "tr", acilis=ACILIS_USD, para="USD")
+        return [bt[:-1], *(r[:-1] for r in tarih_sirasi([*st, *su]))], toplam(("TRY", HAREKET), ("USD", HAREKET_USD)), "bekler"
+
+    def iki_hesap_ayni_para() -> tuple[list[list[str]], dict[str, Any], str]:
+        """İki TL hesabı, satırlar tarihe göre iç içe, IBAN sütunu; her hesabın kendi bakiye zinciri."""
+        bt, sa = govde(HAREKET, "borc_alacak_bakiye", "tr")
+        _, sb = govde(HAREKET_B, "borc_alacak_bakiye", "tr", acilis=ACILIS_B)
+        ekle = lambda rows, iban: [[*r[:2], iban.replace(" ", ""), *r[2:]] for r in rows]  # noqa: E731
+        return ([[*bt[:2], "IBAN", *bt[2:]], *tarih_sirasi([*ekle(sa, IBAN), *ekle(sb, IBAN_B)])],
+                toplam(("TRY", HAREKET + HAREKET_B)), "okunur")
+
+    def cok_para_devirli_isaretsiz() -> tuple[list[list[str]], dict[str, Any], str]:
+        """Hesap hesap alt alta, işaretsiz tutar + yalnız bakiye; her hesabın "Devir Bakiye" satırı kendi zincirini başlatır."""
+        bt, st = govde(HAREKET, "mutlak_bakiye", "tr")
+        _, su = govde(HAREKET_USD, "mutlak_bakiye", "tr", acilis=ACILIS_USD, para="USD")
+        devir = lambda ac, para: ["01.03.2026", "Devir Bakiye", sayi(ac), sayi(ac), para]  # noqa: E731
+        return ([bt, devir(ACILIS, "TRY"), *st, devir(ACILIS_USD, "USD"), *su],
+                toplam(("TRY", HAREKET), ("USD", HAREKET_USD)), "okunur")
+
+    tablo: dict[str, tuple[str, Callable[[], tuple[list[list[str]], dict[str, Any], str]]]] = {
         "01_tek_isaretli_bakiyesiz": ("csv", k("tek", "bekler")),
         "02_tek_isaretli_bakiyeli": ("csv", k("tek_bakiye", "okunur")),
         "03_borc_alacak_bakiyesiz": ("csv", k("borc_alacak", "bekler")),
@@ -328,6 +381,11 @@ def kurucular() -> dict[str, tuple[str, Callable[[], tuple[list[list[str]], dict
         "11_ust_bilgi_blogu_ve_alt_toplam": ("csv", k("borc_alacak_bakiye", "okunur", baslik=True, altbilgi=True)),
         "12_cok_para_birimli_hesap_hesap": ("csv", cok_para),
         "12b_cok_para_birimli_ic_ice": ("csv", cok_para_ic_ice),
+        # Bakiye zinciri (hesap, para birimi) başına: dosyanın kendi sütunu ya da blok başlığı hangi satırın hangi hesaba ait olduğunu söylüyorsa
+        "12c_cok_para_birimli_blok_basliklari": ("csv", cok_para_bloklu),
+        "12d_cok_para_birimli_ic_ice_ayirt_edilemez": ("csv", cok_para_ic_ice_belirsiz),
+        "12e_iki_hesap_ayni_para_iban_sutunlu": ("csv", iki_hesap_ayni_para),
+        "12f_cok_para_birimli_devirli_isaretsiz_tutar": ("csv", cok_para_devirli_isaretsiz),
         "13_bos_tutarli_satirlar": ("csv", k("tek_bakiye", "okunur", bos=2)),
         "14_xlsx_borc_alacak_bakiyeli": ("xlsx", k("borc_alacak_bakiye", "okunur", baslik=True)),
         "15_xlsx_tek_isaretli_bakiyesiz": ("xlsx", k("tek", "bekler", baslik=True)),
@@ -345,7 +403,15 @@ def kurucular() -> dict[str, tuple[str, Callable[[], tuple[list[list[str]], dict
         "20_pdf_satir_borc_alacak_bakiyesiz": ("pdf_satir", k("borc_alacak", "bekler", baslik=True)),
         "21_pdf_satir_borc_alacak_bakiyeli": ("pdf_satir", k("borc_alacak_bakiye", "kismen", baslik=True)),
         "22_pdf_satir_tek_isaretli_bakiyeli": ("pdf_satir", k("tek_bakiye", "kismen", baslik=True)),
+        # Metin yolu + "Devir Bakiye" satırı: CSV'deki (08b) gibi hareket sayılır değil, soruya da dönmez
+        "29_pdf_satir_tek_isaretli_bakiyeli_devirli": ("pdf_satir", k("tek_bakiye", "okunur", baslik=True, devir=True)),
     }
+    # Çok hesaplı / çok para birimli şekiller aynı tablonun XLSX'i ve konumlu PDF'i olarak da yazılır: üçü de AYNI sonucu vermeli.
+    for ad in COK_HESAP:
+        _, kur = tablo[ad]
+        tablo[f"{ad}_xlsx"] = ("xlsx", kur)
+        tablo[f"{ad}_pdf"] = ("pdf_konumlu", kur)
+    return tablo
 
 
 def uret(hedef: Path) -> dict[str, Any]:

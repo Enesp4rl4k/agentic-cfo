@@ -14,6 +14,7 @@ from typing import Any
 from app.core import tdhp
 from app.core.turkish import fold
 from app.parsers.base import ParsedStatement
+from app.parsers.chain_break import CHAIN_END_NOTE, mark_chain_ends
 from app.parsers.direction import (
     AMOUNT_COLUMNS,
     BALANCE_ALIASES,
@@ -24,7 +25,6 @@ from app.parsers.direction import (
     RowDirection,
     header_signature,
     norm_header,
-    resolve_file,
 )
 from app.services.ingest.acik_kalem import CARI_ANAHTARLARI, FATURA_NO_ANAHTARLARI, VADE_ANAHTARLARI
 from app.services.ingest.categories import (
@@ -49,6 +49,7 @@ from app.services.ingest.dosya_sinyalleri import (
     satirlari_coz,
     tutar_coz,
 )
+from app.services.ingest.hesap_gruplari import cozumle as resolve_file
 from app.services.ingest.okuma import ReadLedger
 from app.services.ingest.table import is_summary_line
 
@@ -120,17 +121,12 @@ def _pdf_yonu(
     reconcile) or "unverified". The upload summary says which; an unverified statement is never presented as
     reconciled.
     """
-    from app.parsers.acilis_satiri import devir_satirlari
     from app.parsers.direction import settle_rows, verdict
+    from app.services.ingest.devir_metin import acilis_isaretle
     from app.services.ingest.kategori_tamamla import fill_categories
-    # A carry-over line (or a first row that may be one) is never counted in silence: the statement's lines cannot be
-    # removed from here (the door keeps them aligned with the parser's), so each waits for the one question.
-    opening, ask = devir_satirlari(
-        [str(r.get("description") or "") for r in transactions], [r.get("amount_cents") for r in transactions],
-        [r.get("balance_cents") for r in transactions], [r.get("transaction_date") for r in transactions], list(range(len(transactions))),
-    )
-    for i in opening | ask:
-        transactions[i]["opening_question"] = True
+    # A carry-over line is the same rule as in a table (acilis_satiri): the door sets it aside (its lines stay aligned with the
+    # parser's until then, so it is only marked here). A first row that may be one waits for the one question.
+    acilis_isaretle(transactions, ayir=ledger is not None)
     state = verdict(
         [r.get("amount_cents") for r in transactions],
         [r["type"] if r.get("type") in ("income", "expense") else None for r in transactions],
@@ -140,6 +136,7 @@ def _pdf_yonu(
 
     identity = account_identity(raw_text) or ""
     hold = settle_rows(transactions, f"{bank}||{identity}", ambiguous=ambiguous, identity=bool(identity), account=identity)
+    mark_chain_ends(transactions)
     fill_categories(transactions)      # a direction settled from the balance chain brings its category (kategori_tamamla.py)
     # A footer-like line with a date and an amount is not part of the chain: it is held, and the statement is
     # never called verified (the summary says how many rows were outside the chain).
@@ -344,6 +341,8 @@ def _csv_satiri(
         tx["outside_chain"] = True         # no balance among rows that have one: held on its own
     if yon.note:
         tx["raw_text"] += f"\n[yön] {yon.note}"
+        if yon.note == CHAIN_END_NOTE:
+            tx["chain_end"] = True      # the end of the chain: told in plain words (hold.row_reasons)
     if yon.type is None:
         # The category depends on the direction a person is yet to give: it is chosen when they do.
         tx["category"], tx["category_hint"] = None, raw_cat
