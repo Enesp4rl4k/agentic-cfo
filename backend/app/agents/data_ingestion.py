@@ -462,7 +462,7 @@ async def _belgeyi_oku(
         # loses its empty cells when flattened to text, so "Borç" and "Alacak"
         # traded places — and one "AKBANK EFT" line in another bank's CSV sent
         # the whole file through Akbank's pattern. A table is read as a table.
-        if file_type in ("csv", "xlsx"):
+        if file_type in ("csv", "xlsx", "pdf"):    # a PDF whose columns are found by position is a table too (ingest.pdf_tablo)
             atlanan: list[str] = []
             table_txs = await asyncio.to_thread(_tablo_ekstresi, file_path, atlanan, ledger)
             if table_txs is not None:

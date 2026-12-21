@@ -100,6 +100,15 @@ def yaz_xlsx(yol: Path, satirlar: list[list[str]]) -> None:
     wb.save(yol)
 
 
+_PDF_HARFLERI = str.maketrans("ışğİŞĞ", "isgISG")
+
+
+def pdf_metni(t: str) -> str:
+    """PDF'in yerleşik Helvetica yazı tipi ı ş ğ İ Ş Ğ harflerini taşımaz (yerine başka bir imge yazar); sentetik PDF'lerde bu harfler
+    ASCII karşılığıyla yazılır. Gerçek bankaların PDF'i yazı tipini gömer; bu yalnız üreticinin sınırıdır."""
+    return t.translate(_PDF_HARFLERI)
+
+
 def yaz_pdf(yol: Path, satirlar: list[list[str]]) -> None:
     """Metin tabanlı PDF: her hücre kendi sütun konumuna yazılır (bankaların PDF ekstresi gibi, çizgisiz tablo).
     Boş hücre yazılmaz: metin çıkarmada Borç/Alacak ayrımını yalnız konum taşır."""
@@ -114,12 +123,67 @@ def yaz_pdf(yol: Path, satirlar: list[list[str]]) -> None:
             sayfa, y = doc.new_page(), 60
         if len(s) <= 1:   # üst bilgi satırı: tek parça
             if s:
-                sayfa.insert_text((30, y), s[0], fontsize=8, fontname="helv")
+                sayfa.insert_text((30, y), pdf_metni(s[0]), fontsize=8, fontname="helv")
         else:
             for i, hucre in enumerate(s):
                 if hucre != "":
-                    sayfa.insert_text((sutun_x[min(i, 5)], y), hucre, fontsize=8, fontname="helv")
+                    sayfa.insert_text((sutun_x[min(i, 5)], y), pdf_metni(hucre), fontsize=8, fontname="helv")
         y += 13
+    doc.save(str(yol))
+    doc.close()
+
+
+def yaz_pdf_duzen(yol: Path, satirlar: list[list[str]], *, sutun_x: list[float], sag: tuple[int, ...] = (), sayfa_basina: int = 0,
+                  baslik_tekrari: bool = False, sar: int = 0) -> None:
+    """Konumlu PDF, gerçek banka ekstrelerinin yaptığı gibi: her hücre kendi x'inde (`sag`: o sütunda x = hücrenin SAĞ kenarı),
+    `sayfa_basina` hareket satırı başına yeni sayfa (sayfa üstünde başlık, altında "Sayfa i / n"; `baslik_tekrari`: sütun başlığı
+    her sayfada yinelenir), `sar`: açıklama bu kadar karakteri aşarsa ikinci satıra sarılır. Boş hücre yazılmaz.
+    `satirlar`: başlıktan önceki üst bilgi satırları (tek hücre), sütun başlığı (ilki "Tarih"), hareket satırları, istenirse TOPLAM satırı."""
+    import pymupdf
+
+    font = pymupdf.Font("helv")
+    bas = next(i for i, s in enumerate(satirlar) if s and s[0] == "Tarih")
+    ust, baslik, govde = satirlar[:bas], satirlar[bas], satirlar[bas + 1:]
+    toplam_satiri = [s for s in govde if len(s) > 1 and s[1] == "TOPLAM"]
+    hareketler = [s for s in govde if s not in toplam_satiri]
+    parca = sayfa_basina or len(hareketler) or 1
+    sayfalar = [hareketler[i:i + parca] for i in range(0, len(hareketler), parca)] or [[]]
+    sayfalar[-1] = [*sayfalar[-1], *toplam_satiri]
+    doc = pymupdf.open()
+
+    def yaz(sayfa: Any, y: float, satir: list[str]) -> None:
+        for i, hucre in enumerate(satir):
+            hucre = pdf_metni(hucre)
+            if hucre != "":
+                x = sutun_x[i] - (font.text_length(hucre, fontsize=8) if i in sag else 0)
+                sayfa.insert_text((x, y), hucre, fontsize=8, fontname="helv")
+
+    for no, hareket_listesi in enumerate(sayfalar, start=1):
+        sayfa = doc.new_page()
+        y = 60.0
+        if no == 1:
+            for u in ust:
+                if u:
+                    sayfa.insert_text((30, y), pdf_metni(u[0]), fontsize=8, fontname="helv")
+                y += 13
+        else:
+            sayfa.insert_text((30, y), pdf_metni(f"{BANKA} - Hesap Hareketleri (devam)"), fontsize=8, fontname="helv")
+            y += 26
+        if no == 1 or baslik_tekrari:
+            yaz(sayfa, y, baslik)
+            y += 13
+        for satir in hareket_listesi:
+            satir = list(satir)
+            devam = ""
+            if sar and len(satir[1]) > sar:
+                kes = satir[1].rfind(" ", 0, sar)
+                satir[1], devam = satir[1][:kes], satir[1][kes + 1:]
+            yaz(sayfa, y, satir)
+            y += 13
+            if devam:
+                sayfa.insert_text((sutun_x[1], y - 3.5), pdf_metni(devam), fontsize=8, fontname="helv")
+                y += 9
+        sayfa.insert_text((250, 820), f"Sayfa {no} / {len(sayfalar)}", fontsize=8, fontname="helv")
     doc.save(str(yol))
     doc.close()
 
@@ -133,7 +197,7 @@ def yaz_pdf_satir(yol: Path, satirlar: list[list[str]]) -> None:
     sayfa = doc.new_page()
     y = 60
     for s in satirlar:
-        sayfa.insert_text((30, y), "   ".join(x for x in s if x != ""), fontsize=8, fontname="helv")
+        sayfa.insert_text((30, y), pdf_metni("   ".join(x for x in s if x != "")), fontsize=8, fontname="helv")
         y += 13
     doc.save(str(yol))
     doc.close()
@@ -208,8 +272,26 @@ def _ekstre(sutunlar: str, stil: str = "tr", baslik: bool = False, altbilgi: boo
     return satirlar, toplam(("TRY", h), bos_tutar=bos)
 
 
-# Konumlu (sütunları ayrı metin parçaları olarak çıkan) PDF'ler: bugün hiçbir satırı okunmaz, hepsi bekler. İdeal: okunur.
-# Test dosyası bunu açıkça `BILINEN_EKSIK` ile adlandırır.
+def _duzen(satirlar: list[list[str]], sag: bool, **kw: Any) -> dict[str, Any]:
+    """`yaz_pdf_duzen` için sütun konumları: sütun sayısına göre. `sag`: tutar sütunları sağa hizalı, aralar geniş."""
+    n = len(next(s for s in satirlar if s and s[0] == "Tarih"))
+    if sag:
+        x = {4: [30, 110, 380, 520], 5: [30, 110, 340, 430, 520], 6: [30, 110, 340, 430, 520, 545]}[n]
+        return {"sutun_x": x, "sag": tuple(range(2, n - 1)), **kw}
+    return {"sutun_x": [30, 95, 230, 300, 370, 440][:n], **kw}
+
+
+YAZICILAR: dict[str, Callable[[Path, list[list[str]]], None]] = {
+    "csv": yaz_csv, "xlsx": yaz_xlsx, "pdf": yaz_pdf, "pdf_satir": yaz_pdf_satir,
+    # konumlu PDF'ler: sağa hizalı geniş aralıklı tutarlar; çok sayfa + yinelenen başlık; açıklaması ikinci satıra sarılan
+    "pdf_sag": lambda y, s: yaz_pdf_duzen(y, s, **_duzen(s, True)),
+    "pdf_sayfali": lambda y, s: yaz_pdf_duzen(y, s, **_duzen(s, False, sayfa_basina=3, baslik_tekrari=True)),
+    "pdf_sarili": lambda y, s: yaz_pdf_duzen(y, s, **_duzen(s, False, sar=20)),
+}
+
+
+# Konumlu PDF'ler (16-19, 23-28): her hücre ayrı metin parçası. Sütun konumu okunmadan hiçbir satırı okunmazdı (hepsi beklerdi);
+# artık aynı tablonun XLSX'i ne yapıyorsa o (okunur ya da soruyla bekler).
 def kurucular() -> dict[str, tuple[str, Callable[[], tuple[list[list[str]], dict[str, Any], str]]]]:
     """ad -> (uzantı, kurucu). `beklenen`: okunur | bekler  (yön dosyanın kendisinden belirlenebilir mi)."""
     def k(sutunlar: str, beklenen: str, **kw: Any) -> Callable[[], tuple[list[list[str]], dict[str, Any], str]]:
@@ -249,10 +331,17 @@ def kurucular() -> dict[str, tuple[str, Callable[[], tuple[list[list[str]], dict
         "13_bos_tutarli_satirlar": ("csv", k("tek_bakiye", "okunur", bos=2)),
         "14_xlsx_borc_alacak_bakiyeli": ("xlsx", k("borc_alacak_bakiye", "okunur", baslik=True)),
         "15_xlsx_tek_isaretli_bakiyesiz": ("xlsx", k("tek", "bekler", baslik=True)),
-        "16_pdf_borc_alacak_bakiyeli": ("pdf", k("borc_alacak_bakiye", "bekler", baslik=True)),
-        "17_pdf_tek_isaretli_bakiyeli_devirsiz": ("pdf", k("tek_bakiye", "bekler", baslik=True)),
-        "18_pdf_tek_isaretli_bakiyeli_devirli": ("pdf", k("tek_bakiye", "bekler", baslik=True, devir=True)),
+        "16_pdf_borc_alacak_bakiyeli": ("pdf", k("borc_alacak_bakiye", "okunur", baslik=True)),
+        "17_pdf_tek_isaretli_bakiyeli_devirsiz": ("pdf", k("tek_bakiye", "okunur", baslik=True)),
+        "18_pdf_tek_isaretli_bakiyeli_devirli": ("pdf", k("tek_bakiye", "okunur", baslik=True, devir=True)),
         "19_pdf_borc_alacak_bakiyesiz": ("pdf", k("borc_alacak", "bekler", baslik=True)),
+        # Konumlu PDF'ler, ikinci kuşak: bir PDF, aynı tablonun XLSX'iyle AYNI sonucu verir (test bunu karşılaştırır)
+        "23_pdf_cok_sayfali_baslik_tekrari_toplamli": ("pdf_sayfali", k("borc_alacak_bakiye", "okunur", baslik=True, altbilgi=True)),
+        "24_pdf_sag_hizali_genis_aralikli_tek_isaretli": ("pdf_sag", k("tek_bakiye", "okunur", baslik=True)),
+        "25_pdf_aciklama_iki_satir_borc_alacak_bakiyeli": ("pdf_sarili", k("borc_alacak_bakiye", "okunur", baslik=True)),
+        "26_pdf_sag_hizali_borc_alacak_bakiyesiz": ("pdf_sag", k("borc_alacak", "bekler", baslik=True)),
+        "27_pdf_cok_sayfali_tek_isaretli_bakiyesiz": ("pdf_sayfali", k("tek", "bekler", baslik=True)),
+        "28_pdf_sag_hizali_borc_alacak_ters_ihracat": ("pdf_sag", k("borc_alacak_ters_bakiye", "bekler", baslik=True)),
         "20_pdf_satir_borc_alacak_bakiyesiz": ("pdf_satir", k("borc_alacak", "bekler", baslik=True)),
         "21_pdf_satir_borc_alacak_bakiyeli": ("pdf_satir", k("borc_alacak_bakiye", "kismen", baslik=True)),
         "22_pdf_satir_tek_isaretli_bakiyeli": ("pdf_satir", k("tek_bakiye", "kismen", baslik=True)),
@@ -265,7 +354,7 @@ def uret(hedef: Path) -> dict[str, Any]:
     for ad, (uzanti, kur) in kurucular().items():
         satirlar, gercek_, beklenen = kur()
         yol = hedef / f"{ad}.{uzanti.split('_')[0]}"
-        {"csv": yaz_csv, "xlsx": yaz_xlsx, "pdf": yaz_pdf, "pdf_satir": yaz_pdf_satir}[uzanti](yol, satirlar)
+        YAZICILAR[uzanti](yol, satirlar)
         truth[yol.name] = {**gercek_, "beklenen": beklenen}
     (hedef / "truth.json").write_text(json.dumps(truth, ensure_ascii=False, indent=2), encoding="utf-8")
     return truth

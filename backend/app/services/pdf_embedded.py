@@ -275,3 +275,36 @@ def _read_stream(doc: Any, xref: int, limit: int) -> tuple[str, str]:
 def read_ebelge_attachments(file_path: str, limit: int = EMBEDDED_XML_LIMIT) -> list[str]:
     """The e-Belge XML texts only (see `scan_attachments` for the ones that could not be read)."""
     return scan_attachments(file_path, limit).found
+
+
+# ── Word positions (the columns of a statement table), read in the same child ───────────────────────────────
+MAX_KELIME = 120_000          # a statement page holds a few hundred words; this is hundreds of pages' worth
+MAX_KELIME_UZUNLUGU = 120     # a longer "word" is not a table cell
+
+
+def sayfa_kelimeleri(file_path: str, max_sayfa: int) -> dict[str, Any]:
+    """`{"pdf_kelimeler": [page, ...]}` (a page is a list of `[x0, y0, x1, y1, text]`, rounded), or `{"pdf_kelimeler_yok": reason}`.
+
+    Plain text loses columns: an empty Borç or Alacak cell leaves no trace. The position of each word keeps it; what the
+    positions mean is `app.services.ingest.pdf_tablo`, in the parent, on this plain data. Bounded (pages, words, word length).
+    A document over a bound, or one that cannot be read here, is returned WITHOUT words: the text path then reads the file
+    as before, nothing is cut short and passed on as if it were whole."""
+    try:
+        import pymupdf
+
+        with pymupdf.open(file_path) as doc:
+            if doc.needs_pass or doc.page_count > max_sayfa:
+                return {"pdf_kelimeler_yok": "sifreli ya da cok sayfali"}
+            sayfalar: list[list[list[Any]]] = []
+            toplam = 0
+            for sayfa in doc:
+                kelimeler = [[round(x0, 1), round(y0, 1), round(x1, 1), round(y1, 1), metin[:MAX_KELIME_UZUNLUGU]]
+                             for x0, y0, x1, y1, metin, *_ in sayfa.get_text("words") if metin.strip()]
+                toplam += len(kelimeler)
+                if toplam > MAX_KELIME:
+                    return {"pdf_kelimeler_yok": "cok fazla kelime"}
+                sayfalar.append(kelimeler)
+            return {"pdf_kelimeler": sayfalar}
+    except (ImportError, RuntimeError, ValueError, OSError) as exc:     # a MemoryError is the child's to report, not ours
+        logger.warning("PDF word positions not read (%s)", type(exc).__name__)
+        return {"pdf_kelimeler_yok": "okunamadi"}

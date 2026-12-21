@@ -539,6 +539,7 @@ def parse_here(file_path: str, force_ocr: bool = False) -> Any:
     if "refusal" not in (result.metadata or {}) and Path(file_path).exists():
         scan = pdf_embedded.scan_attachments(file_path)
         result.embedded_xml = scan.found
+        result.metadata = {**(result.metadata or {}), **pdf_embedded.sayfa_kelimeleri(file_path, max_pages())}   # word positions: columns
         if scan.unread:
             result.metadata = {**(result.metadata or {}), "attachments_unread": scan.unread}
     return result
