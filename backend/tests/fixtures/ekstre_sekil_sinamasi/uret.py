@@ -53,6 +53,22 @@ HAREKET_B = [   # ikinci TL hesabı (ayrı bakiye zinciri)
 ]
 ACILIS_B = 5_000_000
 
+HAREKET_EUR = [
+    ("03.03.2026", "Customer receipt EXAMPLE SARL", 750_000),
+    ("05.03.2026", "Import payment FAKE GMBH", -200_000),
+    ("09.03.2026", "Bank fee", -1_500),
+    ("12.03.2026", "Refund FAKE SPA", 33_300),
+]
+ACILIS_EUR = 400_000
+
+HAREKET_GBP = [
+    ("04.03.2026", "Consulting income EXAMPLE LTD", 90_000),
+    ("06.03.2026", "Hosting", -4_250),
+    ("10.03.2026", "Travel", -12_000),
+    ("11.03.2026", "Licence FAKE PLC", 31_000),
+]
+ACILIS_GBP = 50_000
+
 ECSV = Callable[[], None]
 
 # Birden çok hesap / para birimi taşıyan şekiller: her biri CSV + XLSX + konumlu PDF olarak üretilir.
@@ -60,6 +76,13 @@ COK_HESAP = (
     "12_cok_para_birimli_hesap_hesap", "12b_cok_para_birimli_ic_ice", "12c_cok_para_birimli_blok_basliklari",
     "12d_cok_para_birimli_ic_ice_ayirt_edilemez", "12e_iki_hesap_ayni_para_iban_sutunlu", "12f_cok_para_birimli_devirli_isaretsiz_tutar",
 )
+
+# Blok başlığı para birimini TÜRKÇE SÖZCÜKLE adlandıran şekiller (para birimi sütunu yok): CSV + XLSX + konumlu PDF.
+HESAP_ADI = ("30_hesap_adi_lira_dolar_euro", "30b_hesap_adi_tl_vadesiz_dolar_sterlin", "30c_hesap_adi_tl_abd_dolari_avro")
+# Bakiye zinciri bir hesapta bozuk (öteki dengeli): CSV + XLSX.
+HESAP_ADI_BOZUK = ("33_hesap_adi_ikinci_hesabin_zinciri_bozuk",)
+# Açıklamasında para sözcüğü geçen tek hesaplı dosyalar: bölünmemeli (CSV + XLSX).
+HESAP_ADI_ACIKLAMA = ("35_hesap_adi_aciklamada_dolar_euro_tek_hesap",)
 
 
 def sayi(kurus: int, stil: str = "tr") -> str:
@@ -414,10 +437,118 @@ def kurucular() -> dict[str, tuple[str, Callable[[], tuple[list[list[str]], dict
     return tablo
 
 
-def uret(hedef: Path) -> dict[str, Any]:
+def _blok_dosyasi(bloklar: list[tuple[str, list[tuple[str, str, int]], int, str]], bakiye_bozuk: str = "") -> tuple[list[list[str]], dict[str, Any]]:
+    """Hesap hesap alt alta, para birimi sütunu YOK; her bloğu tek hücreli bir başlık satırı adlandırır. bloklar: (başlık, hareket, açılış, para).
+    `bakiye_bozuk`: o para biriminin bakiye sütunu hareketlerle ilgisiz rakamlarla yazılır (gerçek toplamlar yine hareket listesinden)."""
+    satirlar: list[list[str]] = []
+    for n, (baslik, hareket, acilis, para) in enumerate(bloklar):
+        b, g = govde(hareket, "borc_alacak_bakiye", "tr", acilis=acilis, para=para)
+        if para == bakiye_bozuk:
+            i = b.index("Bakiye")
+            for r, v in zip(g, (99_900, 12_300, 500, 7_700, 345, 8_100), strict=False):
+                r[i] = sayi(v)
+        if n == 0:
+            satirlar.append(b[:-1])
+        satirlar += [[baslik], *(r[:-1] for r in g)]
+    return satirlar, toplam(*((para, h) for _, h, _, para in bloklar))
+
+
+def kurucular_hesap_adi() -> dict[str, tuple[str, Callable[[], tuple[list[list[str]], dict[str, Any], str]]]]:
+    """Para birimini Türkçe sözcükle adlandıran blok başlıkları ve çevresindeki sınır şekilleri. ad -> (uzantı, kurucu)."""
+    def adli(basliklar: tuple[str, str, str], ucuncu: tuple[list[tuple[str, str, int]], int, str]) -> Callable[[], tuple[list[list[str]], dict[str, Any], str]]:
+        def yap() -> tuple[list[list[str]], dict[str, Any], str]:
+            satirlar, g = _blok_dosyasi([
+                (basliklar[0], HAREKET, ACILIS, "TRY"), (basliklar[1], HAREKET_USD, ACILIS_USD, "USD"),
+                (basliklar[2], ucuncu[0], ucuncu[1], ucuncu[2]),
+            ])
+            return satirlar, g, "okunur"
+        return yap
+
+    def bozuk() -> tuple[list[list[str]], dict[str, Any], str]:
+        satirlar, g = _blok_dosyasi([("TL Hesabı", HAREKET, ACILIS, "TRY"), ("Dolar Hesabı", HAREKET_USD, ACILIS_USD, "USD")], bakiye_bozuk="USD")
+        return satirlar, g, "bekler"
+
+    def aciklamali() -> tuple[list[list[str]], dict[str, Any], str]:
+        """Tek TL hesabı; açıklamalarda ve tek hücreli devam satırlarında para sözcükleri geçer: hiçbiri bir hesap başlığı değildir."""
+        h = [("01.03.2026", "Dolar alımı", -450_000), ("02.03.2026", "Euro Hesabı'na virman", -200_000), ("03.03.2026", "Müşteri tahsilatı", 1_500_000),
+             ("04.03.2026", "Avro bozdurma", 300_000), ("05.03.2026", "Sterlin alımı", -50_000)]
+        b, g = govde(h, "borc_alacak_bakiye", "tr")
+        return [b, ["TL Hesabı"], *g[:2], ["Dolar alımı"], ["Euro Hesabı'na virman"], *g[2:]], toplam(("TRY", h)), "okunur"
+
+    out: dict[str, tuple[str, Callable[[], tuple[list[list[str]], dict[str, Any], str]]]] = {
+        "30_hesap_adi_lira_dolar_euro": ("csv", adli(("Türk Lirası Hesabı", "Dolar Hesabı", "Euro Hesabı"), (HAREKET_EUR, ACILIS_EUR, "EUR"))),
+        "30b_hesap_adi_tl_vadesiz_dolar_sterlin": ("csv", adli(("TL Hesabı", "Vadesiz Dolar Hesabı", "Sterlin Hesabı"), (HAREKET_GBP, ACILIS_GBP, "GBP"))),
+        "30c_hesap_adi_tl_abd_dolari_avro": ("csv", adli(("TL Hesabı", "ABD Doları", "Avro Hesabı"), (HAREKET_EUR, ACILIS_EUR, "EUR"))),
+        "33_hesap_adi_ikinci_hesabin_zinciri_bozuk": ("csv", bozuk),
+        "35_hesap_adi_aciklamada_dolar_euro_tek_hesap": ("csv", aciklamali),
+    }
+    for ad in (*HESAP_ADI, *HESAP_ADI_BOZUK, *HESAP_ADI_ACIKLAMA):
+        _, kur = out[ad]
+        out[f"{ad}_xlsx"] = ("xlsx", kur)
+    for ad in HESAP_ADI:
+        out[f"{ad}_pdf"] = ("pdf_konumlu", out[ad][1])
+    out.update(_metin_pdfleri())
+    return out
+
+
+def _metin_satirlari(bloklar: list[tuple[str, list[tuple[str, str, int]], int]], baslikli: bool, devirli: bool = True) -> list[list[str]]:
+    """Satır satır metin PDF'i için tablo: [Tarih Açıklama Tutar Bakiye] + (başlık satırı +) her hesabın Devir Bakiye satırı ve hareketleri."""
+    satirlar: list[list[str]] = [[BANKA], ["Hesap Hareketleri Ekstresi"], ["Tarih", "Açıklama", "Tutar", "Bakiye"]]
+    for baslik, hareket, acilis in bloklar:
+        if baslikli:
+            satirlar.append([baslik])
+        if devirli:
+            satirlar.append(["01.03.2026", "Devir Bakiye", sayi(acilis), sayi(acilis)])
+        for (tarih, ack, t), b in zip(hareket, bakiyeler(acilis, hareket), strict=True):
+            satirlar.append([tarih, ack, isaretli(t), sayi(b)])
+    return satirlar
+
+
+def _metin_pdfleri() -> dict[str, tuple[str, Callable[[], tuple[list[list[str]], dict[str, Any], str]]]]:
+    """Düz metin satırları olarak okunan (sütun yapısı olmayan) PDF'ler: iki hesap, her hesabın kendi Devir Bakiye satırı."""
+    iki = [("TL Hesabı", HAREKET, ACILIS), ("Dolar Hesabı", HAREKET_USD, ACILIS_USD)]
+    g2 = lambda: toplam(("TRY", HAREKET), ("USD", HAREKET_USD))  # noqa: E731
+
+    def basliklarla() -> tuple[list[list[str]], dict[str, Any], str]:
+        return _metin_satirlari(iki, True), g2(), "okunur"
+
+    def uc_hesap() -> tuple[list[list[str]], dict[str, Any], str]:
+        uc = [("Türk Lirası Hesabı", HAREKET, ACILIS), ("Dolar Hesabı", HAREKET_USD, ACILIS_USD), ("Euro Hesabı", HAREKET_EUR, ACILIS_EUR)]
+        return _metin_satirlari(uc, True), toplam(("TRY", HAREKET), ("USD", HAREKET_USD), ("EUR", HAREKET_EUR)), "okunur"
+
+    def basliksiz() -> tuple[list[list[str]], dict[str, Any], str]:
+        return _metin_satirlari(iki, False), g2(), "bekler"
+
+    def bozuk() -> tuple[list[list[str]], dict[str, Any], str]:
+        satirlar = _metin_satirlari(iki, True)
+        i = next(n for n, r in enumerate(satirlar) if r == ["Dolar Hesabı"])
+        for r, v in zip(satirlar[i + 2:], (99_900, 12_300, 500, 7_700), strict=True):
+            r[3] = sayi(v)
+        return satirlar, g2(), "bekler"
+
+    def aciklamali() -> tuple[list[list[str]], dict[str, Any], str]:
+        """Tek hesap; açıklama ikinci satıra taşar ve o satır yalnız "Euro Hesabı'na virman" / "Dolar alımı" der: başlık değil, açıklamanın devamı."""
+        h = [("01.03.2026", "Havale", -450_000), ("02.03.2026", "Virman", -200_000), ("03.03.2026", "Müşteri tahsilatı", 1_500_000),
+             ("04.03.2026", "Bozdurma", 300_000), ("05.03.2026", "Alım", -50_000)]
+        satirlar = _metin_satirlari([("TL Hesabı", h, ACILIS)], True)
+        for ek, sira in (("Euro Hesabı'na virman", 6), ("Dolar alımı", 8)):
+            satirlar.insert(sira, [ek])
+        return satirlar, toplam(("TRY", h)), "okunur"
+
+    return {
+        "31_pdf_satir_iki_hesap_basliklari": ("pdf_satir", basliklarla),
+        "31b_pdf_satir_uc_hesap_basliklari": ("pdf_satir", uc_hesap),
+        "32_pdf_satir_iki_hesap_basliksiz": ("pdf_satir", basliksiz),
+        "34_pdf_satir_ikinci_hesabin_zinciri_bozuk": ("pdf_satir", bozuk),
+        "36_pdf_satir_aciklama_devami_dolar_euro_tek_hesap": ("pdf_satir", aciklamali),
+    }
+
+
+def uret(hedef: Path, hesap_adi: bool = False) -> dict[str, Any]:
+    """`hesap_adi`: Türkçe sözcüklü hesap başlıklarının ve sınır şekillerinin dosyaları da (tests/test_hesap_adi_sozcukleri.py)."""
     hedef.mkdir(parents=True, exist_ok=True)
     truth: dict[str, Any] = {}
-    for ad, (uzanti, kur) in kurucular().items():
+    for ad, (uzanti, kur) in {**kurucular(), **(kurucular_hesap_adi() if hesap_adi else {})}.items():
         satirlar, gercek_, beklenen = kur()
         yol = hedef / f"{ad}.{uzanti.split('_')[0]}"
         YAZICILAR[uzanti](yol, satirlar)
@@ -427,5 +558,5 @@ def uret(hedef: Path) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    uret(Path(sys.argv[1]))
+    uret(Path(sys.argv[1]), hesap_adi=True)
     print("ok")

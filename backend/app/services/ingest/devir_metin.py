@@ -13,13 +13,19 @@ from app.parsers.acilis_satiri import OPENING_REASON, devir_satirlari, tr_para
 from app.services.ingest.okuma import ReadLedger
 
 
-def acilis_isaretle(transactions: list[dict[str, Any]], ayir: bool) -> None:
+def acilis_isaretle(transactions: list[dict[str, Any]], ayir: bool, zincirler: list[list[int]] | None = None) -> None:
     """Mark the carry-over rows (`opening_balance`; their amount is hidden from the chain) and the rows that may be one (`opening_question`).
-    Without `ayir` (the rows cannot be removed afterwards: a document, not a statement) a carry-over is asked as before."""
-    opening, ask = devir_satirlari(
-        [str(r.get("description") or "") for r in transactions], [r.get("amount_cents") for r in transactions],
-        [r.get("balance_cents") for r in transactions], [r.get("transaction_date") for r in transactions], list(range(len(transactions))),
-    )
+    Without `ayir` (the rows cannot be removed afterwards: a document, not a statement) a carry-over is asked as before.
+    `zincirler`: the row positions of each account's own chain (metin_gruplari); a carry-over starts ITS chain. Default: one chain."""
+    opening: set[int] = set()
+    ask: set[int] = set()
+    for chain in zincirler if zincirler is not None else [list(range(len(transactions)))]:
+        o, a = devir_satirlari(
+            [str(r.get("description") or "") for r in transactions], [r.get("amount_cents") for r in transactions],
+            [r.get("balance_cents") for r in transactions], [r.get("transaction_date") for r in transactions], chain,
+        )
+        opening |= o
+        ask |= a
     for i in ask | (set() if ayir else opening):
         transactions[i]["opening_question"] = True
     for i in opening if ayir else ():
