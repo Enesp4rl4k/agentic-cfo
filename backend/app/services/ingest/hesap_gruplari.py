@@ -16,10 +16,16 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app.core.turkish import fold
 from app.parsers.balance_chain import row_currency
 from app.parsers.direction import AMOUNT_VALUE_COLUMNS, FileDirection, norm_header, resolve_file
 from app.parsers.hesap_kimligi import iban_in
-from app.services.ingest.dosya_sinyalleri import HUCRE_PARA_SUTUNU, metindeki_para, tutar_coz
+from app.services.ingest.dosya_sinyalleri import (
+    HUCRE_PARA_SUTUNU,
+    metindeki_para,
+    para_jetonsuz,
+    tutar_coz,
+)
 
 # Folded, normalised header words (`norm_header`) of a column that names the account a row belongs to.
 HESAP_SUTUNLARI = frozenset({
@@ -43,10 +49,32 @@ def _parali(row: dict[str, str]) -> bool:
     return any(v and norm_header(k) in AMOUNT_VALUE_COLUMNS and tutar_coz(v).kurus is not None for k, v in row.items())
 
 
+# Para birimini TÜRKÇE SÖZCÜKLE adlandıran blok başlığı ("Dolar Hesabı", "Türk Lirası Hesabı", "ABD Doları"). Sıkı: satırın TÜMÜ bu
+# sözlükten çıkmalı (para sözcüğü + hesap/vade türü sözcükleri, en az iki sözcük); bir açıklama ("Dolar alımı", "Euro Hesabı'na virman") başlık sayılmaz.
+_PARA_SOZCUKLERI = {
+    "dolar": "USD", "dolari": "USD", "dollar": "USD", "euro": "EUR", "avro": "EUR", "sterlin": "GBP", "pound": "GBP",
+    "lira": "TRY", "lirasi": "TRY",
+}
+_BASLIK_DOLGUSU = frozenset({
+    "hesap", "hesabi", "vadesiz", "vadeli", "mevduat", "doviz", "para", "birimi", "cinsi", "turu", "abd", "amerikan", "turk",
+    "ingiliz", "ve", "ozel", "bireysel", "ticari", "cari",
+})
+
+
+def _sozcukle_para(text: str) -> set[str]:
+    """Başlık satırının Türkçe sözcüklerle adlandırdığı para birimleri (ISO kodu); satır başlık sözlüğünün dışına çıkıyorsa boş."""
+    sozcukler = re.findall(r"[^\W_]+", fold(para_jetonsuz(text)))
+    if len(sozcukler) < 2 or any(w not in _PARA_SOZCUKLERI and w not in _BASLIK_DOLGUSU for w in sozcukler):
+        return set()
+    return {_PARA_SOZCUKLERI[w] for w in sozcukler if w in _PARA_SOZCUKLERI}
+
+
 def metin_basligi(text: str) -> Key | bool | None:
     """What a line of text names as the account of the rows below it: a (currency, IBAN) key; None when it names nothing (a page
     note: the block goes on); False when it names several currencies (the blocks can no longer be told apart)."""
     codes = metindeki_para(text)
+    if not codes and not iban_in(text):
+        codes = _sozcukle_para(text)
     if len(codes) > 1:
         return False
     iban = iban_in(text)

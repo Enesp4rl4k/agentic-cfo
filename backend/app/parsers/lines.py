@@ -130,15 +130,20 @@ def strip_explained(line: str) -> str:
     return line
 
 
-def money_tokens(line: str) -> list[str]:
-    """Tokens of a line that could be money, after the explained ones are removed (dates excluded)."""
+def amount_tokens(line: str) -> list[str]:
+    """The NUMBERS of a line that could be money (a money word such as "dolar" is not one), after the explained ones are removed."""
     text = DATE_LIKE.sub(" ", strip_explained(line))
     found = [m.group(0) for m in AMOUNT_LIKE.finditer(text)]
     found += [m.group(0) for m in _CURRENCY_MARKED.finditer(text)]
     found += [m.group(0) for m in _BIG_INTEGER.finditer(text)]
     found += [m.group(0) for m in _GLUED.finditer(text)]
-    found += [m.group(0) for m in _MONEY_WORDS.finditer(text)]
     return found
+
+
+def money_tokens(line: str) -> list[str]:
+    """Tokens of a line that could be money, after the explained ones are removed (dates excluded)."""
+    text = DATE_LIKE.sub(" ", strip_explained(line))
+    return [*amount_tokens(line), *(m.group(0) for m in _MONEY_WORDS.finditer(text))]
 
 
 def is_candidate(line: str) -> bool:
@@ -169,6 +174,9 @@ class LineAccount:
     continuation: int = 0
     non_row: int = 0
     summary: list[str] = field(default_factory=list)
+    # The text line (index in `read_lines`) each transaction stands on; None for one the matching could not place. Aligned with
+    # `transactions`: a block title above a row is found from it (app.services.ingest.metin_gruplari).
+    line_numbers: list[int | None] = field(default_factory=list)
 
     @property
     def emitted(self) -> int:
@@ -279,6 +287,7 @@ def account_for_lines(text: str, transactions: list[ParsedTransaction]) -> LineA
                 last_tx.amount_cents = _first_amount(line) or last_tx.amount_cents
                 last_tx.confidence_note = "tutar belirsiz: satırda satırın tutarı/bakiyesi olmayan bir sayı var"
             out.append(last_tx)
+            acct.line_numbers.append(i)
             previous_is_row = True
             continue
         if is_summary_phrase(_words(line)):
@@ -305,6 +314,7 @@ def account_for_lines(text: str, transactions: list[ParsedTransaction]) -> LineA
             if first < 0 or i > first or money_tokens(line):
                 last_tx = _unread_row(line)
                 out.append(last_tx)
+                acct.line_numbers.append(i)
                 acct.unread += 1
                 previous_is_row = True
                 continue
@@ -320,4 +330,5 @@ def account_for_lines(text: str, transactions: list[ParsedTransaction]) -> LineA
         acct.non_row += 1
         previous_is_row = False
     out.extend(pending)         # kept, never lost: rows the matching could not place
+    acct.line_numbers.extend([None] * len(pending))
     return acct
