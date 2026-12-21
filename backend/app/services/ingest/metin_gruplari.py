@@ -59,3 +59,59 @@ def para_birimini_yaz(rows: list[dict[str, Any]], bloklar: list[Key | None]) -> 
     for row, block in zip(rows, bloklar, strict=True):
         if block and block[0] and not row.get("currency"):
             row["currency"] = block[0]
+
+
+def gruplu_yon(
+    transactions: list[dict[str, Any]], parts: list[list[int]], signature: str, ambiguous: bool, identity: str,
+) -> tuple[str, None] | None:
+    """Each account's rows settled by their OWN balance chain: ("confirmed" only when every chain is, None) or, when any
+    account would wait for a question, None: the caller then reads the whole text as one chain. The rows are touched only
+    when every account settles."""
+    from app.parsers.direction import settle_rows, verdict
+
+    trials: list[list[dict[str, Any]]] = [[dict(transactions[i]) for i in part] for part in parts]
+    states: list[str] = []
+    for sub in trials:
+        states.append(verdict(
+            [r.get("amount_cents") for r in sub], [r["type"] if r.get("type") in ("income", "expense") else None for r in sub],
+            [r.get("balance_cents") for r in sub], min_steps=3,
+        ))
+        if settle_rows(sub, signature, ambiguous=ambiguous, identity=bool(identity), account=identity) is not None:
+            return None
+    for part, sub in zip(parts, trials, strict=True):
+        for i, row in zip(part, sub, strict=True):
+            transactions[i].clear()
+            transactions[i].update(row)
+    return ("confirmed" if all(x == "confirmed" for x in states) else "unverified"), None
+
+
+def yonu_coz(
+    transactions: list[dict[str, Any]], parts: list[list[int]] | None, signature: str, ambiguous: bool, identity: str,
+) -> tuple[str, dict[str, Any] | None]:
+    """(verdict of the balance chain, the hold or None) for the rows of a text statement: one chain per account when `parts`
+    names them and each settles alone, else one chain over all rows, exactly as before. Chain ends are marked per chain."""
+    from app.parsers.chain_break import mark_chain_ends
+    from app.parsers.direction import settle_rows, verdict
+
+    grouped = gruplu_yon(transactions, parts, signature, ambiguous, identity) if parts is not None else None
+    if grouped is not None and parts is not None:
+        state, hold, chains = grouped[0], grouped[1], parts
+    else:
+        state = verdict(
+            [r.get("amount_cents") for r in transactions],
+            [r["type"] if r.get("type") in ("income", "expense") else None for r in transactions],
+            [r.get("balance_cents") for r in transactions], min_steps=3,
+        )
+        hold = settle_rows(transactions, signature, ambiguous=ambiguous, identity=bool(identity), account=identity)
+        chains = [list(range(len(transactions)))]
+    for chain in chains:
+        mark_chain_ends([transactions[i] for i in chain])
+    return state, hold
+
+
+def bolumle_ve_para_birimini_yaz(rows: list[dict[str, Any]], bloklar: list[Key | None] | None) -> list[list[int]] | None:
+    """`metin_bolumleri`; when the text splits, the titles' currencies are written onto the rows that name none."""
+    parts = metin_bolumleri(rows, bloklar) if bloklar else None
+    if parts is not None and bloklar is not None:
+        para_birimini_yaz(rows, bloklar)
+    return parts

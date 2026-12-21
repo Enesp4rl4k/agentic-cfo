@@ -14,7 +14,7 @@ from typing import Any
 from app.core import tdhp
 from app.core.turkish import fold
 from app.parsers.base import ParsedStatement
-from app.parsers.chain_break import CHAIN_END_NOTE, mark_chain_ends
+from app.parsers.chain_break import CHAIN_END_NOTE
 from app.parsers.direction import (
     AMOUNT_COLUMNS,
     BALANCE_ALIASES,
@@ -125,33 +125,18 @@ def _pdf_yonu(
     this way keeps one balance chain per account, as a table does; any account that cannot be settled on its own sends the whole
     text back to one chain. Without titles it is one chain, exactly as before.
     """
-    from app.parsers.direction import settle_rows, verdict
     from app.services.ingest.devir_metin import acilis_isaretle
     from app.services.ingest.kategori_tamamla import fill_categories
-    from app.services.ingest.metin_gruplari import metin_bolumleri, para_birimini_yaz
+    from app.services.ingest.metin_gruplari import bolumle_ve_para_birimini_yaz, yonu_coz
 
-    parts = metin_bolumleri(transactions, bloklar) if bloklar else None
-    if parts is not None and bloklar is not None:
-        para_birimini_yaz(transactions, bloklar)
+    parts = bolumle_ve_para_birimini_yaz(transactions, bloklar)
     # A carry-over line is the same rule as in a table (acilis_satiri): the door sets it aside (its lines stay aligned with the
     # parser's until then, so it is only marked here). A first row that may be one waits for the one question.
     acilis_isaretle(transactions, ayir=ledger is not None, zincirler=parts)
     from app.services.statement_account import account_identity
 
     identity = account_identity(raw_text) or ""
-    hold: dict[str, Any] | None
-    grouped = _gruplu_yon(transactions, parts, f"{bank}||{identity}", ambiguous, identity) if parts is not None else None
-    if grouped is not None:
-        state, hold = grouped
-    else:
-        state = verdict(
-            [r.get("amount_cents") for r in transactions],
-            [r["type"] if r.get("type") in ("income", "expense") else None for r in transactions],
-            [r.get("balance_cents") for r in transactions], min_steps=3,
-        )
-        hold = settle_rows(transactions, f"{bank}||{identity}", ambiguous=ambiguous, identity=bool(identity), account=identity)
-    for part in parts if grouped is not None and parts is not None else [list(range(len(transactions)))]:
-        mark_chain_ends([transactions[i] for i in part])
+    state, hold = yonu_coz(transactions, parts, f"{bank}||{identity}", ambiguous, identity)
     fill_categories(transactions)      # a direction settled from the balance chain brings its category (kategori_tamamla.py)
     # A footer-like line with a date and an amount is not part of the chain: it is held, and the statement is
     # never called verified (the summary says how many rows were outside the chain).
@@ -169,30 +154,6 @@ def _pdf_yonu(
             if n == 0:
                 tx["direction_question"] = hold["question"]
     return "verified" if state == "confirmed" and hold is None and not outside else "unverified"
-
-
-def _gruplu_yon(
-    transactions: list[dict[str, Any]], parts: list[list[int]], signature: str, ambiguous: bool, identity: str,
-) -> tuple[str, None] | None:
-    """Each account's rows settled by their OWN balance chain: ("confirmed" only when every chain is, None) or, when any
-    account would wait for a question (or the rows of no account can be read on their own), None: the caller then reads the whole text
-    as one chain. The rows are touched only when every account settles."""
-    from app.parsers.direction import settle_rows, verdict
-
-    trials: list[list[dict[str, Any]]] = [[dict(transactions[i]) for i in part] for part in parts]
-    states: list[str] = []
-    for sub in trials:
-        states.append(verdict(
-            [r.get("amount_cents") for r in sub], [r["type"] if r.get("type") in ("income", "expense") else None for r in sub],
-            [r.get("balance_cents") for r in sub], min_steps=3,
-        ))
-        if settle_rows(sub, signature, ambiguous=ambiguous, identity=bool(identity), account=identity) is not None:
-            return None
-    for part, sub in zip(parts, trials, strict=True):
-        for i, row in zip(part, sub, strict=True):
-            transactions[i].clear()
-            transactions[i].update(row)
-    return ("confirmed" if all(x == "confirmed" for x in states) else "unverified"), None
 
 
 _HESAP_KODU_KOLONLARI = ("hesap kodu", "hesap no", "hesap", "account_code", "account code")

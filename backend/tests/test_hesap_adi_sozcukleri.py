@@ -217,7 +217,7 @@ def test_bir_satir_hicbir_basligin_altinda_degilse_ya_da_kendi_para_birimi_celis
 
 
 def test_gruplu_zincir_yalniz_her_hesap_kendi_basina_cozulunce_satirlara_dokunur() -> None:
-    from app.services.ingest.rows import _gruplu_yon
+    from app.services.ingest.metin_gruplari import gruplu_yon as _gruplu_yon
 
     def satirlar(bakiyeler: list[int], acilis: int) -> list[dict[str, Any]]:
         out, onceki = [], acilis
