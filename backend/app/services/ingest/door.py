@@ -19,6 +19,7 @@ from typing import Any
 from app.parsers.base import BankParser, ParsedStatement
 from app.parsers.lines import account_for_lines
 from app.services.ingest.devir_metin import acilis_ayir
+from app.services.ingest.metin_cok_hesap import bekle, kanit
 from app.services.ingest.metin_gruplari import metin_bloklari, metin_bolumleri
 from app.services.ingest.okuma import ReadLedger, reconcile
 from app.services.ingest.rows import _pdf_yonu, _statement_to_transactions
@@ -56,9 +57,12 @@ def read_text_statement(
     rows = _statement_to_transactions(statement)
     ledger.emitted = len(rows)
     bloklar, basliklar = metin_bloklari(text, account)     # the block title each row stands under (several accounts in one text)
-    if basliklar and metin_bolumleri(
+    bolundu = bool(basliklar) and metin_bolumleri(
         [r for i, r in enumerate(rows) if i not in basliklar], [b for i, b in enumerate(bloklar) if i not in basliklar],
-    ) is not None:
+    ) is not None
+    # Evidence that the text holds several accounts, found before the title lines leave the rows (metin_cok_hesap.py).
+    cok_hesap = kanit(text, rows, account.line_numbers, bolundu)
+    if bolundu:
         # The text names two or more accounts: a title line is what a table's one-cell title row is, not a row to hold. It leaves the
         # rows, is listed with the skipped lines, and its rows get their own chain. (A text with one title is read as before.)
         for i in sorted(basliklar):
@@ -67,6 +71,8 @@ def read_text_statement(
         rows, statement.transactions, bloklar = [rows[i] for i in keep], [statement.transactions[i] for i in keep], [bloklar[i] for i in keep]
         ledger.emitted = len(rows)
     ledger.balance_check = _pdf_yonu(rows, bank_name or parser.bank_display_name, text, ambiguous, ledger, bloklar)
+    if cok_hesap:
+        bekle(rows, cok_hesap, ledger.notes)     # rows that state no currency of their own wait: never assumed to be the company's
     rows, statement.transactions = acilis_ayir(rows, statement.transactions, ledger)   # a carry-over line is not a movement
     return DoorRead(statement, rows, ledger, ledger.balance_check or "unverified")
 

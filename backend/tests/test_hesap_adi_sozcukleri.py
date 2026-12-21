@@ -153,7 +153,9 @@ async def test_metin_pdfinde_hesaplar_ayri_zincirde_okunmasa_dolar_devri_beklerd
     """Karşılaştırma: aynı iki hesap BAŞLIKSIZ yazılınca tek zincir olur ve ikinci hesabın Devir Bakiye satırı bekler."""
     hedef, truth = korpus
     _, _kabul, bekleyen = await dogrudan(hedef / "32_pdf_satir_iki_hesap_basliksiz.pdf", "TRY", tmp_path, monkeypatch)
-    assert {r["description"] for r in bekleyen} == {"Devir Bakiye"}
+    # Eskiden ikinci hesabın Devir satırı tek başına beklerdi ve dolar satırları TL varsayılarak kabul edilirdi (hata);
+    # şimdi dosya iki hesap gösterdiği için TL/USD ayırt edilemeyen 13 satırın hepsi para birimi sorusuyla bekler.
+    assert len(bekleyen) == 13 and {r["description"] for r in bekleyen if "direction_unknown" in r["hold_reasons"]} == {"Devir Bakiye"}
     assert truth["32_pdf_satir_iki_hesap_basliksiz.pdf"]["beklenen"] == "bekler"
 
 
@@ -176,10 +178,10 @@ async def test_basliksiz_metin_pdfi_gruplama_kapaliyken_okunanla_birebir_ayni(ko
     assert {r.get("direction_file", {}).get("reason") for r in bekleyen} == {r.get("direction_file", {}).get("reason") for r in eski_bekleyen}
     assert patch["ingest_counts"] == eski_patch["ingest_counts"]
     assert patch["ingest_counts"]["pdf_yolu"] == "metin" and patch["ingest_counts"]["balance_check"] == "unverified"
-    # bugünkü davranış, olduğu gibi: tek zincirde ikinci hesabın Devir satırı bekler; dosya para birimi söylemediği için kabul edilen satırlar
-    # tabana (TRY) varsayılır ve öyle işaretlidir. Başlıklı halinde (31) bu satırlar USD olarak okunur.
-    assert len(kabul) == 12 and {r["description"] for r in bekleyen} == {"Devir Bakiye"}
-    assert {r["currency"] for r in kabul} == {"TRY"} and all(r.get("currency_assumed") for r in kabul)
+    # Tek zincirde ikinci hesabın Devir satırı bekler. Eskiden kabul edilen 12 satır (dolarlar dahil) tabana (TRY) varsayılır ve
+    # "varsayılan" işaretlenirdi: HATA (dolar lira olarak deftere girerdi). Dosya ikinci bir hesap gösterdiği için artık hiçbiri kabul
+    # edilmez, 13 satır da para birimi sorusuyla bekler (metin_cok_hesap.py). Başlıklı halinde (31) bu satırlar USD olarak okunur.
+    assert kabul == [] and len(bekleyen) == 13 and all(r["currency"] is None and "sheet_conflict" in r["hold_reasons"] for r in bekleyen)
 
 
 # ── (e) açıklamadaki para sözcüğü bir hesap başlatmaz ──────────────────────────────────────────
