@@ -51,6 +51,9 @@ def main() -> None:
     env.update(
         {
             "USE_SQLITE": "true",
+            # An uploaded PDF is read by a child process that starts in backend/ (`pdf_isolation`), not in this folder: a relative
+            # storage path would not be found there and every PDF would read as damaged. Absolute, in the run folder.
+            "STORAGE_LOCAL_PATH": str(RUN / "uploads"),
             # The journey registers and signs in at once; verification has its own tests.
             "EMAIL_VERIFICATION_REQUIRED": "false",
             # The journey signs up six people through the open door (the screen and the API). The product's
