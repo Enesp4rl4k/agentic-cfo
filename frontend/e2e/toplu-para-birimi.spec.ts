@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { API, bearer, login, loginInBrowser, register } from "./support/api";
+import { E2E_NOW } from "./support/fixtures";
 
 /**
  * Bulk currency choice for a text PDF that shows two accounts and names no currency, end to end in a real browser:
@@ -13,8 +15,8 @@ import { API, bearer, login, loginInBrowser, register } from "./support/api";
  * E2E_SCREENSHOT_DIR (optional) saves the three states as screenshots of the real page.
  */
 
-const stamp = Date.now();
-const EMAIL = `toplu.${stamp}@example.com`;
+// A unique name per run without the wall clock (the journey dates everything by E2E_NOW, support/fixtures.ts).
+const EMAIL = `toplu.${E2E_NOW.getTime()}.${randomUUID().slice(0, 8)}@example.com`;
 const screen = (page: Page) => page.locator("main").last();
 
 const S: { token?: string; jobId?: string; pdf?: string } = {};

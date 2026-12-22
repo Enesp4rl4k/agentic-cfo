@@ -152,7 +152,7 @@ async def test_basliklari_olan_metin_pdfi_hesap_hesap_okunur(ad: str, korpus, tm
 async def test_metin_pdfinde_hesaplar_ayri_zincirde_okunmasa_dolar_devri_beklerdi(korpus, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Karşılaştırma: aynı iki hesap BAŞLIKSIZ yazılınca tek zincir olur; ikinci hesabın Devir Bakiye satırı o hesabın açılış bakiyesidir."""
     hedef, truth = korpus
-    patch, _kabul, bekleyen = await dogrudan(hedef / "32_pdf_satir_iki_hesap_basliksiz.pdf", "TRY", tmp_path, monkeypatch)
+    _, _kabul, bekleyen = await dogrudan(hedef / "32_pdf_satir_iki_hesap_basliksiz.pdf", "TRY", tmp_path, monkeypatch)
     # Eskiden ikinci hesabın Devir satırı tek başına beklerdi ve dolar satırları TL varsayılarak kabul edilirdi (hata);
     # şimdi dosya iki hesap gösterdiği için TL/USD ayırt edilemeyen 12 hareketin hepsi para birimi sorusuyla bekler. İkinci hesabın Devir
     # satırı (kendi bakiyesine eşit, öncesinin devamı değil) ilk hesabınki gibi satırlardan ayrılır, açıklamasıyla atlananlarda sayılır
