@@ -35,32 +35,43 @@ NOT = (
 )
 
 
-def _ikinci_devir(rows: list[dict[str, Any]]) -> bool:
-    """A carry-over line inside the file whose balance continues neither the row before nor the row after it."""
+def devir_noktalari(rows: list[dict[str, Any]]) -> list[int]:
+    """The positions of the carry-over lines inside the file whose balance continues neither the row before nor the row after
+    it: each one opens another account's block."""
+    out: list[int] = []
     bakiyeli = [i for i, r in enumerate(rows) if isinstance(r.get("balance_cents"), int)]
     for k, i in enumerate(bakiyeli):
         if k == 0 or k == len(bakiyeli) - 1 or not names_carry_over(str(rows[i].get("description") or "")):
             continue
         onceki, sonraki = rows[bakiyeli[k - 1]]["balance_cents"], rows[bakiyeli[k + 1]]["balance_cents"]
         if rows[i]["balance_cents"] not in (onceki, sonraki):
-            return True
-    return False
+            out.append(i)
+    return out
 
 
-def _ortada_para_basligi(text: str, satir_no: list[int | None]) -> bool:
-    """A currency-naming title between rows that no earlier non-row line of the file had named."""
+def _ikinci_devir(rows: list[dict[str, Any]]) -> bool:
+    return bool(devir_noktalari(rows))
+
+
+def para_basliklari(text: str, satir_no: list[int | None]) -> list[int]:
+    """The text lines (numbers) that are a currency-naming title between rows that no earlier non-row line of the file had named."""
     satirlar = read_lines(text)
     # A title that names a money word ("Dolar Hesabı") can be read as an unreadable row: it is a title, not a row.
     satir_kumesi = {n for n in satir_no if n is not None and not baslik_satiri(satirlar[n])}
     onceki: set[str] = set()
+    out: list[int] = []
     for n, satir in enumerate(satirlar):
         baslik = metin_basligi(satir) if baslik_satiri(satir) else None
         if isinstance(baslik, tuple) and baslik[0] and baslik[0] not in onceki \
                 and any(m < n for m in satir_kumesi) and any(m > n for m in satir_kumesi):
-            return True
+            out.append(n)
         if n not in satir_kumesi:
             onceki |= metindeki_para(satir)
-    return False
+    return out
+
+
+def _ortada_para_basligi(text: str, satir_no: list[int | None]) -> bool:
+    return bool(para_basliklari(text, satir_no))
 
 
 def kanit(text: str, rows: list[dict[str, Any]], satir_no: list[int | None], bolundu: bool) -> str | None:
@@ -75,12 +86,16 @@ def kanit(text: str, rows: list[dict[str, Any]], satir_no: list[int | None], bol
     return None
 
 
-def bekle(rows: list[dict[str, Any]], neden: str, notlar: list[str]) -> int:
-    """Hold every row that states no currency of its own; one note for the file. Returns how many rows were held."""
+def bekle(rows: list[dict[str, Any]], neden: str, notlar: list[str], bloklar: list[dict[str, Any]] | None = None) -> int:
+    """Hold every row that states no currency of its own; one note for the file. Returns how many rows were held.
+    `bloklar` (aligned with `rows`, `metin_blok_kimligi.bloklara_ayir`): the account block each row stands in; it travels with the
+    held row so that one currency can be chosen for a whole block (`held_currency_blocks`)."""
     n = 0
-    for row in rows:
+    for i, row in enumerate(rows):
         if str(row.get("currency") or "").strip() or row.get("currency_unreadable"):
             continue
+        if bloklar is not None:
+            row["hesap_blogu"] = bloklar[i]
         row["currency"], row["currency_unreadable"], row["sheet_conflict"] = None, KOD, True
         row["raw_text"] = f"{row.get('raw_text', '')}{chr(10)}[para birimi] dosya birden çok hesap gösteriyor, bu satırın para birimi yazmıyor: belirsiz"
         n += 1

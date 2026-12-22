@@ -150,6 +150,9 @@ export const heldRowsSpies = {
   revokeDirectionMapping: vi.fn().mockResolvedValue(undefined),
   listCurrencyQuestions: vi.fn().mockResolvedValue([]),
   answerFileCurrency: vi.fn().mockResolvedValue(undefined),
+  listCurrencyGroups: vi.fn().mockResolvedValue([]),
+  answerCurrencyGroup: vi.fn().mockResolvedValue({ resolved: 0, currency: "TRY", decision_ids: [] }),
+  undoCurrencyGroup: vi.fn().mockResolvedValue(undefined),
 };
 
 export const heldRowsModule = {
@@ -164,6 +167,9 @@ export const heldRowsModule = {
   revokeDirectionMapping: (...a: unknown[]) => heldRowsSpies.revokeDirectionMapping(...a),
   listCurrencyQuestions: (...a: unknown[]) => heldRowsSpies.listCurrencyQuestions(...a),
   answerFileCurrency: (...a: unknown[]) => heldRowsSpies.answerFileCurrency(...a),
+  listCurrencyGroups: (...a: unknown[]) => heldRowsSpies.listCurrencyGroups(...a),
+  answerCurrencyGroup: (...a: unknown[]) => heldRowsSpies.answerCurrencyGroup(...a),
+  undoCurrencyGroup: (...a: unknown[]) => heldRowsSpies.undoCurrencyGroup(...a),
 };
 
 /** A row held because its confidence is unknown, and one held because it has no currency, both from one upload. */

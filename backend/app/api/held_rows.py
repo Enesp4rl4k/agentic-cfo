@@ -11,6 +11,9 @@ POST   /held-rows/account-questions/answer  owner or admin: same account / diffe
 POST   /held-rows/file-direction            answer a file's question once; applied to every row of the file
 GET    /held-rows/currency-questions        files whose rows wait only for their currency: "Bu dosyadaki 27 satır TRY mi?" (any member)
 POST   /held-rows/file-currency             answer it once: every row of the file gets the currency, released together (a decision each)
+GET    /held-rows/currency-groups           files showing several accounts whose rows name no currency: one choice per account block (any member)
+POST   /held-rows/currency-groups/answer    one currency for one block (or the whole file): chain checked first, released together (a decision each)
+POST   /held-rows/currency-groups/undo      take such an answer back, all its rows or none
 GET    /held-rows/direction-mappings        the answers remembered for this organisation's statement formats
 DELETE /held-rows/direction-mappings/{id}   forget one: that format is asked again
 GET    /org/base-currency                   the company currency and whether anyone confirmed it
@@ -43,6 +46,7 @@ from app.models.user import User
 from app.services import (
     account_identity,
     base_currency,
+    held_currency_blocks,
     held_currency_file,
     held_direction,
     held_rows,
@@ -89,6 +93,16 @@ class FileDirectionAnswer(BaseModel):
 class FileCurrencyAnswer(BaseModel):
     job_id: str = Field(min_length=1, max_length=36)
     currency: str = Field(min_length=3, max_length=3)
+
+
+class CurrencyGroupAnswer(BaseModel):
+    job_id: str = Field(min_length=1, max_length=36)
+    group_no: int = Field(ge=0, le=500)    # 0: the whole file (no blocks could be told apart)
+    currency: str = Field(min_length=3, max_length=3)
+
+
+class CurrencyGroupUndo(BaseModel):
+    decision_ids: list[str] = Field(min_length=1, max_length=5000)
 
 
 def _org(user: User) -> str:
@@ -182,6 +196,40 @@ async def answer_file_currency(
         raise _not_found() from exc
     except (held_currency_file.AnswerError, held_rows.CorrectionError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"data": out, "error": None}
+
+
+@router.get("/held-rows/currency-groups", dependencies=[Depends(require_member)])
+async def list_currency_groups(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> dict:
+    return {"data": {"files": await held_currency_blocks.list_questions(db, _org(user))}, "error": None}
+
+
+@router.post("/held-rows/currency-groups/answer", dependencies=[Depends(require_writer)])
+async def answer_currency_group(
+    body: CurrencyGroupAnswer, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> dict:
+    try:
+        out = await held_currency_blocks.answer_group(db, _org(user), user.id, body.job_id, body.group_no, body.currency)
+    except held_rows.UnknownRows as exc:
+        raise _not_found() from exc
+    except (held_currency_blocks.AnswerError, held_rows.CorrectionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"data": out, "error": None}
+
+
+@router.post("/held-rows/currency-groups/undo", dependencies=[Depends(require_writer)])
+async def undo_currency_group(
+    body: CurrencyGroupUndo, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> dict:
+    try:
+        out = await held_currency_blocks.undo(db, _org(user), user.id, body.decision_ids)
+    except held_currency_blocks.AnswerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    from app.api.ledger import _refresh_view
+
+    _refresh_view(_org(user))  # the company's view follows what the ledger counts
     return {"data": out, "error": None}
 
 

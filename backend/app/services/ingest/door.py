@@ -19,6 +19,7 @@ from typing import Any
 from app.parsers.base import BankParser, ParsedStatement
 from app.parsers.lines import account_for_lines
 from app.services.ingest.devir_metin import acilis_ayir
+from app.services.ingest.metin_blok_kimligi import bloklara_ayir
 from app.services.ingest.metin_cok_hesap import bekle, kanit
 from app.services.ingest.metin_gruplari import metin_bloklari, metin_bolumleri
 from app.services.ingest.okuma import ReadLedger, reconcile
@@ -62,6 +63,7 @@ def read_text_statement(
     ) is not None
     # Evidence that the text holds several accounts, found before the title lines leave the rows (metin_cok_hesap.py).
     cok_hesap = kanit(text, rows, account.line_numbers, bolundu)
+    blok_kimligi = bloklara_ayir(text, rows, account.line_numbers, bloklar, basliklar, bolundu) if cok_hesap else None
     if bolundu:
         # The text names two or more accounts: a title line is what a table's one-cell title row is, not a row to hold. It leaves the
         # rows, is listed with the skipped lines, and its rows get their own chain. (A text with one title is read as before.)
@@ -69,10 +71,11 @@ def read_text_statement(
             ledger.skip_summary(str(rows[i].get("description") or ""), "", "hesap başlığı: sonraki satırların hangi hesaba ait olduğunu söyler")
         keep = [i for i in range(len(rows)) if i not in basliklar]
         rows, statement.transactions, bloklar = [rows[i] for i in keep], [statement.transactions[i] for i in keep], [bloklar[i] for i in keep]
+        blok_kimligi = [blok_kimligi[i] for i in keep] if blok_kimligi else None
         ledger.emitted = len(rows)
     ledger.balance_check = _pdf_yonu(rows, bank_name or parser.bank_display_name, text, ambiguous, ledger, bloklar)
     if cok_hesap:
-        bekle(rows, cok_hesap, ledger.notes)     # rows that state no currency of their own wait: never assumed to be the company's
+        bekle(rows, cok_hesap, ledger.notes, blok_kimligi)     # rows that state no currency of their own wait: never assumed to be the company's
     rows, statement.transactions = acilis_ayir(rows, statement.transactions, ledger)   # a carry-over line is not a movement
     return DoorRead(statement, rows, ledger, ledger.balance_check or "unverified")
 

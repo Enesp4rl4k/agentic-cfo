@@ -22,12 +22,15 @@ import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { hasRoleClass } from "@/lib/roles";
 import { FileDirectionCard } from "@/components/held-rows/FileDirectionCard";
 import { FileCurrencyCard } from "@/components/held-rows/FileCurrencyCard";
+import { CurrencyGroupsCard } from "@/components/held-rows/CurrencyGroupsCard";
 import { isOpenItemQuestion, OpenItemDirectionCard } from "@/components/held-rows/OpenItemDirectionCard";
 import {
+  answerCurrencyGroup,
   answerFileCurrency,
   answerFileDirection,
   confirmBaseCurrency,
   getBaseCurrency,
+  listCurrencyGroups,
   listCurrencyQuestions,
   listDirectionMappings,
   listFileQuestions,
@@ -35,6 +38,7 @@ import {
   rejectHeldRows,
   releaseHeldRows,
   revokeDirectionMapping,
+  undoCurrencyGroup,
   type HeldAction,
   type HeldCorrection,
   type HeldRow,
@@ -76,6 +80,10 @@ export default function BekleyenKayitlarPage() {
   const files = useQuery({ queryKey: [...HELD_KEY, "files"], queryFn: listFileQuestions });
   const mappings = useQuery({ queryKey: [...HELD_KEY, "mappings"], queryFn: listDirectionMappings });
   const currencyFiles = useQuery({ queryKey: [...HELD_KEY, "currency-files"], queryFn: listCurrencyQuestions });
+  const currencyGroups = useQuery({ queryKey: [...HELD_KEY, "currency-groups"], queryFn: listCurrencyGroups });
+  // The last block answer, kept so that it can be taken back from here (all its rows, or none).
+  const [lastGroupAnswer, setLastGroupAnswer] = useState<{ decisionIds: string[]; currency: string; rows: number } | null>(null);
+  const [groupMessage, setGroupMessage] = useState<string | null>(null);
   const { data: session } = useSession();
   const baseCurrency = useQuery({ queryKey: ["base-currency"], queryFn: () => getBaseCurrency() });
   // The same answer can also confirm the company currency, only when it is still open and this person may confirm it.
@@ -117,6 +125,27 @@ export default function BekleyenKayitlarPage() {
     },
     onError: () => setFailed(true),
   });
+  const serverWords = (e: unknown, fallback: string) =>
+    (e as { response?: { data?: { error?: unknown } } })?.response?.data?.error?.toString() || fallback;
+  const groupAnswer = useMutation({
+    mutationFn: (v: { jobId: string; groupNo: number; currency: string }) => answerCurrencyGroup(v.jobId, v.groupNo, v.currency),
+    onSuccess: (res) => {
+      refreshed();
+      setGroupMessage(null);
+      setLastGroupAnswer({ decisionIds: res.decision_ids, currency: res.currency, rows: res.resolved });
+      for (const key of [["held-analyses"], ["jobs"], ["job"], ["dashboard"]]) queryClient.invalidateQueries({ queryKey: key });
+    },
+    onError: (e) => setGroupMessage(serverWords(e, copy.currencyGroups.failed)),
+  });
+  const groupUndo = useMutation({
+    mutationFn: (ids: string[]) => undoCurrencyGroup(ids),
+    onSuccess: () => {
+      refreshed();
+      setLastGroupAnswer(null);
+      setGroupMessage(copy.currencyGroups.undone);
+    },
+    onError: (e) => setGroupMessage(serverWords(e, copy.currencyGroups.undoFailed)),
+  });
   const forget = useMutation({
     mutationFn: (id: string) => revokeDirectionMapping(id),
     onSuccess: refreshed,
@@ -151,6 +180,28 @@ export default function BekleyenKayitlarPage() {
       {jobId && <IngestCounts ingest={upload.data?.ingest} />}
       {failed && <p role="alert" className="text-sm text-destructive">{copy.actionFailed}</p>}
       {rows.isError && <p role="alert" className="text-sm text-destructive">{copy.failed}</p>}
+
+      {lastGroupAnswer && (
+        <Card className="flex flex-wrap items-center gap-3 p-3" data-testid="currency-group-done">
+          <p className="text-sm">
+            {copy.currencyGroups.done.replace("{count}", String(lastGroupAnswer.rows)).replace("{code}", lastGroupAnswer.currency)}
+          </p>
+          <Button variant="outline" disabled={groupUndo.isPending} onClick={() => groupUndo.mutate(lastGroupAnswer.decisionIds)}>
+            {copy.currencyGroups.undo}
+          </Button>
+        </Card>
+      )}
+      {!lastGroupAnswer && groupMessage === copy.currencyGroups.undone && <p role="status" className="text-sm">{groupMessage}</p>}
+
+      {(currencyGroups.data ?? []).map((file) => (
+        <CurrencyGroupsCard
+          key={`groups-${file.job_id}`}
+          file={file}
+          pending={groupAnswer.isPending}
+          error={groupMessage !== copy.currencyGroups.undone ? groupMessage : null}
+          onAnswer={(groupNo, currency) => groupAnswer.mutate({ jobId: file.job_id, groupNo, currency })}
+        />
+      ))}
 
       {currencyQuestions.map((question) => (
         <FileCurrencyCard
