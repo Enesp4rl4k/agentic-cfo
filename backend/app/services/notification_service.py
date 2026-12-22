@@ -23,6 +23,7 @@ from typing import Any
 
 from app.core import degraded
 from app.core.branding import get_brand
+from app.services import alert_policy
 from app.services.alert_router import AlertDecision
 
 logger = logging.getLogger(__name__)
@@ -80,10 +81,14 @@ class NotificationService:
         org_name: str = "",
         db: Any = None,
         commit: bool = True,
+        connection_test: bool = False,
     ) -> dict[str, int]:
         """
         Deliver actionable alert decisions to all configured channels.
         Returns a dict of {channel: count_delivered}.
+
+        What the company's settings filter or delay: `services/alert_policy.py` (`connection_test`
+        skips the minimum severity and quiet hours).
 
         `commit=False` leaves the transaction to the caller: the scheduler's ledger run commits the
         queued rows (outbox, in-app) and its `done` mark together (`services/schedule_runner.py`).
@@ -96,36 +101,38 @@ class NotificationService:
 
         # Load per-org preferences (if DB available)
         prefs = await self._load_preferences(org_id, db)
-
-        # Determine active channels
-        channels = set(prefs.get("channels", ["dashboard"]))
         if prefs.get("preferences_unavailable"):
             results["preferences_unavailable"] = 1  # the chosen channels could not be read: dashboard only
 
-        # Slack delivery
-        if "slack" in channels:
-            webhook_url = prefs.get("slack_webhook") or await self._global_slack_url()
-            if webhook_url:
-                sent = await self._queue_slack(actionable, webhook_url, org_id, org_name, db)
-                results["slack"] = sent
+        # The company's settings decide what is notified, where and when (the same gate as the KRI scan).
+        allowed: list[AlertDecision] = []
+        for verdict, batch in alert_policy.batches(prefs.get("row"), actionable, connection_test=connection_test):
+            allowed += batch
+            later = verdict.not_before
 
-        # Email delivery
-        if "email" in channels:
-            recipients = prefs.get("email_recipients", [])
-            if recipients:
-                sent = await self._queue_email(actionable, recipients, org_id, org_name, db)
-                results["email"] = sent
+            # Slack delivery
+            if "slack" in verdict.channels:
+                webhook_url = prefs.get("slack_webhook") or await self._global_slack_url()
+                if webhook_url:
+                    results["slack"] += await self._queue_slack(batch, webhook_url, org_id, org_name, db, later)
 
-        # WhatsApp (queued; the outbox sends via Meta Cloud API or Twilio)
-        if "whatsapp" in channels:
-            whatsapp_number = prefs.get("whatsapp_number")
-            if whatsapp_number:
-                sent = await self._queue_whatsapp(actionable, whatsapp_number, org_id, org_name, db)
-                results["whatsapp"] = sent
+            # Email delivery
+            if "email" in verdict.channels:
+                recipients = prefs.get("email_recipients", [])
+                if recipients:
+                    results["email"] += await self._queue_email(batch, recipients, org_id, org_name, db, later)
+
+            # WhatsApp (queued; the outbox sends via Meta Cloud API or Twilio)
+            if "whatsapp" in verdict.channels:
+                whatsapp_number = prefs.get("whatsapp_number")
+                if whatsapp_number:
+                    results["whatsapp"] += await self._queue_whatsapp(
+                        batch, whatsapp_number, org_id, org_name, db, later
+                    )
 
         # In-app (always deliver dashboard notifications)
-        if db is not None:
-            saved = await self._save_in_app(actionable, org_id, db, commit=commit)
+        if db is not None and allowed:
+            saved = await self._save_in_app(allowed, org_id, db, commit=commit)
             results["dashboard"] = saved
 
         logger.info(
@@ -143,6 +150,7 @@ class NotificationService:
         org_id: str,
         org_name: str,
         db: Any,
+        not_before: datetime | None = None,
     ) -> int:
         """Write the Slack message to the outbox (ADR 0003); delivery and its outcome are
         the outbox's. Returns 1 when a row was queued, 0 when nothing could be queued."""
@@ -173,6 +181,7 @@ class NotificationService:
             severity=severity,
             source="notification",
             source_ref=digest,
+            not_before=not_before,
         )
         return 1
 
@@ -185,6 +194,7 @@ class NotificationService:
         org_id: str,
         org_name: str,
         db: Any,
+        not_before: datetime | None = None,
     ) -> int:
         """Write one outbox row per configured recipient (ADR 0003); delivery, retry and the
         recipient check are the outbox's. Returns the number of rows queued."""
@@ -209,6 +219,7 @@ class NotificationService:
                 body=body,
                 source="notification",
                 source_ref=digest,
+                not_before=not_before,
             )
             queued += 1
         return queued
@@ -222,6 +233,7 @@ class NotificationService:
         org_id: str,
         org_name: str,
         db: Any,
+        not_before: datetime | None = None,
     ) -> int:
         """Write the WhatsApp text for the organisation's configured number to the outbox.
 
@@ -253,6 +265,7 @@ class NotificationService:
             body=text,
             source="notification",
             source_ref=digest,
+            not_before=not_before,
         )
         return 1
 
@@ -312,13 +325,11 @@ class NotificationService:
             channels = json.loads(pref.channels) if pref.channels else ["dashboard"]
             recipients = json.loads(pref.email_recipients) if pref.email_recipients else []
             return {
+                "row": pref,
                 "channels": channels,
                 "slack_webhook": pref.slack_webhook_url,
                 "email_recipients": recipients,
                 "whatsapp_number": pref.whatsapp_number,
-                "min_severity": pref.min_severity,
-                "quiet_hours_start": pref.quiet_hours_start,
-                "quiet_hours_end": pref.quiet_hours_end,
             }
         except Exception as exc:
             # Falling back to "dashboard only" silently dropped the e-mail / Slack / WhatsApp channels the company
