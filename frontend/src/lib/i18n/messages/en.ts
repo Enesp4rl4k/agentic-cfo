@@ -3542,6 +3542,8 @@ export type MessageTree = {
       groupTitle: string;
       groupTitleNamed: string;
       meta: string;
+      metaNoDates: string;
+      codePlaceholder: string;
       firstRows: string;
       chooseLabel: string;
       choosePlaceholder: string;
@@ -8708,6 +8710,8 @@ export const en: MessageTree = {
       groupTitle: "Section {no}",
       groupTitleNamed: "Section {no}: {title}",
       meta: "{count} rows, {from} to {to}",
+      metaNoDates: "{count} rows",
+      codePlaceholder: "the currency you choose",
       firstRows: "First rows:",
       chooseLabel: "Currency of this section",
       choosePlaceholder: "Choose",

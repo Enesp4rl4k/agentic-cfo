@@ -49,7 +49,7 @@ function GroupChoice({
     <div className="space-y-2 rounded-md border p-3" data-testid={`currency-group-${group.no}`}>
       {title && <p className="text-sm font-semibold">{title}</p>}
       <p className="text-xs text-muted-foreground">
-        {range ? fill(copy.meta, { count, ...range }) : `${count} satır`}
+        {range ? fill(copy.meta, { count, ...range }) : fill(copy.metaNoDates, { count })}
       </p>
       {group.samples.length > 0 && (
         <p className="text-xs text-muted-foreground">
@@ -93,7 +93,7 @@ function GroupChoice({
               </div>
             )}
             <Button disabled={pending || !valid} onClick={() => onAnswer(group.no, code)}>
-              {fill(file.whole_file ? copy.wholeYes : copy.yes, { count, code: valid ? code : "seçtiğiniz para birimi" })}
+              {fill(file.whole_file ? copy.wholeYes : copy.yes, { count, code: valid ? code : copy.codePlaceholder })}
             </Button>
           </div>
         </>

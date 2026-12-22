@@ -3849,6 +3849,8 @@ export const tr: MessageTree = {
       groupTitle: "{no}. bölüm",
       groupTitleNamed: "{no}. bölüm: {title}",
       meta: "{count} satır, {from} – {to}",
+      metaNoDates: "{count} satır",
+      codePlaceholder: "seçtiğiniz para birimi",
       firstRows: "İlk satırlar:",
       chooseLabel: "Bu bölümün para birimi",
       choosePlaceholder: "Seçin",
