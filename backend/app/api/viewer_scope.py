@@ -28,6 +28,7 @@ P = "/api/v1"
 VIEWER_READ_ROUTES: dict[str, str] = {
     # The three pages a viewer is shown: /nakit-radari, /bu-hafta, /bulten.
     f"{P}/ledger/cash-radar": "cash position and the week-by-week route (radar, payables and receivables with counterparties and amounts, ageing)",
+    f"{P}/ledger/cash-radar.csv": "the same radar as a file (the download button on /nakit-radari)",
     f"{P}/briefing/monday": "the weekly briefing",
     f"{P}/briefing/monday/deliveries": "whether the briefing e-mail is held, sending or sent (the /bulten status card)",
     f"{P}/ledger/receivable-chases": "which overdue receivables the owner marked as chased (read only: can_mark is false for a viewer)",

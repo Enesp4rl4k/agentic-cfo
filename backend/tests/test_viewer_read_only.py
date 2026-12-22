@@ -302,6 +302,7 @@ THE_VIEWERS_READ_ROUTES = [
     f"{P}/briefing/monday",
     f"{P}/briefing/monday/deliveries",
     f"{P}/ledger/cash-radar",
+    f"{P}/ledger/cash-radar.csv",
     f"{P}/ledger/receivable-chases",
     f"{P}/org/me",
     f"{P}/org/memberships",

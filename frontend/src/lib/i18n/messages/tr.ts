@@ -104,6 +104,8 @@ export const tr: MessageTree = {
     colOut: "Çıkış",
     colBalance: "Bakiye",
     colMovement: "Birikmiş hareket",
+    csvDownload: "CSV indir",
+    csvFailed: "Dosya indirilemedi.",
     notCountedTitle: "Radara dahil değil",
     undatedReceivables: "Vadesi olmayan alacak",
     undatedPayables: "Vadesi olmayan borç",
