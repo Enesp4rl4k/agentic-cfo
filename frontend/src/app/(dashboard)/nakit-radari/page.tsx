@@ -30,6 +30,7 @@ import { ConsolidatedRadarView } from "@/components/consolidation/ConsolidatedRa
 import { getConsolidatedRadar } from "@/lib/api/consolidation";
 import { GuestSampleBadge } from "@/components/demo/GuestSampleBadge";
 import { OodaFooter } from "@/components/brand-app/OodaFooter";
+import { RadarCsvButton } from "@/components/radar/RadarCsvButton";
 import { RadarCurve } from "@/components/radar/RadarCurve";
 import { ChequeLines } from "@/components/radar/ChequeLines";
 import { RetryError } from "@/components/ui/retry-error";
@@ -205,7 +206,10 @@ function Weeks({
   const weeks = routeWeeks(radar);
   return (
     <Card className="overflow-x-auto p-0">
-      <p className="px-4 pt-4 text-sm font-semibold">{copy.weekly}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
+        <p className="m-0 text-sm font-semibold">{copy.weekly}</p>
+        <RadarCsvButton anchorDate={radar.anchor_date} />
+      </div>
       {stale && <p className="m-0 px-4 pt-1 text-xs text-muted-foreground" data-testid="stale-weeks-note">{copy.staleWeeksNote}</p>}
       <table className="mt-2 w-full text-xs sm:text-sm">
         <thead>

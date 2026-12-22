@@ -294,6 +294,22 @@ async def get_payment_behaviour(
     return {"data": await payment_behaviour(db, _org(user)), "error": None}
 
 
+async def radar_payload(db: AsyncSession, org_id: str, anchor: date | None = None) -> tuple[Any, dict[str, Any]]:
+    """The radar as the API answers it, for the screen and for its CSV: (computed radar or None, payload).
+
+    Whatever the data looks like, the radar answers: a part that cannot be computed is said so ("hesaplanamadı: ...").
+    """
+    try:
+        result = await compute_cash_radar(db, org_id, anchor_date=anchor)
+        payload = replace(result, ledger_update=await sirket_defter_durumu(db, org_id)).to_dict()
+        CashRadarOut.model_validate(payload)
+    except Exception as exc:
+        degraded.soft_fail("radar.compute", exc, propagate_programming=False)
+        await db.rollback()
+        return None, unavailable_radar(anchor or business_today(), reason_of(exc))
+    return result, payload
+
+
 @router.get(
     "/ledger/cash-radar",
     response_model=Envelope[CashRadarOut],
@@ -312,15 +328,9 @@ async def get_cash_radar(
         except ValueError:
             raise HTTPException(400, "Geçersiz tarih biçimi (YYYY-AA-GG bekleniyor).") from None
     org_id = _org(user)
-    # Whatever the data looks like, the radar answers: a part that cannot be computed is said so ("hesaplanamadı: ...").
-    try:
-        result = await compute_cash_radar(db, org_id, anchor_date=parsed_anchor)
-        payload = replace(result, ledger_update=await sirket_defter_durumu(db, org_id)).to_dict()
-        CashRadarOut.model_validate(payload)
-    except Exception as exc:
-        degraded.soft_fail("radar.compute", exc, propagate_programming=False)
-        await db.rollback()
-        return {"data": unavailable_radar(parsed_anchor or business_today(), reason_of(exc)), "error": None}
+    result, payload = await radar_payload(db, org_id, parsed_anchor)
+    if result is None:
+        return {"data": payload, "error": None}
     # O5: what the owner sees today is kept as today's forecast. A past anchor is
     # hindsight and record_forecast refuses it.
     from app.services.radar_forecast_log import knows_something, record_forecast

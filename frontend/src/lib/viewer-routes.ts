@@ -6,6 +6,7 @@
  */
 export const VIEWER_READ_ROUTES: readonly string[] = [
   "/api/v1/ledger/cash-radar",
+  "/api/v1/ledger/cash-radar.csv",
   "/api/v1/briefing/monday",
   "/api/v1/briefing/monday/deliveries",
   "/api/v1/ledger/receivable-chases",

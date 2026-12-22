@@ -103,6 +103,8 @@ export type MessageTree = {
     colOut: string;
     colBalance: string;
     colMovement: string;
+    csvDownload: string;
+    csvFailed: string;
     notCountedTitle: string;
     undatedReceivables: string;
     undatedPayables: string;
@@ -4964,6 +4966,8 @@ export const en: MessageTree = {
     colOut: "Out",
     colBalance: "Balance",
     colMovement: "Cumulative movement",
+    csvDownload: "Download CSV",
+    csvFailed: "The file could not be downloaded.",
     notCountedTitle: "Not counted in the radar",
     undatedReceivables: "Receivables with no due date",
     undatedPayables: "Payables with no due date",
