@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import require_contributor, require_writer
 from app.api.auth import get_current_user
+from app.api.payload_limits import AnalyzeRequest
 from app.database import get_db
 from app.models.analysis_job import AnalysisJob, JobStatus
 from app.models.decision import DecidedVia, DecisionKind
@@ -31,11 +32,6 @@ def _check_job_access(job: AnalysisJob, user: User) -> None:
     from app.api.access import ensure_tenant
 
     ensure_tenant(user, org_id=job.org_id, user_id=job.user_id)
-
-
-class AnalyzeRequest(BaseModel):
-    """Optional request body for POST /analyze/{job_id}."""
-    budget_input: dict[str, Any] | None = None
 
 
 @router.post("/analyze/{job_id}",
