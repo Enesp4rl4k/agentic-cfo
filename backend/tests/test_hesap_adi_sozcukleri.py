@@ -150,12 +150,14 @@ async def test_basliklari_olan_metin_pdfi_hesap_hesap_okunur(ad: str, korpus, tm
 
 
 async def test_metin_pdfinde_hesaplar_ayri_zincirde_okunmasa_dolar_devri_beklerdi(korpus, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Karşılaştırma: aynı iki hesap BAŞLIKSIZ yazılınca tek zincir olur ve ikinci hesabın Devir Bakiye satırı bekler."""
+    """Karşılaştırma: aynı iki hesap BAŞLIKSIZ yazılınca tek zincir olur; ikinci hesabın Devir Bakiye satırı o hesabın açılış bakiyesidir."""
     hedef, truth = korpus
-    _, _kabul, bekleyen = await dogrudan(hedef / "32_pdf_satir_iki_hesap_basliksiz.pdf", "TRY", tmp_path, monkeypatch)
+    patch, _kabul, bekleyen = await dogrudan(hedef / "32_pdf_satir_iki_hesap_basliksiz.pdf", "TRY", tmp_path, monkeypatch)
     # Eskiden ikinci hesabın Devir satırı tek başına beklerdi ve dolar satırları TL varsayılarak kabul edilirdi (hata);
-    # şimdi dosya iki hesap gösterdiği için TL/USD ayırt edilemeyen 13 satırın hepsi para birimi sorusuyla bekler.
-    assert len(bekleyen) == 13 and {r["description"] for r in bekleyen if "direction_unknown" in r["hold_reasons"]} == {"Devir Bakiye"}
+    # şimdi dosya iki hesap gösterdiği için TL/USD ayırt edilemeyen 12 hareketin hepsi para birimi sorusuyla bekler. İkinci hesabın Devir
+    # satırı (kendi bakiyesine eşit, öncesinin devamı değil) ilk hesabınki gibi satırlardan ayrılır, açıklamasıyla atlananlarda sayılır
+    # (blok_acilislari): bekleyen bir satır olarak kalırsa o hesabın para birimi toplu seçilemezdi.
+    assert len(bekleyen) == 12 and {r["description"] for r in bekleyen if "direction_unknown" in r["hold_reasons"]} == set()
     assert truth["32_pdf_satir_iki_hesap_basliksiz.pdf"]["beklenen"] == "bekler"
 
 
@@ -178,10 +180,10 @@ async def test_basliksiz_metin_pdfi_gruplama_kapaliyken_okunanla_birebir_ayni(ko
     assert {r.get("direction_file", {}).get("reason") for r in bekleyen} == {r.get("direction_file", {}).get("reason") for r in eski_bekleyen}
     assert patch["ingest_counts"] == eski_patch["ingest_counts"]
     assert patch["ingest_counts"]["pdf_yolu"] == "metin" and patch["ingest_counts"]["balance_check"] == "unverified"
-    # Tek zincirde ikinci hesabın Devir satırı bekler. Eskiden kabul edilen 12 satır (dolarlar dahil) tabana (TRY) varsayılır ve
+    # Tek zincirde ikinci hesabın Devir satırı açılış bakiyesi olarak ayrılır. Eskiden kabul edilen 12 satır (dolarlar dahil) tabana (TRY) varsayılır ve
     # "varsayılan" işaretlenirdi: HATA (dolar lira olarak deftere girerdi). Dosya ikinci bir hesap gösterdiği için artık hiçbiri kabul
-    # edilmez, 13 satır da para birimi sorusuyla bekler (metin_cok_hesap.py). Başlıklı halinde (31) bu satırlar USD olarak okunur.
-    assert kabul == [] and len(bekleyen) == 13 and all(r["currency"] is None and "sheet_conflict" in r["hold_reasons"] for r in bekleyen)
+    # edilmez, 12 satır da para birimi sorusuyla bekler (metin_cok_hesap.py). Başlıklı halinde (31) bu satırlar USD olarak okunur.
+    assert kabul == [] and len(bekleyen) == 12 and all(r["currency"] is None and "sheet_conflict" in r["hold_reasons"] for r in bekleyen)
 
 
 # ── (e) açıklamadaki para sözcüğü bir hesap başlatmaz ──────────────────────────────────────────

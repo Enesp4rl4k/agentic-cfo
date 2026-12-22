@@ -56,8 +56,9 @@ async def test_basliksiz_iki_hesapli_metin_pdfinde_dolar_satirlari_tl_varsayilma
     yol = _yaz(uret, "iki_hesap_basliksiz", uret._metin_satirlari([("TL Hesabı", uret.HAREKET, uret.ACILIS), ("Dolar Hesabı", uret.HAREKET_USD, uret.ACILIS_USD)], False))
     patch, kabul, bekleyen = await dogrudan(yol, "TRY", tmp_path, monkeypatch)
     assert patch["ingest_counts"]["pdf_yolu"] == "metin"
-    # 8 TL + 4 USD hareketi + ikinci hesabın Devir satırı: hiçbiri TRY değil, hiçbiri kabul edilmedi, hiçbiri düşmedi
-    _hepsi_bekler(kabul, bekleyen, 13)
+    # 8 TL + 4 USD hareketi: hiçbiri TRY değil, hiçbiri kabul edilmedi. İkinci hesabın Devir satırı hareket değil, açılış bakiyesidir:
+    # ilk hesabınki gibi satırlardan ayrılır (blok_acilislari), bekleyen bir satır olarak kalmaz.
+    _hepsi_bekler(kabul, bekleyen, 12)
     assert {r["description"] for r in bekleyen if "Export" in r["description"]} == {"Export payment ACME FAKE INC", "Export payment FAKE CO"}
     assert any("birden çok hesap" in n for n in patch["ingest_counts"]["notes"])    # dosya için tek açıklama
     assert sum(r["amount_cents"] or 0 for r in bekleyen if r["type"] == "income") > 0  # tutarlar ve yönler dokunulmadan duruyor
