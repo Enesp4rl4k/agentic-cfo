@@ -31,7 +31,7 @@ beforeEach(() => {
   for (const fn of [listHeldRows, getBaseCurrency, listCurrencyGroups, answerCurrencyGroup, undoCurrencyGroup]) fn.mockClear();
   listHeldRows.mockResolvedValue([{ ...heldNoCurrencyFixture, reasons: ["currency_unreadable", "sheet_conflict"] }]);
   getBaseCurrency.mockResolvedValue({ currency: "TRY", confirmed: true, waiting_for_currency: 0 });
-  answerCurrencyGroup.mockResolvedValue({ resolved: 7, currency: "USD", decision_ids: ["d1", "d2"] });
+  answerCurrencyGroup.mockResolvedValue({ resolved: 7, currency: "USD", decision_ids: ["d1", "d2"], still_waiting_in_file: 5, figures_updated: false });
 });
 
 describe("Hesap bölümü başına para birimi seçimi", () => {
@@ -115,9 +115,32 @@ describe("Hesap bölümü başına para birimi seçimi", () => {
     const second = await screen.findByTestId("currency-group-2");
     await user.selectOptions(within(second).getByRole("combobox"), "USD");
     await user.click(within(second).getByRole("button", { name: "Evet, 7 satırın hepsi USD" }));
-    expect(await screen.findByText("7 satır USD olarak kabul edildi.")).toBeInTheDocument();
+    expect(await screen.findByText(/7 satır için USD seçiminiz kaydedildi\. Tutarlar henüz değişmedi: bu dosyada yanıt bekleyen 5 satır daha var/)).toBeInTheDocument();
+    expect(screen.queryByText(/kabul edildi/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Geri al" }));
     await waitFor(() => expect(undoCurrencyGroup).toHaveBeenCalledWith(["d1", "d2"]));
     expect(await screen.findByText("Cevap geri alındı; satırlar yeniden soruluyor.")).toBeInTheDocument();
+  });
+
+  const answerOnce = async () => {
+    listCurrencyGroups.mockResolvedValue([file()]);
+    const user = userEvent.setup();
+    renderWithQuery(<BekleyenKayitlarPage />);
+    const second = await screen.findByTestId("currency-group-2");
+    await user.selectOptions(within(second).getByRole("combobox"), "USD");
+    await user.click(within(second).getByRole("button", { name: "Evet, 7 satırın hepsi USD" }));
+  };
+
+  it("says the figures were updated only when the ledger took the file in", async () => {
+    answerCurrencyGroup.mockResolvedValue({ resolved: 7, currency: "USD", decision_ids: ["d1"], still_waiting_in_file: 0, figures_updated: true });
+    await answerOnce();
+    expect(await screen.findByText("7 satır USD olarak kabul edildi; tutarlara işlendi.")).toBeInTheDocument();
+  });
+
+  it("does not claim the figures moved when nothing waits but the file still needs another approval", async () => {
+    answerCurrencyGroup.mockResolvedValue({ resolved: 7, currency: "USD", decision_ids: ["d1"], still_waiting_in_file: 0, figures_updated: false });
+    await answerOnce();
+    expect(await screen.findByText(/bu dosya başka bir onay bekliyor/)).toBeInTheDocument();
+    expect(screen.queryByText(/tutarlara işlendi/)).not.toBeInTheDocument();
   });
 });

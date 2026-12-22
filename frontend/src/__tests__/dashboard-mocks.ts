@@ -151,7 +151,7 @@ export const heldRowsSpies = {
   listCurrencyQuestions: vi.fn().mockResolvedValue([]),
   answerFileCurrency: vi.fn().mockResolvedValue(undefined),
   listCurrencyGroups: vi.fn().mockResolvedValue([]),
-  answerCurrencyGroup: vi.fn().mockResolvedValue({ resolved: 0, currency: "TRY", decision_ids: [] }),
+  answerCurrencyGroup: vi.fn().mockResolvedValue({ resolved: 0, currency: "TRY", decision_ids: [], still_waiting_in_file: 0, figures_updated: true }),
   undoCurrencyGroup: vi.fn().mockResolvedValue(undefined),
 };
 

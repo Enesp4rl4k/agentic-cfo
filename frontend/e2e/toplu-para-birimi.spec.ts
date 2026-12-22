@@ -89,7 +89,10 @@ test.describe("Bulk currency choice (text PDF, two accounts)", () => {
     await block1.getByRole("button", { name: "Evet, 8 satırın hepsi USD" }).click();
 
     const done = page.getByTestId("currency-group-done");
-    await expect(done).toContainText("8 satır USD olarak kabul edildi.", { timeout: 60_000 });
+    // Not "kabul edildi": the figures have not moved, and the screen says so (4 rows of block 2 still wait).
+    await expect(done).toContainText("8 satır için USD seçiminiz kaydedildi. Tutarlar henüz değişmedi", { timeout: 60_000 });
+    await expect(done).toContainText("yanıt bekleyen 4 satır daha var");
+    await expect(done).not.toContainText("kabul edildi");
     await expect(page.getByTestId("currency-group-1")).toHaveCount(0);
     await expect(page.getByTestId("currency-group-2")).toBeVisible();
     await expect(screen(page).locator("li", { hasText: "Kira ödemesi" })).toHaveCount(0);
@@ -115,11 +118,11 @@ test.describe("Bulk currency choice (text PDF, two accounts)", () => {
     await expect(block1).toBeVisible({ timeout: 60_000 });
     await block1.getByLabel("Bu bölümün para birimi").selectOption("USD");
     await block1.getByRole("button", { name: "Evet, 8 satırın hepsi USD" }).click();
-    await expect(page.getByTestId("currency-group-done")).toContainText("8 satır USD olarak kabul edildi.", { timeout: 60_000 });
+    await expect(page.getByTestId("currency-group-done")).toContainText("8 satır için USD seçiminiz kaydedildi", { timeout: 60_000 });
     const block2 = page.getByTestId("currency-group-2");
     await block2.getByLabel("Bu bölümün para birimi").selectOption("EUR");
     await block2.getByRole("button", { name: "Evet, 4 satırın hepsi EUR" }).click();
-    await expect(page.getByTestId("currency-group-done")).toContainText("4 satır EUR olarak kabul edildi.", { timeout: 60_000 });
+    await expect(page.getByTestId("currency-group-done")).toContainText("4 satır EUR olarak kabul edildi; tutarlara işlendi.", { timeout: 60_000 });
     await expect(page.getByTestId("currency-groups-card")).toHaveCount(0);
     await expect.poll(async () => (await counted(request)).sort((a, b) => a.currency.localeCompare(b.currency)), { timeout: 60_000 }).toEqual([
       { currency: "EUR", rows: 4 },

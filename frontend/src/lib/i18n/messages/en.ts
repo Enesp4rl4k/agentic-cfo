@@ -3556,6 +3556,8 @@ export type MessageTree = {
       notChecked: string;
       cannotNow: string;
       done: string;
+      recordedWaiting: string;
+      recordedOther: string;
       undo: string;
       undone: string;
       failed: string;
@@ -8723,7 +8725,9 @@ export const en: MessageTree = {
       wholeYes: "Yes, all {count} rows of the file are {code}",
       notChecked: "Balances could not confirm this choice. It is your decision.",
       cannotNow: "This section cannot be answered in one go for now. Its rows keep waiting; you can answer them one by one below.",
-      done: "{count} rows were accepted as {code}.",
+      done: "{count} rows were accepted as {code}; the figures now include them.",
+      recordedWaiting: "Your choice of {code} for {count} rows is recorded. The figures have not changed yet: {left} more rows of this file are still waiting for an answer. When all are answered the file is added to the ledger and the figures update.",
+      recordedOther: "Your choice of {code} for {count} rows is recorded. The figures have not changed yet: this file is waiting for another approval; the figures update when the file is complete.",
       undo: "Take back",
       undone: "The answer was taken back; the rows are being asked again.",
       failed: "The answer could not be saved. No row changed; try again.",

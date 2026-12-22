@@ -17,12 +17,13 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import load_owned_job, require_writer
 from app.api.auth import get_current_user
+from app.api.payload_limits import check_budget, check_rows
 from app.core.http_headers import content_disposition
 from app.database import get_db
 from app.models.user import User
@@ -62,6 +63,12 @@ class CEOAnalyzeRequest(BaseModel):
     git_log_text: str | None = None
     incident_csv: str | None = None
     sprint_csv: str | None = None
+
+    @model_validator(mode="after")
+    def _bounded(self) -> CEOAnalyzeRequest:
+        check_budget(self.budget, "Bütçe")      # robustness bound on shape: payload_limits
+        check_rows(self.transactions)
+        return self
 
 
 @router.post("/ceo/analyze")

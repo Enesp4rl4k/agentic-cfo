@@ -134,6 +134,7 @@ async def test_a_two_titled_accounts_are_two_groups_each_answered_with_its_own_c
     assert first.status_code == 200, first.text
     d1 = first.json()["data"]
     assert d1["resolved"] == 8 and d1["still_waiting_in_file"] == 4 and len(d1["decision_ids"]) == 8
+    assert d1["figures_updated"] is False and d1["ledger"] == {}    # recorded, but the file is not in the ledger: say so
     # (f) exactly block 1 moved; block 2's rows are byte for byte what they were and still wait
     durum = await snapshot(client, job_id)
     assert _blok(durum, 2) == _blok(bekleyen, 2) and {s for s, _ in _blok(durum, 2).values()} == {"pending"}
@@ -155,6 +156,7 @@ async def test_a_two_titled_accounts_are_two_groups_each_answered_with_its_own_c
     a1 = (await client.post(ANSWER, headers=headers, json={"job_id": job_id, "group_no": 1, "currency": "USD"})).json()["data"]
     a2 = await client.post(ANSWER, headers=headers, json={"job_id": job_id, "group_no": 2, "currency": "EUR"})
     assert a2.status_code == 200 and a2.json()["data"]["resolved"] == 4 and a2.json()["data"]["still_waiting_in_file"] == 0
+    assert a2.json()["data"]["figures_updated"] is True and job_id in a2.json()["data"]["ledger"]
     txs = await transactions(client, job_id)
     assert sorted((c, sum(1 for x in txs if x.currency == c)) for c in {x.currency for x in txs}) == [("EUR", 4), ("USD", 8)]
     assert await gruplar(client, headers) == []

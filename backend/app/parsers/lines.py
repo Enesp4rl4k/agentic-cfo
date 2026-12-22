@@ -244,6 +244,18 @@ def _uncertain(line: str, tx: ParsedTransaction) -> bool:
     return False
 
 
+def _account_title_lines(lines: list[str]) -> set[int]:
+    """The lines that are an account's block title ("IBAN: TR...", "Dolar Hesabı"), but ONLY in a text that shows at least two
+    different titles. A text with one account (or none) is read exactly as before: its wrapped lines keep attaching to the row above
+    them, whatever they mention. The title rule is the one the block grouping uses (`metin_gruplari.baslik_satiri`)."""
+    from app.services.ingest.hesap_gruplari import metin_basligi
+    from app.services.ingest.metin_gruplari import baslik_satiri
+
+    titles = {n: metin_basligi(line) for n, line in enumerate(lines) if baslik_satiri(line)}
+    keys = {k for k in titles.values() if isinstance(k, tuple)}
+    return set(titles) if len(keys) >= 2 else set()
+
+
 def account_for_lines(text: str, transactions: list[ParsedTransaction]) -> LineAccount:
     """Match what the parser built to the lines of the text, then give every other line a bucket.
 
@@ -275,6 +287,7 @@ def account_for_lines(text: str, transactions: list[ParsedTransaction]) -> LineA
     header_at = next((i for i, line in enumerate(lines) if _is_header(line)), None)
     out: list[ParsedTransaction] = []
     acct = LineAccount(out, read=len(lines))
+    titles = _account_title_lines(lines)
     previous_is_row = False
     last_tx: ParsedTransaction | None = None
     for i, line in enumerate(lines):
@@ -320,6 +333,10 @@ def account_for_lines(text: str, transactions: list[ParsedTransaction]) -> LineA
                 continue
         if _is_header(line):
             acct.non_row += 1
+            previous_is_row = False
+            continue
+        if i in titles:
+            acct.non_row += 1       # the next account's title: never the tail of the row above it (it is read as a title, `metin_gruplari`)
             previous_is_row = False
             continue
         if previous_is_row and last_tx is not None and not is_candidate(line) \
