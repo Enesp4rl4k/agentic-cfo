@@ -215,3 +215,50 @@ export async function listCurrencyQuestions(): Promise<CurrencyQuestion[]> {
 export async function answerFileCurrency(jobId: string, currency: string): Promise<void> {
   await apiClient.post("/held-rows/file-currency", { job_id: jobId, currency });
 }
+
+// A text PDF that shows several accounts and names no currency for its rows: ONE choice per account block (or one for the
+// whole file when the blocks cannot be told apart). The person chooses; nothing is suggested or applied before that
+// (backend app/services/held_currency_blocks.py). Every row is a recorded decision; the answer can be taken back.
+
+export interface CurrencyGroup {
+  /** The block's number in file order; 0 = the whole file. */
+  no: number;
+  title: string | null;
+  rows: number;
+  first_date: string | null;
+  last_date: string | null;
+  samples: string[];
+  /** Do the rows' balances hold together as one account? "unchecked": the file prints no balance for them; "broken": the group stays held. */
+  chain: { state: "ok" | "unchecked" | "broken"; reason: string | null };
+}
+
+export interface CurrencyGroupFile {
+  job_id: string;
+  filename: string | null;
+  whole_file: boolean;
+  groups: CurrencyGroup[];
+}
+
+export interface CurrencyGroupResult {
+  resolved: number;
+  currency: string;
+  decision_ids: string[];
+}
+
+export async function listCurrencyGroups(): Promise<CurrencyGroupFile[]> {
+  const res = await apiClient.get<Envelope<{ files: CurrencyGroupFile[] }>>("/held-rows/currency-groups");
+  return res.data.data.files;
+}
+
+export async function answerCurrencyGroup(jobId: string, groupNo: number, currency: string): Promise<CurrencyGroupResult> {
+  const res = await apiClient.post<Envelope<CurrencyGroupResult>>("/held-rows/currency-groups/answer", {
+    job_id: jobId,
+    group_no: groupNo,
+    currency,
+  });
+  return res.data.data;
+}
+
+export async function undoCurrencyGroup(decisionIds: string[]): Promise<void> {
+  await apiClient.post("/held-rows/currency-groups/undo", { decision_ids: decisionIds });
+}

@@ -3537,6 +3537,30 @@ export type MessageTree = {
       mixed: string;
       failed: string;
     };
+    currencyGroups: {
+      intro: string;
+      groupTitle: string;
+      groupTitleNamed: string;
+      meta: string;
+      metaNoDates: string;
+      codePlaceholder: string;
+      firstRows: string;
+      chooseLabel: string;
+      choosePlaceholder: string;
+      otherOption: string;
+      otherLabel: string;
+      yes: string;
+      separate: string;
+      wholeFile: string;
+      wholeYes: string;
+      notChecked: string;
+      cannotNow: string;
+      done: string;
+      undo: string;
+      undone: string;
+      failed: string;
+      undoFailed: string;
+    };
     currencyConfirm: string;
     currencyConfirmed: string;
     reasons: Record<string, string>;
@@ -8680,6 +8704,30 @@ export const en: MessageTree = {
       pickTitle: "What currency are the {count} rows of this file in?",
       mixed: "The file {file} mentions more than one currency ({codes}). One answer cannot cover it; correct the rows one by one below.",
       failed: "The answer could not be saved. No row changed; try again.",
+    },
+    currencyGroups: {
+      intro: "The file {file} seems to hold more than one account, and it does not say which currency each row is in. We do not guess: choose the currency for each section yourself. Your choice applies to all rows of that section together and is recorded in your name. Until you choose, no amount changes.",
+      groupTitle: "Section {no}",
+      groupTitleNamed: "Section {no}: {title}",
+      meta: "{count} rows, {from} to {to}",
+      metaNoDates: "{count} rows",
+      codePlaceholder: "the currency you choose",
+      firstRows: "First rows:",
+      chooseLabel: "Currency of this section",
+      choosePlaceholder: "Choose",
+      otherOption: "Another currency",
+      otherLabel: "Three-letter code (for example CHF)",
+      yes: "Yes, all {count} rows are {code}",
+      separate: "Each section is a separate account; different currencies are never added together.",
+      wholeFile: "We could not tell the accounts in this file apart. The currency you choose applies to ALL {count} rows of the file: every row will get the same currency.",
+      wholeYes: "Yes, all {count} rows of the file are {code}",
+      notChecked: "Balances could not confirm this choice. It is your decision.",
+      cannotNow: "This section cannot be answered in one go for now. Its rows keep waiting; you can answer them one by one below.",
+      done: "{count} rows were accepted as {code}.",
+      undo: "Take back",
+      undone: "The answer was taken back; the rows are being asked again.",
+      failed: "The answer could not be saved. No row changed; try again.",
+      undoFailed: "The answer could not be taken back. Nothing changed.",
     },
     currencyConfirm: "Confirm",
     currencyConfirmed: "Currency confirmed; waiting rows were released.",
