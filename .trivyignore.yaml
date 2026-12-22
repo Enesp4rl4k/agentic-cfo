@@ -2,5 +2,17 @@
 # Every entry: the advisory id, why it is accepted, and an expiry date at most 90 days out. After the date Trivy
 # reports the finding again and the job fails until the entry is renewed with a fresh look or the package replaced.
 # Anything NOT listed here fails the job, fixable or not. Reachability analysis: docs/ops/dependency-pinning.md.
-# No advisory is accepted at the moment (python-jose and ecdsa were replaced by PyJWT).
-vulnerabilities: []
+# Accepted 2026-12-22 by the owner for 30 days: orjson 3.13.0 is the latest release and NO fixed release exists (maintainer silent;
+# downgrading does not help: every version back to 3.10.6 is affected). orjson is transitive only (langsmith, langgraph-checkpoint-postgres);
+# the app imports no orjson. Whether attacker-influenced data reaches it through the Postgres checkpointer is NOT yet verified: that
+# reading and a trial of the Trail of Bits fork (meteorjson) are the follow-ups. Do not renew without them.
+vulnerabilities:
+  - id: CVE-2026-120506
+    statement: "orjson dumps heap overflow (GHSA-x24x-6cph-g679, CRITICAL); no fixed release; transitive, not imported by the app; reachability unverified"
+    expired_at: 2027-01-21
+  - id: CVE-2026-111182
+    statement: "orjson loads key cache poisoning (GHSA-8w9h-qcf8-jg86, HIGH); no fixed release; transitive, not imported by the app; reachability unverified"
+    expired_at: 2027-01-21
+  - id: CVE-2026-111186
+    statement: "orjson dumps heap overflow in lists/tuples (GHSA-gxwc-9pfr-x84p, HIGH); no fixed release; transitive, not imported by the app; reachability unverified"
+    expired_at: 2027-01-21
