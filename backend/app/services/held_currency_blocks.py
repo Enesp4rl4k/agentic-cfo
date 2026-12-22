@@ -171,6 +171,9 @@ async def answer_group(db: AsyncSession, org_id: str, user_id: str, job_id: str,
     result["still_waiting"] = await held_rows.pending_count(db, org_id)
     result["still_waiting_in_file"] = await held_rows.pending_count(db, org_id, job_id)
     result["ledger"] = await held_rows.append_released(db, jobs)
+    # Said plainly to the person: the rows are released, but the figures move only when the ledger took the file in (a run
+    # completes when its LAST waiting row is answered, exactly as for rows answered one by one; `held_run`).
+    result["figures_updated"] = job_id in result["ledger"]
     return result
 
 

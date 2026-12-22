@@ -243,6 +243,10 @@ export interface CurrencyGroupResult {
   resolved: number;
   currency: string;
   decision_ids: string[];
+  /** Rows of the same file still waiting for an answer (this block's rows are already released). */
+  still_waiting_in_file: number;
+  /** Did the ledger take the file in? Only then do the figures move; until then the choice is recorded and nothing else. */
+  figures_updated: boolean;
 }
 
 export async function listCurrencyGroups(): Promise<CurrencyGroupFile[]> {

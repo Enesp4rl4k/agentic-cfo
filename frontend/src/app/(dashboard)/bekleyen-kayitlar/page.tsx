@@ -82,7 +82,7 @@ export default function BekleyenKayitlarPage() {
   const currencyFiles = useQuery({ queryKey: [...HELD_KEY, "currency-files"], queryFn: listCurrencyQuestions });
   const currencyGroups = useQuery({ queryKey: [...HELD_KEY, "currency-groups"], queryFn: listCurrencyGroups });
   // The last block answer, kept so that it can be taken back from here (all its rows, or none).
-  const [lastGroupAnswer, setLastGroupAnswer] = useState<{ decisionIds: string[]; currency: string; rows: number } | null>(null);
+  const [lastGroupAnswer, setLastGroupAnswer] = useState<{ decisionIds: string[]; currency: string; rows: number; left: number; figuresUpdated: boolean } | null>(null);
   const [groupMessage, setGroupMessage] = useState<string | null>(null);
   const { data: session } = useSession();
   const baseCurrency = useQuery({ queryKey: ["base-currency"], queryFn: () => getBaseCurrency() });
@@ -132,11 +132,23 @@ export default function BekleyenKayitlarPage() {
     onSuccess: (res) => {
       refreshed();
       setGroupMessage(null);
-      setLastGroupAnswer({ decisionIds: res.decision_ids, currency: res.currency, rows: res.resolved });
+      setLastGroupAnswer({
+        decisionIds: res.decision_ids,
+        currency: res.currency,
+        rows: res.resolved,
+        left: res.still_waiting_in_file,
+        figuresUpdated: res.figures_updated,
+      });
       for (const key of [["held-analyses"], ["jobs"], ["job"], ["dashboard"]]) queryClient.invalidateQueries({ queryKey: key });
     },
     onError: (e) => setGroupMessage(serverWords(e, copy.currencyGroups.failed)),
   });
+  // Nothing is shown as done that is not: the figures move only when the ledger took the file in (a run completes with its last row).
+  const groupAnswerText = (a: { rows: number; currency: string; left: number; figuresUpdated: boolean }) => {
+    const g = copy.currencyGroups;
+    const template = a.figuresUpdated ? g.done : a.left > 0 ? g.recordedWaiting : g.recordedOther;
+    return template.replace("{count}", String(a.rows)).replace("{code}", a.currency).replace("{left}", String(a.left));
+  };
   const groupUndo = useMutation({
     mutationFn: (ids: string[]) => undoCurrencyGroup(ids),
     onSuccess: () => {
@@ -184,7 +196,7 @@ export default function BekleyenKayitlarPage() {
       {lastGroupAnswer && (
         <Card className="flex flex-wrap items-center gap-3 p-3" data-testid="currency-group-done">
           <p className="text-sm">
-            {copy.currencyGroups.done.replace("{count}", String(lastGroupAnswer.rows)).replace("{code}", lastGroupAnswer.currency)}
+            {groupAnswerText(lastGroupAnswer)}
           </p>
           <Button variant="outline" disabled={groupUndo.isPending} onClick={() => groupUndo.mutate(lastGroupAnswer.decisionIds)}>
             {copy.currencyGroups.undo}
