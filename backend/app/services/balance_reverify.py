@@ -14,6 +14,9 @@ statement from that and the held rows' current state:
   the statement unverified: "N satır bekliyor";
 - a row a person rejected is out of the books and so out of the chain. If it carried a balance the chain
   usually does not close without it: the statement stays unverified, and says so.
+- except a row that was asked "opening balance or a real movement?" and answered "opening balance": the person
+  said it moved no money, not that its balance is wrong. It stays as a balance point of amount 0, so the row
+  after it is still checked against it (and a balance that does not chain still fails the proof).
 
 It runs inside the decision's own transaction (`held_rows.resolve_uncommitted`), is a function of the
 stored chain and the rows alone (running it twice changes nothing and writes nothing the second time),
@@ -33,6 +36,7 @@ from app.models.decision import DecidedVia, DecisionKind
 from app.models.held_transaction import PENDING, REJECTED, HeldTransaction
 from app.services.bank_balance import assess, closing_balance, statement_extent
 from app.services.decisions import record_decision
+from app.services.ingest.hold import OPENING_QUESTION
 
 
 def mark_positions(rows: list[dict[str, Any]]) -> None:
@@ -95,6 +99,10 @@ def _complete(row: dict[str, Any]) -> bool:
     return not parse_transaction_date(row["transaction_date"])[1]
 
 
+def _asked_opening(payload: dict[str, Any]) -> bool:
+    return not set(OPENING_QUESTION.values()).isdisjoint(payload.get("hold_reasons") or [])
+
+
 def _participants(
     chain: dict[str, Any], held: dict[Any, HeldTransaction],
 ) -> tuple[list[dict[str, Any]], int, int, int, list[dict[str, Any]]]:
@@ -114,7 +122,15 @@ def _participants(
             whole.append(_row(entry))
         elif h.status == REJECTED:
             rejected += 1
-            if h.payload.get("balance_cents") is not None:
+            if h.payload.get("balance_cents") is None:
+                continue
+            row = _row(h.payload)
+            if _asked_opening(h.payload) and row["transaction_date"]:
+                # No money and no direction: nothing is guessed about a row that moved nothing.
+                point = {**row, "amount_cents": 0, "type": None, "balance_point": True}
+                rows.append(point)
+                whole.append(point)
+            else:
                 with_figures += 1
         else:
             row = _row(h.payload)
@@ -124,6 +140,11 @@ def _participants(
             else:
                 rows.append(row)
                 whole.append(row)
+    # One chain is one currency: a balance in another currency than the rows says nothing about them.
+    if len({str(r["currency"]).strip().upper() for r in whole if str(r.get("currency") or "").strip()}) > 1:
+        with_figures += sum(1 for r in whole if r.get("balance_point"))
+        rows = [r for r in rows if not r.get("balance_point")]
+        whole = [r for r in whole if not r.get("balance_point")]
     return rows, blocking, rejected, with_figures, whole
 
 
@@ -133,6 +154,25 @@ def _digest(proof: dict[str, Any] | None, closing: dict[str, Any] | None) -> dic
         "state": p.get("state"), "basis": p.get("basis"), "steps": p.get("steps"), "reason": p.get("reason"),
         "closing_cents": (closing or {}).get("balance_cents"), "closing_date": (closing or {}).get("date"),
     }
+
+
+def _refresh_extent(
+    job: AnalysisJob, meta: dict[str, Any], chain: dict[str, Any], rows: list[dict[str, Any]], proof: dict[str, Any],
+) -> None:
+    """Store on the job the days and balances the rows now cover, and the digests other statements are matched on."""
+    from app.services.coverage import apply_period
+
+    extent = apply_period(statement_extent(rows), chain.get("period"), job.filename)
+    changed = extent is not None and extent != meta.get("statement_extent")
+    if changed:
+        meta["statement_extent"] = extent
+    old = meta.get("balance_proof") or {}
+    evidence = {k: proof[k] for k in ("content_sha", "points", "day_sha") if k in proof and k in old}
+    if any(old[k] != v for k, v in evidence.items()):
+        meta["balance_proof"] = {**old, **evidence}
+        changed = True
+    if changed:
+        job.result_metadata = dict(meta)
 
 
 async def reverify(db: AsyncSession, org_id: str, causes: dict[str, list[str]]) -> list[dict[str, Any]]:
@@ -175,15 +215,15 @@ async def reverify(db: AsyncSession, org_id: str, causes: dict[str, list[str]]) 
                 )
         closing = closing_balance(rows) if proof["basis"] else None
         if _digest(proof, closing) == _digest(old, meta.get("closing_balance") if (old or {}).get("basis") else None):
+            # Same proof, but an opening-balance answer (or taking it back) moves the balance the statement OPENS on,
+            # which is what joins it to the statement before it. That is kept current; no new verdict, no record.
+            if proof["basis"] and any(_asked_opening(h.payload) for h in held.values()):
+                _refresh_extent(job, meta, chain, rows, proof)
             continue
         before = _digest(old, meta.get("closing_balance"))
         if proof["basis"]:
-            from app.services.coverage import apply_period
-
             meta["closing_balance"] = closing
-            extent = apply_period(statement_extent(rows), chain.get("period"), job.filename)
-            if extent is not None:
-                meta["statement_extent"] = extent
+            _refresh_extent(job, meta, chain, rows, proof)
         decision = await record_decision(
             db, org_id=org_id, kind=DecisionKind.BALANCE_REVERIFICATION, target_type="analysis_job",
             target_id=job_id, outcome=proof["state"], decided_via=DecidedVia.SYSTEM, reason=proof["reason"],

@@ -180,9 +180,12 @@ def assess(
     if days != sorted(days):
         # Balances that chain only when the file is read against its own dates (a wrong direction can do that).
         return {**out, "reason": "bakiye zinciri satır tarihleriyle çelişiyor"}
-    if any(r.get("type") not in ("income", "expense") for r in ordered):
+    # A balance point (`balance_reverify`: an answered opening-balance row) moves no money, so it has no direction.
+    if any(r.get("type") not in ("income", "expense") and not r.get("balance_point") for r in ordered):
         return {**out, "reason": "bazı satırların yönü (giriş/çıkış) belli değil"}
     out.update(_evidence(ordered))
+    if _checked_by_carried_balance(ordered, c, recheck):
+        out["steps"] = steps = steps + 1
     if steps >= MIN_STEPS:
         if c.get("balance_check") != "unverified" and not recheck:
             return {**out, "state": "verified", "basis": "known"}
@@ -199,6 +202,19 @@ def assess(
         **out, "state": "weak", "basis": "assumed",
         "reason": f"yalnızca {steps} bakiye adımıyla doğrulandı",
     }
+
+
+def _checked_by_carried_balance(ordered: list[dict[str, Any]], counts: dict[str, Any], recheck: bool) -> bool:
+    """Whether a carry-over row skipped at ingest checks the first movement: its balance is exactly the one before it.
+
+    One more reconciling step, never a reason against the statement. Not counted where the reader could not verify the
+    chain itself, or where directions were read off the balances."""
+    if not recheck and (counts.get("balance_check") == "unverified" or any(r.get("direction_from_balance") for r in ordered)):
+        return False
+    first = ordered[0]
+    if first.get("balance_point"):
+        return False
+    return int(first["balance_cents"]) - _signed(first) in (counts.get("opening_balances") or [])
 
 
 def single_row(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -259,6 +275,8 @@ def _evidence(ordered: list[dict[str, Any]]) -> dict[str, Any]:
     """
     import hashlib
 
+    # The digests are of the statement's MOVEMENTS: a balance point is not one (nor is a carry-over skipped at ingest).
+    ordered = [r for r in ordered if not r.get("balance_point")]
     digest = hashlib.sha256(
         "|".join(sorted(
             f"{str(r['transaction_date'])[:10]};{r.get('amount_cents')};{r.get('type')};{r.get('balance_cents')}"

@@ -471,6 +471,10 @@ def _try_parse_csv(
         for i, r in enumerate(rows):
             if i in notmoves:
                 ledger.skip_summary(_ozet_metni(rows[i]), _ilk(rows[i], *date_keys), opening.get(i, ""))
+                carried = i in opening or (i == 0 and not _tutarli(r))
+                at_an_end = all(j in notmoves for j in range(i)) or all(j in notmoves for j in range(i + 1, len(rows)))
+                if carried and at_an_end and (bakiye := isaretli_kurus(_bakiye_hucresi(r))) is not None:
+                    ledger.opening_balances.append(bakiye)
                 continue
             tx = _csv_satiri(r, atlanan, yonler.get(i))
             if tx is None:
