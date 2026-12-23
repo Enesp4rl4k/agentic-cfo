@@ -6,10 +6,13 @@ from the organisation the user happens to be acting in:
 
 * `has_active_smmm(org)`: an active user holds an `smmm` membership of that organisation. The screens
   adapt to it (no "send to the accountant" when there is none; a suggestion to invite one).
-* `workload(user)`: for every organisation where THIS user is an `smmm`, what awaits them: entries in
-  the approval queue, the previous month's close, a briefing held for their release. Every query is
-  scoped to the organisation ids of the caller's own smmm memberships, so a company they merely belong
-  to in another role, and every company they do not belong to, contribute nothing.
+* `workload(user)`: for every organisation THIS user is a member of, in any role, their role in it, the
+  number of rows that wait for an answer and how old the data is (date of the latest bank movement and of
+  the latest finished upload). Where the role is `smmm`, also what awaits them as the accountant: entries in
+  the approval queue, the previous month's close, a briefing held for their release. Every query is scoped
+  to the organisation ids of the caller's own memberships, so a company they do not belong to contributes
+  nothing, and a removed membership takes its row with it on the next request. Counts and dates only: no
+  counterparty, account or amount.
 """
 from __future__ import annotations
 
@@ -19,14 +22,18 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.analysis_job import AnalysisJob, JobStatus
 from app.models.canonical_transaction import CanonicalTransaction
 from app.models.donem_kilidi import DonemKilidi
+from app.models.held_transaction import PENDING, HeldTransaction
 from app.models.organization import Organization, OrgMembership
 from app.models.outbox_message import HELD, OutboxMessage
 from app.models.smmm_onay import OnayDurumu, SMMMOnayKaydi
 from app.models.user import User, UserRole
 
 SMMM = UserRole.SMMM.value
+# The roles that may answer a waiting row; `api/access.WRITER_ROLES`, which a test holds this equal to.
+WRITERS = frozenset({"owner", "admin", "cfo", "smmm"})
 BRIEFING_SOURCE = "monday_briefing"
 
 
@@ -72,6 +79,10 @@ def previous_month(today: datetime | None = None) -> str:
     return f"{year}-{month:02d}"
 
 
+def _day(moment: datetime | None) -> str | None:
+    return moment.date().isoformat() if moment else None
+
+
 def _month_bounds(period: str) -> tuple[datetime, datetime]:
     year, month = int(period[:4]), int(period[5:7])
     nxt = (year + 1, 1) if month == 12 else (year, month + 1)
@@ -79,27 +90,69 @@ def _month_bounds(period: str) -> tuple[datetime, datetime]:
 
 
 async def workload(db: AsyncSession, user_id: str, *, today: datetime | None = None) -> dict[str, Any]:
-    """The caller's organisations as an accountant, each with the counts that await them."""
+    """The caller's organisations, each with their role, the counts that wait and the dates of the data.
+
+    `waiting` is what this person can act on: nothing on a viewer's or analyst's row. The accountant's own
+    queues are `None` (not 0) on a row whose role is not `smmm`: they are not counted there.
+    """
     orgs = (
         await db.execute(
-            select(Organization.id, Organization.name)
+            select(Organization.id, Organization.name, OrgMembership.role)
             .join(OrgMembership, OrgMembership.org_id == Organization.id)
-            .where(
-                OrgMembership.user_id == user_id, OrgMembership.role == SMMM, Organization.is_active.is_(True),
-            )
+            .where(OrgMembership.user_id == user_id, Organization.is_active.is_(True))
             .order_by(Organization.name)
         )
     ).all()
-    org_ids = [str(o.id) for o in orgs]
-    if not org_ids:
+    if not orgs:
         return {"organizations": [], "total_waiting": 0}
+    org_ids = [str(o.id) for o in orgs]
+    smmm_ids = [str(o.id) for o in orgs if str(o.role) == SMMM]
 
+    open_rows = {
+        str(o): int(n)
+        for o, n in (
+            await db.execute(
+                select(HeldTransaction.org_id, func.count())
+                .where(HeldTransaction.org_id.in_(org_ids), HeldTransaction.status == PENDING)
+                .group_by(HeldTransaction.org_id)
+            )
+        ).all()
+    }
+    last_movement = {
+        str(o): d
+        for o, d in (
+            await db.execute(
+                select(
+                    CanonicalTransaction.org_id,
+                    # a late row of a closed month is booked in an open one; its own date is `asil_tarih`
+                    func.max(func.coalesce(CanonicalTransaction.asil_tarih, CanonicalTransaction.transaction_date)),
+                )
+                .where(
+                    CanonicalTransaction.org_id.in_(org_ids),
+                    CanonicalTransaction.basis == "cash",
+                    CanonicalTransaction.ledger_status != "excluded",
+                    CanonicalTransaction.corrects_id.is_(None),
+                )
+                .group_by(CanonicalTransaction.org_id)
+            )
+        ).all()
+    }
+    last_upload = {
+        str(o): d
+        for o, d in (
+            await db.execute(
+                select(AnalysisJob.org_id, func.max(AnalysisJob.created_at))
+                .where(AnalysisJob.org_id.in_(org_ids), AnalysisJob.status == JobStatus.COMPLETED)
+                .group_by(AnalysisJob.org_id)
+            )
+        ).all()
+    }
     pending = {
         str(o): int(n)
         for o, n in (
             await db.execute(
                 select(SMMMOnayKaydi.org_id, func.count())
-                .where(SMMMOnayKaydi.org_id.in_(org_ids), SMMMOnayKaydi.durum == OnayDurumu.BEKLIYOR)
+                .where(SMMMOnayKaydi.org_id.in_(smmm_ids), SMMMOnayKaydi.durum == OnayDurumu.BEKLIYOR)
                 .group_by(SMMMOnayKaydi.org_id)
             )
         ).all()
@@ -110,7 +163,7 @@ async def workload(db: AsyncSession, user_id: str, *, today: datetime | None = N
             await db.execute(
                 select(OutboxMessage.org_id, func.count(func.distinct(OutboxMessage.source_ref)))
                 .where(
-                    OutboxMessage.org_id.in_(org_ids), OutboxMessage.source == BRIEFING_SOURCE,
+                    OutboxMessage.org_id.in_(smmm_ids), OutboxMessage.source == BRIEFING_SOURCE,
                     OutboxMessage.status == HELD,
                 )
                 .group_by(OutboxMessage.org_id)
@@ -123,7 +176,7 @@ async def workload(db: AsyncSession, user_id: str, *, today: datetime | None = N
         str(o)
         for (o,) in (
             await db.execute(
-                select(DonemKilidi.org_id).where(DonemKilidi.org_id.in_(org_ids), DonemKilidi.donem == period)
+                select(DonemKilidi.org_id).where(DonemKilidi.org_id.in_(smmm_ids), DonemKilidi.donem == period)
             )
         ).all()
     }
@@ -133,7 +186,7 @@ async def workload(db: AsyncSession, user_id: str, *, today: datetime | None = N
             await db.execute(
                 select(CanonicalTransaction.org_id)
                 .where(
-                    CanonicalTransaction.org_id.in_(org_ids),
+                    CanonicalTransaction.org_id.in_(smmm_ids),
                     CanonicalTransaction.transaction_date >= start,
                     CanonicalTransaction.transaction_date < end,
                     CanonicalTransaction.corrects_id.is_(None),
@@ -144,14 +197,21 @@ async def workload(db: AsyncSession, user_id: str, *, today: datetime | None = N
     }
     out = []
     for o in orgs:
-        oid = str(o.id)
-        to_close = oid in with_rows and oid not in closed
-        row = {
-            "org_id": oid, "name": o.name,
-            "pending_onay": pending.get(oid, 0),
-            "month_to_close": period if to_close else None,
-            "briefings_held": held.get(oid, 0),
+        oid, role = str(o.id), str(o.role)
+        row: dict[str, Any] = {
+            "org_id": oid, "name": o.name, "role": role, "read_only": role == UserRole.VIEWER.value,
+            "open_rows": open_rows.get(oid, 0),
+            "last_bank_movement_on": _day(last_movement.get(oid)),
+            "last_upload_on": _day(last_upload.get(oid)),
+            "pending_onay": None, "month_to_close": None, "briefings_held": None,
         }
-        row["waiting"] = row["pending_onay"] + (1 if to_close else 0) + row["briefings_held"]
+        waiting = row["open_rows"] if role in WRITERS else 0
+        if role == SMMM:
+            to_close = oid in with_rows and oid not in closed
+            row["pending_onay"] = pending.get(oid, 0)
+            row["month_to_close"] = period if to_close else None
+            row["briefings_held"] = held.get(oid, 0)
+            waiting += row["pending_onay"] + (1 if to_close else 0) + row["briefings_held"]
+        row["waiting"] = waiting
         out.append(row)
     return {"organizations": out, "total_waiting": sum(int(r["waiting"]) for r in out)}
