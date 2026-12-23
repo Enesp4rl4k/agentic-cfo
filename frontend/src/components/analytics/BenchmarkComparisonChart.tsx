@@ -25,6 +25,7 @@ import {
 } from "recharts";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import type { QuartilePosition } from "@/lib/benchmark-result";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -36,6 +37,8 @@ interface BenchmarkMetric {
   benchmark_p50: number | null;
   benchmark_p75: number | null;
   percentile: number | null;
+  /** The quartile, when the server states no numeric percentile. */
+  position?: QuartilePosition | null;
   unit: string;
   verdict: string;
   higher_is_better: boolean;
@@ -49,6 +52,13 @@ interface BenchmarkComparisonChartProps {
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
+
+/** A percentile to band by: the stated one, else the middle of the stated quartile (never displayed). */
+function bandOf(item: BenchmarkMetric): number | null {
+  if (item.percentile !== null) return item.percentile;
+  if (!item.position) return null;
+  return { bottom_25: 12, p25_p50: 37, p50_p75: 62, top_25: 87 }[item.position];
+}
 
 function getBarColor(pct: number | null, higherIsBetter: boolean): string {
   if (pct === null) return "#71717a";
@@ -178,7 +188,7 @@ function buildChartData(items: BenchmarkMetric[]): ChartDataPoint[] {
         p75Raw: item.benchmark_p75,
         percentile: item.percentile,
         unit: item.unit,
-        color: getBarColor(item.percentile, item.higher_is_better),
+        color: getBarColor(bandOf(item), item.higher_is_better),
         higherIsBetter: item.higher_is_better,
       };
     });
@@ -188,13 +198,13 @@ function buildChartData(items: BenchmarkMetric[]): ChartDataPoint[] {
 
 function SummaryScoreCard({ item }: { item: BenchmarkMetric }) {
   const { t } = useI18n();
-  const { label, icon: Icon, color } = getScoreLabel(item.percentile, item.higher_is_better);
+  const { label, icon: Icon, color } = getScoreLabel(bandOf(item), item.higher_is_better);
 
   return (
     <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
       <div
         className="w-1.5 h-10 rounded-full shrink-0"
-        style={{ backgroundColor: getBarColor(item.percentile, item.higher_is_better) }}
+        style={{ backgroundColor: getBarColor(bandOf(item), item.higher_is_better) }}
       />
       <div className="flex-1 min-w-0">
         <p className="text-xs font-medium truncate">{item.metric}</p>

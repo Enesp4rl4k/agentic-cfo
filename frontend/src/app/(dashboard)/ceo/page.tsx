@@ -22,7 +22,7 @@ import { OutlookChart }         from "@/components/ceo/OutlookChart";
 import { SWOTWidget }           from "@/components/ceo/SWOTWidget";
 import { DecisionBriefPanel } from "@/components/ui/decision-brief-panel";
 import { getDecisionBrief, getSemanticHistory, rebuildSemantic, approveDecisionBrief, type DecisionBrief, type SemanticPeriodSummary } from "@/lib/api/semantic";
-import { type CEOResult, type BoardSlide, type OKRObjective } from "@/components/ceo/types";
+import { type CEOResult, type BoardSlide } from "@/components/ceo/types";
 import { normalizeCEOResult, type CEOView } from "@/lib/ceo-result";
 import { SAMPLE_CEO_WIRE, isDemoMode } from "@/lib/demo-samples";
 import { useCompanyContextStore } from "@/store/companyContext";
@@ -465,10 +465,17 @@ export default function CEODashboardPage() {
               {display?.board_deck && <BoardDeckViewer slides={display.board_deck} />}
             </div>
             {display?.okr_status && (
-              <OKRWeightedScorecard
-                companyScore={display.okr_status.company_score}
-                objectives={display.okr_status.objectives as OKRObjective[]}
-              />
+              <div className="space-y-2">
+                <OKRWeightedScorecard
+                  companyScore={display.okr_status.company_score}
+                  objectives={display.okr_status.objectives}
+                />
+                {display.okr_status.unmeasured.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {t.roleDashboards.ceo.body.okrNoData.replace("{items}", display.okr_status.unmeasured.join("; "))}
+                  </p>
+                )}
+              </div>
             )}
           </div>
           {display?.outlook && <OutlookChart outlook={display.outlook} />}

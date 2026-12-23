@@ -915,6 +915,20 @@ export const tr: MessageTree = {
       strengths: "Güçlü Yönler",
       improvements: "Gelişim Alanları",
       loadError: "Kıyaslama verisi yüklenemedi",
+      metricNames: {
+        gross_margin: "Brüt Marj",
+        net_margin: "Net Marj",
+        ebitda_margin: "FAVÖK Marjı",
+        opex_to_revenue: "Gider / Ciro",
+      },
+      positions: {
+        bottom_25: "En alt çeyrek (P25 altı)",
+        p25_p50: "P25–P50 arası",
+        p50_p75: "P50–P75 arası",
+        top_25: "En üst çeyrek (P75 ve üstü)",
+      },
+      noData: "Veri yok",
+      company: "Şirket",
     },
     loadError: "Veri yüklenemedi",
     title: "Analitik ve Kıyaslama",
@@ -1244,6 +1258,8 @@ export const tr: MessageTree = {
         runAnalysis: "CEO analizini başlat",
         noCfoInputHint:
           "CEO analizi için önce CFO analisini çalıştırın — pipeline finansal veya teknoloji verisi olmadan çalışmaz.",
+        okrNoData:
+          "Veri yok: {items}. Sunucu puan hesabında bunları sıfır sayıyor.",
         refreshingSummary: "Özet yenileniyor…",
         refreshExecutiveSummary: "Yönetim özetini yenile",
         emptyState:

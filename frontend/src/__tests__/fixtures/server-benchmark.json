@@ -1,0 +1,80 @@
+{
+  "sector": "default",
+  "verified": false,
+  "metrics": {
+    "gross_margin": {
+      "benchmark": {
+        "metric": "gross_margin",
+        "sector": "default",
+        "median": 0.35,
+        "p25": 0.2,
+        "p50": 0.35,
+        "p75": 0.5,
+        "source": "Örnek varsayım: kaynağı doğrulanmadı",
+        "verified": false,
+        "last_updated": null
+      },
+      "company_value": 0.45,
+      "percentile_position": "p50_p75",
+      "vs_median_pct": 28.6,
+      "interpretation": "%45.0 olan brüt kâr marjıınız, sektör ortalamasının (%35.0) %29 üstünde. İyi performans.",
+      "recommendation": "Mevcut performansı koruyun, lider çeyreğe (%29 daha) ulaşabilirsiniz."
+    },
+    "net_margin": {
+      "benchmark": {
+        "metric": "net_margin",
+        "sector": "default",
+        "median": 0.06,
+        "p25": 0.02,
+        "p50": 0.06,
+        "p75": 0.12,
+        "source": "Örnek varsayım: kaynağı doğrulanmadı",
+        "verified": false,
+        "last_updated": null
+      },
+      "company_value": 0.02,
+      "percentile_position": "p25_p50",
+      "vs_median_pct": -66.7,
+      "interpretation": "%2.0 olan net kâr marjıınız, sektör ortalamasının (%6.0) biraz altında. Potansiyel var.",
+      "recommendation": "Net kâr marjı geliştirilerek sektör ortalamasına ulaşılabilir."
+    },
+    "ebitda_margin": {
+      "benchmark": {
+        "metric": "ebitda_margin",
+        "sector": "default",
+        "median": 0.12,
+        "p25": 0.072,
+        "p50": 0.12,
+        "p75": 0.168,
+        "source": "Örnek varsayım: kaynağı doğrulanmadı",
+        "verified": false,
+        "last_updated": null
+      },
+      "company_value": 0.12,
+      "percentile_position": "p50_p75",
+      "vs_median_pct": 0.0,
+      "interpretation": "%12.0 olan FAVÖK marjıınız, sektör ortalamasının (%12.0) %0 üstünde. İyi performans.",
+      "recommendation": "Mevcut performansı koruyun, lider çeyreğe (%0 daha) ulaşabilirsiniz."
+    },
+    "opex_to_revenue": {
+      "benchmark": {
+        "metric": "opex_to_revenue",
+        "sector": "default",
+        "median": 0.25,
+        "p25": 0.15,
+        "p50": 0.25,
+        "p75": 0.35,
+        "source": "Örnek varsayım: kaynağı doğrulanmadı",
+        "verified": false,
+        "last_updated": null
+      },
+      "company_value": 0.4,
+      "percentile_position": "top_25",
+      "vs_median_pct": 60.0,
+      "interpretation": "%40.0 olan gider/ciro oranıınız sektörün en iyi %25'inde. Sektör ortalamasının %60 üstünde.",
+      "recommendation": "Lider konumunuzu koruyun, rakip girişine karşı önlem alın."
+    }
+  },
+  "overall_score": 3.0,
+  "overall_label": "Sektörün üstünde"
+}

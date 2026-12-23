@@ -904,6 +904,20 @@ export type MessageTree = {
       strengths: string;
       improvements: string;
       loadError: string;
+      metricNames: {
+        gross_margin: string;
+        net_margin: string;
+        ebitda_margin: string;
+        opex_to_revenue: string;
+      };
+      positions: {
+        bottom_25: string;
+        p25_p50: string;
+        p50_p75: string;
+        top_25: string;
+      };
+      noData: string;
+      company: string;
     };
     loadError: string;
     title: string;
@@ -1219,6 +1233,7 @@ export type MessageTree = {
         summarizeFromCfo: string;
         runAnalysis: string;
         noCfoInputHint: string;
+        okrNoData: string;
         refreshingSummary: string;
         refreshExecutiveSummary: string;
         emptyState: string;
@@ -5778,6 +5793,20 @@ export const en: MessageTree = {
       strengths: "Strengths",
       improvements: "Areas for Improvement",
       loadError: "Benchmark data could not be loaded",
+      metricNames: {
+        gross_margin: "Gross margin",
+        net_margin: "Net margin",
+        ebitda_margin: "EBITDA margin",
+        opex_to_revenue: "Opex / revenue",
+      },
+      positions: {
+        bottom_25: "Bottom quartile (below P25)",
+        p25_p50: "Between P25 and P50",
+        p50_p75: "Between P50 and P75",
+        top_25: "Top quartile (P75 and above)",
+      },
+      noData: "No data",
+      company: "Company",
     },
     loadError: "Data could not be loaded",
     title: "Analytics & Benchmark",
@@ -6108,6 +6137,8 @@ export const en: MessageTree = {
         runAnalysis: "Start CEO analysis",
         noCfoInputHint:
           "Run the CFO analysis first — the CEO pipeline needs financial or tech data.",
+        okrNoData:
+          "No data: {items}. The server counts these as zero in the scores.",
         refreshingSummary: "Refreshing summary...",
         refreshExecutiveSummary: "Refresh executive summary",
         emptyState:
