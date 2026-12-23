@@ -321,7 +321,7 @@ async def test_alert_channel(
             router_svc = AlertRouter(escalate_threshold=0.9)
             decisions  = router_svc.process_alerts([alert])
             svc = NotificationService()
-            result = await svc.deliver(decisions, org_id=org_id, org_name="Test")
+            result = await svc.deliver(decisions, org_id=org_id, org_name="Test", connection_test=True)
             return {"data": {"channel": "slack", "result": result}, "error": None}
         except Exception:
             logger.exception("Slack test alert failed for org=%s", org_id)

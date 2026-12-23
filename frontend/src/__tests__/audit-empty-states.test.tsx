@@ -126,7 +126,7 @@ describe("/pilot for someone who is not an operator", () => {
 
 describe("/settings/alerts", () => {
   it("reads and saves the notification preferences the server has, and never claims a local save", async () => {
-    get.mockResolvedValue({ data: { data: { slack_webhook_url: null, email_recipients: ["a@x.com", "b@x.com"], daily_digest_enabled: true, channels: ["dashboard"] } } });
+    get.mockResolvedValue({ data: { data: { slack_webhook_url: null, email_recipients: ["a@x.com", "b@x.com"], outbound_enabled: true, channels: ["dashboard"] } } });
     put.mockRejectedValue(new Error("Bu işlem için yetkiniz yok."));
     render(<AlertsSettingsPage />);
     await waitFor(() => expect(get).toHaveBeenCalledWith("/notifications/preferences"));
@@ -137,5 +137,20 @@ describe("/settings/alerts", () => {
     expect(put.mock.calls[0][1]).toMatchObject({ email_recipients: ["a@x.com", "b@x.com"], channels: ["dashboard", "email"] });
     expect(await screen.findByText("Bu işlem için yetkiniz yok.")).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("Yerel olarak kaydedildi");
+  });
+
+  it("binds the outbound checkbox to outbound_enabled and leaves the daily digest alone", async () => {
+    get.mockResolvedValue({ data: { data: { email_recipients: [], outbound_enabled: false, daily_digest_enabled: true } } });
+    put.mockResolvedValue({ data: {} });
+    render(<AlertsSettingsPage />);
+    const box = await screen.findByRole("checkbox", { name: "Giden uyarıları etkinleştir" });
+    await waitFor(() => expect(box).not.toBeChecked());
+    expect(box).toHaveAccessibleDescription(/kritik uyarılar da buna dahildir/);
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    const sent = put.mock.calls[put.mock.calls.length - 1][1];
+    expect(sent).toMatchObject({ outbound_enabled: true });
+    expect(sent).not.toHaveProperty("daily_digest_enabled");
   });
 });

@@ -29,7 +29,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, literal, select
+from sqlalchemy import case, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import is_platform_operator
@@ -154,10 +154,15 @@ async def _checkpointer(production: bool) -> dict[str, Any]:
 
 async def _outbox(db: AsyncSession) -> dict[str, Any]:
     now = datetime.now(UTC)
+    # A row never tried is due from its not-before time (alert quiet hours), not from when it was written.
+    due_since = case(
+        (OutboxMessage.attempts == 0, func.coalesce(OutboxMessage.next_attempt_at, OutboxMessage.created_at)),
+        else_=OutboxMessage.created_at,
+    )
     stuck = (
         await db.execute(
             select(func.count()).select_from(OutboxMessage).where(
-                OutboxMessage.status == PENDING, OutboxMessage.created_at < now - OUTBOX_PENDING_MAX_AGE
+                OutboxMessage.status == PENDING, due_since < now - OUTBOX_PENDING_MAX_AGE
             )
         )
     ).scalar_one()

@@ -14,7 +14,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -62,6 +62,11 @@ class AlertPreference(Base):
     # Store the recipient phone number with country code (e.g. "+905551234567")
     whatsapp_number: Mapped[str | None] = mapped_column(
         String(30), nullable=True
+    )
+
+    # False: no alert goes out over any channel (in-app stays). Separate from the daily digest.
+    outbound_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
     )
 
     # Digest mode: True = one daily summary, False = real-time per alert

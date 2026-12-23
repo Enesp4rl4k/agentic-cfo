@@ -36,7 +36,7 @@ async def db():
 
 async def _prefs(db) -> None:
     db.add(AlertPreference(
-        org_id="org-1", slack_webhook_url=SLACK,
+        org_id="org-1", slack_webhook_url=SLACK, channels='["dashboard", "slack", "email"]',
         email_recipients=json.dumps(["a@x.com", "b@x.com", "c@x.com", "d@x.com"]),
     ))
     await db.commit()

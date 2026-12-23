@@ -35,7 +35,7 @@ from typing import Any
 
 from app.agents.orchestration.scan_support import active_orgs, kri_alert_words, kri_key
 from app.core import degraded
-from app.services import outbox
+from app.services import alert_policy, outbox
 from app.services.mail_text import alert_body, alert_subject
 
 logger = logging.getLogger(__name__)
@@ -447,7 +447,7 @@ class ProactiveAlertOrchestrator:
         if await self.db.get(ProactiveAlert, alert.alert_id) is not None:
             return  # redelivery of an alert already logged: the bell has it
 
-        level = {"critical": "critical", "high": "warning"}.get(alert.severity, "info")
+        level = alert_policy.level_of_severity(alert.severity)
         self.db.add(InAppNotification(
             org_id=alert.org_id,
             level=level,
@@ -476,12 +476,14 @@ class ProactiveAlertOrchestrator:
             severity=alert.severity,
             source="proactive_alert",
             source_ref=alert.alert_id,
+            not_before=alert_policy.kri_not_before(await self._preference(alert.org_id), alert.severity),
         )
 
     async def _dispatch_email(self, alert: AlertEvent) -> None:
         """E-postayi alici basina outbox'a yaz (en fazla 3 alici, eskisi gibi)."""
         if not self.db:
             raise RuntimeError("email: veritabani yok, outbox'a yazilamadi")
+        not_before = alert_policy.kri_not_before(await self._preference(alert.org_id), alert.severity)
         for address in (await self._get_alert_emails(alert.org_id))[:3]:
             await outbox.enqueue(
                 self.db,
@@ -492,6 +494,7 @@ class ProactiveAlertOrchestrator:
                 subject=alert_subject(alert.title), body=alert_body(alert.body),
                 source="proactive_alert",
                 source_ref=alert.alert_id,
+                not_before=not_before,
             )
 
     # ── Yardimci metodlar ──────────────────────────────────────────────────────
@@ -533,15 +536,8 @@ class ProactiveAlertOrchestrator:
             return None
 
     async def _get_alert_channels(self, org_id: str, severity: str) -> list[str]:
-        """Org'un alert kanallarini getir (tercihte tanimli hedefler)."""
-        channels = ["in_app"]  # Her zaman in-app
-        pref = await self._preference(org_id)
-        if pref:
-            if pref.slack_webhook_url and severity in ("critical", "high"):
-                channels.append("slack")
-            if pref.email_recipients and severity in ("critical", "high", "medium"):
-                channels.append("email")
-        return channels
+        """Org'un alert kanallari: tercih kapisi ve tanimli hedefler (`services/alert_policy.py`)."""
+        return alert_policy.kri_channels(await self._preference(org_id), severity)
 
     async def _get_slack_webhook(self, org_id: str) -> str | None:
         pref = await self._preference(org_id)

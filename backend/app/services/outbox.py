@@ -77,8 +77,11 @@ async def enqueue(
     held_reason: str | None = None,
     delivery_class: str = RELEASED,
     kind: str | None = None,
+    not_before: datetime | None = None,
 ) -> OutboxMessage:
     """Write the effect once. A row with the same key is returned unchanged.
+
+    `not_before` holds a pending row back until that instant (alert quiet hours).
 
     `delivery_class="immediate"` is for `app.services.outbox_immediate` only (its allowlist
     of template kinds is what makes it safe); the architecture test refuses anyone else."""
@@ -100,6 +103,7 @@ async def enqueue(
         status=HELD if held_reason else PENDING,
         attempts=0,
         last_error=held_reason,
+        next_attempt_at=not_before,
     )
     try:
         async with db.begin_nested():
@@ -144,12 +148,13 @@ async def enqueue_slack(
     severity: str,
     source: str,
     source_ref: str,
+    not_before: datetime | None = None,
 ) -> OutboxMessage:
     """A Slack message as an outbox row. The URL lives in the body; the recipient is its host."""
     body = json.dumps({"url": webhook_url, "title": title, "message": message, "severity": severity})
     return await enqueue(
         db, key=key, org_id=org_id, channel="slack", recipient=destination_host(webhook_url),
-        subject=title, body=body, source=source, source_ref=source_ref,
+        subject=title, body=body, source=source, source_ref=source_ref, not_before=not_before,
     )
 
 
@@ -182,11 +187,12 @@ async def enqueue_whatsapp(
     body: str,
     source: str,
     source_ref: str,
+    not_before: datetime | None = None,
 ) -> OutboxMessage:
     """A WhatsApp text to the organisation's configured number, as an outbox row."""
     return await enqueue(
         db, key=key, org_id=org_id, channel="whatsapp", recipient=number,
-        subject=subject, body=body, source=source, source_ref=source_ref,
+        subject=subject, body=body, source=source, source_ref=source_ref, not_before=not_before,
     )
 
 

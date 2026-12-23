@@ -28,6 +28,7 @@ export interface NotificationPreferences {
   slack_webhook_url: string | null;
   slack_channel: string | null;
   email_recipients: string[];
+  outbound_enabled: boolean;
   daily_digest_enabled: boolean;
   digest_hour_utc: number;
   quiet_hours_start: number | null;

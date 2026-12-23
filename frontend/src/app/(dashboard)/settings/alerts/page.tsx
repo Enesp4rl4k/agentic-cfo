@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/hooks/useI18n";
 import { DeliveryStatusCard } from "@/components/org/DeliveryStatusCard";
 
-/** The page's form: the server stores recipients as a list and "enabled" as the daily digest switch. */
+/** The page's form: the server stores recipients as a list and "enabled" as `outbound_enabled`. */
 type Prefs = {
   slack_webhook_url?: string;
   email_recipients?: string;
@@ -15,7 +15,7 @@ type Prefs = {
 type StoredPrefs = {
   slack_webhook_url?: string | null;
   email_recipients?: string[];
-  daily_digest_enabled?: boolean;
+  outbound_enabled?: boolean;
   channels?: string[];
 };
 
@@ -25,7 +25,7 @@ function toForm(stored: StoredPrefs): Prefs {
   return {
     slack_webhook_url: stored.slack_webhook_url ?? "",
     email_recipients: (stored.email_recipients ?? []).join(", "),
-    enabled: stored.daily_digest_enabled ?? true,
+    enabled: stored.outbound_enabled ?? true,
   };
 }
 
@@ -38,7 +38,7 @@ function toStored(prefs: Prefs): StoredPrefs {
   return {
     slack_webhook_url: slack,
     email_recipients: recipients,
-    daily_digest_enabled: Boolean(prefs.enabled),
+    outbound_enabled: Boolean(prefs.enabled),
     channels: ["dashboard", ...(recipients.length ? ["email"] : []), ...(slack ? ["slack"] : [])],
   };
 }
@@ -90,14 +90,18 @@ export default function AlertsSettingsPage() {
         </p>
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={Boolean(prefs.enabled)}
-          onChange={(e) => setPrefs((p) => ({ ...p, enabled: e.target.checked }))}
-        />
-        {a.enable}
-      </label>
+      <div className="space-y-1">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={Boolean(prefs.enabled)}
+            aria-describedby="outbound-hint"
+            onChange={(e) => setPrefs((p) => ({ ...p, enabled: e.target.checked }))}
+          />
+          {a.enable}
+        </label>
+        <p id="outbound-hint" className="text-xs text-muted-foreground">{a.enableHint}</p>
+      </div>
 
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="slack">{a.slackLabel}</label>
