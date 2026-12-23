@@ -13,7 +13,8 @@ import {
   Tooltip, Legend, ResponsiveContainer, BarChart, Bar, Cell,
 } from "recharts";
 import { apiClient } from "@/lib/api/client";
-import { formatPercent, formatNumber, getSeverityColorClass } from "@/lib/dashboard-utils";
+import { formatPercentLocale } from "@/lib/utils";
+import { formatNumber, getSeverityColorClass } from "@/lib/dashboard-utils";
 import { useAgentJob } from "@/hooks/useAgentJob";
 import { AgentJobPanel } from "@/components/ui/agent-job-panel";
 import { DomainPanel } from "@/components/domains/DomainPanel";
@@ -229,7 +230,7 @@ function TOCAnalysis({ processes }: TOCAnalysisProps) {
 // ── SLA overdue share ─────────────────────────────────────────────────────────
 
 function SLAOverdueCard({ overdue, total }: { overdue: number; total: number }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const rate = total > 0 ? overdue / total : 0;
   return (
     <div className="rounded-lg border border-border bg-card p-4">
@@ -244,7 +245,7 @@ function SLAOverdueCard({ overdue, total }: { overdue: number; total: number }) 
             .replace("{total}", String(total))}
         </span>
         <span className={`text-lg font-bold ${rate > 0.1 ? "text-red-400" : "text-green-400"}`}>
-          {formatPercent(rate)}
+          {formatPercentLocale(rate, locale)}
         </span>
       </div>
       <p className="mt-3 text-xs text-muted-foreground">

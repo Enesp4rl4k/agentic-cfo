@@ -14,6 +14,7 @@ import {
 import { useActiveCFOJob } from "@/hooks/useCompanyContext";
 import { useI18n } from "@/hooks/useI18n";
 import { apiClient } from "@/lib/api/client";
+import { formatShare } from "@/lib/format-amount";
 import { formatCurrency, formatPercent, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -90,10 +91,10 @@ function MacroCard({ data, loading }: { data: MacroSnapshot | null; loading: boo
   const metrics = [
     { label: "USD/TRY", value: data.usd_try, format: (v: number) => v.toFixed(2) },
     { label: "EUR/TRY", value: data.eur_try, format: (v: number) => v.toFixed(2) },
-    { label: t.analytics.macro.policyRate, value: data.policy_rate_pct, format: (v: number) => `${v.toFixed(1)}%` },
-    { label: t.analytics.macro.inflation, value: data.inflation_pct, format: (v: number) => `${v.toFixed(1)}%` },
-    { label: t.analytics.macro.ufe, value: data.ppi_pct, format: (v: number) => `${v.toFixed(1)}%` },
-    { label: t.analytics.macro.repoRate, value: data.repo_rate_pct, format: (v: number) => `${v.toFixed(1)}%` },
+    { label: t.analytics.macro.policyRate, value: data.policy_rate_pct, format: (v: number) => formatShare(v / 100, locale) },
+    { label: t.analytics.macro.inflation, value: data.inflation_pct, format: (v: number) => formatShare(v / 100, locale) },
+    { label: t.analytics.macro.ufe, value: data.ppi_pct, format: (v: number) => formatShare(v / 100, locale) },
+    { label: t.analytics.macro.repoRate, value: data.repo_rate_pct, format: (v: number) => formatShare(v / 100, locale) },
   ];
 
   return (
@@ -124,7 +125,7 @@ function MacroCard({ data, loading }: { data: MacroSnapshot | null; loading: boo
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
-        {t.analytics.macro.wacc}: {data.real_cost_of_capital === null ? t.analytics.macro.noData : `${data.real_cost_of_capital.toFixed(1)}%`}
+        {t.analytics.macro.wacc}: {data.real_cost_of_capital === null ? t.analytics.macro.noData : formatShare(data.real_cost_of_capital / 100, locale)}
       </p>
     </Card>
   );
@@ -133,6 +134,7 @@ function MacroCard({ data, loading }: { data: MacroSnapshot | null; loading: boo
 // ── Benchmark Metric Row ──────────────────────────────────────────────────────
 
 function BenchmarkMetricRow({ item }: { item: BenchmarkMetric }) {
+  const { locale } = useI18n();
   const pct = item.percentile ?? 50;
   const barColor =
     item.higher_is_better
@@ -141,7 +143,7 @@ function BenchmarkMetricRow({ item }: { item: BenchmarkMetric }) {
 
   const fmt = (v: number | null) => {
     if (v === null) return "—";
-    if (item.unit === "%") return `${(v * 100).toFixed(1)}%`;
+    if (item.unit === "%") return formatShare(v, locale);
     if (item.unit === "x") return `${v.toFixed(2)}x`;
     return v.toFixed(1);
   };

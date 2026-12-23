@@ -2,6 +2,7 @@
 
 import { TrendingUp, Target } from "lucide-react";
 import { formatPercent } from "@/lib/dashboard-utils";
+import { formatPercentLocale } from "@/lib/utils";
 import { type OKRObjective, fmt } from "./types";
 import { useI18n } from "@/hooks/useI18n";
 import type { MessageTree } from "@/lib/i18n";
@@ -28,7 +29,7 @@ function getMomentumIcon(momentum: string, t: MessageTree) {
 }
 
 export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <div className="rounded-lg border border-border bg-card p-6">
       <div className="mb-6 flex items-end justify-between">
@@ -57,7 +58,7 @@ export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardP
                     {getMomentumIcon(obj.momentum, t)}
                   </div>
                   <div className="flex gap-2 text-xs text-muted-foreground">
-                    <span>Ağırlık: {formatPercent(obj.weight)}</span>
+                    <span>Ağırlık: {formatPercentLocale(obj.weight, locale)}</span>
                     <span>Puan: {fmt(obj.score * 100, 0)}%</span>
                     <span className="font-semibold">
                       Ağ. Puan: {fmt(weightedScore * 100, 0)}%

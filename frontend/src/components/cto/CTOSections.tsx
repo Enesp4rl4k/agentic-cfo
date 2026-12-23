@@ -5,6 +5,7 @@ import { SectionCard, SeverityBadge } from "./SectionCard";
 import { healthColor, type InfraData, type TechDebtData, type IncidentData, type VelocityData } from "./types";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Trend icon ─────────────────────────────────────────────────────────────────
 
@@ -18,7 +19,7 @@ function TrendIcon({ trend }: { trend: string }) {
 // ── Infrastructure Cost ────────────────────────────────────────────────────────
 
 export function InfraSection({ data }: { data: InfraData }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const fmtCurrency = useCurrencyFormat();
   const fmtCents = (cents: number) => fmtCurrency(cents / 100);
   return (
@@ -27,7 +28,7 @@ export function InfraSection({ data }: { data: InfraData }) {
         {[
           { label: t.roleDashboards.cto.body.totalSpend, value: fmtCents(data.total_cost_cents) },
           { label: t.roleDashboards.cto.body.estWaste,  value: fmtCents(data.waste_estimate_cents), warning: data.waste_estimate_cents > 500000 },
-          { label: t.roleDashboards.cto.body.momChange,  value: data.mom_change_pct !== null ? `${data.mom_change_pct > 0 ? "+" : ""}${data.mom_change_pct.toFixed(1)}%` : "N/A" },
+          { label: t.roleDashboards.cto.body.momChange,  value: data.mom_change_pct !== null ? `${data.mom_change_pct > 0 ? "+" : ""}${formatShare(data.mom_change_pct / 100 || 0, locale)}` : "N/A" },
           { label: t.roleDashboards.cto.body.drivers,     value: `${data.top_cost_drivers.length} ${t.roleDashboards.cto.body.services}` },
         ].map((m) => (
           <div key={m.label} className="rounded-md bg-muted/40 p-3">
@@ -49,7 +50,7 @@ export function InfraSection({ data }: { data: InfraData }) {
               </div>
               <span className="w-32 truncate text-right text-xs text-muted-foreground">{d.service}</span>
               <span className="w-20 text-right font-mono text-xs text-foreground">{fmtCents(d.cost_cents)}</span>
-              <span className="w-10 text-right text-xs text-muted-foreground">{d.pct}%</span>
+              <span className="w-10 text-right text-xs text-muted-foreground">{formatShare(d.pct / 100, locale, Number.isInteger(d.pct) ? 0 : 1)}</span>
             </div>
           ))}
         </div>
@@ -78,7 +79,7 @@ export function InfraSection({ data }: { data: InfraData }) {
 // ── Technical Debt ─────────────────────────────────────────────────────────────
 
 export function TechDebtSection({ data }: { data: TechDebtData }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const scoreColor = healthColor(data.debt_score);
   return (
     <SectionCard title={t.roleDashboards.cto.sections.technicalDebt} icon={<GitBranch className="h-4 w-4 text-accent" aria-hidden="true" />}>
@@ -87,7 +88,7 @@ export function TechDebtSection({ data }: { data: TechDebtData }) {
           { label: t.roleDashboards.cto.body.debtScore,   value: `${data.debt_score.toFixed(1)}/10`, cls: scoreColor },
           { label: t.roleDashboards.cto.body.commits,      value: data.total_commits.toString() },
           { label: t.roleDashboards.cto.body.contributors, value: data.active_contributors.toString() },
-          { label: t.roleDashboards.cto.body.churnRate,   value: `${(data.churn_rate * 100).toFixed(1)}%` },
+          { label: t.roleDashboards.cto.body.churnRate,   value: formatShare(data.churn_rate, locale) },
         ].map((m) => (
           <div key={m.label} className="rounded-md bg-muted/40 p-3">
             <p className="text-[10px] uppercase text-muted-foreground">{m.label}</p>
@@ -121,14 +122,14 @@ export function TechDebtSection({ data }: { data: TechDebtData }) {
 // ── Incident & Reliability ─────────────────────────────────────────────────────
 
 export function IncidentSection({ data }: { data: IncidentData }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <SectionCard title={t.roleDashboards.cto.sections.incidentReliability} icon={<AlertTriangle className="h-4 w-4 text-yellow-400" aria-hidden="true" />}>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: t.roleDashboards.cto.body.total,        value: data.total_incidents.toString() },
           { label: "MTTR",         value: data.mttr_hours !== null ? `${data.mttr_hours.toFixed(1)}h` : "N/A", warning: (data.mttr_hours ?? 0) > 4 },
-          { label: t.roleDashboards.cto.body.slaBreaches, value: `${data.sla_breach_count} (${data.sla_breach_pct.toFixed(0)}%)`, warning: data.sla_breach_pct > 20 },
+          { label: t.roleDashboards.cto.body.slaBreaches, value: `${data.sla_breach_count} (${formatShare(Number(data.sla_breach_pct.toFixed(0)) / 100, locale, 0)})`, warning: data.sla_breach_pct > 20 },
           { label: t.roleDashboards.cto.body.trend,        value: data.trend.charAt(0).toUpperCase() + data.trend.slice(1) },
         ].map((m) => (
           <div key={m.label} className="rounded-md bg-muted/40 p-3">
@@ -157,15 +158,15 @@ export function IncidentSection({ data }: { data: IncidentData }) {
 // ── Engineering Velocity ───────────────────────────────────────────────────────
 
 export function VelocitySection({ data }: { data: VelocityData }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <SectionCard title={t.roleDashboards.cto.sections.engineeringVelocity} icon={<Zap className="h-4 w-4 text-yellow-400" aria-hidden="true" />}>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: t.roleDashboards.cto.body.avgVelocity,   value: `${data.avg_velocity} ${t.roleDashboards.cto.body.pts}` },
           { label: t.roleDashboards.cto.body.trend,          value: data.velocity_trend.charAt(0).toUpperCase() + data.velocity_trend.slice(1), icon: <TrendIcon trend={data.velocity_trend} /> },
-          { label: t.roleDashboards.cto.body.predictability, value: `${(data.predictability_score * 100).toFixed(0)}%`, warning: data.predictability_score < 0.70 },
-          { label: t.roleDashboards.cto.body.carryover,      value: `${(data.carryover_ratio * 100).toFixed(0)}%`,      warning: data.carryover_ratio > 0.20 },
+          { label: t.roleDashboards.cto.body.predictability, value: formatShare(data.predictability_score, locale, 0), warning: data.predictability_score < 0.70 },
+          { label: t.roleDashboards.cto.body.carryover,      value: formatShare(data.carryover_ratio, locale, 0), warning: data.carryover_ratio > 0.20 },
         ].map((m) => (
           <div key={m.label} className="rounded-md bg-muted/40 p-3">
             <p className="text-[10px] uppercase text-muted-foreground">{m.label}</p>
@@ -203,7 +204,7 @@ export function VelocitySection({ data }: { data: VelocityData }) {
                   />
                 </div>
                 <span className="w-10 text-right font-mono text-xs tabular-nums text-muted-foreground">
-                  {s.completion_rate_pct.toFixed(0)}%
+                  {formatShare(Number(s.completion_rate_pct.toFixed(0)) / 100, locale, 0)}
                 </span>
               </div>
             ))}
