@@ -1223,6 +1223,9 @@ async def _start_crons(ctx: dict[str, Any]) -> None:
     _worker_database_limits()
     await _verify_checkpointer(ctx)
     start_scheduler("worker")
+    from app.services import monday_email_queue
+
+    monday_email_queue.register("worker")  # nothing while MONDAY_EMAIL_ENABLED is off
 
 
 async def _stop_crons(ctx: dict[str, Any]) -> None:

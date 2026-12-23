@@ -4,6 +4,8 @@ GET  /api/v1/briefing/monday
      Returns the deterministic 3-sentence briefing grounded in the company's radar.
 POST /api/v1/briefing/monday/respond
      Records the SME owner's decision ("done" | "deferred" | "dismissed") into DecisionLog.
+GET  /api/v1/briefing/monday/email-preview
+     This week's short Monday e-mail as it would read (subject, text, HTML). Nothing is sent or queued.
 GET  /api/v1/briefing/monday/deliveries?briefing_id=
      What happened to the briefing's e-mails (sent, held, failed and why).
 POST /api/v1/briefing/monday/release
@@ -23,11 +25,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.access import may_read_decision_kind, require_writer
 from app.api.auth import get_current_user
 from app.api.contract import Envelope
+from app.config import get_settings
+from app.core.clock import business_today
 from app.database import get_db
 from app.models.decision import DecisionKind
 from app.models.organization import OrgMembership
 from app.models.user import User, UserRole
-from app.services import briefing_delivery
+from app.services import briefing_delivery, monday_email, monday_email_queue
 from app.services.acting_role import acting_role
 from app.services.briefing_answer import current_answer, key_for, previous_answer
 from app.services.monday_briefing import (
@@ -158,6 +162,26 @@ class BriefingReleaseRequest(BaseModel):
         default=None, max_length=64,
         description="Rakamlar değiştiyse: yanıttaki `fingerprint`; güncellenmiş metnin gönderilmesini onaylar.",
     )
+
+
+@router.get(
+    "/briefing/monday/email-preview",
+    summary="Haftalık e-postanın önizlemesi (göndermez)",
+    responses={
+        400: {"description": "Hesabınız bir şirkete bağlı değil."},
+        403: {"description": "Bu önizleme için yetkiniz yok."},
+    },
+)
+async def preview_monday_email(
+    user: User = Depends(require_writer),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """What this week's e-mail would say today. `data.email` is null when there is nothing known to write about."""
+    mail = await monday_email_queue.compose(db, _org(user), anchor=business_today())
+    email = None if mail is None else {
+        "subject": mail.subject, "text": monday_email.render_text(mail), "html": monday_email.render_html(mail),
+    }
+    return {"data": {"enabled": get_settings().monday_email_enabled, "email": email}, "error": None}
 
 
 @router.get(

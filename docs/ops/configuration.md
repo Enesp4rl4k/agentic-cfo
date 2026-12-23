@@ -144,6 +144,7 @@ starts without them, the pilot should not.
 | `NOTIFICATION_FROM` | `noreply@aicfo.app` | recommended | - | From address; its domain needs SPF and DKIM (docs/ops/mail.md). The display name is `BRAND_NAME` ("Tiphys") unless the value already has one ("Ad <adres>"); the language of a mail is the organisation locale, Turkish by default |
 | `OUTBOX_TRANSPORT` | `auto` | optional | WARN if `noop`; FATAL with APP_ENV production/staging when REGISTRATION_MODE=invite_only or verification is required | `noop` means no mail leaves the process |
 | `OUTBOX_KICK_ON_ENQUEUE` | True | optional | - |  |
+| `MONDAY_EMAIL_ENABLED` | False | optional | - | The short Monday e-mail (Monday 08:00 Europe/Istanbul). Each person must also opt in, and no store for that choice exists yet, so `true` alone sends nothing |
 | `EMAIL_VERIFICATION_REQUIRED` | True | recommended | FATAL with APP_ENV production/staging when no mail sender is configured (else WARN) | true needs a working mail sender |
 | `EMAIL_VERIFICATION_EXPIRE_HOURS` | 48 | optional | - |  |
 | `TRUSTED_PROXY_COUNT` | 0 | recommended | WARN if neither it nor the CIDRs are set | 1 behind Caddy; or use TRUSTED_PROXY_CIDRS |

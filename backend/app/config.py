@@ -210,11 +210,11 @@ class Settings(
     notification_from: str = "noreply@aicfo.app"
 
     # The outbox sender (app/services/outbox_transport.py), the only code that talks to a
-    # mail, WhatsApp, Slack or webhook endpoint. "auto": a recorded no-op in development
-    # (SQLite) and under pytest, live otherwise. "live" / "noop" force it.
+    # mail/WhatsApp/Slack/webhook endpoint. "auto": recorded no-op in dev and pytest; "live"/"noop" force.
     outbox_transport: str = "auto"
     # Deliver an immediate-class message (invite, password reset) as soon as it is written, not at the next five-minute pass.
     outbox_kick_on_enqueue: bool = True
+    monday_email_enabled: bool = False  # the short Monday e-mail (services/monday_email_queue.py)
 
     # A new account cannot sign in or act until its address is verified (owner decision). Turned off
     # by tests that are not about it; a deployment with no mail sender configured must also turn it off
