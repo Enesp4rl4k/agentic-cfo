@@ -87,6 +87,7 @@ def _generate_deterministic_sentences(
     history_only: bool = False,
     missing_essentials: tuple[str, ...] = (),
     action_week: int = 1,
+    approaching_estimated: bool = False,
 ) -> tuple[str, str, str]:
     """Build the canonical 3-sentence briefing from verified radar facts."""
     balance_known = starting_cash_cents is not None
@@ -158,9 +159,10 @@ def _generate_deterministic_sentences(
 
     # Sentence 2: Approaching Critical Liability
     if approaching_amount_cents > 0 and approaching_date:
+        estimated = "tahmini " if approaching_estimated else ""
         sentence_2 = (
             f"Bu haftanın en kritik yükümlülüğü, {approaching_date} vadeli "
-            f"{_fmt(approaching_amount_cents, currency)} tutarındaki {approaching_title} ödemesidir."
+            f"{estimated}{_fmt(approaching_amount_cents, currency)} tutarındaki {approaching_title} ödemesidir."
         )
     else:
         # "No tax shown" is not reassurance while no tax was entered: say that it was not entered.

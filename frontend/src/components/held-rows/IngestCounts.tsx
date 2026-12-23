@@ -85,7 +85,8 @@ export function IngestCounts({ ingest }: Readonly<{ ingest?: IngestSummary | nul
   const sentence = template
     .replace("{read}", String(ingest.rows_read))
     .replace("{saved}", String(totals?.state === "added" ? totals.active : ingest.processed ?? 0))
-    .replace("{held}", String(ingest.held ?? 0))
+    // Every row that waits for a person, whichever question it waits for: the same rows the note below breaks down.
+    .replace("{held}", String((ingest.held ?? 0) + (totals?.state === "added" ? totals.held_duplicates : 0)))
     .replace("{skipped}", String(skipped));
   const lines = ingest.skipped_lines ?? [];
   return (

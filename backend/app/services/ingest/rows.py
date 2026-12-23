@@ -337,6 +337,7 @@ def _csv_satiri(
         tx["raw_text"] += f"{chr(10)}[para birimi] çelişiyor: {r_lower[BELIRSIZ_PARA_SUTUNU]}"
     if yon.mismatch:
         tx["balance_mismatch"] = True      # its balance step does not reconcile: held on its own
+        tx["column_read"] = yon.read       # what the file's own column says: for the preview's balance check, never booked
     if yon.outside:
         tx["outside_chain"] = True         # no balance among rows that have one: held on its own
     if yon.note:

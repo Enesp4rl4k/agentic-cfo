@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { formatAmountText } from "@/lib/format-amount";
 import { formatDate } from "@/lib/format-date";
 import { useI18n } from "@/hooks/useI18n";
-import type { Onizleme, OnizlemeMutabakat, OnizlemeSatir } from "@/lib/api/veri";
+import type { BakiyeSutunu, Onizleme, OnizlemeMutabakat, OnizlemeSatir } from "@/lib/api/veri";
 import { DosyaToplamlari } from "./DosyaToplamlari";
 import { OlasiMukerrerBolumu } from "./OlasiMukerrerBolumu";
 import { anahtarlar, bekleyenDahilMetni, doldur, hesaplanamadiMetni, kararUyarisiMi, kodlamaParcasi, sutunKarariMetni, uyariMetni } from "./onizleme-metin";
@@ -188,9 +188,10 @@ export function OnizlemeKarti({
           </Bolum>
         )}
 
-        {onizleme.mutabakat.length > 0 && (
+        {(onizleme.mutabakat.length > 0 || onizleme.bakiye_sutunu) && (
           <Bolum baslik={o.reconTitle}>
             <ul className="space-y-1 text-sm">
+              {onizleme.bakiye_sutunu && <BakiyeKontrolu b={onizleme.bakiye_sutunu} />}
               {onizleme.mutabakat.map((m, i) => <Mutabakat key={mutabakatAnahtarlari[i]} m={m} />)}
             </ul>
           </Bolum>
@@ -252,6 +253,32 @@ export function OnizlemeKarti({
       </Card>
     </li>
   );
+
+  function BakiyeKontrolu({ b }: { b: BakiyeSutunu }) {
+    const c = o.columnRecon;
+    if (b.durum === "kontrol_edilemedi") {
+      return <li>{doldur(c.cannot, { reason: (c.reasons as Record<string, string>)[b.neden] ?? b.neden })}</li>;
+    }
+    const para = (v: string | null) => formatAmountText(v, b.para, yerel);
+    // The closing matches and only a balance in between does not: a "difference ₺0" would say nothing.
+    const sablon = b.acilis === null
+      ? (b.durum === "tutuyor" ? c.openingWaits : Number(b.fark) === 0 ? c.openingWaitsBetween : c.openingWaitsOff)
+      : b.durum === "tutuyor" ? c.ok : Number(b.fark) === 0 ? c.between : c.off;
+    const cumle = doldur(b.para ? sablon : sablon.replace(/^\{currency\}:\s*/, ""), {
+      currency: b.para, opening: para(b.acilis), movements: para(b.hareket_toplami), expected: para(b.beklenen_kapanis),
+      closing: para(b.kapanis), difference: para(b.fark),
+    });
+    const dahil = bekleyenDahilMetni({ bekleyen_dahil: b.bekleyen_dahil } as OnizlemeMutabakat, o);
+    return (
+      <li>
+        <span className={b.durum === "tutmuyor" ? "font-medium text-warning" : undefined}>
+          {satirBasi(cumle, yerel)}
+          {b.durum === "tutmuyor" && b.satir !== null && ` ${doldur(c.firstLine, { line: b.satir })}`}
+        </span>
+        {dahil && <span className="mt-0.5 block text-xs text-muted-foreground">{dahil}</span>}
+      </li>
+    );
+  }
 
   function Mutabakat({ m }: { m: OnizlemeMutabakat }) {
     const r = o.recon;

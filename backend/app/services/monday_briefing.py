@@ -248,6 +248,7 @@ async def assemble_monday_briefing(
         approaching_title=approaching_title,
         approaching_amount_cents=approaching_amount,
         approaching_date=approaching_date,
+        approaching_estimated=bool(top_payable) and top_payable.get("basis") == "estimated",
         action_title=action_title,
         action_detail=action_detail,
         action_amount_cents=action_amount,
