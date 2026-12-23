@@ -34,13 +34,12 @@ import {
   type ProposedSettlement,
 } from "@/lib/api/ledger";
 import { decidePlanChange, listPlanChanges, withdrawPlanChange } from "@/lib/api/planChanges";
+import { formatDate } from "@/lib/format-date";
 
 const SETTLEMENTS_KEY = ["ledger-settlements"];
 const DUPLICATES_KEY = ["ledger-duplicates"];
 const SUMMARY_KEY = ["ledger-summary"];
 const PLAN_KEY = ["plan-changes", "pending"];
-
-const day = (iso: string) => iso.slice(0, 10);
 
 /**
  * Pending approvals: what the system would not decide alone. A bank movement that may close an
@@ -67,7 +66,7 @@ export default function OnayPage() {
 }
 
 function OnayContent() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const copy = t.onay;
   const ledger = t.ledger;
   const fmt = useCurrencyFormat();
@@ -156,7 +155,7 @@ function OnayContent() {
       kind: copy.kindSettlement,
       title: `${s.row.description ?? copy.noCounterparty} → ${s.item.counterparty ?? s.item.description ?? copy.noCounterparty}`,
       amount: fmt(s.row.amount_cents / 100),
-      meta: `${day(s.row.transaction_date)}${s.item.due_date ? ` · ${copy.dueOn.replace("{date}", day(s.item.due_date))}` : ""}`,
+      meta: `${formatDate(s.row.transaction_date, locale)}${s.item.due_date ? ` · ${copy.dueOn.replace("{date}", formatDate(s.item.due_date, locale))}` : ""}`,
       options: [
         { label: ledger.settleYes, run: () => resolveSettlement(s.id, "confirm").then(refreshed) },
         { label: ledger.settleNo, run: () => resolveSettlement(s.id, "reject").then(refreshed) },
@@ -178,7 +177,7 @@ function OnayContent() {
       kind: copy.kindDuplicate,
       title: row.description ?? copy.noCounterparty,
       amount: fmt(row.amount_cents / 100),
-      meta: day(row.transaction_date),
+      meta: formatDate(row.transaction_date, locale),
       options: [
         { label: ledger.exclude, run: () => resolveDuplicate(row.id, "exclude").then(refreshed) },
         { label: ledger.keep, run: () => resolveDuplicate(row.id, "keep").then(refreshed) },
@@ -293,7 +292,7 @@ function OnayContent() {
                     <p className="tc-eyebrow text-[11px] text-muted-foreground">{copy.movement}</p>
                     <p className="text-sm font-medium">{s.row.description ?? copy.noCounterparty}</p>
                     <p className="tc-mono text-sm text-muted-foreground">
-                      {day(s.row.transaction_date)} · {fmt(s.row.amount_cents / 100)}
+                      {formatDate(s.row.transaction_date, locale)} · {fmt(s.row.amount_cents / 100)}
                     </p>
                   </div>
                   <div className="space-y-1 rounded-lg border border-border p-3">
@@ -301,7 +300,7 @@ function OnayContent() {
                     <p className="text-sm font-medium">{s.item.counterparty ?? s.item.description ?? copy.noCounterparty}</p>
                     <p className="tc-mono text-sm text-muted-foreground">
                       {fmt(s.item.amount_cents / 100)}
-                      {s.item.due_date ? ` · ${copy.dueOn.replace("{date}", day(s.item.due_date))}` : ""}
+                      {s.item.due_date ? ` · ${copy.dueOn.replace("{date}", formatDate(s.item.due_date, locale))}` : ""}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2 sm:col-span-2">
@@ -356,7 +355,7 @@ function OnayContent() {
                   <div>
                     <p className="text-sm font-medium">{row.description ?? copy.noCounterparty}</p>
                     <p className="tc-mono text-sm text-muted-foreground">
-                      {day(row.transaction_date)} · {fmt(row.amount_cents / 100)}
+                      {formatDate(row.transaction_date, locale)} · {fmt(row.amount_cents / 100)}
                     </p>
                     {row.matches?.map((m) => (
                       <p key={m.id} className="mt-1 text-xs text-muted-foreground">

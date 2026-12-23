@@ -17,6 +17,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { metricChipLabel } from "@/lib/metric-label";
 import type { ContextSummary } from "@/lib/api/context";
 import type { CompanyContext } from "@/lib/api/context";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -80,7 +81,7 @@ function detectCrossInsights(
       id: "talent-cash-cascade",
       severity: runwayClass === "critical" ? "critical" : "high",
       title: "Yetenek-Nakit Kaskadı",
-      description: `Nakit ${runwayMonths.toFixed(1)} aylık runway, %${(attritionRate*100).toFixed(0)} attrition ve düşük mühendislik hızı aynı anda gerçekleşiyor. Üçünün bir arada olması öncelikli ele alınması gereken bir durum.`,
+      description: `Nakit ${runwayMonths.toFixed(1)} aylık runway, ${formatShare(attritionRate, "tr-TR", 0)} attrition ve düşük mühendislik hızı aynı anda gerçekleşiyor. Üçünün bir arada olması öncelikli ele alınması gereken bir durum.`,
       domains: ["CFO", "CHRO", "CTO"],
       recommendation: "Üç sinyal aynı anda var: nakit baskısı, kilit çalışan kaybı riski ve teslim hızında düşüş. Maliyet, çalışanı elde tutma ve hız alanları ayrı ayrı karara bağlanabilir; sırayı siz belirlersiniz.",
       chatPrompt: "Nakit sıkışması, yüksek attrition ve düşük mühendislik hızı aynı anda yaşanıyor. Hangi önlemi önce almalıyım?",
@@ -115,7 +116,7 @@ function detectCrossInsights(
       id: "growth-efficiency-crisis",
       severity: "high",
       title: "Büyüme Verimliliği Krizi",
-      description: `Brüt marj %${(grossMargin*100).toFixed(1)} ile düşük seyrederken pazarlama verimliliği de kritik seviyede. Müşteri kazanımı pahalılaşıyor, marjlar eriyiyor.`,
+      description: `Brüt marj ${formatShare(grossMargin, "tr-TR")} ile düşük seyrederken pazarlama verimliliği de kritik seviyede. Müşteri kazanımı pahalılaşıyor, marjlar eriyiyor.`,
       domains: ["CFO", "CMO"],
       recommendation: "Pazarlama getirisi kanallar arasında farklı; en yüksek getirili kanalla diğerleri arasındaki fark bütçe dağılımı kararının dayanağıdır.",
       chatPrompt: "Düşük brüt marj ve zayıf pazarlama verimliliği aynı anda var. Büyümeyi nasıl kârlı hale getirebilirim?",
@@ -179,7 +180,7 @@ function detectCrossInsights(
       id: "opex-margin-squeeze",
       severity: "high",
       title: "Faaliyet Gideri Baskısı",
-      description: `Net marj %${(netMargin*100).toFixed(1)} iken faaliyet giderleri cironun %${(opexRatio*100).toFixed(0)}'unu oluşturuyor. Kârlılık tehdit altında.`,
+      description: `Net marj ${formatShare(netMargin, "tr-TR")} iken faaliyet giderleri cironun ${formatShare(opexRatio, "tr-TR", 0)}'unu oluşturuyor. Kârlılık tehdit altında.`,
       domains: ["CFO"],
       recommendation: "Net marj, en büyük 3 gider kalemindeki değişime duyarlıdır; bu kalemlerin her biri faaliyet giderlerinin belirleyicisidir.",
       chatPrompt: "Net marjım çok düşük, faaliyet giderlerim yüksek. Hangi gider kalemini önce kısmalıyım?",

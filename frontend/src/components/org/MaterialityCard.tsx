@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCentsFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
 import { acknowledgeMateriality, getMateriality, setMateriality, type Materiality } from "@/lib/api/scale";
+import { formatDate } from "@/lib/format-date";
 
 const KEY = ["materiality"] as const;
 
@@ -19,7 +20,7 @@ const KEY = ["materiality"] as const;
  * anyone else the server answers without a proposal and the card renders nothing.
  */
 export function MaterialityCard() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const m = t.scale.materiality;
   const qc = useQueryClient();
   const { data, isLoading, isError } = useQuery({ queryKey: KEY, queryFn: getMateriality, retry: false });
@@ -139,7 +140,7 @@ export function MaterialityCard() {
             {history.map((h) => (
               <li key={h.decided_at} className="text-xs text-muted-foreground">
                 {m.historyLine
-                  .replace("{date}", h.decided_at.slice(0, 10))
+                  .replace("{date}", formatDate(h.decided_at, locale))
                   .replace("{who}", h.decided_by ?? "-")
                   .replace("{from}", h.from_cents != null ? cents(h.from_cents) : "-")
                   .replace("{to}", h.to_cents != null ? cents(h.to_cents) : "-")}

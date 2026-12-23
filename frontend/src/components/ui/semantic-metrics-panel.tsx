@@ -28,7 +28,7 @@ export function SemanticMetricsPanel({
   className,
   maxItems = 12,
 }: SemanticMetricsPanelProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const numeric = metrics.filter((m) => m.value != null);
   if (numeric.length === 0) return null;
 
@@ -70,7 +70,7 @@ export function SemanticMetricsPanel({
               />
             </div>
             <p className="mt-1 text-lg font-semibold tabular-nums">
-              {formatMetricValue(m, { yes: t.evidenceUi.yes, no: t.evidenceUi.no })}
+              {formatMetricValue(m, { yes: t.evidenceUi.yes, no: t.evidenceUi.no }, locale)}
             </p>
           </Link>
         ))}

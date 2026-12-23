@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { ProvenanceBadge } from "@/components/ui/provenance-badge";
 import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import type { ProvenanceBlock } from "@/types";
+import { formatDate, formatDateRange } from "@/lib/format-date";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -54,10 +56,10 @@ interface TaxData extends Partial<LegacyEstimate> {
 }
 
 /** The months the totals cover: a year's figures are not "December's". */
-function periodLabel(tax: TaxData): string {
+function periodLabel(tax: TaxData, locale: string): string {
   const { start, end } = tax.period ?? {};
   if (!start || !end) return tax.reference_month;
-  return start === end ? start : `${start} – ${end}`;
+  return start === end ? formatDate(start, locale) : formatDateRange(start, end, locale);
 }
 
 // ── Summary KPI strip ─────────────────────────────────────────────────────────
@@ -68,7 +70,7 @@ function isLegacy(tax: TaxData): tax is TaxData & LegacyEstimate {
 
 function TaxKPIStrip({ tax, prov }: { tax: TaxData & LegacyEstimate; prov?: ProvenanceBlock }) {
   const fmt = useCurrencyFormat();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { kpi } = t.tax;
 
   const items = [
@@ -95,13 +97,13 @@ function TaxKPIStrip({ tax, prov }: { tax: TaxData & LegacyEstimate; prov?: Prov
     {
       label: kpi.corporate,
       value: fmt(tax.corporate.corporate_tax_estimate / 100),
-      sub: kpi.effectiveRate.replace("{rate}", String(tax.corporate.effective_rate)),
+      sub: kpi.effectiveRate.replace("{rate}", formatShare(tax.corporate.effective_rate / 100, locale, Number.isInteger(tax.corporate.effective_rate) ? 0 : 1)),
       color: "text-foreground",
     },
     {
       label: kpi.total,
       value: fmt(tax.total_tax_burden / 100),
-      sub: periodLabel(tax),
+      sub: periodLabel(tax, locale),
       color: "text-destructive",
     },
     ...(tax.paid
@@ -171,7 +173,7 @@ function NotComputed({ tax, prov }: { tax: TaxData; prov?: ProvenanceBlock }) {
 
 function PaymentCalendar({ payments }: { payments: PaymentItem[] }) {
   const fmt = useCurrencyFormat();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { calendar } = t.tax;
 
   if (!payments.length) {
@@ -224,7 +226,7 @@ function PaymentCalendar({ payments }: { payments: PaymentItem[] }) {
                   ? calendar.verified
                   : calendar.unverified}
                 {p.source_label && p.checked_on
-                  ? ` · ${calendar.source.replace("{source}", p.source_label).replace("{date}", p.checked_on)}`
+                  ? ` · ${calendar.source.replace("{source}", p.source_label).replace("{date}", formatDate(p.checked_on, locale))}`
                   : ""}
               </p>
               {p.applicability && <p className="text-xs text-muted-foreground">{p.applicability}</p>}
@@ -244,7 +246,7 @@ function PaymentCalendar({ payments }: { payments: PaymentItem[] }) {
                   : daysUntil === 0
                   ? calendar.today
                   : calendar.overdue}
-                {" · "}{p.due_date}
+                {" · "}{formatDate(p.due_date, locale)}
               </p>
             </div>
           </div>
@@ -258,7 +260,7 @@ function PaymentCalendar({ payments }: { payments: PaymentItem[] }) {
 
 function TaxBreakdown({ tax }: { tax: TaxData & LegacyEstimate }) {
   const fmt = useCurrencyFormat();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { breakdown } = t.tax;
   const rows = [
     { label: breakdown.rows.outputVat, amount: tax.vat.output_vat, positive: false },
@@ -279,7 +281,7 @@ function TaxBreakdown({ tax }: { tax: TaxData & LegacyEstimate }) {
       <div className="border-b border-border px-4 py-3">
         <h2 className="text-sm font-medium">{breakdown.heading}</h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          {breakdown.subtitle.replace("{month}", periodLabel(tax))}
+          {breakdown.subtitle.replace("{month}", periodLabel(tax, locale))}
         </p>
       </div>
       <div className="overflow-x-auto">
@@ -355,7 +357,7 @@ export default function TaxPage() {
   const searchParams = useSearchParams();
   const jobId = searchParams.get("job");
   const { data: dashboard, isLoading, isError, error } = useDashboard(jobId);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { noTax, advisorCommentary } = t.tax;
 
   // A refused or failed request is not "no data": 403 says no permission, anything else says it failed.
@@ -403,7 +405,7 @@ export default function TaxPage() {
       <div>
         <h1 className="text-lg font-semibold tracking-tight">{t.tax.title}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          {(isLegacy(tax) ? t.tax.subtitle : t.tax.subtitleCalendar).replace("{month}", periodLabel(tax))}
+          {(isLegacy(tax) ? t.tax.subtitle : t.tax.subtitleCalendar).replace("{month}", periodLabel(tax, locale))}
         </p>
       </div>
 

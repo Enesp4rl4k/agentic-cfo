@@ -26,6 +26,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -68,9 +69,9 @@ function getScoreLabel(pct: number | null, higherIsBetter: boolean) {
   return { label: "Alt çeyrekte", icon: TrendingDown, color: "text-red-400" };
 }
 
-function formatValue(value: number | null, unit: string): string {
+function formatValue(value: number | null, unit: string, locale: string): string {
   if (value === null) return "—";
-  if (unit === "%") return `${(value * 100).toFixed(1)}%`;
+  if (unit === "%") return formatShare(value, locale);
   if (unit === "x") return `${value.toFixed(2)}x`;
   if (unit === "TL" || unit === "₺") {
     if (Math.abs(value) >= 1_000_000) return `₺${(value / 1_000_000).toFixed(1)}M`;
@@ -87,6 +88,7 @@ function CustomTooltip({ active, payload, label }: {
   payload?: Array<{ name: string; value: number; payload: ChartDataPoint }>;
   label?: string;
 }) {
+  const { locale } = useI18n();
   if (!active || !payload || !payload.length) return null;
   const data = payload[0]?.payload;
   if (!data) return null;
@@ -98,17 +100,17 @@ function CustomTooltip({ active, payload, label }: {
         <div className="flex justify-between gap-4">
           <span className="text-muted-foreground">Şirket:</span>
           <span className="font-mono font-semibold text-primary">
-            {formatValue(data.companyRaw, data.unit)}
+            {formatValue(data.companyRaw, data.unit, locale)}
           </span>
         </div>
         <div className="flex justify-between gap-4">
           <span className="text-muted-foreground">Sektör Medyanı:</span>
-          <span className="font-mono">{formatValue(data.p50Raw, data.unit)}</span>
+          <span className="font-mono">{formatValue(data.p50Raw, data.unit, locale)}</span>
         </div>
         <div className="flex justify-between gap-4">
           <span className="text-muted-foreground">P25 / P75:</span>
           <span className="font-mono text-xs">
-            {formatValue(data.p25Raw, data.unit)} / {formatValue(data.p75Raw, data.unit)}
+            {formatValue(data.p25Raw, data.unit, locale)} / {formatValue(data.p75Raw, data.unit, locale)}
           </span>
         </div>
         {data.percentile !== null && (
@@ -187,7 +189,7 @@ function buildChartData(items: BenchmarkMetric[]): ChartDataPoint[] {
 // ── Summary Score Cards ────────────────────────────────────────────────────────
 
 function SummaryScoreCard({ item }: { item: BenchmarkMetric }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { label, icon: Icon, color } = getScoreLabel(item.percentile, item.higher_is_better);
 
   return (
@@ -205,10 +207,10 @@ function SummaryScoreCard({ item }: { item: BenchmarkMetric }) {
       </div>
       <div className="text-right shrink-0">
         <p className="text-sm font-mono font-semibold text-primary">
-          {formatValue(item.company_value, item.unit)}
+          {formatValue(item.company_value, item.unit, locale)}
         </p>
         <p className="text-[10px] text-muted-foreground">
-          {t.sweepMisc.median}: {formatValue(item.benchmark_p50, item.unit)}
+          {t.sweepMisc.median}: {formatValue(item.benchmark_p50, item.unit, locale)}
         </p>
       </div>
     </div>

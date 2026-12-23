@@ -26,7 +26,7 @@ import { CurrencyScope, useCurrencyFormat, useCurrencySymbol } from "@/hooks/use
 import { effectiveCurrencyOf } from "@/lib/effective-currency";
 import { apiClient } from "@/lib/api/client";
 import { formatPercentLocale, cn } from "@/lib/utils";
-import { formatCompactTick } from "@/lib/format-amount";
+import { formatCompactTick, formatShare } from "@/lib/format-amount";
 import { useOrgLocale } from "@/hooks/useOrgLocale";
 import { FigureSplit } from "@/components/ledger/FigureParts";
 import { ProvenanceBadge } from "@/components/ui/provenance-badge";
@@ -230,7 +230,7 @@ function OpExDrillDown({ pnl }: { pnl: PnLData }) {
                   </div>
                 </div>
                 <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                  {item.pct.toFixed(0)}%
+                  {formatShare(item.pct / 100, locale, 0)}
                 </span>
               </div>
             ))}
@@ -575,7 +575,7 @@ function percentileColor(pos: string): { bar: string; badge: string; text: strin
 
 function BenchmarkMetricRow({ metricKey, data }: { metricKey: string; data: BenchmarkMetric }) {
   const [expanded, setExpanded] = useState(false);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const bench = t.pnl.benchmark;
 
   const colors = percentileColor(data.percentile_position);
@@ -585,8 +585,8 @@ function BenchmarkMetricRow({ metricKey, data }: { metricKey: string; data: Benc
     : data.percentile_position === "p50_p75" ? bench.percentile.p50p75
     : data.percentile_position === "p25_p50" ? bench.percentile.p25p50
     : bench.percentile.bottom25;
-  const companyPct = (data.company_value * 100).toFixed(1);
-  const medianPct  = (data.benchmark.p50 * 100).toFixed(1);
+  const companyPct = formatShare(data.company_value, locale);
+  const medianPct  = formatShare(data.benchmark.p50, locale);
   const delta      = data.vs_median_pct;
 
   // Position on the bar: 0..1 where p25=0.25, p75=0.75
@@ -609,9 +609,9 @@ function BenchmarkMetricRow({ metricKey, data }: { metricKey: string; data: Benc
         {/* Company vs benchmark bar */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1">
-            <span>P25: {(data.benchmark.p25 * 100).toFixed(0)}%</span>
-            <span>{bench.median}: {medianPct}%</span>
-            <span>P75: {(data.benchmark.p75 * 100).toFixed(0)}%</span>
+            <span>P25: {formatShare(data.benchmark.p25, locale, 0)}</span>
+            <span>{bench.median}: {medianPct}</span>
+            <span>P75: {formatShare(data.benchmark.p75, locale, 0)}</span>
           </div>
           <div className="relative h-2 w-full rounded-full bg-muted/40">
             {/* P25–P75 range bar */}
@@ -631,16 +631,16 @@ function BenchmarkMetricRow({ metricKey, data }: { metricKey: string; data: Benc
             <div
               className={cn("absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full ring-2 ring-background shadow-sm", colors.bar)}
               style={{ left: `calc(${companyPos * 100}% - 5px)` }}
-              title={`${label}: ${companyPct}%`}
+              title={`${label}: ${companyPct}`}
             />
           </div>
         </div>
 
         {/* Company value */}
         <div className="w-20 text-right shrink-0">
-          <p className={cn("text-sm font-bold tabular-nums", colors.text)}>{companyPct}%</p>
+          <p className={cn("text-sm font-bold tabular-nums", colors.text)}>{companyPct}</p>
           <p className={cn("text-[10px]", delta >= 0 ? "text-emerald-400" : "text-red-400")}>
-            {delta >= 0 ? "+" : ""}{delta.toFixed(1)}% {bench.vsMedian}
+            {delta >= 0 ? "+" : ""}{formatShare(delta / 100, locale)} {bench.vsMedian}
           </p>
         </div>
 
