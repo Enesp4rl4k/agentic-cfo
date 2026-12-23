@@ -3198,6 +3198,7 @@ export type MessageTree = {
     title: string;
     subtitle: string;
     enable: string;
+    enableHint: string;
     slackLabel: string;
     slackPlaceholder: string;
     emailLabel: string;
@@ -8242,6 +8243,8 @@ export const en: MessageTree = {
     title: "Alert settings",
     subtitle: "Route SLA breaches and critical agent alerts to Slack or email.",
     enable: "Enable outbound alerts",
+    enableHint:
+      "When off, alerts are not sent to Slack, e-mail or WhatsApp, critical ones included. In-app notifications stay visible. The Monday briefing e-mail and connection tests are not affected. A message already queued may still be sent.",
     slackLabel: "Slack webhook URL",
     slackPlaceholder: "https://hooks.slack.com/services/…",
     emailLabel: "Email recipients (comma-separated)",

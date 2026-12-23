@@ -5,6 +5,7 @@ preference row behaves as before."""
 from __future__ import annotations
 
 import ast
+import importlib.util
 import inspect
 import json
 from datetime import UTC, datetime
@@ -12,15 +13,21 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+import sqlalchemy as sa
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from sqlalchemy import select
 
 from app.agents.orchestration import proactive_alerts
 from app.agents.orchestration.proactive_alerts import AlertEvent, ProactiveAlertOrchestrator
+from app.api import notifications
+from app.api.notifications import UpdatePreferencesRequest
 from app.api.ops import _outbox
 from app.core import clock
 from app.models.alert_preference import AlertPreference
 from app.models.in_app_notification import InAppNotification
 from app.models.outbox_message import OutboxMessage
+from app.models.user import User
 from app.services import alert_policy, notification_service, outbox
 from app.services.alert_router import AlertAction, AlertDecision, RawAlert
 from app.services.notification_service import NotificationService
@@ -181,6 +188,91 @@ async def test_kri_scan_honours_the_channel_toggles(db, channels, expected):
     assert await _bell(db) == ["critical"]
 
 
+# ── early warning (medium) ────────────────────────────────────────────────────
+
+async def test_the_early_warning_is_delivered_with_the_default_minimum(db):
+    await _prefs(db)  # min_severity left at the stored default, "warning"
+    await _kri(db, "medium")
+    assert await _bell(db) == ["warning"]
+    assert [r.channel for r in await _rows(db)] == ["email"]  # Slack carries critical and high only
+
+
+async def test_the_early_warning_is_not_delivered_when_only_critical_is_wanted(db):
+    await _prefs(db, min_severity="critical")
+    assert (await _kri(db, "medium")).channels == []
+    assert await _rows(db) == [] and await _bell(db) == []
+
+
+# ── the outbound switch ───────────────────────────────────────────────────────
+
+async def test_outbound_off_sends_nothing_out_and_keeps_in_app_critical_included(db):
+    await _prefs(db, outbound_enabled=False)
+    result = await _nightly(db, "critical", "warning")
+    assert (await _kri(db, "critical")).channels == ["in_app"]
+    assert await _rows(db) == []
+    assert result["dashboard"] == 2 and result["slack"] == result["email"] == result["whatsapp"] == 0
+    assert await _bell(db) == ["critical", "critical", "warning"]
+
+
+async def test_outbound_on_sends_as_before(db):
+    await _prefs(db, outbound_enabled=True)
+    result = await _nightly(db, "critical")
+    assert result["slack"] == result["email"] == result["whatsapp"] == 1
+
+
+async def test_a_connection_test_still_goes_out_with_outbound_off(db):
+    await _prefs(db, outbound_enabled=False)
+    assert (await _nightly(db, "info", connection_test=True))["slack"] == 1
+
+
+@pytest.mark.parametrize("digest", [True, False])
+async def test_the_daily_digest_switch_does_not_decide_outbound(db, digest):
+    await _prefs(db, daily_digest_enabled=digest)
+    await _nightly(db, "critical")
+    assert len(await _rows(db)) == 3
+
+
+async def test_the_preferences_api_keeps_the_two_switches_apart(db, monkeypatch):
+    async def owner(*_):
+        return "owner"
+
+    monkeypatch.setattr(notifications, "acting_role", owner)
+    user = User(id="u-1", org_id="org-1")
+
+    async def put(**body) -> dict:
+        return (await notifications.update_preferences(UpdatePreferencesRequest(**body), user, db))["data"]
+
+    assert (await notifications.get_preferences(user, db))["data"]["outbound_enabled"] is True  # no row yet
+    first = await put(min_severity="warning")
+    assert first["outbound_enabled"] is True and first["daily_digest_enabled"] is True
+    off = await put(outbound_enabled=False)
+    assert off["outbound_enabled"] is False and off["daily_digest_enabled"] is True
+    other = await put(daily_digest_enabled=False)
+    assert other["outbound_enabled"] is False and other["daily_digest_enabled"] is False
+    on = await put(outbound_enabled=True)
+    assert on["outbound_enabled"] is True and on["daily_digest_enabled"] is False
+    assert (await notifications.get_preferences(user, db))["data"]["outbound_enabled"] is True
+
+
+def test_the_migration_turns_outbound_on_for_existing_rows_and_rolls_back():
+    path = Path(__file__).parents[1] / "alembic" / "versions" / "084_alert_outbound_enabled.py"
+    spec = importlib.util.spec_from_file_location("m084", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(sa.text("CREATE TABLE alert_preferences (id TEXT, daily_digest_enabled BOOLEAN NOT NULL)"))
+        conn.execute(sa.text("INSERT INTO alert_preferences VALUES ('a', 0)"))
+        with Operations.context(MigrationContext.configure(conn)):
+            migration.upgrade()
+            migration.upgrade()  # a half-applied upgrade can be run again
+            # TRUE although the digest was off: the old value is not copied.
+            assert conn.execute(sa.text("SELECT outbound_enabled FROM alert_preferences")).scalar() == 1
+            migration.downgrade()
+        assert [c["name"] for c in sa.inspect(conn).get_columns("alert_preferences")] == ["id", "daily_digest_enabled"]
+    engine.dispose()
+
+
 # ── no preference row: as before ──────────────────────────────────────────────
 
 async def test_without_a_preference_row_both_senders_stay_in_app_only(db):
@@ -188,7 +280,7 @@ async def test_without_a_preference_row_both_senders_stay_in_app_only(db):
         result = await _nightly(db, "info", "critical")
         assert (await _kri(db, "medium")).channels == ["in_app"]
     assert result["dashboard"] == 2 and await _rows(db) == []
-    assert await _bell(db) == ["critical", "info", "info"]
+    assert await _bell(db) == ["critical", "info", "warning"]
 
 
 # ── neither sender goes round the gate ────────────────────────────────────────

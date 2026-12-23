@@ -69,6 +69,7 @@ def _pref_dict(p: AlertPreference) -> dict[str, Any]:
         "slack_channel":        p.slack_channel,
         "email_recipients":     json.loads(p.email_recipients) if p.email_recipients else [],
         "whatsapp_number":      getattr(p, "whatsapp_number", None),
+        "outbound_enabled":     p.outbound_enabled,
         "daily_digest_enabled": p.daily_digest_enabled,
         "digest_hour_utc":      p.digest_hour_utc,
         "quiet_hours_start":    p.quiet_hours_start,
@@ -87,6 +88,7 @@ class UpdatePreferencesRequest(BaseModel):
     slack_channel: str | None = None
     whatsapp_number: str | None = None          # "+905551234567" — country code required
     email_recipients: list[str] | None = None
+    outbound_enabled: bool | None = None
     daily_digest_enabled: bool | None = None
     digest_hour_utc: int | None = None
     quiet_hours_start: int | None = None
@@ -220,6 +222,7 @@ async def get_preferences(
                 "slack_webhook_url": None,
                 "slack_channel": None,
                 "email_recipients": [],
+                "outbound_enabled": True,
                 "daily_digest_enabled": True,
                 "digest_hour_utc": 7,
                 "quiet_hours_start": None,
@@ -273,6 +276,8 @@ async def update_preferences(
         if num and (not num.startswith("+") or not num[1:].replace(" ", "").replace("-", "").isdigit()):
             raise HTTPException(400, detail="WhatsApp numarası ülke kodunu içermelidir (örneğin +905551234567).")
         pref.whatsapp_number = num or None  # type: ignore[attr-defined]
+    if body.outbound_enabled is not None:
+        pref.outbound_enabled = body.outbound_enabled
     if body.daily_digest_enabled is not None:
         pref.daily_digest_enabled = body.daily_digest_enabled
     if body.digest_hour_utc is not None:

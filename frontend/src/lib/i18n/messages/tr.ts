@@ -3380,6 +3380,8 @@ export const tr: MessageTree = {
     title: "Uyarı ayarları",
     subtitle: "Hizmet düzeyi aşımlarını ve kritik uyarıları Slack ya da e-postaya yönlendirin.",
     enable: "Giden uyarıları etkinleştir",
+    enableHint:
+      "Kapalıyken uyarılar Slack, e-posta ve WhatsApp'a gönderilmez; kritik uyarılar da buna dahildir. Uygulama içi bildirimler görünmeye devam eder. Pazartesi brifingi e-postası ve bağlantı denemeleri bu ayardan etkilenmez. Daha önce sıraya alınmış bir ileti yine de gönderilebilir.",
     slackLabel: "Slack bağlantı adresi",
     slackPlaceholder: "https://hooks.slack.com/services/…",
     emailLabel: "E-posta alıcıları (virgülle ayırın)",

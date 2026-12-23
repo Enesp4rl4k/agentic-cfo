@@ -9,10 +9,11 @@ Rules:
   bildirim göndermez.");
 - quiet hours (UTC, `AlertPreference`: "suppress non-critical alerts during these hours"): a
   non-critical outbound message is written with a not-before time, the outbox sends it when the window
-  ends. Critical alerts and in-app notifications are not delayed.
+  ends. Critical alerts and in-app notifications are not delayed;
+- `outbound_enabled` off ("Giden uyarıları etkinleştir"): nothing goes out over any channel, critical
+  included (the person switched it off); in-app notifications stay.
 
-`daily_digest_enabled` is deliberately not read: two screens write it with two meanings
-("Giden uyarıları etkinleştir" and "Günlük özet"), so False does not say "send nothing".
+`daily_digest_enabled` ("Günlük özet") is not read here: it does not say "send nothing".
 """
 from __future__ import annotations
 
@@ -38,7 +39,7 @@ class Gate:
 
 def level_of_severity(severity: str) -> str:
     """The KRI scan's severity as the level its in-app notification shows."""
-    return {"critical": "critical", "high": "warning"}.get(severity, "info")
+    return {"critical": "critical", "high": "warning", "medium": "warning"}.get(severity, "info")
 
 
 def _channels(pref: Any) -> frozenset[str]:
@@ -66,12 +67,14 @@ def _quiet_end(pref: Any, now: datetime) -> datetime | None:
 
 def gate(pref: Any, level: str, *, connection_test: bool = False) -> Gate | None:
     """None: no notification for this level. `connection_test` is a person trying a channel: the
-    minimum severity and quiet hours do not apply to it."""
+    minimum severity, quiet hours and the outbound switch do not apply to it."""
     if pref is None or connection_test:
         return Gate(_channels(pref))
     level = level.lower()
     if _RANK.get(level, _RANK["critical"]) < _RANK.get(pref.min_severity, 0):
         return None
+    if pref.outbound_enabled is False:
+        return Gate(frozenset())
     return Gate(_channels(pref), None if level == "critical" else _quiet_end(pref, clock.now()))
 
 
