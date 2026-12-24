@@ -1222,6 +1222,11 @@ export type MessageTree = {
       title: string;
       description: string;
       sections: { crossDomainRiskTimeline: string };
+      swot: {
+        title: string;
+        emptyTitle: string;
+        emptyHint: string;
+      };
       body: {
         risk: string;
         currentCompanyContext: string;
@@ -6125,6 +6130,11 @@ export const en: MessageTree = {
       title: "CEO decision board",
       description: "Company priorities, progress against goals, and issues requiring executive decisions.",
       sections: { crossDomainRiskTimeline: "Cross-Domain Risk Timeline" },
+      swot: {
+        title: "SWOT analysis",
+        emptyTitle: "No SWOT analysis yet",
+        emptyHint: "A SWOT is built from the figures of a completed CFO analysis: run the CFO analysis first.",
+      },
       body: {
         risk: "risk",
         currentCompanyContext: "Up-to-date company context",

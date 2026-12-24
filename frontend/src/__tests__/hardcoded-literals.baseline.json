@@ -21,7 +21,7 @@
   "components/ceo/DomainDataSources.tsx": 7,
   "components/ceo/OKRScorecard.tsx": 7,
   "components/ceo/OutlookChart.tsx": 1,
-  "components/ceo/SWOTWidget.tsx": 7,
+  "components/ceo/SWOTWidget.tsx": 3,
   "components/cto/GitHubConnectorCard.tsx": 9,
   "components/domains/DomainPanel.tsx": 6,
   "components/integrations/EFaturaCard.tsx": 12,

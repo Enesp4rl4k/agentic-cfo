@@ -7,6 +7,8 @@ import {
   ChevronDown, ChevronUp, RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useI18n } from "@/hooks/useI18n";
 import { apiClient } from "@/lib/api/client";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -157,8 +159,10 @@ interface SWOTWidgetProps {
   className?: string;
 }
 
-export function SWOTWidget({ data: initialData, jobId, orgId, className }: SWOTWidgetProps) {
-  const [swot, setSwot]       = useState<SWOTData | null>(initialData ?? null);
+export function SWOTWidget({ data, jobId, orgId, className }: SWOTWidgetProps) {
+  const { t } = useI18n();
+  const copy = t.roleDashboards.ceo.swot;
+  const [loaded, setLoaded]   = useState<SWOTData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState<string | null>(null);
 
@@ -173,7 +177,7 @@ export function SWOTWidget({ data: initialData, jobId, orgId, className }: SWOTW
       }>("/swot/analyze", { job_id: jobId, org_id: orgId });
 
       const result = res.data.swot ?? res.data as unknown as SWOTData;
-      setSwot({
+      setLoaded({
         ...result,
         strategic_priorities: res.data.strategic_priorities ?? result.strategic_priorities ?? [],
       });
@@ -184,27 +188,14 @@ export function SWOTWidget({ data: initialData, jobId, orgId, className }: SWOTW
     }
   }
 
-  // Sample data for when no real data is available
-  const SAMPLE: SWOTData = {
-    strengths:     ["Güçlü nakit akışı ve sağlam bilanço", "Yüksek müşteri memnuniyeti (NPS >60)", "Deneyimli ve bağlı ekip"],
-    weaknesses:    ["Yüksek müşteri edinme maliyeti", "Teknik borç birikimi", "Tek ürün bağımlılığı"],
-    opportunities: ["Yeni pazar segmentleri açılıyor", "AI entegrasyonu ile verimlilik artışı", "Uluslararası genişleme fırsatı"],
-    threats:       ["Artan rekabet ve fiyat baskısı", "Makroekonomik belirsizlik", "Siber güvenlik riskleri"],
-    strategic_priorities: ["Müşteri edinme maliyetini %20 azalt", "Teknik borca yönelik sprint planı oluştur", "APAC pazar araştırması başlat"],
-  };
-
-  const display = swot ?? ((!jobId && !orgId) ? SAMPLE : null);
+  // `data` is read, not copied into state: a real result replaces the demo sample's items at once.
+  const display = loaded ?? data ?? null;
 
   return (
     <div className={cn("space-y-4", className)}>
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div>
-          <h3 className="font-semibold text-sm">SWOT Analizi</h3>
-          {!display && !loading && (
-            <p className="text-xs text-muted-foreground">CEO pipeline'dan otomatik oluşturulur</p>
-          )}
-        </div>
+        <h3 className="font-semibold text-sm">{copy.title}</h3>
         {(jobId || orgId) && (
           <Button
             size="sm"
@@ -214,7 +205,7 @@ export function SWOTWidget({ data: initialData, jobId, orgId, className }: SWOTW
             className="h-7 px-2 text-[11px]"
           >
             <RefreshCw className={cn("h-3 w-3 mr-1", loading && "animate-spin")} />
-            {swot ? "Yenile" : "SWOT Yükle"}
+            {display ? "Yenile" : "SWOT Yükle"}
           </Button>
         )}
       </div>
@@ -267,13 +258,7 @@ export function SWOTWidget({ data: initialData, jobId, orgId, className }: SWOTW
         </>
       )}
 
-      {/* No data + no job */}
-      {!display && !loading && !jobId && !orgId && (
-        <div className="rounded-lg border border-border p-6 text-center space-y-1">
-          <p className="text-sm font-medium">SWOT verisi yok</p>
-          <p className="text-xs text-muted-foreground">CEO analizi çalıştırınca otomatik oluşur</p>
-        </div>
-      )}
+      {!display && !loading && <EmptyState title={copy.emptyTitle} description={copy.emptyHint} card compact />}
     </div>
   );
 }
