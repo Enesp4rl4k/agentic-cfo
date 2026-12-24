@@ -1,6 +1,7 @@
 """SWOT over a company's stored agent results.
 
-Finance is read from the stored report as `/swot/from-job` reads it (ratios and the runway, no amounts); the other domains are condensed the way the CEO pipeline condenses them.
+Finance is read from the stored report as `/swot/from-job` reads it (ratios and the runway, no amounts); the other
+domains are condensed the way the CEO pipeline condenses them, and risk and compliance are read as stored.
 """
 from __future__ import annotations
 
@@ -29,12 +30,15 @@ async def run_swot_from_results(ctx: CompanyContext, *, use_llm: bool) -> dict[s
         "tech_summary": _condense_tech_summary(cto) if cto else {},
         "marketing_summary": _condense_marketing_summary(cmo) if cmo else None,
         "ops_summary": _condense_ops_summary(coo) if coo else None,
-        "hr_summary": _condense_hr_summary(chro) if chro else None,  # type: ignore[typeddict-unknown-key]
+        "hr_summary": _condense_hr_summary(chro) if chro else None,
+        "_risk_result": ctx.last_risk_result or {},
+        "_compliance_result": ctx.last_compliance_result or {},
     }
     result = await run_swot_agent(state, replace(DEFAULT_CEO_RUN_CONFIG, use_llm=use_llm))
     return {
         "swot_matrix":  result.patch.get("swot_matrix", {}),
         "swot_summary": result.patch.get("swot_summary", ""),
+        "swot_domains": result.patch.get("swot_domains"),
         "confidence":   result.confidence,
         "ok":           result.ok,
     }

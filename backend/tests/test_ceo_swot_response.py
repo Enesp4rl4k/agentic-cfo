@@ -47,7 +47,7 @@ def test_a_domain_is_judged_only_on_a_figure_the_rules_read():
     nothing = assessed_domains(
         {"net_margin": 0, "figures_not_computed": ["net_margin"], "cash_runway_months": None},
         {"overall_health_score": None, "debt_score": 0, "figures_not_computed": ["debt_score"]},
-        {"overall_roas": 0.0, "churn_rate": 0.2}, {"total_headcount": 5}, {"sla_breach_rate": 0.1},
+        {"overall_roas": 0.0, "churn_rate": 0.0}, {"total_headcount": 5}, {"sla_breach_rate": 0.1},
     )
     assert nothing == []
     everything = assessed_domains(

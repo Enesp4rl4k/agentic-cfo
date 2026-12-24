@@ -1260,7 +1260,7 @@ export const tr: MessageTree = {
         failed: "SWOT oluşturulamadı.",
         judged: "Bu CEO analizinde değerlendirilen: {items}.",
         notJudged: "Değerlendirilmeyen: {items}.",
-        domainNames: { cfo: "Finans", cto: "Teknoloji", cmo: "Pazarlama", chro: "İnsan kaynakları", coo: "Operasyon" },
+        domainNames: { cfo: "Finans", cto: "Teknoloji", cmo: "Pazarlama", chro: "İnsan kaynakları", coo: "Operasyon", risk: "Risk", compliance: "Uyumluluk" },
       },
       body: {
         risk: "risk",

@@ -90,6 +90,7 @@ class CEOState(TypedDict, total=False):
 
     # ── COO pipeline output (condensed) ───────────────────────────────────────
     ops_summary: dict[str, Any] | None
+    hr_summary: dict[str, Any] | None     # undeclared, the graph dropped it before the SWOT and the page
     # {
     #   overall_ops_score: float | None,   # 0-10 (higher = worse); None = not measured
     #   operational_efficiency_score: float,  # 0-10 (higher = better)

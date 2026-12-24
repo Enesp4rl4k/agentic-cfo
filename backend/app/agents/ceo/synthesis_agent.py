@@ -595,6 +595,10 @@ def _too_few_sprints(velocity: dict[str, Any]) -> bool:
     return count is not None and count < MIN_TREND_SPRINTS
 
 
+def _share(part: float | None, whole: float | None) -> float | None:
+    return part / whole if part is not None and whole else None
+
+
 def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
     """Extract CEO-relevant tech KPIs from CTO pipeline output."""
     infra     = cto_state.get("infra") or {}
@@ -612,6 +616,7 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
         "overall_health_score":  summary.get("overall_health_score", 0),
         "infra_cost_cents":      infra.get("total_cost_cents", 0),
         "infra_waste_cents":     infra.get("waste_estimate_cents", 0),
+        "infra_waste_pct":       _share(infra.get("waste_estimate_cents"), infra.get("total_cost_cents")),
         "debt_score":            tech_debt.get("debt_score", 0),
         "mttr_hours":            incidents.get("mttr_hours"),
         "sla_breach_pct":        incidents.get("sla_breach_pct", 0),
@@ -658,6 +663,7 @@ def _condense_ops_summary(coo_state: dict[str, Any]) -> dict[str, Any]:
         "process_efficiency_score":    processes.get("efficiency_score", 0.0),
         "avg_utilization_rate":        resources.get("avg_utilization_rate", 0.0),
         "sla_breach_rate":             sla.get("sla_breach_rate", 0.0),
+        "sla_compliance":              sla.get("sla_compliance"),
         "avg_nps_score":               sla.get("avg_nps_score", 0.0),
         "bottleneck_process":          processes.get("bottleneck_process"),
         "overutilized_teams":          resources.get("overutilized_teams", []),
@@ -682,6 +688,7 @@ def _condense_hr_summary(chro_state: dict[str, Any]) -> dict[str, Any]:
         "replaced_rate": attrition.get("replaced_rate", 0.0),
         "total_annual_comp": compensation.get("total_annual_comp", 0),
         "equity_penetration": compensation.get("equity_penetration", 0.0),
+        "market_compared_count": compensation.get("market_compared_count"),
         "below_market_count": compensation.get("below_market_count", 0),
         "above_market_count": compensation.get("above_market_count", 0),
         "top_risks": summary.get("top_risks", [])[:5],

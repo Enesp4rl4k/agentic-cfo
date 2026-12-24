@@ -302,33 +302,28 @@ def _compute_sla_metrics(tickets: list[dict[str, Any]]) -> dict[str, Any]:
     avg_res  = sum(res_times) / len(res_times) if res_times else 0.0
     avg_nps  = sum(nps_scores) / len(nps_scores) if nps_scores else 0.0
 
-    # SLA breach detection
-    breach_count = 0
-    for t in resolved:
-        thresholds          = _SLA_THRESHOLDS.get(t["tier"], _SLA_THRESHOLDS["p3"])
-        response_breached   = (t["response_hrs"]   or 0) > thresholds["response"]
-        resolution_breached = (t["resolution_hrs"] or 0) > thresholds["resolution"]
-        if response_breached or resolution_breached:
-            breach_count += 1
-
-    breach_rate = breach_count / len(resolved) if resolved else 0.0
-
-    # Category and tier historical breach rates (for prediction)
+    # SLA breach detection, with the category and tier rates the prediction uses
+    breach_count = timed = kept = 0
     cat_total: dict[str, int]   = Counter()
     cat_breach: dict[str, int]  = Counter()
     tier_total: dict[str, int]  = Counter()
     tier_breach: dict[str, int] = Counter()
 
     for t in resolved:
-        cat  = t["category"]
-        tier = t["tier"]
+        cat, tier  = t["category"], t["tier"]
+        thresholds = _SLA_THRESHOLDS.get(tier, _SLA_THRESHOLDS["p3"])
+        breached = (t["response_hrs"] or 0) > thresholds["response"] or \
+                   (t["resolution_hrs"] or 0) > thresholds["resolution"]
         cat_total[cat]   += 1
         tier_total[tier] += 1
-        thresholds = _SLA_THRESHOLDS.get(tier, _SLA_THRESHOLDS["p3"])
-        if (t["response_hrs"] or 0) > thresholds["response"] or \
-           (t["resolution_hrs"] or 0) > thresholds["resolution"]:
+        if breached:
+            breach_count      += 1
             cat_breach[cat]   += 1
             tier_breach[tier] += 1
+        if t["response_hrs"] is not None and t["resolution_hrs"] is not None:
+            timed, kept = timed + 1, kept + (not breached)
+
+    breach_rate = breach_count / len(resolved) if resolved else 0.0
 
     category_breach_rates = {
         cat: cat_breach[cat] / max(cat_total[cat], 1)
@@ -406,6 +401,7 @@ def _compute_sla_metrics(tickets: list[dict[str, Any]]) -> dict[str, Any]:
         "open_tickets":              len(open_tix),
         "sla_breach_count":          breach_count,
         "sla_breach_rate":           round(breach_rate, 4),
+        "sla_compliance":            round(kept / timed, 4) if timed else None,  # tickets with both times known
         "avg_response_time_hours":   round(avg_resp, 2),
         "avg_resolution_time_hours": round(avg_res, 2),
         "avg_nps_score":             round(avg_nps, 1),

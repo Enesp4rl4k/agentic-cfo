@@ -24,6 +24,11 @@ import logging
 from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
+from app.agents.ceo.swot_stored_rules import (
+    below_market_pay,
+    judged_from_results,
+    risk_and_compliance_threats,
+)
 from app.services.runway_display import runway_for_display, view_from_fin
 
 logger = logging.getLogger(__name__)
@@ -166,14 +171,14 @@ def _extract_swot(
             "Cloud cost optimization -- hemen hayata gec",
         ))
 
-    if vel_trend == "increasing":
+    if vel_trend in ("up", "increasing"):
         strengths.append(_item(
             "Artan muhendislik velocity",
             "cto", 6,
             "Son sprintlerde velocity artis trendi",
             "Sureci dokumante et, diger takimlara yay",
         ))
-    elif vel_trend == "decreasing":
+    elif vel_trend in ("down", "decreasing"):
         weaknesses.append(_item(
             "Dusen muhendislik velocity",
             "cto", 7,
@@ -184,7 +189,7 @@ def _extract_swot(
     # ── CMO / Pazarlama ───────────────────────────────────────────────────────
     if mkt:
         roas    = mkt.get("overall_roas", 0) or 0
-        churn   = mkt.get("avg_monthly_churn", 0) or 0
+        churn   = mkt.get("churn_rate", 0) or 0
         ltv_cac = mkt.get("ltv_cac_ratio", 0) or 0
 
         if roas > 3:
@@ -221,7 +226,6 @@ def _extract_swot(
     # ── CHRO / Insan Kaynaklari ───────────────────────────────────────────────
     if hr:
         turnover      = hr.get("annual_turnover_rate")  # None = not measured: no claim, not a rate of 0
-        hr.get("total_headcount", 0) or 0
         engagement    = hr.get("engagement_score", 0) or 0
         open_roles    = hr.get("open_critical_roles", 0) or 0
 
@@ -263,19 +267,21 @@ def _extract_swot(
                 "Oncelikli rolleri belirle, ise alim surecini hizlandir",
             ))
 
+        if pay := below_market_pay(hr):
+            weaknesses.append(pay)
+
     # ── COO / Operasyon ───────────────────────────────────────────────────────
     if ops:
-        sla_compliance = ops.get("sla_compliance", 0) or 0
-        ops.get("overall_ops_score", 0) or 0
+        sla_compliance = ops.get("sla_compliance")  # None = no timed ticket
 
-        if sla_compliance > 0.95:
+        if sla_compliance is not None and sla_compliance > 0.95:
             strengths.append(_item(
                 f"Yuksek SLA uyumu: %{sla_compliance*100:.0f}",
                 "coo", 6,
                 f"SLA uyum orani %{sla_compliance*100:.0f}",
                 "Operasyonel mukemmelligi urun satisinda on plana cikart",
             ))
-        elif sla_compliance < 0.80 and sla_compliance > 0:
+        elif sla_compliance is not None and sla_compliance < 0.80:
             weaknesses.append(_item(
                 f"Dusuk SLA uyumu: %{sla_compliance*100:.0f}",
                 "coo", 7,
@@ -284,25 +290,7 @@ def _extract_swot(
             ))
 
     # ── Risk / Uyumluluk ──────────────────────────────────────────────────────
-    if risk:
-        critical_risks = risk.get("critical_count", 0) or 0
-        if critical_risks > 2:
-            threats.append(_item(
-                f"{critical_risks} kritik risk aktif",
-                "risk", 9,
-                f"Risk kayit defterinde {critical_risks} kritik risk acik",
-                "Risk mitigasyon planlarini haftaik takip et",
-            ))
-
-    if compliance:
-        violations = compliance.get("violation_count", 0) or 0
-        if violations > 0:
-            threats.append(_item(
-                f"{violations} uyumluluk ihlali",
-                "compliance", 10,
-                f"{violations} aktif uyumluluk ihlali -- yasal risk",
-                "Hukuk danismani ile acil degerlendirme yap",
-            ))
+    threats.extend(risk_and_compliance_threats(risk, compliance))
 
     # ── Firsatlar (cross-domain) ──────────────────────────────────────────────
     if fin and mkt:
@@ -343,6 +331,7 @@ def _extract_swot(
 def assessed_domains(
     fin: dict[str, Any], tech: dict[str, Any], mkt: dict[str, Any] | None,
     hr: dict[str, Any] | None, ops: dict[str, Any] | None,
+    risk: dict[str, Any] | None = None, compliance: dict[str, Any] | None = None,
 ) -> list[str]:
     """The domains a rule of `_extract_swot` had a measured figure for. A summary being there is not enough."""
     missing_fin = fin.get("figures_not_computed") or ()
@@ -352,11 +341,13 @@ def assessed_domains(
         "cfo": (fin.get("net_margin") is not None and "net_margin" not in missing_fin)
         or fin.get("cash_runway_months") is not None,
         "cto": tech.get("overall_health_score") is not None
-        or (tech.get("debt_score") is not None and "debt_score" not in missing_tech),
-        "cmo": any((mkt.get(k) or 0) > 0 for k in ("overall_roas", "avg_monthly_churn", "ltv_cac_ratio")),
+        or (tech.get("debt_score") is not None and "debt_score" not in missing_tech)
+        or tech.get("velocity_trend") is not None or tech.get("infra_waste_pct") is not None,
+        "cmo": any((mkt.get(k) or 0) > 0 for k in ("overall_roas", "churn_rate", "ltv_cac_ratio")),
         "chro": hr.get("annual_turnover_rate") is not None
-        or bool(hr.get("engagement_score") or hr.get("open_critical_roles")),
-        "coo": (ops.get("sla_compliance") or 0) > 0,
+        or bool(hr.get("engagement_score") or hr.get("open_critical_roles") or hr.get("market_compared_count")),
+        "coo": ops.get("sla_compliance") is not None,
+        **judged_from_results(risk, compliance),
     }
     return [domain for domain, yes in judged.items() if yes]
 
@@ -433,15 +424,7 @@ async def run_swot_agent(
     hr   = state.get("hr_summary")
     ops  = state.get("ops_summary")
 
-    # Risk/compliance varsa cek
-    risk       = None
-    compliance = None
-    try:
-        risk_r = state.get("_risk_result") or {}
-        if risk_r:
-            risk = risk_r
-    except Exception:
-        pass
+    risk, compliance = state.get("_risk_result"), state.get("_compliance_result")
 
     if not fin and not tech:
         return CEOSkillResult(
@@ -472,7 +455,7 @@ async def run_swot_agent(
         patch={
             "swot_matrix":  swot,
             "swot_summary": summary,
-            "swot_domains": assessed_domains(fin, tech, mkt, hr, ops),
+            "swot_domains": assessed_domains(fin, tech, mkt, hr, ops, risk, compliance),
         },
     )
 
@@ -523,8 +506,8 @@ async def run_swot_from_context(
         tech.update({
             "overall_health_score": cto_data.get("overall_health_score"),
             "debt_score":           cto_data.get("tech_debt_score", 0),
-            "infra_waste_pct":      cto_data.get("infra_waste_pct", 0),
-            "velocity_trend":       cto_data.get("velocity_trend", "stable"),
+            "infra_waste_pct":      cto_data.get("infra_waste_pct"),
+            "velocity_trend":       cto_data.get("velocity_trend"),
         })
 
     mkt: dict[str, Any] | None = None
@@ -532,7 +515,7 @@ async def run_swot_from_context(
         mkt = {
             "overall_roas":     cmo_data.get("overall_roas", 0),
             "cac":              cmo_data.get("avg_cac_cents", 0),
-            "avg_monthly_churn": cmo_data.get("avg_monthly_churn", 0),
+            "churn_rate":       cmo_data.get("avg_monthly_churn", 0),
             "ltv_cac_ratio":    cmo_data.get("ltv_cac_ratio", 0),
         }
 
@@ -548,7 +531,7 @@ async def run_swot_from_context(
     ops: dict[str, Any] | None = None
     if coo_data:
         ops = {
-            "sla_compliance":    coo_data.get("sla_compliance", 0),
+            "sla_compliance":    coo_data.get("sla_compliance"),
             # No COO score is unknown, not a made-up middle 5 (plan v6 §S0).
             "overall_ops_score": coo_data.get("overall_ops_score"),
         }

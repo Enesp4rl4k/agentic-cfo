@@ -134,7 +134,7 @@ describe("the SWOT the CEO result carries", () => {
     render(<SWOTWidget data={view?.swot} />);
     expect(screen.getByText(item.text)).toBeInTheDocument();
     expect(screen.getByText(
-      "Bu CEO analizinde değerlendirilen: Finans, Teknoloji. Değerlendirilmeyen: Pazarlama, İnsan kaynakları, Operasyon.",
+      "Bu CEO analizinde değerlendirilen: Finans, Teknoloji. Değerlendirilmeyen: Pazarlama, İnsan kaynakları, Operasyon, Risk, Uyumluluk.",
     )).toBeInTheDocument();
   });
 

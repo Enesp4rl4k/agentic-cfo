@@ -1236,7 +1236,7 @@ export type MessageTree = {
         failed: string;
         judged: string;
         notJudged: string;
-        domainNames: { cfo: string; cto: string; cmo: string; chro: string; coo: string };
+        domainNames: { cfo: string; cto: string; cmo: string; chro: string; coo: string; risk: string; compliance: string };
       };
       body: {
         risk: string;
@@ -6198,7 +6198,7 @@ export const en: MessageTree = {
         failed: "The SWOT could not be created.",
         judged: "Assessed in this CEO analysis: {items}.",
         notJudged: "Not assessed: {items}.",
-        domainNames: { cfo: "Finance", cto: "Technology", cmo: "Marketing", chro: "HR", coo: "Operations" },
+        domainNames: { cfo: "Finance", cto: "Technology", cmo: "Marketing", chro: "HR", coo: "Operations", risk: "Risk", compliance: "Compliance" },
       },
       body: {
         risk: "risk",
