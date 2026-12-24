@@ -1842,6 +1842,7 @@ export type MessageTree = {
           "birden_cok_para_birimi": string;
           "para_birimi_okunamadi": string;
           "birden_cok_sayfa": string;
+          "yanit_bekleyen_satir_var": string;
         };
       };
       "reconTitle": string;
@@ -1852,6 +1853,7 @@ export type MessageTree = {
         "hesaplanamadiSatir": string;
         "hesaplanamadiHareket": string;
         "unknownLines": string;
+        "yanitBekliyor": string;
         "heldIncluded": string;
         "linesMore": string;
       };
@@ -1863,6 +1865,7 @@ export type MessageTree = {
         "birden_cok_para_birimi_bakiye_hangisinde_belli_degil": string;
         "yonu_ya_da_tutari_belirsiz_satir_var": string;
         "okunamayan_hareket": string;
+        "yanit_bekleyen_satir_var": string;
       };
       "possibleDup": {
         "title": string;
@@ -6894,6 +6897,7 @@ export const en: MessageTree = {
           "birden_cok_para_birimi": "the rows do not all appear to be in one currency",
           "para_birimi_okunamadi": "the currency of some rows could not be read",
           "birden_cok_sayfa": "the file has several sheets",
+          "yanit_bekleyen_satir_var": "rows that may be totals are waiting for an answer",
         },
       },
       "reconTitle": "Balance check (opening + movements = closing)",
@@ -6904,6 +6908,7 @@ export const en: MessageTree = {
         "hesaplanamadiSatir": "The balance check could not be done: {count} row(s) could not be read{lines}. A row whose amount or direction is unknown can shift the difference by any amount, so we show no partial difference.",
         "hesaplanamadiHareket": "The balance check could not be done: {count} movement(s) could not be read{lines}. An unreadable movement can shift the difference by any amount, so we show no partial difference.",
         "unknownLines": "The position in the file of {count} row(s) is not known.",
+        "yanitBekliyor": "Could not be checked: {count} row(s) are waiting for an answer{lines}. We can say whether it matches once they are answered.",
         "heldIncluded": "{count} held row(s) were added up too{lines}: this check compares the file's own figures with each other, and whether a row is accepted does not change it.",
         "linesMore": " (row {lines} and others)",
       },
@@ -6915,6 +6920,7 @@ export const en: MessageTree = {
         "birden_cok_para_birimi_bakiye_hangisinde_belli_degil": "the file has several currencies and it is unclear which one the balance belongs to",
         "yonu_ya_da_tutari_belirsiz_satir_var": "some rows have an unclear direction or amount",
         "okunamayan_hareket": "some movements could not be read",
+        "yanit_bekleyen_satir_var": "some rows are waiting for an answer",
       },
       "possibleDup": {
         "title": "May be the same transaction — you decide",

@@ -63,10 +63,10 @@ describe("balance check", () => {
     expect(screen.getByText(/kısmi bir fark göstermiyoruz/)).toBeInTheDocument();
   });
 
-  it("names a held row that was still added up, and says why that does not change the check", () => {
+  it("gives no verdict while a row waits for an answer: it says how many rows and which", () => {
     ciz(kopya(bekleyenToplamda));
-    expect(screen.getByText(/Tutuyor\./)).toBeInTheDocument();
-    expect(screen.getByText(/Bekleyen 1 satır da toplamaya katıldı \(satır 9\):.*kendi rakamlarını/)).toBeInTheDocument();
+    expect(screen.getByText(/Kontrol edilemedi: 1 satır yanıt bekliyor \(satır 9\)\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Tutuyor\.|Fark:/)).not.toBeInTheDocument();
   });
 
   it("says how many movements of an MT940 statement could not be read, and where", () => {

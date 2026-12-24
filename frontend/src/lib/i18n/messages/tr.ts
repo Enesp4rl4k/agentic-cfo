@@ -1961,6 +1961,7 @@ export const tr: MessageTree = {
           "birden_cok_para_birimi": "satırların hepsi aynı para biriminde görünmüyor",
           "para_birimi_okunamadi": "bazı satırların para birimi okunamadı",
           "birden_cok_sayfa": "dosyada birden çok sayfa var",
+          "yanit_bekleyen_satir_var": "toplam satırı olabilecek satırlar yanıt bekliyor",
         },
       },
       "reconTitle": "Bakiye kontrolü (açılış + hareketler = kapanış)",
@@ -1971,6 +1972,7 @@ export const tr: MessageTree = {
         "hesaplanamadiSatir": "Bakiye kontrolü hesaplanamadı: {count} satır okunamadı{lines}. Tutarı ya da yönü belli olmayan satır farkı herhangi bir miktar kaydırabilir; bu yüzden kısmi bir fark göstermiyoruz.",
         "hesaplanamadiHareket": "Bakiye kontrolü hesaplanamadı: {count} hareket okunamadı{lines}. Okunamayan hareket farkı herhangi bir miktar kaydırabilir; bu yüzden kısmi bir fark göstermiyoruz.",
         "unknownLines": "{count} satırın dosyadaki yeri bilinmiyor.",
+        "yanitBekliyor": "Kontrol edilemedi: {count} satır yanıt bekliyor{lines}. Tutup tutmadığını bu satırlar yanıtlanınca söyleyebiliriz.",
         "heldIncluded": "Bekleyen {count} satır da toplamaya katıldı{lines}: bu kontrol dosyanın kendi rakamlarını birbiriyle karşılaştırır, bir satırın kabul edilip edilmemesi sonucu değiştirmez.",
         "linesMore": " (satır {lines} ve diğerleri)",
       },
@@ -1982,6 +1984,7 @@ export const tr: MessageTree = {
         "birden_cok_para_birimi_bakiye_hangisinde_belli_degil": "dosyada birden çok para birimi var, bakiyenin hangisine ait olduğu belli değil",
         "yonu_ya_da_tutari_belirsiz_satir_var": "yönü ya da tutarı belirsiz satırlar var",
         "okunamayan_hareket": "okunamayan hareket var",
+        "yanit_bekleyen_satir_var": "yanıt bekleyen satırlar var",
       },
       "possibleDup": {
         "title": "Aynı işlem olabilir — siz karar verin",

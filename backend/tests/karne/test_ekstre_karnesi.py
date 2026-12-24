@@ -93,6 +93,13 @@ async def test_tutarsiz_dosyayi_bakiye_kontrolu_yakaliyor(kimlik: str, tmp_path:
     assert r["bakiye_kontrolu"] == "yakaladi", r["ekran"]
 
 
+@pytest.mark.parametrize("kimlik", [k for k in VAKALAR if k not in TUTARSIZ])
+async def test_kendi_icinde_tutan_dosyaya_tutmuyor_denmez(kimlik: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bekleyen devir/toplam satırı kontrolü bozmaz: hüküm verilemiyorsa "tutmuyor" değil, kontrol edilemedi denir."""
+    r = await _olc(kimlik, tmp_path, monkeypatch)
+    assert r["bakiye_kontrolu"] != "yanlis_alarm", r["ekran"]
+
+
 def test_bilinen_hata_listesi_var_olan_vakalari_anlatiyor() -> None:
     assert {k for liste in BILINEN.values() for k in liste} <= set(VAKALAR)
 
