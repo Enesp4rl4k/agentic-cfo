@@ -19,7 +19,7 @@ def _score_kr(actual: float | None, target: float, higher_is_better: bool = True
         return None
     if target == 0:
         if not higher_is_better:
-            return 1.0 if actual == 0.0 else 0.0
+            return 0.0 if actual else 1.0
         return 0.0
     ratio = actual / target
     if not higher_is_better:
