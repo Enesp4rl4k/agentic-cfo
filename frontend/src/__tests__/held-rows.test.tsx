@@ -90,6 +90,28 @@ describe("İncelemenizi bekleyen kayıtlar", () => {
     expect(screen.getByRole("button", { name: "Gerçek çıkış" })).toBeInTheDocument();
   });
 
+  it("says in a few words why a carried-balance or total row waits, and asks a total row with two clear answers", async () => {
+    const user = userEvent.setup();
+    listHeldRows.mockResolvedValue([
+      { ...heldRowFixture, id: "t1", description: "Aylık Gelen Özeti", reasons: ["summary_suspect"], summary_evidence: { code: "same_direction", count: 4 } },
+      { ...heldRowFixture, id: "t2", description: "Genel Yekûn", reasons: ["summary_suspect"], summary_evidence: { code: "name", count: 0 } },
+      { ...heldRowFixture, id: "t3", description: "Devreden Bakiye", reasons: ["opening_or_deposit"] },
+    ]);
+    renderWithQuery(<BekleyenKayitlarPage />);
+    await screen.findByText("Aylık Gelen Özeti");
+    expect(screen.getAllByText("Toplam satırı gibi görünüyor")).toHaveLength(2);
+    expect(screen.getByText("Tutarı, aynı yöndeki diğer 4 satırın toplamına eşit.")).toBeInTheDocument();
+    expect(screen.getByText("Adı bir toplam ya da özet satırının adı.")).toBeInTheDocument();
+    expect(screen.getByText("Devir satırı gibi görünüyor")).toBeInTheDocument();
+    expect(screen.getByText("Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir giriş mi?")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Olduğu gibi kabul et" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reddet" })).not.toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Toplam satırı (hareket değil)" })[0]);
+    await waitFor(() => expect(rejectHeldRows).toHaveBeenCalledWith({ ids: ["t1"] }));
+    await user.click(screen.getAllByRole("button", { name: "Gerçek hareket" })[1]);
+    await waitFor(() => expect(releaseHeldRows).toHaveBeenCalledWith({ ids: ["t2"] }));
+  });
+
   it("rejects a row", async () => {
     const user = userEvent.setup();
     renderWithQuery(<BekleyenKayitlarPage />);

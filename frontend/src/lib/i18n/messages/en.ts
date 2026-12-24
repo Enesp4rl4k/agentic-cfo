@@ -3579,6 +3579,10 @@ export type MessageTree = {
     openingIsWithdrawal: string;
     openingIsMovement: string;
     openingIsBalance: string;
+    openingLooks: string;
+    summaryLooks: string;
+    summaryIsTotal: string;
+    summaryEvidence: { name: string; adjacent: string; same_direction: string; net: string };
     correct: string;
     reject: string;
     save: string;
@@ -8826,6 +8830,15 @@ export const en: MessageTree = {
     openingIsWithdrawal: "Real withdrawal",
     openingIsMovement: "Real movement",
     openingIsBalance: "Opening balance (not a movement)",
+    openingLooks: "Looks like a carried-over balance row",
+    summaryLooks: "Looks like a total row",
+    summaryIsTotal: "Total row (not a movement)",
+    summaryEvidence: {
+      name: "Its name is the name of a total or summary row.",
+      adjacent: "Its amount equals the sum of the {count} rows next to it.",
+      same_direction: "Its amount equals the sum of the other {count} rows in the same direction.",
+      net: "Its amount equals the net sum of the other {count} rows.",
+    },
     correct: "Correct and accept",
     reject: "Reject",
     save: "Correct and accept",
@@ -8900,7 +8913,7 @@ export const en: MessageTree = {
       due_date_unreadable: "due date unreadable",
       document_held_together: "another row of the same document is waiting",
       direction_file_unknown: "direction unclear",
-      summary_suspect: "may be a summary line",
+      summary_suspect: "Is this row a total, or a real movement?",
       opening_or_deposit: "Is this row the opening balance carried over, or a real deposit?",
       opening_or_withdrawal: "Is this row the opening balance carried over, or a real payment?",
       opening_or_movement: "Is this row the opening balance carried over, or a real movement?",

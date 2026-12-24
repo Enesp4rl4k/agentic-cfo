@@ -6,7 +6,9 @@ from typing import Any
 
 import pytest
 
+from app.models.held_transaction import HeldTransaction
 from app.parsers.satir_adi import KISMI, TAM, devir_adi, toplam_adi
+from app.services.held_rows import describe
 from app.services.ingest.supheli_satir import MIN_ALONE, MIN_NAMED, supheli_satirlar
 from tests.test_prova6_acilis_satiri import oku
 
@@ -163,7 +165,7 @@ async def _dosya(tmp_path: Any, monkeypatch: Any, *satirlar: str) -> dict[str, A
     return await oku("\n".join([GC, *satirlar]) + "\n", tmp_path, monkeypatch)
 
 
-@pytest.mark.parametrize("ad", ["Devir Bakiyesi", "DEVİR BAKİYESİ", "Önceki Dönem Devri", "Dönem Başı Bakiyesi", "Mart ayı devir bakiyesi"])
+@pytest.mark.parametrize("ad", ["Devir Bakiyesi", "DEVİR BAKİYESİ", "Önceki Dönem Devri", "Dönem Başı Bakiyesi", "Mart ayı devir bakiyesi", "Devreden Bakiye"])
 async def test_devir_satiri_toplama_girmiyor_soruluyor(ad: str, tmp_path: Any, monkeypatch: Any) -> None:
     s = await _dosya(tmp_path, monkeypatch, f"01.03.2026;{ad};100.000,00;", *HAREKET)
     assert (s["giris"], s["cikis"], len(s["kabul"])) == (1_698_050, 775_000, 5)
@@ -175,6 +177,10 @@ async def test_toplam_satirlari_toplama_girmiyor_nedeni_yaziyor(tmp_path: Any, m
     assert (s["giris"], s["cikis"], len(s["kabul"])) == (1_698_050, 775_000, 5)
     assert [r["hold_reasons"] for r in s["bekleyen"]] == [["summary_suspect"]] * 2
     assert all("Bu satır toplam satırı gibi görünüyor" in r["raw_text"] for r in s["bekleyen"])
+    # The screen's short reason and its evidence come as codes (services/held_rows.describe), not only inside the raw text.
+    satirlar = [describe(HeldTransaction(id="h", job_id="j", payload=r)) for r in s["bekleyen"]]
+    assert [x["reason_labels"] for x in satirlar] == [["toplam satırı gibi görünüyor"]] * 2
+    assert [x["summary_evidence"] for x in satirlar] == [{"code": "name", "count": 0}] * 2
     assert not s["sayim"]["unaccounted"]
 
 

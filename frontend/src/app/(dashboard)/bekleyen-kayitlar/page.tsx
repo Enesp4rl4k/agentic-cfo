@@ -176,12 +176,17 @@ export default function BekleyenKayitlarPage() {
   // The opening-balance question is "devir mi, gerçek hareket mi?": its two buttons answer it in those words (release = a real
   // movement, which counts; reject = an opening balance, which counts for nothing). Other questions keep the general words.
   const openingKind = (reasons: string[]) => reasons.find((c) => c.startsWith("opening_or_"));
+  // A possible total is asked the same way: "toplam satırı mı, gerçek hareket mi?".
+  const isTotal = (reasons: string[]) => reasons.includes("summary_suspect");
+  const looksLike = (reasons: string[]) => (openingKind(reasons) ? copy.openingLooks : isTotal(reasons) ? copy.summaryLooks : null);
+  const evidenceText = (row: HeldRow) =>
+    (copy.summaryEvidence as Record<string, string>)[row.summary_evidence?.code ?? ""]?.replace("{count}", String(row.summary_evidence?.count ?? ""));
   const releaseLabel = (reasons: string[]) => {
     const kind = openingKind(reasons);
-    if (!kind) return copy.release;
+    if (!kind) return isTotal(reasons) ? copy.openingIsMovement : copy.release;
     return kind === "opening_or_deposit" ? copy.openingIsDeposit : kind === "opening_or_withdrawal" ? copy.openingIsWithdrawal : copy.openingIsMovement;
   };
-  const rejectLabel = (reasons: string[]) => (openingKind(reasons) ? copy.openingIsBalance : copy.reject);
+  const rejectLabel = (reasons: string[]) => (openingKind(reasons) ? copy.openingIsBalance : isTotal(reasons) ? copy.summaryIsTotal : copy.reject);
   const sameDocument = (row: HeldRow) =>
     row.document_id ? list.filter((o) => o.job_id === row.job_id && o.document_id === row.document_id) : [];
 
@@ -278,6 +283,8 @@ export default function BekleyenKayitlarPage() {
                     </p>
                   </div>
                 </div>
+                {looksLike(row.reasons) && <p className="text-sm font-medium text-amber-500">{looksLike(row.reasons)}</p>}
+                {evidenceText(row) && <p className="text-xs text-muted-foreground">{evidenceText(row)}</p>}
                 <p className="text-xs text-amber-500">{row.reasons.map(reasonText).join(" · ")}</p>
 
                 {editing === row.id && (
