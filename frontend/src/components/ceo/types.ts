@@ -5,6 +5,7 @@ export interface BoardSlide {
   title: string;
   content: string;
   metrics?: Record<string, number>;
+  highlights?: Array<{ label: string; value: string }>;
 }
 
 export interface OKRObjective {

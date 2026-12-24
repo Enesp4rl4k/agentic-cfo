@@ -1,0 +1,354 @@
+{
+  "job_id": "j-1",
+  "board_deck": {
+    "title": "t",
+    "slides": [
+      {
+        "slide_number": 1,
+        "title": "Şirket Sağlık Gösterge Tablosu",
+        "subtitle": "2026-06 — Anlık Durum",
+        "chart_type": "scorecard",
+        "key_metrics": [
+          {
+            "label": "Gelir",
+            "value": "₺4.8M",
+            "momentum": "→",
+            "confidence": 0.95
+          },
+          {
+            "label": "Net Gelir",
+            "value": "₺578K",
+            "momentum": "→",
+            "sub": "12.0%",
+            "confidence": 0.92
+          },
+          {
+            "label": "Nakit Pisti",
+            "value": "9.0 ay",
+            "momentum": "↓",
+            "alert": null,
+            "sub": "izlemede",
+            "confidence": 0.88
+          },
+          {
+            "label": "Teknoloji Sağlığı",
+            "value": "—",
+            "label_detail": "Ölçülmedi",
+            "momentum": null,
+            "alert": null,
+            "confidence": 0.85
+          },
+          {
+            "label": "Çapraz Riskler",
+            "value": "0",
+            "alert": null,
+            "confidence": 1.0
+          }
+        ],
+        "narrative": "Örnek A.Ş. 2026-06 döneminde pozitif finansal performans gösteriyor (12.0% net marj). Teknoloji sağlığı ölçülmedi (CTO verisi yok). 0 çapraz alan riski Denetim Komitesi'nin dikkatini gerektiriyor."
+      },
+      {
+        "slide_number": 2,
+        "title": "Finansal Performans & Marj Trajektörü",
+        "subtitle": "P&L Özeti + 12 Aylık Tahmin",
+        "chart_type": "bar_chart",
+        "key_metrics": [
+          {
+            "label": "Gelir",
+            "value": "₺4.8M",
+            "momentum": "→"
+          },
+          {
+            "label": "Brüt Marj",
+            "value": "45.0%",
+            "sub": "Marjinal iyileştirme (<0 %)",
+            "confidence": 0.6
+          },
+          {
+            "label": "Net Marj",
+            "value": "12.0%",
+            "momentum": "→",
+            "sub": "Marjinal iyileştirme (<0 %)",
+            "confidence": 0.6
+          },
+          {
+            "label": "İşletme CF",
+            "value": "—"
+          },
+          {
+            "label": "12 Aylık Tahmin",
+            "value": "₺5.0M",
+            "sub": "vs. Cari: +3.7%"
+          }
+        ],
+        "narrative": "Finansal veriler mevcut. Detaylı analiz için CFO raporuna bakınız.",
+        "top_alerts": []
+      },
+      {
+        "slide_number": 3,
+        "title": "Teknoloji Sağlığı & Risk-Ödül Matrisi",
+        "subtitle": "CTO İletişimi",
+        "chart_type": "risk_matrix",
+        "key_metrics": [
+          {
+            "label": "Sağlık Skoru",
+            "value": "—",
+            "label_detail": "Ölçülmedi"
+          },
+          {
+            "label": "Cloud Harcaması",
+            "value": "—"
+          },
+          {
+            "label": "Cloud Israfı",
+            "value": "—",
+            "sub": "Marjinal iyileştirme (<0)",
+            "confidence": 0.6
+          },
+          {
+            "label": "Teknik Borç",
+            "value": "bilinmiyor"
+          },
+          {
+            "label": "MTTR",
+            "value": "0.0s"
+          },
+          {
+            "label": "Hız Trendi",
+            "value": "—"
+          }
+        ],
+        "narrative": "Teknoloji verileri mevcut. CTO raporuna bakınız.",
+        "top_risks": []
+      },
+      {
+        "slide_number": 4,
+        "title": "Çapraz Alan Risk Envanteri",
+        "subtitle": "0 Kritik + 0 Yüksek Risk",
+        "chart_type": "risk_matrix",
+        "risks": [],
+        "narrative": "Bu dönemde çapraz alan riski tespit edilmemiştir."
+      },
+      {
+        "slide_number": 5,
+        "title": "Stratejik Öncelikler — İlk 5 (Nicel Etki)",
+        "subtitle": "Aciliyet ve Mali Etki ile Sıralandı",
+        "chart_type": "priority_matrix",
+        "priorities": [],
+        "narrative": "İlk 0 öncelik aciliyet ve mali etki ile sıralandı; toplam tahmini etki: —."
+      },
+      {
+        "slide_number": 6,
+        "title": "12 Aylık Görünüm — Senaryo Bantları",
+        "subtitle": "Temel Durum, Iyimser ve Kötümser Tahminler",
+        "chart_type": "scenario_chart",
+        "key_metrics": [
+          {
+            "label": "Temel Durum Net",
+            "value": "₺5.0M"
+          },
+          {
+            "label": "Iyimser Senaryo",
+            "value": "₺6.0M",
+            "sub": "(+20% if all priorities succeed)"
+          },
+          {
+            "label": "Kötümser Senaryo",
+            "value": "₺4.0M",
+            "sub": "(-20% if risks materialize)"
+          },
+          {
+            "label": "Nakit Pisti",
+            "value": "9.0 ay",
+            "alert": null,
+            "sub": "izlemede"
+          },
+          {
+            "label": "Aylık Kullanım",
+            "value": "—"
+          },
+          {
+            "label": "Cloud Tasarrufu Potansiyeli",
+            "value": "—"
+          }
+        ],
+        "narrative": "12 aylık temel tahmin: ₺5.0M. Finansal trajektori stabil."
+      }
+    ]
+  },
+  "okr_status": {
+    "objectives": [
+      {
+        "id": "fin_profitability",
+        "title": "Sürdürülebilir Kârlılığı Sağla",
+        "owner": "CFO",
+        "weight": 0.25,
+        "key_results": [
+          {
+            "kr": "Net marj ≥ 15%",
+            "target": 0.15,
+            "actual": 0.12,
+            "unit": "oran",
+            "status": "on_track",
+            "progress_pct": 80,
+            "momentum": 0.0,
+            "momentum_label": "unknown",
+            "confidence": 0.5,
+            "data_freshness_days": null,
+            "data_freshness_source": "unknown"
+          },
+          {
+            "kr": "Nakit pisti ≥ 12 ay",
+            "target": 12.0,
+            "actual": 9.0,
+            "unit": "ay",
+            "status": "on_track",
+            "progress_pct": 75,
+            "momentum": 0.0,
+            "momentum_label": "unknown",
+            "confidence": 0.5,
+            "data_freshness_days": null,
+            "data_freshness_source": "unknown"
+          }
+        ],
+        "overall_status": "on_track",
+        "score": 0.775,
+        "weighted_score": 0.194,
+        "momentum": 0.0,
+        "momentum_label": "flat"
+      },
+      {
+        "id": "fin_growth",
+        "title": "Gelir Büyümesini Sürükle",
+        "owner": "CFO",
+        "weight": 0.15,
+        "key_results": [
+          {
+            "kr": "12 aylık tahmin ≥ gelirin %110'u",
+            "target": 1.1,
+            "actual": 1.037344398340249,
+            "unit": "oran",
+            "status": "on_track",
+            "progress_pct": 94,
+            "momentum": 0.0,
+            "momentum_label": "unknown",
+            "confidence": 0.5,
+            "data_freshness_days": null,
+            "data_freshness_source": "unknown"
+          }
+        ],
+        "overall_status": "on_track",
+        "score": 0.94,
+        "weighted_score": 0.141,
+        "momentum": 0.0,
+        "momentum_label": "flat"
+      },
+      {
+        "id": "tech_reliability",
+        "title": "Mühendislik Güvenilirliğini İyileştir",
+        "owner": "CTO",
+        "weight": 0.2,
+        "key_results": [
+          {
+            "kr": "MTTR ≤ 2 saat",
+            "target": 2.0,
+            "actual": null,
+            "unit": "saat",
+            "status": "off_track",
+            "progress_pct": 0,
+            "momentum": 0.0,
+            "momentum_label": "unknown",
+            "confidence": 0.5,
+            "data_freshness_days": null,
+            "data_freshness_source": "unknown"
+          },
+          {
+            "kr": "Sıfır kritik çapraz alan riski",
+            "target": 0.0,
+            "actual": 0.0,
+            "unit": "sayı",
+            "status": "achieved",
+            "progress_pct": 100,
+            "momentum": 0.0,
+            "momentum_label": "unknown",
+            "confidence": 0.5,
+            "data_freshness_days": null,
+            "data_freshness_source": "unknown"
+          }
+        ],
+        "overall_status": "at_risk",
+        "score": 0.5,
+        "weighted_score": 0.1,
+        "momentum": 0.0,
+        "momentum_label": "flat"
+      },
+      {
+        "id": "tech_efficiency",
+        "title": "Altyapı İsrafını Azalt",
+        "owner": "CTO",
+        "weight": 0.15,
+        "key_results": [
+          {
+            "kr": "Altyapı israfı ≤ cost'un %10'u",
+            "target": 0.1,
+            "actual": null,
+            "unit": "oran",
+            "status": "off_track",
+            "progress_pct": 0,
+            "momentum": 0.0,
+            "momentum_label": "unknown",
+            "confidence": 0.5,
+            "data_freshness_days": null,
+            "data_freshness_source": "unknown"
+          },
+          {
+            "kr": "Teknik borç skoru ≤ 4 (0–10 scale)",
+            "target": 4.0,
+            "actual": null,
+            "unit": "skor",
+            "status": "off_track",
+            "progress_pct": 0,
+            "momentum": 0.0,
+            "momentum_label": "unknown",
+            "confidence": 0.5,
+            "data_freshness_days": null,
+            "data_freshness_source": "unknown"
+          }
+        ],
+        "overall_status": "off_track",
+        "score": 0.0,
+        "weighted_score": 0.0,
+        "momentum": 0.0,
+        "momentum_label": "flat"
+      },
+      {
+        "id": "team_velocity",
+        "title": "Mühendislik Hızını Artır",
+        "owner": "Engineering",
+        "weight": 0.15,
+        "key_results": [
+          {
+            "kr": "Ortalama sprint hızı ≥ 40 puan",
+            "target": 40.0,
+            "actual": null,
+            "unit": "puan/sprint",
+            "status": "off_track",
+            "progress_pct": 0,
+            "momentum": 0.0,
+            "momentum_label": "unknown",
+            "confidence": 0.5,
+            "data_freshness_days": null,
+            "data_freshness_source": "unknown"
+          }
+        ],
+        "overall_status": "off_track",
+        "score": 0.0,
+        "weighted_score": 0.0,
+        "momentum": 0.0,
+        "momentum_label": "flat"
+      }
+    ],
+    "period": "2026-06",
+    "company_weighted_okr_score": 0.435
+  }
+}
