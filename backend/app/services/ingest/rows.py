@@ -321,8 +321,7 @@ def _csv_satiri(
 
     if yon is None:
         raise ValueError("a row without a known account needs its settled direction")
-    tx["type"] = yon.type
-    tx["amount_cents"] = yon.amount_cents
+    tx |= {"type": yon.type, "amount_cents": yon.amount_cents, **({"direction_derived": True} if yon.derived else {})}
     if yon.amount_cents == 0:
         tx["zero_amount"] = True           # a meaningless row is held, never booked at 0
     if r_lower.get(BELIRSIZ_TARIH_SUTUNU):
@@ -337,6 +336,7 @@ def _csv_satiri(
         tx["raw_text"] += f"{chr(10)}[para birimi] çelişiyor: {r_lower[BELIRSIZ_PARA_SUTUNU]}"
     if yon.mismatch:
         tx["balance_mismatch"] = True      # its balance step does not reconcile: held on its own
+        tx["column_read"] = yon.read       # what the file's own column says: for the preview's balance check, never booked
     if yon.outside:
         tx["outside_chain"] = True         # no balance among rows that have one: held on its own
     if yon.note:
