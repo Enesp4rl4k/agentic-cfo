@@ -107,4 +107,4 @@ def ingest_summary(
         "pdf_yolu": counts.get("pdf_yolu"),
         "outside_chain": outside,
         "summary": "; ".join(parts) + ".",
-    }
+    } | ({"opening_balances": list(counts["opening_balances"])} if counts.get("opening_balances") else {})

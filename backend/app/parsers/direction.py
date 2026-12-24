@@ -546,6 +546,7 @@ def settle_rows(
         if state == "unverified" and uniform and (derived := _from_balance(mags, bals, orders)) is not None:
             for r, d in zip(rows, derived, strict=True):
                 r["type"] = d
+                r["direction_derived"] = True      # not the sign's reading any more (`bank_balance.read_off_balance`)
             return None
         if state == "unverified" and sign_rows:
             preview = sign_preview(mags, negative, sign_rows, [str(r.get("currency") or "").strip().upper() for r in rows])

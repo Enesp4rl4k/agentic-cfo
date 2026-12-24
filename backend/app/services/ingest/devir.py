@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from app.parsers.acilis_satiri import OPENING_REASON, devir_satirlari, tr_para
+from app.parsers.acilis_satiri import OPENING_REASON, devir_satirlari, names_carry_over, tr_para
 from app.parsers.direction import AMOUNT_COLUMNS, AMOUNT_VALUE_COLUMNS, BALANCE_ALIASES, norm_header
 from app.services.ingest.dosya_sinyalleri import isaretli_kurus, tutar_coz
 from app.services.ingest.hesap_gruplari import bolumler
@@ -24,17 +24,30 @@ def _amount(row: dict[str, str]) -> int | None:
     return found[0] if len(found) == 1 else None
 
 
+def tutarli(row: dict[str, str]) -> bool:
+    """Whether the row carries a debit, credit or amount that is not zero."""
+    return any(norm_header(key) in AMOUNT_COLUMNS and tutar_coz(cell).kurus for key, cell in row.items())
+
+
+def _balance(row: dict[str, str]) -> int | None:
+    return isaretli_kurus(next((v for k, v in row.items() if v and norm_header(k) in BALANCE_ALIASES), ""))
+
+
 def _first(row: dict[str, str], keys: tuple[str, ...]) -> str:
     return next((row[k] for k in keys if row.get(k)), "")
+
+
+def _description(row: dict[str, str]) -> str:
+    return _first(row, _DESCRIPTION_KEYS) or next((v for v in row.values() if v), "")
 
 
 def devir_siniflari(
     rows: list[dict[str, str]], uncoded: list[int], notmoves: set[int],
 ) -> tuple[dict[int, str], set[int]]:
     """({opening row: why it is not a movement}, {rows that must be asked})."""
-    descs = [_first(r, _DESCRIPTION_KEYS) or next((v for v in r.values() if v), "") for r in rows]
+    descs = [_description(r) for r in rows]
     amounts = [_amount(r) for r in rows]
-    bals = [isaretli_kurus(next((v for k, v in r.items() if v and norm_header(k) in BALANCE_ALIASES), "")) for r in rows]
+    bals = [_balance(r) for r in rows]
     dates = [_first(r, _DATE_KEYS) or None for r in rows]
     # One balance chain per (account, currency) when the file names its groups (hesap_gruplari); a carry-over starts ITS group's chain.
     parts = bolumler([rows[i] for i in uncoded])
@@ -51,6 +64,22 @@ def devir_siniflari(
     for chain in chains:
         totals |= ozet_satirlari(descs, amounts, bals, dates, chain, frozenset(notmoves) | frozenset(why))
     return {**totals, **why}, ask - opening - set(totals)
+
+
+def devir_bakiyeleri(rows: list[dict[str, str]], notmoves: set[int], opening: dict[int, str]) -> list[int]:
+    """The balances of the skipped carry-over rows at either end of the table: they still check the movement next to them.
+
+    A carry-over is a row `devir_siniflari` named, or one that states a balance and no amount: the file's first row, or
+    (a newest-first file ends on its opening balance) a last row whose own words say it is carried over."""
+    moves = [i for i in range(len(rows)) if i not in notmoves]
+    found: list[int] = []
+    for i in sorted(notmoves):
+        if moves and moves[0] < i < moves[-1]:
+            continue
+        named, moneyless = names_carry_over(_description(rows[i])), not tutarli(rows[i])
+        if ((named and (moneyless or i in opening)) or (i == 0 and moneyless)) and (balance := _balance(rows[i])) is not None:
+            found.append(balance)
+    return found
 
 
 def metin_satiri(row: dict[str, str]) -> bool:
