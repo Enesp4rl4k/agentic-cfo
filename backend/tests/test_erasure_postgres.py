@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.services import agent_memory as am
 from app.services.privacy import ephemeral
+from tests.stepped_heartbeat import SteppedHeartbeat
 
 URL = os.environ.get("DATABASE_URL_OVERRIDE", "")
 
@@ -134,9 +135,10 @@ async def test_two_executors_race_for_one_request_and_a_live_claim_survives_the_
 
         async with maker() as db:  # `live` keeps renewing its claim, as a running erasure does; `dead` does not
             engine = db.bind
-        monkeypatch.setattr(erasure_flow, "HEARTBEAT", timedelta(milliseconds=50))
+        stepped = SteppedHeartbeat()
+        monkeypatch.setattr(erasure_flow, "asyncio", stepped)
         beat = asyncio.create_task(erasure_flow._heartbeat(engine, live_id))
-        await asyncio.sleep(0.5)
+        await stepped.beat()
         beat.cancel()
         async with maker() as db:
             assert (await erasure_flow.execute_due(db))["executed"] == 0
