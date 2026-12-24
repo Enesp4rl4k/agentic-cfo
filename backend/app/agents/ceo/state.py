@@ -126,6 +126,11 @@ class CEOState(TypedDict, total=False):
     #   one_page_summary: str  (plain text, printable)
     # }
 
+    # ── SWOT ─────────────────────────────────────────────────────────────────
+    swot_matrix: dict[str, list[dict[str, Any]]]
+    swot_summary: str
+    swot_domains: list[str]      # the domains a rule had a measured figure for
+
     # ── OKR tracking ─────────────────────────────────────────────────────────
     okr_status: dict[str, Any] | None
     # {

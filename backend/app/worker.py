@@ -196,6 +196,8 @@ async def run_ceo_analysis(
                 "strategic_priorities": result.get("strategic_priorities") or [],
                 "board_deck":           result.get("board_deck"),
                 "okr_status":           result.get("okr_status"),
+                "swot":                 result.get("swot_matrix"),
+                "swot_domains":         result.get("swot_domains"),
                 "awaiting_review":      result.get("awaiting_review", False),
                 "min_confidence":       result.get("min_confidence"),
                 "error":                result.get("error"),

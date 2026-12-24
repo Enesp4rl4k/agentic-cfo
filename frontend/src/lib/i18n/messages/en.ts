@@ -1234,6 +1234,9 @@ export type MessageTree = {
         noFigures: string;
         noItems: string;
         failed: string;
+        judged: string;
+        notJudged: string;
+        domainNames: { cfo: string; cto: string; cmo: string; chro: string; coo: string };
       };
       body: {
         risk: string;
@@ -6193,6 +6196,9 @@ export const en: MessageTree = {
         noFigures: "This analysis has no profit and loss figures to build a SWOT from.",
         noItems: "No SWOT item came out of this analysis's figures.",
         failed: "The SWOT could not be created.",
+        judged: "Assessed in this CEO analysis: {items}.",
+        notJudged: "Not assessed: {items}.",
+        domainNames: { cfo: "Finance", cto: "Technology", cmo: "Marketing", chro: "HR", coo: "Operations" },
       },
       body: {
         risk: "risk",

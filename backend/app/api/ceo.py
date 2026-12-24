@@ -163,6 +163,8 @@ async def run_ceo_analysis(
                 "strategic_priorities": result.get("strategic_priorities") or [],
                 "board_deck":           result.get("board_deck"),
                 "okr_status":           result.get("okr_status"),
+                "swot":                 result.get("swot_matrix"),
+                "swot_domains":         result.get("swot_domains"),
                 "logs":                 logs_serializable,
                 "error":                result.get("error"),
             },
@@ -530,6 +532,8 @@ async def run_ceo_from_job(
             "strategic_priorities": ceo_result.get("strategic_priorities") or [],
             "board_deck":           ceo_result.get("board_deck"),
             "okr_status":           ceo_result.get("okr_status"),
+            "swot":                 ceo_result.get("swot_matrix"),
+            "swot_domains":         ceo_result.get("swot_domains"),
             "sources_used":         [
                 {"domain": s.domain, "source_type": s.source_type, "filename": s.filename}
                 for s in sources

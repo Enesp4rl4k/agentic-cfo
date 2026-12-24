@@ -1258,6 +1258,9 @@ export const tr: MessageTree = {
         noFigures: "Bu analizde SWOT çıkaracak gelir-gider rakamı yok.",
         noItems: "Bu analizin rakamlarından SWOT maddesi çıkmadı.",
         failed: "SWOT oluşturulamadı.",
+        judged: "Bu CEO analizinde değerlendirilen: {items}.",
+        notJudged: "Değerlendirilmeyen: {items}.",
+        domainNames: { cfo: "Finans", cto: "Teknoloji", cmo: "Pazarlama", chro: "İnsan kaynakları", coo: "Operasyon" },
       },
       body: {
         risk: "risk",

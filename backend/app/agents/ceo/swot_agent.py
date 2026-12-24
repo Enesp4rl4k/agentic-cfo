@@ -340,6 +340,27 @@ def _extract_swot(
     }
 
 
+def assessed_domains(
+    fin: dict[str, Any], tech: dict[str, Any], mkt: dict[str, Any] | None,
+    hr: dict[str, Any] | None, ops: dict[str, Any] | None,
+) -> list[str]:
+    """The domains a rule of `_extract_swot` had a measured figure for. A summary being there is not enough."""
+    missing_fin = fin.get("figures_not_computed") or ()
+    missing_tech = tech.get("figures_not_computed") or ()
+    mkt, hr, ops = mkt or {}, hr or {}, ops or {}
+    judged = {
+        "cfo": (fin.get("net_margin") is not None and "net_margin" not in missing_fin)
+        or fin.get("cash_runway_months") is not None,
+        "cto": tech.get("overall_health_score") is not None
+        or (tech.get("debt_score") is not None and "debt_score" not in missing_tech),
+        "cmo": any((mkt.get(k) or 0) > 0 for k in ("overall_roas", "avg_monthly_churn", "ltv_cac_ratio")),
+        "chro": hr.get("annual_turnover_rate") is not None
+        or bool(hr.get("engagement_score") or hr.get("open_critical_roles")),
+        "coo": (ops.get("sla_compliance") or 0) > 0,
+    }
+    return [domain for domain, yes in judged.items() if yes]
+
+
 # ── LLM zenginlestirme (opsiyonel) ───────────────────────────────────────────
 
 async def _enrich_with_llm(
@@ -451,6 +472,7 @@ async def run_swot_agent(
         patch={
             "swot_matrix":  swot,
             "swot_summary": summary,
+            "swot_domains": assessed_domains(fin, tech, mkt, hr, ops),
         },
     )
 

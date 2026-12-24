@@ -29,6 +29,7 @@ vi.mock("@/components/ceo/OutlookChart", () => ({ OutlookChart: () => null }));
 
 import CeoPage from "@/app/(dashboard)/ceo/page";
 import { SWOTWidget } from "@/components/ceo/SWOTWidget";
+import { normalizeCEOResult } from "@/lib/ceo-result";
 import { SAMPLE_CEO_WIRE } from "@/lib/demo-samples";
 import ceoWire from "./fixtures/server-ceo.json";
 import swotWire from "./fixtures/server-swot.json";
@@ -121,5 +122,25 @@ describe("the SWOT button", () => {
     expect(screen.queryByText(text)).toBeNull();
     view.rerender(<SWOTWidget jobId={null} />);
     expect(screen.queryByRole("button", { name: /SWOT|Yenile/ })).toBeNull();
+  });
+});
+
+describe("the SWOT the CEO result carries", () => {
+  const item = { text: "Güçlü net kâr marjı: %20.0", domain: "cfo" };
+  const matrix = { strengths: [item], weaknesses: [], opportunities: [], threats: [] };
+
+  it("is shown on the card, with the domains it judged and the ones it did not", () => {
+    const view = normalizeCEOResult({ swot: matrix, swot_domains: ["cfo", "cto"] });
+    render(<SWOTWidget data={view?.swot} />);
+    expect(screen.getByText(item.text)).toBeInTheDocument();
+    expect(screen.getByText(
+      "Bu CEO analizinde değerlendirilen: Finans, Teknoloji. Değerlendirilmeyen: Pazarlama, İnsan kaynakları, Operasyon.",
+    )).toBeInTheDocument();
+  });
+
+  it("claims no scope when the server named none", () => {
+    render(<SWOTWidget data={normalizeCEOResult({ swot: matrix })?.swot} />);
+    expect(screen.getByText(item.text)).toBeInTheDocument();
+    expect(screen.queryByText(/değerlendirilen/)).toBeNull();
   });
 });
