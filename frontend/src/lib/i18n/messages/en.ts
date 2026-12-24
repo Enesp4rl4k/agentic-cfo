@@ -1788,6 +1788,10 @@ export type MessageTree = {
         "openingWaits": string;
         "openingWaitsOff": string;
         "openingWaitsBetween": string;
+        "partial": string;
+        "partialOff": string;
+        "partialBetween": string;
+        "skippedSteps": string;
         "firstLine": string;
         "cannot": string;
         "reasons": {
@@ -6795,6 +6799,10 @@ export const en: MessageTree = {
         "openingWaits": "{currency}: closing on the statement {closing}; the row balances match each other. The opening and the movements depend on your answer about the first row.",
         "openingWaitsOff": "{currency}: closing on the statement {closing}. It does not match (difference {difference}). The opening and the movements depend on your answer about the first row.",
         "openingWaitsBetween": "{currency}: closing on the statement {closing}; the balances in between do not match. The opening and the movements depend on your answer about the first row.",
+        "partial": "{currency}: closing on the statement {closing}; the balance steps that could be checked ({counted}) match.",
+        "partialOff": "{currency}: closing on the statement {closing}; of the balance steps that could be checked ({counted}), some do not match (difference {difference}).",
+        "partialBetween": "{currency}: closing on the statement {closing}; of the balance steps that could be checked ({counted}), some do not match.",
+        "skippedSteps": "Steps not counted: {count}. Their direction was read off the balance itself.",
         "firstLine": "First row that does not match: {line}.",
         "cannot": "The balance could not be checked: {reason}.",
         "reasons": {

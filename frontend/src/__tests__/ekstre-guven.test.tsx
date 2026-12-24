@@ -60,6 +60,23 @@ describe("bakiye sütunu kontrolü", () => {
     );
   });
 
+  it("yönü bakiyeden çıkarılmış adımları saymaz ve kaç tane olduğunu söyler", () => {
+    const kismi = { ...ortak, acilis: null, hareket_toplami: null, beklenen_kapanis: null, satir: null, adim: { sayilan: 4, sayilmayan: 2 } };
+    const { container } = ciz(onizleme({ bakiye_sutunu: { durum: "tutuyor", ...kismi, fark: "0.00" } }));
+    expect(metin(container)).toContain(
+      "TRY: ekstredeki kapanış ₺54.328,47; kontrol edilebilen 4 bakiye adımı tutuyor. 2 adım sayılmadı: giriş/çıkış yönü bakiyeden çıkarıldı.",
+    );
+    const { container: c2 } = ciz(onizleme({ bakiye_sutunu: { durum: "tutmuyor", ...kismi, satir: 7 } }));
+    expect(metin(c2)).toContain(
+      "kontrol edilebilen 4 bakiye adımında tutmayan var (fark ₺15.092,50). 2 adım sayılmadı: giriş/çıkış yönü bakiyeden çıkarıldı. İlk tutmayan satır: 7.",
+    );
+  });
+
+  it("satır sırası belli değilse kapanış rakamı yazmaz", () => {
+    const { container } = ciz(onizleme({ bakiye_sutunu: { durum: "kontrol_edilemedi", neden: "sira_belirsiz" } }));
+    expect(metin(container)).toContain("Bakiye kontrol edilemedi: satırların sırası belli değil.");
+  });
+
   it("sütun yoksa kontrol edilemedi der", () => {
     const { container } = ciz(onizleme({ bakiye_sutunu: { durum: "kontrol_edilemedi", neden: "bakiye_sutunu_yok" } }));
     expect(metin(container)).toContain("Bakiye kontrol edilemedi: bakiye sütunu yok.");
@@ -80,9 +97,9 @@ describe("sonuç kartı", () => {
   });
 });
 
-const satir = (id: string, basis: "known" | "estimated", cents: number): ItemRow => ({
+const satir = (id: string, basis: "known" | "estimated", cents: number, neden = "tax_historical_median"): ItemRow => ({
   id, who: id, description: null, amountCents: cents, date: "2026-12-28", overdue: false, daysLate: null, dueDate: "2026-12-28",
-  item: { id, counterparty: id, amount_cents: cents, basis, basis_reason: "tax_historical_median", basis_inputs: {} } as unknown as ItemRow["item"],
+  item: { id, counterparty: id, amount_cents: cents, basis, basis_reason: neden, basis_inputs: {} } as unknown as ItemRow["item"],
 });
 const grup = (rows: ItemRow[]) => (
   <div className="print-sheet">
@@ -104,6 +121,11 @@ describe("tahmin", () => {
   it("kesin toplamda hiçbir şey eklemez", () => {
     render(grup([satir("Kira", "known", 1_500)]));
     expect(screen.getByTestId("group-total").textContent).toBe("₺15");
+  });
+
+  it("yalnız günü tahmin edilen alacağın kesin tutarına tahmini demez", () => {
+    render(grup([satir("Yavaş AŞ", "estimated", 1_900, "customer_average_delay"), satir("Kira", "estimated", 1_500, "recurring_median")]));
+    expect(screen.getByTestId("group-total").textContent).toBe("₺34 (₺15 tahmini)");
   });
 
   it("kâğıtta vadenin yanında düz metin olarak kalır", () => {

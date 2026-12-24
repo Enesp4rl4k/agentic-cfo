@@ -1906,6 +1906,10 @@ export const tr: MessageTree = {
         "openingWaits": "{currency}: ekstredeki kapanış {closing}; satır bakiyeleri birbirini tutuyor. Açılış ve hareket toplamı, ilk satır için vereceğiniz karara bağlı.",
         "openingWaitsOff": "{currency}: ekstredeki kapanış {closing}. Tutmuyor (fark {difference}). Açılış ve hareket toplamı, ilk satır için vereceğiniz karara bağlı.",
         "openingWaitsBetween": "{currency}: ekstredeki kapanış {closing}; aradaki bakiyeler tutmuyor. Açılış ve hareket toplamı, ilk satır için vereceğiniz karara bağlı.",
+        "partial": "{currency}: ekstredeki kapanış {closing}; kontrol edilebilen {counted} bakiye adımı tutuyor.",
+        "partialOff": "{currency}: ekstredeki kapanış {closing}; kontrol edilebilen {counted} bakiye adımında tutmayan var (fark {difference}).",
+        "partialBetween": "{currency}: ekstredeki kapanış {closing}; kontrol edilebilen {counted} bakiye adımında tutmayan var.",
+        "skippedSteps": "{count} adım sayılmadı: giriş/çıkış yönü bakiyeden çıkarıldı.",
         "firstLine": "İlk tutmayan satır: {line}.",
         "cannot": "Bakiye kontrol edilemedi: {reason}.",
         "reasons": {

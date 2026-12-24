@@ -183,9 +183,11 @@ export type BakiyeSutunu =
   | { durum: "kontrol_edilemedi"; neden: string }
   | {
       durum: "tutuyor" | "tutmuyor"; para: string | null;
-      /** null while the first row's "carried-over balance or a movement?" is unanswered. */
+      /** null while the first row's "carried-over balance or a movement?" is unanswered, or when `adim.sayilmayan` > 0. */
       acilis: string | null; hareket_toplami: string | null; beklenen_kapanis: string | null;
       kapanis: string; fark: string; satir: number | null; bekleyen_dahil: { adet: number; satirlar: number[] };
+      /** Balance steps compared, and those left out because their direction was itself read off the balance. */
+      adim?: { sayilan: number; sayilmayan: number };
     };
 
 export interface Onizleme {

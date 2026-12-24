@@ -28,8 +28,9 @@ export function Group({ title, rows, totalCents, fmt, locale, children, showDue,
   customerLinks?: boolean;
 }>) {
   const { t } = useI18n();
-  // An estimate is said as one in the total too: all of it, or how much of it.
-  const estimated = rows.reduce((s, r) => s + (r.item.basis === "estimated" ? r.amountCents : 0), 0);
+  // An estimated amount is said as one in the total too: all of it, or how much of it. An invoice placed by the customer's
+  // average delay has an estimated day, not an estimated amount: its own line says so, the total does not.
+  const estimated = rows.reduce((s, r) => s + (r.item.basis === "estimated" && r.item.basis_reason !== "customer_average_delay" ? r.amountCents : 0), 0);
   const whole = estimated > 0 && estimated === totalCents;
   return (
     <Card className="space-y-1 p-4">

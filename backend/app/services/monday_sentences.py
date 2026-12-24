@@ -39,6 +39,17 @@ def overdue_call_order(overdue: list[dict[str, Any]], anchor: date) -> list[dict
     )
 
 
+def expected_receivable_detail(row: dict[str, Any], currency: str | None) -> str:
+    """This week's largest receivable, saying what about it is an estimate: only its day (an invoice placed by the
+    customer's average delay: its amount is the document's), or the amount itself (a projected inflow)."""
+    estimated = row.get("basis") == "estimated"
+    day_only = estimated and row.get("basis_reason") == "customer_average_delay"
+    return (
+        f"{'tahmini ' if estimated and not day_only else ''}{_fmt(row['amount_cents'], currency)} tutarındaki alacağın "
+        f"{'tahmini tarihle ' if day_only else ''}bu hafta tahsil edilmesi bekleniyor."
+    )
+
+
 def late_payer_dependency(radar: Any, anchor: date) -> tuple[int, int, list[str]]:
     """(cents, days, names): this week's receivables from customers that have an overdue receivable right now.
 

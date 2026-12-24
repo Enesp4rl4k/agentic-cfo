@@ -310,7 +310,7 @@ async def _ekstre_onizle(
         "bakiye_zinciri": counts.get("balance_check"),
         "mutabakat": _mutabakat(hazir, kabul, bekleyen),
         "dosya_toplamlari": dosya_toplamlari(sayilan, [*bekleyen, *soruda]),
-        "bakiye_sutunu": bakiye_sutunu(hazir, kabul, bekleyen, lambda r: _satir_no(r, hazir)) if tanima.tur == S.BANKA_EKSTRESI else None,
+        "bakiye_sutunu": bakiye_sutunu(hazir, sayilan, [*bekleyen, *soruda], lambda r: _satir_no(r, hazir)) if tanima.tur == S.BANKA_EKSTRESI else None,
         "ornek": [{"tarih": _gun(r) or None, "aciklama": str(r.get("description") or "")[:80], "tutar_kurus": r.get("amount_cents"),
                    "yon": r.get("type"), "para": r.get("currency"), "olasi_mukerrer": i in olasi_kabul}
                   for i, r in enumerate(kabul[:_ORNEK])],

@@ -41,6 +41,7 @@ from app.services.monday_sentences import (
     ESTIMATED_MAJORITY,
     _days_late,
     _generate_deterministic_sentences,
+    expected_receivable_detail,
     late_payer_dependency,
     overdue_call_order,
     unanswered_match_note,
@@ -232,7 +233,7 @@ async def assemble_monday_briefing(
         top_rec = max(week_1.receivables, key=lambda r: r["amount_cents"])
         action_type = "collection_followup"
         action_title = f"Tahsilat takibi: {top_rec.get('counterparty') or 'Müşteri'}"
-        action_detail = f"{_fmt(top_rec['amount_cents'], radar.currency)} tutarındaki alacağın bu hafta tahsil edilmesi bekleniyor."
+        action_detail = expected_receivable_detail(top_rec, radar.currency)
         action_amount = top_rec["amount_cents"]
         action_items = [] if top_rec.get("instrument") in ("recurring", "tax") else [item_ref(top_rec, "receivable", radar.currency)]
     else:

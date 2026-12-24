@@ -261,18 +261,21 @@ export function OnizlemeKarti({
     }
     const para = (v: string | null) => formatAmountText(v, b.para, yerel);
     // The closing matches and only a balance in between does not: a "difference ₺0" would say nothing.
-    const sablon = b.acilis === null
-      ? (b.durum === "tutuyor" ? c.openingWaits : Number(b.fark) === 0 ? c.openingWaitsBetween : c.openingWaitsOff)
+    const kismi = (b.adim?.sayilmayan ?? 0) > 0;
+    const sablon = kismi
+      ? (b.durum === "tutuyor" ? c.partial : Number(b.fark) === 0 ? c.partialBetween : c.partialOff)
+      : b.acilis === null ? (b.durum === "tutuyor" ? c.openingWaits : Number(b.fark) === 0 ? c.openingWaitsBetween : c.openingWaitsOff)
       : b.durum === "tutuyor" ? c.ok : Number(b.fark) === 0 ? c.between : c.off;
     const cumle = doldur(b.para ? sablon : sablon.replace(/^\{currency\}:\s*/, ""), {
       currency: b.para, opening: para(b.acilis), movements: para(b.hareket_toplami), expected: para(b.beklenen_kapanis),
-      closing: para(b.kapanis), difference: para(b.fark),
+      closing: para(b.kapanis), difference: para(b.fark), counted: b.adim?.sayilan,
     });
     const dahil = bekleyenDahilMetni({ bekleyen_dahil: b.bekleyen_dahil } as OnizlemeMutabakat, o);
     return (
       <li>
         <span className={b.durum === "tutmuyor" ? "font-medium text-warning" : undefined}>
           {satirBasi(cumle, yerel)}
+          {kismi && ` ${doldur(c.skippedSteps, { count: b.adim?.sayilmayan })}`}
           {b.durum === "tutmuyor" && b.satir !== null && ` ${doldur(c.firstLine, { line: b.satir })}`}
         </span>
         {dahil && <span className="mt-0.5 block text-xs text-muted-foreground">{dahil}</span>}
