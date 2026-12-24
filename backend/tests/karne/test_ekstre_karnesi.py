@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from tests.karne import kosucu, puanlama
-from tests.karne.uretici import Satir, Vaka
+from tests.karne.uretici import AD_TUZAKLARI, Satir, Vaka
 
 VAKALAR = {v.kimlik: v for v in kosucu.tum_vakalar()}
 
@@ -30,6 +30,7 @@ BILINEN: dict[str, dict[str, str]] = {
         "csv_gc_toplam_bakiye_beyansiz": "toplam satırları atlanmıyor, soru olarak bekliyor",
         "csv_gc_toplam_satiri_tarihli": "tanınan toplam satırları atlanmıyor, soru olarak bekliyor",
         "csv_gc_devreden_bakiye": "'Devreden Bakiye' satırı atlanmıyor, soru olarak bekliyor",
+        **{f"csv_ad_{ek}": "devir/kapanış satırı atlanmıyor, soru olarak bekliyor" for ek, _ad, _yer in AD_TUZAKLARI},
         "csv_usd_hic_yazmiyor": "dosya para birimi yazmıyor: şirketin TRY'si varsayılıp etiketleniyor, sorulmuyor",
         "csv_usd_yalniz_hesap_turunde": _KUR,
         "csv_usd_tl_karsiligi_sutunu": _KUR,

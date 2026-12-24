@@ -20,6 +20,10 @@ DEVIR = [
     "DÖNEM BAŞI BAKİYESİ", "Dönem Başı Devir", "Ay başı bakiyesi", "Mart Ayı Devir Bakiyesi", "Şubat 2026 devri",
     "Devir Bakiyesi: 100.000,00 TL", "01.03.2026 tarihli devir bakiyesi", "Devir Bakiyesi (Önceki Ay)", "Önceki bakiye",
     "0012345 nolu hesap devir bakiyesi", "KURGU LTD devir bakiyesi", "Sonraki aya devir", "Opening Balance", "Balance brought forward",
+    "Önceki Ekstre Bakiyesi", "ÖNCEKİ EKSTRE BAKİYESİ", "Önceki Hesap Özeti Bakiyesi", "Bir önceki ekstreden devir", "Devir Eden Bakiye",
+    "DEVİR EDEN BAKİYE", "Devredilen Bakiye", "KURGU LTD devir eden bakiye", "Önceki sayfadan nakil", "Sonraki sayfaya nakil", "D E V İ R",
+    "Carried Forward", "CARRIED FORWARD", "Brought Forward", "Carried over", "Balance Carried Forward", "Balance c/f", "BALANCE B/F",
+    "Bal. B/Fwd", "Beginning Balance", "Starting balance", "Previous Statement Balance", "Opening Balance as of 01.03.2026", "Opening balance TRY",
 ]
 DEVIR_DEGIL = [
     "Devir teslim ücreti", "Devir Ltd. ödeme", "DEVİR LTD ŞTİ", "Devir İnşaat A.Ş.", "Devir fatura ödemesi", "Devreden KDV",
@@ -27,13 +31,19 @@ DEVIR_DEGIL = [
     "Hat devir ücreti", "Hisse devri ödemesi", "Açılış organizasyonu", "Mağaza açılış çiçeği", "Açılış Reklam Ltd",
     "Önceki dönem bakiye ödemesi", "Devir bakiyesi ödemesi KURGU LTD", "Geçen ay kirası", "Bakiye ödemesi", "Kira", "", "EFT 123456",
     "KURGU MÜŞTERİ TAHSİLATI",
+    "Önceki ekstre bakiyesi ödemesi", "Önceki ekstre borcu", "Ekstre ödemesi", "Önceki dönem borcu", "Nakil", "Evden eve nakil", "Nakil bedeli",
+    "Devir eden abonelik", "KURGU FORWARD LOJİSTİK", "Forward", "Carry Cargo", "Previous balance payment", "Balance payment invoice 12",
+    "Opening ceremony", "Balance Pilates", "KURGU B F", "Carried goods freight",
 ]
 TOPLAM = [
     "Toplam", "TOPLAM", "Toplam Giriş", "Aylık Gelen Özeti", "Aylık Giden Özeti", "AYLIK GİDEN ÖZETİ", "Mart Ayı Toplam Çıkış",
     "Genel Toplam", "Ara Toplam", "Dönem Toplamı", "Gelenler Toplamı (12 adet)", "Hesap Özeti", "Toplam İşlem Tutarı", "Yekûn",
     "Nakli Yekûn", "Sayfa Toplamı", "Kapanış Bakiyesi", "Dönem Sonu Bakiyesi", "Kalan Bakiye", "Grand Total",
+    "T O P L A M", "Ekstre Bakiyesi", "Kullanılabilir Bakiye", "Mevcut Bakiye", "Günlük Bakiye", "Ending Balance", "Closing Balance TRY",
+    "Available balance", "Statement Balance",
 ]
-TOPLAM_DEGIL = ["Kira", "Toplu ödeme", "Topla Market", "KURGU POS GÜN SONU", "Bakiye ödemesi", "Maaş ödemesi", "Özetim Yayıncılık"]
+TOPLAM_DEGIL = ["Kira", "Toplu ödeme", "Topla Market", "KURGU POS GÜN SONU", "Bakiye ödemesi", "Maaş ödemesi", "Özetim Yayıncılık", "Kullanılabilir alan kirası",
+                "Balance Pilates", "Statement fee", "Closing dinner"]
 YARIM = ["Toplam fatura ödemesi", "Özet Yayıncılık", "Total Wireless", "Genel Giderler Ödemesi", "Dönem aidatı", "Ay Sonu Net Hareket", ""]
 
 

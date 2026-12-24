@@ -453,4 +453,59 @@ def _tuzaklar() -> list[Vaka]:
                     csv_baytlari([*ust(acilis=None), *gc, ["31.03.2026", "Aylık Gelen Özeti", giris, ""],
                                   ["31.03.2026", "Aylık Giden Özeti", "", cikis]]),
                     dogru(h, bakiyeli=False), None, None))
+    out.extend(_ad_tuzaklari(gc))
+    return out
+
+
+# Hareket OLMAYAN satırların az bilinen adları: (vaka eki, ad, satır başta mı dipte mi).
+AD_TUZAKLARI: tuple[tuple[str, str, str], ...] = (
+    ("onceki_ekstre_bakiyesi", "Önceki Ekstre Bakiyesi", "bas"),
+    ("devir_eden_bakiye", "Devir Eden Bakiye", "bas"),
+    ("onceki_hesap_ozeti_bakiyesi", "Önceki Hesap Özeti Bakiyesi", "bas"),
+    ("onceki_sayfadan_nakil", "Önceki sayfadan nakil", "bas"),
+    ("beginning_balance", "Beginning Balance", "bas"),
+    ("opening_balance_as_of", "Opening Balance as of 01.03.2026", "bas"),
+    ("balance_bf", "BALANCE B/F", "bas"),
+    ("carried_forward", "Carried Forward", "dip"),
+    ("balance_carried_forward", "Balance Carried Forward", "dip"),
+    ("sonraki_sayfaya_nakil", "Sonraki sayfaya nakil", "dip"),
+    ("ending_balance", "Ending Balance", "dip"),
+    ("closing_balance_try", "Closing Balance TRY", "dip"),
+    ("ekstre_bakiyesi", "Ekstre Bakiyesi", "dip"),
+    ("kullanilabilir_bakiye", "Kullanılabilir Bakiye", "dip"),
+)
+
+# Aynı sözcükleri taşıyan GERÇEK hareketler: hepsi sorusuz kabul edilmeli.
+BENZER_HAREKETLER: list[tuple[date, str, int]] = [
+    (date(2026, 3, 2), "Önceki ekstre bakiyesi ödemesi KURGU LTD", -4_120_00),
+    (date(2026, 3, 3), "Kredi kartı ekstre ödemesi", -2_345_67),
+    (date(2026, 3, 4), "KURGU FORWARD LOJİSTİK navlun", -1_810_00),
+    (date(2026, 3, 5), "Evden eve nakil ücreti", -6_400_00),
+    (date(2026, 3, 6), "KURGU BALANCE PİLATES üyelik", 950_00),
+    (date(2026, 3, 9), "Devir eden abonelik bedeli", -129_90),
+    (date(2026, 3, 13), "Kapanış organizasyonu KURGU", 7_777_00),
+    (date(2026, 3, 16), "Carry Cargo KURGU taşıma", -615_25),
+    (date(2026, 3, 17), "Balance payment invoice KURGU", 3_301_10),
+    (date(2026, 3, 18), "Opening ceremony KURGU çiçek", -480_00),
+    (date(2026, 3, 19), "Page KURGU matbaa", -222_00),
+    (date(2026, 3, 20), "Nakil", -1_050_00),
+    (date(2026, 3, 23), "Önceki dönem borcu", -3_015_00),
+    (date(2026, 3, 24), "Hesap kapanışı", -88_40),
+    (date(2026, 3, 25), "KURGU FORWARD HOLDING tahsilat", 11_111_00),
+    (date(2026, 3, 26), "Previous KURGU stüdyo", -340_00),
+    (date(2026, 3, 27), "Kullanılabilir alan kirası", 2_500_00),
+]
+
+
+def _ad_tuzaklari(gc: list[list[Any]]) -> list[Vaka]:
+    out: list[Vaka] = []
+    for ek, ad, yer in AD_TUZAKLARI:
+        bas = [["01.03.2026", ad, tr(ACILIS), ""]] if yer == "bas" else []
+        dip = [["31.03.2026", ad, tr(kapanis(HAREKETLER)), ""]] if yer == "dip" else []
+        out.append(_vaka(f"csv_ad_{ek}", f"Giriş/Çıkış, bakiye sütunu yok; tarihli '{ad}' satırı", "ekstre.csv",
+                         csv_baytlari([*ust(acilis=None), gc[0], *bas, *gc[1:], *dip]), bakiyeli=False))
+    b = BENZER_HAREKETLER
+    satirlar = [[gg(d), a, tr(k) if k > 0 else "", tr(-k) if k < 0 else ""] for d, a, k in b]
+    out.append(_vaka("csv_ad_benzeri_gercek_hareketler", "adında devir/bakiye/nakil/forward geçen gerçek hareketler sorulmamalı",
+                     "ekstre.csv", csv_baytlari([*ust(), gc[0], *satirlar, *alt(b)]), h=b, bakiyeli=False))
     return out
