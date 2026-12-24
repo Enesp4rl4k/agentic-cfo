@@ -1801,6 +1801,7 @@ export type MessageTree = {
           "yon_bakiyeden": string;
           "sira_belirsiz": string;
           "birden_cok_para_birimi": string;
+          "para_birimi_okunamadi": string;
           "birden_cok_sayfa": string;
         };
       };
@@ -6811,7 +6812,8 @@ export const en: MessageTree = {
           "yon_ya_da_tutar_belirsiz": "some rows have an unclear direction or amount",
           "yon_bakiyeden": "the direction was read off the balance itself",
           "sira_belirsiz": "the order of the rows is unclear",
-          "birden_cok_para_birimi": "the file has several currencies",
+          "birden_cok_para_birimi": "the rows do not all appear to be in one currency",
+          "para_birimi_okunamadi": "the currency of some rows could not be read",
           "birden_cok_sayfa": "the file has several sheets",
         },
       },

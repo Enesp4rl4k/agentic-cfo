@@ -15,8 +15,10 @@ from collections.abc import Callable
 from itertools import pairwise
 from typing import Any
 
+from app.core.currency_totals import normalise, totals_by_currency
 from app.parsers.balance_chain import _scan, date_orders
 from app.parsers.direction import BALANCE_INCONCLUSIVE
+from app.services.ingest.dosya_toplami import _paralar
 from app.services.ingest.hazirla import Hazir
 from app.services.ingest.mutabakat import MAX_SATIR, _dec, beyanlar
 
@@ -89,9 +91,12 @@ def bakiye_sutunu(
         return None if beyanlar(hazir.tablo) else _yok("bakiye_sutunu_yok")
     if hazir.tablolar > 1:
         return _yok("birden_cok_sayfa")
-    paralar = {str(r.get("currency") or "") for r in rows}
-    if len(paralar) > 1:
+    # Everything below adds these rows up, so they must be in ONE currency. Two currencies nobody could read are not known to
+    # be the same one; a currency that was only assumed is not known to be the one other rows state (`_paralar`).
+    if len(totals_by_currency(_paralar(rows), lambda _r: 1)) > 1:
         return _yok("birden_cok_para_birimi")
+    if any(r.get("currency_unreadable") for r in rows):
+        return _yok("para_birimi_okunamadi")
     bakiyeden = [bool(r.get("direction_derived") or r.get("direction_from_balance")) for r in rows]
     if any(bakiyeden) and not any(r["type"] and not b for r, b in zip(rows, bakiyeden, strict=True)):
         return _yok("yon_bakiyeden")          # the balance cannot vouch for directions read off itself
@@ -133,7 +138,7 @@ def bakiye_sutunu(
 
     return {
         "durum": "tutmuyor" if fark or hatali else "tutuyor",
-        "para": next(iter(paralar)) or None, "acilis": acilis, "hareket_toplami": hareket,
+        "para": normalise(rows[0].get("currency")) or None, "acilis": acilis, "hareket_toplami": hareket,
         "beklenen_kapanis": beklenen, "kapanis": _dec(kapanis), "fark": _dec(fark),
         "adim": {"sayilan": len(sayilan), "sayilmayan": sayilmayan},
         "satir": satir_no(ilk_hatali) if ilk_hatali is not None else None,

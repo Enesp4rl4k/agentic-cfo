@@ -288,3 +288,33 @@ def _vergili_radar(kalem: dict[str, Any]) -> Any:
         return r
 
     return radar
+
+
+# ── para birimleri toplanmaz ─────────────────────────────────────────────────
+
+def _para_sutunlu(kodlar: list[str]) -> bytes:
+    satirlar = [f"{s};{k}" for s, k in zip(HAREKET, kodlar, strict=True)]
+    return ("\r\n".join(["Tarih;Açıklama;Borç;Alacak;Bakiye;Para Birimi", *satirlar]) + "\r\n").encode("utf-8-sig")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("kodlar", "neden"), [
+    (["TRY", "TRY", "USD", "TRY"], "birden_cok_para_birimi"),
+    (["TRY", "TRY", "", "TRY"], "birden_cok_para_birimi"),              # yazılmamış para birimi TRY sayılmaz
+    (["XXX", "QQQ", "XXX", "QQQ"], "para_birimi_okunamadi"),            # ikisi de okunamıyor: aynı para birimi demek değil
+])
+async def test_farkli_ya_da_okunamayan_para_birimleri_tek_bakiyede_toplanmaz(kodlar: list[str], neden: str) -> None:
+    assert (await _on(_para_sutunlu(kodlar)))["bakiye_sutunu"] == {"durum": "kontrol_edilemedi", "neden": neden}
+
+
+@pytest.mark.anyio
+async def test_tek_para_birimli_sutunda_kontrol_yapilir() -> None:
+    b = (await _on(_para_sutunlu(["USD"] * 4)))["bakiye_sutunu"]
+    assert (b["durum"], b["para"], b["kapanis"]) == ("tutuyor", "USD", "154328.47")
+
+
+def test_varsayilan_para_birimi_dosyanin_yazdigiyla_toplanmaz() -> None:
+    rows = [_satir(1, 100, "income", 1100), _satir(2, 50, "expense", 1050, currency_assumed=True)]
+    assert _kontrol(rows) == {"durum": "kontrol_edilemedi", "neden": "birden_cok_para_birimi"}
+    b = _kontrol([{**r, "currency_assumed": True} for r in rows])       # hiçbiri yazmıyor: tek (varsayılan) para birimi
+    assert (b["durum"], b["para"]) == ("tutuyor", "TRY")
