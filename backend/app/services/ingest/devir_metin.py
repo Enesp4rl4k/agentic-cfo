@@ -38,8 +38,11 @@ def acilis_ayir(rows: list[dict[str, Any]], satirlar: list[Any], ledger: ReadLed
     keep = [i for i, r in enumerate(rows) if not r.get("opening_balance")]
     if len(keep) == len(rows):
         return rows, satirlar
-    for r in rows:
+    for i, r in enumerate(rows):
         if r.get("opening_balance"):
+            at_an_end = not keep or i < keep[0] or i > keep[-1]
+            if at_an_end and r.get("balance_cents") is not None:
+                ledger.opening_balances.append(r["balance_cents"])
             amount = r.pop("opening_amount_cents", None) or 0
             ledger.skip_summary(str(r.get("description") or ""), str(r.get("transaction_date") or "")[:10], OPENING_REASON.format(amount=tr_para(amount)))
     question = rows[0].pop("direction_question", None) if rows and rows[0].get("opening_balance") else None
