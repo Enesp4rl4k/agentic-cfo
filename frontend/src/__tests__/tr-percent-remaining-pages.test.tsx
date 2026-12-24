@@ -92,7 +92,7 @@ describe("OKR scorecard scores", () => {
   it("writes them the Turkish way", () => {
     const text = scorecardText();
     // company score, score, weighted score, average, weighted average, key result
-    for (const shown of ["Şirket Puanı%45", "Puan: %45", "Ağ. Puan: %45", "Ortalama Puan%23", "Ağırlıklı Ortalama%45", "%32,5"]) expect(text).toContain(shown);
+    for (const shown of ["Şirket Puanı%45", "Puan: %45", "Ağ. Puan: %45", "Ortalama Puan%45", "Ağırlıklı Ortalama%45", "%32,5"]) expect(text).toContain(shown);
     expect(text).not.toMatch(/\d%/);
     expect(text).toContain("Puan: Veri yok");
     expect(text).toContain("Ağ. Puan: Veri yok");
@@ -101,7 +101,7 @@ describe("OKR scorecard scores", () => {
   it("keeps English as it was", () => {
     orgState.locale = "en-US";
     const text = scorecardText();
-    for (const shown of ["Şirket Puanı45%", "Puan: 45%", "Ağ. Puan: 45%", "Ortalama Puan23%", "Ağırlıklı Ortalama45%", "32.5%"]) expect(text).toContain(shown);
-    expect(text).toContain("Puan: No data");
+    for (const shown of ["Company score45%", "Score: 45%", "Weighted score: 45%", "Average score45%", "Weighted average45%", "32.5%"]) expect(text).toContain(shown);
+    expect(text).toContain("Score: No data");
   });
 });

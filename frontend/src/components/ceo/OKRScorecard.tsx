@@ -28,17 +28,29 @@ function getMomentumIcon(momentum: string, t: MessageTree) {
   }
 }
 
+// Possessive suffix of a number as read aloud in Turkish: 1'i, 2'si, 3'ü, 10'u, 20'si.
+const ONES_SUFFIX = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
+const TENS_SUFFIX = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
+
+function turkishSuffix(n: number): string {
+  return n % 10 ? ONES_SUFFIX[n % 10] : TENS_SUFFIX[(n / 10) % 10];
+}
+
 export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardProps) {
   const { t, locale } = useI18n();
+  const labels = t.roleDashboards.ceo.body.okrScorecard;
+  // An objective with no measured key result arrives with score 0; that is missing, not zero.
+  const scored = objectives.filter((o) => o.key_results.length > 0);
+  const average = scored.reduce((sum, o) => sum + o.score, 0) / scored.length;
   return (
     <div className="rounded-lg border border-border bg-card p-6">
       <div className="mb-6 flex items-end justify-between">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <Target className="h-4 w-4" aria-hidden="true" />
-          OKR Ağırlıklı Puan Kartı
+          {labels.title}
         </h3>
         <div className="text-right">
-          <p className="mb-1 text-xs text-muted-foreground">Şirket Puanı</p>
+          <p className="mb-1 text-xs text-muted-foreground">{labels.companyScore}</p>
           <p className="text-3xl font-bold">{formatShare(companyScore, locale, 0)}</p>
         </div>
       </div>
@@ -59,10 +71,10 @@ export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardP
                     {getMomentumIcon(obj.momentum, t)}
                   </div>
                   <div className="flex gap-2 text-xs text-muted-foreground">
-                    <span>Ağırlık: {formatPercentLocale(obj.weight, locale)}</span>
-                    <span>Puan: {measured ? formatShare(obj.score, locale, 0) : t.analytics.benchmark.noData}</span>
+                    <span>{labels.weight}: {formatPercentLocale(obj.weight, locale)}</span>
+                    <span>{labels.score}: {measured ? formatShare(obj.score, locale, 0) : t.analytics.benchmark.noData}</span>
                     <span className="font-semibold">
-                      Ağ. Puan: {measured ? formatShare(weightedScore, locale, 0) : t.analytics.benchmark.noData}
+                      {labels.weightedScore}: {measured ? formatShare(weightedScore, locale, 0) : t.analytics.benchmark.noData}
                     </span>
                   </div>
                 </div>
@@ -100,17 +112,23 @@ export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardP
       <div className="mt-6 border-t border-border pt-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded bg-muted/30 p-2">
-            <p className="mb-1 text-xs text-muted-foreground">Ortalama Puan</p>
+            <p className="mb-1 text-xs text-muted-foreground">{labels.averageScore}</p>
             <p className="text-lg font-bold">
-              {formatShare(
-                objectives.reduce((sum, o) => sum + o.score, 0) / objectives.length,
-                locale,
-                0
-              )}
+              {scored.length > 0 ? formatShare(average, locale, 0) : t.analytics.benchmark.noData}
             </p>
+            {scored.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {labels.measuredCount
+                  .replace("{total}", String(objectives.length))
+                  .replace(
+                    "{measured}",
+                    locale.startsWith("tr") ? `${scored.length}'${turkishSuffix(scored.length)}` : String(scored.length),
+                  )}
+              </p>
+            )}
           </div>
           <div className="rounded bg-muted/30 p-2">
-            <p className="mb-1 text-xs text-muted-foreground">Ağırlıklı Ortalama</p>
+            <p className="mb-1 text-xs text-muted-foreground">{labels.weightedAverage}</p>
             <p className="text-lg font-bold">{formatShare(companyScore, locale, 0)}</p>
           </div>
         </div>

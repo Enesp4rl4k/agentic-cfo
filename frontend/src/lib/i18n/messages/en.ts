@@ -1234,6 +1234,16 @@ export type MessageTree = {
         runAnalysis: string;
         noCfoInputHint: string;
         okrNoData: string;
+        okrScorecard: {
+          title: string;
+          companyScore: string;
+          weight: string;
+          score: string;
+          weightedScore: string;
+          averageScore: string;
+          weightedAverage: string;
+          measuredCount: string;
+        };
         refreshingSummary: string;
         refreshExecutiveSummary: string;
         emptyState: string;
@@ -6137,6 +6147,16 @@ export const en: MessageTree = {
         runAnalysis: "Start CEO analysis",
         noCfoInputHint:
           "Run the CFO analysis first — the CEO pipeline needs financial or tech data.",
+        okrScorecard: {
+          title: "OKR weighted scorecard",
+          companyScore: "Company score",
+          weight: "Weight",
+          score: "Score",
+          weightedScore: "Weighted score",
+          averageScore: "Average score",
+          weightedAverage: "Weighted average",
+          measuredCount: "{measured} of {total} objectives measured",
+        },
         okrNoData:
           "No data: {items}. The server counts these as zero in the scores.",
         refreshingSummary: "Refreshing summary...",
