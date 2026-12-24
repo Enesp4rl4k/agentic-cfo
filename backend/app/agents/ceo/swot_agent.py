@@ -77,7 +77,7 @@ def _extract_swot(
         strengths.append(_item(
             f"Güçlü net kâr marjı: %{net_margin*100:.1f}",
             "cfo", 8,
-            f"Net marj {net_margin*100:.1f}% -- sektor ortalamasinin ustunde",
+            f"Net marj {net_margin*100:.1f}%",
             "Marji korumak icin maliyet disiplinini surdur",
         ))
     elif net_margin < 0:

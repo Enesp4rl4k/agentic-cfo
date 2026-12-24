@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 
+from app.agents.ceo.swot_agent import _extract_swot
 from app.agents.cto.velocity_agent import _compute_velocity_metrics
 from tests.test_agents.test_deck_swot_missing_data import CTO, PNL, base_forecast, deck, metric
 
@@ -63,3 +64,8 @@ async def test_the_deck_says_why_there_is_no_trend(velocity, said):
 async def test_the_forecast_carries_no_ratio_of_net_to_revenue():
     board = await deck({"pnl": PNL, "forecast": base_forecast(500_000)}, CTO)
     assert "sub" not in metric(board, 2, "12 Aylık Tahmin")
+
+
+def test_a_margin_is_not_compared_with_a_sector_nobody_read():
+    swot = _extract_swot({"net_margin": 0.2}, {}, None, None, None, None, None)
+    assert swot["strengths"][0]["evidence"] == "Net marj 20.0%"
