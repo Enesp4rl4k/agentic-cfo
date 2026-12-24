@@ -99,6 +99,15 @@ def _statement_check_is_one_currency() -> None:
     assert body.index("_para_secimi(") < body.index("secili = ")
 
 
+def _suspect_totals_are_per_currency() -> None:
+    body = _function_source("services/ingest/supheli_satir.py", "supheli_satirlar")
+    key = body.index('gruplar.setdefault(str(r.get("currency") or ""), [])')
+    assert key < body.index("for grup in gruplar.values()") < body.index("_grup_toplamlari(rows, grup)")
+    source = _read("services/ingest/supheli_satir.py")
+    assert len(re.findall(r"\b_grup_toplamlari\(", source)) == 2, "one definition and one call, the grouped one"
+    assert _callers("_grup_toplamlari", excluding="services/ingest/supheli_satir.py") == []
+
+
 def _has_no_caller(name: str, module: str) -> Callable[[], None]:
     def check() -> None:
         outside = _callers(name, excluding=module)
@@ -130,6 +139,9 @@ SAFE: dict[str, tuple[str, Callable[[], None] | None]] = {
     "agents/pnl_agent.py::_monthly_buckets": (
         "private helper of `_compute_pnl`, called only after its `split_by_currency`",
         _only_called_after_split),
+    "services/ingest/supheli_satir.py::_grup_toplamlari": (
+        "sums the rows of ONE currency group of one document to spot a total row; `supheli_satirlar` groups them first",
+        _suspect_totals_are_per_currency),
     # --- matching and the radar: same currency by construction ---
     "services/reconciliation.py::_note_payment": (
         "adds a matched bank line to an open item; matches are made only between same-currency rows",
