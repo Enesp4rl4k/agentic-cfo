@@ -17,8 +17,8 @@ Kanıtı gösterilemeyen satır işaretlenmez. Nedenler ve derecelendirme: [oper
 4. Engel (sahip): üretim sunucusu ve alan adı yok; aşağıdaki B bölümünün çoğu buna bağlı.
 5. Engel (sahip): yedek hedefi yok; sunucuda üç gece yedek ve gerçek anahtarla tatbikat yapılmadı.
 6. Engel (sahip): uyarı kanalı kurulmadı; deneme uyarısı alınmadı.
-7. Engel (biz): `/ready` üretim yığını koşusunda `scheduler: degraded` gösteriyor; inceleniyor.
-8. Açık: izin verilen host (allowed-hosts) ara katmanı yok; Pazartesi bülteni saat metni tutarsız (düzeltiliyor); yükleme analizi dakikalar sürüyor.
+7. `/ready` zamanlayıcı `degraded` düzeltildi; sunucuda doğrulanmadı (bkz. B).
+8. Açık: Pazartesi bülteni saat metni tutarsız (düzeltiliyor); yükleme analizi dakikalar sürüyor. İzin verilen host ara katmanı eklendi (`ALLOWED_HOSTS`, bkz. B).
 9. Açık: KVKK belgeleri (PR #68) birleşmedi; LLM sağlayıcısı ve saklama kararı bekliyor.
 10. Sahibin kararı: sunucu ve alan adı, posta, yedek hedefi, uyarı kanalı, LLM sağlayıcısı, silme saklama süresi, KVKK belgeleri.
 
@@ -46,8 +46,8 @@ Bu bölümün satırları çalışan bir sunucu gerektirir. CI'ın aynı şeyi s
 - [ ] **Doğrulanamadı** (sunucu yok). Bellek alt sınırı: API (`backend`) en az 2,5 GB (`mem_limit: 2560m`), worker en az 2 GB (`2g`), Postgres ve Redis ile toplam yaklaşık 8,8 GB; 12 GB sunucu planlayın. Kubernetes'te backend sınırı `2560Mi`. Kod tarafı Hazır: `docker-compose.prod.yml` değerleri, `core/preflight.py` `_parser_memory_findings`. Kanıt, sunucuda: `docker inspect -f '{{.HostConfig.Memory}}'` ve preflight çıktısında `parser_memory_exceeds_container` yok ([parser-sizing.md](parser-sizing.md)).
 - [ ] **Doğrulanamadı** (sunucu yok). Dışarıdan yalnızca 22, 80, 443 erişilebilir; Postgres ve Redis değil. Kod tarafı: compose'ta yalnızca Caddy port açar (`docker-compose.prod.yml`). Kanıt, sunucuda: başka makineden `nmap`.
 - [ ] **Doğrulanamadı** (sunucu yok). `./scripts/smoke-test.sh --api ... --app ... --expect-commit <sha> --strict` `SMOKE TEST PASSED` ile biter. CI duman testini kendi yığınında çalıştırır (`.github/workflows/stack.yml`); gerçek sunucu için çalıştırılmalı.
-- [ ] **Açık (biz).** `GET /api/v1/ready` beş dakika sonra `ready` demeli. Üretim yığını koşusunda `scheduler: degraded` görüldü ve ayrıca inceleniyor; CI `degraded`'i de kabul ettiği için bunu yakalamaz (`scripts/stack-ci.sh` satır 177). `--strict` ile duman testi bu durumda başarısız olur. Kanıt: yanıt.
-- [ ] **Açık (biz).** İzin verilen host ara katmanı yok; API her `Host` başlığına yanıt verir. Caddy iki adı yönlendirdiği için risk düşük; kararı biz veririz, sahip bilmeli.
+- [ ] **Doğrulanamadı** (sunucu yok). `GET /api/v1/ready` beş dakika sonra `ready` demeli. Daha önce görülen kalıcı `scheduler: degraded` düzeltildi (PR #200 ve sonrası): outbox geçişi worker açıldıktan 30 sn sonra ve her 5 dakikada bir çalışır; CI "Production stack" `scheduler` aşaması nabzın yazıldığını ve kontrolün `ok` olduğunu sınar. Açılıştan sonraki ilk dakikada `degraded` beklenir (CI `edge` ve `smoke` aşamaları o anda koşar). Nabzı yalnızca zamanlayıcının işi yazar. Kanıt, sunucuda: açılıştan beş dakika sonra `smoke-test.sh --strict`.
+- [x] **Hazır.** İzin verilen host ara katmanı var: `ALLOWED_HOSTS` (virgülle ayrılmış) dışındaki `Host` 400 alır; üretim ve staging'de boşsa preflight FATAL. Compose `API_DOMAIN,localhost,127.0.0.1,backend` verir. Kubernetes örnek yapılandırmasında yalnızca `localhost,127.0.0.1` var; gerçek alan adı eklenmeli. `*` değeri şu an reddedilmiyor. Kanıt: `backend/tests/test_allowed_hosts_and_db_timeouts.py`.
 
 ## C. Yedekler
 
@@ -73,7 +73,7 @@ Bu bölümün satırları çalışan bir sunucu gerektirir. CI'ın aynı şeyi s
 ## E. Veri ve güvenlik
 
 - [ ] **Doğrulanamadı** (sunucu yok). Bir test şirketinin yüklemeden bültene kadar akışı sunucuda gerçek biçimli dosyayla çalışmalı. Kod tarafı Hazır: Playwright "Pilot flow" işi (`.github/workflows/e2e.yml`, `frontend/e2e/pilot-flow.spec.ts`) kodu sınar, sunucuyu değil. Kanıt: ekran görüntüleri.
-- [ ] **Açık (sahip karar verir).** Yükleme analizi dakikalar sürüyor (iş zaman aşımı 600 sn, `backend/app/worker.py`). Yükleme ekranı metinleri sadeleştirildi (PR #199) ama süre kısalmadı. Müşteriye bunun söylenmesi veya sürenin kısaltılması gerekir. Karar: sahip.
+- [ ] **Açık (sahip karar verir).** Yükleme analizi dakikalar sürüyor (iş zaman aşımı 600 sn, `backend/app/worker.py`). Yükleme ekranı metinleri sadeleştirildi (PR #199) ama süre kısalmadı. Müşteriye bunun söylenmesi veya sürenin kısaltılması gerekir. Koddan bakış (2026-12-23, ölçüm yok): model çağrıları sıralı (parser tanımazsa belge en çok 6 parça, ardından anlatılar); her çağrı en çok 45 sn × 2 deneme. Ekranda adım ilerlemesi yok; 3 dakikadan sonra geçen süre gösterilir. Karar: sahip.
 - [ ] **Doğrulanamadı** (sunucu yok). NextAuth oturumunun çerez bayrakları (`Secure`, `HttpOnly`, `SameSite`) tarayıcıda bir kez kontrol edilmeli (denetim 1.13). Kanıt: devtools ekran görüntüsü.
 - [ ] **Doğrulanamadı** (sunucu yok). API ve uygulamanın yanıt başlıkları sunucuda duman testiyle kontrol edilmeli. Kod tarafı Hazır: API CSP'si ve ön yüz nonce'lu CSP (`backend/app/middleware/security_headers.py`, `frontend/src/middleware.ts`). `CSP_REPORT_ONLY` sunucuda boş olmalı.
 - [ ] **Açık (sahip).** Bir test şirketinin silinmesi istenmeli, onaylanmalı ve doğrulanmalı ([runbooks/offboard-and-erasure.md](runbooks/offboard-and-erasure.md)). Kod tarafı Hazır: `backend/tests/test_org_erasure.py`. Kanıt: kanıt kaydı.

@@ -46,6 +46,7 @@ export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardP
       <div className="space-y-4">
         {objectives.map((obj) => {
           const weightedScore = obj.score * obj.weight;
+          const measured = obj.key_results.length > 0;
           return (
             <div
               key={obj.objective_id}
@@ -59,9 +60,9 @@ export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardP
                   </div>
                   <div className="flex gap-2 text-xs text-muted-foreground">
                     <span>Ağırlık: {formatPercentLocale(obj.weight, locale)}</span>
-                    <span>Puan: {fmt(obj.score * 100, 0)}%</span>
+                    <span>Puan: {measured ? `${fmt(obj.score * 100, 0)}%` : t.analytics.benchmark.noData}</span>
                     <span className="font-semibold">
-                      Ağ. Puan: {fmt(weightedScore * 100, 0)}%
+                      Ağ. Puan: {measured ? `${fmt(weightedScore * 100, 0)}%` : t.analytics.benchmark.noData}
                     </span>
                   </div>
                 </div>

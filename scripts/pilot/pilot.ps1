@@ -102,6 +102,12 @@ function Get-BosKapi($tercih, $kullanilan, $adi) {
     Bitir 1
 }
 
+function Get-EkranKokenleri($kapi) {
+    # Oturumsuz korumalı sayfada ekran (next start) giriş sayfasına "localhost" adresiyle yönlendirir; API o kökeni de
+    # kabul etmezse giriş yapılsa bile hiçbir ekran yüklenmez. İkisi de yalnızca bu bilgisayardır.
+    return "http://127.0.0.1:$kapi,http://localhost:$kapi"
+}
+
 function Get-IslemAgaci($kokPid) {
     # Kök işlem ve torunları: (pid, başlama zamanı). Windows'ta sanal ortamın python.exe'si gerçek yorumlayıcıyı çocuk olarak başlatır.
     $hepsi = @{}
@@ -499,7 +505,7 @@ function Invoke-Baslat {
     $env:STORAGE_LOCAL_PATH = $Yuklemeler
     $env:CHECKPOINT_SQLITE_PATH = Join-Path $Calisma "langgraph_checkpoints.sqlite"
     $env:AGENT_MEMORY_SQLITE_PATH = Join-Path $Calisma "agent_memory.db"
-    $env:BACKEND_CORS_ORIGINS = $onAdres
+    $env:BACKEND_CORS_ORIGINS = Get-EkranKokenleri $onKapi
     $env:FRONTEND_URL = $onAdres
     $env:BACKEND_URL = $arkaAdres
     $env:ALLOWED_HOSTS = "127.0.0.1,localhost"

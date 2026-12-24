@@ -166,47 +166,48 @@ export const SAMPLE_RISK_WIRE: Record<string, unknown> = {
 
 export const SAMPLE_CEO_WIRE: Record<string, unknown> = {
   job_id: "ornek-ceo",
-  board_deck: [
-    {
-      slide_number: 1,
-      title: "Yönetici özeti",
-      content:
-        "Nakit disiplini korundu; tahsilat süresi ve bulut gideri optimizasyonu ilk iki öncelik.",
-      metrics: { net_income_cents: 124000000 },
-    },
-    {
-      slide_number: 2,
-      title: "Finansal görünüm",
-      content: "Nakit koşu bandı 2,6 aya indi, DSO 52 güne çıktı.",
-      metrics: { revenue_cents: 482000000 },
-    },
-    {
-      slide_number: 3,
-      title: "Öncelikler",
-      content: "Tahsilat disiplini ve bulut gideri optimizasyonu.",
-    },
-  ],
+  board_deck: {
+    slides: [
+      {
+        slide_number: 1,
+        title: "Yönetici özeti",
+        narrative: "Nakit disiplini korundu; tahsilat süresi ve bulut gideri optimizasyonu ilk iki öncelik.",
+        key_metrics: [{ label: "Net Gelir", value: "₺1.240.000" }],
+      },
+      {
+        slide_number: 2,
+        title: "Finansal görünüm",
+        narrative: "Nakit koşu bandı 2,6 aya indi, DSO 52 güne çıktı.",
+        key_metrics: [{ label: "Gelir", value: "₺4.820.000" }],
+      },
+      {
+        slide_number: 3,
+        title: "Öncelikler",
+        narrative: "Tahsilat disiplini ve bulut gideri optimizasyonu.",
+      },
+    ],
+  },
   okr_status: {
-    company_score: 74,
+    company_weighted_okr_score: 0.74,
     objectives: [
       {
-        objective_id: "okr-1",
-        name: "Nakit dönüşümü",
+        id: "okr-1",
+        title: "Nakit dönüşümü",
         weight: 0.5,
-        score: 68,
-        momentum: "down",
+        score: 0.68,
+        momentum_label: "decelerating",
         key_results: [
-          { name: "DSO'yu 45 güne indir", progress: 40 },
-          { name: "13 haftalık planı koru", progress: 75 },
+          { kr: "DSO'yu 45 güne indir", actual: 52, progress_pct: 40 },
+          { kr: "13 haftalık planı koru", actual: 0.75, progress_pct: 75 },
         ],
       },
       {
-        objective_id: "okr-2",
-        name: "Kârlılık",
+        id: "okr-2",
+        title: "Kârlılık",
         weight: 0.5,
-        score: 80,
-        momentum: "up",
-        key_results: [{ name: "Brüt marjı güçlendir", progress: 70 }],
+        score: 0.8,
+        momentum_label: "accelerating",
+        key_results: [{ kr: "Brüt marjı güçlendir", actual: 0.28, progress_pct: 70 }],
       },
     ],
   },

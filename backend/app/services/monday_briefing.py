@@ -66,7 +66,7 @@ class MondayBriefing:
     week_end: str
     starting_cash_cents: int | None
     net_change_cents: int
-    end_balance_cents: int
+    end_balance_cents: int | None  # None when the starting balance is unknown: a movement is no balance
     approaching_title: str
     approaching_amount_cents: int
     approaching_date: str | None
@@ -353,7 +353,7 @@ async def assemble_monday_briefing(
         week_end=week_end,
         starting_cash_cents=starting_cash,
         net_change_cents=net_change,
-        end_balance_cents=end_balance,
+        end_balance_cents=end_balance if starting_cash is not None else None,
         approaching_title=approaching_title,
         approaching_amount_cents=approaching_amount,
         approaching_date=approaching_date,
