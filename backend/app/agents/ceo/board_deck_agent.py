@@ -37,7 +37,6 @@ from typing import Any
 
 from app.agents.ceo.board_deck_format import (
     FINANCE_NOT_AVAILABLE,
-    NO_DATA,
     RISKS_NOT_ASSESSED,
     TECH_NOT_MEASURED,
     _figure,
