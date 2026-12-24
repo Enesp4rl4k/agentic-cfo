@@ -1347,6 +1347,8 @@ export const tr: MessageTree = {
         analyzing: "Analiz yapılıyor…",
         runAnalysis: "CTO Analizini Başlat",
         healthScoreHeading: "Teknoloji sağlık puanı",
+        missingInputs: "Eksik veriyle hesaplandı. Ölçülmeyen: {items}.",
+        missingInputNames: { infra: "bulut maliyeti", infra_mom: "bulut maliyetinin aylık değişimi", tech_debt: "teknik borç", incidents: "olaylar", mttr: "olay çözüm süresi", velocity: "sprint hızı", velocity_trend: "hız eğilimi" },
         healthLabels: {
           good: "İyi",
           watch: "Takip edilmeli",

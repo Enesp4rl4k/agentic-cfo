@@ -146,6 +146,7 @@ function normalizeSummary(raw: unknown): CTOSummary | null {
   return {
     overall_health_score: score,
     component_scores: numMap(raw.component_scores),
+    missing_inputs: Array.isArray(raw.missing_inputs) ? raw.missing_inputs.map((v) => str(v)).filter(Boolean) : [],
     top_risks: records(raw.top_risks)
       .map((r) => ({
         domain: str(r.domain),

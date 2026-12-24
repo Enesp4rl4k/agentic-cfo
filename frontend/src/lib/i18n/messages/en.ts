@@ -1319,6 +1319,8 @@ export type MessageTree = {
         analyzing: string;
         runAnalysis: string;
         healthScoreHeading: string;
+        missingInputs: string;
+        missingInputNames: { infra: string; infra_mom: string; tech_debt: string; incidents: string; mttr: string; velocity: string; velocity_trend: string; };
         healthLabels: {
           good: string;
           watch: string;
@@ -6285,6 +6287,8 @@ export const en: MessageTree = {
         analyzing: "Analyzing…",
         runAnalysis: "Run CTO Analysis",
         healthScoreHeading: "Technology health score",
+        missingInputs: "Calculated with missing data. Not measured: {items}.",
+        missingInputNames: { infra: "cloud cost", infra_mom: "month-over-month cloud cost", tech_debt: "technical debt", incidents: "incidents", mttr: "time to resolve incidents", velocity: "sprint velocity", velocity_trend: "velocity trend" },
         healthLabels: {
           good: "Good",
           watch: "Needs monitoring",
