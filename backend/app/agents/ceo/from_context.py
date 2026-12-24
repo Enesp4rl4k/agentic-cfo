@@ -5,7 +5,8 @@ their steps and the stored shape from here.
 """
 from __future__ import annotations
 
-from typing import Any
+from dataclasses import replace
+from typing import Any, cast
 
 from langchain_core.runnables import RunnableConfig
 
@@ -16,6 +17,7 @@ from app.agents.ceo.orchestrator import (
     node_synthesis,
 )
 from app.agents.ceo.state import DEFAULT_CEO_RUN_CONFIG, CEOState
+from app.agents.ceo.swot_agent import run_swot_agent
 from app.services.company_context import CompanyContext
 from app.services.report_units import StoredCfoReport, stored_report_to_kurus
 
@@ -51,6 +53,10 @@ async def synthesize_from_context(ctx: CompanyContext, *, job_id: str, min_confi
     state = await node_condense_summaries(state, config)
     state = await node_synthesis(state, config)
     state = await node_strategic_priorities(state, config)
+    # Rules only, so no company figure goes to a language model for it. Its confidence counts items, not how well
+    # they were measured, so it stays out of the run's confidence: a short SWOT must not hold the synthesis.
+    swot = await run_swot_agent(state, replace(DEFAULT_CEO_RUN_CONFIG, use_llm=False))
+    state = cast(CEOState, {**state, **swot.patch})
     return await node_board_deck(state, config)
 
 
@@ -64,5 +70,7 @@ def result_of(state: CEOState) -> dict[str, Any]:
         "hr_summary":           state.get("hr_summary"),
         "cross_risks":          state.get("cross_risks") or [],
         "strategic_priorities": state.get("strategic_priorities") or [],
+        "swot":                 state.get("swot_matrix"),
+        "swot_domains":         state.get("swot_domains"),
         "board_deck":           state.get("board_deck"),
     }
