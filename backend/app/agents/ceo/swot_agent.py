@@ -457,6 +457,20 @@ async def run_swot_agent(
 
 # ── Standalone entry point (API'den direk cagirmak icin) ──────────────────────
 
+def financial_from_report(pnl: dict[str, Any] | None, forecast: dict[str, Any] | None) -> dict[str, Any]:
+    """What the SWOT reads of a CFO report: ratios and the runway, no money, so the report's unit does not matter."""
+    if not pnl:
+        return {}
+    view = runway_for_display(forecast)
+    return {
+        "revenue":            pnl.get("revenue", 0),
+        "net_margin":         pnl.get("net_margin", 0),
+        "revenue_trend":      pnl.get("revenue_growth_pct", 0),
+        "cash_runway_months": view.months,
+        **view.fin_fields(),
+    }
+
+
 async def run_swot_from_context(
     pnl:        dict[str, Any] | None = None,
     cashflow:   dict[str, Any] | None = None,
@@ -480,15 +494,7 @@ async def run_swot_from_context(
         cfg = replace(cfg, use_llm=False)
 
     # Minimal summaries
-    fin: dict[str, Any] = {}
-    if pnl:
-        fin.update({
-            "revenue":            pnl.get("revenue", 0),
-            "net_margin":         pnl.get("net_margin", 0),
-            "revenue_trend":      pnl.get("revenue_growth_pct", 0),
-            "cash_runway_months": runway_for_display(forecast).months,
-            **runway_for_display(forecast).fin_fields(),
-        })
+    fin = financial_from_report(pnl, forecast)
 
     tech: dict[str, Any] = {}
     if cto_data:
