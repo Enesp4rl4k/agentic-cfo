@@ -5,7 +5,7 @@ each one was written to match the parser it exercises — the bank statement
 fixtures are literally shaped around the regexes, so they can only ever confirm
 what the regex already believed. Fixtures like that cannot fail.
 
-GİB publishes the real thing: 43 sample documents covering every invoice type
+GİB publishes the real thing: 45 sample documents covering every invoice type
 code it issues, and the e-Defter package carrying the actual XBRL GL schemas a
 ledger is validated against before it can be filed. Those are the inputs the
 product claims to handle, written by the authority that defines them.
@@ -63,8 +63,11 @@ DEST = ROOT / "backend" / "tests" / "fixtures" / "gib_corpus"
 PACKAGES: dict[str, tuple[str, str, str | None]] = {
     "ubl_tr": (
         "https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/UBL-TR1.2.1_Paketi.zip",
-        "e-Fatura / e-Arşiv UBL-TR 1.2.1 — 43 örnek belge",
-        "cb583941b8a8a239c59902c6bc455c0f75d48f2bb81d7d3fbe1ae827f981f7db",
+        "e-Fatura / e-Arşiv UBL-TR 1.2.1 — 45 örnek belge",
+        # 2026-12-24: GİB arşivi yeniden yayımladı (sunucu tarihi 2026-12-23); tek fark iki yeni
+        # örnek belge xml/TMC_eArsiv.xml ve xml/TMC_eFatura.xml, kalan 67 dosya bayt bayt aynı;
+        # bu ikisi çıkarılınca özet eski sabite (cb583941…) eşit.
+        "8d770f47d21601df6275277793518a98eff8e3423623eae44120d7dd304858a4",
     ),
     "e_defter": (
         "https://www.edefter.gov.tr/dosyalar/paketler/e-Defter_Paketi.zip",
