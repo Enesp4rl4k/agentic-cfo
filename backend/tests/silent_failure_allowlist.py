@@ -303,7 +303,6 @@ DEFERRED_A: dict[str, tuple[str, str]] = {
     "app/agents/ceo/strategic_priorities_agent.py::run_strategic_priorities_agent#1": ("orchestration P3", "pipeline stage failure at WARNING/DEBUG: the domain is simply absent from the synthesis"),
     "app/agents/ceo/strategic_priorities_agent.py::run_strategic_priorities_agent#2": ("orchestration P3", "pipeline stage failure at WARNING/DEBUG: the domain is simply absent from the synthesis"),
     "app/agents/ceo/swot_agent.py::_enrich_with_llm#1": ("narrative-fallback P3", "LLM enrichment failure -> fallback text at DEBUG"),
-    "app/agents/ceo/swot_agent.py::run_swot_agent#1": ("narrative-fallback P3", "a bug in the AI-narrative step silently becomes an empty / default narrative"),
     "app/agents/ceo/synthesis_agent.py::run_synthesis_agent#1": ("orchestration P3", "pipeline stage failure at WARNING/DEBUG: the domain is simply absent from the synthesis"),
     "app/agents/chro/attrition_agent.py::_generate_attrition_narrative#1": ("narrative-fallback P3", "a bug in the AI-narrative step silently becomes the deterministic text (same shape as the ReasoningLoop incident); the figures themselves are not affected"),
     "app/agents/chro/attrition_agent.py::_parse_attrition_csv#1": ("csv-row-skip P1", "a per-row `except Exception: pass` drops every row if the row code has a bug: the file reads as 'no controls / departures / policies / KRIs'"),
