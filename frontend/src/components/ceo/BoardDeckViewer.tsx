@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FileText, ChevronLeft, ChevronRight } from "lucide-react";
-import { formatPercent } from "@/lib/dashboard-utils";
+import { formatPercentLocale } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/hooks/useI18n";
 import { type BoardSlide, fmt } from "./types";
@@ -13,7 +13,7 @@ interface BoardDeckViewerProps {
 
 export function BoardDeckViewer({ slides }: BoardDeckViewerProps) {
   const [currentSlide, setCurrentSlide] = useState(0);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const slide = slides[currentSlide];
 
   const goNext = () => setCurrentSlide((prev) => (prev + 1) % slides.length);
@@ -38,6 +38,16 @@ export function BoardDeckViewer({ slides }: BoardDeckViewerProps) {
           <p className="text-sm text-muted-foreground">{slide.content}</p>
         </div>
 
+        {slide.highlights && (
+          <dl className="mt-4 grid grid-cols-3 gap-2">
+            {slide.highlights.map((h) => (
+              <div key={h.label} className="rounded bg-background/50 p-2">
+                <dt className="text-xs text-muted-foreground">{h.label}</dt>
+                <dd className="font-semibold">{h.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {slide.metrics && (
           <div className="mt-4 grid grid-cols-3 gap-2">
             {Object.entries(slide.metrics)
@@ -49,7 +59,7 @@ export function BoardDeckViewer({ slides }: BoardDeckViewerProps) {
                   </p>
                   <p className="font-semibold">
                     {typeof value === "number" && value < 1
-                      ? formatPercent(value)
+                      ? formatPercentLocale(value, locale)
                       : fmt(value, 1)}
                   </p>
                 </div>

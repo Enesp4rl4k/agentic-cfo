@@ -19,6 +19,8 @@ import {
 } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/lib/api/client";
+import { formatShare } from "@/lib/format-amount";
+import { useI18n } from "@/hooks/useI18n";
 
 interface Alert { level: string; message: string; }
 interface Rec { priority: string; action: string; detail: string; effort: string; }
@@ -129,6 +131,7 @@ const SEVERITY_COLORS: Record<string, string> = {
 };
 
 function FrameworkScoresChart({ scores }: { scores: Record<string, number> }) {
+  const { locale } = useI18n();
   const data = Object.entries(scores).map(([framework, score]) => ({
     framework: framework.length > 12 ? framework.slice(0, 12) + "\u2026" : framework,
     score: Math.round(score),
@@ -145,9 +148,9 @@ function FrameworkScoresChart({ scores }: { scores: Record<string, number> }) {
       <ChartContainer config={FRAMEWORK_CHART_CONFIG} className="h-48 w-full">
         <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
           <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-          <XAxis type="number" domain={[0, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 11 }} tickFormatter={v => `${v}%`} />
+          <XAxis type="number" domain={[0, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 11 }} tickFormatter={v => formatShare(v / 100, locale, 0)} />
           <YAxis type="category" dataKey="framework" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} width={80} />
-          <ChartTooltip content={<ChartTooltipContent formatter={(v) => [`${v}%`, "Score"]} />} />
+          <ChartTooltip content={<ChartTooltipContent formatter={(v) => [formatShare(Number(v) / 100, locale, Number.isInteger(Number(v)) ? 0 : 1), "Score"]} />} />
           <Bar dataKey="score" radius={[0, 4, 4, 0]}>
             {data.map((entry, i) => (
               <Cell key={i} fill={entry.fill} />
@@ -269,6 +272,9 @@ GDPR,Article 17 Right to Erasure,non-compliant,2024-03-01,2025-03-01,Data Team,c
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function CompliancePage() {
+  const { locale } = useI18n();
+  // toFixed first: a percent divided by 100 and multiplied back can fall under the .5.
+  const wholePct = (pct: number) => formatShare(Number(pct.toFixed(0)) / 100, locale, 0);
   const [policyCsv,      setPolicyCsv]      = useState(DEFAULT_POLICY_CSV);
   const [violationsCsv,  setViolationsCsv]  = useState(DEFAULT_VIOLATIONS_CSV);
   const [regulationsCsv, setRegulationsCsv] = useState(DEFAULT_REGULATIONS_CSV);
@@ -397,7 +403,7 @@ export default function CompliancePage() {
                   { label: "Critical Alerts",  value: summary.critical_alert_count, color: summary.critical_alert_count > 0 ? "text-red-600" : "text-emerald-600" },
                   { label: "Warnings",          value: summary.warning_alert_count,  color: "text-amber-600" },
                   { label: "Open Violations",   value: violations?.open_violations ?? "—", color: "text-foreground" },
-                  { label: "Reg. Coverage",     value: regulations ? `${regulations.compliance_coverage_pct.toFixed(0)}%` : "—", color: "text-foreground" },
+                  { label: "Reg. Coverage",     value: regulations ? wholePct(regulations.compliance_coverage_pct) : "—", color: "text-foreground" },
                 ].map(({ label, value, color }) => (
                   <div key={label} className="rounded-md border border-border px-4 py-2">
                     <p className={cn("text-xl font-bold", color)}>{value}</p>
@@ -446,7 +452,7 @@ export default function CompliancePage() {
                     { label: "Total",            value: violations.total_violations,                 color: "" },
                     { label: "Open",             value: violations.open_violations,                  color: violations.open_violations > 0 ? "text-amber-600" : "" },
                     { label: "Critical Open",    value: violations.critical_open,                    color: violations.critical_open > 0 ? "text-red-600" : "" },
-                    { label: "Remediation Rate", value: `${violations.remediation_rate.toFixed(0)}%`, color: violations.remediation_rate >= 80 ? "text-emerald-600" : "text-amber-600" },
+                    { label: "Remediation Rate", value: wholePct(violations.remediation_rate), color: violations.remediation_rate >= 80 ? "text-emerald-600" : "text-amber-600" },
                   ].map(({ label, value, color }) => (
                     <div key={label} className="rounded-md border border-border p-3 text-center">
                       <p className={cn("text-2xl font-bold", color)}>{value}</p>
@@ -486,7 +492,7 @@ export default function CompliancePage() {
 
           {/* Regulations */}
           {regulations && (
-            <Section title={`Regulations (${regulations.compliance_coverage_pct.toFixed(0)}% coverage)`} icon={Scale}>
+            <Section title={`Regulations (${wholePct(regulations.compliance_coverage_pct)} coverage)`} icon={Scale}>
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[

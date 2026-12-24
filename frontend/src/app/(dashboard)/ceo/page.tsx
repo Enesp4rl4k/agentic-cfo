@@ -474,6 +474,9 @@ export default function CEODashboardPage() {
                   <OKRWeightedScorecard
                     companyScore={display.okr_status.company_score}
                     objectives={display.okr_status.objectives}
+                    totalObjectives={
+                      display.okr_status.objectives.length + display.okr_status.unmeasured_objectives.length
+                    }
                   />
                 )}
                 {display.okr_status.unmeasured_objectives.length > 0 && (
