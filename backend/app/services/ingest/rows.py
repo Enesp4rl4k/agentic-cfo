@@ -320,10 +320,7 @@ def _csv_satiri(
 
     if yon is None:
         raise ValueError("a row without a known account needs its settled direction")
-    tx["type"] = yon.type
-    tx["amount_cents"] = yon.amount_cents
-    if yon.from_balance:
-        tx["direction_basis"] = "balance"  # the balance cannot prove this direction (bank_balance.read_off_balance)
+    tx |= {"type": yon.type, "amount_cents": yon.amount_cents, **({"direction_derived": True} if yon.derived else {})}
     if yon.amount_cents == 0:
         tx["zero_amount"] = True           # a meaningless row is held, never booked at 0
     if r_lower.get(BELIRSIZ_TARIH_SUTUNU):

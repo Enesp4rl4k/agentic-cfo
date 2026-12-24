@@ -20,8 +20,8 @@ MIN_STEPS = 3  # reconciling balance steps a text statement needs to be believed
 
 def read_off_balance(row: dict[str, Any]) -> bool:
     """Whether the row's direction was read off the balance column itself (a text statement's `direction_from_balance`, a
-    table's `direction_basis`): the balance then agrees with it by construction and is no evidence of it."""
-    return bool(row.get("direction_from_balance")) or row.get("direction_basis") == "balance"
+    table's `direction_derived`): the balance then agrees with it by construction and is no evidence of it."""
+    return bool(row.get("direction_derived") or row.get("direction_from_balance"))
 
 
 def _signed(tx: dict[str, Any]) -> int:

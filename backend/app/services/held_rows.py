@@ -286,7 +286,7 @@ def apply_corrections(payload: dict[str, Any], corrections: dict[str, Any] | Non
     if "type" in fixed:
         out.pop("direction_file", None)
         out.pop("direction_question", None)
-        for mark in ("direction_basis", "direction_from_balance"):   # a person said it: no longer read off the balance
+        for mark in ("direction_derived", "direction_from_balance"):   # a person said it: no longer read off the balance
             out.pop(mark, None)
         out.pop("balance_mismatch", None)
         out.pop("outside_chain", None)

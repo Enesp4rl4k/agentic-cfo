@@ -62,7 +62,7 @@ def snapshot_chain(rows: list[dict[str, Any]], held: list[dict[str, Any]]) -> di
             "pos": r["file_pos"], "date": str(r.get("transaction_date") or "")[:10] or None,
             "amount_cents": r.get("amount_cents"), "type": r.get("type"),
             "balance_cents": r.get("balance_cents"), "currency": r.get("currency"),
-            "held": r["file_pos"] in waiting, **({"read_off_balance": True} if read_off_balance(r) else {}),
+            "held": r["file_pos"] in waiting, **({"direction_derived": True} if read_off_balance(r) else {}),
         }
         for r in rows
     ], "read_off_known": True}
@@ -93,7 +93,7 @@ def _row(source: dict[str, Any]) -> dict[str, Any]:
         "transaction_date": source.get("transaction_date") or source.get("date"),
         "amount_cents": source.get("amount_cents"), "type": source.get("type"),
         "balance_cents": source.get("balance_cents"), "currency": source.get("currency"),
-        **({"direction_basis": "balance"} if source.get("read_off_balance") or read_off_balance(source) else {}),
+        **({"direction_derived": True} if read_off_balance(source) else {}),
     }
 
 

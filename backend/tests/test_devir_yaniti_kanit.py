@@ -300,7 +300,7 @@ def test_bakiyeyi_bazi_satirlarda_yazan_ekstrede_de_bakiyeden_okunan_yon_kanitli
     rows = _rows(("2026-03-01", 500_00, "income", 500_00), ("2026-03-03", 200_00, "income", 700_00),
                  ("2026-03-05", 50_00, "expense", None), ("2026-03-09", 10_00, "income", 660_00))
     assert assess(rows, None, recheck=True)["basis"] == "known"
-    rows[1]["direction_basis"] = "balance"
+    rows[1]["direction_derived"] = True
     assert assess(rows, None, recheck=True)["basis"] == "assumed"
 
 
