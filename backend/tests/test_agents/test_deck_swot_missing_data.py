@@ -95,27 +95,10 @@ async def test_the_technology_slide_claims_no_data_it_does_not_have():
     assert (await deck({"pnl": PNL}, said))["slides"][2]["narrative"] == "Altyapı israfı azaldı."
 
 
-# ── the 12-month forecast against today's revenue ────────────────────────────
+# ── forecast ──────────────────────────────────────────────────────────────────
 
 def base_forecast(net: int | None) -> dict[str, Any]:
     return {"scenarios": {"base": {"twelve_month_net": net}}}
-
-
-@pytest.mark.parametrize("cfo", [
-    pytest.param({"pnl": PNL}, id="no forecast"),
-    pytest.param({"pnl": PNL, "forecast": base_forecast(None)}, id="null forecast"),
-    pytest.param({"pnl": {}, "forecast": base_forecast(500_000)}, id="no revenue"),
-    pytest.param({"pnl": {**PNL, "revenue": 0}, "forecast": base_forecast(500_000)}, id="revenue 0: no ratio"),
-    pytest.param(None, id="no CFO result"),
-])
-async def test_a_comparison_missing_a_side_is_not_a_percentage(cfo):
-    assert metric(await deck(cfo, CTO), 2, "12 Aylık Tahmin")["sub"] == "vs. Cari: Veri yok"
-
-
-@pytest.mark.parametrize(("net", "said"), [(1_100_000, "+10.0%"), (1_000_000, "0.0%"), (0, "-100.0%")])
-async def test_a_comparison_with_both_sides_stays_zero_included(net, said):
-    board = await deck({"pnl": PNL, "forecast": base_forecast(net)}, CTO)
-    assert metric(board, 2, "12 Aylık Tahmin")["sub"] == f"vs. Cari: {said}"
 
 
 # ── cross-domain risks ───────────────────────────────────────────────────────

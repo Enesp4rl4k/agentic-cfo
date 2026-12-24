@@ -55,7 +55,6 @@ from app.agents.ceo.board_deck_format import (
     _score_line,
     _trend_arrow,
     _velocity_value,
-    _vs_current,
 )
 from app.agents.ceo.cross_risk_coverage import assessed_cross_risks
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
@@ -257,7 +256,6 @@ def _build_slides(
             {
                 "label": "12 Aylık Tahmin",
                 "value": fin_money(forecast_12m),
-                "sub": _vs_current(fin),
             },
         ],
         "narrative": fin.get("narrative", "") if fin else FINANCE_NOT_AVAILABLE,

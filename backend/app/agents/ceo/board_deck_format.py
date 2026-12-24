@@ -52,15 +52,6 @@ def _velocity_value(tech: dict[str, Any]) -> str:
     return NO_DATA
 
 
-def _vs_current(fin: dict[str, Any]) -> str:
-    """The 12-month forecast against today's revenue; "no data" when either was not computed (or revenue is 0)."""
-    missing = fin.get("figures_not_computed") or ()
-    revenue, forecast = fin.get("revenue_cents"), fin.get("forecast_base_12m_cents")
-    if not revenue or forecast is None or "revenue" in missing or "forecast_base_12m" in missing:
-        return f"vs. Cari: {NO_DATA}"
-    return f"vs. Cari: {_fmt_pct(forecast / revenue - 1, show_sign=True)}"
-
-
 def _margin_text(margin: float | None) -> str:
     return NO_DATA if margin is None else _fmt_pct(margin)
 

@@ -56,3 +56,10 @@ def test_flat_is_only_said_of_a_computed_trend(completed, trend):
 async def test_the_deck_says_why_there_is_no_trend(velocity, said):
     board = await deck({"pnl": PNL}, {**CTO, "velocity": velocity})
     assert metric(board, 3, "Hız Trendi")["value"] == said
+
+
+# ── no ratio of two different quantities, no comparison nobody made ──────────
+
+async def test_the_forecast_carries_no_ratio_of_net_to_revenue():
+    board = await deck({"pnl": PNL, "forecast": base_forecast(500_000)}, CTO)
+    assert "sub" not in metric(board, 2, "12 Aylık Tahmin")
