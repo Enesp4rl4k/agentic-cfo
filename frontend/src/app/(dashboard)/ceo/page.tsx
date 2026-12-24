@@ -466,10 +466,27 @@ export default function CEODashboardPage() {
             </div>
             {display?.okr_status && (
               <div className="space-y-2">
-                <OKRWeightedScorecard
-                  companyScore={display.okr_status.company_score}
-                  objectives={display.okr_status.objectives}
-                />
+                {display.okr_status.company_score === null ? (
+                  <p className="rounded-lg border border-border bg-card p-6 text-sm">
+                    {t.roleDashboards.ceo.body.okrNoScore}
+                  </p>
+                ) : (
+                  <OKRWeightedScorecard
+                    companyScore={display.okr_status.company_score}
+                    objectives={display.okr_status.objectives}
+                  />
+                )}
+                {display.okr_status.unmeasured_objectives.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {t.roleDashboards.ceo.body.okrMeasured
+                      .replace("{measured}", String(display.okr_status.objectives.length))
+                      .replace(
+                        "{total}",
+                        String(display.okr_status.objectives.length + display.okr_status.unmeasured_objectives.length),
+                      )
+                      .replace("{items}", display.okr_status.unmeasured_objectives.join("; "))}
+                  </p>
+                )}
                 {display.okr_status.unmeasured.length > 0 && (
                   <p className="text-xs text-muted-foreground">
                     {t.roleDashboards.ceo.body.okrNoData.replace("{items}", display.okr_status.unmeasured.join("; "))}

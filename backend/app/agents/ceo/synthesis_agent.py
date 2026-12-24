@@ -600,6 +600,10 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
     not_computed = [name for name, section in (("debt_score", tech_debt), ("avg_velocity", velocity))
                     if section.get(name) is None]
 
+    # As in the financial summary: the rules compare these with numbers, so an unmeasured one is 0 and named.
+    not_computed = [name for name, section in (("debt_score", tech_debt), ("avg_velocity", velocity))
+                    if section.get(name) is None]
+
     return {
         "figures_not_computed":  not_computed,
         "overall_health_score":  summary.get("overall_health_score", 0),

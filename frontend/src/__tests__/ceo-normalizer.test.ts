@@ -81,6 +81,46 @@ describe("normalizeCEOResult", () => {
     expect(v.decision_brief).not.toBeNull();
   });
 
+  it("keeps unmeasured objectives out of the scored ones and names them", () => {
+    const objective = (title: string, score: number | null, actual: number | null) => ({
+      id: title, title, weight: 0.2, score,
+      key_results: [{ kr: `kr ${title}`, actual, progress_pct: score === null ? null : score * 100 }],
+    });
+    const v = normalizeCEOResult({
+      okr_status: { company_weighted_okr_score: 0.8, objectives: [objective("a", 0.8, 1), objective("b", null, null)] },
+    });
+    expect(v?.okr_status?.company_score).toBe(0.8);
+    expect(v?.okr_status?.objectives.map((o) => o.name)).toEqual(["a"]);
+    expect(v?.okr_status?.unmeasured_objectives).toEqual(["b"]);
+    expect(v?.okr_status?.unmeasured).toEqual(["kr b"]);
+  });
+
+  it.each([
+    ["null", null],
+    ["the 0 older saved results carry", 0],
+  ])("has no company score when nothing was measured (%s)", (_name, saved) => {
+    const v = normalizeCEOResult({
+      okr_status: {
+        company_weighted_okr_score: saved,
+        objectives: [{ title: "a", weight: 0.2, score: saved, key_results: [{ kr: "k", actual: null, progress_pct: saved }] }],
+      },
+    });
+    expect(v?.okr_status).toEqual({
+      company_score: null, objectives: [], unmeasured_objectives: ["a"], unmeasured: ["k"],
+    });
+  });
+
+  it("keeps a measured zero as a zero", () => {
+    const v = normalizeCEOResult({
+      okr_status: {
+        company_weighted_okr_score: 0,
+        objectives: [{ title: "a", weight: 0.2, score: 0, key_results: [{ kr: "k", actual: 0, progress_pct: 0 }] }],
+      },
+    });
+    expect(v?.okr_status?.company_score).toBe(0);
+    expect(v?.okr_status?.objectives[0].score).toBe(0);
+  });
+
   it("returns null for non-objects and for payloads without any visible section", () => {
     expect(normalizeCEOResult(null)).toBeNull();
     expect(normalizeCEOResult("boom")).toBeNull();
