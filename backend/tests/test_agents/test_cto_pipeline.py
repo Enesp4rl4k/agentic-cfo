@@ -299,7 +299,7 @@ def test_sprint_carryover_positive():
 def test_sprint_trend_valid():
     sprints = _parse_sprint_csv(SPRINT_CSV)
     metrics = _compute_velocity_metrics(sprints)
-    assert metrics["velocity_trend"] in ("up", "down", "flat")
+    assert metrics["velocity_trend"] is None  # four sprints: fewer than a trend needs
 
 
 def test_sprint_empty():

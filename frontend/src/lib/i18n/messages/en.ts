@@ -1298,6 +1298,8 @@ export type MessageTree = {
         trendingUp: string;
         trendingDown: string;
         stable: string;
+        notEnoughSprints: string;
+        trendNoData: string;
         avgVelocity: string;
         predictability: string;
         carryover: string;
@@ -6258,6 +6260,8 @@ export const en: MessageTree = {
         trendingUp: "Trending up",
         trendingDown: "Trending down",
         stable: "Stable",
+        notEnoughSprints: "Not enough sprints ({count}/{min})",
+        trendNoData: "No data",
         avgVelocity: "Avg Velocity",
         predictability: "Predictability",
         carryover: "Carryover",

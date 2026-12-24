@@ -21,6 +21,7 @@ import logging
 from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
+from app.agents.cto.velocity_agent import MIN_TREND_SPRINTS
 from app.services.job_state import step_failed_message
 from app.services.runway_display import runway_for_display, view_from_fin
 
@@ -588,6 +589,11 @@ def _condense_financial_summary(cfo_state: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _too_few_sprints(velocity: dict[str, Any]) -> bool:
+    count = velocity.get("sprints_analyzed")
+    return count is not None and count < MIN_TREND_SPRINTS
+
+
 def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
     """Extract CEO-relevant tech KPIs from CTO pipeline output."""
     infra     = cto_state.get("infra") or {}
@@ -595,10 +601,6 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
     incidents = cto_state.get("incidents") or {}
     velocity  = cto_state.get("velocity") or {}
     summary   = cto_state.get("cto_summary") or {"overall_health_score": None}  # 0 is the healthiest score there is
-
-    # As in the financial summary: the rules compare these with numbers, so an unmeasured one is 0 and named.
-    not_computed = [name for name, section in (("debt_score", tech_debt), ("avg_velocity", velocity))
-                    if section.get(name) is None]
 
     # As in the financial summary: the rules compare these with numbers, so an unmeasured one is 0 and named.
     not_computed = [name for name, section in (("debt_score", tech_debt), ("avg_velocity", velocity))
@@ -613,7 +615,9 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
         "mttr_hours":            incidents.get("mttr_hours"),
         "sla_breach_pct":        incidents.get("sla_breach_pct", 0),
         "avg_velocity":          velocity.get("avg_velocity", 0),
-        "velocity_trend":        velocity.get("velocity_trend"),  # None = no sprint data, not "flat"
+        "sprints_analyzed":      velocity.get("sprints_analyzed"),
+        # None = not computed, not "flat"; a result stored with fewer sprints than a trend needs says "flat".
+        "velocity_trend":        None if _too_few_sprints(velocity) else velocity.get("velocity_trend"),
         "top_risks":             summary.get("top_risks", [])[:5],
         "narrative":             summary.get("narrative", ""),
     }

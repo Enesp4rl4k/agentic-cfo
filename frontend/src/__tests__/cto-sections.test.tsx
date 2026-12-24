@@ -112,3 +112,22 @@ describe("CTO bölüm başlıkları", () => {
     expect(screen.getByRole("button", { name: /Engineering Velocity/ })).toBeInTheDocument();
   });
 });
+
+describe("hız eğilimi hesaplanmadıysa", () => {
+  it.each([
+    [{ sprints_analyzed: 3, velocity_trend: "" }, "Yeterli sprint yok (3/6)"],
+    [{ sprints_analyzed: 3, velocity_trend: "flat" }, "Yeterli sprint yok (3/6)"],
+    [{ sprints_analyzed: 8, velocity_trend: "" }, "Veri yok"],
+  ])("nedenini söyler: %j", (trend, said) => {
+    render(<VelocitySection data={{ ...velocity, ...trend }} />);
+    expect(screen.getByText(said)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Sabit")).toBeNull();
+  });
+
+  it("İngilizce söyler", () => {
+    orgState.locale = "en-US";
+    render(<VelocitySection data={{ ...velocity, sprints_analyzed: 3, velocity_trend: "" }} />);
+    expect(screen.getByText("Not enough sprints (3/6)")).toBeInTheDocument();
+    orgState.locale = "tr-TR";
+  });
+});

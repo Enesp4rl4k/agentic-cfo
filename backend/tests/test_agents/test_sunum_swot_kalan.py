@@ -1,7 +1,12 @@
 """What the board deck and the SWOT still said without data behind it (follow-up to the #328/#329 fixes)."""
 from __future__ import annotations
 
-from tests.test_agents.test_deck_swot_missing_data import CTO, PNL, base_forecast, deck
+from typing import Any
+
+import pytest
+
+from app.agents.cto.velocity_agent import _compute_velocity_metrics
+from tests.test_agents.test_deck_swot_missing_data import CTO, PNL, base_forecast, deck, metric
 
 NO_FINANCE = "Finansal veri yok (CFO verisi yok)."
 
@@ -23,3 +28,31 @@ async def test_no_forecast_gets_no_verdict_on_the_trajectory():
 async def test_a_forecast_with_a_measured_runway_keeps_its_verdict():
     forecast = {**base_forecast(500_000), "runway": {"status": "computed", "runway_months": 30, "basis": "known"}}
     assert "Finansal trajektori stabil." in (await deck({"pnl": PNL, "forecast": forecast}, CTO))["slides"][5]["narrative"]
+
+
+# ── a velocity trend needs six sprints ───────────────────────────────────────
+
+def sprints(*completed: float) -> list[dict[str, Any]]:
+    return [{"sprint": f"S{i}", "planned": 30.0, "completed": c, "carryover": 0.0, "completion_rate": c / 30,
+             "date": ""} for i, c in enumerate(completed)]
+
+
+@pytest.mark.parametrize(("completed", "trend"), [
+    pytest.param((30, 30, 30), None, id="three sprints: not computed"),
+    pytest.param((0, 0, 30, 30, 30, 30), None, id="nothing to compare with"),
+    pytest.param((30,) * 6, "flat", id="six flat sprints"),
+])
+def test_flat_is_only_said_of_a_computed_trend(completed, trend):
+    assert _compute_velocity_metrics(sprints(*completed))["velocity_trend"] == trend
+
+
+@pytest.mark.parametrize(("velocity", "said"), [
+    pytest.param({"avg_velocity": 30, "sprints_analyzed": 3, "velocity_trend": None}, "Yeterli sprint yok (3/6)",
+                 id="not computed"),
+    pytest.param({"avg_velocity": 30, "sprints_analyzed": 3, "velocity_trend": "flat"}, "Yeterli sprint yok (3/6)",
+                 id="stored before the fix"),
+    pytest.param({"avg_velocity": 30, "sprints_analyzed": 6, "velocity_trend": None}, "Veri yok", id="six, no trend"),
+])
+async def test_the_deck_says_why_there_is_no_trend(velocity, said):
+    board = await deck({"pnl": PNL}, {**CTO, "velocity": velocity})
+    assert metric(board, 3, "Hız Trendi")["value"] == said

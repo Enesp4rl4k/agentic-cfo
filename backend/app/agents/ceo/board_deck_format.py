@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.agents.cto.velocity_agent import MIN_TREND_SPRINTS
 from app.core.currency_totals import fmt_compact
 from app.services.runway_display import RunwayView
 
@@ -39,6 +40,16 @@ def _figure(summary: dict[str, Any], name: str) -> float | None:
 def _or_no_data(value: float | None, text: str) -> str:
     """`text` is a format string for the value: "{:.1f}/10"."""
     return NO_DATA if value is None else text.format(value)
+
+
+def _velocity_value(tech: dict[str, Any]) -> str:
+    """The trend that was computed, else why there is none."""
+    trend, count = tech.get("velocity_trend"), tech.get("sprints_analyzed")
+    if trend:
+        return str(trend).capitalize()
+    if count is not None and count < MIN_TREND_SPRINTS:
+        return f"Yeterli sprint yok ({count}/{MIN_TREND_SPRINTS})"
+    return NO_DATA
 
 
 def _vs_current(fin: dict[str, Any]) -> str:

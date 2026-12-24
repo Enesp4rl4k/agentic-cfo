@@ -1325,6 +1325,8 @@ export const tr: MessageTree = {
         trendingUp: "Yükseliyor",
         trendingDown: "Düşüyor",
         stable: "Sabit",
+        notEnoughSprints: "Yeterli sprint yok ({count}/{min})",
+        trendNoData: "Veri yok",
         avgVelocity: "Ortalama tempo",
         predictability: "Öngörülebilirlik",
         carryover: "Devreden iş",

@@ -54,6 +54,7 @@ from app.agents.ceo.board_deck_format import (
     _score_cell,
     _score_line,
     _trend_arrow,
+    _velocity_value,
     _vs_current,
 )
 from app.agents.ceo.cross_risk_coverage import assessed_cross_risks
@@ -301,7 +302,7 @@ def _build_slides(
             },
             {
                 "label": "Hız Trendi",
-                "value": (tech.get("velocity_trend") or NO_DATA).capitalize(),
+                "value": _velocity_value(tech),
             },
         ],
         "narrative": (

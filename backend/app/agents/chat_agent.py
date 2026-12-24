@@ -246,7 +246,7 @@ def _build_executive_context(
         if velocity:
             lines.append(
                 f"Engineering Velocity: {velocity.get('avg_velocity', 0)} pts/sprint"
-                f" | Trend: {velocity.get('velocity_trend', 'N/A')}"
+                f" | Trend: {velocity.get('velocity_trend') or 'N/A'}"
                 f" | Predictability: {velocity.get('predictability_score', 0)*100:.0f}%"
             )
 
