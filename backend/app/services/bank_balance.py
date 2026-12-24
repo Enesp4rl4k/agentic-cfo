@@ -14,7 +14,14 @@ from typing import Any
 
 from app.services.balance_segments import SegmentChain, placed, segment_chain, signed
 
+READ_OFF_NOTE = "satırların yönü (giriş/çıkış) bakiyeden okundu; bakiye bu yönleri ayrıca kanıtlamaz"
 MIN_STEPS = 3  # reconciling balance steps a text statement needs to be believed outright (parsers/direction)
+
+
+def read_off_balance(row: dict[str, Any]) -> bool:
+    """Whether the row's direction was read off the balance column itself (a text statement's `direction_from_balance`, a
+    table's `direction_basis`): the balance then agrees with it by construction and is no evidence of it."""
+    return bool(row.get("direction_from_balance")) or row.get("direction_basis") == "balance"
 
 
 def _signed(tx: dict[str, Any]) -> int:
@@ -186,6 +193,10 @@ def assess(
     out.update(_evidence(ordered))
     if _checked_by_carried_balance(ordered, c, recheck):
         out["steps"] = steps = steps + 1
+    # Only a step onto a movement whose direction the file or a person states is evidence for "known".
+    independent = steps - sum(read_off_balance(r) for r in ordered[1:])
+    if steps >= MIN_STEPS and independent < MIN_STEPS and (recheck or c.get("balance_check") != "unverified"):
+        return {**out, "state": "weak", "basis": "assumed", "reason": READ_OFF_NOTE}
     if steps >= MIN_STEPS:
         if c.get("balance_check") != "unverified" and not recheck:
             return {**out, "state": "verified", "basis": "known"}
@@ -209,10 +220,10 @@ def _checked_by_carried_balance(ordered: list[dict[str, Any]], counts: dict[str,
 
     One more reconciling step, never a reason against the statement. Not counted where the reader could not verify the
     chain itself, or where directions were read off the balances."""
-    if not recheck and (counts.get("balance_check") == "unverified" or any(r.get("direction_from_balance") for r in ordered)):
+    if not recheck and counts.get("balance_check") == "unverified":
         return False
     first = ordered[0]
-    if first.get("balance_point"):
+    if first.get("balance_point") or any(read_off_balance(r) for r in ordered):
         return False
     return int(first["balance_cents"]) - _signed(first) in (counts.get("opening_balances") or [])
 
@@ -241,7 +252,8 @@ def _assess_segments(out: dict[str, Any], part: SegmentChain, c: dict[str, Any],
     known: every segment from the first to the last printed balance reconciles, in one row order, at least
     two of them tell the sign convention apart, and no row with money lies outside the chain. A file with
     rows outside the chain (before the first or after the last printed balance, a footer between rows) or
-    with a single discriminating segment is `assumed`, with the reason; with none, unproven.
+    with a single discriminating segment is `assumed`, with the reason; with none, unproven. So is one with a direction
+    read off the balance (`read_off_balance`).
     """
     out = {**out, "steps": part.segments, "segments": part.segments, "discriminating": part.discriminating,
            "outside": part.outside}
@@ -257,6 +269,8 @@ def _assess_segments(out: dict[str, Any], part: SegmentChain, c: dict[str, Any],
     if part.outside:
         return {**out, "state": "weak", "basis": "assumed",
                 "reason": f"{part.outside} satır bakiye zincirinin dışında kaldı; bakiye bu satırları doğrulamıyor"}
+    if any(read_off_balance(r) for r in part.ordered):
+        return {**out, "state": "weak", "basis": "assumed", "reason": READ_OFF_NOTE}
     if part.discriminating >= 2:
         return {**out, "state": "verified", "basis": "known"}
     return {**out, "state": "weak", "basis": "assumed",

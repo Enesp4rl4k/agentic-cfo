@@ -38,7 +38,7 @@ from app.services.ingest.cells import (
     _parse_date,
 )
 from app.services.ingest.currencies import is_currency_code
-from app.services.ingest.devir import devir_siniflari, metin_satiri
+from app.services.ingest.devir import devir_bakiyeleri, devir_siniflari, metin_satiri, tutarli
 from app.services.ingest.dosya_sinyalleri import (
     BELIRSIZ_PARA_SUTUNU,
     BELIRSIZ_TARIH_SUTUNU,
@@ -47,7 +47,6 @@ from app.services.ingest.dosya_sinyalleri import (
     PARA_BIRIMI_SUTUNLARI,
     isaretli_kurus,
     satirlari_coz,
-    tutar_coz,
 )
 from app.services.ingest.hesap_gruplari import cozumle as resolve_file
 from app.services.ingest.okuma import ReadLedger
@@ -323,6 +322,8 @@ def _csv_satiri(
         raise ValueError("a row without a known account needs its settled direction")
     tx["type"] = yon.type
     tx["amount_cents"] = yon.amount_cents
+    if yon.from_balance:
+        tx["direction_basis"] = "balance"  # the balance cannot prove this direction (bank_balance.read_off_balance)
     if yon.amount_cents == 0:
         tx["zero_amount"] = True           # a meaningless row is held, never booked at 0
     if r_lower.get(BELIRSIZ_TARIH_SUTUNU):
@@ -386,10 +387,10 @@ def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], 
         i for i in phrased
         # no amount: a summary line. An amount but NO date cell at all: a totals row. An amount and a date
         # cell that cannot be read ("31.02.2026") is money with a broken date: a transaction, held.
-        if not _tutarli(rows[i]) or not any(ch.isdigit() for ch in _ilk(rows[i], *date_keys))
+        if not tutarli(rows[i]) or not any(ch.isdigit() for ch in _ilk(rows[i], *date_keys))
     }
     # The FIRST row, when it states a balance and no amount, is the statement's opening balance, not a money row.
-    if uncoded and uncoded[0] == 0 and not _tutarli(rows[0]) and isaretli_kurus(_bakiye_hucresi(rows[0])) is not None:
+    if uncoded and uncoded[0] == 0 and not tutarli(rows[0]) and isaretli_kurus(_bakiye_hucresi(rows[0])) is not None:
         notmoves.add(0)
     opening, ask = devir_siniflari(rows, uncoded, notmoves)
     return uncoded, phrased, notmoves | set(opening), opening, ask
@@ -468,13 +469,10 @@ def _try_parse_csv(
         yonler = dict(zip(uncoded, settled.rows, strict=True))
         transactions: list[dict[str, Any]] = []
         asked = False
+        ledger.opening_balances.extend(devir_bakiyeleri(rows, notmoves, opening))
         for i, r in enumerate(rows):
             if i in notmoves:
                 ledger.skip_summary(_ozet_metni(rows[i]), _ilk(rows[i], *date_keys), opening.get(i, ""))
-                carried = i in opening or (i == 0 and not _tutarli(r))
-                at_an_end = all(j in notmoves for j in range(i)) or all(j in notmoves for j in range(i + 1, len(rows)))
-                if carried and at_an_end and (bakiye := isaretli_kurus(_bakiye_hucresi(r))) is not None:
-                    ledger.opening_balances.append(bakiye)
                 continue
             tx = _csv_satiri(r, atlanan, yonler.get(i))
             if tx is None:
@@ -532,14 +530,6 @@ def _bakiye_hucresi(r_lower: dict[str, str]) -> str:
 def _kolon(r_lower: dict[str, str], aliases: frozenset[str]) -> str:
     """The first non-empty cell of a column whose header is one of these (folded) aliases."""
     return next((v for k, v in r_lower.items() if v and norm_header(k) in aliases), "")
-
-
-def _tutarli(row: dict[str, str]) -> bool:
-    """Whether the row carries a debit, credit or amount that is not zero."""
-    for key, cell in row.items():
-        if norm_header(key) in AMOUNT_COLUMNS and tutar_coz(cell).kurus:
-            return True
-    return False
 
 
 def _tablo_ekstresi(

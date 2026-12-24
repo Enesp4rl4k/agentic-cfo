@@ -18,6 +18,13 @@ statement from that and the held rows' current state:
   said it moved no money, not that its balance is wrong. It stays as a balance point of amount 0, so the row
   after it is still checked against it (and a balance that does not chain still fails the proof).
 
+A direction read off the balance column is carried as such (`bank_balance.read_off_balance`): answering one row says
+nothing about the others' directions, so it never lifts them to "known".
+
+A question is asked once per company (`held_rows.register_held`): a second statement that repeats an answered (or still
+waiting) row holds no row of its own for it. Its chain names the row that was asked (`answers`), and that row's state is
+read here for both statements; an answer, or taking it back, reads every statement that names the row again.
+
 It runs inside the decision's own transaction (`held_rows.resolve_uncommitted`), is a function of the
 stored chain and the rows alone (running it twice changes nothing and writes nothing the second time),
 and writes one decision record (`balance_reverification`) naming the answers that caused it.
@@ -27,14 +34,14 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Text, cast, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dates import parse_transaction_date
 from app.models.analysis_job import AnalysisJob
 from app.models.decision import DecidedVia, DecisionKind
 from app.models.held_transaction import PENDING, REJECTED, HeldTransaction
-from app.services.bank_balance import assess, closing_balance, statement_extent
+from app.services.bank_balance import assess, closing_balance, read_off_balance, statement_extent
 from app.services.decisions import record_decision
 from app.services.ingest.hold import OPENING_QUESTION
 
@@ -55,10 +62,10 @@ def snapshot_chain(rows: list[dict[str, Any]], held: list[dict[str, Any]]) -> di
             "pos": r["file_pos"], "date": str(r.get("transaction_date") or "")[:10] or None,
             "amount_cents": r.get("amount_cents"), "type": r.get("type"),
             "balance_cents": r.get("balance_cents"), "currency": r.get("currency"),
-            "held": r["file_pos"] in waiting,
+            "held": r["file_pos"] in waiting, **({"read_off_balance": True} if read_off_balance(r) else {}),
         }
         for r in rows
-    ]}
+    ], "read_off_known": True}
 
 
 def statement_whole(
@@ -86,6 +93,7 @@ def _row(source: dict[str, Any]) -> dict[str, Any]:
         "transaction_date": source.get("transaction_date") or source.get("date"),
         "amount_cents": source.get("amount_cents"), "type": source.get("type"),
         "balance_cents": source.get("balance_cents"), "currency": source.get("currency"),
+        **({"direction_basis": "balance"} if source.get("read_off_balance") or read_off_balance(source) else {}),
     }
 
 
@@ -125,7 +133,8 @@ def _participants(
             if h.payload.get("balance_cents") is None:
                 continue
             row = _row(h.payload)
-            if _asked_opening(h.payload) and row["transaction_date"]:
+            # A chain stored before directions read off the balance were marked cannot say whether the point proves anything.
+            if _asked_opening(h.payload) and row["transaction_date"] and chain.get("read_off_known"):
                 # No money and no direction: nothing is guessed about a row that moved nothing.
                 point = {**row, "amount_cents": 0, "type": None, "balance_point": True}
                 rows.append(point)
@@ -175,20 +184,55 @@ def _refresh_extent(
         job.result_metadata = dict(meta)
 
 
+async def _asked_elsewhere(db: AsyncSession, org_id: str, chain: dict[str, Any]) -> dict[Any, HeldTransaction]:
+    """{place in this file: the row of another upload that asked the same question}. The row's identity leaves the balance
+    out, so one whose balance or stated currency is not this file's is another account's row: its answer is not used."""
+    asked = {a["held_id"]: a["pos"] for a in chain.get("answers") or []}
+    if not asked:
+        return {}
+    entries = {e["pos"]: e for e in chain.get("rows") or []}
+    out: dict[Any, HeldTransaction] = {}
+    for h in (await db.execute(
+        select(HeldTransaction).where(HeldTransaction.org_id == org_id, HeldTransaction.id.in_(asked))
+        .execution_options(populate_existing=True)
+    )).scalars():
+        entry = entries.get(asked[h.id]) or {}
+        mine, theirs = entry.get("currency"), h.payload.get("currency")
+        if h.payload.get("balance_cents") == entry.get("balance_cents") and (not mine or not theirs or mine == theirs):
+            out[asked[h.id]] = h
+    return out
+
+
+async def _with_repeats(db: AsyncSession, org_id: str, causes: dict[str, list[str]]) -> dict[str, list[str]]:
+    """`causes`, and the statements whose chain names a row of those jobs (`answers`) with the same decisions."""
+    out = {job_id: list(decisions) for job_id, decisions in causes.items()}
+    for job_id, decisions in causes.items():
+        found = await db.execute(select(AnalysisJob.id, AnalysisJob.result_metadata).where(
+            AnalysisJob.org_id == org_id, AnalysisJob.id != job_id, cast(AnalysisJob.result_metadata, Text).contains(job_id),
+        ))
+        for other, meta in found.all():
+            answers = ((meta or {}).get("statement_chain") or {}).get("answers") or []
+            if any(a["job_id"] == job_id for a in answers):
+                mine = out.setdefault(other, [])
+                mine.extend(d for d in decisions if d not in mine)
+    return out
+
+
 async def reverify(db: AsyncSession, org_id: str, causes: dict[str, list[str]]) -> list[dict[str, Any]]:
-    """Read again the statements whose held rows were just answered. No commit.
+    """Read again the statements whose held rows were just answered (and those that repeat such a row). No commit.
 
     `causes` maps a job id to the decision ids of the answers on its rows. Returns, per statement whose
     proof changed, {job_id, state, basis, reason, decision_id}.
     """
     out: list[dict[str, Any]] = []
+    causes = await _with_repeats(db, org_id, causes)
     for job_id in sorted(causes):
         job = await db.get(AnalysisJob, job_id)
         meta = dict(job.result_metadata or {}) if job is not None else {}
         chain = meta.get("statement_chain")
         if job is None or str(job.org_id) != org_id or not chain:
             continue
-        held = {
+        held = await _asked_elsewhere(db, org_id, chain) | {
             h.payload.get("file_pos"): h
             for h in (await db.execute(
                 # The answers were written with UPDATE statements: read the rows as they are now,

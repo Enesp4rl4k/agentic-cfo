@@ -14,9 +14,10 @@ import pytest_asyncio
 from sqlalchemy import select
 
 from app.core import clock as _clock
+from app.models.analysis_job import AnalysisJob
 from app.models.held_transaction import HeldTransaction
 from app.services import held_rows
-from app.services.bank_balance import assess
+from app.services.bank_balance import assess, read_off_balance
 from tests.api_helpers import arka_plan_bitsin, bellek_istemcisi, kullanici
 from tests.test_balance_reverify import _held_statement, _meta, _radar, _reverifications, _rows
 from tests.test_ingest_no_silent_defaults import ortam  # noqa: F401  (shared client fixture)
@@ -230,3 +231,171 @@ def test_atlanan_devir_bakiyesi_yalniz_tam_tutuyorsa_adim_sayilir():
     assert adim(900_00) == ("weak", 2)
     # A reader that could not verify the chain: no extra step, so the verdict is not made worse or better.
     assert adim(500_00, balance_check="unverified") == ("weak", 2)
+
+
+# ── Yönü yalnız bakiyeden okunan ekstre: bakiye kendi kendinin kanıtı olmaz ──────────────────────────────
+
+ISARETSIZ = "Tarih;Açıklama;Tutar;Bakiye\n01.03.2026;Devir Bakiye;500.000,00;500.000,00\n" + (
+    "03.03.2026;Beta;200.000,00;700.000,00\n"
+    "08.03.2026;Gama;50.000,00;650.000,00\n"
+    "12.03.2026;Delta;14.818,82;664.818,82\n"
+)
+
+
+@pytest.mark.real_currency
+@pytest.mark.parametrize(("ek", "adim"), [("", 2), ("13.03.2026;Eta;1.000,00;665.818,82\n", 3)])
+async def test_yonu_bakiyeden_okunan_tabloda_atlanan_devir_satiri_kanitli_yapmaz(env, ek, adim):
+    """Tek işaretsiz "Tutar" sütunu: giriş/çıkışı yalnız bakiye söylüyor. Hareket sayısı da bunu değiştirmez."""
+    client, _, org_id, _ = env
+    job_id = await _yukle(env, ISARETSIZ + ek)
+    durum = await _durum(client, org_id, job_id)
+    assert (durum[0], durum[1], durum[2], durum[4]) == ("weak", "assumed", adim, "assumed")
+    assert durum[3] == SON_BAKIYE + (100_000 if ek else 0)
+
+
+def _metinden_okunan() -> list[dict[str, Any]]:
+    """A text statement no parser could place: the first row waits, the reader takes the other directions off the balance."""
+    from app.parsers.direction import settle_rows
+
+    rows = _rows(("2026-03-01", 500_00, None, 500_00), ("2026-03-03", 200_00, None, 700_00),
+                 ("2026-03-05", 50_00, None, 650_00), ("2026-03-12", 10_00, None, 660_00))
+    assert settle_rows(rows, "banka||") is None
+    assert [r["type"] for r in rows] == [None, "income", "expense", "income"]
+    return rows
+
+
+async def test_yonu_bakiyeden_okunan_pdf_devir_yanitiyla_kanitli_olmaz(client):
+    """Kişi yalnız ilk satırı yanıtladı; öteki satırların yönünü onaylamadı."""
+    org_id, job_id = await _ilk_satiri_reddet(client, "dk-p@example.com", _metinden_okunan(), "opening_or_movement")
+    proof = (await _meta(client, job_id))["balance_proof"]
+    assert (proof["state"], proof["basis"]) == ("weak", "assumed")
+    assert (await _radar(client, org_id)).opening_cash.basis == "assumed"
+
+
+async def test_yonleri_kisi_soylerse_ayni_ekstre_kanitli_olur(client):
+    _, org_id, user_id = await kullanici(client, "dk-k@example.com")
+    rows = _metinden_okunan()
+    job_id, ids = await _held_statement(client, org_id, rows)
+    async with client._maker() as db:
+        await held_rows.resolve(db, org_id, user_id=user_id, release=True, ids=list(ids.values()), corrections={
+            ids[i]: {"type": r["type"] or "income"} for i, r in enumerate(rows)})
+    proof = (await _meta(client, job_id))["balance_proof"]
+    assert (proof["state"], proof["basis"], proof["steps"]) == ("verified", "known", 3)
+
+
+def test_tek_isaretli_metin_ekstresinde_bakiyeden_okunan_yon_isaretlenir():
+    """Every amount reads "+": the sign says nothing, the balance does. The mark must not stay "sign"."""
+    from app.parsers.direction import settle_rows
+
+    rows = [{**r, "direction_basis": "sign"} for r in _rows(
+        ("2026-03-01", 0, None, 500_00), ("2026-03-03", 200_00, "income", 700_00),
+        ("2026-03-05", 50_00, "income", 650_00))]
+    assert settle_rows(rows, "banka||") is None
+    assert [(r["type"], read_off_balance(r)) for r in rows[1:]] == [("income", True), ("expense", True)]
+    out = assess(rows[1:], {"opening_balances": [500_00]})
+    assert (out["basis"], out["steps"]) == ("assumed", 1)      # the skipped carry-over adds no step
+
+
+def test_bakiyeyi_bazi_satirlarda_yazan_ekstrede_de_bakiyeden_okunan_yon_kanitli_yapmaz():
+    rows = _rows(("2026-03-01", 500_00, "income", 500_00), ("2026-03-03", 200_00, "income", 700_00),
+                 ("2026-03-05", 50_00, "expense", None), ("2026-03-09", 10_00, "income", 660_00))
+    assert assess(rows, None, recheck=True)["basis"] == "known"
+    rows[1]["direction_basis"] = "balance"
+    assert assess(rows, None, recheck=True)["basis"] == "assumed"
+
+
+async def test_isaretsiz_eski_zincirde_devir_noktasi_adim_sayilmaz(client):
+    """A chain stored before the mark existed cannot say how its directions were read: the level is not raised."""
+    _, org_id, user_id = await kullanici(client, "dk-x@example.com")
+    rows = _rows(("2026-03-01", 500_00, "income", 500_00), ("2026-03-03", 200_00, "income", 700_00),
+                 ("2026-03-05", 50_00, "expense", 650_00), ("2026-03-12", 10_00, "income", 660_00))
+    job_id, ids = await _held_statement(client, org_id, rows, held={0})
+    await _soru(rows)(client, ids)
+    async with client._maker() as db:
+        job = await db.get(AnalysisJob, job_id)
+        zincir = {k: v for k, v in job.result_metadata["statement_chain"].items() if k == "rows"}
+        job.result_metadata = {**job.result_metadata, "statement_chain": zincir}
+        await db.commit()
+    await _yanitla(client, org_id, user_id, ids[0], release=False)
+    proof = (await _meta(client, job_id))["balance_proof"]
+    assert (proof["state"], proof["basis"], proof["steps"]) == ("weak", "assumed", 2)
+
+
+@pytest.mark.real_currency
+@pytest.mark.parametrize("devir", ["01.03.2026;Devir Bakiye;;500.000,00;500.000,00", "01.03.2026;Açılış Bakiyesi;;;500.000,00"])
+async def test_yeniden_eskiye_sirali_ekstre_ayni_duzeyi_alir(env, devir):
+    client, _, org_id, _ = env
+    satirlar = EKSTRE.strip().split("\n")[2:]
+    job_id = await _yukle(env, HEAD + "\n".join([*reversed(satirlar), devir]) + "\n")
+    assert await _durum(client, org_id, job_id) == ("verified", "known", 3, SON_BAKIYE, "known", 50_000_000)
+
+
+# ── Aynı ilk satırla başlayan ikinci ekstre: soru bir kez sorulur, yanıtı ikisi için de geçerlidir ─────
+
+UZUN = EKSTRE + "13.03.2026;Odeme Eta;4.818,82;;660.000,00\n"
+UZUN_BAKIYE = 66_000_000
+
+
+async def _yanitin_karari(client, row_id: str) -> str:
+    from app.models.decision import Decision, DecisionKind
+
+    async with client._maker() as db:
+        return (await db.execute(select(Decision.id).where(
+            Decision.kind == DecisionKind.HELD_ROW_RESOLUTION.value, Decision.target_id == row_id))).scalar_one()
+
+
+async def _satirlar(client, job_id: str) -> list[HeldTransaction]:
+    async with client._maker() as db:
+        return list((await db.execute(select(HeldTransaction).where(HeldTransaction.job_id == job_id))).scalars())
+
+
+@pytest.mark.real_currency
+@pytest.mark.parametrize(("release", "acilis"), [(False, 50_000_000), (True, 0)])
+async def test_yanittan_sonra_yuklenen_uzun_ekstre_kanitli_kalir(env, release, acilis):
+    client, _, org_id, user_id = env
+    ilk = await _yukle(env, EKSTRE)
+    await _yanitla(client, org_id, user_id, (await _tek_bekleyen(client, ilk)).id, release=release)
+    uzun = await _yukle(env, UZUN)
+    assert await _satirlar(client, uzun) == []          # not asked twice
+    assert await _durum(client, org_id, uzun) == ("verified", "known", 4, UZUN_BAKIYE, "known", acilis)
+    assert (await _radar(client, org_id)).unproven_statements == []
+
+
+@pytest.mark.real_currency
+@pytest.mark.parametrize("once_yanit", [True, False])
+async def test_yanit_ve_geri_alma_ayni_satiri_tasiyan_iki_ekstreyi_de_yeniden_okur(env, once_yanit):
+    client, headers, org_id, user_id = env
+    ilk = await _yukle(env, EKSTRE)
+    row = await _tek_bekleyen(client, ilk)
+    if once_yanit:
+        await _yanitla(client, org_id, user_id, row.id, release=False)
+    uzun = await _yukle(env, UZUN)
+    if not once_yanit:
+        assert await _durum(client, org_id, uzun) == ("verified", "known", 4, UZUN_BAKIYE, "known", 0)
+        await _yanitla(client, org_id, user_id, row.id, release=False)
+    for job_id, adim in ((ilk, 3), (uzun, 4)):
+        assert await _durum(client, org_id, job_id) == ("verified", "known", adim, UZUN_BAKIYE, "known", 50_000_000)
+
+    res = await client.post(UNDO, headers=headers, json={"decision_id": await _yanitin_karari(client, row.id)})
+    assert res.status_code == 200, res.text
+    for job_id, adim in ((ilk, 3), (uzun, 4)):
+        assert await _durum(client, org_id, job_id) == ("verified", "known", adim, UZUN_BAKIYE, "known", 0)
+
+
+@pytest.mark.real_currency
+async def test_baska_bakiyeli_ayni_satirin_yaniti_kullanilmaz(env):
+    """Aynı gün, tutar ve açıklama ama başka bakiye: başka bir hesabın satırı. Yanıt oraya taşınmaz, satır bekliyor görünür."""
+    client, _, org_id, user_id = env
+    ilk = await _yukle(env, EKSTRE)
+    await _yanitla(client, org_id, user_id, (await _tek_bekleyen(client, ilk)).id, release=False)
+    uzun = await _yukle(env, UZUN)
+    async with client._maker() as db:
+        from app.services.balance_reverify import reverify
+
+        job = await db.get(AnalysisJob, uzun)
+        zincir = job.result_metadata["statement_chain"]
+        satirlar = [{**r, "balance_cents": r["balance_cents"] + 100} for r in zincir["rows"]]
+        job.result_metadata = {**job.result_metadata, "statement_chain": {**zincir, "rows": satirlar}}
+        await db.flush()
+        (out,) = await reverify(db, org_id, {uzun: []})
+    assert (out["state"], out["reason"]) == ("unverified", "1 satır bekliyor")
