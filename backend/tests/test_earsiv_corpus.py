@@ -1,9 +1,9 @@
 """e-Arşiv faturası, GİB'in kendi örnekleriyle.
 
 e-Arşiv is not a separate format: it is a UBL-TR Invoice with ProfileID
-EARSIVFATURA, and GİB's UBL-TR package ships six of them. None had a test.
+EARSIVFATURA, and GİB's UBL-TR package ships seven of them. None had a test.
 
-Read as they are, all six produce no journal entry — and that is right. GİB's
+Read as they are, all seven produce no journal entry — and that is right. GİB's
 samples put the same VKN (3333333888) on both sides, and an invoice whose
 seller and buyer are the same taxpayer does not say which side of it we are
 on. So the first test pins that refusal, and the second puts our own VKN on
@@ -47,8 +47,21 @@ def _with_vkn(raw: bytes, party: str, vkn: str) -> bytes:
     return raw[:start] + block + raw[end:]
 
 
-def test_the_package_has_the_six_earsiv_samples() -> None:
-    assert len(SAMPLES) == 6
+EXPECTED_SAMPLES = [
+    "TMC_eArsiv.xml",  # added by GİB on 2026-12-23
+    "YTB_Iade_EArsıv.xml",
+    "YTB_Iade_Istısna_EArsıv.xml",
+    "YTB_Istisna_EArsıv.xml",
+    "YTB_Satıs_EArşiv.xml",
+    "YTB_Tevkıfat_EArşiv.xml",
+    "YTB_TevkıfatIade_EArşiv.xml",
+]
+
+
+def test_the_package_has_the_seven_known_earsiv_samples() -> None:
+    """By name, so that a swapped or added sample is noticed and looked at."""
+    # Sorted as strings: Path ordering ignores case on Windows but not on Linux.
+    assert sorted(p.name for p in SAMPLES) == sorted(EXPECTED_SAMPLES)
 
 
 @pytest.mark.parametrize("path", SAMPLES, ids=lambda p: p.name)
