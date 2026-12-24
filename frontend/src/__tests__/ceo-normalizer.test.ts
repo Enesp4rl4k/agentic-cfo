@@ -21,22 +21,27 @@ describe("normalizeCEOResult", () => {
         threats: ["Kur oynaklığı"],
         strategic_priorities: ["Gelir çeşitlendirmesi"],
       },
-      board_deck: [
-        { slide_number: 1, title: "Yönetici Özeti", content: "Q1", metrics: { net_income_cents: 123456 } },
-        { slide_number: 2, title: "", content: "başlıksız — düşer" },
-      ],
+      board_deck: {
+        slides: [
+          { slide_number: 1, title: "Yönetici Özeti", narrative: "Q1", key_metrics: [{ label: "Gelir", value: "₺1" }] },
+          { slide_number: 2, title: "", narrative: "başlıksız — düşer" },
+        ],
+      },
       okr_status: {
-        company_score: 81,
+        company_weighted_okr_score: 0.81,
         objectives: [
           {
-            objective_id: "o1",
-            name: "Nakit dönüşümü",
+            id: "o1",
+            title: "Nakit dönüşümü",
             weight: 0.4,
             score: 0.7,
-            momentum: "up",
-            key_results: [{ name: "DSO < 45", progress: 0.6 }],
+            momentum_label: "accelerating",
+            key_results: [
+              { kr: "DSO < 45", actual: 50, progress_pct: 60 },
+              { kr: "Nakit pisti", actual: null, progress_pct: 0 },
+            ],
           },
-          { name: "", weight: "garbage" },
+          { title: "", weight: "garbage" },
         ],
       },
       outlook: { base_case: [1, 2, "3"], optimistic: ["x", 4], pessimistic: null },
@@ -59,16 +64,61 @@ describe("normalizeCEOResult", () => {
     expect(v.swot?.strategic_priorities).toEqual(["Gelir çeşitlendirmesi"]);
     // board deck: empty title dropped
     expect(v.board_deck).toHaveLength(1);
-    expect(v.board_deck[0].metrics).toEqual({ net_income_cents: 123456 });
+    expect(v.board_deck[0].content).toBe("Q1");
+    expect(v.board_deck[0].highlights).toEqual([{ label: "Gelir", value: "₺1" }]);
     // okr: garbage row dropped, momentum fallback
-    expect(v.okr_status?.company_score).toBe(81);
+    expect(v.okr_status?.company_score).toBe(0.81);
     expect(v.okr_status?.objectives).toHaveLength(1);
+    expect(v.okr_status?.objectives[0].momentum).toBe("up");
+    // progress_pct is 0–100; an unmeasured key result is named, not listed at 0%.
+    expect(v.okr_status?.objectives[0].key_results).toEqual([{ name: "DSO < 45", progress: 0.6 }]);
+    expect(v.okr_status?.unmeasured).toEqual(["Nakit pisti"]);
     // outlook: non-numeric entries dropped, series kept
     expect(v.outlook).toEqual({ base_case: [1, 2, 3], optimistic: [4], pessimistic: [] });
     // financial_summary: numbers only
     expect(v.financial_summary).toEqual({ revenue_cents: 100, net_margin: 0.12 });
     expect(v.strategic_priorities[0].title).toBe("Fiyatlandırma");
     expect(v.decision_brief).not.toBeNull();
+  });
+
+  it("keeps unmeasured objectives out of the scored ones and names them", () => {
+    const objective = (title: string, score: number | null, actual: number | null) => ({
+      id: title, title, weight: 0.2, score,
+      key_results: [{ kr: `kr ${title}`, actual, progress_pct: score === null ? null : score * 100 }],
+    });
+    const v = normalizeCEOResult({
+      okr_status: { company_weighted_okr_score: 0.8, objectives: [objective("a", 0.8, 1), objective("b", null, null)] },
+    });
+    expect(v?.okr_status?.company_score).toBe(0.8);
+    expect(v?.okr_status?.objectives.map((o) => o.name)).toEqual(["a"]);
+    expect(v?.okr_status?.unmeasured_objectives).toEqual(["b"]);
+    expect(v?.okr_status?.unmeasured).toEqual(["kr b"]);
+  });
+
+  it.each([
+    ["null", null],
+    ["the 0 older saved results carry", 0],
+  ])("has no company score when nothing was measured (%s)", (_name, saved) => {
+    const v = normalizeCEOResult({
+      okr_status: {
+        company_weighted_okr_score: saved,
+        objectives: [{ title: "a", weight: 0.2, score: saved, key_results: [{ kr: "k", actual: null, progress_pct: saved }] }],
+      },
+    });
+    expect(v?.okr_status).toEqual({
+      company_score: null, objectives: [], unmeasured_objectives: ["a"], unmeasured: ["k"],
+    });
+  });
+
+  it("keeps a measured zero as a zero", () => {
+    const v = normalizeCEOResult({
+      okr_status: {
+        company_weighted_okr_score: 0,
+        objectives: [{ title: "a", weight: 0.2, score: 0, key_results: [{ kr: "k", actual: 0, progress_pct: 0 }] }],
+      },
+    });
+    expect(v?.okr_status?.company_score).toBe(0);
+    expect(v?.okr_status?.objectives[0].score).toBe(0);
   });
 
   it("returns null for non-objects and for payloads without any visible section", () => {
@@ -91,7 +141,7 @@ describe("normalizeCEOResult", () => {
   });
 
   it("rejects summary-with-garbage honesty (NaN company_score → null okr_status)", () => {
-    const v = normalizeCEOResult({ okr_status: { company_score: "n/a", objectives: [] } });
+    const v = normalizeCEOResult({ okr_status: { company_weighted_okr_score: "n/a", objectives: [] } });
     expect(v).toBeNull();
   });
 });

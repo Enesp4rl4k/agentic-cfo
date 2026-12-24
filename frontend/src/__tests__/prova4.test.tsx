@@ -43,7 +43,7 @@ describe("decision brief with nothing measured", () => {
     const measured = { ...(emptyBrief as object), nothing_measured: false, health_score: 80, headline: "Şirket sağlığı 80/100" } as never;
     const { container } = render(<DecisionBriefPanel brief={measured} />);
     expect(container.textContent).toContain("Kontrolden geçti");
-    expect(container.textContent).toMatch(/100%/);
+    expect(container.textContent).toMatch(/%100/);
   });
 });
 

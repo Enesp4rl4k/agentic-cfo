@@ -17,6 +17,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { normalizeCMOResult } from "@/lib/cmo-result";
 import { type MessageTree } from "@/lib/i18n";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
+import { formatShare } from "@/lib/format-amount";
 
 const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
@@ -118,9 +119,6 @@ function fmt(n: unknown): string {
   return String(n);
 }
 
-function fmtPct(val: number): string {
-  return `${(val * 100).toFixed(1)}%`;
-}
 
 function scoreColor(score: number): string {
   if (score <= 3) return "text-success";
@@ -270,7 +268,7 @@ function CampaignSection({ data }: { data: CampaignData }) {
 }
 
 function FunnelSection({ data }: { data: FunnelData }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const stages = [
     { label: t.roleDashboards.cmo.body.funnelLeads, count: data.total_leads, rate: null },
     { label: t.roleDashboards.cmo.body.funnelMqls, count: data.mql_count, rate: data.lead_to_mql_rate },
@@ -293,7 +291,7 @@ function FunnelSection({ data }: { data: FunnelData }) {
               {s.label}
               {s.rate !== null && (
                 <span className={`ml-2 font-medium ${s.rate >= 0.1 ? "text-green-400" : "text-red-400"}`}>
-                  {fmtPct(s.rate)} {t.roleDashboards.cmo.body.conversion}
+                  {formatShare(s.rate, locale)} {t.roleDashboards.cmo.body.conversion}
                 </span>
               )}
             </div>
@@ -302,7 +300,7 @@ function FunnelSection({ data }: { data: FunnelData }) {
       </div>
 
       <div className="space-y-1 pt-2 border-t border-border/50">
-        <KPIRow label={t.roleDashboards.cmo.body.overallConversion} value={<span className={data.overall_conversion_rate >= 0.05 ? "text-green-400" : "text-red-400"}>{fmtPct(data.overall_conversion_rate)}</span>} />
+        <KPIRow label={t.roleDashboards.cmo.body.overallConversion} value={<span className={data.overall_conversion_rate >= 0.05 ? "text-green-400" : "text-red-400"}>{formatShare(data.overall_conversion_rate, locale)}</span>} />
         <KPIRow label={t.roleDashboards.cmo.body.avgSalesCycle} value={`${fmt(data.avg_cycle_days)} ${t.roleDashboards.cmo.body.days}`} />
         <KPIRow label={t.roleDashboards.cmo.body.bottleneckStage} value={<span className="text-yellow-400">{data.bottleneck_stage.replace(/_/g, " ")}</span>} />
       </div>
@@ -320,7 +318,7 @@ function FunnelSection({ data }: { data: FunnelData }) {
                   {t.roleDashboards.cmo.body.sourceSummary
                     .replace("{leads}", String(d.leads))
                     .replace("{won}", String(d.won))
-                    .replace("{rate}", fmtPct(d.conversion_rate))}
+                    .replace("{rate}", formatShare(d.conversion_rate, locale))}
                 </span>
               </div>
             ))}
@@ -336,15 +334,15 @@ function FunnelSection({ data }: { data: FunnelData }) {
 }
 
 function CohortSection({ data }: { data: CohortData }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const fmtCurrency = useCurrencyFormat();
   const fmtCents = (cents: number) => fmtCurrency(cents / 100);
   return (
     <SectionCard title={t.roleDashboards.cmo.sections.retentionLtv} icon={<Users className="h-4 w-4 text-yellow-400" />}>
       <div className="space-y-1">
-        <KPIRow label={t.roleDashboards.cmo.body.retention30d} value={<span className={data.avg_retention_30d >= 0.4 ? "text-green-400" : "text-red-400"}>{fmtPct(data.avg_retention_30d)}</span>} />
-        <KPIRow label={t.roleDashboards.cmo.body.retention90d} value={fmtPct(data.avg_retention_90d)} />
-        <KPIRow label={t.roleDashboards.cmo.body.monthlyChurn} value={<span className={data.churn_rate <= 0.05 ? "text-green-400" : "text-red-400"}>{fmtPct(data.churn_rate)}</span>} />
+        <KPIRow label={t.roleDashboards.cmo.body.retention30d} value={<span className={data.avg_retention_30d >= 0.4 ? "text-green-400" : "text-red-400"}>{formatShare(data.avg_retention_30d, locale)}</span>} />
+        <KPIRow label={t.roleDashboards.cmo.body.retention90d} value={formatShare(data.avg_retention_90d, locale)} />
+        <KPIRow label={t.roleDashboards.cmo.body.monthlyChurn} value={<span className={data.churn_rate <= 0.05 ? "text-green-400" : "text-red-400"}>{formatShare(data.churn_rate, locale)}</span>} />
         <KPIRow label={t.roleDashboards.cmo.body.avgLtv} value={fmtCents(data.avg_ltv_cents)} />
         <KPIRow label={t.roleDashboards.cmo.body.ltvCacRatio} value={
           <span className={data.ltv_cac_ratio >= 3 ? "text-green-400" : data.ltv_cac_ratio >= 1 ? "text-yellow-400" : "text-red-400"}>
@@ -361,14 +359,14 @@ function CohortSection({ data }: { data: CohortData }) {
             <div className="rounded border border-green-500/30 bg-green-500/10 p-3 text-xs">
               <p className="text-green-400 font-medium mb-1">{t.roleDashboards.cmo.body.bestCohort}</p>
               <p className="text-muted-foreground">{data.best_cohort.period}</p>
-              <p className="tabular-nums">{fmtPct(data.best_cohort.retention_30d)} {t.roleDashboards.cmo.body.retention}</p>
+              <p className="tabular-nums">{formatShare(data.best_cohort.retention_30d, locale)} {t.roleDashboards.cmo.body.retention}</p>
             </div>
           )}
           {data.worst_cohort && (
             <div className="rounded border border-red-500/30 bg-red-500/10 p-3 text-xs">
               <p className="text-red-400 font-medium mb-1">{t.roleDashboards.cmo.body.worstCohort}</p>
               <p className="text-muted-foreground">{data.worst_cohort.period}</p>
-              <p className="tabular-nums">{fmtPct(data.worst_cohort.retention_30d)} {t.roleDashboards.cmo.body.retention}</p>
+              <p className="tabular-nums">{formatShare(data.worst_cohort.retention_30d, locale)} {t.roleDashboards.cmo.body.retention}</p>
             </div>
           )}
         </div>

@@ -174,7 +174,21 @@ export interface DosyaToplami {
   giris_kurus: number;
   cikis_kurus: number;
   toplanamayan: number;
+  /** Rows of this currency that wait for a person's answer: in none of the figures above. */
+  bekleyen?: { hareket: number; giris_kurus: number; cikis_kurus: number; toplanamayan: number };
 }
+
+/** The statement's running-balance column checked (opening + movements = printed closing); plain decimals. */
+export type BakiyeSutunu =
+  | { durum: "kontrol_edilemedi"; neden: string }
+  | {
+      durum: "tutuyor" | "tutmuyor"; para: string | null;
+      /** null while the first row's "carried-over balance or a movement?" is unanswered, or when `adim.sayilmayan` > 0. */
+      acilis: string | null; hareket_toplami: string | null; beklenen_kapanis: string | null;
+      kapanis: string; fark: string; satir: number | null; bekleyen_dahil: { adet: number; satirlar: number[] };
+      /** Balance steps compared, and those left out because their direction was itself read off the balance. */
+      adim?: { sayilan: number; sayilmayan: number };
+    };
 
 export interface Onizleme {
   imza: string;
@@ -212,6 +226,7 @@ export interface Onizleme {
   mutabakat: OnizlemeMutabakat[];
   /** Absent on an older server. */
   dosya_toplamlari?: DosyaToplami[];
+  bakiye_sutunu?: BakiyeSutunu | null;
   ornek: OnizlemeSatir[];
   uyarilar: OnizlemeUyari[];
   onaylanabilir: boolean;

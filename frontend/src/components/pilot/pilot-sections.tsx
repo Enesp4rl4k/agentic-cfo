@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import type { BriefingAnswerTotals, RadarBacktest } from "@/lib/api/pilot";
+import { formatDate } from "@/lib/format-date";
+import { formatShare } from "@/lib/format-amount";
 
 // The panels of the operator's pilot page (`app/(dashboard)/pilot/page.tsx`).
 
@@ -56,7 +58,7 @@ export function StarDisplay({ value }: { value: number | null }) {
 // ── Radar Backtest Section ────────────────────────────────────────────────────
 
 export function RadarBacktestSection({ data }: { data: RadarBacktest }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const fmt = useCurrencyFormat();
   const rb = t.pilot.radarBacktest;
 
@@ -107,7 +109,7 @@ export function RadarBacktestSection({ data }: { data: RadarBacktest }) {
               ? fmt(data.actual_proven_balance_cents / 100)
               : rb.noActual}
             {data.actual_proven_balance_cents !== null && data.actual_proven_balance_as_of
-              ? ` · ${data.actual_proven_balance_as_of}`
+              ? ` · ${formatDate(data.actual_proven_balance_as_of, locale)}`
               : null}
           </p>
         </div>
@@ -128,7 +130,7 @@ export function RadarBacktestSection({ data }: { data: RadarBacktest }) {
             data.variance_pct !== null && data.variance_pct > 10 ? "text-yellow-400" :
             data.variance_pct !== null ? "text-emerald-400" : "text-muted-foreground"
           )}>
-            {data.variance_pct !== null ? `${data.variance_pct.toFixed(1)}%` : "—"}
+            {data.variance_pct !== null ? formatShare(data.variance_pct / 100, locale) : "—"}
           </p>
         </div>
       </div>
@@ -144,11 +146,11 @@ export function RadarBacktestSection({ data }: { data: RadarBacktest }) {
 
 // ── Briefing answers ──────────────────────────────────────────────────────────
 
-const pct = (value: number | null) => (value === null ? "—" : `${value.toFixed(1)}%`);
+const pct = (value: number | null, locale: string) => formatShare(value === null ? null : value / 100, locale);
 
 /** What the owners answered to the Monday briefing's action: totals over all companies, no company named. */
 export function BriefingAnswersSection({ data }: { data: BriefingAnswerTotals }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const dm = t.pilot.decisionMetrics;
 
   return (
@@ -165,8 +167,8 @@ export function BriefingAnswersSection({ data }: { data: BriefingAnswerTotals })
           value={data.answered_count}
           sub={dm.answeringCompanies.replace("{count}", String(data.organisations_answering))}
         />
-        <StatCard label={dm.adoptionRate} value={pct(data.adoption_rate_pct)} color="text-emerald-400" />
-        <StatCard label={dm.dismissalRate} value={pct(data.dismissal_rate_pct)} color="text-yellow-400" />
+        <StatCard label={dm.adoptionRate} value={pct(data.adoption_rate_pct, locale)} color="text-emerald-400" />
+        <StatCard label={dm.dismissalRate} value={pct(data.dismissal_rate_pct, locale)} color="text-yellow-400" />
       </div>
 
       <div className="flex flex-wrap gap-4 text-xs text-muted-foreground border-t border-border/50 pt-3">

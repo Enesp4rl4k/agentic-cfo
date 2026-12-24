@@ -254,6 +254,7 @@ class RowDirection:
     note: str = ""
     mismatch: bool = False    # held on its own: its balance step does not reconcile
     outside: bool = False     # held on its own: no balance, in a statement whose other rows have one
+    derived: bool = False     # `type` was read off the balance column: the balance is no independent evidence of it
 
 
 @dataclass
@@ -462,7 +463,7 @@ def resolve_file(
                 notes_per_row[i] = "bakiye ile uyuşmuyor" if i in mismatch else CHAIN_END_NOTE
         return FileDirection(
             [RowDirection(None if i in outside else reads[i], mags[i], reads[i], None, notes_per_row[i], i in mismatch,
-                          i in outside) for i in range(n)], notes)
+                          i in outside, reads[i] is not None and i not in outside) for i in range(n)], notes)
 
     state = verdict(mags, reads, bals, orders=orders)
     if state == "confirmed" and ambiguous and convention_proof(mags, reads, bals, orders) not in ("proven", "weak"):
@@ -545,6 +546,7 @@ def settle_rows(
         if state == "unverified" and uniform and (derived := _from_balance(mags, bals, orders)) is not None:
             for r, d in zip(rows, derived, strict=True):
                 r["type"] = d
+                r["direction_derived"] = True      # not the sign's reading any more (`bank_balance.read_off_balance`)
             return None
         if state == "unverified" and sign_rows:
             preview = sign_preview(mags, negative, sign_rows, [str(r.get("currency") or "").strip().upper() for r in rows])

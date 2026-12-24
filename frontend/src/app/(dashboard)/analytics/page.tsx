@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   TrendingUp, TrendingDown, AlertCircle, BarChart3, Zap, RefreshCw,
@@ -18,7 +18,7 @@ import { formatCurrency, formatPercent, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ProvenanceBadge } from "@/components/ui/provenance-badge";
-import type { BenchmarkReport } from "@/lib/api/benchmark";
+import { normalizeBenchmark, type BenchmarkMetricView, type BenchmarkView } from "@/lib/benchmark-result";
 import { BenchmarkComparisonChart } from "@/components/analytics/BenchmarkComparisonChart";
 
 // ── Type definitions ──────────────────────────────────────────────────────────
@@ -35,28 +35,6 @@ interface MacroSnapshot {
   // "tcmb_api" | "redis_cache" | "unavailable" — 1.3 provenance badge.
   data_source: string;
   as_of: string | null;
-}
-
-interface BenchmarkMetric {
-  metric: string;
-  company_value: number | null;
-  benchmark_p25: number | null;
-  benchmark_p50: number | null;
-  benchmark_p75: number | null;
-  percentile: number | null;
-  unit: string;
-  verdict: string;
-  higher_is_better: boolean;
-}
-
-interface BenchmarkData {
-  company_name: string;
-  sector: string;
-  company_size: string;
-  items: BenchmarkMetric[];
-  summary: string | null;
-  strengths: string[];
-  weaknesses: string[];
 }
 
 // ── Macro Snapshot Card ────────────────────────────────────────────────────────
@@ -132,7 +110,7 @@ function MacroCard({ data, loading }: { data: MacroSnapshot | null; loading: boo
 
 // ── Benchmark Metric Row ──────────────────────────────────────────────────────
 
-function BenchmarkMetricRow({ item }: { item: BenchmarkMetric }) {
+function BenchmarkMetricRow({ item }: { item: BenchmarkMetricView }) {
   const pct = item.percentile ?? 50;
   const barColor =
     item.higher_is_better
@@ -178,7 +156,7 @@ function BenchmarkMetricRow({ item }: { item: BenchmarkMetric }) {
 
 // ── Benchmark Widget Card ─────────────────────────────────────────────────────
 
-function BenchmarkCard({ data, loading }: { data: BenchmarkData | null; loading: boolean }) {
+function BenchmarkCard({ data, loading }: { data: BenchmarkView | null; loading: boolean }) {
   const { t } = useI18n();
   if (loading) {
     return (
@@ -216,7 +194,7 @@ function BenchmarkCard({ data, loading }: { data: BenchmarkData | null; loading:
             {t.analytics.benchmark.title.replace("{company}", String(data.company_name ?? "—"))}
           </p>
           <p className="text-xs text-muted-foreground capitalize">
-            {data.sector} · {data.company_size}
+            {[data.sector, data.company_size].filter(Boolean).join(" · ")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -288,7 +266,12 @@ export default function AnalyticsPage() {
   const finalJobId = jobId ?? contextJobId;
 
   const [macro, setMacro] = useState<MacroSnapshot | null>(null);
-  const [benchmark, setBenchmark] = useState<BenchmarkData | null>(null);
+  const [benchmarkWire, setBenchmarkWire] = useState<unknown>(null);
+  // Derived at render so the metric names follow a language switch.
+  const benchmark = useMemo(
+    () => normalizeBenchmark(benchmarkWire, t.analytics.benchmark),
+    [benchmarkWire, t],
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -308,10 +291,10 @@ export default function AnalyticsPage() {
         setMacro(macroRes.data.data);
 
         // Fetch benchmark data
-        const benchRes = await apiClient.get<{ data: BenchmarkData }>(
+        const benchRes = await apiClient.get<{ data: unknown }>(
           `/benchmark/${finalJobId}?sector=default`
         );
-        setBenchmark(benchRes.data.data);
+        setBenchmarkWire(benchRes.data.data);
       } catch (err) {
         setError(err instanceof Error ? err.message : t.analytics.loadError);
       } finally {
@@ -382,7 +365,7 @@ export default function AnalyticsPage() {
               <BenchmarkComparisonChart
                 items={benchmark.items}
                 sector={benchmark.sector}
-                companyName={benchmark.company_name}
+                companyName={benchmark.company_name ?? t.analytics.benchmark.company}
               />
             </Card>
           )}

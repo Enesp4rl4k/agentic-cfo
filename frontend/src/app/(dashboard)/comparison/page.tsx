@@ -17,35 +17,9 @@ import { useCurrencyFormat, useCurrencySymbol } from "@/hooks/useCurrencyFormat"
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { JobSummary } from "@/lib/api/cfo";
-
-// ── Type definitions ──────────────────────────────────────────────────────────
-
-interface PeriodMetrics {
-  period: string;
-  revenue: number;
-  gross_profit: number;
-  gross_margin: number;
-  ebitda: number;
-  ebitda_margin: number;
-  net_income: number;
-  net_margin: number;
-  opex: number;
-  cash_flow: number;
-}
-
-interface ComparisonResult {
-  periods: PeriodMetrics[];
-  changes: {
-    metric: string;
-    period1_value: number;
-    period2_value: number;
-    change_amount: number;
-    change_percent: number;
-    unit: string;
-    direction: "up" | "down" | "neutral";
-  }[];
-  narrative: string;
-}
+import {
+  normalizeComparison, type ComparisonView, type MetricChangeView, type PeriodMetrics,
+} from "@/lib/comparison-result";
 
 // ── Period Selector ───────────────────────────────────────────────────────────
 
@@ -154,7 +128,7 @@ function MetricsTable({ periods }: { periods: PeriodMetrics[] }) {
             </th>
             {periods.map((p) => (
               <th
-                key={p.period}
+                key={p.job_id}
                 className="px-4 py-3 text-right text-xs font-medium text-muted-foreground"
               >
                 {p.period}
@@ -169,7 +143,7 @@ function MetricsTable({ periods }: { periods: PeriodMetrics[] }) {
               {periods.map((p) => {
                 const val = p[m.key];
                 return (
-                  <td key={p.period} className="px-4 py-3 text-right font-mono text-xs">
+                  <td key={p.job_id} className="px-4 py-3 text-right font-mono text-xs">
                     {typeof val !== "number" ? "—" : m.isPercent ? formatPercent(val) : fmt(val)}
                   </td>
                 );
@@ -184,29 +158,35 @@ function MetricsTable({ periods }: { periods: PeriodMetrics[] }) {
 
 // ── Change Indicator ──────────────────────────────────────────────────────────
 
-function ChangeIndicator({
-  change,
-}: {
-  change: ComparisonResult["changes"][0];
-}) {
-  const fmt = useCurrencyFormat();
-  const isPositive = change.direction === "up";
-  const Icon = isPositive ? TrendingUp : change.direction === "down" ? TrendingDown : null;
-  const arrow = isPositive ? "↑" : change.direction === "down" ? "↓" : "→";
-  const color = isPositive
+function ChangeIndicator({ change }: { change: MetricChangeView }) {
+  const money = useCurrencyFormat();
+  const { t, locale } = useI18n();
+  // Margins arrive as ratios and anomalies as a count; only the rest is money.
+  const fmt = (v: number | null) => {
+    if (change.key === "gross_margin" || change.key === "net_margin") return formatPercent(v);
+    if (change.key === "anomaly_count") return v === null ? "—" : String(v);
+    return money(v);
+  };
+  // The server's labels are Turkish; other locales take the table's own names where one exists.
+  const names: Record<string, string> = t.comparison.metrics.labels;
+  const name = locale === "tr" ? change.label : (names[change.key] ?? change.label);
+  const Icon = change.direction === "up" ? TrendingUp : change.direction === "down" ? TrendingDown : null;
+  const arrow = change.direction === "up" ? "↑" : change.direction === "down" ? "↓" : "→";
+  // `tone` is the server's color_class: a rise in cost is not green.
+  const color = change.tone === "positive"
     ? "text-emerald-400"
-    : change.direction === "down"
+    : change.tone === "negative"
       ? "text-red-400"
       : "text-muted-foreground";
 
   return (
     <div className="rounded-lg border border-border bg-card p-3 space-y-1">
-      <p className="text-xs text-muted-foreground">{change.metric}</p>
+      <p className="text-xs text-muted-foreground">{name}</p>
       <div className="flex items-end justify-between gap-2">
         <div>
           <p className={cn("text-sm font-mono font-semibold flex items-center gap-1", color)}>
             {Icon ? <Icon className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-            {arrow} {Math.abs(change.change_percent).toFixed(1)}%
+            {change.change_percent === null ? "—" : <>{arrow} {Math.abs(change.change_percent).toFixed(1)}%</>}
           </p>
           <p className="text-xs text-muted-foreground">
             {fmt(change.change_amount)}
@@ -231,7 +211,7 @@ function ChangeIndicator({
 export default function ComparisonPage() {
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [result, setResult] = useState<ComparisonResult | null>(null);
+  const [result, setResult] = useState<ComparisonView | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { t } = useI18n();
@@ -264,11 +244,11 @@ export default function ComparisonPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiClient.post<{ data: ComparisonResult }>(
+      const res = await apiClient.post<{ data: unknown }>(
         "/comparison/multi-period",
         { job_ids: selectedIds }
       );
-      setResult(res.data.data);
+      setResult(normalizeComparison(res.data.data));
     } catch (err) {
       setError(err instanceof Error ? err.message : errors.compare);
     } finally {
@@ -357,8 +337,8 @@ export default function ComparisonPage() {
                     <BarChart
                       data={result.periods.map((p) => ({
                         period: p.period,
-                        revenue: p.revenue / 1000000, // millions
-                        margin: p.net_margin * 100, // %
+                        revenue: p.revenue === null ? null : p.revenue / 1000000, // millions
+                        margin: p.net_margin === null ? null : p.net_margin * 100, // %
                       }))}
                       margin={{ top: 5, right: 30, left: 0, bottom: 5 }}
                     >

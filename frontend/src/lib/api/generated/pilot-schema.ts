@@ -943,7 +943,7 @@ export interface components {
             /** Briefing Id */
             briefing_id: string;
             /** End Balance Cents */
-            end_balance_cents: number;
+            end_balance_cents: number | null;
             /** End Balance Without Late Cents */
             end_balance_without_late_cents?: number | null;
             /**

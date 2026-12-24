@@ -38,7 +38,7 @@ from app.services.ingest.cells import (
     _parse_date,
 )
 from app.services.ingest.currencies import is_currency_code
-from app.services.ingest.devir import devir_siniflari, metin_satiri
+from app.services.ingest.devir import devir_bakiyeleri, devir_siniflari, metin_satiri, tutarli
 from app.services.ingest.dosya_sinyalleri import (
     BELIRSIZ_PARA_SUTUNU,
     BELIRSIZ_TARIH_SUTUNU,
@@ -47,7 +47,6 @@ from app.services.ingest.dosya_sinyalleri import (
     PARA_BIRIMI_SUTUNLARI,
     isaretli_kurus,
     satirlari_coz,
-    tutar_coz,
 )
 from app.services.ingest.hesap_gruplari import cozumle as resolve_file
 from app.services.ingest.okuma import ReadLedger
@@ -321,8 +320,7 @@ def _csv_satiri(
 
     if yon is None:
         raise ValueError("a row without a known account needs its settled direction")
-    tx["type"] = yon.type
-    tx["amount_cents"] = yon.amount_cents
+    tx |= {"type": yon.type, "amount_cents": yon.amount_cents, **({"direction_derived": True} if yon.derived else {})}
     if yon.amount_cents == 0:
         tx["zero_amount"] = True           # a meaningless row is held, never booked at 0
     if r_lower.get(BELIRSIZ_TARIH_SUTUNU):
@@ -337,6 +335,7 @@ def _csv_satiri(
         tx["raw_text"] += f"{chr(10)}[para birimi] çelişiyor: {r_lower[BELIRSIZ_PARA_SUTUNU]}"
     if yon.mismatch:
         tx["balance_mismatch"] = True      # its balance step does not reconcile: held on its own
+        tx["column_read"] = yon.read       # what the file's own column says: for the preview's balance check, never booked
     if yon.outside:
         tx["outside_chain"] = True         # no balance among rows that have one: held on its own
     if yon.note:
@@ -386,10 +385,10 @@ def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], 
         i for i in phrased
         # no amount: a summary line. An amount but NO date cell at all: a totals row. An amount and a date
         # cell that cannot be read ("31.02.2026") is money with a broken date: a transaction, held.
-        if not _tutarli(rows[i]) or not any(ch.isdigit() for ch in _ilk(rows[i], *date_keys))
+        if not tutarli(rows[i]) or not any(ch.isdigit() for ch in _ilk(rows[i], *date_keys))
     }
     # The FIRST row, when it states a balance and no amount, is the statement's opening balance, not a money row.
-    if uncoded and uncoded[0] == 0 and not _tutarli(rows[0]) and isaretli_kurus(_bakiye_hucresi(rows[0])) is not None:
+    if uncoded and uncoded[0] == 0 and not tutarli(rows[0]) and isaretli_kurus(_bakiye_hucresi(rows[0])) is not None:
         notmoves.add(0)
     opening, ask = devir_siniflari(rows, uncoded, notmoves)
     return uncoded, phrased, notmoves | set(opening), opening, ask
@@ -468,6 +467,7 @@ def _try_parse_csv(
         yonler = dict(zip(uncoded, settled.rows, strict=True))
         transactions: list[dict[str, Any]] = []
         asked = False
+        ledger.opening_balances.extend(devir_bakiyeleri(rows, notmoves, opening))
         for i, r in enumerate(rows):
             if i in notmoves:
                 ledger.skip_summary(_ozet_metni(rows[i]), _ilk(rows[i], *date_keys), opening.get(i, ""))
@@ -528,14 +528,6 @@ def _bakiye_hucresi(r_lower: dict[str, str]) -> str:
 def _kolon(r_lower: dict[str, str], aliases: frozenset[str]) -> str:
     """The first non-empty cell of a column whose header is one of these (folded) aliases."""
     return next((v for k, v in r_lower.items() if v and norm_header(k) in aliases), "")
-
-
-def _tutarli(row: dict[str, str]) -> bool:
-    """Whether the row carries a debit, credit or amount that is not zero."""
-    for key, cell in row.items():
-        if norm_header(key) in AMOUNT_COLUMNS and tutar_coz(cell).kurus:
-            return True
-    return False
 
 
 def _tablo_ekstresi(

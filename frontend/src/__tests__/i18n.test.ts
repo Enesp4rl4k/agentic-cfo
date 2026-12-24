@@ -142,7 +142,7 @@ describe("getMessages", () => {
     const tr = getMessages("tr");
     const en = getMessages("en");
 
-    expect(tr.pnl.title).toBe("Gelir Tablosu (P&L)");
+    expect(tr.pnl.title).toBe("Gelir Tablosu");
     expect(en.pnl.title).toBe("P&L statement");
     expect(tr.cashflow.title).toBe("Nakit Akışı Tablosu");
     expect(en.cashflow.title).toBe("Cash flow statement");

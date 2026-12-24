@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
 import type { ConsolidatedCashRadar } from "@/lib/api/consolidation";
+import { formatDateRange } from "@/lib/format-date";
 
 type Copy = ReturnType<typeof useI18n>["t"]["cashRadar"];
 type Fmt = (value: number) => string;
@@ -14,10 +15,12 @@ export function ConsolidatedRadarView({
   radar,
   copy,
   fmt,
+  locale = "tr-TR",
 }: {
   radar: ConsolidatedCashRadar;
   copy: Copy;
   fmt: Fmt;
+  locale?: string;
 }) {
   const [showEliminations, setShowEliminations] = useState(false);
 
@@ -103,7 +106,7 @@ export function ConsolidatedRadarView({
             {radar.weeks.map((w) => (
               <tr key={w.week} className="border-b border-border/40 hover:bg-muted/30">
                 <td className="px-3 py-2 tabular-nums">{w.week}. {copy.simWeekSuffix}</td>
-                <td className="px-3 py-2 text-muted-foreground tabular-nums">{w.start_date} – {w.end_date}</td>
+                <td className="px-3 py-2 text-muted-foreground tabular-nums">{formatDateRange(w.start_date, w.end_date, locale)}</td>
                 <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{fmt(w.gross_inflow_cents / 100)}</td>
                 <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
                   {w.eliminated_inflow_cents > 0 ? `-${fmt(w.eliminated_inflow_cents / 100)}` : "–"}

@@ -25,7 +25,9 @@ import {
 } from "recharts";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import type { QuartilePosition } from "@/lib/benchmark-result";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -36,6 +38,8 @@ interface BenchmarkMetric {
   benchmark_p50: number | null;
   benchmark_p75: number | null;
   percentile: number | null;
+  /** The quartile, when the server states no numeric percentile. */
+  position?: QuartilePosition | null;
   unit: string;
   verdict: string;
   higher_is_better: boolean;
@@ -49,6 +53,13 @@ interface BenchmarkComparisonChartProps {
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
+
+/** A percentile to band by: the stated one, else the middle of the stated quartile (never displayed). */
+function bandOf(item: BenchmarkMetric): number | null {
+  if (item.percentile !== null) return item.percentile;
+  if (!item.position) return null;
+  return { bottom_25: 12, p25_p50: 37, p50_p75: 62, top_25: 87 }[item.position];
+}
 
 function getBarColor(pct: number | null, higherIsBetter: boolean): string {
   if (pct === null) return "#71717a";
@@ -68,9 +79,9 @@ function getScoreLabel(pct: number | null, higherIsBetter: boolean) {
   return { label: "Alt çeyrekte", icon: TrendingDown, color: "text-red-400" };
 }
 
-function formatValue(value: number | null, unit: string): string {
+function formatValue(value: number | null, unit: string, locale: string): string {
   if (value === null) return "—";
-  if (unit === "%") return `${(value * 100).toFixed(1)}%`;
+  if (unit === "%") return formatShare(value, locale);
   if (unit === "x") return `${value.toFixed(2)}x`;
   if (unit === "TL" || unit === "₺") {
     if (Math.abs(value) >= 1_000_000) return `₺${(value / 1_000_000).toFixed(1)}M`;
@@ -87,6 +98,7 @@ function CustomTooltip({ active, payload, label }: {
   payload?: Array<{ name: string; value: number; payload: ChartDataPoint }>;
   label?: string;
 }) {
+  const { locale } = useI18n();
   if (!active || !payload || !payload.length) return null;
   const data = payload[0]?.payload;
   if (!data) return null;
@@ -98,17 +110,17 @@ function CustomTooltip({ active, payload, label }: {
         <div className="flex justify-between gap-4">
           <span className="text-muted-foreground">Şirket:</span>
           <span className="font-mono font-semibold text-primary">
-            {formatValue(data.companyRaw, data.unit)}
+            {formatValue(data.companyRaw, data.unit, locale)}
           </span>
         </div>
         <div className="flex justify-between gap-4">
           <span className="text-muted-foreground">Sektör Medyanı:</span>
-          <span className="font-mono">{formatValue(data.p50Raw, data.unit)}</span>
+          <span className="font-mono">{formatValue(data.p50Raw, data.unit, locale)}</span>
         </div>
         <div className="flex justify-between gap-4">
           <span className="text-muted-foreground">P25 / P75:</span>
           <span className="font-mono text-xs">
-            {formatValue(data.p25Raw, data.unit)} / {formatValue(data.p75Raw, data.unit)}
+            {formatValue(data.p25Raw, data.unit, locale)} / {formatValue(data.p75Raw, data.unit, locale)}
           </span>
         </div>
         {data.percentile !== null && (
@@ -178,7 +190,7 @@ function buildChartData(items: BenchmarkMetric[]): ChartDataPoint[] {
         p75Raw: item.benchmark_p75,
         percentile: item.percentile,
         unit: item.unit,
-        color: getBarColor(item.percentile, item.higher_is_better),
+        color: getBarColor(bandOf(item), item.higher_is_better),
         higherIsBetter: item.higher_is_better,
       };
     });
@@ -187,14 +199,14 @@ function buildChartData(items: BenchmarkMetric[]): ChartDataPoint[] {
 // ── Summary Score Cards ────────────────────────────────────────────────────────
 
 function SummaryScoreCard({ item }: { item: BenchmarkMetric }) {
-  const { t } = useI18n();
-  const { label, icon: Icon, color } = getScoreLabel(item.percentile, item.higher_is_better);
+  const { t, locale } = useI18n();
+  const { label, icon: Icon, color } = getScoreLabel(bandOf(item), item.higher_is_better);
 
   return (
     <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
       <div
         className="w-1.5 h-10 rounded-full shrink-0"
-        style={{ backgroundColor: getBarColor(item.percentile, item.higher_is_better) }}
+        style={{ backgroundColor: getBarColor(bandOf(item), item.higher_is_better) }}
       />
       <div className="flex-1 min-w-0">
         <p className="text-xs font-medium truncate">{item.metric}</p>
@@ -205,10 +217,10 @@ function SummaryScoreCard({ item }: { item: BenchmarkMetric }) {
       </div>
       <div className="text-right shrink-0">
         <p className="text-sm font-mono font-semibold text-primary">
-          {formatValue(item.company_value, item.unit)}
+          {formatValue(item.company_value, item.unit, locale)}
         </p>
         <p className="text-[10px] text-muted-foreground">
-          {t.sweepMisc.median}: {formatValue(item.benchmark_p50, item.unit)}
+          {t.sweepMisc.median}: {formatValue(item.benchmark_p50, item.unit, locale)}
         </p>
       </div>
     </div>

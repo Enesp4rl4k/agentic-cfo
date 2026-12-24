@@ -9,6 +9,10 @@
  *
  * Wire keys are the ones the backend CEO orchestrator emits
  * (synthesis/strategic_priorities/board_deck/okr agents; api/ceo.py):
+ * board_deck is an object with `slides` (narrative + preformatted key_metrics);
+ * okr_status carries `company_weighted_okr_score` and objective `score` as 0–1
+ * and key-result `progress_pct` as 0–100, each null when nobody measured it
+ * (okr_agent.py; results saved before that carry 0 there, with `actual: null`);
  * cross_risks carry `title` (not `description`) and `domains` (a list, not a
  * single `domain`) — the view aliases honestly so the timeline never renders
  * empty text. Money is kuruş.
@@ -45,7 +49,16 @@ export interface CEOPriorityView {
 export interface CEOView {
   job_id: string;
   board_deck: BoardSlide[];
-  okr_status: { company_score: number; objectives: OKRObjective[] } | null;
+  okr_status: {
+    /** Over the measured objectives; null = "Veri yok", never 0%. */
+    company_score: number | null;
+    /** The measured ones: these have a score. */
+    objectives: OKRObjective[];
+    /** Objectives with no measured key result, by name. */
+    unmeasured_objectives: string[];
+    /** Key results with no measurement: named, never shown as 0%. */
+    unmeasured: string[];
+  } | null;
   outlook: CEOOutlook | null;
   financial_summary: Record<string, number> | null;
   cross_risks: CEORiskView[];
@@ -87,39 +100,63 @@ function normalizeSlide(raw: Record<string, unknown>): BoardSlide | null {
   const slide: BoardSlide = {
     slide_number: num0(raw.slide_number),
     title,
-    content: str(raw.content),
+    content: str(raw.narrative) || str(raw.subtitle),
   };
-  const metrics = numScores(raw.metrics);
-  if (metrics) slide.metrics = metrics;
+  // The values are text the server already formatted (money, "%12.0", months).
+  const highlights = records(raw.key_metrics)
+    .map((m) => ({ label: str(m.label), value: str(m.value) }))
+    .filter((m) => m.label !== "" && m.value !== "");
+  if (highlights.length > 0) slide.highlights = highlights;
   return slide;
 }
 
+/** `actual: null` is "not measured", whatever progress was saved next to it. */
+function isMeasured(kr: Record<string, unknown>): boolean {
+  return kr.actual !== null && num(kr.progress_pct) !== null;
+}
+
 function normalizeObjective(raw: Record<string, unknown>): OKRObjective | null {
-  const name = str(raw.name);
-  if (name === "") return null;
-  const momentum = str(raw.momentum);
+  const name = str(raw.title);
+  const weight = num(raw.weight);
+  const score = num(raw.score);
+  const keyResults = records(raw.key_results);
+  if (name === "" || weight === null || score === null) return null;
+  if (keyResults.length > 0 && !keyResults.some(isMeasured)) return null;
+  const momentum = raw.momentum_label;
   return {
-    objective_id: str(raw.objective_id),
+    objective_id: str(raw.id),
     name,
-    weight: num0(raw.weight),
-    score: num0(raw.score),
-    momentum: momentum === "up" || momentum === "down" ? momentum : "stable",
-    key_results: records(raw.key_results).map((kr) => ({
-      name: str(kr.name),
-      progress: num0(kr.progress),
-    })),
+    weight,
+    score,
+    momentum: momentum === "accelerating" ? "up" : momentum === "decelerating" ? "down" : "stable",
+    key_results: keyResults
+      .filter(isMeasured)
+      .map((kr) => ({ name: str(kr.kr), progress: num0(kr.progress_pct) / 100 })),
   };
 }
 
 function normalizeOkrStatus(raw: unknown): CEOView["okr_status"] {
   if (!isRecord(raw)) return null;
-  const score = num(raw.company_score);
-  if (score === null) return null;
+  const score = num(raw.company_weighted_okr_score);
+  const rows = records(raw.objectives);
+  const objectives = rows.map(normalizeObjective).filter((o): o is OKRObjective => o !== null);
+  const unmeasured_objectives = rows
+    .filter((o) => {
+      const keyResults = records(o.key_results);
+      return keyResults.length > 0 && !keyResults.some(isMeasured);
+    })
+    .map((o) => str(o.title))
+    .filter((title) => title !== "");
+  if (score === null && unmeasured_objectives.length === 0) return null;
   return {
-    company_score: score,
-    objectives: records(raw.objectives)
-      .map(normalizeObjective)
-      .filter((o): o is OKRObjective => o !== null),
+    company_score: objectives.length === 0 && unmeasured_objectives.length > 0 ? null : score,
+    objectives,
+    unmeasured_objectives,
+    unmeasured: rows.flatMap((o) =>
+      records(o.key_results)
+        .filter((kr) => kr.actual === null && str(kr.kr) !== "")
+        .map((kr) => str(kr.kr)),
+    ),
   };
 }
 
@@ -187,7 +224,7 @@ function normalizePriority(raw: Record<string, unknown>): CEOPriorityView | null
 export function normalizeCEOResult(raw: unknown): CEOView | null {
   if (!isRecord(raw)) return null;
 
-  const board_deck = records(raw.board_deck)
+  const board_deck = records(isRecord(raw.board_deck) ? raw.board_deck.slides : null)
     .map(normalizeSlide)
     .filter((s): s is BoardSlide => s !== null);
   const okr_status = normalizeOkrStatus(raw.okr_status);

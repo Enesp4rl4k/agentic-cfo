@@ -35,122 +35,30 @@ from datetime import UTC, datetime
 from functools import partial
 from typing import Any
 
+from app.agents.ceo.board_deck_format import (
+    RISKS_NOT_ASSESSED,
+    _figure,
+    _fmt_currency,
+    _fmt_pct,
+    _margin_text,
+    _or_no_data,
+    _quantify_impact,
+    _result_sentence,
+    _runway_alert,
+    _runway_momentum,
+    _runway_value,
+    _score_cell,
+    _score_line,
+    _trend_arrow,
+)
+from app.agents.ceo.cross_risk_coverage import assessed_cross_risks
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
 from app.core.clock import business_month
-from app.core.currency_totals import fmt_compact
 from app.core.log_safe import exc_summary
 from app.services.job_state import step_failed_message
-from app.services.runway_display import RunwayView, view_from_fin
+from app.services.runway_display import view_from_fin
 
 logger = logging.getLogger(__name__)
-
-
-# ---------------------------------------------------------------------------
-# Formatting & Impact Quantification
-# ---------------------------------------------------------------------------
-
-def _fmt_currency(cents: int | None, currency: str | None = None) -> str:
-    """Format money for a slide: labelled with the currency the figure is in, bare when none is stated."""
-    if cents is None or cents == 0:
-        return "—"
-    return fmt_compact(cents / 100, currency)
-
-
-def _fmt_pct(value: float | None, show_sign: bool = False) -> str:
-    """Format percentage with optional sign."""
-    if value is None:
-        return "—"
-    sign = f"{'+' if value > 0 else ''}" if show_sign else ""
-    return f"{sign}{value*100:.1f}%"
-
-
-def _trend_arrow(current: float | None, previous: float | None) -> str:
-    """Return momentum emoji: ↑ (up), ↓ (down), → (flat)."""
-    if current is None or previous is None:
-        return "→"
-    delta = current - previous
-    if delta > 0.02:
-        return "↑"  # Up
-    elif delta < -0.02:
-        return "↓"  # Down
-    return "→"  # Flat
-
-
-def _score_cell(score: float | None) -> tuple[str, str]:
-    """("3.5/10", label) for a measured tech score; ("—", "Ölçülmedi") otherwise."""
-    if score is None:
-        return "—", "Ölçülmedi"
-    return f"{score:.1f}/10", _health_label(score)
-
-
-def _runway_momentum(view: RunwayView) -> str | None:
-    """Arrow for a measured runway; None when it is unknown (no claim)."""
-    if view.months is None:
-        return None
-    return "↓" if view.in_sight else "→"
-
-
-def _runway_alert(view: RunwayView) -> str | None:
-    """The runway's own class (`runway.level_for_months`, critical only when proven); None when it has none —
-    never a made-up alarm."""
-    return view.severity
-
-
-def _runway_value(view: RunwayView) -> str:
-    if view.months is None:
-        return "Sınır yok / ölçülmedi"
-    return view.short() if view.gone else f"{view.months:.1f} ay"
-
-
-def _score_line(score: float | None) -> str:
-    value, label = _score_cell(score)
-    return f"{value} ({label.lower()})"
-
-
-def _health_label(score: float) -> str:
-    """Exec-ready health labels."""
-    if score <= 2.5:
-        return "Sağlıklı (Optimal)"
-    elif score <= 5:
-        return "Orta (Dikkat)"
-    elif score <= 7.5:
-        return "Risk Altında (Acil)"
-    return "Kritik (İşletme Riski)"
-
-
-def _quantify_impact(
-    metric_name: str,
-    current: float | None,
-    target: float | None,
-    unit: str = "",
-    is_cost: bool = False,
-) -> dict[str, Any]:
-    """
-    Quantify impact: the gap between current and target.
-    Returns: {"gap": float, "opportunity": str, "confidence": float}
-    """
-    unit_s = f" {unit}" if unit else ""
-    if current is None or target is None:
-        return {"gap": 0.0, "opportunity": "Veri yetersiz", "confidence": 0.0}
-
-    gap = abs(target - current)
-    direction = "azalması" if is_cost else "artırması"
-    noun = "Tasarruf" if is_cost else "Fırsat"
-
-    if gap >= 1_000_000:
-        opp = f"{noun}: {gap/1_000_000:.1f}M{unit_s} {direction}"
-        conf = 0.85
-    elif gap >= 100_000:
-        opp = f"{noun}: {gap/1_000:.0f}K{unit_s} {direction}"
-        conf = 0.80
-    elif gap >= 10_000:
-        opp = f"{noun}: {gap:.0f}{unit_s} {direction}"
-        conf = 0.75
-    else:
-        opp = f"Marjinal iyileştirme (<{gap:.0f}{unit_s})"
-        conf = 0.60
-
-    return {"gap": gap, "opportunity": opp, "confidence": conf}
 
 
 # ---------------------------------------------------------------------------
@@ -205,13 +113,15 @@ def _add_benchmark_overlay(
 def _build_slides(
     fin: dict[str, Any],
     tech: dict[str, Any],
-    cross_risks: list[dict[str, Any]],
+    cross_risks: list[dict[str, Any]] | None,
     priorities: list[dict[str, Any]],
     period: str,
     company: str = "Şirket",
 ) -> list[dict[str, Any]]:
-    """Build board-ready slide deck with quantified impact."""
+    """Build board-ready slide deck with quantified impact. `cross_risks`: None = not assessed, [] = none found."""
     slides = []
+    risks_assessed = cross_risks is not None
+    cross_risks = cross_risks or []
     fin_money = partial(_fmt_currency, currency=fin.get("currency"))  # the CFO summary states its currency
 
     # `.get(k, default)` yields None when the key is present but null — which
@@ -224,8 +134,11 @@ def _build_slides(
     runway_view = view_from_fin(fin)
     revenue = fin.get("revenue_cents") or 0
     net_income = fin.get("net_income_cents") or 0
-    net_margin = fin.get("net_margin") or 0.0
-    gross_margin = fin.get("gross_margin") or 0.0
+    net_margin = _figure(fin, "net_margin")
+    gross_margin = _figure(fin, "gross_margin")
+    net_income_known = (
+        "net_income" not in (fin.get("figures_not_computed") or ()) and fin.get("net_income_cents") is not None
+    )
     forecast_12m = fin.get("forecast_base_12m_cents") or 0
 
     # Runway months an infra saving would buy back. Burn is routinely absent or
@@ -262,7 +175,7 @@ def _build_slides(
                 "label": "Net Gelir",
                 "value": fin_money(net_income),
                 "momentum": momentum_revenue,
-                "sub": _fmt_pct(net_margin),
+                "sub": _margin_text(net_margin),
                 "confidence": 0.92,
             },
             {
@@ -283,20 +196,21 @@ def _build_slides(
             },
             {
                 "label": "Çapraz Riskler",
-                "value": str(len(cross_risks)),
+                "value": str(len(cross_risks)) if risks_assessed else "Değerlendirilmedi",
                 "alert": "high" if len(cross_risks) > 2 else None,
                 "confidence": 1.0,
             },
         ],
         "narrative": (
-            f"{company} {period} döneminde "
-            f"{'pozitif' if net_income > 0 else 'negatif'} finansal performans gösteriyor "
-            f"({_fmt_pct(net_margin)} net marj). "
+            _result_sentence(company, period, net_income if net_income_known else None, net_margin)
             + (
                 f"Teknoloji sağlığı skoru {health_value} ({health_label.lower()}). "
                 if health_score is not None else "Teknoloji sağlığı ölçülmedi (CTO verisi yok). "
             )
-            + f"{len(cross_risks)} çapraz alan riski Denetim Komitesi'nin dikkatini gerektiriyor."
+            + (
+                f"{len(cross_risks)} çapraz alan riski Denetim Komitesi'nin dikkatini gerektiriyor."
+                if risks_assessed else RISKS_NOT_ASSESSED
+            )
         ),
     })
 
@@ -319,13 +233,13 @@ def _build_slides(
             },
             {
                 "label": "Brüt Marj",
-                "value": _fmt_pct(gross_margin),
+                "value": _margin_text(gross_margin),
                 "sub": gross_impact.get("opportunity", ""),
                 "confidence": gross_impact.get("confidence", 0.75),
             },
             {
                 "label": "Net Marj",
-                "value": _fmt_pct(net_margin),
+                "value": _margin_text(net_margin),
                 "momentum": momentum_margin,
                 "sub": net_impact.get("opportunity", ""),
                 "confidence": net_impact.get("confidence", 0.75),
@@ -374,13 +288,11 @@ def _build_slides(
             },
             {
                 "label": "Teknik Borç",
-                "value": (
-                    f"{tech['debt_score']:.1f}/10" if tech.get("debt_score") is not None else "bilinmiyor"
-                ),
+                "value": _or_no_data(_figure(tech, "debt_score"), "{:.1f}/10"),
             },
             {
                 "label": "MTTR",
-                "value": f"{tech.get('mttr_hours', 0):.1f}s",
+                "value": _or_no_data(tech.get("mttr_hours"), "{:.1f}s"),
             },
             {
                 "label": "Hız Trendi",
@@ -398,7 +310,7 @@ def _build_slides(
     slides.append({
         "slide_number": 4,
         "title": "Çapraz Alan Risk Envanteri",
-        "subtitle": f"{critical_count} Kritik + {high_count} Yüksek Risk",
+        "subtitle": f"{critical_count} Kritik + {high_count} Yüksek Risk" if risks_assessed else "Değerlendirilmedi",
         "chart_type": "risk_matrix",
         "risks": [
             {
@@ -417,7 +329,8 @@ def _build_slides(
             f"{critical_count} kritik ve {high_count} yüksek riskli; "
             f"finansal ve teknoloji alanlarını kaplayan riskleri gösteren matris."
             if cross_risks
-            else "Bu dönemde çapraz alan riski tespit edilmemiştir."
+            else "Bu dönemde çapraz alan riski tespit edilmemiştir." if risks_assessed
+            else RISKS_NOT_ASSESSED
         ),
     })
 
@@ -495,13 +408,15 @@ def _build_slides(
 def _build_one_page_summary(
     fin: dict[str, Any],
     tech: dict[str, Any],
-    cross_risks: list[dict[str, Any]],
+    cross_risks: list[dict[str, Any]] | None,
     priorities: list[dict[str, Any]],
     period: str,
     company_name: str,
 ) -> str:
     """Board/Audit Committee-ready one-page executive summary in Turkish."""
     fin_money = partial(_fmt_currency, currency=fin.get("currency"))
+    margin = _figure(fin, "net_margin")
+    net_margin = "marj: veri yok" if margin is None else f"{_fmt_pct(margin)} marj"
     lines = [
         "┌" + "─" * 78 + "┐",
         f"│ YÖNETİM ÖZETİ — {company_name.upper():^70}│",
@@ -510,8 +425,8 @@ def _build_one_page_summary(
         "",
         "FİNANSAL DURUM TABLOSU",
         f"  • Gelir:           {fin_money(fin.get('revenue_cents'))}",
-        f"  • Net Gelir:       {fin_money(fin.get('net_income_cents'))} ({_fmt_pct(fin.get('net_margin'))} marj)",
-        f"  • Brüt Marj:       {_fmt_pct(fin.get('gross_margin'))}",
+        f"  • Net Gelir:       {fin_money(fin.get('net_income_cents'))} ({net_margin})",
+        f"  • Brüt Marj:       {_margin_text(_figure(fin, 'gross_margin'))}",
         f"  • Nakit Pisti:     {view_from_fin(fin).text()}",
         f"  • 12 Aylık Tahmin: {fin_money(fin.get('forecast_base_12m_cents'))} (temel senaryo)",
         f"  • Aylık Kullanım:  {fin_money(fin.get('monthly_burn_cents'))}",
@@ -520,8 +435,8 @@ def _build_one_page_summary(
         "  • Sağlık Skoru:    " + _score_line(tech.get("overall_health_score")),
         f"  • Cloud Harcaması: {_fmt_currency(tech.get('infra_cost_cents'))}",
         f"  • Cloud Israfı:    {_fmt_currency(tech.get('infra_waste_cents'))} (tasarruf fırsatı)",
-        f"  • Teknik Borç:     {tech.get('debt_score', 0):.1f}/10",
-        f"  • MTTR:            {tech.get('mttr_hours', 0):.1f} saat",
+        f"  • Teknik Borç:     {_or_no_data(_figure(tech, 'debt_score'), '{:.1f}/10')}",
+        f"  • MTTR:            {_or_no_data(tech.get('mttr_hours'), '{:.1f} saat')}",
         "",
         "ÇAPRAZ ALAN RİSKLERİ",
     ]
@@ -530,6 +445,8 @@ def _build_one_page_summary(
         for r in cross_risks[:4]:
             impact = _fmt_currency(r.get("financial_impact_cents", 0))
             lines.append(f"  • [{r['severity'].upper():^8}] {r['title']} (Mali etki: {impact})")
+    elif cross_risks is None:
+        lines.append(f"  • {RISKS_NOT_ASSESSED}")
     else:
         lines.append("  • Tespit edilen çapraz alan riski yok.")
 
@@ -562,7 +479,7 @@ async def run_board_deck_agent(
     """
     fin         = state.get("financial_summary") or {}
     tech        = state.get("tech_summary") or {}
-    cross_risks = state.get("cross_risks") or []
+    cross_risks = assessed_cross_risks(state)
     priorities  = state.get("strategic_priorities") or []
     period      = state.get("period") or business_month()
     company     = state.get("company_name") or "Şirket"

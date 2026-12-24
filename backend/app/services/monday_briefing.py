@@ -41,6 +41,7 @@ from app.services.monday_sentences import (
     ESTIMATED_MAJORITY,
     _days_late,
     _generate_deterministic_sentences,
+    expected_receivable_detail,
     late_payer_dependency,
     overdue_call_order,
     unanswered_match_note,
@@ -66,7 +67,7 @@ class MondayBriefing:
     week_end: str
     starting_cash_cents: int | None
     net_change_cents: int
-    end_balance_cents: int
+    end_balance_cents: int | None  # None when the starting balance is unknown: a movement is no balance
     approaching_title: str
     approaching_amount_cents: int
     approaching_date: str | None
@@ -232,7 +233,7 @@ async def assemble_monday_briefing(
         top_rec = max(week_1.receivables, key=lambda r: r["amount_cents"])
         action_type = "collection_followup"
         action_title = f"Tahsilat takibi: {top_rec.get('counterparty') or 'Müşteri'}"
-        action_detail = f"{_fmt(top_rec['amount_cents'], radar.currency)} tutarındaki alacağın bu hafta tahsil edilmesi bekleniyor."
+        action_detail = expected_receivable_detail(top_rec, radar.currency)
         action_amount = top_rec["amount_cents"]
         action_items = [] if top_rec.get("instrument") in ("recurring", "tax") else [item_ref(top_rec, "receivable", radar.currency)]
     else:
@@ -248,6 +249,7 @@ async def assemble_monday_briefing(
         approaching_title=approaching_title,
         approaching_amount_cents=approaching_amount,
         approaching_date=approaching_date,
+        approaching_estimated=bool(top_payable) and top_payable.get("basis") == "estimated",
         action_title=action_title,
         action_detail=action_detail,
         action_amount_cents=action_amount,
@@ -353,7 +355,7 @@ async def assemble_monday_briefing(
         week_end=week_end,
         starting_cash_cents=starting_cash,
         net_change_cents=net_change,
-        end_balance_cents=end_balance,
+        end_balance_cents=end_balance if starting_cash is not None else None,
         approaching_title=approaching_title,
         approaching_amount_cents=approaching_amount,
         approaching_date=approaching_date,

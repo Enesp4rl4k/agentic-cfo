@@ -329,9 +329,13 @@ async def _monday_briefing_for_org(org_id: str, anchor: Any, db: Any) -> None:
 
 async def _deliver_outbox() -> None:
     """Plan v11 C9: send what is pending (retries, released messages); record each outcome."""
+    from app.core.heartbeat import beat
     from app.database import engine, get_session_factory
     from app.services.outbox import deliver_pending
 
+    # `/ready` reads this as "the scheduler is alive", so only this job writes it: a mail kick from a request
+    # (`outbox.kick`) delivers too, and a beat from there would hide a stopped scheduler.
+    await beat("outbox_pass")
     async with get_session_factory(engine())() as db:
         await deliver_pending(db)
         await db.commit()
