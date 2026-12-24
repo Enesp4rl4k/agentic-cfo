@@ -36,6 +36,7 @@ from functools import partial
 from typing import Any
 
 from app.agents.ceo.board_deck_format import (
+    FINANCE_NOT_AVAILABLE,
     NO_DATA,
     RISKS_NOT_ASSESSED,
     TECH_NOT_MEASURED,
@@ -44,6 +45,7 @@ from app.agents.ceo.board_deck_format import (
     _fmt_pct,
     _margin_text,
     _or_no_data,
+    _outlook_sentence,
     _quantify_impact,
     _result_sentence,
     _runway_alert,
@@ -257,7 +259,7 @@ def _build_slides(
                 "sub": _vs_current(fin),
             },
         ],
-        "narrative": fin.get("narrative", "Finansal veriler mevcut. Detaylı analiz için CFO raporuna bakınız."),
+        "narrative": fin.get("narrative", "") if fin else FINANCE_NOT_AVAILABLE,
         "top_alerts": fin.get("top_alerts", [])[:2],
     })
 
@@ -401,8 +403,7 @@ def _build_slides(
             },
         ],
         "narrative": (
-            f"12 aylık temel tahmin: {fin_money(forecast_12m)}. "
-            f"{'Pisti kısıtı birinci dereceden risk.' if runway_view.level else 'Finansal trajektori stabil.'} "
+            f"{_outlook_sentence(fin, fin_money(forecast_12m), runway_view)} "
             f"{f'Cloud optimizasyonu pistiye {runway_gain_months} ay ekleyebilir.' if runway_gain_months else ''}"
         ).strip(),
     })
