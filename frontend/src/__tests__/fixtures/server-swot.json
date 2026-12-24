@@ -1,0 +1,124 @@
+{
+  "analyze_with_job_id": {
+    "ok": false,
+    "confidence": 0.0,
+    "detail": "SWOT icin en az CFO veya CTO verisi gerekli",
+    "job_id": null,
+    "org_id": null,
+    "summary": {
+      "total_items": 0,
+      "strengths_count": 0,
+      "weaknesses_count": 0,
+      "opportunities_count": 0,
+      "threats_count": 0,
+      "critical_items": 0,
+      "avg_priority": 0,
+      "domains_involved": [],
+      "balance_score": 0.0
+    },
+    "matrix": {
+      "strengths": [],
+      "weaknesses": [],
+      "opportunities": [],
+      "threats": []
+    },
+    "critical_items": [],
+    "executive_summary": ""
+  },
+  "from_job": {
+    "ok": true,
+    "confidence": 0.62,
+    "detail": "SWOT: 1G / 0Z / 0F / 0T",
+    "job_id": "j-1",
+    "org_id": null,
+    "summary": {
+      "total_items": 1,
+      "strengths_count": 1,
+      "weaknesses_count": 0,
+      "opportunities_count": 0,
+      "threats_count": 0,
+      "critical_items": 1,
+      "avg_priority": 8.0,
+      "domains_involved": [
+        "cfo"
+      ],
+      "balance_score": 10.0
+    },
+    "matrix": {
+      "strengths": [
+        {
+          "text": "Güçlü net kâr marjı: %20.0",
+          "domain": "cfo",
+          "priority": 8,
+          "evidence": "Net marj 20.0% -- sektor ortalamasinin ustunde",
+          "action": "Marji korumak icin maliyet disiplinini surdur"
+        }
+      ],
+      "weaknesses": [],
+      "opportunities": [],
+      "threats": []
+    },
+    "critical_items": [
+      {
+        "text": "Güçlü net kâr marjı: %20.0",
+        "domain": "cfo",
+        "priority": 8,
+        "evidence": "Net marj 20.0% -- sektor ortalamasinin ustunde",
+        "action": "Marji korumak icin maliyet disiplinini surdur"
+      }
+    ],
+    "executive_summary": "SWOT analizi tamamlandi: 1 guclu yon, 0 zayif yon, 0 firsat, 0 tehdit tespit edildi. En yuksek oncelikli maddeler icin domain bazli detaylari inceleyin."
+  },
+  "from_job_no_figures": {
+    "ok": false,
+    "confidence": 0.0,
+    "detail": "SWOT icin en az CFO veya CTO verisi gerekli",
+    "job_id": "j-1",
+    "org_id": null,
+    "summary": {
+      "total_items": 0,
+      "strengths_count": 0,
+      "weaknesses_count": 0,
+      "opportunities_count": 0,
+      "threats_count": 0,
+      "critical_items": 0,
+      "avg_priority": 0,
+      "domains_involved": [],
+      "balance_score": 0.0
+    },
+    "matrix": {
+      "strengths": [],
+      "weaknesses": [],
+      "opportunities": [],
+      "threats": []
+    },
+    "critical_items": [],
+    "executive_summary": ""
+  },
+  "from_job_no_items": {
+    "ok": true,
+    "confidence": 0.6,
+    "detail": "SWOT: 0G / 0Z / 0F / 0T",
+    "job_id": "j-1",
+    "org_id": null,
+    "summary": {
+      "total_items": 0,
+      "strengths_count": 0,
+      "weaknesses_count": 0,
+      "opportunities_count": 0,
+      "threats_count": 0,
+      "critical_items": 0,
+      "avg_priority": 0,
+      "domains_involved": [],
+      "balance_score": 0.0
+    },
+    "matrix": {
+      "strengths": [],
+      "weaknesses": [],
+      "opportunities": [],
+      "threats": []
+    },
+    "critical_items": [],
+    "executive_summary": "SWOT analizi tamamlandi: 0 guclu yon, 0 zayif yon, 0 firsat, 0 tehdit tespit edildi. En yuksek oncelikli maddeler icin domain bazli detaylari inceleyin."
+  }
+}

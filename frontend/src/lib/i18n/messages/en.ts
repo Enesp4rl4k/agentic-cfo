@@ -1226,6 +1226,13 @@ export type MessageTree = {
         title: string;
         emptyTitle: string;
         emptyHint: string;
+        readyHint: string;
+        create: string;
+        refresh: string;
+        basis: string;
+        noFigures: string;
+        noItems: string;
+        failed: string;
       };
       body: {
         risk: string;
@@ -6134,6 +6141,13 @@ export const en: MessageTree = {
         title: "SWOT analysis",
         emptyTitle: "No SWOT analysis yet",
         emptyHint: "A SWOT is built from the figures of a completed CFO analysis: run the CFO analysis first.",
+        readyHint: "Press “Create SWOT” to build one from the figures of the active CFO analysis.",
+        create: "Create SWOT",
+        refresh: "Refresh",
+        basis: "Built from the CFO analysis figures only; technology, marketing, HR and operations were not assessed.",
+        noFigures: "This analysis has no profit and loss figures to build a SWOT from.",
+        noItems: "No SWOT item came out of this analysis's figures.",
+        failed: "The SWOT could not be created.",
       },
       body: {
         risk: "risk",
