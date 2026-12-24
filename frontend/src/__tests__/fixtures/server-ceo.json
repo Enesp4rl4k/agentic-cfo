@@ -40,12 +40,12 @@
           },
           {
             "label": "Çapraz Riskler",
-            "value": "0",
+            "value": "Değerlendirilmedi",
             "alert": null,
             "confidence": 1.0
           }
         ],
-        "narrative": "Örnek A.Ş. 2026-06 döneminde pozitif finansal performans gösteriyor (12.0% net marj). Teknoloji sağlığı ölçülmedi (CTO verisi yok). 0 çapraz alan riski Denetim Komitesi'nin dikkatini gerektiriyor."
+        "narrative": "Örnek A.Ş. 2026-06 döneminde pozitif finansal performans gösteriyor (12.0% net marj). Teknoloji sağlığı ölçülmedi (CTO verisi yok). Çapraz alan riskleri değerlendirilmedi (yeterli veri yok)."
       },
       {
         "slide_number": 2,
@@ -107,11 +107,11 @@
           },
           {
             "label": "Teknik Borç",
-            "value": "bilinmiyor"
+            "value": "Veri yok"
           },
           {
             "label": "MTTR",
-            "value": "0.0s"
+            "value": "Veri yok"
           },
           {
             "label": "Hız Trendi",
@@ -124,10 +124,10 @@
       {
         "slide_number": 4,
         "title": "Çapraz Alan Risk Envanteri",
-        "subtitle": "0 Kritik + 0 Yüksek Risk",
+        "subtitle": "Değerlendirilmedi",
         "chart_type": "risk_matrix",
         "risks": [],
-        "narrative": "Bu dönemde çapraz alan riski tespit edilmemiştir."
+        "narrative": "Çapraz alan riskleri değerlendirilmedi (yeterli veri yok)."
       },
       {
         "slide_number": 5,

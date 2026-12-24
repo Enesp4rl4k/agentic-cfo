@@ -594,7 +594,11 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
     tech_debt = cto_state.get("tech_debt") or {}
     incidents = cto_state.get("incidents") or {}
     velocity  = cto_state.get("velocity") or {}
-    summary   = cto_state.get("cto_summary") or {}
+    summary   = cto_state.get("cto_summary") or {"overall_health_score": None}  # 0 is the healthiest score there is
+
+    # As in the financial summary: the rules compare these with numbers, so an unmeasured one is 0 and named.
+    not_computed = [name for name, section in (("debt_score", tech_debt), ("avg_velocity", velocity))
+                    if section.get(name) is None]
 
     # As in the financial summary: the rules compare these with numbers, so an unmeasured one is 0 and named.
     not_computed = [name for name, section in (("debt_score", tech_debt), ("avg_velocity", velocity))
