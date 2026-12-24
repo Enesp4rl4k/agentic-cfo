@@ -46,11 +46,16 @@ async def question_of(db: AsyncSession, row: CanonicalTransaction, match: Canoni
 
 
 async def rows_to_wait(db: AsyncSession | None, org_id: str | None, rows: list[dict[str, Any]], account: str | None) -> int:
-    """How many of a statement's accepted rows the ledger will hold for this question when the file is added (the preview's
-    count, judged by the same `repeats` rule the ledger uses): rows not already in the ledger that match a row of another
-    upload which states an account when this one does not, or the other way round."""
+    """How many of a statement's accepted rows the ledger will hold for this question when the file is added."""
+    return len(await waiting_rows(db, org_id, rows, account))
+
+
+async def waiting_rows(db: AsyncSession | None, org_id: str | None, rows: list[dict[str, Any]], account: str | None) -> set[int]:
+    """The indexes (into `rows`) of the accepted rows the ledger will hold for this question when the file is added (the
+    preview's figures, judged by the same `repeats` rule the ledger uses): rows not already in the ledger that match a row
+    of another upload which states an account when this one does not, or the other way round."""
     if db is None or not org_id or not rows:
-        return 0
+        return set()
     from app.services.account_scope import stamp
     from app.services.ingest.persist import build_transaction
     from app.services.ledger import record_ids
@@ -62,20 +67,22 @@ async def rows_to_wait(db: AsyncSession | None, org_id: str | None, rows: list[d
         repeats,
     )
 
-    ids, _ = record_ids(org_id, stamp([build_transaction("onizleme", r) for r in rows], account), await load_aliases(db, org_id))
+    txs = stamp([build_transaction("onizleme", r) for r in rows], account)
+    sira = {id(tx): i for i, tx in enumerate(txs)}
+    ids, _ = record_ids(org_id, txs, await load_aliases(db, org_id))
     known = await existing_rows(db, org_id, [i for i, _ in ids])
     fresh = [(rid, tx) for rid, tx in ids if rid not in known]
     if not fresh:
-        return 0
+        return set()
     others = await others_by_money(db, org_id, "onizleme", [day_of(tx.transaction_date) for _, tx in fresh])
-    waiting = 0
+    waiting: set[int] = set()
     for rid, tx in fresh:
         near = repeats(others, tx, rid)
         if near is None:
             continue
         # `repeats` names the nearest row only; whether its upload states an account is read from the same index.
         if any(bool(other[4]) != bool(account) for rows_ in others.values() for other in rows_ if other[1] == near):
-            waiting += 1
+            waiting.add(sira[id(tx)])
     return waiting
 
 

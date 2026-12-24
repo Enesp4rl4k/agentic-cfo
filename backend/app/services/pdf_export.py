@@ -218,6 +218,7 @@ body {
 .badge-on_track  { background: #dbeafe; color: #2563eb; }
 .badge-at_risk   { background: #fef9c3; color: #ca8a04; }
 .badge-off_track { background: #fee2e2; color: #dc2626; }
+.badge-not_measured { background: #f1f5f9; color: #475569; }
 
 .progress-bar-bg {
   background: #e2e8f0;
@@ -243,7 +244,8 @@ def _severity_badge(severity: str) -> str:
 
 def _okr_status_badge(status: str) -> str:
     cls = f"okr-status-badge badge-{status}"
-    labels = {"achieved": "Achieved", "on_track": "On Track", "at_risk": "At Risk", "off_track": "Off Track"}
+    labels = {"achieved": "Achieved", "on_track": "On Track", "at_risk": "At Risk", "off_track": "Off Track",
+              "not_measured": "Veri yok"}
     return f'<span class="{cls}">{labels.get(status, status)}</span>'
 
 
@@ -320,6 +322,16 @@ def _render_slide(slide: dict[str, Any], index: int) -> str:
     return "\n".join(parts)
 
 
+def _kr_measured(kr: dict[str, Any]) -> bool:
+    return kr.get("actual") is not None and kr.get("progress_pct") is not None
+
+
+def _objective_measured(obj: dict[str, Any]) -> bool:
+    """A result saved before unmeasured scores were null has score 0 there: the key results tell the two apart."""
+    krs = obj.get("key_results") or []
+    return obj.get("score") is not None and (not krs or any(_kr_measured(kr) for kr in krs))
+
+
 def _render_okr_section(okr_status: dict[str, Any]) -> str:
     """Render OKR tracking as an extra PDF slide."""
     objectives = okr_status.get("objectives") or []
@@ -336,10 +348,14 @@ def _render_okr_section(okr_status: dict[str, Any]) -> str:
     if narrative:
         parts.append(f'  <p class="narrative">{narrative}</p>')
 
+    measured_count = sum(1 for obj in objectives if _objective_measured(obj))
+    if measured_count < len(objectives):
+        parts.append(f'  <p class="narrative">Ölçülen hedef: {measured_count}/{len(objectives)}</p>')
+
     parts.append('  <div class="okr-grid">')
     for obj in objectives:
-        status = obj.get("overall_status", "off_track")
-        score_pct = round(obj.get("score", 0) * 100)
+        measured = _objective_measured(obj)
+        status = obj.get("overall_status", "off_track") if measured else "not_measured"
         bar_color = {
             "achieved": "#16a34a", "on_track": "#2563eb",
             "at_risk": "#ca8a04", "off_track": "#dc2626",
@@ -347,17 +363,23 @@ def _render_okr_section(okr_status: dict[str, Any]) -> str:
 
         krs_html = ""
         for kr in obj.get("key_results") or []:
-            krs_html += (
-                f'<div class="kr-item">• {kr["kr"]}: '
-                f'{kr["actual"] if kr["actual"] is not None else "—"}/{kr["target"]} {kr["unit"]} '
-                f'({kr["progress_pct"]}%)</div>'
+            result = (
+                f'{kr["actual"]}/{kr["target"]} {kr["unit"]} ({kr["progress_pct"]}%)'
+                if _kr_measured(kr) else "Veri yok"
             )
+            krs_html += f'<div class="kr-item">• {kr["kr"]}: {result}</div>'
+
+        # No bar without a score: an empty one reads as 0%.
+        bar_html = (
+            f'<div class="progress-bar-bg"><div class="progress-bar-fill" '
+            f'style="width:{round(obj["score"] * 100)}%;background:{bar_color}"></div></div>'
+        ) if measured else ""
 
         parts.append(
             f'  <div class="okr-card">'
             f'<div class="okr-title">{obj.get("title","")}</div>'
             f'{_okr_status_badge(status)}'
-            f'<div class="progress-bar-bg"><div class="progress-bar-fill" style="width:{score_pct}%;background:{bar_color}"></div></div>'
+            f'{bar_html}'
             f'{krs_html}'
             f'</div>'
         )

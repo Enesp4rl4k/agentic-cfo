@@ -119,6 +119,34 @@ describe("analytics page on the server's benchmark response", () => {
   });
 });
 
+describe("CEO page and objectives without data", () => {
+  it("names the unmeasured objectives and scores only the others", async () => {
+    api.get.mockResolvedValue({ data: { data: { last_ceo_result: ceoWire } } });
+    const { container } = wrap(<CeoPage />);
+    // Two of the five objectives had data: the others are named and get no score.
+    expect(await screen.findByText(/Ölçülen hedef: 2\/5\. .*Mühendislik Hızını Artır/)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/Puan: %?0(?!\d)/);
+    // The scorecard is given the measured ones only, so it must not present them as all there are.
+    expect(container.textContent).not.toMatch(/2 hedeften 2/);
+  });
+
+  it("says there is no data, not 0%, when no objective was measured", async () => {
+    const okr = ceoWire.okr_status;
+    const nothing = {
+      ...okr,
+      company_weighted_okr_score: null,
+      objectives: okr.objectives.map((o) => ({
+        ...o, score: null, key_results: o.key_results.map((kr) => ({ ...kr, actual: null, progress_pct: null })),
+      })),
+    };
+    api.get.mockResolvedValue({ data: { data: { last_ceo_result: { ...ceoWire, okr_status: nothing } } } });
+    wrap(<CeoPage />);
+    expect(await screen.findByText(tr.roleDashboards.ceo.body.okrNoScore)).toBeInTheDocument();
+    expect(screen.getByText(/Ölçülen hedef: 0\/5/)).toBeInTheDocument();
+    expect(screen.queryByText(/Şirket Puanı/)).not.toBeInTheDocument();
+  });
+});
+
 describe("CEO page on the server's board deck and OKR", () => {
   it("shows the deck, the 0–1 scores and names what was not measured", async () => {
     api.get.mockResolvedValue({ data: { data: { last_ceo_result: ceoWire } } });

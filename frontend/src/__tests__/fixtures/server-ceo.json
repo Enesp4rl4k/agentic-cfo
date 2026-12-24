@@ -40,12 +40,12 @@
           },
           {
             "label": "Çapraz Riskler",
-            "value": "0",
+            "value": "Değerlendirilmedi",
             "alert": null,
             "confidence": 1.0
           }
         ],
-        "narrative": "Örnek A.Ş. 2026-06 döneminde pozitif finansal performans gösteriyor (12.0% net marj). Teknoloji sağlığı ölçülmedi (CTO verisi yok). 0 çapraz alan riski Denetim Komitesi'nin dikkatini gerektiriyor."
+        "narrative": "Örnek A.Ş. 2026-06 döneminde pozitif finansal performans gösteriyor (12.0% net marj). Teknoloji sağlığı ölçülmedi (CTO verisi yok). Çapraz alan riskleri değerlendirilmedi (yeterli veri yok)."
       },
       {
         "slide_number": 2,
@@ -107,11 +107,11 @@
           },
           {
             "label": "Teknik Borç",
-            "value": "bilinmiyor"
+            "value": "Veri yok"
           },
           {
             "label": "MTTR",
-            "value": "0.0s"
+            "value": "Veri yok"
           },
           {
             "label": "Hız Trendi",
@@ -124,10 +124,10 @@
       {
         "slide_number": 4,
         "title": "Çapraz Alan Risk Envanteri",
-        "subtitle": "0 Kritik + 0 Yüksek Risk",
+        "subtitle": "Değerlendirilmedi",
         "chart_type": "risk_matrix",
         "risks": [],
-        "narrative": "Bu dönemde çapraz alan riski tespit edilmemiştir."
+        "narrative": "Çapraz alan riskleri değerlendirilmedi (yeterli veri yok)."
       },
       {
         "slide_number": 5,
@@ -190,6 +190,7 @@
             "actual": 0.12,
             "unit": "oran",
             "status": "on_track",
+            "measured": true,
             "progress_pct": 80,
             "momentum": 0.0,
             "momentum_label": "unknown",
@@ -203,6 +204,7 @@
             "actual": 9.0,
             "unit": "ay",
             "status": "on_track",
+            "measured": true,
             "progress_pct": 75,
             "momentum": 0.0,
             "momentum_label": "unknown",
@@ -212,10 +214,13 @@
           }
         ],
         "overall_status": "on_track",
+        "measured": true,
+        "measured_key_results": 2,
+        "total_key_results": 2,
         "score": 0.775,
         "weighted_score": 0.194,
         "momentum": 0.0,
-        "momentum_label": "flat"
+        "momentum_label": "unknown"
       },
       {
         "id": "fin_growth",
@@ -229,6 +234,7 @@
             "actual": 1.037344398340249,
             "unit": "oran",
             "status": "on_track",
+            "measured": true,
             "progress_pct": 94,
             "momentum": 0.0,
             "momentum_label": "unknown",
@@ -238,10 +244,13 @@
           }
         ],
         "overall_status": "on_track",
+        "measured": true,
+        "measured_key_results": 1,
+        "total_key_results": 1,
         "score": 0.94,
         "weighted_score": 0.141,
         "momentum": 0.0,
-        "momentum_label": "flat"
+        "momentum_label": "unknown"
       },
       {
         "id": "tech_reliability",
@@ -254,8 +263,9 @@
             "target": 2.0,
             "actual": null,
             "unit": "saat",
-            "status": "off_track",
-            "progress_pct": 0,
+            "status": "not_measured",
+            "measured": false,
+            "progress_pct": null,
             "momentum": 0.0,
             "momentum_label": "unknown",
             "confidence": 0.5,
@@ -265,10 +275,11 @@
           {
             "kr": "Sıfır kritik çapraz alan riski",
             "target": 0.0,
-            "actual": 0.0,
+            "actual": null,
             "unit": "sayı",
-            "status": "achieved",
-            "progress_pct": 100,
+            "status": "not_measured",
+            "measured": false,
+            "progress_pct": null,
             "momentum": 0.0,
             "momentum_label": "unknown",
             "confidence": 0.5,
@@ -276,11 +287,14 @@
             "data_freshness_source": "unknown"
           }
         ],
-        "overall_status": "at_risk",
-        "score": 0.5,
-        "weighted_score": 0.1,
+        "overall_status": "not_measured",
+        "measured": false,
+        "measured_key_results": 0,
+        "total_key_results": 2,
+        "score": null,
+        "weighted_score": null,
         "momentum": 0.0,
-        "momentum_label": "flat"
+        "momentum_label": "unknown"
       },
       {
         "id": "tech_efficiency",
@@ -293,8 +307,9 @@
             "target": 0.1,
             "actual": null,
             "unit": "oran",
-            "status": "off_track",
-            "progress_pct": 0,
+            "status": "not_measured",
+            "measured": false,
+            "progress_pct": null,
             "momentum": 0.0,
             "momentum_label": "unknown",
             "confidence": 0.5,
@@ -306,8 +321,9 @@
             "target": 4.0,
             "actual": null,
             "unit": "skor",
-            "status": "off_track",
-            "progress_pct": 0,
+            "status": "not_measured",
+            "measured": false,
+            "progress_pct": null,
             "momentum": 0.0,
             "momentum_label": "unknown",
             "confidence": 0.5,
@@ -315,11 +331,14 @@
             "data_freshness_source": "unknown"
           }
         ],
-        "overall_status": "off_track",
-        "score": 0.0,
-        "weighted_score": 0.0,
+        "overall_status": "not_measured",
+        "measured": false,
+        "measured_key_results": 0,
+        "total_key_results": 2,
+        "score": null,
+        "weighted_score": null,
         "momentum": 0.0,
-        "momentum_label": "flat"
+        "momentum_label": "unknown"
       },
       {
         "id": "team_velocity",
@@ -332,8 +351,9 @@
             "target": 40.0,
             "actual": null,
             "unit": "puan/sprint",
-            "status": "off_track",
-            "progress_pct": 0,
+            "status": "not_measured",
+            "measured": false,
+            "progress_pct": null,
             "momentum": 0.0,
             "momentum_label": "unknown",
             "confidence": 0.5,
@@ -341,14 +361,19 @@
             "data_freshness_source": "unknown"
           }
         ],
-        "overall_status": "off_track",
-        "score": 0.0,
-        "weighted_score": 0.0,
+        "overall_status": "not_measured",
+        "measured": false,
+        "measured_key_results": 0,
+        "total_key_results": 1,
+        "score": null,
+        "weighted_score": null,
         "momentum": 0.0,
-        "momentum_label": "flat"
+        "momentum_label": "unknown"
       }
     ],
     "period": "2026-06",
-    "company_weighted_okr_score": 0.435
+    "company_weighted_okr_score": 0.837,
+    "measured_objectives": 2,
+    "total_objectives": 5
   }
 }
