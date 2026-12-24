@@ -22,13 +22,19 @@ export function InfraSection({ data }: { data: InfraData }) {
   const { t, locale } = useI18n();
   const fmtCurrency = useCurrencyFormat();
   const fmtCents = (cents: number) => fmtCurrency(cents / 100);
+  let momChange = "N/A";
+  if (data.mom_change_pct !== null) {
+    const sign = data.mom_change_pct > 0 ? "+" : "";
+    // "|| 0": a minus zero is written "0.0", without a sign.
+    momChange = sign + formatShare(data.mom_change_pct / 100 || 0, locale);
+  }
   return (
     <SectionCard title={t.roleDashboards.cto.sections.infrastructureCost} icon={<Server className="h-4 w-4 text-primary" aria-hidden="true" />}>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: t.roleDashboards.cto.body.totalSpend, value: fmtCents(data.total_cost_cents) },
           { label: t.roleDashboards.cto.body.estWaste,  value: fmtCents(data.waste_estimate_cents), warning: data.waste_estimate_cents > 500000 },
-          { label: t.roleDashboards.cto.body.momChange,  value: data.mom_change_pct !== null ? `${data.mom_change_pct > 0 ? "+" : ""}${formatShare(data.mom_change_pct / 100 || 0, locale)}` : "N/A" },
+          { label: t.roleDashboards.cto.body.momChange,  value: momChange },
           { label: t.roleDashboards.cto.body.drivers,     value: `${data.top_cost_drivers.length} ${t.roleDashboards.cto.body.services}` },
         ].map((m) => (
           <div key={m.label} className="rounded-md bg-muted/40 p-3">

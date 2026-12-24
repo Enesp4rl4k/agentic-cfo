@@ -1,9 +1,9 @@
 "use client";
 
 import { TrendingUp, Target } from "lucide-react";
-import { formatPercent } from "@/lib/dashboard-utils";
+import { formatShare } from "@/lib/format-amount";
 import { formatPercentLocale } from "@/lib/utils";
-import { type OKRObjective, fmt } from "./types";
+import { type OKRObjective } from "./types";
 import { useI18n } from "@/hooks/useI18n";
 import type { MessageTree } from "@/lib/i18n";
 
@@ -39,7 +39,7 @@ export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardP
         </h3>
         <div className="text-right">
           <p className="mb-1 text-xs text-muted-foreground">Şirket Puanı</p>
-          <p className="text-3xl font-bold">{fmt(companyScore * 100, 0)}%</p>
+          <p className="text-3xl font-bold">{formatShare(companyScore, locale, 0)}</p>
         </div>
       </div>
 
@@ -60,9 +60,9 @@ export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardP
                   </div>
                   <div className="flex gap-2 text-xs text-muted-foreground">
                     <span>Ağırlık: {formatPercentLocale(obj.weight, locale)}</span>
-                    <span>Puan: {measured ? `${fmt(obj.score * 100, 0)}%` : t.analytics.benchmark.noData}</span>
+                    <span>Puan: {measured ? formatShare(obj.score, locale, 0) : t.analytics.benchmark.noData}</span>
                     <span className="font-semibold">
-                      Ağ. Puan: {measured ? `${fmt(weightedScore * 100, 0)}%` : t.analytics.benchmark.noData}
+                      Ağ. Puan: {measured ? formatShare(weightedScore, locale, 0) : t.analytics.benchmark.noData}
                     </span>
                   </div>
                 </div>
@@ -87,7 +87,7 @@ export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardP
                 {obj.key_results.map((kr, idx) => (
                   <div key={idx} className="flex items-center justify-between text-xs">
                     <span className="text-muted-foreground">{kr.name}</span>
-                    <span className="font-medium">{formatPercent(kr.progress)}</span>
+                    <span className="font-medium">{formatShare(kr.progress, locale)}</span>
                   </div>
                 ))}
               </div>
@@ -102,17 +102,16 @@ export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardP
           <div className="rounded bg-muted/30 p-2">
             <p className="mb-1 text-xs text-muted-foreground">Ortalama Puan</p>
             <p className="text-lg font-bold">
-              {fmt(
-                (objectives.reduce((sum, o) => sum + o.score, 0) /
-                  objectives.length) *
-                  100,
+              {formatShare(
+                objectives.reduce((sum, o) => sum + o.score, 0) / objectives.length,
+                locale,
                 0
-              )}%
+              )}
             </p>
           </div>
           <div className="rounded bg-muted/30 p-2">
             <p className="mb-1 text-xs text-muted-foreground">Ağırlıklı Ortalama</p>
-            <p className="text-lg font-bold">{fmt(companyScore * 100, 0)}%</p>
+            <p className="text-lg font-bold">{formatShare(companyScore, locale, 0)}</p>
           </div>
         </div>
       </div>

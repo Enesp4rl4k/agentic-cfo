@@ -14,7 +14,7 @@ import {
 } from "recharts";
 import { apiClient } from "@/lib/api/client";
 import { formatPercentLocale } from "@/lib/utils";
-import { formatNumber, getSeverityColorClass } from "@/lib/dashboard-utils";
+import { getSeverityColorClass } from "@/lib/dashboard-utils";
 import { useAgentJob } from "@/hooks/useAgentJob";
 import { AgentJobPanel } from "@/components/ui/agent-job-panel";
 import { DomainPanel } from "@/components/domains/DomainPanel";

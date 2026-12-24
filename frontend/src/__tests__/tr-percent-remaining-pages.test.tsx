@@ -70,3 +70,38 @@ describe("percentages on the remaining pages", () => {
     for (const shown of ["-5.6%", "62%", "3.5%", "(58%)", "80%", "10%", "88%", "40.0%"]) expect(text).toContain(shown);
   });
 });
+
+describe("OKR scorecard scores", () => {
+  afterEach(() => {
+    cleanup();
+    orgState.locale = "tr-TR";
+  });
+
+  function scorecardText() {
+    return render(
+      <OKRWeightedScorecard
+        companyScore={0.45}
+        objectives={[
+          { objective_id: "o1", name: "Nakit", weight: 1, score: 0.45, momentum: "up", key_results: [{ name: "Tahsilat", progress: 0.325 }] },
+          { objective_id: "o2", name: "Marj", weight: 0, score: 0, momentum: "stable", key_results: [] },
+        ]}
+      />,
+    ).container.textContent!;
+  }
+
+  it("writes them the Turkish way", () => {
+    const text = scorecardText();
+    // company score, score, weighted score, average, weighted average, key result
+    for (const shown of ["Şirket Puanı%45", "Puan: %45", "Ağ. Puan: %45", "Ortalama Puan%23", "Ağırlıklı Ortalama%45", "%32,5"]) expect(text).toContain(shown);
+    expect(text).not.toMatch(/\d%/);
+    expect(text).toContain("Puan: Veri yok");
+    expect(text).toContain("Ağ. Puan: Veri yok");
+  });
+
+  it("keeps English as it was", () => {
+    orgState.locale = "en-US";
+    const text = scorecardText();
+    for (const shown of ["Şirket Puanı45%", "Puan: 45%", "Ağ. Puan: 45%", "Ortalama Puan23%", "Ağırlıklı Ortalama45%", "32.5%"]) expect(text).toContain(shown);
+    expect(text).toContain("Puan: No data");
+  });
+});
