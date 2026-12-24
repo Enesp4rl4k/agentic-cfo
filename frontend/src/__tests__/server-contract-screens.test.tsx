@@ -126,12 +126,12 @@ describe("CEO page on the server's board deck and OKR", () => {
     expect(await screen.findByText(ceoWire.board_deck.slides[0].title)).toBeInTheDocument();
     expect(screen.getByText(ceoWire.board_deck.slides[0].narrative)).toBeInTheDocument();
     expect(screen.getByText(ceoWire.okr_status.objectives[0].title)).toBeInTheDocument();
-    const company = `${(ceoWire.okr_status.company_weighted_okr_score * 100).toFixed(0)}%`;
+    const company = `%${(ceoWire.okr_status.company_weighted_okr_score * 100).toFixed(0)}`;
     expect(screen.getAllByText(company).length).toBeGreaterThan(0);
-    // A measured key result: progress_pct 80 is written 80.0%, not 8000.0%.
-    expect(container.textContent).toContain("Net marj ≥ 15%80.0%");
+    // A measured key result: progress_pct 80 is written %80,0, not %8000,0.
+    expect(container.textContent).toContain("Net marj ≥ 15%%80,0");
     // An unmeasured one is named as such and gets no 0% row.
     expect(screen.getByText(/Veri yok: .*MTTR ≤ 2 saat/)).toBeInTheDocument();
-    expect(container.textContent).not.toContain("MTTR ≤ 2 saat0.0%");
+    expect(container.textContent).not.toContain("MTTR ≤ 2 saat%0,0");
   });
 });

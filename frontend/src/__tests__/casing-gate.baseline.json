@@ -3,7 +3,7 @@
     "components/ActionCenter.tsx": 3,
     "components/analytics/BenchmarkComparisonChart.tsx": 15,
     "components/ceo/DomainDataSources.tsx": 16,
-    "components/ceo/OKRScorecard.tsx": 5,
+    "components/ceo/OKRScorecard.tsx": 2,
     "components/ceo/OutlookChart.tsx": 4,
     "components/ceo/SWOTWidget.tsx": 14,
     "components/cto/GitHubConnectorCard.tsx": 12,

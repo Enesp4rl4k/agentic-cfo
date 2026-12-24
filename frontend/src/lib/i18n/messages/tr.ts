@@ -1259,6 +1259,16 @@ export const tr: MessageTree = {
         runAnalysis: "CEO analizini başlat",
         noCfoInputHint:
           "CEO analizi için önce CFO analisini çalıştırın — pipeline finansal veya teknoloji verisi olmadan çalışmaz.",
+        okrScorecard: {
+          title: "OKR Ağırlıklı Puan Kartı",
+          companyScore: "Şirket Puanı",
+          weight: "Ağırlık",
+          score: "Puan",
+          weightedScore: "Ağ. Puan",
+          averageScore: "Ortalama Puan",
+          weightedAverage: "Ağırlıklı Ortalama",
+          measuredCount: "{total} hedeften {measured} ölçüldü",
+        },
         okrNoData:
           "Veri yok: {items}. Sunucu puan hesabında bunları sıfır sayıyor.",
         refreshingSummary: "Özet yenileniyor…",
