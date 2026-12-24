@@ -1260,9 +1260,11 @@ export const tr: MessageTree = {
         noCfoInputHint:
           "CEO analizi için önce CFO analisini çalıştırın — pipeline finansal veya teknoloji verisi olmadan çalışmaz.",
         okrNoData:
-          "Veri yok: {items}. Sunucu puan hesabında bunları sıfır sayıyor.",
+          "Veri yok: {items}. Bu sonuçlar ölçülmedi.",
         refreshingSummary: "Özet yenileniyor…",
         refreshExecutiveSummary: "Yönetim özetini yenile",
+        okrMeasured: "Ölçülen hedef: {measured}/{total}. Verisi olmayan hedefler: {items}",
+        okrNoScore: "OKR puanı: Veri yok. Hiçbir hedef ölçülmedi.",
         emptyState:
           "Henüz canlı CEO sonucu yok. Veri yükleyip bir CFO analizini tamamlayın veya aktif bir CFO işinden özetleyin. Varsayılan yolda örnek CSV yapıştırma kaldırıldı.",
         synthesisFailed: "Özetleme başarısız oldu",

@@ -1237,6 +1237,8 @@ export type MessageTree = {
         okrNoData: string;
         refreshingSummary: string;
         refreshExecutiveSummary: string;
+        okrMeasured: string;
+        okrNoScore: string;
         emptyState: string;
         synthesisFailed: string;
         unknownError: string;
@@ -6169,9 +6171,11 @@ export const en: MessageTree = {
         noCfoInputHint:
           "Run the CFO analysis first — the CEO pipeline needs financial or tech data.",
         okrNoData:
-          "No data: {items}. The server counts these as zero in the scores.",
+          "No data: {items}. These results were not measured.",
         refreshingSummary: "Refreshing summary...",
         refreshExecutiveSummary: "Refresh executive summary",
+        okrMeasured: "Objectives measured: {measured}/{total}. No data for: {items}",
+        okrNoScore: "OKR score: No data. No objective was measured.",
         emptyState:
           "No live CEO results yet. Upload data and complete a CFO run, or synthesize from an active CFO job. Sample CSV paste has been removed from the default path.",
         synthesisFailed: "Synthesis failed",
