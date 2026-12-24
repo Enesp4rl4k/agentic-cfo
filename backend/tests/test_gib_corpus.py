@@ -3,7 +3,7 @@
 Every other fixture in this suite was written by hand, and each was written to
 match the code it exercises — the bank statement fixtures are shaped around the
 regexes, so they can only ever confirm what the regex already believed. This
-module uses the Revenue Administration's own package instead: 43 documents
+module uses the Revenue Administration's own package instead: 45 documents
 covering all fourteen invoice type codes it issues, plus the XBRL GL schemas a
 ledger is validated against before it can be filed.
 
