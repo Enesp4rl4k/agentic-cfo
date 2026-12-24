@@ -1247,6 +1247,18 @@ export const tr: MessageTree = {
       title: "CEO karar panosu",
       description: "Şirket öncelikleri, hedeflerin gidişatı ve yönetim kararı gerektiren konular.",
       sections: { crossDomainRiskTimeline: "Domainler Arası Risk Zaman Çizelgesi" },
+      swot: {
+        title: "SWOT Analizi",
+        emptyTitle: "Henüz SWOT analizi yok",
+        emptyHint: "SWOT, tamamlanmış bir CFO analizinin rakamlarından oluşturulur: önce CFO analizini çalıştırın.",
+        readyHint: "Etkin CFO analizinin rakamlarından oluşturmak için “SWOT oluştur” düğmesine basın.",
+        create: "SWOT oluştur",
+        refresh: "Yenile",
+        basis: "Yalnızca CFO analizinin rakamlarından oluşturuldu; teknoloji, pazarlama, İK ve operasyon değerlendirilmedi.",
+        noFigures: "Bu analizde SWOT çıkaracak gelir-gider rakamı yok.",
+        noItems: "Bu analizin rakamlarından SWOT maddesi çıkmadı.",
+        failed: "SWOT oluşturulamadı.",
+      },
       body: {
         risk: "risk",
         currentCompanyContext: "Güncel şirket bağlamı",

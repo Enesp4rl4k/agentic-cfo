@@ -115,10 +115,10 @@
           },
           {
             "label": "Hız Trendi",
-            "value": "—"
+            "value": "Veri yok"
           }
         ],
-        "narrative": "Teknoloji verileri mevcut. CTO raporuna bakınız.",
+        "narrative": "Teknoloji sağlığı ölçülmedi (CTO verisi yok).",
         "top_risks": []
       },
       {
