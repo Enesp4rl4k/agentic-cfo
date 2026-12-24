@@ -7016,7 +7016,7 @@ export const en: MessageTree = {
       ssi: "SSI employer",
       ssiSub: "Including total payroll load",
       corporate: "Corporate tax",
-      effectiveRate: "Effective rate: {rate}%",
+      effectiveRate: "Effective rate: {rate}",
       total: "Total tax burden",
       paid: "Paid per the books",
       paidSub: "{n} payments · from the ledger, not an estimate",
@@ -7972,7 +7972,7 @@ export const en: MessageTree = {
       ebitda: "EBITDA",
       netProfit: "Net Profit / Loss",
       transactions: "{count} transactions",
-      marginLine: "Net margin: {margin}% · min. confidence: {confidence}%",
+      marginLine: "Net margin: {margin} · min. confidence: {confidence}",
     },
     deck: {
       ready: "Board presentation generated",

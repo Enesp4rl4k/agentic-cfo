@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { mapLabel } from "@/lib/i18n/codes";
 import { cn } from "@/lib/utils";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -94,7 +95,7 @@ function NodePopover({
   node: GraphNode;
   onClose: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <div
       className="absolute z-30 left-1/2 -translate-x-1/2 top-full mt-2 w-56 rounded-lg border border-border bg-card p-3 shadow-lg text-xs"
@@ -117,7 +118,7 @@ function NodePopover({
           node.status === "running" && "text-amber-600",
         )}>{mapLabel(t, t.pipelineGraph.statuses, node.status ?? "pending")}</span></p>
         {node.confidence != null && (
-          <p>{t.pipelineGraph.confidence}: <span className="text-foreground">{(node.confidence * 100).toFixed(0)}%</span></p>
+          <p>{t.pipelineGraph.confidence}: <span className="text-foreground">{formatShare(node.confidence, locale, 0)}</span></p>
         )}
         {node.duration_ms != null && (
           <p>{t.pipelineGraph.duration}: <span className="text-foreground">{node.duration_ms}ms</span></p>
@@ -205,7 +206,7 @@ export function AgentPipelineGraph({
   className,
   showLegend = true,
 }: AgentPipelineGraphProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [graphData, setGraphData] = useState<GraphData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -304,7 +305,7 @@ export function AgentPipelineGraph({
               job_status === "completed" && "text-emerald-600",
               job_status === "failed"    && "text-red-600",
             )}>
-              {progress_pct}%
+              {formatShare(progress_pct / 100, locale, 0)}
               {job_status && ` — ${mapLabel(t, t.pipelineGraph.statuses, job_status)}`}
             </span>
           </div>

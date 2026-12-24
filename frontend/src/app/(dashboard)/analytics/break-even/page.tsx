@@ -13,11 +13,14 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { analyzeBreakEven } from "@/lib/api/analytics";
 import type { BreakEvenResult } from "@/lib/api/analytics";
+import { useI18n } from "@/hooks/useI18n";
+import { formatShare } from "@/lib/format-amount";
 
 const fmtTRY = (v: number) =>
   `₺${v.toLocaleString("tr-TR", { minimumFractionDigits: 0 })}`;
 
 export default function BreakEvenPage() {
+  const { locale } = useI18n();
   const [form, setForm] = useState({
     fixed_costs_monthly_try:    "",
     variable_cost_per_unit_try: "",
@@ -109,8 +112,8 @@ export default function BreakEvenPage() {
                 {[
                   { label: "Break-Even (Adet)", value: result.break_even_units.toLocaleString("tr-TR"), color: "text-foreground" },
                   { label: "Break-Even (TRY)",  value: fmtTRY(result.break_even_revenue_try), color: "text-foreground" },
-                  { label: "Katkı Marjı",       value: `%${result.contribution_margin_pct.toFixed(1)}`, color: "text-primary" },
-                  { label: "Güvenlik Marjı",    value: `%${result.margin_of_safety_pct.toFixed(1)}`, color: result.margin_of_safety_pct > 20 ? "text-emerald-400" : result.margin_of_safety_pct > 0 ? "text-yellow-400" : "text-red-400" },
+                  { label: "Katkı Marjı",       value: formatShare(result.contribution_margin_pct / 100, locale), color: "text-primary" },
+                  { label: "Güvenlik Marjı",    value: formatShare(result.margin_of_safety_pct / 100, locale), color: result.margin_of_safety_pct > 20 ? "text-emerald-400" : result.margin_of_safety_pct > 0 ? "text-yellow-400" : "text-red-400" },
                 ].map((m) => (
                   <Card key={m.label} className="p-3 space-y-1">
                     <p className="text-xs text-muted-foreground">{m.label}</p>

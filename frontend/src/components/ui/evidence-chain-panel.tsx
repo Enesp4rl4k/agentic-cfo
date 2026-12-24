@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AnomalyItem } from "@/lib/api/cfo";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -64,7 +65,7 @@ function formatEvidenceValue(key: string, value: unknown): string {
     }
     // Percentage-like
     if (key.includes("pct") || key.includes("rate") || key.includes("percent")) {
-      return `%${(value * 100).toFixed(1)}`;
+      return formatShare(value, "tr-TR");
     }
     return value.toLocaleString("tr-TR");
   }

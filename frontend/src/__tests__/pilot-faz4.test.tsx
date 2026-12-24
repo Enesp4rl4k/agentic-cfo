@@ -91,8 +91,8 @@ describe("Pilot operator page", () => {
     await waitFor(() => {
       expect(screen.getByText("4 Haftalık Nakit Radarı Backtesti")).toBeInTheDocument();
       expect(screen.getByText("Pazartesi bültenine verilen yanıtlar")).toBeInTheDocument();
-      expect(screen.getByText("80.0%")).toBeInTheDocument();
-      expect(screen.getByText("10.0%")).toBeInTheDocument();
+      expect(screen.getByText("%80,0")).toBeInTheDocument();
+      expect(screen.getByText("%10,0")).toBeInTheDocument();
       expect(screen.getByText("Yüksek Doğruluk (≤ %10 sapma)")).toBeInTheDocument();
     });
   });

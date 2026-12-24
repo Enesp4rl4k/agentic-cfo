@@ -1448,7 +1448,7 @@ export const tr: MessageTree = {
       description: "Süreç darboğazlarını, teslimat sürelerini ve hizmet seviyesi risklerini izleyin.",
       sections: {
         bottlenecks: "Süreç Darboğazları (Verimlilik vs Döngü Zamanı)",
-        tocAnalysis: "Kısıtlama Teorisi (ToC) Analizi",
+        tocAnalysis: "Kısıtlama Teorisi Analizi",
         overdueTickets: "Süresi Geçmiş Biletler",
         atRiskTickets: "Risk Altında Biletler",
       },
@@ -1591,7 +1591,7 @@ export const tr: MessageTree = {
     },
   },
   pnl: {
-    title: "Gelir Tablosu (P&L)",
+    title: "Gelir Tablosu",
     subtitle: "Faaliyet gideri detayıyla kâr/zarar dökümü",
     singleFile: "Bu rakamlar yalnızca \"{file}\" dosyasının sonucudur. Şirketin toplamı değildir.",
     singleFileUnnamed: "Bu rakamlar yalnızca yüklenen tek bir dosyanın sonucudur. Şirketin toplamı değildir.",
@@ -2137,7 +2137,7 @@ export const tr: MessageTree = {
       ssi: "SGK İşveren",
       ssiSub: "Toplam bordro yükü dahil",
       corporate: "Kurumlar Vergisi",
-      effectiveRate: "Efektif oran: {rate}%",
+      effectiveRate: "Efektif oran: {rate}",
       total: "Toplam Vergi Yükü",
       paid: "Defterde Ödenen",
       paidSub: "{n} ödeme · kayıtlardan, tahmin değil",
@@ -2167,7 +2167,7 @@ export const tr: MessageTree = {
         netVat: "Net KDV Borcu",
         grossSalary: "Brüt Maaş Ödemeleri",
         incomeTax: "Gelir Vergisi Stopajı (%15)",
-        ssiEmployer: "SGK İşveren Payı (%22.5)",
+        ssiEmployer: "SGK İşveren Payı (%22,5)",
         payrollTax: "Toplam Bordro Vergi Yükü",
         taxableIncome: "Vergilendirilebilir Gelir",
         corporateEst: "Kurumlar Vergisi Tahmini (%25)",
@@ -2202,14 +2202,14 @@ export const tr: MessageTree = {
       net: "Net Trend",
     },
     mom: {
-      heading: "Aylık Karşılaştırma (MoM)",
+      heading: "Aylık Karşılaştırma",
       revenue: "Gelir",
       expenses: "Giderler",
       net: "Net Nakit Akışı",
       empty: "Karşılaştırma için en az 2 ay veri gerekli.",
     },
     yoy: {
-      heading: "Yıllık Karşılaştırma (YoY)",
+      heading: "Yıllık Karşılaştırma",
       empty: "YoY karşılaştırma için 12+ ay veri gerekli.",
     },
     chart: {
@@ -2541,7 +2541,7 @@ export const tr: MessageTree = {
     },
     types: {
       full: { label: "Tam Finansal Rapor", description: "Gelir tablosu, nakit akışı, tahmin ve göstergeler" },
-      pnl: { label: "Gelir Tablosu (P&L)", description: "Gider dökümüyle kâr/zarar" },
+      pnl: { label: "Gelir Tablosu", description: "Gider dökümüyle kâr/zarar" },
       cashflow: { label: "Nakit Akışı Tablosu", description: "Faaliyet, yatırım ve finansman faaliyetleri" },
       forecast: { label: "12 Aylık Tahmin", description: "10.000 rastgele denemeli senaryo analizi" },
     },
@@ -2789,7 +2789,7 @@ export const tr: MessageTree = {
       csvPlaceholder: "CSV verisi yapıştırın...",
     },
     heatmap: {
-      title: "Kontrol Etkinliği Heatmap (IIA Maturity)",
+      title: "Kontrol Etkinliği Isı Haritası (IIA Olgunluk)",
       cellTooltip: "{category} - {type}: %{pct}",
       cellValue: "%{pct}",
       types: { design: "Tasarım", operating: "İşleyiş" },
@@ -3092,7 +3092,7 @@ export const tr: MessageTree = {
       ebitda: "FAVÖK",
       netProfit: "Net Kâr / Zarar",
       transactions: "{count} işlem",
-      marginLine: "Net marj: %{margin} · min. güven: {confidence}%",
+      marginLine: "Net marj: {margin} · min. güven: {confidence}",
     },
     deck: {
       ready: "Yönetim kurulu sunumu oluşturuldu",
@@ -3564,7 +3564,7 @@ export const tr: MessageTree = {
     submitSaving: "Kaydediliyor…",
     submitUpdate: "Güncelle",
     cancel: "Vazgeç",
-    dryRunTitle: "Koşul testi (dry-run)",
+    dryRunTitle: "Koşul testi",
     dryRunSubtitle:
       "Bir koşulu örnek metrik değerleriyle değerlendirin. Aksiyon çalışmaz, hiçbir satır yazılmaz.",
     dryRunCondition: "Koşul (JSON)",
