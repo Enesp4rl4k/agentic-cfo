@@ -17,6 +17,7 @@ import {
   ReferenceLine,
   Legend,
 } from "recharts";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -96,11 +97,12 @@ function TrendBadge({ trend }: { trend: string }) {
 }
 
 function PctBadge({ pct }: { pct: number | null }) {
+  const { locale } = useI18n();
   if (pct == null) return <span className="text-muted-foreground">—</span>;
   const positive = pct >= 0;
   return (
     <span className={cn("tabular-nums font-medium", positive ? "text-emerald-400" : "text-destructive")}>
-      {positive ? "+" : ""}{pct.toFixed(1)}%
+      {positive ? "+" : ""}{formatShare(pct / 100, locale)}
     </span>
   );
 }

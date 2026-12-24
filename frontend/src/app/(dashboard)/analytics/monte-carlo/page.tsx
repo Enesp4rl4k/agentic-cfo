@@ -13,6 +13,8 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { runMonteCarlo } from "@/lib/api/analytics";
 import type { MonteCarloResult } from "@/lib/api/analytics";
+import { useI18n } from "@/hooks/useI18n";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -98,6 +100,7 @@ function SamplePathsChart({ paths, months }: { paths: number[][]; months: number
 // ── Chart: survival bar ───────────────────────────────────────────────────────
 
 function SurvivalGauge({ survivalRate }: { survivalRate: number }) {
+  const { locale } = useI18n();
   const pct   = Math.round(survivalRate * 100);
   const color = pct >= 85 ? "#10b981" : pct >= 60 ? "#f59e0b" : "#ef4444";
 
@@ -105,7 +108,7 @@ function SurvivalGauge({ survivalRate }: { survivalRate: number }) {
     <div className="space-y-2">
       <div className="flex items-center justify-between text-sm">
         <span className="text-muted-foreground">Hayatta Kalma Oranı</span>
-        <span className="font-bold tabular-nums" style={{ color }}>%{pct}</span>
+        <span className="font-bold tabular-nums" style={{ color }}>{formatShare(pct / 100, locale, 0)}</span>
       </div>
       <div className="h-3 rounded-full bg-muted overflow-hidden">
         <div
@@ -123,6 +126,7 @@ function SurvivalGauge({ survivalRate }: { survivalRate: number }) {
 // ── Main page ──────────────────────────────────────────────────────────────────
 
 export default function MonteCarloPage() {
+  const { locale } = useI18n();
   const [form,    setForm]    = useState<FormState>(DEFAULT_FORM);
   const [result,  setResult]  = useState<MonteCarloResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -246,7 +250,7 @@ export default function MonteCarloPage() {
                 {[
                   {
                     label: "Hayatta Kalma",
-                    value: `%${Math.round(result.survival_rate * 100)}`,
+                    value: formatShare(result.survival_rate, locale, 0),
                     color: result.survival_rate >= 0.85 ? "text-emerald-400" :
                            result.survival_rate >= 0.60 ? "text-yellow-400" : "text-red-400",
                   },
@@ -262,7 +266,7 @@ export default function MonteCarloPage() {
                   },
                   {
                     label: "İflas Olasılığı",
-                    value: `%${result.bankruptcy_pct.toFixed(1)}`,
+                    value: formatShare(result.bankruptcy_pct / 100, locale),
                     color: result.bankruptcy_pct < 15 ? "text-emerald-400" :
                            result.bankruptcy_pct < 40 ? "text-yellow-400" : "text-red-400",
                   },

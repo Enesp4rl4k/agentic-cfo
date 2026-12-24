@@ -4,16 +4,19 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ConfidenceBreakdown as Breakdown } from "@/lib/api/muhasebe";
+import { useI18n } from "@/hooks/useI18n";
+import { formatShare } from "@/lib/format-amount";
 
 /**
  * "Why is confidence 0.72?" — decomposes the run's aggregate confidence into its
  * per-step components and points at the binding constraint (differentiator #6).
  */
 export function ConfidenceBreakdown({ data }: { data: Breakdown | null | undefined }) {
+  const { locale } = useI18n();
   const [open, setOpen] = useState(false);
   if (!data) return null;
 
-  const pct = (n: number) => `${Math.round(n * 100)}%`;
+  const pct = (n: number) => formatShare(n, locale, 0);
   const tone = (c: number) =>
     c >= data.threshold ? "text-emerald-400" : c >= data.threshold - 0.15 ? "text-amber-400" : "text-red-400";
   const barTone = (c: number) =>

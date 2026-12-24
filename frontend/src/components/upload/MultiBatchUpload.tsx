@@ -19,6 +19,8 @@ import { useCompanyContextStore } from "@/store/companyContext";
 import { cn } from "@/lib/utils";
 import { POST_UPLOAD_ROUTE } from "@/lib/routes";
 import { useCan } from "@/hooks/useCan";
+import { useI18n } from "@/hooks/useI18n";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -139,6 +141,7 @@ function FileRow({
   item: BatchFile;
   onRemove: (id: string) => void;
 }) {
+  const { locale } = useI18n();
   const canRemove = item.status === "pending" || item.status === "error";
 
   return (
@@ -161,7 +164,7 @@ function FileRow({
               "text-xs font-medium",
               healthColor(item.result.validation.health_score)
             )}>
-              %{item.result.validation.health_score} kalite
+              {formatShare(item.result.validation.health_score / 100, locale, 0)} kalite
             </span>
           )}
           {item.result?.job_id && (
@@ -200,6 +203,7 @@ function ProgressSummary({
   files: BatchFile[];
   isRunning: boolean;
 }) {
+  const { locale } = useI18n();
   const done    = files.filter((f) => f.status === "done").length;
   const errors  = files.filter((f) => f.status === "error" || f.status === "blocked").length;
   const total   = files.length;
@@ -216,7 +220,7 @@ function ProgressSummary({
           {done}/{total} başarılı
           {errors > 0 && `, ${errors} hatalı`}
         </span>
-        <span>{pct}%</span>
+        <span>{formatShare(pct / 100, locale, 0)}</span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div

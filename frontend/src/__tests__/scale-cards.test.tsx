@@ -136,7 +136,7 @@ describe("MaterialityCard", () => {
     renderWithQuery(<MaterialityCard />);
     expect(await screen.findByText(/Şu an geçerli: .*100\.000/)).toBeInTheDocument();
     expect(screen.getByText(/yalnızca şirketin sahibi değiştirebilir/)).toBeInTheDocument();
-    expect(screen.getByText(/2026-11-20 · Sahip: .*100\.000.* → .*8\.300/)).toBeInTheDocument();
+    expect(screen.getByText(/20 Kasım 2026 · Sahip: .*100\.000.* → .*8\.300/)).toBeInTheDocument();
     expect(screen.getByText(/Neden: büyüdük/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Kendi tutarımı gireyim" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Öneriyi onayla ve uygula" })).toBeNull();
