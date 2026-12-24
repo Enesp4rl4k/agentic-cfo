@@ -23,16 +23,11 @@ _SOZCUK = "yön sütunundaki yazım tanınmıyor; dosyanın tamamı bekliyor"
 _KUR = "dosya 'USD' dese de başka bir para izi (TL sütunu) ya da yalnız sözcükle yazım yüzünden her satır bekliyor"
 
 BILINEN: dict[str, dict[str, str]] = {
-    "sessiz": {
-        "csv_gc_devir_satiri": "'Devir Bakiyesi' satırı gelir olarak kaydediliyor: özet sözlüğünde 'devir bakiye' var, "
-                               "'devir bakiyesi' yok (parsers/direction.py _SUMMARY_LINES)",
-        "csv_gc_toplam_satiri_serbest_ad": "tarihli, sözlükte olmayan adlı toplam satırları hareket olarak kaydediliyor",
-        "csv_gc_toplam_bakiye_beyansiz": "aynı; dosyada açılış/kapanış olmadığı için hiçbir uyarı da yok",
-    },
+    "sessiz": {},
     "tam": {
-        "csv_gc_devir_satiri": "devir satırı gelir olarak kaydediliyor",
-        "csv_gc_toplam_satiri_serbest_ad": "toplam satırları hareket olarak kaydediliyor",
-        "csv_gc_toplam_bakiye_beyansiz": "toplam satırları hareket olarak kaydediliyor",
+        "csv_gc_devir_satiri": "devir satırı atlanmıyor, soru olarak bekliyor",
+        "csv_gc_toplam_satiri_serbest_ad": "toplam satırları atlanmıyor, soru olarak bekliyor",
+        "csv_gc_toplam_bakiye_beyansiz": "toplam satırları atlanmıyor, soru olarak bekliyor",
         "csv_gc_toplam_satiri_tarihli": "tanınan toplam satırları atlanmıyor, soru olarak bekliyor",
         "csv_gc_devreden_bakiye": "'Devreden Bakiye' satırı atlanmıyor, soru olarak bekliyor",
         "csv_usd_hic_yazmiyor": "dosya para birimi yazmıyor: şirketin TRY'si varsayılıp etiketleniyor, sorulmuyor",
