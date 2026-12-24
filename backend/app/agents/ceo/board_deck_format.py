@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.agents.cto.velocity_agent import MIN_TREND_SPRINTS
 from app.core.currency_totals import fmt_compact
 from app.services.runway_display import RunwayView
+from app.services.velocity_trend import MIN_TREND_SPRINTS
 
 
 def _fmt_currency(cents: int | None, currency: str | None = None) -> str:

@@ -27,6 +27,7 @@ from typing import Any
 from app.agents.cto.state import CTORunConfig, CTOSkillResult, CTOState
 from app.agents.narrative_guard import labels_skipped_ai_step, narrative_guard
 from app.services.job_state import step_failed_message
+from app.services.velocity_trend import MIN_TREND_SPRINTS
 
 logger = logging.getLogger(__name__)
 
@@ -92,9 +93,6 @@ def _parse_sprint_csv(csv_text: str) -> list[dict[str, Any]]:
         })
 
     return rows
-
-
-MIN_TREND_SPRINTS = 6  # a third against a third: fewer than two sprints each says nothing
 
 
 def _compute_velocity_metrics(sprints: list[dict[str, Any]]) -> dict[str, Any]:

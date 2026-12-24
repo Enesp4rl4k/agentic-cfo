@@ -21,10 +21,10 @@ import logging
 from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
-from app.agents.cto.velocity_agent import MIN_TREND_SPRINTS
 from app.services.job_state import step_failed_message
 from app.services.report_units import KurusCfo
 from app.services.runway_display import runway_for_display, view_from_fin
+from app.services.velocity_trend import known_trend
 
 logger = logging.getLogger(__name__)
 
@@ -590,11 +590,6 @@ def _condense_financial_summary(cfo_state: KurusCfo) -> dict[str, Any]:
     }
 
 
-def _too_few_sprints(velocity: dict[str, Any]) -> bool:
-    count = velocity.get("sprints_analyzed")
-    return count is not None and count < MIN_TREND_SPRINTS
-
-
 def _share(part: float | None, whole: float | None) -> float | None:
     return part / whole if part is not None and whole else None
 
@@ -622,8 +617,7 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
         "sla_breach_pct":        incidents.get("sla_breach_pct", 0),
         "avg_velocity":          velocity.get("avg_velocity", 0),
         "sprints_analyzed":      velocity.get("sprints_analyzed"),
-        # None = not computed, not "flat"; a result stored with fewer sprints than a trend needs says "flat".
-        "velocity_trend":        None if _too_few_sprints(velocity) else velocity.get("velocity_trend"),
+        "velocity_trend":        known_trend(velocity),
         "top_risks":             summary.get("top_risks", [])[:5],
         "narrative":             summary.get("narrative", ""),
     }

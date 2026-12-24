@@ -28,6 +28,7 @@ from app.core.currency_totals import fmt_compact
 from app.services.cross_risk_coverage import assessed_cross_risks
 from app.services.pdf_escape import escape_tree
 from app.services.runway_display import runway_statement
+from app.services.velocity_trend import trend_text
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +103,7 @@ def _build_cto_section(cto: dict[str, Any]) -> dict[str, Any]:
             "infra_cost":      _fmt_tl(infra.get("total_cost_cents", 0)),
             "infra_waste":     _fmt_tl(infra.get("waste_estimate_cents", 0)),
             "debt_score":      _score(debt.get("debt_score")),
-            "velocity_trend":  velocity.get("trend", "—"),
+            "velocity_trend":  trend_text(velocity),
             "incidents_total": incidents.get("total_incidents", 0),
             "mttr_hours":      incidents.get("mttr_hours", "—"),
         },
