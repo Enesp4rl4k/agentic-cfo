@@ -7,7 +7,10 @@ import {
   ChevronDown, ChevronUp, RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { apiClient } from "@/lib/api/client";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useI18n } from "@/hooks/useI18n";
+import { apiClient, apiErrorMessage } from "@/lib/api/client";
+import { isRecord, records, strOrNull } from "@/lib/wire";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -147,81 +150,78 @@ function StrategicPriorities({ priorities }: { priorities: string[] }) {
 
 // ── Main SWOT Widget ──────────────────────────────────────────────────────────
 
+/** What `/swot/from-job` answers: items under `matrix`, each with its sentence in `text`; `ok: false` = no figures to read. */
+function swotFromServer(body: unknown): { ok: boolean; swot: SWOTData | null } {
+  if (!isRecord(body) || body.ok !== true || !isRecord(body.matrix)) return { ok: false, swot: null };
+  const matrix = body.matrix;
+  const texts = (key: string) =>
+    records(matrix[key]).map((item) => strOrNull(item.text)).filter((text): text is string => text !== null);
+  const swot: SWOTData = {
+    strengths: texts("strengths"),
+    weaknesses: texts("weaknesses"),
+    opportunities: texts("opportunities"),
+    threats: texts("threats"),
+  };
+  return { ok: true, swot: QUADRANTS.some((q) => swot[q.key].length > 0) ? swot : null };
+}
+
 interface SWOTWidgetProps {
-  /** Pre-loaded SWOT data (from CEO pipeline result) */
+  /** The SWOT the CEO result carries, if any. */
   data?: SWOTData | null;
-  /** Job ID to fetch SWOT from API if data not provided */
+  /** The completed CFO analysis a SWOT can be built from. */
   jobId?: string | null;
-  /** Org ID fallback */
-  orgId?: string | null;
   className?: string;
 }
 
-export function SWOTWidget({ data: initialData, jobId, orgId, className }: SWOTWidgetProps) {
-  const [swot, setSwot]       = useState<SWOTData | null>(initialData ?? null);
+export function SWOTWidget({ data, jobId, className }: SWOTWidgetProps) {
+  const { t } = useI18n();
+  const copy = t.roleDashboards.ceo.swot;
+  // What the button brought, with the analysis it belongs to: another analysis never shows it.
+  const [loaded, setLoaded]   = useState<{ jobId: string; ok: boolean; swot: SWOTData | null } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState<string | null>(null);
 
-  async function fetchSwot() {
-    if (!jobId && !orgId) return;
+  async function buildFromJob(id: string) {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiClient.post<{
-        swot: SWOTData;
-        strategic_priorities?: string[];
-      }>("/swot/analyze", { job_id: jobId, org_id: orgId });
-
-      const result = res.data.swot ?? res.data as unknown as SWOTData;
-      setSwot({
-        ...result,
-        strategic_priorities: res.data.strategic_priorities ?? result.strategic_priorities ?? [],
-      });
+      // Rules only: the button sends no company figure to a language model.
+      const res = await apiClient.post<unknown>("/swot/from-job", { job_id: id, use_llm: false });
+      setLoaded({ jobId: id, ...swotFromServer(res.data) });
     } catch (err) {
-      setError("SWOT analizi yüklenemedi");
+      setError(`${copy.failed} ${err instanceof Error ? err.message : apiErrorMessage(err)}`);
     } finally {
       setLoading(false);
     }
   }
 
-  // Sample data for when no real data is available
-  const SAMPLE: SWOTData = {
-    strengths:     ["Güçlü nakit akışı ve sağlam bilanço", "Yüksek müşteri memnuniyeti (NPS >60)", "Deneyimli ve bağlı ekip"],
-    weaknesses:    ["Yüksek müşteri edinme maliyeti", "Teknik borç birikimi", "Tek ürün bağımlılığı"],
-    opportunities: ["Yeni pazar segmentleri açılıyor", "AI entegrasyonu ile verimlilik artışı", "Uluslararası genişleme fırsatı"],
-    threats:       ["Artan rekabet ve fiyat baskısı", "Makroekonomik belirsizlik", "Siber güvenlik riskleri"],
-    strategic_priorities: ["Müşteri edinme maliyetini %20 azalt", "Teknik borca yönelik sprint planı oluştur", "APAC pazar araştırması başlat"],
-  };
-
-  const display = swot ?? ((!jobId && !orgId) ? SAMPLE : null);
+  const built = loaded !== null && loaded.jobId === jobId ? loaded : null;
+  // `data` is read, not copied into state: a real result replaces the demo sample's items at once.
+  const display = built ? built.swot : data ?? null;
+  const emptyHint = built ? (built.ok ? copy.noItems : copy.noFigures) : jobId ? copy.readyHint : copy.emptyHint;
 
   return (
     <div className={cn("space-y-4", className)}>
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div>
-          <h3 className="font-semibold text-sm">SWOT Analizi</h3>
-          {!display && !loading && (
-            <p className="text-xs text-muted-foreground">CEO pipeline'dan otomatik oluşturulur</p>
-          )}
-        </div>
-        {(jobId || orgId) && (
+        <h3 className="font-semibold text-sm">{copy.title}</h3>
+        {jobId && (
           <Button
             size="sm"
             variant="outline"
-            onClick={fetchSwot}
+            onClick={() => void buildFromJob(jobId)}
             disabled={loading}
             className="h-7 px-2 text-[11px]"
           >
-            <RefreshCw className={cn("h-3 w-3 mr-1", loading && "animate-spin")} />
-            {swot ? "Yenile" : "SWOT Yükle"}
+            <RefreshCw className={cn("h-3 w-3 mr-1", loading && "animate-spin")} aria-hidden="true" />
+            {display ? copy.refresh : copy.create}
           </Button>
         )}
       </div>
 
       {/* Error */}
       {error && (
-        <p className="text-xs text-red-400 border border-red-500/20 bg-red-500/5 rounded px-2 py-1">
+        <p role="alert" className="text-xs text-red-400 border border-red-500/20 bg-red-500/5 rounded px-2 py-1">
           {error}
         </p>
       )}
@@ -243,6 +243,7 @@ export function SWOTWidget({ data: initialData, jobId, orgId, className }: SWOTW
       {/* SWOT grid */}
       {display && (
         <>
+          {built && <p className="text-xs text-muted-foreground">{copy.basis}</p>}
           <div className="grid grid-cols-2 gap-3">
             {QUADRANTS.map((q) => (
               <SWOTQuadrant
@@ -267,13 +268,7 @@ export function SWOTWidget({ data: initialData, jobId, orgId, className }: SWOTW
         </>
       )}
 
-      {/* No data + no job */}
-      {!display && !loading && !jobId && !orgId && (
-        <div className="rounded-lg border border-border p-6 text-center space-y-1">
-          <p className="text-sm font-medium">SWOT verisi yok</p>
-          <p className="text-xs text-muted-foreground">CEO analizi çalıştırınca otomatik oluşur</p>
-        </div>
-      )}
+      {!display && !loading && <EmptyState title={copy.emptyTitle} description={emptyHint} card compact />}
     </div>
   );
 }

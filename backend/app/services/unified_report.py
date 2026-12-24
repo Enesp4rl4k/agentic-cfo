@@ -25,6 +25,7 @@ from typing import Any
 
 from app.core.branding import get_brand
 from app.core.currency_totals import fmt_compact
+from app.services.cross_risk_coverage import assessed_cross_risks
 from app.services.pdf_escape import escape_tree
 from app.services.runway_display import runway_statement
 
@@ -185,7 +186,7 @@ def _build_risk_section(risk: dict[str, Any]) -> dict[str, Any]:
 def _build_ceo_section(ceo: dict[str, Any]) -> dict[str, Any]:
     return {
         "section": "CEO — Stratejik Sentez",
-        "cross_risks":          ceo.get("cross_risks")          or [],
+        "cross_risks":          assessed_cross_risks(ceo),  # None = nobody assessed them, [] = none found
         "strategic_priorities": ceo.get("strategic_priorities") or [],
         "board_deck_summary":   (ceo.get("board_deck") or {}).get("one_page_summary", ""),
         "agents_used":          ceo.get("agents_used") or [],
@@ -261,7 +262,8 @@ def build_unified_report(
 
     # Cross-risks from CEO
     if ceo:
-        exec_summary["cross_risk_count"] = len(ceo.get("cross_risks") or [])
+        cross_risks = assessed_cross_risks(ceo)
+        exec_summary["cross_risk_count"] = None if cross_risks is None else len(cross_risks)
         exec_summary["strategic_priority_count"] = len(ceo.get("strategic_priorities") or [])
 
     return {
@@ -294,7 +296,8 @@ def _build_unified_html(report: dict[str, Any]) -> str:
     brand_name = get_brand().name
     revenue    = summary.get("headline_revenue", "—")
     net_margin = summary.get("headline_net_margin", "—")
-    risk_count = summary.get("cross_risk_count", 0)
+    risk_count = summary.get("cross_risk_count")
+    risk_text  = "Değerlendirilmedi" if risk_count is None else risk_count
 
     # Build sections HTML
     sections_html = ""
@@ -386,7 +389,7 @@ def _build_unified_html(report: dict[str, Any]) -> str:
   </div>
   <div class="kpi-item">
     <div class="kpi-label">Cross Risk</div>
-    <div class="kpi-value">{risk_count}</div>
+    <div class="kpi-value">{risk_text}</div>
   </div>
 </div>
 

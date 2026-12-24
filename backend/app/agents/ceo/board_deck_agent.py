@@ -36,7 +36,9 @@ from functools import partial
 from typing import Any
 
 from app.agents.ceo.board_deck_format import (
+    NO_DATA,
     RISKS_NOT_ASSESSED,
+    TECH_NOT_MEASURED,
     _figure,
     _fmt_currency,
     _fmt_pct,
@@ -50,6 +52,7 @@ from app.agents.ceo.board_deck_format import (
     _score_cell,
     _score_line,
     _trend_arrow,
+    _vs_current,
 )
 from app.agents.ceo.cross_risk_coverage import assessed_cross_risks
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
@@ -205,7 +208,7 @@ def _build_slides(
             _result_sentence(company, period, net_income if net_income_known else None, net_margin)
             + (
                 f"Teknoloji sağlığı skoru {health_value} ({health_label.lower()}). "
-                if health_score is not None else "Teknoloji sağlığı ölçülmedi (CTO verisi yok). "
+                if health_score is not None else f"{TECH_NOT_MEASURED} "
             )
             + (
                 f"{len(cross_risks)} çapraz alan riski Denetim Komitesi'nin dikkatini gerektiriyor."
@@ -251,7 +254,7 @@ def _build_slides(
             {
                 "label": "12 Aylık Tahmin",
                 "value": fin_money(forecast_12m),
-                "sub": f"vs. Cari: {_fmt_pct((forecast_12m / revenue - 1) if revenue else 0, show_sign=True)}",
+                "sub": _vs_current(fin),
             },
         ],
         "narrative": fin.get("narrative", "Finansal veriler mevcut. Detaylı analiz için CFO raporuna bakınız."),
@@ -296,10 +299,12 @@ def _build_slides(
             },
             {
                 "label": "Hız Trendi",
-                "value": tech.get("velocity_trend", "—").title(),
+                "value": (tech.get("velocity_trend") or NO_DATA).capitalize(),
             },
         ],
-        "narrative": tech.get("narrative", "Teknoloji verileri mevcut. CTO raporuna bakınız."),
+        "narrative": (
+            tech.get("narrative", "Teknoloji verileri mevcut. CTO raporuna bakınız.") if tech else TECH_NOT_MEASURED
+        ),
         "top_risks": tech.get("top_risks", [])[:3],
     })
 

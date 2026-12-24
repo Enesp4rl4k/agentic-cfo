@@ -613,7 +613,7 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
         "mttr_hours":            incidents.get("mttr_hours"),
         "sla_breach_pct":        incidents.get("sla_breach_pct", 0),
         "avg_velocity":          velocity.get("avg_velocity", 0),
-        "velocity_trend":        velocity.get("velocity_trend", "flat"),
+        "velocity_trend":        velocity.get("velocity_trend"),  # None = no sprint data, not "flat"
         "top_risks":             summary.get("top_risks", [])[:5],
         "narrative":             summary.get("narrative", ""),
     }

@@ -21,7 +21,7 @@ from tests.silent_failure_allowlist import ALLOWED, DEFERRED_A, OFF_LIMITS
 
 # The class-A debt (handlers known to mask a programming error, not yet fixed). Lower it when you fix some;
 # the test fails if the table grows. Never add a handler to DEFERRED_A: fix it.
-DEFERRED_A_CEILING = 219
+DEFERRED_A_CEILING = 218
 
 _TRACKED = set(ALLOWED) | set(DEFERRED_A) | set(OFF_LIMITS)
 

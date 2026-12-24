@@ -75,7 +75,7 @@ def _extract_swot(
 
     if net_margin > 0.15:
         strengths.append(_item(
-            f"Guclu net kar marji: %{net_margin*100:.1f}",
+            f"Güçlü net kâr marjı: %{net_margin*100:.1f}",
             "cfo", 8,
             f"Net marj {net_margin*100:.1f}% -- sektor ortalamasinin ustunde",
             "Marji korumak icin maliyet disiplinini surdur",
@@ -91,7 +91,7 @@ def _extract_swot(
     if runway is not None:
         if runway_view.comfortable:
             strengths.append(_item(
-                f"Guclu nakit pozisyonu: nakit omru {runway_view.text()}",
+                f"Güçlü nakit pozisyonu: nakit ömrü {runway_view.text()}",
                 "cfo", 7,
                 f"Nakit omru {runway_view.text()} -- yatirim ve buyume kapasitesi var",
                 "Stratejik yatirimlari degerlendir",
@@ -100,7 +100,7 @@ def _extract_swot(
             threats.append(_item(
                 (
                     f"Kritik nakit riski: {runway_view.text()}" if runway_view.level == "critical"
-                    else f"Dusuk nakit omru: {runway_view.text()}"
+                    else f"Düşük nakit ömrü: {runway_view.text()}"
                 ),
                 "cfo", 10 if runway_view.level == "critical" else 6,
                 f"Mevcut burn rate ile nakit omru {runway_view.text()}",
@@ -109,14 +109,14 @@ def _extract_swot(
 
     if revenue_trend > 0.1:
         strengths.append(_item(
-            f"Gelir buyumesi: %{revenue_trend*100:.0f} artis",
+            f"Gelir büyümesi: %{revenue_trend*100:.0f} artış",
             "cfo", 7,
             f"Son donemde %{revenue_trend*100:.0f} gelir artisi",
             "Buyume kanallarini scale et",
         ))
     elif revenue_trend < -0.1:
         weaknesses.append(_item(
-            f"Gelir gerilemeleri: %{abs(revenue_trend)*100:.0f} dusus",
+            f"Gelir gerilemesi: %{abs(revenue_trend)*100:.0f} düşüş",
             "cfo", 8,
             f"Son donemde %{abs(revenue_trend)*100:.0f} gelir kaybi",
             "Musteri kayip nedenini analiz et, retention programi baslat",

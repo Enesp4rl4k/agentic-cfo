@@ -407,7 +407,6 @@ DEFERRED_A: dict[str, tuple[str, str]] = {
     "app/api/reports_pdf.py::generate_compliance_cert_pdf#1": ("api-misc P3", "optional side step of an endpoint swallowed at DEBUG/silent"),
     "app/api/semantic.py::get_live_data_status#1": ("api-misc P3", "optional side step of an endpoint swallowed at DEBUG/silent"),
     "app/api/semantic.py::get_live_data_status#2": ("api-misc P3", "optional side step of an endpoint swallowed at DEBUG/silent"),
-    "app/api/swot.py::_load_from_job#1": ("context-loaders P2", "context loader returns {} / None: the analysis runs on 'no context' at DEBUG"),
     "app/api/swot.py::_load_from_org#1": ("context-loaders P2", "context loader returns {} / None: the analysis runs on 'no context' at DEBUG"),
     "app/api/sync_schedules.py::_schedule_to_dict#1": ("lists P2", "schedule list [] on any error"),
     "app/api/sync_schedules.py::list_schedules#1": ("lists P2", "schedule list [] on any error"),

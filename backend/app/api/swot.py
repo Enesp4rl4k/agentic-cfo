@@ -61,24 +61,18 @@ class SWOTFromOrgRequest(BaseModel):
 # ── Context loaders ───────────────────────────────────────────────────────────
 
 async def _load_from_job(job_id: str, db: AsyncSession) -> dict[str, Any]:
-    """Job'a ait son JSON raporu yukle."""
-    try:
-        from app.models.report import Report, ReportFormat  # type: ignore[attr-defined]
-        stmt = (
+    """The analysis' last stored JSON report; {} when it has none."""
+    from app.models.report import Report, ReportFormat
+
+    row = (
+        await db.execute(
             select(Report)
-            .where(Report.job_id == job_id, Report.format == ReportFormat.JSON)
+            .where(Report.job_id == job_id, Report.report_format == ReportFormat.JSON)
             .order_by(desc(Report.created_at))
             .limit(1)
         )
-        row = (await db.execute(stmt)).scalar_one_or_none()
-        if not row or not row.content:
-            return {}
-        import json
-        data = json.loads(row.content) if isinstance(row.content, str) else row.content
-        return data if isinstance(data, dict) else {}
-    except Exception as exc:
-        logger.debug("Job verisi yuklenemedi: %s", exc)
-        return {}
+    ).scalar_one_or_none()
+    return row.data if row and isinstance(row.data, dict) else {}
 
 
 async def _load_from_org(org_id: str) -> dict[str, Any]:

@@ -76,6 +76,48 @@ async def test_measured_technology_figures_stay_zeros_included():
     assert line(board, "MTTR").endswith("0.0 saat")
 
 
+@pytest.mark.parametrize("cto", [
+    pytest.param(None, id="no CTO result"),
+    pytest.param({**CTO, "velocity": None}, id="no sprint data"),
+])
+async def test_an_unmeasured_velocity_trend_is_not_flat(cto):
+    assert metric(await deck({"pnl": PNL}, cto), 3, "Hız Trendi")["value"] == "Veri yok"
+
+
+async def test_a_measured_velocity_trend_is_shown():
+    assert metric(await deck({"pnl": PNL}, CTO), 3, "Hız Trendi")["value"] == "Up"
+
+
+async def test_the_technology_slide_claims_no_data_it_does_not_have():
+    without = (await deck({"pnl": PNL}, None))["slides"][2]["narrative"]
+    assert "mevcut" not in without and "ölçülmedi" in without
+    said = {**CTO, "cto_summary": {"overall_health_score": 4.0, "narrative": "Altyapı israfı azaldı."}}
+    assert (await deck({"pnl": PNL}, said))["slides"][2]["narrative"] == "Altyapı israfı azaldı."
+
+
+# ── the 12-month forecast against today's revenue ────────────────────────────
+
+def base_forecast(net: int | None) -> dict[str, Any]:
+    return {"scenarios": {"base": {"twelve_month_net": net}}}
+
+
+@pytest.mark.parametrize("cfo", [
+    pytest.param({"pnl": PNL}, id="no forecast"),
+    pytest.param({"pnl": PNL, "forecast": base_forecast(None)}, id="null forecast"),
+    pytest.param({"pnl": {}, "forecast": base_forecast(500_000)}, id="no revenue"),
+    pytest.param({"pnl": {**PNL, "revenue": 0}, "forecast": base_forecast(500_000)}, id="revenue 0: no ratio"),
+    pytest.param(None, id="no CFO result"),
+])
+async def test_a_comparison_missing_a_side_is_not_a_percentage(cfo):
+    assert metric(await deck(cfo, CTO), 2, "12 Aylık Tahmin")["sub"] == "vs. Cari: Veri yok"
+
+
+@pytest.mark.parametrize(("net", "said"), [(1_100_000, "+10.0%"), (1_000_000, "0.0%"), (0, "-100.0%")])
+async def test_a_comparison_with_both_sides_stays_zero_included(net, said):
+    board = await deck({"pnl": PNL, "forecast": base_forecast(net)}, CTO)
+    assert metric(board, 2, "12 Aylık Tahmin")["sub"] == f"vs. Cari: {said}"
+
+
 # ── cross-domain risks ───────────────────────────────────────────────────────
 
 @pytest.mark.parametrize(("cto", "state"), [

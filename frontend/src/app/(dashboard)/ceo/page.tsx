@@ -503,7 +503,6 @@ export default function CEODashboardPage() {
             <SWOTWidget
               data={display?.swot ?? null}
               jobId={activeCFOJobId}
-              orgId={orgId}
             />
             <CrossRiskTimeline
               risks={display?.cross_risks ?? []}

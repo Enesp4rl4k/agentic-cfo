@@ -23,6 +23,7 @@ def _fmt_pct(value: float | None, show_sign: bool = False) -> str:
 
 
 NO_DATA = "Veri yok"
+TECH_NOT_MEASURED = "Teknoloji sağlığı ölçülmedi (CTO verisi yok)."
 RISKS_NOT_ASSESSED = "Çapraz alan riskleri değerlendirilmedi (yeterli veri yok)."
 
 
@@ -37,6 +38,15 @@ def _figure(summary: dict[str, Any], name: str) -> float | None:
 def _or_no_data(value: float | None, text: str) -> str:
     """`text` is a format string for the value: "{:.1f}/10"."""
     return NO_DATA if value is None else text.format(value)
+
+
+def _vs_current(fin: dict[str, Any]) -> str:
+    """The 12-month forecast against today's revenue; "no data" when either was not computed (or revenue is 0)."""
+    missing = fin.get("figures_not_computed") or ()
+    revenue, forecast = fin.get("revenue_cents"), fin.get("forecast_base_12m_cents")
+    if not revenue or forecast is None or "revenue" in missing or "forecast_base_12m" in missing:
+        return f"vs. Cari: {NO_DATA}"
+    return f"vs. Cari: {_fmt_pct(forecast / revenue - 1, show_sign=True)}"
 
 
 def _margin_text(margin: float | None) -> str:
