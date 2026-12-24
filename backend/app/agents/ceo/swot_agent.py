@@ -220,19 +220,19 @@ def _extract_swot(
 
     # ── CHRO / Insan Kaynaklari ───────────────────────────────────────────────
     if hr:
-        turnover      = hr.get("annual_turnover_rate", 0) or 0
+        turnover      = hr.get("annual_turnover_rate")  # None = not measured: no claim, not a rate of 0
         hr.get("total_headcount", 0) or 0
         engagement    = hr.get("engagement_score", 0) or 0
         open_roles    = hr.get("open_critical_roles", 0) or 0
 
-        if turnover < 0.10:
+        if turnover is not None and turnover < 0.10:
             strengths.append(_item(
                 f"Dusuk personel devir hizi: %{turnover*100:.0f}",
                 "chro", 7,
                 f"Yillik turnover %{turnover*100:.0f} -- guclU ekip istikrari",
                 "Retention programlarini surdurulebilir yap",
             ))
-        elif turnover > 0.20:
+        elif turnover is not None and turnover > 0.20:
             weaknesses.append(_item(
                 f"Yuksek personel devir hizi: %{turnover*100:.0f}",
                 "chro", 8,
@@ -317,11 +317,14 @@ def _extract_swot(
     if tech and hr:
         # Low tech *risk* (≤2.5 on the CTO's higher-is-worse scale) + low
         # turnover. This fired on ≥7 — a critical tech score read as strength.
-        if tech_risk is not None and tech_risk <= 2.5 and (turnover or 0) < 0.15:  # type: ignore[possibly-undefined]
+        if (
+            tech_risk is not None and tech_risk <= 2.5
+            and turnover is not None and turnover < 0.15  # type: ignore[possibly-undefined]
+        ):
             opportunities.append(_item(
                 "Guclü teknik ekip + istikrar -- urun gelistirme kapasitesi hazir",
                 "cto+chro", 7,
-                f"Tech risk {tech_risk}/10, turnover %{(turnover or 0)*100:.0f}",
+                f"Tech risk {tech_risk}/10, turnover %{turnover*100:.0f}",
                 "Yeni urun/ozellik roadmap'ini hizlandir",
             ))
 
@@ -508,7 +511,7 @@ async def run_swot_from_context(
     hr: dict[str, Any] | None = None
     if chro_data:
         hr = {
-            "annual_turnover_rate": chro_data.get("annual_turnover_rate", 0),
+            "annual_turnover_rate": chro_data.get("annual_turnover_rate"),
             "total_headcount":      chro_data.get("total_headcount", 0),
             "engagement_score":     chro_data.get("engagement_score", 0),
             "open_critical_roles":  chro_data.get("open_critical_roles", 0),
