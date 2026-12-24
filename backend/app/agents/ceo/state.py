@@ -22,6 +22,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, TypedDict
 
+from app.services.report_units import KurusCfo
+
 
 @dataclass
 class CEOStepLog:
@@ -158,11 +160,14 @@ class CEOState(TypedDict, total=False):
     _cmo_input: dict[str, Any]
     _coo_input: dict[str, Any]
     _chro_input: dict[str, Any]
-    _cfo_result: dict[str, Any]
+    _cfo_result: KurusCfo        # kuruş: a stored report (lira) goes through `report_units` first
     _cto_result: dict[str, Any]
     _cmo_result: dict[str, Any]
     _coo_result: dict[str, Any]
     _chro_result: dict[str, Any]
+    _risk_result: dict[str, Any]
+    _audit_result: dict[str, Any]
+    _compliance_result: dict[str, Any]
 
 
 @dataclass

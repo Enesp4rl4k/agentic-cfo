@@ -23,6 +23,7 @@ from typing import Any
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
 from app.agents.cto.velocity_agent import MIN_TREND_SPRINTS
 from app.services.job_state import step_failed_message
+from app.services.report_units import KurusCfo
 from app.services.runway_display import runway_for_display, view_from_fin
 
 logger = logging.getLogger(__name__)
@@ -533,8 +534,8 @@ _RUNWAY_RISKS = frozenset({
 })
 
 
-def _condense_financial_summary(cfo_state: dict[str, Any]) -> dict[str, Any]:
-    """Extract CEO-relevant financial KPIs from CFO pipeline output."""
+def _condense_financial_summary(cfo_state: KurusCfo) -> dict[str, Any]:
+    """Extract CEO-relevant financial KPIs from CFO figures in kuruş (`report_units` converts a stored report)."""
     pnl      = cfo_state.get("pnl") or {}
     cashflow = cfo_state.get("cashflow") or {}
     forecast = cfo_state.get("forecast") or {}

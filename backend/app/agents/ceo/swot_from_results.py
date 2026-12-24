@@ -1,7 +1,6 @@
 """SWOT over a company's stored agent results.
 
-Finance is read from the stored report as `/swot/from-job` reads it (it is in lira, which the CEO pipeline's condenser
-takes for kuruş); the other domains are condensed the way the CEO pipeline condenses them.
+Finance is read from the stored report as `/swot/from-job` reads it (ratios and the runway, no amounts); the other domains are condensed the way the CEO pipeline condenses them.
 """
 from __future__ import annotations
 

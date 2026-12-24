@@ -265,7 +265,7 @@ def _build_slides(
     infra_waste = tech.get("infra_waste_cents") or 0
     infra_cost = tech.get("infra_cost_cents", 0)
     waste_opp = _quantify_impact(
-        "Cloud Tasarrufu", infra_waste, infra_cost * 0.05, "", is_cost=True
+        "Cloud Tasarrufu", infra_waste / 100, infra_cost / 100 * 0.05, "", is_cost=True
     )
 
     slides.append({
