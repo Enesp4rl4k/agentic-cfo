@@ -61,6 +61,13 @@ async def radar_backtest(
             f"{lookback_weeks} hafta önce saklanmış bir radar tahmini yok; karşılaştırılacak geçmiş tahmin henüz oluşmadı.",
             actual_proven_balance_cents=actual, actual_proven_balance_as_of=as_of,
         )
+    if forecast.end_balance_cents is None:
+        return _result(
+            org_id, day, lookback_weeks, "NO_FORECAST_SNAPSHOT",
+            f"{lookback_weeks} hafta önceki radarda başlangıç bakiyesi bilinmiyordu; o gün bir bakiye tahmini "
+            "yapılmadığı için karşılaştırma yok.",
+            actual_proven_balance_cents=actual, actual_proven_balance_as_of=as_of,
+        )
     variance = actual - forecast.end_balance_cents
     figures = {
         "projected_end_balance_cents": forecast.end_balance_cents,

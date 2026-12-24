@@ -66,7 +66,7 @@ function Stats({ briefing, copy, fmt }: Readonly<{ briefing: MondayBriefing; cop
         <Stat label={cashLabel} value={fmt(briefing.starting_cash_cents / 100)} negative={briefing.starting_cash_cents < 0} />
       )}
       <Stat label={copy.statNet} value={fmt(briefing.net_change_cents / 100)} negative={briefing.net_change_cents < 0} />
-      {known && !stale && <Stat label={copy.statEnd} value={fmt(briefing.end_balance_cents / 100)} negative={briefing.end_balance_cents < 0} />}
+      {known && !stale && briefing.end_balance_cents !== null && <Stat label={copy.statEnd} value={fmt(briefing.end_balance_cents / 100)} negative={briefing.end_balance_cents < 0} />}
       {known && !stale && briefing.late_payer_inflow_cents > 0 && briefing.end_balance_without_late_cents != null && (
         <Stat
           label={copy.statEndWithoutLate.replace("{amount}", fmt(briefing.late_payer_inflow_cents / 100))}

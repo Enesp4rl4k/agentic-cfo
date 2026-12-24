@@ -385,7 +385,7 @@ async def test_golden_eval_scenarios(client):
 
         allowed_cents = {
             abs(briefing.net_change_cents),
-            abs(briefing.end_balance_cents),
+            abs(briefing.end_balance_cents) if briefing.end_balance_cents is not None else 0,
             abs(briefing.starting_cash_cents) if briefing.starting_cash_cents is not None else 0,
             briefing.approaching_amount_cents,
             briefing.action_amount_cents,
@@ -412,3 +412,29 @@ def test_scheduler_registers_weekly_summary():
         assert "mon" in str(job.trigger)
     finally:
         sched._scheduler = None
+
+
+@pytest.mark.asyncio
+async def test_the_week_end_balance_is_missing_without_a_starting_balance_and_zero_when_it_is_zero(client):
+    """A week's movement is not a balance: unknown stays None, on the wire and in the held e-mail's facts."""
+    from app.services.briefing_delivery import collect_facts, diff_facts
+
+    _, unknown, _ = await kullanici(client, "nobalance@briefing-test.com")
+    _, zero, _ = await kullanici(client, "zerobalance@briefing-test.com")
+    await _upload(client, zero, {"amount_cents": 1_00, "transaction_date": "2025-01-31", "type": "income"},
+                  meta=_statement("2025-01-31", 0))
+    async with client._maker() as db:
+        for org_id in (unknown, zero):
+            db.add(OpenItem(org_id=org_id, direction="payable", document_id="P-1", counterparty="Tedarikçi",
+                            amount_cents=500_00, issue_date=date(2025, 1, 15), due_date=date(2025, 2, 4)))
+        await db.commit()
+        missing = await assemble_monday_briefing(db, unknown, anchor_date=ANCHOR)
+        known = await assemble_monday_briefing(db, zero, anchor_date=ANCHOR)
+        facts = await collect_facts(db, unknown, missing, anchor_date=ANCHOR, data_date=ANCHOR)
+
+    assert missing.starting_cash_cents is None and missing.net_change_cents == -500_00
+    assert missing.end_balance_cents is None and facts["end_balance_cents"] is None
+    shown = {d["field"]: d for d in diff_facts({**facts, "end_balance_cents": 100}, facts)}
+    assert shown["end_balance_cents"]["new"] == "bilinmiyor"
+    assert known.starting_cash_cents == 0 and known.end_balance_cents == -500_00
+

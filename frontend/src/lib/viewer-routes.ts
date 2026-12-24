@@ -13,6 +13,7 @@ export const VIEWER_READ_ROUTES: readonly string[] = [
   "/api/v1/auth/me",
   "/api/v1/org/me",
   "/api/v1/org/memberships",
+  "/api/v1/smmm/workload",
   "/api/v1/privacy/notices",
   "/api/v1/privacy/my-data",
   "/api/v1/pilot/me",

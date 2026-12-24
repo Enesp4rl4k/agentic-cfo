@@ -36,6 +36,7 @@ VIEWER_READ_ROUTES: dict[str, str] = {
     f"{P}/auth/me": "the caller's own account",
     f"{P}/org/me": "the company's name, currency, locale and focus mode, which every page formats with",
     f"{P}/org/memberships": "the companies the caller may act in (the switcher and the briefing card read it)",
+    f"{P}/smmm/workload": "the caller's own companies, each with the NUMBER of rows waiting and the dates of the latest bank movement and upload; no names, accounts or amounts",
     f"{P}/privacy/notices": "which privacy notice versions the caller still has to accept; the app does not open without it",
     f"{P}/privacy/my-data": "the caller's own personal data (their right of access)",
     f"{P}/pilot/me": "whether the caller is a platform operator: a flag about the caller only",
