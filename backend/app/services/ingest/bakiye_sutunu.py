@@ -66,8 +66,8 @@ def _sira(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], set[int], b
     adaylar = []
     for yeniden_eskiye in izinli:
         sira = list(range(len(rows)))[::-1] if yeniden_eskiye else list(range(len(rows)))
-        tutan, _ters, adim, hatali, icinde, _ayirt, tek = _scan(sira, mags, dirs, bals)
-        adaylar.append((tutan, adim, sira, {*hatali, *tek}, icinde))
+        tutan, _ters, adim, tutmayan, icinde, _ayirt, tek = _scan(sira, mags, dirs, bals)
+        adaylar.append((tutan, adim, sira, {*tutmayan, *tek}, icinde))
     adaylar.sort(key=lambda a: -a[0])
     tutan, adim, sira, hatali, icinde = adaylar[0]
     bakiyeden_belli = tutan * 2 > adim and (len(adaylar) == 1 or tutan > adaylar[1][0])
