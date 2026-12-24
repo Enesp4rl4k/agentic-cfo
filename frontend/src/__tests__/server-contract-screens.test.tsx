@@ -128,6 +128,7 @@ describe("CEO page and objectives without data", () => {
     expect(container.textContent).not.toMatch(/Puan: %?0(?!\d)/);
     // The scorecard is given the measured ones only, so it must not present them as all there are.
     expect(container.textContent).not.toMatch(/2 hedeften 2/);
+    expect(container.textContent).toContain("5 hedeften 2'si ölçüldü");
   });
 
   it("says there is no data, not 0%, when no objective was measured", async () => {

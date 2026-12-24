@@ -10,6 +10,8 @@ import type { MessageTree } from "@/lib/i18n";
 interface OKRScorecardProps {
   objectives: OKRObjective[];
   companyScore: number;
+  /** Every objective of the company, when `objectives` holds only the measured ones. */
+  totalObjectives?: number;
 }
 
 function getMomentumIcon(momentum: string, t: MessageTree) {
@@ -36,7 +38,11 @@ function turkishSuffix(n: number): string {
   return n % 10 ? ONES_SUFFIX[n % 10] : TENS_SUFFIX[(n / 10) % 10];
 }
 
-export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardProps) {
+export function OKRWeightedScorecard({
+  objectives,
+  companyScore,
+  totalObjectives = objectives.length,
+}: OKRScorecardProps) {
   const { t, locale } = useI18n();
   const labels = t.roleDashboards.ceo.body.okrScorecard;
   // An objective with no measured key result arrives with score 0; that is missing, not zero.
@@ -119,7 +125,7 @@ export function OKRWeightedScorecard({ objectives, companyScore }: OKRScorecardP
             {scored.length > 0 && (
               <p className="text-xs text-muted-foreground">
                 {labels.measuredCount
-                  .replace("{total}", String(objectives.length))
+                  .replace("{total}", String(totalObjectives))
                   .replace(
                     "{measured}",
                     locale.startsWith("tr") ? `${scored.length}'${turkishSuffix(scored.length)}` : String(scored.length),
