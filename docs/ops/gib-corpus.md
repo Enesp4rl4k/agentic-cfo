@@ -12,6 +12,8 @@ sürümler, tree içindeki kopya standarttan sessizce sapar. Depoda yeniden dağ
 - `ubl_tr` ve `e_arsiv` (adında sürüm olan arşivler) SHA-256 ile sabitlenir. `e_defter` sürümsüz adlı olduğu
   için sabitlenmez; indirilen hash'i loga yazılır. GİB bir paketi gerçekten yeniden yayımlarsa:
   yeni arşivi incele, `PACKAGES` içindeki hash'i bilerek güncelle.
+- 2026-12-24: `ubl_tr` sabiti güncellendi (GİB iki örnek belge ekledi: `TMC_eArsiv.xml`, `TMC_eFatura.xml`;
+  43 → 45 belge, diğer 67 dosya bayt bayt aynı).
 - Mevcut paket yeniden indirilmez (`--force` hariç). Paket dizinindeki `.sha256` dosyası hangi arşivden
   çıkarıldığını tutar; sabitlenen hash'ten farklıysa paket yenilenir.
 - **Çıkış kodu:** tüm retry'lar bittikten sonra ağ hatası da exit 1'dir. Korpus testleri paket yoksa
