@@ -3572,6 +3572,7 @@ export type MessageTree = {
     failed: string;
     actionFailed: string;
     linkWaiting: string;
+    figuresIncomplete: string;
     linkJob: string;
     from: string;
     release: string;
@@ -8823,6 +8824,7 @@ export const en: MessageTree = {
     failed: "Waiting rows could not be read.",
     actionFailed: "Your decision could not be saved. Try again.",
     linkWaiting: "{count} rows are waiting for your review",
+    figuresIncomplete: "The figures here are incomplete: the records waiting for your answer are in no total.",
     linkJob: "{count} rows from this upload are waiting for your review",
     from: "Source document",
     release: "Accept as is",

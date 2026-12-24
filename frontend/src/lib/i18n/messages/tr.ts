@@ -3881,6 +3881,7 @@ export const tr: MessageTree = {
     failed: "Bekleyen kayıtlar okunamadı.",
     actionFailed: "Kararınız kaydedilemedi. Tekrar deneyin.",
     linkWaiting: "{count} kayıt incelemenizi bekliyor",
+    figuresIncomplete: "Buradaki rakamlar eksik: yanıtınızı bekleyen kayıtlar hiçbir toplama dahil değil.",
     linkJob: "Bu yüklemeden {count} kayıt incelemenizi bekliyor",
     from: "Kaynak belge",
     release: "Olduğu gibi kabul et",

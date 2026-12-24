@@ -152,6 +152,21 @@ describe("the link from the upload, the radar and the approvals page", () => {
     expect(link).toHaveAttribute("href", "/bekleyen-kayitlar?job=j1");
   });
 
+  it("says that the figures are incomplete where it stands beside figures", async () => {
+    renderWithQuery(<HeldRowsLink jobId="j1" incomplete />);
+    expect(await screen.findByRole("note")).toHaveTextContent(
+      "Buradaki rakamlar eksik: yanıtınızı bekleyen kayıtlar hiçbir toplama dahil değil.",
+    );
+    expect(screen.getByRole("link", { name: "Bu yüklemeden 2 kayıt incelemenizi bekliyor" })).toHaveAttribute("href", "/bekleyen-kayitlar?job=j1");
+  });
+
+  it("says nothing about incomplete figures when no row waits", async () => {
+    listHeldRows.mockResolvedValue([]);
+    const { container } = renderWithQuery(<HeldRowsLink incomplete />);
+    await waitFor(() => expect(listHeldRows).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("renders nothing when no row waits", async () => {
     listHeldRows.mockResolvedValue([]);
     const { container } = renderWithQuery(<HeldRowsLink />);

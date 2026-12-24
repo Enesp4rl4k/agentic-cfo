@@ -19,6 +19,7 @@ import {
 import { AlertTriangle, Upload } from "lucide-react";
 import { useDashboard } from "@/hooks/useCFO";
 import { FailedNotice, RunningNotice } from "@/components/job-state/JobStateNotice";
+import { HeldRowsLink } from "@/components/held-rows/HeldRowsLink";
 import { NotComputedNote } from "@/components/job-state/NotComputedNote";
 import { isKnown, nonNegative } from "@/lib/missing";
 import { useI18n } from "@/hooks/useI18n";
@@ -478,6 +479,9 @@ export default function CashflowPage() {
           </p>
         )}
       </div>
+
+      {/* Rows from this upload that wait for a person are in none of the figures below. */}
+      <HeldRowsLink jobId={jobId} incomplete />
 
       {/* Alerts */}
       {cf.alerts?.length > 0 && <AlertStrip alerts={cf.alerts} />}
