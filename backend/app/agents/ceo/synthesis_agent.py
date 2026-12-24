@@ -554,14 +554,15 @@ def _condense_financial_summary(cfo_state: dict[str, Any]) -> dict[str, Any]:
         import statistics as stats
         monthly_burn = int(stats.mean(s["out"] for s in monthly_series))
 
-    # A stored dashboard carries null for a figure nobody computed. The cross-domain rules below compare these
-    # numbers (`fin["revenue_cents"] > 0`), so the summary gives them 0 to compare with and NAMES what was null in
-    # `figures_not_computed`: a reader of this summary must not present those zeros as results.
+    # A stored dashboard carries null for a figure nobody computed, or lacks its section altogether. The
+    # cross-domain rules below compare these numbers (`fin["revenue_cents"] > 0`), so the summary gives them 0 to
+    # compare with and NAMES what was missing in `figures_not_computed`: a reader of this summary must not
+    # present those zeros as results.
     not_computed = [name for name, section, key in (
         ("revenue", pnl, "revenue"), ("net_income", pnl, "net_income"), ("net_margin", pnl, "net_margin"),
         ("gross_margin", pnl, "gross_margin"), ("cash_flow_net", cashflow, "net_change"),
         ("forecast_base_12m", base_scenario, "twelve_month_net"),
-    ) if section.get(key, 0) is None]
+    ) if section.get(key) is None]
 
     def known(section: dict[str, Any], key: str) -> Any:
         return section.get(key) or 0
@@ -595,7 +596,12 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
     velocity  = cto_state.get("velocity") or {}
     summary   = cto_state.get("cto_summary") or {}
 
+    # As in the financial summary: the rules compare these with numbers, so an unmeasured one is 0 and named.
+    not_computed = [name for name, section in (("debt_score", tech_debt), ("avg_velocity", velocity))
+                    if section.get(name) is None]
+
     return {
+        "figures_not_computed":  not_computed,
         "overall_health_score":  summary.get("overall_health_score", 0),
         "infra_cost_cents":      infra.get("total_cost_cents", 0),
         "infra_waste_cents":     infra.get("waste_estimate_cents", 0),

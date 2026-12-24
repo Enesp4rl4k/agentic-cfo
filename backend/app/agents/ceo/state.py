@@ -129,7 +129,9 @@ class CEOState(TypedDict, total=False):
     # ── OKR tracking ─────────────────────────────────────────────────────────
     okr_status: dict[str, Any] | None
     # {
-    #   objectives: [{title, key_results: [{kr, target, actual, status}]}]
+    #   objectives: [{title, score, measured, key_results: [{kr, target, actual, status, measured}]}],
+    #   company_weighted_okr_score, measured_objectives, total_objectives
+    #   (no data: score / progress_pct are null and status is "not_measured" — never 0)
     # }
 
     # Run control
