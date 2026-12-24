@@ -3699,6 +3699,8 @@ export type MessageTree = {
     ingestReadApproval: string;
     ingestWhereApprove: string;
     ingestDuplicatesWaiting: string;
+    ingestEarlierSetAside: string;
+    ingestEarlierKept: string;
     ingestAlready: string;
     ingestCurrencyAssumed: string; // {code} {count}
     ingestTransfers: string;
@@ -9003,6 +9005,8 @@ export const en: MessageTree = {
     ingestReadApproval: "{read} rows read: {saved} rows wait for your approval and are in no total yet, {held} waiting for your decision, {skipped} summary lines skipped",
     ingestWhereApprove: "They are approved on the Approvals page.",
     ingestDuplicatesWaiting: "{count} rows may have been uploaded before: not in the totals, waiting for your decision on the Approvals page with one question.",
+    ingestEarlierSetAside: "{count} row(s) counted as income or expense by an earlier reading of this file were taken out of the totals: they look like a carried-over balance or a total. The earlier record was not deleted; if you say it is real, it counts again.",
+    ingestEarlierKept: "{count} row(s) counted by an earlier reading look like a carried-over balance or a total but stay in the totals: their month is closed or a decision rests on them. Please check.",
     ingestAlready: "{count} rows were already recorded; they were not counted a second time.",
     ingestCurrencyAssumed: "The file does not state a currency; the company currency {code} was assumed for {count} rows. Those rows are marked as assumed in the transaction list.",
     ingestTransfers: "{count} transfer/closing postings skipped",
@@ -9325,6 +9329,7 @@ export const en: MessageTree = {
       held_run_release: "Held run decision",
       held_row_resolution: "Held row answer",
       balance_reverification: "Balance re-verification",
+      earlier_reading: "Record from an earlier reading",
       account_identity: "Account identity",
       own_transfer: "Own-account transfer",
       base_currency_confirmation: "Company currency",
@@ -9428,6 +9433,8 @@ export const en: MessageTree = {
       sign_inverted: "Sign is inverted",
       verified: "Verified",
       unverified: "Could not be verified",
+      set_aside: "Taken out of the totals",
+      restored: "Counted in the totals again",
       weak: "Verified on assumption only",
       accept_a: "View A accepted",
       accept_b: "View B accepted",

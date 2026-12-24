@@ -17,7 +17,9 @@ export interface IngestSummary {
   /** Rows with no balance in a statement whose other rows have one: held, not vouched for by the chain. */
   outside_chain?: number;
   /** Where the upload's rows stand against the company's totals (the ledger's own count; `ingest_totals.py`). */
-  totals?: { state: "awaiting_approval" | "adding" | "added"; active: number; held_duplicates: number; excluded: number; already: number };
+  totals?: { state: "awaiting_approval" | "adding" | "added"; active: number; held_duplicates: number; excluded: number; already: number;
+    /** Rows an earlier reading of the same document had booked and this one asks about: taken out, or left in (closed month, a decision). */
+    eski_okuma_ayrilan?: number; eski_okuma_kalan?: number };
   /** Rows whose currency the file did not state, taken as the company's confirmed currency (the codes used). */
   currency_assumed?: number;
   currency_assumed_codes?: string[];
@@ -101,6 +103,12 @@ export function IngestCounts({ ingest }: Readonly<{ ingest?: IngestSummary | nul
       )}
       {totals?.state === "added" && totals.already > 0 && (
         <p className="text-xs text-muted-foreground">{copy.ingestAlready.replace("{count}", String(totals.already))}</p>
+      )}
+      {(totals?.eski_okuma_ayrilan ?? 0) > 0 && (
+        <p className="text-xs text-amber-500">{copy.ingestEarlierSetAside.replace("{count}", String(totals?.eski_okuma_ayrilan))}</p>
+      )}
+      {(totals?.eski_okuma_kalan ?? 0) > 0 && (
+        <p role="alert" className="text-xs text-amber-500">{copy.ingestEarlierKept.replace("{count}", String(totals?.eski_okuma_kalan))}</p>
       )}
       {lines.length > 0 && (
         <details className="text-xs text-muted-foreground">

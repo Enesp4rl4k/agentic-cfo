@@ -25,6 +25,15 @@ describe("IngestCounts", () => {
     expect(screen.queryByText(/kaydedildi|toplamlara girdi/)).not.toBeInTheDocument();
   });
 
+  it("says when rows an earlier reading had counted were taken out of the totals, and when they were left in", () => {
+    const totals = { state: "added" as const, active: 0, held_duplicates: 0, excluded: 0, already: 5 };
+    const { unmount } = renderWithQuery(<IngestCounts ingest={{ ...base, totals: { ...totals, eski_okuma_ayrilan: 1 } }} />);
+    expect(screen.getByText(/önceki okumasında gelir ya da gider sayılmış 1 satır toplamlardan çıkarıldı/)).toBeInTheDocument();
+    expect(screen.queryByText(/toplamlarda kaldı/)).not.toBeInTheDocument();
+    unmount();
+    renderWithQuery(<IngestCounts ingest={{ ...base, totals: { ...totals, eski_okuma_kalan: 2 } }} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/2 satır devir ya da toplam satırı gibi görünüyor ama toplamlarda kaldı/);
+  });
   it("counts only the ledger's active rows as in the totals and names the rows waiting for the question", () => {
     renderWithQuery(<IngestCounts ingest={{ ...base, processed: 5, totals: { state: "added", active: 2, held_duplicates: 3, excluded: 0, already: 1 } }} />);
     expect(screen.getByText(/2 satır toplamlara girdi/)).toBeInTheDocument();
