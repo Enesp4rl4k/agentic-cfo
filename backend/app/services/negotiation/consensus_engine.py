@@ -113,7 +113,7 @@ class ConsensusResult:
     """Result of the consensus process."""
     topic:           str
     resolution_mode: str
-    agreement_score: float          # 0=total disagreement, 1=full agreement
+    agreement_score: float | None   # 0=total disagreement, 1=full agreement, None=nothing to compare
     winning_agent:   str
     winning_view:    AgentClaim
     dissenting_views: list[AgentClaim]
@@ -204,12 +204,12 @@ def _extract_claims(
 
         # Risk agent
         risk = getattr(ctx, "last_risk_result", None) or {}
-        risk_score = _safe(risk, "risk_summary", "overall_score")
+        risk_score = _safe(risk, "risk_summary", "enterprise_risk_score")  # 0-10, higher = worse
         if risk_score is not None:
             nval = min(1.0, risk_score / 10.0)
             label = "kritik" if nval > 0.75 else "yüksek" if nval > 0.50 else "orta" if nval > 0.25 else "düşük"
             claims["risk"] = AgentClaim("risk", topic, nval, label,
-                                        {"overall_score": risk_score})
+                                        {"enterprise_risk_score": risk_score})
 
     elif topic == "growth_forecast":
         cfo = getattr(ctx, "last_cfo_result", None) or {}
@@ -496,7 +496,7 @@ class ConsensusEngine:
         return ConsensusResult(
             topic            = topic,
             resolution_mode  = resolution_mode,
-            agreement_score  = 1.0,
+            agreement_score  = None,
             winning_agent    = "none",
             winning_view     = AgentClaim("none", topic, 0.5, "veri yok"),
             dissenting_views = [],

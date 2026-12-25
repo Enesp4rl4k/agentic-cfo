@@ -360,7 +360,7 @@ def _forecast_narrative_template(forecast: dict[str, Any]) -> ForecastNarrative:
     if base_net > 0:
         summary = (
             f"Baz senaryoda 12 aylık net nakit akışı {fmt_amount(base_net, cur)} olarak öngörülmektedir. "
-            f"Mevcut trendler devam ederse şirket sağlıklı büyüme sergileyecektir."
+            "Bu, gelir ve giderin her ay sabit bir oranda (%1) arttığı varsayımına dayanır."
         )
         base_comment = "Baz senaryo mevcut operasyonel parametrelerin korunmasını varsayar."
     elif base_net == 0:

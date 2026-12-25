@@ -357,7 +357,12 @@ def _build_scenario_explanation(
             assumption = f"Gelir aylık %{abs(growth):.1f} daralma varsayıyor"
         else:
             label = "Baz Senaryo"
-            assumption = f"Mevcut trend devam ediyor (aylık %{growth:.1f})"
+            # A fixed rate, not the company's own trend.
+            income, cost = round(growth, 1), round((sc.get("cost_rate", 1.0) - 1.0) * 100, 1)
+            assumption = (
+                f"Varsayım: gelir ve gider aylık %{income:g} artar" if income == cost
+                else f"Varsayım: gelir aylık %{income:g}, gider aylık %{cost:g} artar"
+            )
 
         basis = sc.get("runway_basis")
         runway_text = (
