@@ -42,8 +42,8 @@ def test_the_monthly_threshold_is_compared_with_a_month():
 def test_an_unknown_month_leaves_no_monthly_amount(dates):
     infra = _bill(*dates)
     assert infra["months_billed"] is None and infra["cost_monthly_cents"] is None and infra["waste_monthly_cents"] is None
-    message = _build_infra_alerts(infra)[-1]["message"] if len(dates) > 1 else _build_infra_alerts(infra)[0]["message"]
-    assert "aylık" not in message
+    said = " ".join(a["message"] for a in _build_infra_alerts(infra))
+    assert "fatura dönemi toplamı" in said and "aylık" not in said
 
 
 async def _deck(tech: dict[str, Any], priorities: list[dict[str, Any]]) -> dict[str, Any]:

@@ -81,7 +81,8 @@ def _detect_cross_risks(
     compliance_score     = compliance.get("overall_health_score")
     critical_violations  = compliance.get("critical_open_violations", 0)
     non_compliant_reqs   = compliance.get("non_compliant_requirements", 0)
-    compliance_coverage  = compliance.get("compliance_coverage_pct", 100.0)
+    # None = no regulation list was uploaded: nothing is covered or uncovered.
+    compliance_coverage  = compliance.get("compliance_coverage_pct")
 
     # Risk Agent inputs (optional)
     risk                    = risk or {}
@@ -359,7 +360,7 @@ def _detect_cross_risks(
         })
 
     # ── Risk 15 (Compliance): Low coverage + revenue growth plans ─────────────
-    if compliance_coverage < 70 and fin.get("revenue_cents", 0) > 0:
+    if compliance_coverage is not None and compliance_coverage < 70 and fin.get("revenue_cents", 0) > 0:
         risks.append({
             "risk_id": "cross-compliance-coverage-revenue",
             "title": "Low regulatory compliance coverage blocking enterprise sales",
@@ -714,6 +715,8 @@ def _condense_compliance_summary(compliance_state: dict[str, Any]) -> dict[str, 
     violations  = compliance_state.get("violations") or {}
     regulations = compliance_state.get("regulations") or {}
     policies    = compliance_state.get("policies") or {}
+    # An empty list is stored with a coverage of 0.0 beside a count of 0 requirements.
+    coverage    = regulations.get("compliance_coverage_pct") if regulations.get("total_requirements", 1) else None
 
     return {
         "overall_health_score":       summary.get("overall_health_score", 0.0),
@@ -722,7 +725,8 @@ def _condense_compliance_summary(compliance_state: dict[str, Any]) -> dict[str, 
         "open_violations":            violations.get("open_violations", 0),
         "overdue_violations":         violations.get("overdue_violations", 0),
         "remediation_rate":           violations.get("remediation_rate", 0.0),
-        "compliance_coverage_pct":    regulations.get("compliance_coverage_pct", 0.0),
+        "compliance_coverage_pct":    coverage,
+        "compliance_coverage_note":   "uyum verisi yüklenmedi" if coverage is None else None,
         "non_compliant_requirements": regulations.get("non_compliant_count", 0),
         "frameworks":                 regulations.get("frameworks", []),
         "active_policies":            policies.get("active_policies", 0),
