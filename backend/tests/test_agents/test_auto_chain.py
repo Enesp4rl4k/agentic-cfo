@@ -184,7 +184,7 @@ class TestCSVBuilders:
                 "revenue":    800_000,
             },
             "cashflow": {
-                "operating_cash_flow": 120_000,
+                "operating": 120_000,
             },
             "anomalies": [
                 {"severity": "critical", "description": "Duplicate txn found"},
@@ -203,7 +203,7 @@ class TestCSVBuilders:
     def test_kri_csv_includes_net_margin(self):
         csv = _build_kri_csv_from_cfo(self._cfo_data())
         assert "Net Profit Margin" in csv
-        assert "0.22" in csv or "22" in csv or ".2" in csv  # formatted float
+        assert "Net Profit Margin,22.0,15,%" in csv   # the report holds the ratio 0.22
 
     def test_kri_csv_includes_revenue(self):
         csv = _build_kri_csv_from_cfo(self._cfo_data())

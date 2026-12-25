@@ -22,6 +22,7 @@ from app.api.access import can_access
 from app.api.auth import get_current_user
 from app.database import get_db
 from app.models.analysis_job import AnalysisJob
+from app.models.report import Report, ReportFormat
 from app.models.user import User
 from app.services.multi_period_comparison import (
     MultiPeriodComparisonEngine,
@@ -68,12 +69,20 @@ async def multi_period_comparison(
             detail=f"İstenen {len(body.job_ids)} analizden yalnızca {len(jobs)} tanesi bulundu."
         )
 
-    # Extract period data from each job
+    # Each period's figures are in its stored report; the job row holds only what the upload said about the file.
+    rows = await db.execute(
+        select(Report.job_id, Report.data)
+        .where(Report.job_id.in_([j.id for j in jobs]), Report.report_format == ReportFormat.JSON)
+        .order_by(Report.created_at)
+    )
+    reports: dict[str, dict[str, Any]] = {str(job_id): data for job_id, data in rows.all() if data}
+
     period_data_list = []
     for job in jobs:
+        if str(job.id) not in reports:
+            continue   # no report: nothing to compare, not a period of zeros
         try:
-            result_meta = job.result_metadata or {}
-            period = _extract_period_data(str(job.id), result_meta)
+            period = _extract_period_data(str(job.id), reports[str(job.id)])
             period_data_list.append(period)
         except Exception as e:
             logger.warning("Failed to extract period data from job %s: %s", job.id, e)
@@ -82,6 +91,13 @@ async def multi_period_comparison(
         raise HTTPException(
             status_code=422,
             detail="Analiz sonuçları çıkarılamadı. Analizlerin tamamlanmış olduğundan emin olun."
+        )
+
+    currencies = sorted({p.currency for p in period_data_list if p.currency})
+    if len(currencies) > 1:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Dönemler farklı para birimlerinde ({', '.join(currencies)}); karşılaştırılamaz.",
         )
 
     # Run comparison

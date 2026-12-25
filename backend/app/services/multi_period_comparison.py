@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.currency_totals import fmt_amount
+from app.services.dashboard_contract import period_opex
 
 logger = logging.getLogger(__name__)
 
@@ -44,28 +45,33 @@ class PeriodData:
     date_from: str | None
     date_to: str | None
 
-    # Financial metrics
-    revenue: float
-    gross_profit: float
-    gross_margin: float        # 0-1
-    net_income: float
-    net_margin: float          # 0-1
-    ebitda: float
-    ebitda_margin: float
+    # The amounts of the stored report (lira), in the currency it states. None: the report does not have the figure.
+    revenue: float | None
+    gross_profit: float | None
+    gross_margin: float | None        # 0-1
+    net_income: float | None
+    net_margin: float | None          # 0-1
+    ebitda: float | None
+    ebitda_margin: float | None
 
     # Cash flow
-    operating_cf: float
-    net_cf: float
-    ending_cash: float
+    operating_cf: float | None
+    net_cf: float | None
+    ending_cash: float | None
     runway_months: float | None
 
     # Cost structure
-    opex_total: float
+    opex_total: float | None
     opex_breakdown: dict[str, float] = field(default_factory=dict)
 
     # Quality signals
-    anomaly_count: int = 0
-    transaction_count: int = 0
+    anomaly_count: int | None = None
+    transaction_count: int | None = None
+    currency: str | None = None
+
+
+def _percent(ratio: float | None) -> float | None:
+    return None if ratio is None else round(ratio * 100, 1)
 
 
 @dataclass
@@ -117,14 +123,15 @@ class ComparisonReport:
                 {
                     "job_id": p.job_id,
                     "label": p.label,
+                    "currency": p.currency,
                     "date_from": p.date_from,
                     "date_to": p.date_to,
                     "revenue": p.revenue,
-                    "gross_margin": round(p.gross_margin * 100, 1),
+                    "gross_margin": _percent(p.gross_margin),
                     "net_income": p.net_income,
-                    "net_margin": round(p.net_margin * 100, 1),
+                    "net_margin": _percent(p.net_margin),
                     "ebitda": p.ebitda,
-                    "ebitda_margin": round(p.ebitda_margin * 100, 1),
+                    "ebitda_margin": _percent(p.ebitda_margin),
                     "operating_cf": p.operating_cf,
                     "net_cf": p.net_cf,
                     "ending_cash": p.ending_cash,
@@ -163,27 +170,19 @@ class ComparisonReport:
 
 # ── Extraction helpers ────────────────────────────────────────────────────────
 
-def _extract_period_data(job_id: str, job_result: dict[str, Any]) -> PeriodData:
-    """
-    Extract PeriodData from a stored analysis job result dict.
-    Handles missing keys gracefully.
-    """
-    pnl = job_result.get("pnl") or {}
-    cashflow = job_result.get("cashflow") or {}
-    forecast = job_result.get("forecast") or {}
-    anomalies = job_result.get("anomalies") or []
+def _num(section: dict[str, Any], key: str) -> float | None:
+    value = section.get(key)
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
-    # Date range from transactions or metadata
-    meta = job_result.get("metadata") or {}
-    date_from = meta.get("date_from") or pnl.get("period_start")
-    date_to   = meta.get("date_to")   or pnl.get("period_end")
 
-    # Period label
-    label = _make_period_label(date_from, date_to, job_id)
+def _extract_period_data(job_id: str, report: dict[str, Any]) -> PeriodData:
+    """The period's figures from its stored CFO report (`Report.data`, lira). What the report lacks stays None."""
+    pnl = report.get("pnl") or {}
+    cashflow = report.get("cashflow") or {}
+    forecast = report.get("forecast") or {}
+    anomalies = report.get("anomalies")
 
-    # Cash flow
-    cf_operating = cashflow.get("operating", 0.0) or 0.0
-    cf_net = cashflow.get("net", 0.0) or 0.0
+    date_from, date_to = pnl.get("period_start"), pnl.get("period_end")
 
     # Runway
     scenarios = (forecast.get("scenarios") or {})
@@ -194,38 +193,29 @@ def _extract_period_data(job_id: str, job_result: dict[str, Any]) -> PeriodData:
             runway = float(sc["runway_months"])
             break
 
-    # OpEx breakdown
-    opex_breakdown: dict[str, float] = {}
-    for item in pnl.get("opex") or []:
-        name = item.get("category") or item.get("name") or "Other"
-        amount = float(item.get("amount") or item.get("total") or 0)
-        opex_breakdown[name] = opex_breakdown.get(name, 0.0) + amount
-
-    revenue = float(pnl.get("revenue", 0) or 0)
-    gross_profit = float(pnl.get("gross_profit", 0) or 0)
-    net_income = float(pnl.get("net_income", 0) or 0)
-    ebitda = float(pnl.get("ebitda", 0) or 0)
+    count = report.get("transaction_count")
 
     return PeriodData(
         job_id=job_id,
-        label=label,
+        label=_make_period_label(date_from, date_to, job_id),
         date_from=date_from,
         date_to=date_to,
-        revenue=revenue,
-        gross_profit=gross_profit,
-        gross_margin=float(pnl.get("gross_margin", 0) or 0),
-        net_income=net_income,
-        net_margin=float(pnl.get("net_margin", 0) or 0),
-        ebitda=ebitda,
-        ebitda_margin=float(pnl.get("ebitda_margin", 0) or 0),
-        operating_cf=cf_operating,
-        net_cf=cf_net,
-        ending_cash=float(cashflow.get("ending_cash", 0) or cashflow.get("closing_balance", 0) or 0),
+        revenue=_num(pnl, "revenue"),
+        gross_profit=_num(pnl, "gross_profit"),
+        gross_margin=_num(pnl, "gross_margin"),
+        net_income=_num(pnl, "net_income"),
+        net_margin=_num(pnl, "net_margin"),
+        ebitda=_num(pnl, "ebitda"),
+        ebitda_margin=_num(pnl, "ebitda_margin"),
+        operating_cf=_num(cashflow, "operating"),
+        net_cf=_num(cashflow, "net_change"),
+        ending_cash=_num(cashflow, "ending_cash"),
         runway_months=runway,
-        opex_total=float(pnl.get("total_opex", 0) or sum(opex_breakdown.values())),
-        opex_breakdown=opex_breakdown,
-        anomaly_count=len([a for a in anomalies if isinstance(a, dict)]),
-        transaction_count=int(meta.get("transaction_count", 0) or 0),
+        opex_total=period_opex(pnl),
+        opex_breakdown={k: float(v) for k, v in (pnl.get("opex") or {}).items() if isinstance(v, (int, float))},
+        anomaly_count=len(anomalies) if isinstance(anomalies, list) else None,
+        transaction_count=count if isinstance(count, int) else None,
+        currency=pnl.get("currency"),
     )
 
 
@@ -280,7 +270,7 @@ def _metric_change(
     abs_change = b - a
     pct_change = abs_change / abs(a) if a != 0 else None
 
-    if pct_change is None or abs(pct_change) < 0.001:
+    if abs_change == 0 or (pct_change is not None and abs(pct_change) < 0.001):
         direction = "flat"
     elif abs_change > 0:
         direction = "up"
@@ -295,9 +285,9 @@ def _metric_change(
     )
 
 
-def _cagr(start: float, end: float, periods: int) -> float | None:
+def _cagr(start: float | None, end: float | None, periods: int) -> float | None:
     """Compound Annual Growth Rate."""
-    if start <= 0 or end <= 0 or periods <= 1:
+    if start is None or end is None or start <= 0 or end <= 0 or periods <= 1:
         return None
     try:
         return (end / start) ** (1 / (periods - 1)) - 1
@@ -347,8 +337,8 @@ class MultiPeriodComparisonEngine:
             _metric_change("operating_cf",   "İşletme Nakit Akışı", a.operating_cf, b.operating_cf),
             _metric_change("opex_total",     "Toplam OpEx",       a.opex_total,    b.opex_total,
                            is_positive_good=False),
-            _metric_change("anomaly_count",  "Anomali Sayısı",    float(a.anomaly_count),
-                           float(b.anomaly_count), is_positive_good=False),
+            _metric_change("anomaly_count",  "Anomali Sayısı",    a.anomaly_count,
+                           b.anomaly_count, is_positive_good=False),
         ]
 
         # CAGR for 3 periods
@@ -401,7 +391,7 @@ class MultiPeriodComparisonEngine:
             sign = "artış" if rev_change.pct_change >= 0 else "düşüş"
             parts.append(
                 f"Gelir {abs(rev_change.pct_change * 100):.1f}% {sign} gösterdi "
-                f"({fmt_amount(a.revenue, None)} → {fmt_amount(b.revenue, None)})."
+                f"({fmt_amount(a.revenue, a.currency)} → {fmt_amount(b.revenue, b.currency)})."
             )
 
         if net_change and net_change.pct_change is not None:
@@ -426,13 +416,13 @@ class MultiPeriodComparisonEngine:
             if c.metric == "opex_total" and c.direction == "up" and c.pct_change and c.pct_change > 0.15:
                 recs.append(f"OpEx %{c.pct_change * 100:.0f} arttı — maliyet kalemlerini gözden geçirin.")
             if c.metric == "net_margin" and c.direction == "down" and c.pct_change and abs(c.pct_change) > 0.05:
-                recs.append(f"Net marj {abs(c.pct_change * 100):.1f} puan geriledi — fiyatlama stratejisini değerlendirin.")
+                recs.append(f"Net marj {abs((c.absolute_change or 0) * 100):.1f} puan geriledi — fiyatlama stratejisini değerlendirin.")
             if c.metric == "operating_cf" and c.direction == "down":
                 recs.append("Nakit akışı kötüleşiyor — alacak tahsilatını hızlandırın.")
             if c.metric == "anomaly_count" and c.direction == "up":
                 recs.append("Anomali sayısı arttı — fraud ve hata riskini inceleyin.")
 
-        if not recs:
+        if not recs and any(c.direction != "na" for c in changes):
             recs.append("Genel eğilim kararlı görünüyor. Detaylı CFO analizini incelemeye devam edin.")
 
         return recs

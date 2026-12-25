@@ -13,7 +13,7 @@ import {
 import { apiClient } from "@/lib/api/client";
 import { formatPercent, cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/useI18n";
-import { useCurrencyFormat, useCurrencySymbol } from "@/hooks/useCurrencyFormat";
+import { CurrencyScope, useCurrencyFormat, useCurrencySymbol } from "@/hooks/useCurrencyFormat";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { JobSummary } from "@/lib/api/cfo";
@@ -215,7 +215,7 @@ export default function ComparisonPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { t } = useI18n();
-  const symbol = useCurrencySymbol();
+  const symbol = useCurrencySymbol(result?.currency);
   const { errors, chart } = t.comparison;
 
   // Fetch available jobs
@@ -305,7 +305,7 @@ export default function ComparisonPage() {
               </p>
             </Card>
           ) : (
-            <>
+            <CurrencyScope currency={result.currency}>
               {/* Metrics table */}
               <MetricsTable periods={result.periods} />
 
@@ -385,7 +385,7 @@ export default function ComparisonPage() {
                   </ResponsiveContainer>
                 </Card>
               )}
-            </>
+            </CurrencyScope>
           )}
         </div>
       </div>
