@@ -104,10 +104,15 @@ def _simulate_cascade(req: CascadeRequest) -> CascadeResult:
 
     if req.trigger_type == "cash_crisis":
         if req.cash_runway_months is None or req.monthly_burn_rate is None:
-            raise HTTPException(
-                status_code=422,
-                detail="Nakit krizi simülasyonu için nakit ömrü ve aylık burn girilmelidir (varsayım yapılmaz).",
-            )
+            # Named as the form names its fields.
+            missing = [name for name, value in (
+                ("Nakit pisti (ay)", req.cash_runway_months), ("Aylık Burn Rate", req.monthly_burn_rate),
+            ) if value is None]
+            raise HTTPException(status_code=422, detail={
+                "message": f"Nakit krizi simülasyonu hesaplanamadı. Eksik: {', '.join(missing)}. "
+                           "Bu alanları doldurup yeniden deneyin.",
+                "missing": missing,
+            })
         runway = req.cash_runway_months
         burn = req.monthly_burn_rate
         tension = max(0, 1 - (runway / 12))  # More tension as runway shrinks
@@ -358,6 +363,8 @@ async def run_cascade_simulation(body: CascadeRequest, current_user: User = Depe
             "data": result.model_dump(),
             "error": None,
         }
+    except HTTPException:
+        raise  # a refusal (422, the missing field named) is an answer, not a failure
     except Exception:
         logger.exception("Cascade simulation failed")
         raise HTTPException(status_code=500, detail="Zincirleme etki simülasyonu tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")

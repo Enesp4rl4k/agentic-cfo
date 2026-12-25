@@ -123,3 +123,23 @@ def test_cash_and_loss_in_two_currencies_make_no_runway() -> None:
     cfo = impact(sim.simulate(TriggerType.REVENUE_DROP, drop_pct=0.3), "cfo")
     assert "new_runway_months" not in cfo.quantified_impact
     assert "₺500.000,00" in impact(sim.simulate(TriggerType.CASH_CRISIS, runway_months=2.0), "cfo").description
+
+
+# ── e. a missing input is a 422 that names it, not a 500 ────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize(("given", "named", "not_named"), [
+    ({}, ["Nakit pisti (ay)", "Aylık Burn Rate"], []),
+    ({"cash_runway_months": 3}, ["Aylık Burn Rate"], ["Nakit pisti"]),
+    ({"monthly_burn_rate": 1000}, ["Nakit pisti (ay)"], ["Aylık Burn Rate"]),
+])
+async def test_missing_cash_inputs_answer_422_with_the_field_name(
+    given: dict[str, Any], named: list[str], not_named: list[str],
+) -> None:
+    from tests.api_helpers import bellek_istemcisi, kullanici
+
+    async with bellek_istemcisi() as client:
+        headers, _, _ = await kullanici(client, "cascade422@example.com")
+        r = await client.post("/api/v1/risk/cascade", headers=headers, json={
+            "trigger_type": "cash_crisis", "trigger_description": "x", **given})
+    assert r.status_code == 422, r.text
+    assert all(n in r.text for n in named) and not any(n in r.text for n in not_named)

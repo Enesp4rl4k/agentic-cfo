@@ -2839,6 +2839,8 @@ export type MessageTree = {
       title: string;
       subtitle: string;
       disclaimer: string;
+      assumptionNote: string;
+      assumed: string;
       triggers: {
         heading: string;
         cash_crisis: { label: string; desc: string };
@@ -7911,6 +7913,9 @@ export const en: MessageTree = {
         "\"What happens if…?\" — How does a single triggering event affect every department?",
       disclaimer:
         "This screen is a scenario tool: cascade effects are calculated with generally accepted industry rules. They are not ratios measured from your historical data; the results are not a forecast but a \"where should I look if such an event happens\" checklist.",
+      assumptionNote:
+        "This screen is a scenario tool. The scores, durations and percentages are general assumptions; they were not calculated from your company data. Use the result to see where to look if such an event happens.",
+      assumed: "estimate — general assumption",
       triggers: {
         heading: "Trigger Scenario",
         cash_crisis: {

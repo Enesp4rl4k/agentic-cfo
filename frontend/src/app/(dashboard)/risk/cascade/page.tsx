@@ -317,7 +317,7 @@ export default function CascadeSimulatorPage() {
           the simulator, not relations measured in this company's data. Said
           here, because the output otherwise reads like a finding. */}
       <p className="rounded-lg border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
-        {cas.disclaimer}
+        {cas.assumptionNote}
       </p>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
