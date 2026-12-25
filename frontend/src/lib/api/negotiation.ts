@@ -24,7 +24,8 @@ export interface ConflictsResponse {
 
 export interface ConsensusResult {
   topic: string;
-  agreement_score: number;
+  /** null: too few agents have data to compare. */
+  agreement_score: number | null;
   winning_agent: string | null;
   narrative: string;
   conflicts: unknown[];

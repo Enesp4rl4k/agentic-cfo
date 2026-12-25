@@ -34,7 +34,6 @@ _OVERSIZED: frozenset[str] = frozenset(
         "app/api/org.py",
         "app/scheduler.py",
         "app/services/benchmark.py",
-        "app/services/benchmark_utils.py",
         "app/services/cascade_simulator.py",
         "app/services/csv_validator.py",
         "app/services/llm_structured.py",
@@ -81,7 +80,6 @@ _UNIMPORTED: frozenset[str] = frozenset(
     {
         "app.core.crypto",
         "app.services.audit_trail",
-        "app.services.benchmark_utils",
         "app.services.consolidation_engine",
         "app.services.demo_seeder",
         "app.services.edefter_package",

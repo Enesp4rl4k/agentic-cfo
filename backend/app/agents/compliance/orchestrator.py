@@ -159,7 +159,7 @@ async def node_compliance_summary(state: ComplianceState, config: RunnableConfig
         all_recommendations.extend(violations.get("recommendations", []))
 
     # Regulations score (compliance coverage)
-    if regulations:
+    if regulations and regulations.get("total_requirements", 1):  # an empty list is not a coverage of 0
         coverage = regulations.get("compliance_coverage_pct", 0.0)
         # Add penalty for critical non-compliant frameworks
         fw_scores = regulations.get("framework_scores", {})
@@ -314,9 +314,13 @@ async def node_compliance_summary(state: ComplianceState, config: RunnableConfig
         "critical":  "KRİTİK",
     }.get(health_status, health_status.upper())
 
+    coverage_text = (
+        f"%{regulations.get('compliance_coverage_pct', 0):.0f}" if regulations.get("total_requirements", len(regulations))
+        else "uyum verisi yüklenmedi"
+    )
     narrative = (
         f"{company} uyum sağlığı: {overall_health:.0f}/100 ({health_tr}). "
-        f"Mevzuat kapsamı: %{regulations.get('compliance_coverage_pct', 0):.0f}. "
+        f"Mevzuat kapsamı: {coverage_text}. "
         f"Açık ihlal: {violations.get('open_violations', 0)} ({violations.get('critical_open', 0)} kritik). "
     )
     if critical_alerts:

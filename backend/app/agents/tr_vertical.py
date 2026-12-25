@@ -90,6 +90,9 @@ def _board_deck_from(
     runway_view = runway_for_display(forecast)
     runway = runway_view.months
 
+    if "revenue" in pnl and not pnl["revenue"]:
+        pnl = {**pnl, "net_margin": None}  # a share of no revenue: a running pipeline writes it as 0.0
+
     net_margin = pnl.get("net_margin")
     health: int | None = 50
     if net_margin is None:

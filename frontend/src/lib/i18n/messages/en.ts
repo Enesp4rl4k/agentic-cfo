@@ -1285,6 +1285,7 @@ export type MessageTree = {
       body: {
         totalSpend: string;
         estWaste: string;
+        wasteAssumption: string;
         momChange: string;
         drivers: string;
         services: string;
@@ -1415,6 +1416,7 @@ export type MessageTree = {
         earlyRate: string;
         unknownTenure: string;
         attritionCost: string;
+        attritionCostAssumption: string;
         topDepartureReasons: string;
         totalPayroll: string;
         avgSalary: string;
@@ -6260,6 +6262,7 @@ export const en: MessageTree = {
       body: {
         totalSpend: "Total Spend",
         estWaste: "Est. Waste",
+        wasteAssumption: "Amounts are totals over every month in the bill. Waste is an estimate; assumption: 60% of test and development environment costs can be cut.",
         momChange: "MoM Change",
         drivers: "Drivers",
         services: "services",
@@ -6395,6 +6398,7 @@ export const en: MessageTree = {
         earlyRate: "Early Departures (<6 mo)",
         unknownTenure: "Length of service unknown for {count} of those who left; they are not in the early-departure rate.",
         attritionCost: "Attrition Cost (estimate)",
+        attritionCostAssumption: "Attrition cost is an estimate — assumption: 75,000 TRY per person.",
         topDepartureReasons: "Top Departure Reasons",
         totalPayroll: "Total Payroll",
         avgSalary: "Avg Salary",

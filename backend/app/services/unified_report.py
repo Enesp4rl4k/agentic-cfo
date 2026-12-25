@@ -27,12 +27,14 @@ from app.core.branding import get_brand
 from app.core.currency_totals import fmt_compact
 from app.services.agent_figures import (
     NO_DATA,
+    REPLACEMENT_COST_NOTE,
     marketing_figures,
     people_figures,
     risk_level,
     risk_score,
     sla_breach_rate,
 )
+from app.services.cloud_waste import waste_amount
 from app.services.cross_risk_coverage import assessed_cross_risks
 from app.services.pdf_escape import escape_tree
 from app.services.runway_display import runway_statement
@@ -108,13 +110,14 @@ def _build_cto_section(cto: dict[str, Any]) -> dict[str, Any]:
     debt     = cto.get("tech_debt")  or {}
     velocity = cto.get("velocity")   or {}
     incidents = cto.get("incidents") or {}
+    waste, waste_is = waste_amount(infra)
 
     return {
         "section": "CTO — Teknoloji Sağlığı",
         "metrics": {
             "health_score":    _score(summary.get("overall_health_score")),
             "infra_cost":      _fmt_tl(infra.get("total_cost_cents")),
-            "infra_waste":     _fmt_tl(infra.get("waste_estimate_cents")),
+            "infra_waste":     f"{_fmt_tl(waste)} ({waste_is})" if waste else _fmt_tl(infra.get("waste_estimate_cents")),
             "debt_score":      _score(debt.get("debt_score")),
             "velocity_trend":  trend_text(velocity),
             "incidents_total": incidents.get("total_incidents", NO_DATA),
@@ -173,7 +176,7 @@ def _build_chro_section(chro: dict[str, Any]) -> dict[str, Any]:
             "total_headcount":  _said(figures.headcount, "{:.0f}"),
             # The departures list states no period, so there is no yearly rate to show: the count is what is known.
             "departures":       _said(figures.departures, "{:.0f}"),
-            "cost_of_attrition": f"{_fmt_tl(cost)} (tahmini, kişi başı sabit varsayım)" if cost else _fmt_tl(cost),
+            "cost_of_attrition": f"{_fmt_tl(cost)} ({REPLACEMENT_COST_NOTE})" if cost else _fmt_tl(cost),
             "avg_salary":       _fmt_tl(figures.avg_salary_cents),
             "below_market_pct": _pct(figures.below_market),
         },

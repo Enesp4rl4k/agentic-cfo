@@ -282,14 +282,14 @@ async def temporal_auto_record(
     Her analiz sonrasinda cagirilmasi onerilir.
     """
     from app.services.company_context import get_company_context
+    from app.services.runway_display import runway_for_display
     from app.services.temporal_intelligence import get_temporal_engine
 
     org_id = _get_org_id(current_user)
 
     try:
-        ctx     = await get_company_context(org_id) or {}
-        results = ctx.get("agent_results") or {}
-        cfo_r   = results.get("cfo") if req.agent == "cfo" else results.get(req.agent) or {}
+        ctx   = await get_company_context(org_id, db)
+        cfo_r = getattr(ctx, f"last_{req.agent}_result", None) or {}
 
         # Agent bazinda metrik cikarimi
         metrics: dict[str, Any] = {}
@@ -297,18 +297,21 @@ async def temporal_auto_record(
             pnl      = cfo_r.get("pnl") or {}
             cashflow = cfo_r.get("cashflow") or {}
             forecast = cfo_r.get("forecast") or {}
-            base_sc  = (forecast.get("scenarios") or {}).get("base") or {}
+            runway   = runway_for_display(forecast)
+            # Money stays as the stored report states it: lira.
             metrics  = {
                 "revenue":       pnl.get("revenue"),
                 "net_margin":    pnl.get("net_margin"),
                 "gross_margin":  pnl.get("gross_margin"),
-                "runway_months": base_sc.get("runway_months"),
+                "runway_months": runway.months if runway.proven else None,
                 "net_change":    cashflow.get("net_change"),
             }
             # A figure the analysis did not compute is not recorded as a measurement (no 0 in the history).
             metrics = {k: v for k, v in metrics.items() if v is not None}
         else:
-            metrics = {k: v for k, v in (cfo_r or {}).items() if isinstance(v, (int, float))}
+            # The figures of an agent are in its summary; the numbers beside it (`min_confidence`) measure the run.
+            summary = cfo_r.get(f"{req.agent}_summary") or {}
+            metrics = {k: v for k, v in summary.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
 
         if not metrics:
             return {"ok": False, "reason": f"{req.agent} icin metrik bulunamadi"}

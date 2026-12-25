@@ -1,5 +1,7 @@
 # Benchmark Integration Checklist — Developer Guide
 
+> Not (25 Aralık 2026): `app/services/benchmark_utils.py` silindi; üretimde çağıranı yoktu. Aşağıdaki örnekler artık çalışmaz.
+
 Use this checklist to integrate benchmarks into your agent code and dashboards.
 
 ---

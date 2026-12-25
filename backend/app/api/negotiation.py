@@ -65,7 +65,7 @@ async def run_consensus(
     - escalate:  Force escalation (human review required)
 
     Response includes:
-    - agreement_score: 0–1 (higher = more agreement)
+    - agreement_score: 0–1 (higher = more agreement); null when too few agents have data to compare
     - winning_view: the dominant claim
     - dissenting_views: minority claims
     - conflicts: list of detected claim conflicts

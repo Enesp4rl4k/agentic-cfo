@@ -1,5 +1,7 @@
 # TCMB + BDDK Benchmark Integration — Delivery Summary
 
+> Not (25 Aralık 2026): `app/services/benchmark_utils.py` silindi; üretimde çağıranı yoktu. Aşağıdaki örnekler artık çalışmaz.
+
 **Status**: ✅ COMPLETE  
 **Date**: 2026-07-23  
 **Coverage**: 95%+ across all C-suite agents  

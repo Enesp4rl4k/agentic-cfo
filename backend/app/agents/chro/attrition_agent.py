@@ -14,6 +14,7 @@ from typing import Any
 from app.agents.chro.state import CHROState, CHROStepLog
 from app.agents.narrative_guard import labels_skipped_ai_step
 from app.core.financial import format_currency_try
+from app.services.agent_figures import ASSUMED_REPLACEMENT_COST_TRY, REPLACEMENT_COST_NOTE
 from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
@@ -159,9 +160,8 @@ def _compute_attrition_metrics(departures: list[dict[str, Any]]) -> dict[str, An
     ]
     involuntary_rate = len(involuntary) / total_departures if total_departures > 0 else 0
 
-    # Cost estimation (rough)
-    # Assuming avg replacement cost = 6-9 months salary for mid-level
-    replacement_cost_estimate = total_departures * 75_000 * 100  # ~75k per departure, in cents
+    # Not measured: a fixed amount per departure, said beside every place the total is shown.
+    replacement_cost_estimate = total_departures * ASSUMED_REPLACEMENT_COST_TRY * 100
 
     return {
         "total_departures": total_departures,
@@ -213,7 +213,8 @@ def _build_attrition_alerts(metrics: dict[str, Any]) -> list[dict[str, str]]:
     if cost > 1_000_000 * 100:  # > 1,000,000 lira
         alerts.append({
             "level": "warning",
-            "message": f"Estimated replacement cost: {format_currency_try(cost)} — consider retention programs"
+            "message": f"Ayrılan çalışanların yerini doldurma maliyeti: {format_currency_try(cost)} "
+                       f"({REPLACEMENT_COST_NOTE}). Çalışanı elde tutma programlarını değerlendirin."
         })
 
     return alerts

@@ -112,13 +112,14 @@ def compute_health_score(snapshot: CompanySemanticSnapshot) -> tuple[int | None,
             n = _num(val)
             contrib = 0.0 if n is None else min(max(n / 3.0, 0.0), 1.0)
         elif mid == "tech.health_score":
+            # The CTO score counts problems: 0 is the healthiest, 10 the worst (`cto/orchestrator`).
             n = _num(val)
             if n is None:
                 contrib = 0.5
             elif n <= 10:
-                contrib = n / 10.0
+                contrib = 1.0 - (n / 10.0)
             else:
-                contrib = n / 100.0
+                contrib = 1.0 - min(n / 100.0, 1.0)
         elif mid == "people.attrition_rate":
             n = _num(val)
             if n is None:

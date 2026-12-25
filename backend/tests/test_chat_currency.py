@@ -127,7 +127,7 @@ def test_ceo_no_currency_in_the_summary_is_bare_and_unknown() -> None:
 
 def test_infrastructure_cost_states_no_currency() -> None:
     ctx = _build_executive_context(cto_result={"infra": {"total_cost_cents": 12_000_00, "waste_estimate_cents": 1_000_00}})
-    assert "Infrastructure Cost: 12,000/month" in ctx and LIRA not in ctx
+    assert "Infrastructure Cost: 12,000 (total of the billed period)" in ctx and "/month" not in ctx and LIRA not in ctx
     assert "currency not stated" in ctx
 
 

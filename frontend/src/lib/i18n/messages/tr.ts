@@ -1317,6 +1317,7 @@ export const tr: MessageTree = {
       body: {
         totalSpend: "Toplam harcama",
         estWaste: "Tahmini israf",
+        wasteAssumption: "Tutarlar faturadaki bütün ayların toplamıdır. İsraf tahminidir; varsayım: test ve geliştirme ortamı maliyetinin %60'ı azaltılabilir.",
         momChange: "Aylık değişim",
         drivers: "Sürücüler",
         services: "servis",
@@ -1452,6 +1453,7 @@ export const tr: MessageTree = {
         earlyRate: "Erken Ayrılma (<6 ay)",
         unknownTenure: "Ayrılanlardan {count} kişinin çalışma süresi bilinmiyor; erken ayrılma oranına katılmadı.",
         attritionCost: "Çalışan Kaybı Maliyeti (tahmini)",
+        attritionCostAssumption: "Çalışan kaybı maliyeti tahmini — varsayım: kişi başı 75.000 TL.",
         topDepartureReasons: "Başlıca Ayrılma Nedenleri",
         totalPayroll: "Toplam Bordro",
         avgSalary: "Ortalama Maaş",

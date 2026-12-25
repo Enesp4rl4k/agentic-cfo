@@ -1,4 +1,6 @@
 """
+
+> Not (25 Aralık 2026): `app/services/benchmark_utils.py` silindi; üretimde çağıranı yoktu. Aşağıdaki örnekler artık çalışmaz.
 Benchmark Integration Setup Guide
 
 This document explains how to set up and use the TCMB + BDDK benchmark

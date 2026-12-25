@@ -435,11 +435,11 @@ async def _run_auto_consensus(*, org_id: str, ctx: Any, db: Any) -> None:
                 )
                 conflict_n = len(getattr(result, "conflicts", None) or [])
                 logger.info(
-                    "Auto-consensus topic=%s org=%s conflicts=%d agreement=%.2f",
+                    "Auto-consensus topic=%s org=%s conflicts=%d agreement=%s",
                     topic,
                     org_id,
                     conflict_n,
-                    float(getattr(result, "agreement_score", 0) or 0),
+                    result.agreement_score,  # None: too few claims to compare
                 )
             except Exception as topic_exc:
                 logger.debug("Auto-consensus topic=%s failed: %s", topic, topic_exc)

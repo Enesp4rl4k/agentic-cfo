@@ -89,6 +89,20 @@ function renderSections() {
   );
 }
 
+describe("Tahmini israfın varsayımı", () => {
+  const note = /varsayım: test ve geliştirme ortamı maliyetinin %60'ı/;
+
+  it("israf varken ekranda yazar", () => {
+    render(<InfraSection data={infra} />);
+    expect(screen.getByText(note)).toBeInTheDocument();
+  });
+
+  it("israf yokken yazmaz", () => {
+    render(<InfraSection data={{ ...infra, waste_estimate_cents: 0 }} />);
+    expect(screen.queryByText(note)).toBeNull();
+  });
+});
+
 describe("CTO bölüm başlıkları", () => {
   afterEach(() => {
     orgState.locale = "tr-TR";
