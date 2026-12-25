@@ -69,6 +69,7 @@ async def test_the_ceo_layer_says_the_period_and_the_assumption(dates, amount, b
         shown = {m["label"]: m for m in deck["slides"][slide]["key_metrics"]}[label]
         assert shown["value"] == f"{amount}K ({basis})"
         assert "Pisti" not in shown.get("sub", "")
+    assert {m["label"]: m for m in deck["slides"][2]["key_metrics"]}["Cloud Israfı"]["sub"].startswith("Tasarruf: 13000")
     assert f"{amount}K ({basis})" in deck["one_page_summary"]
 
 

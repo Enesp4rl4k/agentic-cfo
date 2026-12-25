@@ -63,6 +63,7 @@ from app.agents.ceo.cross_risk_coverage import assessed_cross_risks
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
 from app.core.clock import business_month
 from app.core.log_safe import exc_summary
+from app.services.cloud_waste import tech_waste_amount
 from app.services.job_state import step_failed_message
 from app.services.runway_display import view_from_fin
 
@@ -257,8 +258,10 @@ def _build_slides(
     })
 
     # ── Slide 3: Technology Health & Risk Matrix ────────────────────────────
-    infra_waste = tech.get("infra_waste_cents") or 0
-    infra_cost = tech.get("infra_cost_cents", 0)
+    # Both of a month when the bill's months are known, else both of the whole bill.
+    infra_waste = tech_waste_amount(tech)[0]
+    monthly_cost = tech.get("infra_cost_monthly_cents")
+    infra_cost = tech.get("infra_cost_cents", 0) if monthly_cost is None else monthly_cost
     waste_text = _waste_text(tech)
     waste_opp = _quantify_impact(
         "Cloud Tasarrufu", infra_waste / 100, infra_cost / 100 * 0.05, "", is_cost=True
