@@ -17,7 +17,7 @@ async def _events(client) -> list[TemporalAnalysisEvent]:
 
 async def test_the_stored_cfo_report_is_recorded():
     async with bellek_istemcisi() as client:
-        headers, _, report = await company_with_report(client)
+        headers, _, _report = await company_with_report(client)
         r = await client.post(URL, json={"agent": "cfo", "period": "2026-06"}, headers=headers)
         assert r.status_code == 200 and r.json()["ok"], r.text
         [event] = await _events(client)

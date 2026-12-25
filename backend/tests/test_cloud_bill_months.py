@@ -9,7 +9,11 @@ from app.agents.ceo.board_deck_agent import run_board_deck_agent
 from app.agents.ceo.state import DEFAULT_CEO_RUN_CONFIG
 from app.agents.ceo.strategic_priorities_agent import _build_priorities_from_risks
 from app.agents.ceo.synthesis_agent import _condense_tech_summary, _detect_cross_risks
-from app.agents.cto.infra_agent import _build_infra_alerts, _compute_infra_metrics, _parse_billing_csv
+from app.agents.cto.infra_agent import (
+    _build_infra_alerts,
+    _compute_infra_metrics,
+    _parse_billing_csv,
+)
 
 SHORT_RUNWAY = {"cash_runway_months": 2.0, "runway_basis": "known", "runway_proven": True, "monthly_burn_cents": 100_000_00}
 
