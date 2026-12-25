@@ -10,6 +10,7 @@ import {
   Play, BarChart3, Clock, ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AssumedTag } from "@/components/ui/assumed-tag";
 import { apiClient } from "@/lib/api/client";
 import { useFullContext } from "@/hooks/useCompanyContext";
 import { useI18n } from "@/hooks/useI18n";
@@ -176,6 +177,7 @@ function DomainImpactCard({ impact }: { impact: DomainImpact }) {
             {impact.impact_level.toUpperCase()}
           </span>
           <span className="text-lg font-bold tabular-nums">{impact.impact_score}</span>
+          <AssumedTag />
         </div>
       </div>
 
@@ -195,7 +197,7 @@ function DomainImpactCard({ impact }: { impact: DomainImpact }) {
       <div className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground">
         <Clock className="h-3 w-3" aria-hidden="true" />
         <span>
-          {cas.result.timeToImpact.replace("{weeks}", String(impact.time_to_impact_weeks))}
+          {cas.result.timeToImpact.replace("{weeks}", String(impact.time_to_impact_weeks))} <AssumedTag />
         </span>
       </div>
 
@@ -487,11 +489,12 @@ export default function CascadeSimulatorPage() {
                     <p className={cn("text-3xl font-bold tabular-nums", overallRiskColor(result.overall_risk_level))}>
                       {result.overall_risk_score}
                     </p>
+                    <AssumedTag />
                     <p className={cn("text-xs font-semibold uppercase", overallRiskColor(result.overall_risk_level))}>
                       {cas.result.riskLevel.replace("{level}", result.overall_risk_level.toUpperCase())}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {cas.result.recovery.replace("{weeks}", String(result.estimated_recovery_weeks))}
+                      {cas.result.recovery.replace("{weeks}", String(result.estimated_recovery_weeks))} <AssumedTag />
                     </p>
                   </div>
                 </div>

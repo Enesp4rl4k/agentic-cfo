@@ -153,6 +153,9 @@ class CascadeScenario:
 
 MONTH_COUNT = "ay sayısı"
 
+# Written beside every figure that comes from a fixed coefficient in this module, not from the company's data.
+ASSUMED = "(tahmini — genel varsayım)"
+
 
 def covered_months(pnl: dict[str, Any], cashflow: dict[str, Any]) -> int | None:
     """How many months the report's totals cover: the months of its own cash series, never an assumed twelve.
@@ -472,7 +475,7 @@ class CascadeSimulator:
             description=(
                 "Nakit krizinde işe alım durdurulur, belirsizlik attrition'ı artırır."
                 + (
-                    f" Tahmini {affected_headcount} çalışan ayrılabilir."
+                    f" Tahmini {affected_headcount} çalışan ayrılabilir {ASSUMED}."
                     if affected_headcount is not None else " Çalışan sayısı bilinmiyor."
                 )
             ),
@@ -501,7 +504,7 @@ class CascadeSimulator:
             triggered_by="cfo",
             delay_months=1.5,
             description=(
-                f"Teknoloji bütçesi %{tech_budget_cut*100:.0f} kesilebilir. "
+                f"Teknoloji bütçesi %{tech_budget_cut*100:.0f} kesilebilir {ASSUMED}. "
                 f"Teknik borç birikir, yeni özellik geliştirme yavaşlar."
             ),
             quantified_impact={
@@ -529,7 +532,7 @@ class CascadeSimulator:
             triggered_by="cfo",
             delay_months=1.0,
             description=(
-                f"Pazarlama bütçesi %{marketing_cut*100:.0f} kesiliyor. "
+                f"Pazarlama bütçesi %{marketing_cut*100:.0f} kesiliyor {ASSUMED}. "
                 f"CAC artacak, büyüme yavaşlayacak."
             ),
             quantified_impact={
@@ -711,7 +714,7 @@ class CascadeSimulator:
             delay_months=0.0,
             description=(
                 f"{role.upper()} kaybı {str(cfg['primary']).upper()} fonksiyonunu "
-                "ciddi biçimde sekteye uğratır. Geçiş süresi 3-6 ay."
+                f"ciddi biçimde sekteye uğratır. Geçiş süresi 3-6 ay {ASSUMED}."
             ),
             quantified_impact={
                 "transition_months": 4,
@@ -771,7 +774,7 @@ class CascadeSimulator:
             delay_months=0.0,
             description=(
                 f"Kur %{usd_try_increase_pct:.0f} artışı + %{inflation_pct:.0f} enflasyon. "
-                + (f"Opex aylık {_money(opex_increase, self.currency)} artacak." if opex_increase is not None
+                + (f"Opex aylık {_money(opex_increase, self.currency)} artacak {ASSUMED}." if opex_increase is not None
                    else f"Aylık opex artışı hesaplanmadı (eksik: {MONTH_COUNT}).")
             ),
             quantified_impact={
@@ -931,9 +934,9 @@ class CascadeSimulator:
         chain_str = " → ".join(critical_path[:3]) if critical_path else ""
         return (
             f"Senaryo: {trigger_desc}. "
-            f"Risk seviyesi {risk_label} ({base.overall_risk_score:.0f}/100). "
+            f"Risk seviyesi {risk_label} ({base.overall_risk_score:.0f}/100) {ASSUMED}. "
             f"Etkilenen alanlar: {', '.join(affected_tr)}. "
-            f"Tahmini toparlanma süresi: {base.recovery_months:.0f} ay. "
+            f"Tahmini toparlanma süresi: {base.recovery_months:.0f} ay {ASSUMED}. "
             + (f"Kritik yol: {chain_str}. " if chain_str else "")
             + "Acil önlemler için domain bazlı mitigasyon listesini inceleyin."
         )

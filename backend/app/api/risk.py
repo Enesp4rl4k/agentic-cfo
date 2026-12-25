@@ -79,6 +79,10 @@ class CascadeResult(BaseModel):
     estimated_recovery_weeks: int
 
 
+# Written beside a figure this module makes from the chosen severity and its fixed coefficients.
+_ASSUMED = "(tahmini — genel varsayım)"
+
+
 def _severity_multiplier(severity: str) -> float:
     return {"low": 0.3, "medium": 0.6, "high": 0.85, "critical": 1.0}.get(severity, 0.85)
 
@@ -244,7 +248,7 @@ def _simulate_cascade(req: CascadeRequest) -> CascadeResult:
                 domain="CFO / Finance",
                 impact_level=_impact_level(int(75 * mult)),
                 impact_score=int(75 * mult),
-                primary_effect=f"Gelirde tahmini %{int(drop_pct*100)} düşüş — nakit akışı bozuluyor",
+                primary_effect=f"Gelirde tahmini %{int(drop_pct*100)} düşüş {_ASSUMED} — nakit akışı bozuluyor",
                 secondary_effects=["Bütçe revizyonu gerekli", "Profitability hedefleri kaçırılabilir"],
                 recommended_actions=["Gelir tahminini revize et", "Gider kısma planı hazırla"],
                 time_to_impact_weeks=2,
@@ -302,7 +306,7 @@ def _simulate_cascade(req: CascadeRequest) -> CascadeResult:
             "COO: Kapasite planı revize gerekiyor → Operasyonel uyarlama",
             "CTO: Yatırım öncelikleri değişiyor → Roadmap revizyonu",
         ]
-        exec_summary = f"Gelir düşüşü senaryosu: %{int(drop_pct*100)} gelir kaybı beklentisiyle CMO ve CFO en hızlı etkileniyor."
+        exec_summary = f"Gelir düşüşü senaryosu: %{int(drop_pct*100)} gelir kaybı {_ASSUMED} ile CMO ve CFO en hızlı etkileniyor."
         recovery_weeks = 12
 
     else:

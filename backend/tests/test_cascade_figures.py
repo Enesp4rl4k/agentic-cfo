@@ -11,6 +11,8 @@ import pytest
 
 from app.services.cascade_simulator import CascadeSimulator, TriggerType
 
+LABEL = "tahmini — genel varsayım"
+
 
 def months(n: int) -> dict[str, Any]:
     """A stored cash series of `n` consecutive months starting in January 2025."""
@@ -200,3 +202,48 @@ async def test_the_company_report_feeds_the_bridge_its_people_cash_and_basis(mon
     chro = next(i for i in crisis["cascade_result"]["domain_impacts"] if i["domain"] == "chro")
     assert "at_risk_headcount" in chro["quantified_impact"]
     assert body["baseline_basis"]["basis"] == "known"
+
+
+# ── g. a figure made by a fixed coefficient carries its label in the text itself ────────────────────────────────
+
+def _sentence(text: str, needle: str) -> str:
+    return next(s for s in text.split(". ") if needle in s)
+
+
+def test_coefficient_figures_are_labelled_where_they_are_written() -> None:
+    sim = CascadeSimulator(pnl={"revenue": 1_200_000, "total_opex": 1_800_000, "currency": "TRY"},
+                           cashflow=months(12), chro_data={"total_headcount": 100})
+    crisis = sim.simulate(TriggerType.CASH_CRISIS, runway_months=1.0)
+    assert LABEL in _sentence(impact(crisis, "chro").description, "çalışan ayrılabilir")
+    assert LABEL in _sentence(impact(crisis, "cto").description, "Teknoloji bütçesi")
+    assert LABEL in _sentence(impact(crisis, "cmo").description, "Pazarlama bütçesi")
+    shock = sim.simulate(TriggerType.MARKET_SHOCK, usd_try_increase_pct=30, inflation_pct=50)
+    assert LABEL in _sentence(impact(shock, "cfo").description, "artacak")
+    leaver = sim.simulate(TriggerType.KEY_PERSON_LOSS, role="cto")
+    assert LABEL in _sentence(impact(leaver, "cto").description, "Geçiş süresi")
+    for result in (crisis, shock, leaver):
+        assert LABEL in _sentence(result.executive_summary, "/100")
+        assert LABEL in _sentence(result.executive_summary, "toparlanma")
+
+
+def test_the_alert_text_carries_the_label() -> None:
+    from app.services.alert_basis import cascade_alert_text
+
+    sim = CascadeSimulator(pnl={"revenue": 1_200_000}, cashflow=months(12), monthly_burn=10_000_00)
+    body, _ = cascade_alert_text(sim.simulate(TriggerType.CASH_CRISIS, runway_months=1.0), None, 80.0)
+    assert LABEL in _sentence(body, "/100") and LABEL in _sentence(body, "toparlanma")
+
+
+def test_a_companys_own_figure_is_not_called_an_assumption() -> None:
+    """Revenue × the user's own drop rate is not a coefficient of ours."""
+    result = _company("TRY").simulate(TriggerType.REVENUE_DROP, drop_pct=0.3)
+    assert LABEL not in impact(result, "cfo").description
+
+
+async def test_the_severity_based_drop_is_labelled() -> None:
+    from app.api.risk import CascadeRequest, _simulate_cascade
+
+    result = _simulate_cascade(CascadeRequest(trigger_type="revenue_drop", trigger_description="x", severity="high"))
+    finance = next(d for d in result.domain_impacts if d.domain.startswith("CFO"))
+    assert "%25" in finance.primary_effect and LABEL in finance.primary_effect
+    assert LABEL in result.executive_summary
