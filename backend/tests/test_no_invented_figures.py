@@ -89,6 +89,15 @@ def test_the_health_of_the_deck_is_read_from_a_known_margin(margin, health):
     assert BoardDeckPDFBuilder().build_pdf(deck)[:4] == b"%PDF"
 
 
+@pytest.mark.parametrize("pnl", [{}, {"net_margin": None}, {"revenue": 0, "net_income": -5_000_00, "net_margin": 0.0}])
+def test_a_deck_without_a_margin_states_no_health(pnl):
+    """With no revenue the pipeline writes a margin of 0.0, which was scored as 50 "watch"."""
+    deck = _board_deck_from("A", "2026-05", {"pnl": pnl}, None)  # type: ignore[arg-type]
+    assert deck["health_score"] is None and deck["health_label"] is None
+    text = pdf_text(BoardDeckPDFBuilder().build_pdf(deck))
+    assert "Company Health: Veri yok" in text and "0.0%" not in text
+
+
 # ── The CEO synthesis and its deck ────────────────────────────────────────────
 
 async def _deck(client, cross: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
