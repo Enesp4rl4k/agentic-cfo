@@ -22,7 +22,9 @@ from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
 from app.services.job_state import step_failed_message
+from app.services.report_units import KurusCfo
 from app.services.runway_display import runway_for_display, view_from_fin
+from app.services.velocity_trend import known_trend
 
 logger = logging.getLogger(__name__)
 
@@ -532,8 +534,8 @@ _RUNWAY_RISKS = frozenset({
 })
 
 
-def _condense_financial_summary(cfo_state: dict[str, Any]) -> dict[str, Any]:
-    """Extract CEO-relevant financial KPIs from CFO pipeline output."""
+def _condense_financial_summary(cfo_state: KurusCfo) -> dict[str, Any]:
+    """Extract CEO-relevant financial KPIs from CFO figures in kuruş (`report_units` converts a stored report)."""
     pnl      = cfo_state.get("pnl") or {}
     cashflow = cfo_state.get("cashflow") or {}
     forecast = cfo_state.get("forecast") or {}
@@ -588,6 +590,10 @@ def _condense_financial_summary(cfo_state: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _share(part: float | None, whole: float | None) -> float | None:
+    return part / whole if part is not None and whole else None
+
+
 def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
     """Extract CEO-relevant tech KPIs from CTO pipeline output."""
     infra     = cto_state.get("infra") or {}
@@ -600,20 +606,18 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
     not_computed = [name for name, section in (("debt_score", tech_debt), ("avg_velocity", velocity))
                     if section.get(name) is None]
 
-    # As in the financial summary: the rules compare these with numbers, so an unmeasured one is 0 and named.
-    not_computed = [name for name, section in (("debt_score", tech_debt), ("avg_velocity", velocity))
-                    if section.get(name) is None]
-
     return {
         "figures_not_computed":  not_computed,
         "overall_health_score":  summary.get("overall_health_score", 0),
         "infra_cost_cents":      infra.get("total_cost_cents", 0),
         "infra_waste_cents":     infra.get("waste_estimate_cents", 0),
+        "infra_waste_pct":       _share(infra.get("waste_estimate_cents"), infra.get("total_cost_cents")),
         "debt_score":            tech_debt.get("debt_score", 0),
         "mttr_hours":            incidents.get("mttr_hours"),
         "sla_breach_pct":        incidents.get("sla_breach_pct", 0),
         "avg_velocity":          velocity.get("avg_velocity", 0),
-        "velocity_trend":        velocity.get("velocity_trend"),  # None = no sprint data, not "flat"
+        "sprints_analyzed":      velocity.get("sprints_analyzed"),
+        "velocity_trend":        known_trend(velocity),
         "top_risks":             summary.get("top_risks", [])[:5],
         "narrative":             summary.get("narrative", ""),
     }
@@ -653,6 +657,7 @@ def _condense_ops_summary(coo_state: dict[str, Any]) -> dict[str, Any]:
         "process_efficiency_score":    processes.get("efficiency_score", 0.0),
         "avg_utilization_rate":        resources.get("avg_utilization_rate", 0.0),
         "sla_breach_rate":             sla.get("sla_breach_rate", 0.0),
+        "sla_compliance":              sla.get("sla_compliance"),
         "avg_nps_score":               sla.get("avg_nps_score", 0.0),
         "bottleneck_process":          processes.get("bottleneck_process"),
         "overutilized_teams":          resources.get("overutilized_teams", []),
@@ -677,6 +682,7 @@ def _condense_hr_summary(chro_state: dict[str, Any]) -> dict[str, Any]:
         "replaced_rate": attrition.get("replaced_rate", 0.0),
         "total_annual_comp": compensation.get("total_annual_comp", 0),
         "equity_penetration": compensation.get("equity_penetration", 0.0),
+        "market_compared_count": compensation.get("market_compared_count"),
         "below_market_count": compensation.get("below_market_count", 0),
         "above_market_count": compensation.get("above_market_count", 0),
         "top_risks": summary.get("top_risks", [])[:5],

@@ -163,6 +163,8 @@ async def run_ceo_analysis(
                 "strategic_priorities": result.get("strategic_priorities") or [],
                 "board_deck":           result.get("board_deck"),
                 "okr_status":           result.get("okr_status"),
+                "swot":                 result.get("swot_matrix"),
+                "swot_domains":         result.get("swot_domains"),
                 "logs":                 logs_serializable,
                 "error":                result.get("error"),
             },
@@ -530,6 +532,8 @@ async def run_ceo_from_job(
             "strategic_priorities": ceo_result.get("strategic_priorities") or [],
             "board_deck":           ceo_result.get("board_deck"),
             "okr_status":           ceo_result.get("okr_status"),
+            "swot":                 ceo_result.get("swot_matrix"),
+            "swot_domains":         ceo_result.get("swot_domains"),
             "sources_used":         [
                 {"domain": s.domain, "source_type": s.source_type, "filename": s.filename}
                 for s in sources
@@ -563,13 +567,7 @@ async def synthesize_ceo_from_context(
         raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
     org_id = current_user.org_id
 
-    from app.agents.ceo.orchestrator import (
-        DEFAULT_CEO_RUN_CONFIG,
-        node_board_deck,
-        node_condense_summaries,
-        node_strategic_priorities,
-        node_synthesis,
-    )
+    from app.agents.ceo.from_context import agents_used, result_of, synthesize_from_context
     from app.services.company_context import get_company_context
 
     # Load company context
@@ -586,43 +584,13 @@ async def synthesize_ceo_from_context(
 
     job_id = str(uuid.uuid4())
 
-    # Build initial CEOState from CompanyContext results
-    # This bypasses the pipeline fan-out step entirely
-    initial_state: dict[str, Any] = {
-        "job_id": job_id,
-        "company_name": ctx.company_name,
-        "logs": [],
-        "min_confidence": 1.0,
-        "awaiting_review": False,
-        # Inject all available agent results
-        "_cfo_result":        ctx.last_cfo_result  or {},
-        "_cto_result":        ctx.last_cto_result  or {},
-        "_cmo_result":        ctx.last_cmo_result  or {},
-        "_coo_result":        ctx.last_coo_result  or {},
-        "_chro_result":       ctx.last_chro_result or {},
-        "_risk_result":       ctx.last_risk_result or {},
-        "_audit_result":      ctx.last_audit_result or {},
-        "_compliance_result": ctx.last_compliance_result or {},
-    }
-
-    config = {"configurable": {"ceo_run_config": DEFAULT_CEO_RUN_CONFIG}}
-
     try:
-        # Step 1: Condense summaries from all agent results
-        state = await node_condense_summaries(initial_state, config)  # type: ignore[arg-type]
-
-        # Step 2: Cross-domain synthesis (detect cross-risks)
-        state = await node_synthesis(state, config)  # type: ignore[arg-type]
-
-        # Step 3: Strategic priorities
-        state = await node_strategic_priorities(state, config)  # type: ignore[arg-type]
-
-        # Step 4: Board deck
-        state = await node_board_deck(state, config)  # type: ignore[arg-type]
-
+        state = await synthesize_from_context(ctx, job_id=job_id)
     except Exception:
         logger.exception("CEO context synthesis failed for org=%s", org_id)
         raise HTTPException(status_code=500, detail="CEO sentezi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
+
+    result = result_of(state)
 
     # Save CEO result back to CompanyContext
     try:
@@ -633,19 +601,9 @@ async def synthesize_ceo_from_context(
         await write_derived_result(
             db, org_id, "ceo",
             {
-                "financial_summary":    state.get("financial_summary"),
-                "tech_summary":         state.get("tech_summary"),
-                "marketing_summary":    state.get("marketing_summary"),
-                "ops_summary":          state.get("ops_summary"),
-                "hr_summary":           state.get("hr_summary"),
-                "cross_risks":          state.get("cross_risks") or [],
-                "strategic_priorities": state.get("strategic_priorities") or [],
-                "board_deck":           state.get("board_deck"),
+                **result,
                 "sources": "company_context",
-                "agents_used": [
-                    a for a in ["cfo", "cto", "cmo", "coo", "chro", "risk", "audit"]
-                    if getattr(ctx, f"last_{a}_result", None) is not None
-                ],
+                "agents_used": agents_used(ctx),
             },
             parent_agent="cfo", job_id=job_id, own_confidence=state.get("min_confidence"),
         )
@@ -658,27 +616,15 @@ async def synthesize_ceo_from_context(
         if hasattr(lg, "step")
     ]
 
-    agents_used = [
-        a for a in ["cfo", "cto", "cmo", "coo", "chro", "risk"]
-        if getattr(ctx, f"last_{a}_result", None) is not None
-    ]
-
     return {
         "data": {
             "job_id":               job_id,
             "org_id":               org_id,
-            "agents_used":          agents_used,
+            "agents_used":          [a for a in agents_used(ctx) if a != "audit"],
             "awaiting_review":      state.get("awaiting_review", False),
             "min_confidence":       state.get("min_confidence"),
             "overall_health_score": _compute_overall_health(dict(state)),
-            "financial_summary":    state.get("financial_summary"),
-            "tech_summary":         state.get("tech_summary"),
-            "marketing_summary":    state.get("marketing_summary"),
-            "ops_summary":          state.get("ops_summary"),
-            "hr_summary":           state.get("hr_summary"),
-            "cross_risks":          state.get("cross_risks") or [],
-            "strategic_priorities": state.get("strategic_priorities") or [],
-            "board_deck":           state.get("board_deck"),
+            **result,
             "logs":                 logs_serializable,
             "error":                state.get("error"),
         },

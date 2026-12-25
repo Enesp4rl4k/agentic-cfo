@@ -47,6 +47,7 @@ export interface VelocityData {
 export interface CTOSummary {
   overall_health_score: number;
   component_scores: Record<string, number>;
+  missing_inputs: string[];
   top_risks: { domain: string; severity: string; message: string }[];
   quick_wins: { action: string; estimated_impact: string; effort: "low" | "medium" | "high" }[];
   narrative: string;

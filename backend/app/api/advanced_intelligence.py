@@ -47,11 +47,13 @@ def _assemble_board_deck(
     """Build a BoardDeckPDFBuilder-shaped deck dict from a CFO dashboard JSON.
 
     Reuses the same deck assembly as the TR vertical — the dashboard JSON has
-    the `pnl` / `forecast` / `anomalies` keys `_board_deck_from` reads.
+    the `pnl` / `forecast` / `anomalies` keys `_board_deck_from` reads. That one
+    takes a CFO run's own figures (kuruş); the stored dashboard is lira.
     """
     from app.agents.tr_vertical import _board_deck_from
+    from app.services.report_units import StoredCfoReport, stored_report_to_kurus
 
-    deck = _board_deck_from(company_name, period, dashboard or {}, None)
+    deck = _board_deck_from(company_name, period, stored_report_to_kurus(StoredCfoReport(dashboard or {})), None)
     if include_swot and "swot" not in deck:
         deck["swot"] = (dashboard or {}).get("swot") or {}
     if not include_kri:

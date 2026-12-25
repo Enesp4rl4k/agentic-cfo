@@ -38,6 +38,7 @@ from app.agents.cto.tech_debt_agent import run_tech_debt_agent
 from app.agents.cto.velocity_agent import run_velocity_agent
 from app.services.runway_claims import enforce
 from app.services.runway_display import view_from_fin
+from app.services.velocity_trend import known_trend
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +115,23 @@ async def node_velocity(state: CTOState, config: RunnableConfig) -> CTOState:
     return {**state, **patch}  # type: ignore[return-value]
 
 
+_TREND_PENALTY = {"down": 3.0, "flat": 1.0, "up": 0.0}
+
+
+def _missing_inputs(state: CTOState) -> list[str]:
+    """The parts of the score nobody measured: a whole component, or one figure of a component that is there."""
+    figures = {"infra": ("mom_change_pct", "infra_mom"), "tech_debt": None,
+               "incidents": ("mttr_hours", "mttr"), "velocity": ("velocity_trend", "velocity_trend")}
+    missing = []
+    for component, figure in figures.items():
+        section: dict[str, Any] = state.get(component) or {}  # type: ignore[assignment]
+        if not section:
+            missing.append(component)
+        elif figure and (known_trend(section) if component == "velocity" else section.get(figure[0])) is None:
+            missing.append(figure[1])
+    return missing
+
+
 async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
     """
     CTO Summary node — synthesizes all available agent outputs into a
@@ -161,8 +179,9 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
 
     if velocity:
         pred = velocity.get("predictability_score", 1.0)
-        trend_penalty = {"down": 3.0, "flat": 1.0, "up": 0.0}.get(velocity.get("velocity_trend", "flat"), 1.0)
-        velocity_score = min(10.0, (1 - pred) * 5 + trend_penalty)
+        # Predictability gives up to 5 points and the trend up to 3. Without a trend the first part fills the same 8.
+        trend_penalty = _TREND_PENALTY.get(known_trend(velocity) or "")
+        velocity_score = (1 - pred) * 8 if trend_penalty is None else (1 - pred) * 5 + trend_penalty
         scores["velocity"] = round(velocity_score, 1)
         for alert in velocity.get("alerts") or []:
             if alert["level"] in ("critical", "warning"):
@@ -266,6 +285,7 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
     summary = {
         "overall_health_score": overall_health,
         "component_scores": scores,
+        "missing_inputs": _missing_inputs(state),
         "top_risks": top_risks[:8],
         "quick_wins": quick_wins[:5],
         "narrative": narrative,

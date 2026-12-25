@@ -69,7 +69,7 @@ class RiskItem(BaseModel):
 class PnLNarrative(BaseModel):
     """Structured P&L narrative from CFO perspective."""
     summary: str = Field(
-        description="Finansal durumun genel değerlendirmesi (2-3 cümle, sektör kıyaslamasıyla)"
+        description="Finansal durumun genel değerlendirmesi (2-3 cümle)"
     )
     highlights: list[str] = Field(
         default_factory=list,
@@ -193,7 +193,8 @@ def _pnl_narrative_template(pnl: dict[str, Any]) -> PnLNarrative:
     """
     Deterministic narrative based on P&L data.
     Used when LLM key is not configured.
-    All thresholds are based on common Turkish KOBİ benchmarks.
+    The thresholds are the product's own warning levels. No sector figure reaches this function, so nothing here is
+    compared with a sector or an average (`api/benchmark` does that, from its own data).
     """
     cur = pnl.get("currency")  # the currency the figures are in; bare when none is stated
     revenue = pnl.get("revenue", 0) / 100
@@ -207,7 +208,7 @@ def _pnl_narrative_template(pnl: dict[str, Any]) -> PnLNarrative:
         summary = (
             f"Gelir tablosu güçlü görünüm sergilemektedir. "
             f"{fmt_amount(revenue, cur)} gelir üzerinden %{net_margin*100:.1f} net marj elde edilmiştir. "
-            f"EBITDA marjı %{ebitda_margin*100:.1f} ile sektör ortalamasının yakınındadır."
+            f"EBITDA marjı %{ebitda_margin*100:.1f} olarak hesaplanmıştır."
         )
     elif net_income > 0:
         summary = (
@@ -230,7 +231,7 @@ def _pnl_narrative_template(pnl: dict[str, Any]) -> PnLNarrative:
         ))
     elif gross_margin < 0.35:
         risks.append(RiskItem(
-            risk=f"Brüt marj %{gross_margin*100:.1f} ile ortalamanın altında — rekabetçi fiyatlandırma baskısı olabilir.",
+            risk=f"Brüt marj %{gross_margin*100:.1f} ile uyarı eşiği olan %35'in altında — rekabetçi fiyatlandırma baskısı olabilir.",
             severity="high"
         ))
 
@@ -281,7 +282,6 @@ def _pnl_narrative_template(pnl: dict[str, Any]) -> PnLNarrative:
         ] if net_income > 0 else [],
         risks=risks[:3],
         actions=actions[:4],
-        benchmark_note="Türk KOBİ sektörü median brüt marjı ~%35-40, net marjı ~%5-10 aralığındadır."
     )
 
 
@@ -558,12 +558,13 @@ async def get_pnl_narrative(
                 "Tüm metin alanlarını Türkçe yaz. "
                 "Düz metin yaz: markdown, yıldız, köşeli parantezli etiket kullanma. Sayıları Türkçe biçimle yaz (62.500; %60,5). "
                 "Somut, sayısal, eyleme dönüştürülebilir öneriler ver. "
-                "Sektör medyanı: brüt marj ~%35-40, net marj ~%5-10."
+                "Sektörle ya da ortalamayla karşılaştırma yapma: sana böyle bir veri verilmedi."
             ),
             user_prompt=f"Gelir Tablosu:\n{summary_text}",
             temperature=0.1,
             max_tokens=1024,
         )
+        narrative = narrative.model_copy(update={"benchmark_note": None})  # no sector figure was given to the model
         return enforce_model(narrative, [])  # no runway was given to the model: any it states is its own
 
     except Exception as exc:

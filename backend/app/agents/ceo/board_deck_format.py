@@ -5,6 +5,7 @@ from typing import Any
 
 from app.core.currency_totals import fmt_compact
 from app.services.runway_display import RunwayView
+from app.services.velocity_trend import MIN_TREND_SPRINTS
 
 
 def _fmt_currency(cents: int | None, currency: str | None = None) -> str:
@@ -25,6 +26,7 @@ def _fmt_pct(value: float | None, show_sign: bool = False) -> str:
 NO_DATA = "Veri yok"
 TECH_NOT_MEASURED = "Teknoloji sağlığı ölçülmedi (CTO verisi yok)."
 RISKS_NOT_ASSESSED = "Çapraz alan riskleri değerlendirilmedi (yeterli veri yok)."
+FINANCE_NOT_AVAILABLE = "Finansal veri yok (CFO verisi yok)."
 
 
 def _figure(summary: dict[str, Any], name: str) -> float | None:
@@ -40,13 +42,14 @@ def _or_no_data(value: float | None, text: str) -> str:
     return NO_DATA if value is None else text.format(value)
 
 
-def _vs_current(fin: dict[str, Any]) -> str:
-    """The 12-month forecast against today's revenue; "no data" when either was not computed (or revenue is 0)."""
-    missing = fin.get("figures_not_computed") or ()
-    revenue, forecast = fin.get("revenue_cents"), fin.get("forecast_base_12m_cents")
-    if not revenue or forecast is None or "revenue" in missing or "forecast_base_12m" in missing:
-        return f"vs. Cari: {NO_DATA}"
-    return f"vs. Cari: {_fmt_pct(forecast / revenue - 1, show_sign=True)}"
+def _velocity_value(tech: dict[str, Any]) -> str:
+    """The trend that was computed, else why there is none."""
+    trend, count = tech.get("velocity_trend"), tech.get("sprints_analyzed")
+    if trend:
+        return str(trend).capitalize()
+    if count is not None and count < MIN_TREND_SPRINTS:
+        return f"Yeterli sprint yok ({count}/{MIN_TREND_SPRINTS})"
+    return NO_DATA
 
 
 def _margin_text(margin: float | None) -> str:
@@ -60,6 +63,19 @@ def _result_sentence(company: str, period: str, net_income: float | None, net_ma
     sign = "pozitif" if net_income > 0 else "negatif"
     margin = "net marj: veri yok" if net_margin is None else f"{_fmt_pct(net_margin)} net marj"
     return f"{company} {period} döneminde {sign} finansal performans gösteriyor ({margin}). "
+
+
+def _outlook_sentence(fin: dict[str, Any], forecast_text: str, view: RunwayView) -> str:
+    """Slide 6: the forecast and what the runway says about it. "Stable" needs both to have been computed."""
+    if not fin:
+        return FINANCE_NOT_AVAILABLE
+    known = "forecast_base_12m" not in (fin.get("figures_not_computed") or ()) and (
+        fin.get("forecast_base_12m_cents") is not None
+    )
+    said = f"12 aylık temel tahmin: {forecast_text if known else 'veri yok'}."
+    if view.level:
+        return f"{said} Pisti kısıtı birinci dereceden risk."
+    return f"{said} Finansal trajektori stabil." if known and view.months is not None else said
 
 
 def _trend_arrow(current: float | None, previous: float | None) -> str:

@@ -27,6 +27,7 @@ from typing import Any
 from app.agents.cto.state import CTORunConfig, CTOSkillResult, CTOState
 from app.agents.narrative_guard import labels_skipped_ai_step, narrative_guard
 from app.services.job_state import step_failed_message
+from app.services.velocity_trend import MIN_TREND_SPRINTS
 
 logger = logging.getLogger(__name__)
 
@@ -106,13 +107,14 @@ def _compute_velocity_metrics(sprints: list[dict[str, Any]]) -> dict[str, Any]:
     avg_velocity = round(statistics.mean(velocities), 1)
     velocity_std = round(statistics.stdev(velocities), 1) if n >= 2 else 0.0
 
-    # Trend: compare first third vs last third
-    trend = "flat"
-    if n >= 6:
+    # Trend: compare first third vs last third. None = not computed; "flat" is a computed answer.
+    trend: str | None = None
+    if n >= MIN_TREND_SPRINTS:
         third = n // 3
         early_avg = statistics.mean(velocities[:third])
         recent_avg = statistics.mean(velocities[-third:])
         if early_avg > 0:
+            trend = "flat"
             change = (recent_avg - early_avg) / early_avg
             if change > 0.10:
                 trend = "up"
@@ -241,7 +243,7 @@ async def _generate_velocity_narrative(
         prompt=(
             f"Analiz Edilen Sprint: {metrics['sprints_analyzed']}\n"
             f"Ortalama Velocity: {metrics['avg_velocity']} puan/sprint\n"
-            f"Velocity Trendi: {metrics['velocity_trend']}\n"
+            f"Velocity Trendi: {metrics['velocity_trend'] or 'hesaplanmadı'}\n"
             f"Öngörülebilirlik Skoru: %{metrics['predictability_score']*100:.0f}\n"
             f"Devredilen İş Oranı: %{metrics['carryover_ratio']*100:.0f}\n\n"
             f"Uyarılar:\n{alert_text}"

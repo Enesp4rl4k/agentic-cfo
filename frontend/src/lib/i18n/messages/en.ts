@@ -1234,6 +1234,9 @@ export type MessageTree = {
         noFigures: string;
         noItems: string;
         failed: string;
+        judged: string;
+        notJudged: string;
+        domainNames: { cfo: string; cto: string; cmo: string; chro: string; coo: string; risk: string; compliance: string };
       };
       body: {
         risk: string;
@@ -1298,6 +1301,8 @@ export type MessageTree = {
         trendingUp: string;
         trendingDown: string;
         stable: string;
+        notEnoughSprints: string;
+        trendNoData: string;
         avgVelocity: string;
         predictability: string;
         carryover: string;
@@ -1314,6 +1319,8 @@ export type MessageTree = {
         analyzing: string;
         runAnalysis: string;
         healthScoreHeading: string;
+        missingInputs: string;
+        missingInputNames: { infra: string; infra_mom: string; tech_debt: string; incidents: string; mttr: string; velocity: string; velocity_trend: string; };
         healthLabels: {
           good: string;
           watch: string;
@@ -6191,6 +6198,9 @@ export const en: MessageTree = {
         noFigures: "This analysis has no profit and loss figures to build a SWOT from.",
         noItems: "No SWOT item came out of this analysis's figures.",
         failed: "The SWOT could not be created.",
+        judged: "Assessed in this CEO analysis: {items}.",
+        notJudged: "Not assessed: {items}.",
+        domainNames: { cfo: "Finance", cto: "Technology", cmo: "Marketing", chro: "HR", coo: "Operations", risk: "Risk", compliance: "Compliance" },
       },
       body: {
         risk: "risk",
@@ -6258,6 +6268,8 @@ export const en: MessageTree = {
         trendingUp: "Trending up",
         trendingDown: "Trending down",
         stable: "Stable",
+        notEnoughSprints: "Not enough sprints ({count}/{min})",
+        trendNoData: "No data",
         avgVelocity: "Avg Velocity",
         predictability: "Predictability",
         carryover: "Carryover",
@@ -6275,6 +6287,8 @@ export const en: MessageTree = {
         analyzing: "Analyzing…",
         runAnalysis: "Run CTO Analysis",
         healthScoreHeading: "Technology health score",
+        missingInputs: "Calculated with missing data. Not measured: {items}.",
+        missingInputNames: { infra: "cloud cost", infra_mom: "month-over-month cloud cost", tech_debt: "technical debt", incidents: "incidents", mttr: "time to resolve incidents", velocity: "sprint velocity", velocity_trend: "velocity trend" },
         healthLabels: {
           good: "Good",
           watch: "Needs monitoring",

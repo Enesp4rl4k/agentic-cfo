@@ -1258,6 +1258,9 @@ export const tr: MessageTree = {
         noFigures: "Bu analizde SWOT çıkaracak gelir-gider rakamı yok.",
         noItems: "Bu analizin rakamlarından SWOT maddesi çıkmadı.",
         failed: "SWOT oluşturulamadı.",
+        judged: "Bu CEO analizinde değerlendirilen: {items}.",
+        notJudged: "Değerlendirilmeyen: {items}.",
+        domainNames: { cfo: "Finans", cto: "Teknoloji", cmo: "Pazarlama", chro: "İnsan kaynakları", coo: "Operasyon", risk: "Risk", compliance: "Uyumluluk" },
       },
       body: {
         risk: "risk",
@@ -1325,6 +1328,8 @@ export const tr: MessageTree = {
         trendingUp: "Yükseliyor",
         trendingDown: "Düşüyor",
         stable: "Sabit",
+        notEnoughSprints: "Yeterli sprint yok ({count}/{min})",
+        trendNoData: "Veri yok",
         avgVelocity: "Ortalama tempo",
         predictability: "Öngörülebilirlik",
         carryover: "Devreden iş",
@@ -1342,6 +1347,8 @@ export const tr: MessageTree = {
         analyzing: "Analiz yapılıyor…",
         runAnalysis: "CTO Analizini Başlat",
         healthScoreHeading: "Teknoloji sağlık puanı",
+        missingInputs: "Eksik veriyle hesaplandı. Ölçülmeyen: {items}.",
+        missingInputNames: { infra: "bulut maliyeti", infra_mom: "bulut maliyetinin aylık değişimi", tech_debt: "teknik borç", incidents: "olaylar", mttr: "olay çözüm süresi", velocity: "sprint hızı", velocity_trend: "hız eğilimi" },
         healthLabels: {
           good: "İyi",
           watch: "Takip edilmeli",

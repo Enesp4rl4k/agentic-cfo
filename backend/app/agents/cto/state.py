@@ -91,7 +91,7 @@ class CTOState(TypedDict, total=False):
     # {
     #   sprints_analyzed: int,
     #   avg_velocity: float,
-    #   velocity_trend: "up" | "flat" | "down",
+    #   velocity_trend: "up" | "flat" | "down" | None (fewer than six sprints),
     #   sprint_series: [{sprint, planned, completed, pct}],
     #   predictability_score: float,  # 0-1
     #   bottlenecks: [{area, impact}],

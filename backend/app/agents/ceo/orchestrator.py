@@ -48,6 +48,7 @@ from app.agents.ceo.synthesis_agent import (
     run_synthesis_agent,
 )
 from app.platform.policies import CONFIDENCE_AUTO_PROCEED_MIN
+from app.services.report_units import KurusCfo
 
 logger = logging.getLogger(__name__)
 
@@ -204,7 +205,7 @@ async def node_run_pipelines(state: CEOState, config: RunnableConfig) -> CEOStat
         ),
         confidence=0.95,
     ))
-    patch["_cfo_result"] = cfo_result
+    patch["_cfo_result"] = KurusCfo(cfo_result)
     patch["_cto_result"] = cto_result
     patch["_cmo_result"] = cmo_result
     patch["_coo_result"] = coo_result
@@ -214,7 +215,7 @@ async def node_run_pipelines(state: CEOState, config: RunnableConfig) -> CEOStat
 
 async def node_condense_summaries(state: CEOState, config: RunnableConfig) -> CEOState:
     """Extract CEO-relevant KPIs from raw CFO/CTO/CMO/COO/CHRO pipeline outputs."""
-    cfo_result = state.get("_cfo_result") or {}
+    cfo_result = state.get("_cfo_result") or KurusCfo({})
     cto_result = state.get("_cto_result") or {}
     cmo_result = state.get("_cmo_result") or {}
     coo_result = state.get("_coo_result") or {}

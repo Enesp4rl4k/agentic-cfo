@@ -536,62 +536,24 @@ async def _run_ceo_synthesis(org_id: str, ctx: Any, db: Any) -> None:
 
         import uuid
 
-        from app.agents.ceo.orchestrator import (
-            DEFAULT_CEO_RUN_CONFIG,
-            node_board_deck,
-            node_condense_summaries,
-            node_strategic_priorities,
-            node_synthesis,
-        )
+        from app.agents.ceo.from_context import agents_used, result_of, synthesize_from_context
 
         job_id = f"auto-ceo-{uuid.uuid4().hex[:8]}"
-
-        # Build CEOState from ALL available CompanyContext results
-        initial_state = {
-            "job_id": job_id,
-            "company_name": ctx.company_name,
-            "logs": [],
+        state = await synthesize_from_context(
+            ctx, job_id=job_id,
             # A synthesis is no surer than what it read (plan v9 §K0).
-            "min_confidence": inherited_confidence([
+            min_confidence=inherited_confidence([
                 ctx.last_cfo_result, ctx.last_cto_result, ctx.last_cmo_result, ctx.last_coo_result,
                 ctx.last_chro_result, ctx.last_risk_result, ctx.last_audit_result,
             ]),
-            "awaiting_review": False,
-            "_cfo_result":        ctx.last_cfo_result        or {},
-            "_cto_result":        ctx.last_cto_result        or {},
-            "_cmo_result":        ctx.last_cmo_result        or {},
-            "_coo_result":        ctx.last_coo_result        or {},
-            "_chro_result":       ctx.last_chro_result       or {},
-            "_risk_result":       ctx.last_risk_result       or {},
-            "_audit_result":      ctx.last_audit_result      or {},
-            "_compliance_result": ctx.last_compliance_result or {},
-        }
-
-        config = {"configurable": {"ceo_run_config": DEFAULT_CEO_RUN_CONFIG}}
-
-        # Run synthesis chain (skip pipeline fan-out — use cached results)
-        state = await node_condense_summaries(initial_state, config)  # type: ignore[arg-type]
-        state = await node_synthesis(state, config)                    # type: ignore[arg-type]
-        state = await node_strategic_priorities(state, config)         # type: ignore[arg-type]
-        state = await node_board_deck(state, config)                   # type: ignore[arg-type]
+        )
 
         # Save enriched CEO result to CompanyContext
-        agents_used = [
-            a for a in ["cfo", "cto", "cmo", "coo", "chro", "risk", "audit"]
-            if getattr(ctx, f"last_{a}_result", None) is not None
-        ]
         await write_derived_result(
             db, org_id, "ceo",
             {
-                "financial_summary":    state.get("financial_summary"),
-                "tech_summary":         state.get("tech_summary"),
-                "marketing_summary":    state.get("marketing_summary"),
-                "ops_summary":          state.get("ops_summary"),
-                "hr_summary":           state.get("hr_summary"),
-                "cross_risks":          state.get("cross_risks") or [],
-                "strategic_priorities": state.get("strategic_priorities") or [],
-                "board_deck":           state.get("board_deck"),
-                "agents_used":          agents_used,
+                **result_of(state),
+                "agents_used":          agents_used(ctx),
                 "auto_generated":       True,
                 "source_job":           job_id,
             },
@@ -599,7 +561,7 @@ async def _run_ceo_synthesis(org_id: str, ctx: Any, db: Any) -> None:
         )
         logger.info(
             "Auto-chain CEO synthesis completed for org=%s using agents=%s",
-            org_id, agents_used,
+            org_id, agents_used(ctx),
         )
 
     except Exception as exc:

@@ -36,7 +36,7 @@ from functools import partial
 from typing import Any
 
 from app.agents.ceo.board_deck_format import (
-    NO_DATA,
+    FINANCE_NOT_AVAILABLE,
     RISKS_NOT_ASSESSED,
     TECH_NOT_MEASURED,
     _figure,
@@ -44,6 +44,7 @@ from app.agents.ceo.board_deck_format import (
     _fmt_pct,
     _margin_text,
     _or_no_data,
+    _outlook_sentence,
     _quantify_impact,
     _result_sentence,
     _runway_alert,
@@ -52,7 +53,7 @@ from app.agents.ceo.board_deck_format import (
     _score_cell,
     _score_line,
     _trend_arrow,
-    _vs_current,
+    _velocity_value,
 )
 from app.agents.ceo.cross_risk_coverage import assessed_cross_risks
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
@@ -254,10 +255,9 @@ def _build_slides(
             {
                 "label": "12 Aylık Tahmin",
                 "value": fin_money(forecast_12m),
-                "sub": _vs_current(fin),
             },
         ],
-        "narrative": fin.get("narrative", "Finansal veriler mevcut. Detaylı analiz için CFO raporuna bakınız."),
+        "narrative": fin.get("narrative", "") if fin else FINANCE_NOT_AVAILABLE,
         "top_alerts": fin.get("top_alerts", [])[:2],
     })
 
@@ -265,7 +265,7 @@ def _build_slides(
     infra_waste = tech.get("infra_waste_cents") or 0
     infra_cost = tech.get("infra_cost_cents", 0)
     waste_opp = _quantify_impact(
-        "Cloud Tasarrufu", infra_waste, infra_cost * 0.05, "", is_cost=True
+        "Cloud Tasarrufu", infra_waste / 100, infra_cost / 100 * 0.05, "", is_cost=True
     )
 
     slides.append({
@@ -299,7 +299,7 @@ def _build_slides(
             },
             {
                 "label": "Hız Trendi",
-                "value": (tech.get("velocity_trend") or NO_DATA).capitalize(),
+                "value": _velocity_value(tech),
             },
         ],
         "narrative": (
@@ -401,8 +401,7 @@ def _build_slides(
             },
         ],
         "narrative": (
-            f"12 aylık temel tahmin: {fin_money(forecast_12m)}. "
-            f"{'Pisti kısıtı birinci dereceden risk.' if runway_view.level else 'Finansal trajektori stabil.'} "
+            f"{_outlook_sentence(fin, fin_money(forecast_12m), runway_view)} "
             f"{f'Cloud optimizasyonu pistiye {runway_gain_months} ay ekleyebilir.' if runway_gain_months else ''}"
         ).strip(),
     })
