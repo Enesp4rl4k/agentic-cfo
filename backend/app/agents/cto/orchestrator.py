@@ -199,7 +199,7 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
     if infra.get("waste_estimate_cents", 0) > 0:
         quick_wins.append({
             "action": "Non-production bulut ortamlarını rightsize et",
-            "estimated_impact": f"Aylık {infra['waste_estimate_cents']/100:,.0f} tasarruf",
+            "estimated_impact": f"Tahmini tasarruf {infra['waste_estimate_cents']/100:,.0f} (test/geliştirme ortamı maliyetinin %60'ı varsayımıyla)",
             "effort": "düşük",
         })
     if tech_debt.get("refactor_priorities"):
@@ -212,7 +212,7 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
     if incidents.get("trend") == "degrading":
         quick_wins.append({
             "action": "En sık olay yaşanan 3 servis için post-mortem yap",
-            "estimated_impact": "Olay sıklığını %20-30 azalt",
+            "estimated_impact": "Olay sıklığını azalt",
             "effort": "orta",
         })
 

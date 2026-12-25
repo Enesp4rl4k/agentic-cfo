@@ -137,15 +137,13 @@ def _detect_cross_risks(
 
     # ── Risk 3: High MTTR + SaaS model (revenue risk) ─────────────────────────
     if mttr is not None and mttr > 4 and fin.get("revenue_cents", 0) > 0:
-        # Estimate: 1h downtime = 0.5% of monthly revenue (rough SaaS benchmark)
-        est_impact = int(fin["revenue_cents"] * 0.005 * (mttr / 4))
         severity = "critical" if mttr > 8 else "medium"
         risks.append({
             "risk_id": "cross-mttr-revenue",
             "title": "Slow incident recovery creating customer churn risk",
             "domains": ["cfo", "cto"],
             "severity": severity,
-            "financial_impact_cents": est_impact,
+            "financial_impact_cents": 0,  # not quantified: no source for what an hour of downtime costs this company
             "tech_impact": f"MTTR {mttr:.1f}h — customer SLA likely breached during outages",
             "recommended_action": (
                 "Implement on-call runbooks and automated rollback. "
@@ -241,17 +239,16 @@ def _detect_cross_risks(
 
     # ── Risk 9 (COO): SLA breaches + revenue at risk ──────────────────────────
     if sla_breach_rate > 0.20 and fin.get("revenue_cents", 0) > 0:
-        est_churn_rev = int(fin["revenue_cents"] * sla_breach_rate * 0.1)
         severity = "critical" if sla_breach_rate > 0.40 else "high"
         risks.append({
             "risk_id": "cross-coo-sla-revenue",
             "title": "High SLA breach rate threatening customer retention",
             "domains": ["cfo", "coo"],
             "severity": severity,
-            "financial_impact_cents": est_churn_rev,
+            "financial_impact_cents": 0,  # not quantified: no source for the churn a breach causes
             "tech_impact": f"SLA breach rate {sla_breach_rate:.0%} — customers experiencing poor service",
             "recommended_action": (
-                f"SLA breach rate {sla_breach_rate:.0%} risks ~{est_churn_rev / 100:,.0f}/month in churn. "
+                f"SLA breach rate {sla_breach_rate:.0%} puts customer retention at risk. "
                 "Investigate root-cause ticket categories and implement escalation playbooks."
             ),
             "urgency": "now" if severity == "critical" else "30d",
@@ -434,7 +431,7 @@ def _detect_cross_risks(
             "title": "Multiple unmitigated critical risks threatening revenue continuity",
             "domains": ["risk", "cfo"],
             "severity": "high",
-            "financial_impact_cents": int(fin.get("revenue_cents", 0) * 0.05),
+            "financial_impact_cents": 0,  # not quantified: the register states no amount
             "tech_impact": f"{unmitigated_critical} critical risks with no mitigation controls",
             "recommended_action": (
                 f"{unmitigated_critical} critical risks unmitigated. "
@@ -545,7 +542,8 @@ def _condense_financial_summary(cfo_state: KurusCfo) -> dict[str, Any]:
     for src in [cashflow.get("alerts", []), forecast.get("alerts", [])]:
         alerts.extend(src or [])
 
-    base_scenario = (forecast.get("scenarios") or {}).get("base", {})
+    scenarios = forecast.get("scenarios") or {}
+    base_scenario = scenarios.get("base") or {}
     view = runway_for_display(forecast)
     runway = view.months
 
@@ -580,6 +578,9 @@ def _condense_financial_summary(cfo_state: KurusCfo) -> dict[str, Any]:
         **view.fin_fields(),   # basis and sentence travel with the bare number
         "monthly_burn_cents":    monthly_burn,
         "forecast_base_12m_cents": known(base_scenario, "twelve_month_net"),
+        # The forecast's own scenarios; None when it has none.
+        "forecast_optimistic_12m_cents": (scenarios.get("optimistic") or {}).get("twelve_month_net"),
+        "forecast_pessimistic_12m_cents": (scenarios.get("pessimistic") or {}).get("twelve_month_net"),
         "top_alerts":            alerts[:5],
         "narrative":             pnl.get("narrative", ""),
         # What currency the figures above are in, how that was decided, and what was left out of them

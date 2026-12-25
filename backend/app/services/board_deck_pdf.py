@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import io
 import os
-from typing import Any
+from typing import Any, cast
 
 from app.core.clock import business_today
 from app.services.runway_display import as_stored, runway_for_display
@@ -34,12 +34,36 @@ from app.core.branding import get_brand
 from app.core.currency_totals import fmt_amount
 from app.core.financial import cents_to_amount
 from app.core.interfaces import IReportExporter
+from app.services.agent_figures import NO_DATA
 from app.services.pdf_escape import rl_text
 
 
-def _fmt(cents: int | float, currency: str | None = None) -> str:
+def _fmt(cents: int | float | None, currency: str | None = None) -> str:
     """Kuruş, labelled with the currency the figures are in (`pnl["currency"]`), or bare when none is stated."""
+    if cents is None:
+        return NO_DATA
     return fmt_amount(cents_to_amount(cents), currency, 2)
+
+
+def _pct(ratio: float | None) -> str:
+    return NO_DATA if ratio is None else f"%{ratio * 100:.1f}"
+
+
+def _minus(cents: int | float | None) -> int | float | None:
+    return None if cents is None else -cents
+
+
+def _share(part: int | float | None, whole: int | float | None) -> float | None:
+    return part / whole if part is not None and whole else None
+
+
+def _ebitda(pnl: dict[str, Any], opex: int | float | None) -> int | float | None:
+    """The stated EBITDA, else gross profit less operating expenses (as the P&L agent computes it), else unknown.
+    It used to be net income x 1.15 when it was missing or zero."""
+    if pnl.get("ebitda") is not None:
+        return cast("int | float", pnl["ebitda"])
+    gross = pnl.get("gross_profit")
+    return None if gross is None or opex is None else gross - opex
 
 
 def _amount_col(currency: str | None) -> str:
@@ -57,8 +81,8 @@ class BoardDeckPDFExporter(IReportExporter):
         cashflow: dict[str, Any],
         forecast: dict[str, Any],
         output_path: str,
-        company_name: str = "ACME Holding A.Ş.",
-        period: str = "2024-Q1",
+        company_name: str = "Şirket",
+        period: str = "-",
         anomalies: list[dict[str, Any]] | None = None,
         alerts: list[dict[str, Any]] | None = None,
         **kwargs: Any,
@@ -88,8 +112,8 @@ class BoardDeckPDFExporter(IReportExporter):
         pnl: dict[str, Any],
         cashflow: dict[str, Any],
         forecast: dict[str, Any],
-        company_name: str = "ACME Holding A.Ş.",
-        period: str = "2024-Q1",
+        company_name: str = "Şirket",
+        period: str = "-",
         anomalies: list[dict[str, Any]] | None = None,
         alerts: list[dict[str, Any]] | None = None,
         **kwargs: Any,
@@ -158,14 +182,16 @@ class BoardDeckPDFExporter(IReportExporter):
         story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#2563EB"), spaceAfter=14))
 
         # ── KPI Summary Cards Table ───────────────────────────────────────────
-        rev_cents = pnl.get("revenue", 0)
-        net_cents = pnl.get("net_income", 0)
-        ebitda_cents = pnl.get("ebitda", 0) or int(net_cents * 1.15)
-        gross_margin = pnl.get("gross_margin_pct") or (pnl.get("gross_margin", 0) * 100)
+        rev_cents = pnl.get("revenue")
+        net_cents = pnl.get("net_income")
+        opex_cents = pnl.get("operating_expenses", pnl.get("total_opex"))
+        ebitda_cents = _ebitda(pnl, opex_cents)
+        margin_pct = pnl.get("gross_margin_pct")
+        gross_margin = pnl.get("gross_margin") if margin_pct is None else margin_pct / 100
 
         kpi_data = [
             ["Toplam Gelir", "Net Kâr / Zarar", "FAVÖK (EBITDA)", "Brüt Kâr Marjı"],
-            [_fmt(rev_cents, cur), _fmt(net_cents, cur), _fmt(ebitda_cents, cur), f"%{gross_margin:.1f}"],
+            [_fmt(rev_cents, cur), _fmt(net_cents, cur), _fmt(ebitda_cents, cur), _pct(gross_margin)],
         ]
         kpi_table = Table(kpi_data, colWidths=[130, 130, 130, 130])
         kpi_table.setStyle(TableStyle([
@@ -189,9 +215,7 @@ class BoardDeckPDFExporter(IReportExporter):
         story.append(Paragraph("Yönetici Özeti ve CFO Stratejik Değerlendirmesi", heading_style))
         cfo_narrative = (
             pnl.get("narrative")
-            or "Dönem finansal verileri incelendiğinde gelir hedeflerine uyum sağlanmış olup, "
-            "nakit akışı operasyonel giderleri karşılayacak düzeydedir. Maliyet optimizasyonu "
-            "ve alacak tahsilat sürelerinin yakından takibi önerilmektedir."
+            or f"Değerlendirme metni: {NO_DATA}."
         )
         story.append(Paragraph(rl_text(cfo_narrative), narrative_style))
         story.append(Spacer(1, 14))
@@ -200,11 +224,11 @@ class BoardDeckPDFExporter(IReportExporter):
         story.append(Paragraph("Gelir Tablosu Özeti (P&L)", heading_style))
         pnl_table_data = [
             ["Kalem", _amount_col(cur), "Gelire Oran"],
-            ["Brüt Satış Gelirleri", _fmt(rev_cents, cur), "%100.0"],
-            ["Satışların Maliyeti (COGS)", _fmt(-pnl.get("cogs", 0), cur), f"%{(pnl.get('cogs', 0) / max(1, rev_cents) * 100):.1f}"],
-            ["Brüt Faaliyet Kârı", _fmt(pnl.get("gross_profit", 0), cur), f"%{gross_margin:.1f}"],
-            ["Faaliyet Giderleri (OpEx)", _fmt(-pnl.get("operating_expenses", 0) or -pnl.get("total_opex", 0), cur), "%—"],
-            ["Net Dönem Kârı / (Zararı)", _fmt(net_cents, cur), f"%{(net_cents / max(1, rev_cents) * 100):.1f}"],
+            ["Brüt Satış Gelirleri", _fmt(rev_cents, cur), "%100.0" if rev_cents else NO_DATA],
+            ["Satışların Maliyeti (COGS)", _fmt(_minus(pnl.get("cogs")), cur), _pct(_share(pnl.get("cogs"), rev_cents))],
+            ["Brüt Faaliyet Kârı", _fmt(pnl.get("gross_profit"), cur), _pct(gross_margin)],
+            ["Faaliyet Giderleri (OpEx)", _fmt(_minus(opex_cents), cur), _pct(_share(opex_cents, rev_cents))],
+            ["Net Dönem Kârı / (Zararı)", _fmt(net_cents, cur), _pct(_share(net_cents, rev_cents))],
         ]
         pnl_tbl = Table(pnl_table_data, colWidths=[240, 160, 120])
         pnl_tbl.setStyle(TableStyle([
@@ -223,16 +247,15 @@ class BoardDeckPDFExporter(IReportExporter):
 
         # ── Cash Flow & Runway Section ────────────────────────────────────────
         story.append(Paragraph("Nakit Akışı ve Likidite Durumu", heading_style))
-        cf_net = cashflow.get("net_change", 0) or cashflow.get("operating", 0)
         # The one reader of a stored runway (value and basis), said as this report's own figure and date.
         runway_text = as_stored(runway_for_display(forecast).text(), kwargs.get("generated_at") or business_today().isoformat())
 
         cf_data = [
             ["Nakit Akış Kalemi", _amount_col(cur)],
-            ["İşletme Faaliyetlerinden Nakit Akışı", _fmt(cashflow.get("operating", 0), cur)],
-            ["Yatırım Faaliyetlerinden Nakit Akışı", _fmt(cashflow.get("investing", 0), cur)],
-            ["Finansman Faaliyetlerinden Nakit Akışı", _fmt(cashflow.get("financing", 0), cur)],
-            ["Net Nakit Değişimi", _fmt(cf_net, cur)],
+            ["İşletme Faaliyetlerinden Nakit Akışı", _fmt(cashflow.get("operating"), cur)],
+            ["Yatırım Faaliyetlerinden Nakit Akışı", _fmt(cashflow.get("investing"), cur)],
+            ["Finansman Faaliyetlerinden Nakit Akışı", _fmt(cashflow.get("financing"), cur)],
+            ["Net Nakit Değişimi", _fmt(cashflow.get("net_change"), cur)],
             ["Nakit ömrü", runway_text],
         ]
         cf_tbl = Table(cf_data, colWidths=[320, 200])
@@ -319,10 +342,8 @@ class BoardDeckPDFBuilder:
         lines: list[str] = []
         lines.append(f"{deck.get('company_name', 'Company')} — Board Deck")
         lines.append(f"Period: {deck.get('period', '-')}")
-        lines.append(
-            f"Health: {deck.get('health_score', '-')} "
-            f"({deck.get('health_label', 'n/a')})"
-        )
+        score = deck.get("health_score")
+        lines.append(f"Health: {NO_DATA if score is None else score} ({deck.get('health_label') or 'n/a'})")
         lines.append("")
         lines.append("Executive Summary")
         lines.append(str(deck.get("executive_summary", "")).strip() or "(none)")
@@ -379,8 +400,8 @@ class BoardDeckPDFBuilder:
 
         company = deck.get("company_name", "Company")
         period = deck.get("period", "-")
-        score = deck.get("health_score", "-")
-        label = deck.get("health_label", "n/a")
+        score = deck.get("health_score")
+        health = NO_DATA if score is None else f"<b>{rl_text(score)}</b> ({rl_text(deck.get('health_label', 'n/a'))})"
 
         story: list[Any] = [
             Paragraph(f"<b>{rl_text(company)}</b>", h1),
@@ -392,7 +413,7 @@ class BoardDeckPDFBuilder:
             Spacer(1, 8),
             HRFlowable(width="100%", thickness=1.2,
                        color=colors.HexColor("#2563EB"), spaceAfter=12),
-            Paragraph(f"Company Health: <b>{rl_text(score)}</b> ({rl_text(label)})", body),
+            Paragraph(f"Company Health: {health}", body),
             Spacer(1, 10),
         ]
 
@@ -437,8 +458,8 @@ class BoardDeckPDFBuilder:
             story.append(Paragraph("CFO Snapshot", h2))
             cfo_rows = [
                 ["Metric", "Value"],
-                ["Revenue", _fmt(pnl.get("revenue", 0), pnl.get("currency"))],
-                ["Net margin", f"{pnl.get('net_margin', 0) * 100:.1f}%"],
+                ["Revenue", _fmt(pnl.get("revenue"), pnl.get("currency"))],
+                ["Net margin", NO_DATA if pnl.get("net_margin") is None else f"{pnl['net_margin'] * 100:.1f}%"],
                 ["Nakit ömrü", as_stored(str(cfo.get("runway_basis") or "bilinmiyor"), cfo.get("runway_stated_on"))],
             ]
             cfo_tbl = Table(cfo_rows, colWidths=[250, 250])

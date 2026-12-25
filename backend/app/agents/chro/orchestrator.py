@@ -139,7 +139,7 @@ async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROSta
         quick_wins.append({
             "action": "Açık pozisyonlar için işe alım sürecini hızlandır",
             "effort": "orta",
-            "impact": f"Yerini doldurmada gecikmeyi {int(att.get('recent_departures_count', 0) * 0.3)} pozisyon azalt",
+            "impact": "Yerini doldurmadaki gecikmeyi azalt",
         })
 
     if comp.get("below_market_count", 0) > 0:
@@ -153,7 +153,7 @@ async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROSta
         quick_wins.append({
             "action": "İşe alış (onboarding) programını geliştir",
             "effort": "düşük",
-            "impact": f"Erken ayrılmaları %30 azalt (~{int(early_rate * hc.get('total_headcount', 0) * 0.3)} FTE tasarruf)",
+            "impact": "Erken ayrılmaları azalt",
         })
 
     if equity_pen < 0.50:

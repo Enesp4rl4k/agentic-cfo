@@ -202,6 +202,7 @@ def _parse_sla_csv(csv_text: str) -> list[dict[str, Any]]:
                           "resolution_date", "closed")
     response_col   = _col("response_time_hours", "response_hrs", "first_response",
                           "response_time", "time_to_first_response")
+    responded_col  = _col("first_response_at", "responded_at", "acknowledged_at")
     resolution_col = _col("resolution_time_hours", "resolution_hrs",
                           "resolution_time", "time_to_resolve", "ttfr")
     nps_col        = _col("nps", "nps_score", "satisfaction", "csat", "rating")
@@ -240,8 +241,11 @@ def _parse_sla_csv(csv_text: str) -> list[dict[str, Any]]:
                 diff_hrs = (resolved_dt - created_dt).total_seconds() / 3600
                 if resolution_hrs is None:
                     resolution_hrs = diff_hrs
-                if response_hrs is None:
-                    response_hrs = diff_hrs * 0.1  # heuristic: 10% of resolution time
+        # The first response, when the file states its time. Unwritten, it stays unknown (it used to be a tenth of the
+        # resolution time).
+        responded_dt = _parse_datetime(row.get(responded_col) or "") if responded_col else None
+        if response_hrs is None and created_dt and responded_dt and responded_dt >= created_dt:
+            response_hrs = (responded_dt - created_dt).total_seconds() / 3600
 
         try:
             nps_raw = float((row.get(nps_col) or "").replace(",", "")) if nps_col else None
@@ -269,6 +273,12 @@ def _parse_sla_csv(csv_text: str) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------
 # Pure Calculations
 # ---------------------------------------------------------------------------
+
+def _breached(t: dict[str, Any]) -> bool:
+    """Over the limit on a time the file has; an unwritten time is not a breach."""
+    limits = _SLA_THRESHOLDS.get(t["tier"], _SLA_THRESHOLDS["p3"])
+    return (t["response_hrs"] or 0) > limits["response"] or (t["resolution_hrs"] or 0) > limits["resolution"]
+
 
 def _compute_sla_metrics(tickets: list[dict[str, Any]]) -> dict[str, Any]:
     """Pure calculation -- no LLM."""
@@ -298,7 +308,7 @@ def _compute_sla_metrics(tickets: list[dict[str, Any]]) -> dict[str, Any]:
     res_times  = [t["resolution_hrs"] for t in resolved if t["resolution_hrs"] is not None]
     nps_scores = [t["nps"] for t in tickets if t["nps"] is not None]
 
-    avg_resp = sum(resp_times) / len(resp_times) if resp_times else 0.0
+    avg_resp = sum(resp_times) / len(resp_times) if resp_times else None
     avg_res  = sum(res_times) / len(res_times) if res_times else 0.0
     avg_nps  = sum(nps_scores) / len(nps_scores) if nps_scores else 0.0
 
@@ -310,17 +320,15 @@ def _compute_sla_metrics(tickets: list[dict[str, Any]]) -> dict[str, Any]:
     tier_breach: dict[str, int] = Counter()
 
     for t in resolved:
-        cat, tier  = t["category"], t["tier"]
-        thresholds = _SLA_THRESHOLDS.get(tier, _SLA_THRESHOLDS["p3"])
-        breached = (t["response_hrs"] or 0) > thresholds["response"] or \
-                   (t["resolution_hrs"] or 0) > thresholds["resolution"]
+        cat, tier = t["category"], t["tier"]
+        breached  = _breached(t)
         cat_total[cat]   += 1
         tier_total[tier] += 1
         if breached:
             breach_count      += 1
             cat_breach[cat]   += 1
             tier_breach[tier] += 1
-        if t["response_hrs"] is not None and t["resolution_hrs"] is not None:
+        if t["resolution_hrs"] is not None:   # judged on the times the file has: the response too when it is written
             timed, kept = timed + 1, kept + (not breached)
 
     breach_rate = breach_count / len(resolved) if resolved else 0.0
@@ -350,18 +358,14 @@ def _compute_sla_metrics(tickets: list[dict[str, Any]]) -> dict[str, Any]:
 
         tier_resp = [t["response_hrs"] for t in tier_resolved if t["response_hrs"] is not None]
         tier_res  = [t["resolution_hrs"] for t in tier_resolved if t["resolution_hrs"] is not None]
-        tier_breaches = sum(
-            1 for t in tier_resolved
-            if (t["response_hrs"] or 0) > _SLA_THRESHOLDS[tier_key]["response"]
-            or (t["resolution_hrs"] or 0) > _SLA_THRESHOLDS[tier_key]["resolution"]
-        )
+        tier_breaches = sum(map(_breached, tier_resolved))
         by_tier[tier_key] = {
             "label":            _TIER_LABELS.get(tier_key, tier_key.upper()),
             "tickets":          len(tier_tickets),
             "resolved":         len(tier_resolved),
             "breaches":         tier_breaches,
             "breach_rate":      round(tier_breaches / len(tier_resolved), 3) if tier_resolved else 0.0,
-            "avg_response_hrs": round(sum(tier_resp) / len(tier_resp), 1) if tier_resp else 0.0,
+            "avg_response_hrs": round(sum(tier_resp) / len(tier_resp), 1) if tier_resp else None,
             "avg_resolution_hrs": round(sum(tier_res) / len(tier_res), 1) if tier_res else 0.0,
             "sla_response_threshold":   _SLA_THRESHOLDS[tier_key]["response"],
             "sla_resolution_threshold": _SLA_THRESHOLDS[tier_key]["resolution"],
@@ -380,14 +384,8 @@ def _compute_sla_metrics(tickets: list[dict[str, Any]]) -> dict[str, Any]:
     trend = "stable"
     if len(resolved) >= 10:
         mid = len(resolved) // 2
-        first_half_breach = sum(
-            1 for t in resolved[:mid]
-            if (t["response_hrs"] or 0) > _SLA_THRESHOLDS.get(t["tier"], {}).get("response", 8)
-        ) / mid
-        second_half_breach = sum(
-            1 for t in resolved[mid:]
-            if (t["response_hrs"] or 0) > _SLA_THRESHOLDS.get(t["tier"], {}).get("response", 8)
-        ) / (len(resolved) - mid)
+        first_half_breach = sum(map(_breached, resolved[:mid])) / mid
+        second_half_breach = sum(map(_breached, resolved[mid:])) / (len(resolved) - mid)
         if second_half_breach < first_half_breach - 0.05:
             trend = "iyileşiyor"
         elif second_half_breach > first_half_breach + 0.05:
@@ -401,8 +399,8 @@ def _compute_sla_metrics(tickets: list[dict[str, Any]]) -> dict[str, Any]:
         "open_tickets":              len(open_tix),
         "sla_breach_count":          breach_count,
         "sla_breach_rate":           round(breach_rate, 4),
-        "sla_compliance":            round(kept / timed, 4) if timed else None,  # tickets with both times known
-        "avg_response_time_hours":   round(avg_resp, 2),
+        "sla_compliance":            round(kept / timed, 4) if timed else None,  # tickets with a known resolution time
+        "avg_response_time_hours":   None if avg_resp is None else round(avg_resp, 2),
         "avg_resolution_time_hours": round(avg_res, 2),
         "avg_nps_score":             round(avg_nps, 1),
         "by_tier":                   by_tier,
@@ -521,7 +519,7 @@ async def _generate_sla_narrative(metrics: dict[str, Any], settings) -> str:
             f"Aşağıdaki SLA performans verilerine göre Türkçe 3-4 cümlelik COO özeti yaz:\n\n"
             f"- Toplam bilet: {total} ({open_count} açık)\n"
             f"- SLA ihlal oranı: %{breach:.0%}\n"
-            f"- Ortalama yanıt süresi: {resp_time:.1f} saat\n"
+            f"- Ortalama yanıt süresi: {'bilinmiyor' if resp_time is None else f'{resp_time:.1f} saat'}\n"
             f"- NPS skoru: {nps:.0f}\n"
             f"- Trend: {trend}\n"
             f"- Yüksek riskli açık bilet (tahmin): {high_risk}\n\n"
