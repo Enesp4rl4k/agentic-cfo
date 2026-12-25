@@ -1266,6 +1266,7 @@ export type MessageTree = {
         okrNoScore: string;
         emptyState: string;
         synthesisFailed: string;
+        notStored: { no_company: string; read_only: string; held_for_review: string; failed: string };
         unknownError: string;
         downloadBoardDeckPdf: string;
         downloadOnePagerPdf: string;
@@ -1412,8 +1413,8 @@ export type MessageTree = {
         totalAttritions: string;
         voluntary: string;
         earlyRate: string;
-        attritionCost: string;
         unknownTenure: string;
+        attritionCost: string;
         topDepartureReasons: string;
         totalPayroll: string;
         avgSalary: string;
@@ -6234,6 +6235,12 @@ export const en: MessageTree = {
         emptyState:
           "No live CEO results yet. Upload data and complete a CFO run, or synthesize from an active CFO job. Sample CSV paste has been removed from the default path.",
         synthesisFailed: "Synthesis failed",
+        notStored: {
+          no_company: "This analysis was not saved: your account has no company. It will be gone when you reload the page.",
+          read_only: "This analysis was not saved: your role is read-only. It will be gone when you reload the page.",
+          held_for_review: "This analysis is waiting for review. It becomes the company's summary once it is approved.",
+          failed: "This analysis could not be saved. It will be gone when you reload the page.",
+        },
         unknownError: "Unknown error",
         downloadBoardDeckPdf: "Download board deck PDF",
         downloadOnePagerPdf: "Download one-pager PDF",

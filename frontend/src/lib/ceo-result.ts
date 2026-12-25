@@ -68,7 +68,12 @@ export interface CEOView {
   strategic_priorities: CEOPriorityView[];
   decision_brief: DecisionBrief | null;
   error: string | null;
+  /** Why this run is not in the company record (it is gone after a reload); null when it is kept or not said. */
+  not_stored_reason: CEONotStoredReason | null;
 }
+
+export const CEO_NOT_STORED_REASONS = ["no_company", "read_only", "held_for_review", "failed"] as const;
+export type CEONotStoredReason = (typeof CEO_NOT_STORED_REASONS)[number];
 
 function str(v: unknown, fallback = ""): string {
   return typeof v === "string" ? v : fallback;
@@ -274,5 +279,6 @@ export function normalizeCEOResult(raw: unknown): CEOView | null {
     strategic_priorities,
     decision_brief,
     error,
+    not_stored_reason: CEO_NOT_STORED_REASONS.find((r) => r === raw.not_stored_reason) ?? null,
   };
 }
