@@ -106,6 +106,7 @@ class CEOState(TypedDict, total=False):
     # [{
     #   risk_id, title, domains: [cfo|cto],
     #   severity, financial_impact_cents,
+    #   financial_impact_basis: str  (what kind of amount and over which period; amounts of different kinds are never added)
     #   tech_impact, recommended_action, urgency: now|30d|90d
     # }]
 

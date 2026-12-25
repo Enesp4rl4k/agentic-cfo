@@ -42,6 +42,8 @@ from app.agents.ceo.board_deck_format import (
     _figure,
     _fmt_currency,
     _fmt_pct,
+    _impact_text,
+    _impacts_sentence,
     _margin_text,
     _or_no_data,
     _outlook_sentence,
@@ -324,7 +326,7 @@ def _build_slides(
                 "severity": r["severity"],
                 "urgency": r.get("urgency", "90 gün"),
                 "domains": r.get("domains", []),
-                "financial_impact": _fmt_currency(r.get("financial_impact_cents", 0)),
+                "financial_impact": _impact_text(r),
                 "action": r.get("recommended_action", "")[:120],
                 "confidence": r.get("confidence"),
             }
@@ -353,14 +355,14 @@ def _build_slides(
                 "timeline": p.get("urgency", "90 gün"),
                 "effort": p.get("effort", "orta"),
                 "impact": p.get("impact", "orta"),
-                "financial_impact": _fmt_currency(p.get("financial_impact_cents", 0)),
+                "financial_impact": _impact_text(p),
                 "rationale": p.get("rationale", "")[:150],
                 "confidence": p.get("confidence"),
             }
             for i, p in enumerate(priorities[:5])
         ],
-        "narrative": f"İlk {min(5, len(priorities))} öncelik aciliyet ve mali etki ile sıralandı; "
-                     f"toplam tahmini etki: {_fmt_currency(sum(p.get('financial_impact_cents', 0) for p in priorities[:5]))}.",
+        "narrative": f"İlk {min(5, len(priorities))} öncelik aciliyet ve mali etki ile sıralandı."
+                     f"{_impacts_sentence(priorities[:5])}",
     })
 
     # ── Slide 6: 12-Month Outlook (Scenario Bands) ───────────────────────────
@@ -445,23 +447,19 @@ def _build_one_page_summary(
 
     if cross_risks:
         for r in cross_risks[:4]:
-            impact = _fmt_currency(r.get("financial_impact_cents", 0))
-            lines.append(f"  • [{r['severity'].upper():^8}] {r['title']} (Mali etki: {impact})")
+            lines.append(f"  • [{r['severity'].upper():^8}] {r['title']} (Mali etki: {_impact_text(r)})")
     elif cross_risks is None:
         lines.append(f"  • {RISKS_NOT_ASSESSED}")
     else:
         lines.append("  • Tespit edilen çapraz alan riski yok.")
 
     lines += ["", "STRATEJİK ÖNCELIKLER (İlk 5)"]
-    total_roi = 0
     for p in priorities[:5]:
-        roi = p.get("financial_impact_cents", 0)
-        total_roi += roi
-        lines.append(f"  {p.get('rank', 0)}. [{p.get('owner_role','CEO'):^6}] {p['title']} → {_fmt_currency(roi)}")
+        lines.append(f"  {p.get('rank', 0)}. [{p.get('owner_role','CEO'):^6}] {p['title']} → {_impact_text(p)}")
+    if any(p.get("financial_impact_cents") for p in priorities[:5]):
+        lines.append("  Tutarların türü ve dönemi farklıdır; toplanmaz.")
 
     lines += [
-        "",
-        f"TOPLAM TAHMİNİ ETKİ (İlk 5 Öncelik): {_fmt_currency(total_roi)}",
         "",
         "─" * 80,
         f"Hazırlanma: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}",

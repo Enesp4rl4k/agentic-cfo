@@ -15,6 +15,20 @@ def _fmt_currency(cents: int | None, currency: str | None = None) -> str:
     return fmt_compact(cents / 100, currency)
 
 
+def _impact_text(item: dict[str, Any]) -> str:
+    """The amount behind a risk or a priority with what it is: "50.0K (aylık gider)"."""
+    money, basis = _fmt_currency(item.get("financial_impact_cents")), item.get("financial_impact_basis")
+    return f"{money} ({basis})" if basis and money != "—" else money
+
+
+def _impacts_sentence(priorities: list[dict[str, Any]]) -> str:
+    """The amounts one by one. A monthly expense, a period's loss and a waste are not parts of one total."""
+    named = [f"{p['title']}: {_impact_text(p)}" for p in priorities if p.get("financial_impact_cents")]
+    if not named:
+        return ""
+    return f" Tutarlar: {'; '.join(named)}. Türleri ve dönemleri farklı olduğu için toplanmaz."
+
+
 def _fmt_pct(value: float | None, show_sign: bool = False) -> str:
     """Format percentage with optional sign."""
     if value is None:

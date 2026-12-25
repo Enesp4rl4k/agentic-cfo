@@ -111,6 +111,7 @@ def _detect_cross_risks(
             "domains": ["cfo", "cto"],
             "severity": severity,
             "financial_impact_cents": infra_waste,
+            "financial_impact_basis": "fatura döneminin toplam israfı",
             "tech_impact": "None — pure cost reduction",
             "recommended_action": (
                 f"Eliminate {monthly_savings:,.0f}/month cloud waste immediately. "
@@ -127,6 +128,7 @@ def _detect_cross_risks(
             "domains": ["cfo", "cto"],
             "severity": "high",
             "financial_impact_cents": abs(net_income),
+            "financial_impact_basis": "dönem net zararı",
             "tech_impact": f"Debt score {debt_score:.1f}/10 increases change failure rate",
             "recommended_action": (
                 "Allocate 20% of engineering capacity to debt reduction. "
@@ -195,6 +197,7 @@ def _detect_cross_risks(
             "domains": ["cfo", "cmo"],
             "severity": "critical",
             "financial_impact_cents": cac_cents,
+            "financial_impact_basis": "müşteri başına edinme maliyeti",
             "tech_impact": "None — pure go-to-market issue",
             "recommended_action": (
                 f"LTV:CAC ratio is {ltv_cac:.2f}x — pause paid acquisition. "
@@ -212,6 +215,7 @@ def _detect_cross_risks(
             "domains": ["cfo", "cmo"],
             "severity": "high" if churn_rate < 0.15 else "critical",
             "financial_impact_cents": monthly_churn_rev,
+            "financial_impact_basis": "dönem toplamı, tahmini gelir kaybı",
             "tech_impact": "Churn may indicate product-market fit or reliability issues",
             "recommended_action": (
                 f"Monthly churn {churn_rate:.0%} costs ~{monthly_churn_rev / 100:,.0f}/month. "
@@ -229,6 +233,7 @@ def _detect_cross_risks(
             "domains": ["cfo", "cmo"],
             "severity": "high",
             "financial_impact_cents": ad_spend,
+            "financial_impact_basis": "dönem reklam harcaması",
             "tech_impact": "None",
             "recommended_action": (
                 f"ROAS {roas:.2f}x with {runway:.1f} months cash runway. "
