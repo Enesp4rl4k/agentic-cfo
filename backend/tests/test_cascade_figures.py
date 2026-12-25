@@ -4,6 +4,7 @@ Each section was written red against the code before its fix (package B, 2026-12
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -143,3 +144,59 @@ async def test_missing_cash_inputs_answer_422_with_the_field_name(
             "trigger_type": "cash_crisis", "trigger_description": "x", **given})
     assert r.status_code == 422, r.text
     assert all(n in r.text for n in named) and not any(n in r.text for n in not_named)
+
+
+# ── f. the KRI bridge runs its simulations ──────────────────────────────────────────────────────────────────────
+
+LOSS = {"revenue": 1_200_000, "net_margin": -0.2, "currency": "TRY"}
+
+
+async def test_the_kri_bridge_runs_the_simulation() -> None:
+    from app.agents.orchestration.risk_cascade_bridge import run_risk_cascade_analysis
+
+    report = await run_risk_cascade_analysis(pnl=LOSS, cashflow=months(12))
+    (link,) = report["cascade_links"]
+    assert link["trigger_type"] == "revenue_drop"
+    assert link["cascade_error"] is None and link["cascade_result"]["domain_impacts"]
+    assert report["total_cascades"] == 1
+
+
+async def test_the_bridge_names_a_missing_input_and_an_unsupported_trigger() -> None:
+    from app.agents.orchestration.risk_cascade_bridge import run_risk_cascade_analysis
+
+    red = [{"name": n, "category": c, "value": 3, "unit": ""} for n, c in (("Ayrılan", "people"), ("Kesinti", "technology"))]
+    report = await run_risk_cascade_analysis(risk_result={"kris": {"breached_red": red}})
+    people, tech = report["cascade_links"]
+    assert "eksik" in people["cascade_error"] and "kilit kişi rolü" in people["cascade_error"]
+    # The simulator has no rule for an outage: an empty 0/100 result is not an answer.
+    assert tech["cascade_result"] is None and "hesabı yok" in tech["cascade_error"]
+    assert report["total_cascades"] == 0
+
+
+async def test_the_company_report_feeds_the_bridge_its_people_cash_and_basis(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services import cascade_inputs
+    from tests.api_helpers import bellek_istemcisi, kullanici
+    from tests.test_basis_handoff import block
+
+    async def ctx(org_id: str, session: Any = None) -> Any:
+        return SimpleNamespace(
+            last_cfo_result={"pnl": LOSS, "cashflow": months(12),
+                             "forecast": {"scenarios": {"base": {"runway_months": 1.0}}, "runway": block("known")}},
+            last_risk_result=None, last_chro_result={"total_headcount": 100}, last_cto_result=None,
+            last_cmo_result=None, last_coo_result=None)
+
+    async def company_runway(session: Any, org_id: str) -> Any:
+        return block("known")
+
+    monkeypatch.setattr("app.services.company_context.get_company_context", ctx)
+    monkeypatch.setattr(cascade_inputs, "company_runway", company_runway)
+    async with bellek_istemcisi() as client:
+        headers, org_id, _ = await kullanici(client, "bridge@example.com")
+        r = await client.post("/api/v1/risk-cascade/from-org", headers=headers, json={"org_id": org_id})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    crisis = next(lnk for lnk in body["cascade_links"] if lnk["trigger_type"] == "cash_crisis")
+    assert crisis["cascade_error"] is None
+    chro = next(i for i in crisis["cascade_result"]["domain_impacts"] if i["domain"] == "chro")
+    assert "at_risk_headcount" in chro["quantified_impact"]
+    assert body["baseline_basis"]["basis"] == "known"
