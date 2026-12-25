@@ -68,7 +68,8 @@ def test_cascade_simulator_reads_report_scalars_as_lira() -> None:
 
     sim = CascadeSimulator(
         pnl={"revenue": 12_000_000, "total_opex": 6_000_000},  # LIRA
-        cashflow={"net_change": -300_000},                     # LIRA
+        cashflow={"net_change": -300_000,                      # LIRA
+                  "monthly_series": [{"month": f"2025-{m:02d}"} for m in range(1, 13)]},
         forecast={"scenarios": {"base": {"runway_months": 6}}},
     )
     assert sim.monthly_revenue == 1_000_000      # 12M lira / 12 — not 10_000
