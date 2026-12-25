@@ -2909,6 +2909,7 @@ export type MessageTree = {
       counterfactual: { label: string; desc: string };
       nl: { label: string; desc: string };
     };
+    actionResult: { noAssumption: string; noAssumptionHelp: string; inFinance: string };
   };
   iliskiliTaraf: {
     title: string;
@@ -8006,6 +8007,11 @@ export const en: MessageTree = {
         label: "Natural Language",
         desc: "Ask a question like \"What happens if I hire 5 engineers?\"",
       },
+    },
+    actionResult: {
+      noAssumption: "no assumption entered",
+      noAssumptionHelp: "The optimistic and pessimistic results are calculated from your own assumption; none was entered, so only the base result exists.",
+      inFinance: "in the finance line",
     },
   },
   iliskiliTaraf: {

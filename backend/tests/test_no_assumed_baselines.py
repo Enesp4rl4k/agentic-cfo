@@ -27,6 +27,7 @@ from tests.db_helpers import gecici_oturum
 
 PNL = {"currency": "TRY", "revenue": 12_000_000_00, "total_opex": 8_000_000_00, "net_margin": 0.2,
        "opex": {"salary": 4_000_000_00, "rent": 1_000_000_00}}
+YEAR = {"net_change": 1, "monthly_series": [{"month": f"2025-{m:02d}", "net": 1} for m in range(1, 13)]}
 REPRO = {
     "pnl": {"revenue": 12_000_000, "total_opex": 18_000_000},
     "cashflow": {"net_change": -5_000_000},
@@ -124,7 +125,7 @@ async def test_scan_with_missing_inputs_sends_nothing_and_records_the_skip(db, m
 # ── what-if presets and the decision packet ─────────────────────────────────────────────────────────────────────
 
 def test_presets_never_use_a_stand_in_salary_or_churn():
-    outcomes = {o.label: o for o in compute_presets(PNL, {"net_change": 1}, {})}
+    outcomes = {o.label: o for o in compute_presets(PNL, YEAR, {})}
     hire, cut, price = outcomes["2 Kişi İşe Alma"], outcomes["Maaş %20 kesinti"], outcomes["%10 Fiyat Artışı"]
     assert hire.result is None and "maaş" in (hire.unavailable_reason or "")
     assert price.result is None and "varsayım" in (price.unavailable_reason or "")
@@ -132,8 +133,7 @@ def test_presets_never_use_a_stand_in_salary_or_churn():
 
 
 def test_decision_packet_marks_unavailable_sections_with_the_reason():
-    year = {"net_change": 1, "monthly_series": [{"month": f"2025-{m:02d}", "net": 1} for m in range(1, 13)]}
-    options = build_preset_options(PNL, year, {})
+    options = build_preset_options(PNL, YEAR, {})
     by_id = {o["id"]: o for o in options}
     assert by_id["baseline"]["available"] is True
     assert by_id["preset_1"]["available"] is False and by_id["preset_1"]["base_net_impact"] is None
@@ -151,7 +151,7 @@ def test_engine_refuses_inputs_it_does_not_have():
 
 
 def test_unknown_runway_is_not_assumed_to_be_twelve():
-    engine = CounterfactualEngine(pnl=PNL, cashflow={"net_change": -1}, forecast={})
+    engine = CounterfactualEngine(pnl=PNL, cashflow={**YEAR, "net_change": -1}, forecast={})
     assert engine.runway_months is None
     result = engine.simulate_headcount_change(delta=2, avg_monthly_salary_try=50_000, productivity_gain_pct=0.1)
     assert result.cashflow_risk != "critical"

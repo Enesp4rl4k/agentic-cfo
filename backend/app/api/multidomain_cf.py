@@ -191,7 +191,7 @@ async def multidomain_headcount(
 ) -> dict[str, Any]:
     """
     Personel degisiminin CFO + CHRO + CTO + CMO uzerindeki
-    birlesik etkisini 3 senaryoyla gosterir.
+    birlesik etkisini tek net sonucla gosterir (iyimser/kotumser taraf varsayim girilmedikce bos).
     """
     from app.services.multidomain_counterfactual import get_multidomain_cf
 

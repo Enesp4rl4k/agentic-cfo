@@ -16,7 +16,7 @@ Her simülasyon şunu döndürür:
   - Net gelir etkisi (TRY)
   - Break-even süre (ay)
   - Cashflow risk skoru
-  - 3 senaryo (iyimser / baz / kötümser)
+  - Tek (baz) sonuç; iyimser / kötümser taraf, kullanıcı kendi varsayımını girmedikçe boştur
   - Tavsiye metni (Türkçe)
 
 Kullanım:
@@ -37,9 +37,73 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.currency_totals import DEFAULT_BASE, fmt_money, normalise
 from app.services.runway_display import runway_for_display
 
 logger = logging.getLogger(__name__)
+
+
+# Pass as `target_category` to cut every operating expense line (the cost of goods sold is not one of them).
+TOTAL_OPEX = "total_opex"
+
+# An optimistic / pessimistic figure made by a fixed multiplier is nobody's estimate: the field stays, empty.
+SIDE_NOT_COMPUTED = "Bu taraf için varsayım girilmedi. Kendi varsayımınızla yeniden hesaplayabilirsiniz."
+
+
+def tl(lira: float) -> str:
+    """An amount in lira as Turkish text writes it: ₺1.234,56."""
+    return fmt_money(round(lira * 100), DEFAULT_BASE)
+
+
+def period_opex(pnl: dict[str, Any]) -> float | None:
+    """The period's operating expense: `total_opex`, or the sum of its lines (the stored report has no total)."""
+    total = pnl.get("total_opex")
+    if total is not None:
+        return float(total)
+    lines = pnl.get("opex") or {}
+    if not lines or any(v is None for v in lines.values()):
+        return None
+    return float(sum(lines.values()))
+
+
+@dataclass(frozen=True)
+class MonthlyBasis:
+    """How many months the report's totals cover, or what is missing to say an amount per month in lira."""
+
+    months: int | None
+    missing: tuple[str, ...]
+
+    @property
+    def divisor(self) -> int:
+        return self.months or 1     # only reached by figures `missing` already withholds
+
+    @property
+    def note(self) -> str:
+        return f"Aylık tutarlar {self.months} aylık kaydın ortalamasıdır (tahmini)"
+
+
+def monthly_basis(pnl: dict[str, Any], cashflow: dict[str, Any]) -> MonthlyBasis:
+    """The months in the report's own cash series; never an assumed twelve.
+
+    Income and expense can rest on rows (invoices) outside those months. Then the series' count is not theirs, and no
+    other count is known. A report in another currency has no lira figure at all.
+    """
+    from app.services.company_view import months_of
+
+    covered = months_of({"cashflow": cashflow})
+    missing: list[str] = []
+    if not covered:
+        missing.append("kayıtların kaç ayı kapsadığı (aylık nakit serisi)")
+    else:
+        first, last = (str(pnl.get(k) or "")[:7] for k in ("period_start", "period_end"))
+        if (first and first < covered[0]) or (last and last > covered[-1]):
+            missing.append(
+                f"kayıtların kaç ayı kapsadığı (gelir ve gider {first} – {last}, nakit serisi {covered[0]} – {covered[-1]})"
+            )
+    currency = normalise(pnl.get("currency"))
+    if currency and currency != DEFAULT_BASE:
+        missing.append(f"lira tutarlar (bu hesap yalnız TL ile çalışır; kayıtlarınız {currency} cinsinden)")
+    return MonthlyBasis(len(covered) or None, tuple(missing))
 
 
 # ── Simülasyon sonucu ─────────────────────────────────────────────────────────
@@ -47,16 +111,26 @@ logger = logging.getLogger(__name__)
 @dataclass
 class SimulationScenario:
     name: str          # "iyimser" | "baz" | "kötümser"
-    net_impact_try: float    # 12 aylık net etki (TRY)
-    cashflow_impact_monthly: float  # aylık nakit etkisi
+    net_impact_try: float | None    # ufuk boyunca net etki (TRY); None = hesaplanmadı
+    cashflow_impact_monthly: float | None  # aylık nakit etkisi
     breakeven_months: float | None  # None = hiç break-even olmaz
+    not_computed_reason: str | None = None
+
+
+def one_result(net: float, monthly_cash: float, breakeven: float | None) -> list[SimulationScenario]:
+    """The computed result, between two sides that stay empty until the user gives an assumption for them."""
+    return [
+        SimulationScenario("iyimser", None, None, None, SIDE_NOT_COMPUTED),
+        SimulationScenario("baz", net, monthly_cash, breakeven),
+        SimulationScenario("kötümser", None, None, None, SIDE_NOT_COMPUTED),
+    ]
 
 
 @dataclass
 class CounterfactualResult:
     action:            str                          # Alınan aksiyon
     description:       str                          # Detaylı açıklama
-    scenarios:         list[SimulationScenario]     # 3 senaryo
+    scenarios:         list[SimulationScenario]     # yalnız "baz" hesaplanır (bkz. one_result)
     base_net_impact:   float                        # Baz senaryo 12ay net etki (TRY)
     breakeven_months:  float | None                 # Baz senaryo break-even
     cashflow_risk:     str                          # "low" | "medium" | "high" | "critical"
@@ -71,9 +145,11 @@ class CounterfactualResult:
             "scenarios": [
                 {
                     "name":                     s.name,
-                    "net_impact_try":           round(s.net_impact_try),
-                    "cashflow_impact_monthly":  round(s.cashflow_impact_monthly),
+                    "net_impact_try":           None if s.net_impact_try is None else round(s.net_impact_try),
+                    "cashflow_impact_monthly":
+                        None if s.cashflow_impact_monthly is None else round(s.cashflow_impact_monthly),
                     "breakeven_months":         round(s.breakeven_months, 1) if s.breakeven_months else None,
+                    "not_computed_reason":      s.not_computed_reason,
                 }
                 for s in self.scenarios
             ],
@@ -128,10 +204,12 @@ class CounterfactualEngine:
                 return 0.0
             return float(value)
 
-        self.monthly_revenue  = known(self.pnl, "revenue", "gelir") / 100 / 12
-        self.monthly_opex     = known(self.pnl, "total_opex", "gider") / 100 / 12
+        self.basis            = monthly_basis(self.pnl, self.cashflow)
+        months                = self.basis.divisor
+        self.monthly_revenue  = known(self.pnl, "revenue", "gelir") / 100 / months
+        self.monthly_opex     = known({TOTAL_OPEX: period_opex(self.pnl)}, TOTAL_OPEX, "gider") / 100 / months
         self.net_margin       = float(self.pnl.get("net_margin") or 0)
-        self.monthly_net_cash = known(self.cashflow, "net_change", "nakit akışı") / 100 / 12
+        self.monthly_net_cash = known(self.cashflow, "net_change", "nakit akışı") / 100 / months
 
         # Nakit ömrü (runway)
         # The runway and its class come from the one reader (`runway_display`): critical needs a proven balance.
@@ -139,8 +217,8 @@ class CounterfactualEngine:
         self.runway_months = self.runway_view.months
 
     def _need(self, *names: str) -> None:
-        """Refuse to compute from inputs the company's data does not carry."""
-        missing = [n for n in names if n in self.absent]
+        """Refuse to compute from inputs the company's data does not carry (no month count: no monthly amount)."""
+        missing = [n for n in names if n in self.absent] + list(self.basis.missing)
         if missing:
             raise CounterfactualInputsMissing(missing)
 
@@ -193,30 +271,11 @@ class CounterfactualEngine:
         else:
             be_months = None  # Break-even yok (maliyet > gelir)
 
-        # 3 senaryo
-        scenarios = [
-            SimulationScenario(
-                name="iyimser",
-                net_impact_try=base_net * 1.3,
-                cashflow_impact_monthly=(monthly_cost - revenue_gain_monthly * 1.3) * -1,
-                breakeven_months=be_months * 0.7 if be_months else None,
-            ),
-            SimulationScenario(
-                name="baz",
-                net_impact_try=base_net,
-                cashflow_impact_monthly=(monthly_cost - revenue_gain_monthly) * -1,
-                breakeven_months=be_months,
-            ),
-            SimulationScenario(
-                name="kötümser",
-                net_impact_try=base_net * 0.6,
-                cashflow_impact_monthly=(monthly_cost - revenue_gain_monthly * 0.6) * -1,
-                breakeven_months=be_months * 1.5 if be_months else None,
-            ),
-        ]
+        monthly_effect = revenue_gain_monthly - monthly_cost
+        scenarios = one_result(base_net, monthly_effect, be_months)
 
         # Cashflow risk
-        new_monthly_cash = self.monthly_net_cash + scenarios[1].cashflow_impact_monthly
+        new_monthly_cash = self.monthly_net_cash + monthly_effect
         if new_monthly_cash < 0 and self.runway_view.level == "critical":
             cf_risk = "critical"
         elif new_monthly_cash < 0:
@@ -231,7 +290,7 @@ class CounterfactualEngine:
             if base_net > 0 and (be_months or 999) < 8:
                 recommendation = (
                     f"{delta} kişilik işe alım önerilir. "
-                    f"Baz senaryoda {horizon_months} ayda ₺{base_net:,.0f} net etki, "
+                    f"Baz senaryoda {horizon_months} ayda {tl(base_net)} net etki, "
                     f"tahmini break-even {be_months:.1f} ay. "
                     f"Cashflow riski: {cf_risk}."
                 )
@@ -244,24 +303,25 @@ class CounterfactualEngine:
                 )
         else:
             recommendation = (
-                f"{abs(delta)} kişilik kadro azaltımı aylık ₺{abs(monthly_cost):,.0f} tasarruf sağlar. "
+                f"{abs(delta)} kişilik kadro azaltımı aylık {tl(abs(monthly_cost))} tasarruf sağlar. "
                 f"Ancak verimlilik kaybı ve moral etkisi göz önünde bulundurulmalı."
             )
 
         return CounterfactualResult(
             action=f"Personel {'Artırımı' if delta > 0 else 'Azaltımı'} ({delta:+d} kişi)",
-            description=f"Aylık {abs(delta)} × ₺{avg_monthly_salary_try:,.0f} (brüt) maaş",
+            description=f"Aylık {abs(delta)} × {tl(avg_monthly_salary_try)} (brüt) maaş",
             scenarios=scenarios,
             base_net_impact=base_net,
             breakeven_months=be_months,
             cashflow_risk=cf_risk,
             recommendation=recommendation,
             assumptions=[
-                f"Brüt maaş (girdi): ₺{avg_monthly_salary_try:,.0f}/ay",
+                f"Brüt maaş (girdi): {tl(avg_monthly_salary_try)}/ay",
                 f"SGK işveren payı: %{SGK_RATE*100:.0f}",
                 f"Verimlilik etkisi (varsayım): %{productivity_gain_pct*100:.0f}",
                 f"Onboarding süresi: {onboarding_months} ay",
                 f"Ramp-up faktörü: {ramp_factor:.2f}",
+                self.basis.note,
             ],
             sensitivity={
                 "salary_+10pct":       round((total_cost_12m * 1.1 - total_revenue_gain) * -1),
@@ -284,39 +344,29 @@ class CounterfactualEngine:
 
         Örnek: Kira maliyetini %30 düşürme (ofis küçültme)
         """
-        category_costs = (self.pnl.get("opex") or {})
-        category_cost_monthly = (category_costs.get(target_category, 0) or 0) / 100 / 12
+        if target_category == TOTAL_OPEX:
+            period_cost = period_opex(self.pnl)
+        else:
+            period_cost = (self.pnl.get("opex") or {}).get(target_category)
+        missing = []
+        if not period_cost:
+            # No such line in the P&L: no share of total opex is guessed in its place.
+            missing.append("gider kalemleri (P&L)" if target_category == TOTAL_OPEX
+                           else f"'{category_label(target_category)}' gider kalemi")
+        missing += self.basis.missing
+        if missing or not period_cost:
+            raise CounterfactualInputsMissing(missing)
 
-        if category_cost_monthly == 0:
-            # No such category in the P&L: no share of total opex is guessed in its place.
-            raise CounterfactualInputsMissing([f"'{category_label(target_category)}' gider kalemi"])
-
+        months = self.basis.divisor
+        category_cost_monthly = period_cost / 100 / months
         monthly_saving = category_cost_monthly * reduction_pct
-        total_saving_12m = monthly_saving * horizon_months - one_time_cost_try
+        # Divided last, so a round amount stays exact to the kuruş.
+        total_saving_12m = period_cost * reduction_pct * horizon_months / months / 100 - one_time_cost_try
 
         # Break-even (eğer geçiş maliyeti varsa)
         be_months = one_time_cost_try / monthly_saving if monthly_saving > 0 and one_time_cost_try > 0 else 0.0
 
-        scenarios = [
-            SimulationScenario(
-                name="iyimser",
-                net_impact_try=total_saving_12m * 1.1,
-                cashflow_impact_monthly=monthly_saving,
-                breakeven_months=be_months * 0.8 if be_months else 0.0,
-            ),
-            SimulationScenario(
-                name="baz",
-                net_impact_try=total_saving_12m,
-                cashflow_impact_monthly=monthly_saving,
-                breakeven_months=be_months,
-            ),
-            SimulationScenario(
-                name="kötümser",
-                net_impact_try=total_saving_12m * 0.7,
-                cashflow_impact_monthly=monthly_saving * 0.7,
-                breakeven_months=be_months * 1.3 if be_months else 0.0,
-            ),
-        ]
+        scenarios = one_result(total_saving_12m, monthly_saving, be_months)
 
         # Cashflow risk — tasarruf işlemleri genelde düşük riskli
         cf_risk = "low" if monthly_saving > 0 else "medium"
@@ -326,26 +376,29 @@ class CounterfactualEngine:
             "technology": "teknoloji", "utilities": "faturalar",
         }.get(target_category) or category_label(target_category).lower()
 
+        subject = "Toplam faaliyet giderinde" if target_category == TOTAL_OPEX else f"{category_tr.title()} giderlerinde"
         recommendation = (
-            f"{category_tr.title()} giderlerinde %{reduction_pct*100:.0f} kesinti "
-            f"aylık ₺{monthly_saving:,.0f} tasarruf sağlar. "
-            f"12 aylık net etki: ₺{total_saving_12m:,.0f}. "
+            f"{subject} %{reduction_pct*100:g} kesinti "
+            f"aylık {tl(monthly_saving)} tasarruf sağlar. "
+            f"{horizon_months} aylık net etki (tahmini): {tl(total_saving_12m)}. "
             + (f"Geçiş maliyeti {be_months:.1f} ayda geri dönüşü sağlanır." if one_time_cost_try > 0 else "Anlık tasarruf başlar.")
         )
 
         return CounterfactualResult(
-            action=f"{category_label(target_category)} Maliyet Kesintisi (%{reduction_pct*100:.0f})",
-            description=f"Aylık ₺{category_cost_monthly:,.0f} → ₺{category_cost_monthly*(1-reduction_pct):,.0f}",
+            action=f"{category_label(target_category)} Maliyet Kesintisi (%{reduction_pct*100:g})",
+            description=f"Aylık {tl(category_cost_monthly)} → {tl(category_cost_monthly*(1-reduction_pct))}",
             scenarios=scenarios,
             base_net_impact=total_saving_12m,
             breakeven_months=be_months if be_months > 0 else None,
             cashflow_risk=cf_risk,
             recommendation=recommendation,
             assumptions=[
-                f"Mevcut {category_label(target_category).lower()} maliyeti: aylık ₺{category_cost_monthly:,.0f}",
-                f"Kesinti oranı: %{reduction_pct*100:.0f}",
-                f"Geçiş maliyeti: ₺{one_time_cost_try:,.0f}",
+                f"Mevcut {category_label(target_category).lower()} maliyeti: aylık {tl(category_cost_monthly)}",
+                f"Kesinti oranı: %{reduction_pct*100:g}",
+                f"Geçiş maliyeti: {tl(one_time_cost_try)}",
                 "Kesintinin diğer giderlere yansıması modellenmedi",
+                *(["Satılan malın maliyeti bu toplama dahil değil"] if target_category == TOTAL_OPEX else []),
+                self.basis.note,
             ],
             sensitivity={
                 "reduction_-5pct":     round(monthly_saving * 0.95 * horizon_months - one_time_cost_try),
@@ -371,27 +424,23 @@ class CounterfactualEngine:
 
         be_months = None  # Fiyat artışı anlık etki
 
-        scenarios = [
-            SimulationScenario("iyimser", total_net_gain * 1.2, monthly_net_gain * 1.2, None),
-            SimulationScenario("baz",     total_net_gain,       monthly_net_gain,       None),
-            SimulationScenario("kötümser", total_net_gain * 0.6, monthly_net_gain * 0.6, None),
-        ]
+        scenarios = one_result(total_net_gain, monthly_net_gain, None)
 
         if monthly_net_gain > 0:
             recommendation = (
-                f"%{increase_pct*100:.0f} fiyat artışı tavsiye edilir. "
-                f"Beklenen {churn_rate_increase*100:.0f}% müşteri kaybına rağmen "
-                f"aylık ₺{monthly_net_gain:,.0f} net kazanç sağlanır."
+                f"%{increase_pct*100:g} fiyat artışı tavsiye edilir. "
+                f"Beklenen {churn_rate_increase*100:g}% müşteri kaybına rağmen "
+                f"aylık {tl(monthly_net_gain)} net kazanç sağlanır."
             )
         else:
             recommendation = (
-                f"%{increase_pct*100:.0f} fiyat artışı riskli. "
+                f"%{increase_pct*100:g} fiyat artışı riskli. "
                 f"Müşteri kaybı gelir artışını aşıyor. "
                 f"Daha küçük bir artış (%{increase_pct*50:.0f}) veya değer paketi artırımı önerin."
             )
 
         return CounterfactualResult(
-            action=f"Fiyat Artışı (%{increase_pct*100:.0f})",
+            action=f"Fiyat Artışı (%{increase_pct*100:g})",
             description=f"Net gelir faktörü: {net_revenue_factor:+.1%}",
             scenarios=scenarios,
             base_net_impact=total_net_gain,
@@ -399,10 +448,11 @@ class CounterfactualEngine:
             cashflow_risk="low" if monthly_net_gain > 0 else "medium",
             recommendation=recommendation,
             assumptions=[
-                f"Fiyat artışı: %{increase_pct*100:.0f}",
-                f"Beklenen churn artışı (varsayım): %{churn_rate_increase*100:.0f}",
+                f"Fiyat artışı: %{increase_pct*100:g}",
+                f"Beklenen churn artışı (varsayım): %{churn_rate_increase*100:g}",
                 "Mevcut müşteri tabanı korunuyor varsayıldı",
                 "Rekabet tepkisi modellenmedi",
+                self.basis.note,
             ],
             sensitivity={
                 "churn_+5pct":     round((1 + increase_pct) * (1 - churn_rate_increase - 0.05) - 1) * int(current_monthly_revenue * horizon_months),
@@ -425,6 +475,7 @@ def get_counterfactual_engine(
 CATEGORY_TR = {
     "salary": "Maaş", "rent": "Kira", "utilities": "Yardımcı giderler", "marketing": "Pazarlama",
     "technology": "Teknoloji", "other_expense": "Diğer gider", "cogs": "Satılan malın maliyeti",
+    TOTAL_OPEX: "Toplam faaliyet gideri",
 }
 
 
@@ -439,6 +490,7 @@ class PresetOutcome:
     label: str
     result: CounterfactualResult | None
     unavailable_reason: str | None = None
+    from_books: bool = False     # computed from the report alone: its records can still be too short for it
 
 
 def compute_presets(
@@ -466,14 +518,15 @@ def compute_presets(
         ),
     ]
     if opex:
-        top_cat = max(opex, key=lambda k: opex[k])
+        top_cat = max(opex, key=lambda k: opex[k] or 0)
         label = f"{category_label(top_cat)} %20 kesinti"
         try:
             outcomes.append(PresetOutcome(
                 label, engine.simulate_cost_reduction(target_category=top_cat, reduction_pct=0.20),
+                from_books=True,
             ))
         except CounterfactualInputsMissing as exc:
-            outcomes.append(PresetOutcome(label, None, str(exc)))
+            outcomes.append(PresetOutcome(label, None, str(exc), from_books=True))
     else:
         outcomes.append(PresetOutcome("Gider Kesintisi", None, "Gider kalemleri (P&L) bulunamadı."))
     outcomes.append(PresetOutcome(

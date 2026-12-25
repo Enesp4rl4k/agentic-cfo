@@ -456,8 +456,6 @@ DEFERRED_A: dict[str, tuple[str, str]] = {
     "app/services/llm_structured.py::_router_model_for#1": ("narrative-fallback P3", "router import failure -> default model"),
     "app/services/multi_period_comparison.py::_cagr#1": ("numbers P2", "CAGR None ('not computable') on any error"),
     "app/services/negotiation/consensus_engine.py::ConsensusEngine._persist_conflicts#1": ("uncategorised P3", "silent (no log or DEBUG) and a default is returned / the step is skipped"),
-    "app/services/nl_simulation_bridge.py::NLSimulationBridge._load_context#1": ("context-plumbing P2", "context/evidence plumbing returns the base state / {} / None on any error"),
-    "app/services/nl_simulation_bridge.py::NLSimulationBridge.process#1": ("context-plumbing P2", "context/evidence plumbing returns the base state / {} / None on any error"),
     "app/services/notification_service.py::NotificationService._global_slack_url#1": ("api-misc P3", "cosmetic / optional parse step"),
     "app/services/ocr_service.py::_try_pdfplumber_extraction#1": ("api-misc P3", "cosmetic / optional parse step"),
     "app/services/org_identity.py::own_base_currency#1": ("context-plumbing P2", "context/evidence plumbing returns the base state / {} / None on any error"),

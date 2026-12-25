@@ -37,8 +37,8 @@ export interface PacketOption {
   scenarios: {
     name: string;
     /** Lira (engine `_try` convention) — unlike `base_net_impact`, not rendered. */
-    net_impact_try: number;
-    cashflow_impact_monthly: number;
+    net_impact_try: number | null; // null = no assumption was entered for this side
+    cashflow_impact_monthly: number | null;
     breakeven_months: number | null;
   }[];
 }
@@ -52,7 +52,7 @@ export interface PacketSituation {
   period_months?: number | null;
   period_from?: string | null;
   period_to?: string | null;
-  /** Revenue of the covered months when they are fewer than twelve; `revenue_12m` is only set with twelve. */
+  /** Revenue of the covered months when they are not exactly twelve; `revenue_12m` is only set with twelve. */
   revenue_period?: number | null;
   /** Money fields are kuruş, straight from the report. */
   /** null = the report holds no revenue figure: shown as unknown, never as 0. */

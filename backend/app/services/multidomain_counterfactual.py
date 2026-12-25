@@ -11,6 +11,9 @@ Desteklenen aksiyonlar:
   headcount_change   -- ise alim veya kadro azaltimi
   marketing_invest   -- pazarlama yatirimi artisi/azaltisi
   tech_investment    -- teknoloji/altyapi yatirimi
+
+Bir yanitta TEK net etki vardir: finans (cfo) satiri. Diger alanlar ayni geliri ve gideri baska
+acidan anlatir; tutarlari yeniden toplanmaz, `financial_impact_try` onlarda bostur (None).
 """
 from __future__ import annotations
 
@@ -18,9 +21,25 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from app.services.counterfactual_engine import CounterfactualInputsMissing
+from app.services.counterfactual_engine import (
+    SIDE_NOT_COMPUTED,
+    CounterfactualInputsMissing,
+    monthly_basis,
+    period_opex,
+    tl,
+)
 
 logger = logging.getLogger(__name__)
+
+COUNTED_IN_FINANCE = "Tutarı finans satırında; ikinci kez toplanmaz."
+
+# Assumed effect of one person on development speed and on revenue, by role: the model's, not the company's.
+_ROLE_VELOCITY = {"engineer": 0.15, "sales": 0.05, "ops": 0.08, "general": 0.10}
+_ROLE_REVENUE = {"engineer": 0.08, "sales": 0.20, "ops": 0.05, "general": 0.10}
+
+
+def _rounded(value: float | None, digits: int | None = None) -> float | None:
+    return None if value is None else round(value, digits)
 
 
 @dataclass
@@ -28,21 +47,23 @@ class DomainEffect:
     domain: str
     label: str
     impact_score: float
-    financial_impact_try: float
+    financial_impact_try: float | None    # only the finance line holds the net effect
     key_metrics: dict[str, Any]
     risks: list[str]
     opportunities: list[str]
     timeline_months: float
+    financial_note: str | None = None
 
 
 @dataclass
 class MultidomainScenario:
     name: str
-    multiplier: float
+    multiplier: float | None
     domain_effects: list[DomainEffect]
-    net_financial_impact_try: float
-    overall_score: float
-    recommendation: str
+    net_financial_impact_try: float | None    # None = not computed, `not_computed_reason` says why
+    overall_score: float | None
+    recommendation: str | None
+    not_computed_reason: str | None = None
 
 
 @dataclass
@@ -64,15 +85,17 @@ class MultidomainCFResult:
                 {
                     "name":                     s.name,
                     "multiplier":               s.multiplier,
-                    "net_financial_impact_try": round(s.net_financial_impact_try),
-                    "overall_score":            round(s.overall_score, 2),
+                    "net_financial_impact_try": _rounded(s.net_financial_impact_try),
+                    "overall_score":            _rounded(s.overall_score, 2),
                     "recommendation":           s.recommendation,
+                    "not_computed_reason":      s.not_computed_reason,
                     "domain_effects": [
                         {
                             "domain":               e.domain,
                             "label":                e.label,
                             "impact_score":         round(e.impact_score, 2),
-                            "financial_impact_try": round(e.financial_impact_try),
+                            "financial_impact_try": _rounded(e.financial_impact_try),
+                            "financial_note":       e.financial_note,
                             "key_metrics":          e.key_metrics,
                             "risks":                e.risks,
                             "opportunities":        e.opportunities,
@@ -123,9 +146,10 @@ class MultidomainCounterfactual:
         revenue = self.pnl.get("revenue")
         if revenue is None:
             self.absent.add("gelir")
-        self.monthly_revenue = float(revenue or 0) / 100 / 12
-        opex = self.pnl.get("total_opex")
-        self.monthly_opex    = float(opex or 0) / 100 / 12
+        # Totals become monthly amounts by the months they cover; an unknown count is named by `_need`.
+        self.basis = monthly_basis(self.pnl, self.cashflow)
+        self.monthly_revenue = float(revenue or 0) / 100 / self.basis.divisor
+        self.monthly_opex    = float(period_opex(self.pnl) or 0) / 100 / self.basis.divisor
         self.net_margin      = self.pnl.get("net_margin")
         headcount = self.chro_data.get("total_headcount")
         self.headcount: float | None = float(headcount) if headcount else None
@@ -138,50 +162,28 @@ class MultidomainCounterfactual:
         self.runway_months = base_sc.get("runway_months")
 
     def _need(self, *names: str) -> None:
-        missing = [n for n in names if n in self.absent]
+        missing = [n for n in names if n in self.absent] + list(self.basis.missing)
         if missing:
             raise CounterfactualInputsMissing(missing)
 
-    def _build_scenarios(
-        self,
-        base_effects: list[DomainEffect],
-        action_desc: str,
-    ) -> list[MultidomainScenario]:
-        configs = [("iyimser", 1.3), ("baz", 1.0), ("kotumser", 0.65)]
-        scenarios = []
-        for name, mult in configs:
-            scaled: list[DomainEffect] = []
-            for e in base_effects:
-                scaled.append(DomainEffect(
-                    domain=e.domain,
-                    label=e.label,
-                    impact_score=max(-1.0, min(1.0, e.impact_score * mult)),
-                    financial_impact_try=round(e.financial_impact_try * mult),
-                    key_metrics={
-                        k: round(v * mult) if isinstance(v, (int, float)) else v
-                        for k, v in e.key_metrics.items()
-                    },
-                    risks=e.risks,
-                    opportunities=e.opportunities,
-                    timeline_months=e.timeline_months,
-                ))
-            net_fin = sum(e.financial_impact_try for e in scaled)
-            overall = sum(e.impact_score for e in scaled) / max(1, len(scaled)) * 10
-            if overall > 3:
-                rec = f"{action_desc} onerilir. Net etki TRY {net_fin:,.0f}/yil."
-            elif overall > 0:
-                rec = f"{action_desc} dikkatli degerlendirilmeli."
-            else:
-                rec = f"{action_desc} su an icin yuksek risk tasiyor."
-            scenarios.append(MultidomainScenario(
-                name=name,
-                multiplier=mult,
-                domain_effects=scaled,
-                net_financial_impact_try=round(net_fin),
-                overall_score=round(overall, 2),
-                recommendation=rec,
-            ))
-        return scenarios
+    def _build_scenarios(self, effects: list[DomainEffect], action_desc: str, horizon_months: int) -> list[MultidomainScenario]:
+        """The computed result between two empty sides (no fixed optimistic / pessimistic multiplier).
+
+        The net is the finance line's alone: the other domains describe the same money.
+        """
+        net = sum(e.financial_impact_try for e in effects if e.financial_impact_try is not None)
+        overall = sum(e.impact_score for e in effects) / max(1, len(effects)) * 10
+        if overall > 3 and net > 0:
+            rec = f"{action_desc} onerilir. Net etki {tl(net)} ({horizon_months} ay)."
+        elif overall > 0:
+            rec = f"{action_desc} dikkatli degerlendirilmeli."
+        else:
+            rec = f"{action_desc} su an icin yuksek risk tasiyor."
+        return [
+            MultidomainScenario("iyimser", None, [], None, None, None, SIDE_NOT_COMPUTED),
+            MultidomainScenario("baz", 1.0, effects, net, overall, rec),
+            MultidomainScenario("kotumser", None, [], None, None, None, SIDE_NOT_COMPUTED),
+        ]
 
     def analyze_headcount_change(
         self,
@@ -201,6 +203,7 @@ class MultidomainCounterfactual:
             missing.append("ortalama maaş (girin veya İK verisi yükleyin)")
         if self.headcount is None:
             missing.append("mevcut çalışan sayısı")
+        missing += self.basis.missing
         if missing:
             raise CounterfactualInputsMissing(missing)
         assert salary is not None and self.headcount is not None
@@ -208,10 +211,8 @@ class MultidomainCounterfactual:
         annual_cost  = monthly_cost * horizon_months
         ramp = max(0.0, (horizon_months - onboarding_months)) / horizon_months
 
-        role_velocity = {"engineer": 0.15, "sales": 0.05, "ops": 0.08, "general": 0.10}
-        role_revenue  = {"engineer": 0.08, "sales": 0.20, "ops": 0.05, "general": 0.10}
-        vel_boost = role_velocity.get(role_type, 0.10)
-        rev_boost = role_revenue.get(role_type, 0.10)
+        vel_boost = _ROLE_VELOCITY[role_type]
+        rev_boost = _ROLE_REVENUE[role_type]
 
         # CFO
         rev_gain = self.monthly_revenue * rev_boost * ramp * abs(delta) * horizon_months
@@ -239,7 +240,6 @@ class MultidomainCounterfactual:
         if delta > 0:
             culture_risk = min(1.0, delta / max(1, self.headcount) * 5)
             chro_score   = 0.6 - culture_risk * 0.4
-            chro_fin     = -(delta * salary * onboarding_months * 0.5)
             chro_risks   = [
                 "Kulturel uyum riski: yeni kisiler ekip dinamigini degistirebilir",
                 f"Onboarding yuku: mevcut ekip {onboarding_months} ay daha az uretken olabilir",
@@ -247,18 +247,16 @@ class MultidomainCounterfactual:
             chro_opps = ["Yeni bakis acilari", "Cross-training firsati"]
         else:
             chro_score = max(-1.0, delta / max(1, self.headcount) * 3)
-            chro_fin   = abs(delta) * salary * 12
             chro_risks = ["Survivor syndrome -- kalan ekip morali dusebilir", "Attrition zincir olabilir"]
             chro_opps  = ["Organizasyonel verimlilik artisi mumkun"]
 
         chro_effect = DomainEffect(
             domain="chro", label="Insan Kaynaklari Etkisi",
             impact_score=chro_score,
-            financial_impact_try=round(chro_fin),
+            financial_impact_try=None, financial_note=COUNTED_IN_FINANCE,
             key_metrics={
-                "headcount_delta":     delta,
-                "new_total":           self.headcount + delta,
-                "onboarding_cost_try": round(abs(delta) * salary * 0.5),
+                "headcount_delta": delta,
+                "new_total":       self.headcount + delta,
             },
             risks=chro_risks, opportunities=chro_opps,
             timeline_months=float(onboarding_months),
@@ -266,11 +264,10 @@ class MultidomainCounterfactual:
 
         # CTO
         tech_score = vel_boost * (1 if delta > 0 else -1) * ramp
-        tech_fin   = self.monthly_revenue * vel_boost * ramp * abs(delta) * (0.5 if delta > 0 else -0.3) * horizon_months
         cto_effect = DomainEffect(
             domain="cto", label="Teknoloji & Velocity Etkisi",
             impact_score=tech_score,
-            financial_impact_try=round(tech_fin),
+            financial_impact_try=None, financial_note=COUNTED_IN_FINANCE,
             key_metrics={
                 "velocity_change_pct": round(vel_boost * abs(delta) * 100, 1),
                 "tech_health_delta":   round(tech_score * 2, 1),
@@ -287,7 +284,7 @@ class MultidomainCounterfactual:
         cmo_effect = DomainEffect(
             domain="cmo", label="Pazarlama & Buyume Etkisi",
             impact_score=cmo_score,
-            financial_impact_try=round(cmo_rev * (1 if delta > 0 else -0.3)),
+            financial_impact_try=None, financial_note=COUNTED_IN_FINANCE,
             key_metrics={"cac_impact_pct": round((1 - ramp * rev_boost * abs(delta) * 0.1) * 100 - 100, 1)},
             risks=[] if delta > 0 else ["Satis kapasitesi azalir"],
             opportunities=["Pipeline kapasitesi artar"] if role_type == "sales" and delta > 0 else [],
@@ -295,17 +292,19 @@ class MultidomainCounterfactual:
         )
 
         base_effects = [cfo_effect, chro_effect, cto_effect, cmo_effect]
-        scenarios    = self._build_scenarios(base_effects, f"{delta:+d} kisi")
+        scenarios    = self._build_scenarios(base_effects, f"{delta:+d} kisi", horizon_months)
         base_sc      = scenarios[1]
         sign = "+" if delta > 0 else ""
         summary = (
             f"{sign}{delta} kisi {'ise alim' if delta > 0 else 'kadro azaltimi'} analizi. "
-            f"Baz senaryoda yillik net etki TRY {base_sc.net_financial_impact_try:,.0f}. "
-            f"Genel skor: {base_sc.overall_score:.1f}/10."
+            f"{horizon_months} aylik net etki (tahmini) {tl(cfo_net)}. "
+            f"Hesapta kullanılan maaş {tl(salary)}/ay. "
+            f"Kişi başına gelir etkisi %{rev_boost * 100:.0f} modelin varsayımıdır, şirket verisi değildir. "
+            f"{self.basis.note}."
         )
         return MultidomainCFResult(
             action_type="headcount_change",
-            action_description=f"{sign}{delta} kisi, TRY {salary:,.0f}/ay, rol: {role_type}",
+            action_description=f"{sign}{delta} kisi, {tl(salary)}/ay, rol: {role_type}",
             action_params={
                 "delta": delta, "avg_monthly_salary_try": salary,
                 "productivity_gain_pct": productivity_gain_pct,
@@ -346,7 +345,7 @@ class MultidomainCounterfactual:
         cmo_effect = DomainEffect(
             domain="cmo", label="Pazarlama Performansi",
             impact_score=cmo_score,
-            financial_impact_try=round(expected_revenue),
+            financial_impact_try=None, financial_note=COUNTED_IN_FINANCE,
             key_metrics={
                 "roas_target":    round(expected_roas, 2),
                 "current_roas":   round(self.monthly_roas, 2) if self.monthly_roas is not None else None,
@@ -356,25 +355,29 @@ class MultidomainCounterfactual:
             opportunities=["Olcekleme firsati"],
             timeline_months=1.5,
         )
+        # The added revenue against the company's own over the same months; unknown when that is not known.
+        own_revenue = None if self.absent or self.basis.missing else self.monthly_revenue * horizon_months
         coo_effect = DomainEffect(
             domain="coo", label="Operasyonel Kapasite",
-            impact_score=0.3, financial_impact_try=0,
-            key_metrics={"demand_risk": "orta" if expected_revenue > self.monthly_revenue * 12 * 0.3 else "dusuk"},
+            impact_score=0.3, financial_impact_try=None, financial_note=COUNTED_IN_FINANCE,
+            key_metrics={
+                "demand_risk": None if own_revenue is None else "orta" if expected_revenue > own_revenue * 0.3 else "dusuk",
+            },
             risks=["Artan musteri talebi kapasiteyi zorlayabilir"],
             opportunities=["Verimlilik olcegini artirma firsati"],
             timeline_months=3.0,
         )
         base_effects = [cfo_effect, cmo_effect, coo_effect]
-        scenarios    = self._build_scenarios(base_effects, f"Pazarlama TRY {monthly_increase_try:,.0f}/ay")
+        scenarios    = self._build_scenarios(base_effects, f"Pazarlama {tl(monthly_increase_try)}/ay", horizon_months)
         base_sc      = scenarios[1]
         summary = (
-            f"Aylik TRY {monthly_increase_try:,.0f} pazarlama yatirimi. "
-            f"Hedef ROAS {expected_roas:.1f}x, yillik gelir TRY {expected_revenue:,.0f}. "
-            f"Net etki: TRY {cfo_net:,.0f}."
+            f"Aylik {tl(monthly_increase_try)} pazarlama yatirimi. "
+            f"Hedef ROAS {expected_roas:g}x (varsayımınız), beklenen gelir {tl(expected_revenue)}. "
+            f"Net etki: {tl(cfo_net)} ({horizon_months} ay; beklenen gelir − harcama, ürün maliyeti dahil değil)."
         )
         return MultidomainCFResult(
             action_type="marketing_investment",
-            action_description=f"Pazarlama: +TRY {monthly_increase_try:,.0f}/ay, hedef ROAS {expected_roas}x",
+            action_description=f"Pazarlama: +{tl(monthly_increase_try)}/ay, hedef ROAS {expected_roas}x",
             action_params={"monthly_increase_try": monthly_increase_try, "expected_roas": expected_roas, "horizon_months": horizon_months},
             scenarios=scenarios, base_scenario=base_sc,
             executive_summary=summary, confidence=0.70,
@@ -409,7 +412,7 @@ class MultidomainCounterfactual:
         cto_effect = DomainEffect(
             domain="cto", label="Teknoloji Sagligi & Velocity",
             impact_score=min(1.0, velocity_gain_pct * 3),
-            financial_impact_try=round(revenue_up * 0.6),
+            financial_impact_try=None, financial_note=COUNTED_IN_FINANCE,
             key_metrics={
                 "velocity_gain_pct":    round(velocity_gain_pct * 100, 1),
                 "tech_debt_reduction":  round(velocity_gain_pct * 50, 1),
@@ -420,23 +423,23 @@ class MultidomainCounterfactual:
         )
         coo_effect = DomainEffect(
             domain="coo", label="Operasyonel Verimlilik",
-            impact_score=0.5, financial_impact_try=0,
+            impact_score=0.5, financial_impact_try=None, financial_note=COUNTED_IN_FINANCE,
             key_metrics={"sla_improvement": "orta-yuksek"},
             risks=["Gecis donemi operasyonel aksakhk riski"],
             opportunities=["Otomasyon artisi", "SLA iyilestirmesi"],
             timeline_months=4.0,
         )
         base_effects = [cfo_effect, cto_effect, coo_effect]
-        scenarios    = self._build_scenarios(base_effects, f"Tech yatirim TRY {one_time_invest_try:,.0f}")
+        scenarios    = self._build_scenarios(base_effects, f"Tech yatirim {tl(one_time_invest_try)}", horizon_months)
         base_sc      = scenarios[1]
         summary = (
-            f"TRY {one_time_invest_try:,.0f} teknoloji yatirimi. "
-            f"Beklenen velocity artisi %{velocity_gain_pct*100:.0f}. "
-            f"Net etki: TRY {cfo_net:,.0f} ({horizon_months} ay)."
+            f"{tl(one_time_invest_try)} teknoloji yatirimi. "
+            f"Beklenen velocity artisi %{velocity_gain_pct*100:g} (varsayımınız). "
+            f"Net etki (tahmini): {tl(cfo_net)} ({horizon_months} ay). {self.basis.note}."
         )
         return MultidomainCFResult(
             action_type="tech_investment",
-            action_description=f"Tech: TRY {one_time_invest_try:,.0f} one-time + TRY {monthly_ops_increase_try:,.0f}/ay",
+            action_description=f"Tech: {tl(one_time_invest_try)} one-time + {tl(monthly_ops_increase_try)}/ay",
             action_params={
                 "one_time_invest_try": one_time_invest_try,
                 "monthly_ops_increase_try": monthly_ops_increase_try,
