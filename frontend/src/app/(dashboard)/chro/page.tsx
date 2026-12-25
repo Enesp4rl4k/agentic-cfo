@@ -185,6 +185,9 @@ function AttritionSection({ data }: { data: CHROAttritionView }) {
         <StatBlock label={body.earlyRate} value={pct(data.early_rate, locale)} />
         <StatBlock label={body.attritionCost} value={fmt(data.cost)} />
       </div>
+      {data.cost !== null && data.cost > 0 && (
+        <p className="mb-3 text-xs text-muted-foreground">{body.attritionCostAssumption}</p>
+      )}
       {data.unknown_tenure > 0 && (
         <p className="mb-3 text-xs text-muted-foreground">
           {body.unknownTenure.replace("{count}", String(data.unknown_tenure))}

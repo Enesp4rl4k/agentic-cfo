@@ -59,6 +59,10 @@ def sla_breach_rate(coo: dict[str, Any] | None) -> float | None:
     return _num(sla.get("sla_breach_rate")) if _positive(sla.get("total_tickets")) else None   # stored before the key
 
 
+ASSUMED_REPLACEMENT_COST_TRY = 75_000  # per departure; nobody measured it
+REPLACEMENT_COST_NOTE = "tahmini — varsayım: kişi başı 75.000 TL"
+
+
 @dataclass(frozen=True)
 class PeopleFigures:
     health_score: float | None          # 0-10, 10 is healthy

@@ -1453,6 +1453,7 @@ export const tr: MessageTree = {
         earlyRate: "Erken Ayrılma (<6 ay)",
         unknownTenure: "Ayrılanlardan {count} kişinin çalışma süresi bilinmiyor; erken ayrılma oranına katılmadı.",
         attritionCost: "Çalışan Kaybı Maliyeti (tahmini)",
+        attritionCostAssumption: "Çalışan kaybı maliyeti tahmini — varsayım: kişi başı 75.000 TL.",
         topDepartureReasons: "Başlıca Ayrılma Nedenleri",
         totalPayroll: "Toplam Bordro",
         avgSalary: "Ortalama Maaş",

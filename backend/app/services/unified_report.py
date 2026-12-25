@@ -27,6 +27,7 @@ from app.core.branding import get_brand
 from app.core.currency_totals import fmt_compact
 from app.services.agent_figures import (
     NO_DATA,
+    REPLACEMENT_COST_NOTE,
     marketing_figures,
     people_figures,
     risk_level,
@@ -175,7 +176,7 @@ def _build_chro_section(chro: dict[str, Any]) -> dict[str, Any]:
             "total_headcount":  _said(figures.headcount, "{:.0f}"),
             # The departures list states no period, so there is no yearly rate to show: the count is what is known.
             "departures":       _said(figures.departures, "{:.0f}"),
-            "cost_of_attrition": f"{_fmt_tl(cost)} (tahmini, kişi başı sabit varsayım)" if cost else _fmt_tl(cost),
+            "cost_of_attrition": f"{_fmt_tl(cost)} ({REPLACEMENT_COST_NOTE})" if cost else _fmt_tl(cost),
             "avg_salary":       _fmt_tl(figures.avg_salary_cents),
             "below_market_pct": _pct(figures.below_market),
         },
