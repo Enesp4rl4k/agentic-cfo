@@ -194,8 +194,6 @@ SAFE: dict[str, tuple[str, Callable[[], None] | None]] = {
     # --- no caller: wiring it up must come with currency handling ---
     "services/consolidation_engine.py::consolidate": (
         "no module calls the consolidation engine", _has_no_caller("consolidation_engine", "services/consolidation_engine.py")),
-    "services/prescriptive_recommender.py::analyze_and_prescribe": (
-        "no module calls the recommender", _has_no_caller("prescriptive_recommender", "services/prescriptive_recommender.py")),
     "parsers/base.py::total_income_cents": (
         "statement totals property that nothing reads", _has_no_caller("total_income_cents", "parsers/base.py")),
     "parsers/base.py::total_expense_cents": (

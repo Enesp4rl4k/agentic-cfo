@@ -55,7 +55,7 @@ def _detect_cross_risks(
     debt_score  = tech.get("debt_score", 0)
     mttr        = tech.get("mttr_hours")
     velocity_trend = tech.get("velocity_trend")
-    net_margin  = fin.get("net_margin", 0)
+    net_margin  = fin.get("net_margin")   # None: not computed, and no thin-margin rule may fire on it
     net_income  = fin.get("net_income_cents", 0)
     top_fin_alerts = fin.get("top_alerts", [])
     top_tech_risks = tech.get("top_risks", [])
@@ -569,7 +569,8 @@ def _condense_financial_summary(cfo_state: KurusCfo) -> dict[str, Any]:
     # A stored dashboard carries null for a figure nobody computed, or lacks its section altogether. The
     # cross-domain rules below compare these numbers (`fin["revenue_cents"] > 0`), so the summary gives them 0 to
     # compare with and NAMES what was missing in `figures_not_computed`: a reader of this summary must not
-    # present those zeros as results.
+    # present those zeros as results. The margins are the exception: a missing one is None, because 0 is a thin
+    # margin to those rules.
     not_computed = [name for name, section, key in (
         ("revenue", pnl, "revenue"), ("net_income", pnl, "net_income"), ("net_margin", pnl, "net_margin"),
         ("gross_margin", pnl, "gross_margin"), ("cash_flow_net", cashflow, "net_change"),
@@ -582,12 +583,15 @@ def _condense_financial_summary(cfo_state: KurusCfo) -> dict[str, Any]:
     def known(section: dict[str, Any], key: str) -> Any:
         return section.get(key) or 0
 
+    def margin(key: str) -> float | None:
+        return None if key in not_computed else pnl.get(key)
+
     return {
         "figures_not_computed":  not_computed,
         "revenue_cents":         known(pnl, "revenue"),
         "net_income_cents":      known(pnl, "net_income"),
-        "net_margin":            known(pnl, "net_margin"),
-        "gross_margin":          known(pnl, "gross_margin"),
+        "net_margin":            margin("net_margin"),
+        "gross_margin":          margin("gross_margin"),
         "cash_flow_net_cents":   known(cashflow, "net_change"),
         "cash_runway_months":    runway,
         **view.fin_fields(),   # basis and sentence travel with the bare number

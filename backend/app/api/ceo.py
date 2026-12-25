@@ -177,7 +177,7 @@ async def run_ceo_analysis(
 
 
 def _missing_health_inputs(result: dict[str, Any]) -> list[str]:
-    """What the financial part of the score needs and nobody computed. The condenser stores 0 there and names it."""
+    """What the financial part of the score needs and nobody computed (the condenser leaves it empty and names it)."""
     fin = result.get("financial_summary") or {}
     if fin and ("net_margin" in (fin.get("figures_not_computed") or ()) or fin.get("net_margin") is None):
         return ["net kâr marjı"]

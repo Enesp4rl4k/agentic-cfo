@@ -59,7 +59,6 @@ ALLOWED: dict[str, str] = {
     "app/api/multidomain_cf.py": "what-if simulation request field labels in lira",
     "app/services/nl_numbers.py": "recognises the lira sign in the user's own question; another currency is asked about",
     "app/services/monte_carlo.py": "Monte Carlo request inputs are lira (`*_try`)",
-    "app/services/prescriptive_recommender.py": "recommendation impact is `impact_try` by its own definition",
     "app/api/risk.py": "risk request fields documented as TRY per month",
     # ── Bootstrap, fixtures and stubs ─────────────────────────────────────────────────────────────────
     "app/api/org.py": "regional bootstrap for a new org (TR gets TRY) and the stored-default echo",

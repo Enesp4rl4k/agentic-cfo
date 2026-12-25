@@ -512,7 +512,7 @@ class TemporalIntelligenceEngine:
                 "burn_rate":       False,
             },
             "cto": {
-                "overall_health_score": True,
+                "overall_health_score": False,   # counts problems: 0 healthiest, 10 worst (`cto/orchestrator`)
                 "tech_debt_score":      False,
                 "velocity_score":       True,
                 "infra_waste_pct":      False,

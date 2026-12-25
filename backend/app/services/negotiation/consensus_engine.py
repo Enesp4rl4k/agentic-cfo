@@ -249,8 +249,10 @@ def _extract_claims(
     elif topic == "tech_risk":
         cto = getattr(ctx, "last_cto_result", None) or {}
         health = _safe(cto, "cto_summary", "overall_health_score")
-        if health is not None:
-            nval = max(0.0, min(1.0, 1.0 - health / 10.0))
+        # The CTO score counts problems: 0 is the healthiest, 10 the worst (`cto/orchestrator`). A number above 10 is
+        # not that score (GitHub activity stores 0-100, higher = better, in the same field): it makes no claim.
+        if health is not None and health <= 10:
+            nval = max(0.0, health / 10.0)
             label = "kritik" if nval > 0.7 else "orta" if nval > 0.4 else "iyi"
             claims["cto"] = AgentClaim("cto", topic, nval, label,
                                        {"health_score": health})
