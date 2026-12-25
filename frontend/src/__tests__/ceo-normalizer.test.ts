@@ -144,4 +144,11 @@ describe("normalizeCEOResult", () => {
     const v = normalizeCEOResult({ okr_status: { company_weighted_okr_score: "n/a", objectives: [] } });
     expect(v).toBeNull();
   });
+
+  it("keeps the reason an analysis was not saved, and only a known one", () => {
+    const deck = { slides: [{ slide_number: 1, title: "Özet", narrative: "Metin" }] };
+    expect(normalizeCEOResult({ board_deck: deck, not_stored_reason: "read_only" })!.not_stored_reason).toBe("read_only");
+    expect(normalizeCEOResult({ board_deck: deck, not_stored_reason: "other" })!.not_stored_reason).toBeNull();
+    expect(normalizeCEOResult({ board_deck: deck })!.not_stored_reason).toBeNull();
+  });
 });

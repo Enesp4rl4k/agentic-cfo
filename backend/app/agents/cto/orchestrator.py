@@ -148,12 +148,14 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
     top_risks: list[dict[str, str]] = []
 
     if infra:
-        mom = infra.get("mom_change_pct") or 0
+        mom = infra.get("mom_change_pct")
         waste_pct = (
             infra["waste_estimate_cents"] / infra["total_cost_cents"] * 100
             if infra.get("total_cost_cents") else 0
         )
-        infra_score = min(10.0, (max(0, mom) / 10) + (waste_pct / 5))
+        # The monthly change and the waste each count up to the whole scale. Without a change (one month of bills) the
+        # waste stands for both: it counts double, so the unknown half neither helps nor hurts.
+        infra_score = min(10.0, waste_pct / 5 * 2 if mom is None else max(0, mom) / 10 + waste_pct / 5)
         scores["infra"] = round(infra_score, 1)
         for alert in infra.get("alerts") or []:
             if alert["level"] in ("critical", "warning"):
@@ -169,10 +171,11 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
             })
 
     if incidents:
-        mttr = incidents.get("mttr_hours") or 0
-        breach_pct = incidents.get("sla_breach_pct", 0)
-        incident_score = min(10.0, (mttr / 2) + (breach_pct / 10))
-        scores["incidents"] = round(incident_score, 1)
+        # Recovery time and breaches both come from the closing times. With none known there is nothing to score:
+        # the average is over the other components and the summary names what was missing.
+        mttr = incidents.get("mttr_hours")
+        if mttr is not None:
+            scores["incidents"] = round(min(10.0, mttr / 2 + (incidents.get("sla_breach_pct") or 0) / 10), 1)
         for alert in incidents.get("alerts") or []:
             if alert["level"] in ("critical", "warning"):
                 top_risks.append({"domain": "Reliability", "severity": alert["level"], "message": alert["message"]})
@@ -199,7 +202,7 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
     if infra.get("waste_estimate_cents", 0) > 0:
         quick_wins.append({
             "action": "Non-production bulut ortamlarını rightsize et",
-            "estimated_impact": f"Aylık {infra['waste_estimate_cents']/100:,.0f} tasarruf",
+            "estimated_impact": f"Tahmini tasarruf {infra['waste_estimate_cents']/100:,.0f} (test/geliştirme ortamı maliyetinin %60'ı varsayımıyla)",
             "effort": "düşük",
         })
     if tech_debt.get("refactor_priorities"):
@@ -212,7 +215,7 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
     if incidents.get("trend") == "degrading":
         quick_wins.append({
             "action": "En sık olay yaşanan 3 servis için post-mortem yap",
-            "estimated_impact": "Olay sıklığını %20-30 azalt",
+            "estimated_impact": "Olay sıklığını azalt",
             "effort": "orta",
         })
 

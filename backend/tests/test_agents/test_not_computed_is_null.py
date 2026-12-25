@@ -180,13 +180,13 @@ def test_excel_export_says_not_computed_instead_of_listing_zeros():
         assert all(str(r[2].value).startswith("hesaplanamadı: ") for r in rows)
 
 
-def test_executive_pdf_html_and_unified_report_show_a_dash_not_zero():
+def test_executive_pdf_html_and_unified_report_show_no_figure_not_zero():
     from app.services.executive_report_pdf import _build_html
     from app.services.unified_report import _fmt_lira, _pct
 
     html = _build_html(_build_dashboard_json(_state([])), "Acme", "2026-01", "now")
     assert "₺0" not in html and "%0.0" not in html and "None" not in html
-    assert _fmt_lira(None, "TRY") == "—" and _pct(None) == "—"
+    assert _fmt_lira(None, "TRY") == _pct(None) == "Veri yok"
     assert _fmt_lira(0.0, "TRY") == "₺0"  # a real zero is still a zero
 
 

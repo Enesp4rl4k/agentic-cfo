@@ -186,6 +186,17 @@ class BenchmarkReport:
         }
 
 
+_YEAR_DAYS = (350, 380)
+
+
+def _annual_revenue_try(pnl: dict[str, Any]) -> float | None:
+    """The revenue of a stored report (lira) when it is a year's and in lira, as the table's row is; else None."""
+    days, revenue = pnl.get("period_days"), pnl.get("revenue")
+    if pnl.get("currency") != "TRY" or not isinstance(revenue, (int, float)) or not isinstance(days, (int, float)):
+        return None
+    return float(revenue) if _YEAR_DAYS[0] <= days <= _YEAR_DAYS[1] else None
+
+
 # ── Benchmark Intelligence Service ───────────────────────────────────────────
 
 class BenchmarkIntelligenceService:
@@ -333,7 +344,7 @@ class BenchmarkIntelligenceService:
     def compare_chro(
         self,
         chro_data:   dict[str, Any],
-        monthly_rev: float = 0,
+        annual_revenue_try: float | None = None,
         sector:      str = "saas",
         company_name: str = "Şirket",
     ) -> BenchmarkReport:
@@ -347,10 +358,10 @@ class BenchmarkIntelligenceService:
             item = self._compare_metric("turkey_engagement_score", eng)
             if item: items.append(item)
 
-        hc = chro_data.get("total_headcount", 0) or 1
-        if monthly_rev > 0 and hc > 0:
-            rpe = monthly_rev * 12 / hc
-            item = self._compare_metric("turkey_revenue_per_employee", rpe)
+        # Nobody said how many people: there is no revenue per person (it used to be divided by one).
+        hc = chro_data.get("total_headcount") or 0
+        if annual_revenue_try and annual_revenue_try > 0 and hc > 0:
+            item = self._compare_metric("turkey_revenue_per_employee", annual_revenue_try / hc)
             if item: items.append(item)
 
         return self._build_report(items, sector, company_name)
@@ -382,12 +393,10 @@ class BenchmarkIntelligenceService:
         company_name: str = "Şirket",
         cfo_data:    dict[str, Any] | None = None,
     ) -> BenchmarkReport:
-        """Tüm domain'leri karşılaştır."""
+        """Tüm domain'leri karşılaştır. `pnl` is a stored report's: its amounts are lira."""
         if pnl is None and cfo_data is not None:
             pnl = cfo_data
         all_items: list[BenchmarkItem] = []
-        monthly_rev = ((pnl or {}).get("revenue", 0) or 0) / 100 / 12
-
 
         if pnl:
             r = self.compare_cfo(pnl, cashflow, forecast, sector, company_name)
@@ -396,7 +405,7 @@ class BenchmarkIntelligenceService:
             r = self.compare_cmo(cmo_data, sector, company_name)
             all_items.extend(r.items)
         if chro_data:
-            r = self.compare_chro(chro_data, monthly_rev, sector, company_name)
+            r = self.compare_chro(chro_data, _annual_revenue_try(pnl or {}), sector, company_name)
             all_items.extend(r.items)
         if coo_data:
             r = self.compare_coo(coo_data, sector, company_name)

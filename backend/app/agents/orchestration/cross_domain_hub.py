@@ -30,6 +30,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from app.services.agent_figures import sla_breach_rate
 from app.services.runway_display import runway_for_display
 
 logger = logging.getLogger(__name__)
@@ -56,7 +57,7 @@ def _ayrilma(r: dict[str, Any]) -> float | None:
 
 
 def _sla_uyumu(r: dict[str, Any]) -> float | None:
-    breach = _num(_get(r, "sla", "sla_breach_rate"))
+    breach = sla_breach_rate(r)   # None when no ticket had a known time, not 0 breaches
     return round(1 - breach, 4) if breach is not None else None
 
 

@@ -326,7 +326,7 @@ def _build_slides(
                 "domains": r.get("domains", []),
                 "financial_impact": _fmt_currency(r.get("financial_impact_cents", 0)),
                 "action": r.get("recommended_action", "")[:120],
-                "confidence": r.get("confidence", 0.75),
+                "confidence": r.get("confidence"),
             }
             for i, r in enumerate(cross_risks[:6])
         ],
@@ -355,7 +355,7 @@ def _build_slides(
                 "impact": p.get("impact", "orta"),
                 "financial_impact": _fmt_currency(p.get("financial_impact_cents", 0)),
                 "rationale": p.get("rationale", "")[:150],
-                "confidence": p.get("confidence", 0.80),
+                "confidence": p.get("confidence"),
             }
             for i, p in enumerate(priorities[:5])
         ],
@@ -376,13 +376,11 @@ def _build_slides(
             },
             {
                 "label": "Iyimser Senaryo",
-                "value": fin_money(int(forecast_12m * 1.20)),
-                "sub": "(+20% if all priorities succeed)",
+                "value": fin_money(fin.get("forecast_optimistic_12m_cents")),
             },
             {
                 "label": "Kötümser Senaryo",
-                "value": fin_money(int(forecast_12m * 0.80)),
-                "sub": "(-20% if risks materialize)",
+                "value": fin_money(fin.get("forecast_pessimistic_12m_cents")),
             },
             {
                 "label": "Nakit Pisti",
@@ -438,7 +436,7 @@ def _build_one_page_summary(
         "TEKNOLOJİ VE OPERASYONALLİK",
         "  • Sağlık Skoru:    " + _score_line(tech.get("overall_health_score")),
         f"  • Cloud Harcaması: {_fmt_currency(tech.get('infra_cost_cents'))}",
-        f"  • Cloud Israfı:    {_fmt_currency(tech.get('infra_waste_cents'))} (tasarruf fırsatı)",
+        f"  • Cloud Israfı:    {_fmt_currency(tech.get('infra_waste_cents'))} (tahmini, tasarruf fırsatı)",
         f"  • Teknik Borç:     {_or_no_data(_figure(tech, 'debt_score'), '{:.1f}/10')}",
         f"  • MTTR:            {_or_no_data(tech.get('mttr_hours'), '{:.1f} saat')}",
         "",

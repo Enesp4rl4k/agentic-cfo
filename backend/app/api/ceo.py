@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import load_owned_job, require_writer
 from app.api.auth import get_current_user
+from app.api.ceo_store import keep_ceo_result
 from app.api.payload_limits import check_budget, check_rows
 from app.core.http_headers import content_disposition
 from app.database import get_db
@@ -75,6 +76,7 @@ class CEOAnalyzeRequest(BaseModel):
 async def run_ceo_analysis(
     body: CEOAnalyzeRequest,
     current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """
     Run full CEO analysis pipeline synchronously.
@@ -167,6 +169,7 @@ async def run_ceo_analysis(
                 "swot_domains":         result.get("swot_domains"),
                 "logs":                 logs_serializable,
                 "error":                result.get("error"),
+                **await keep_ceo_result(db, current_user, result, job_id),
             },
             "error": None,
         }
@@ -540,6 +543,7 @@ async def run_ceo_from_job(
             ],
             "logs":  logs_serializable,
             "error": ceo_result.get("error"),
+            **await keep_ceo_result(db, current_user, ceo_result, job_id),
         },
         "error": None,
     }

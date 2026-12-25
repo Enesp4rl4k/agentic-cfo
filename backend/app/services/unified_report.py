@@ -25,6 +25,14 @@ from typing import Any
 
 from app.core.branding import get_brand
 from app.core.currency_totals import fmt_compact
+from app.services.agent_figures import (
+    NO_DATA,
+    marketing_figures,
+    people_figures,
+    risk_level,
+    risk_score,
+    sla_breach_rate,
+)
 from app.services.cross_risk_coverage import assessed_cross_risks
 from app.services.pdf_escape import escape_tree
 from app.services.runway_display import runway_statement
@@ -35,26 +43,31 @@ logger = logging.getLogger(__name__)
 
 # ── Formatter helpers ─────────────────────────────────────────────────────────
 
-def _fmt_tl(cents: int | float, currency: str | None = None) -> str:
-    """True-cents input (fields named *_cents from CTO/CMO raw agents), labelled only when a currency is known."""
-    return fmt_compact((cents or 0) / 100, currency)
+def _fmt_tl(cents: int | float | None, currency: str | None = None) -> str:
+    """Kuruş input (the CTO, CMO and CHRO results), labelled only when a currency is known. None: nobody measured it."""
+    return NO_DATA if cents is None else fmt_compact(cents / 100, currency)
 
 
 def _fmt_lira(lira: int | float | None, currency: str | None = None) -> str:
     """Already-major-unit input (CFO scalars from Report.data / report_agent._fmt boundary)."""
-    return fmt_compact(lira, currency)  # None (never computed): "—", not 0
+    return NO_DATA if lira is None else fmt_compact(lira, currency)   # None: never computed, not 0
 
 
 def _pct(v: float | None) -> str:
     if v is None:
-        return "—"
+        return NO_DATA
     return f"%{v * 100:.1f}"
 
 
 def _score(v: float | None, scale: float = 10.0) -> str:
     if v is None:
-        return "—"
+        return NO_DATA
     return f"{v:.1f}/{scale:.0f}"
+
+
+def _said(v: float | None, text: str) -> str:
+    """`text` is a format string for the value."""
+    return NO_DATA if v is None else text.format(v)
 
 
 # ── Section builders ──────────────────────────────────────────────────────────
@@ -100,12 +113,12 @@ def _build_cto_section(cto: dict[str, Any]) -> dict[str, Any]:
         "section": "CTO — Teknoloji Sağlığı",
         "metrics": {
             "health_score":    _score(summary.get("overall_health_score")),
-            "infra_cost":      _fmt_tl(infra.get("total_cost_cents", 0)),
-            "infra_waste":     _fmt_tl(infra.get("waste_estimate_cents", 0)),
+            "infra_cost":      _fmt_tl(infra.get("total_cost_cents")),
+            "infra_waste":     _fmt_tl(infra.get("waste_estimate_cents")),
             "debt_score":      _score(debt.get("debt_score")),
             "velocity_trend":  trend_text(velocity),
-            "incidents_total": incidents.get("total_incidents", 0),
-            "mttr_hours":      incidents.get("mttr_hours", "—"),
+            "incidents_total": incidents.get("total_incidents", NO_DATA),
+            "mttr_hours":      _said(incidents.get("mttr_hours"), "{:.1f}"),
         },
         "quick_wins": summary.get("quick_wins") or [],
         "top_risks":  summary.get("top_risks")  or [],
@@ -114,21 +127,20 @@ def _build_cto_section(cto: dict[str, Any]) -> dict[str, Any]:
 
 def _build_cmo_section(cmo: dict[str, Any]) -> dict[str, Any]:
     summary   = cmo.get("cmo_summary") or {}
-    campaigns = cmo.get("campaigns")   or {}
     funnel    = cmo.get("funnel")      or {}
-    cohort    = cmo.get("cohort")      or {}
+    figures   = marketing_figures(cmo)
 
     return {
         "section": "CMO — Pazarlama Etkinliği",
         "metrics": {
             "marketing_score":   _score(summary.get("overall_marketing_score")),
             "growth_score":      _score(summary.get("growth_efficiency_score")),
-            "overall_roas":      f"{campaigns.get('overall_roas', 0):.2f}x",
-            "blended_cac":       _fmt_tl(campaigns.get("blended_cac_cents", 0)),
-            "total_spend":       _fmt_tl(campaigns.get("total_spend_cents", 0)),
+            "overall_roas":      _said(figures.roas, "{:.2f}x"),
+            "blended_cac":       _fmt_tl(figures.cac_cents),
+            "total_spend":       _fmt_tl(figures.spend_cents),
             "conversion_rate":   _pct(funnel.get("overall_conversion_rate")),
-            "ltv_cac_ratio":     f"{cohort.get('ltv_cac_ratio', 0):.2f}x",
-            "retention_30d":     _pct(cohort.get("avg_retention_30d")),
+            "ltv_cac_ratio":     _said(figures.ltv_cac, "{:.2f}x"),
+            "retention_30d":     _pct(figures.retention_30d),
         },
         "top_risks":  summary.get("top_risks")  or [],
         "quick_wins": summary.get("quick_wins") or [],
@@ -137,13 +149,12 @@ def _build_cmo_section(cmo: dict[str, Any]) -> dict[str, Any]:
 
 def _build_coo_section(coo: dict[str, Any]) -> dict[str, Any]:
     summary = coo.get("coo_summary") or {}
-    sla     = coo.get("sla")         or {}
 
     return {
         "section": "COO — Operasyonel Verimlilik",
         "metrics": {
             "ops_score":   _score(summary.get("overall_ops_score")),
-            "sla_breach":  _pct(sla.get("breach_rate")),
+            "sla_breach":  _pct(sla_breach_rate(coo)),
         },
         "top_risks":  summary.get("top_risks")  or [],
         "quick_wins": summary.get("quick_wins") or [],
@@ -151,20 +162,20 @@ def _build_coo_section(coo: dict[str, Any]) -> dict[str, Any]:
 
 
 def _build_chro_section(chro: dict[str, Any]) -> dict[str, Any]:
-    summary    = chro.get("chro_summary") or {}
-    headcount  = chro.get("headcount")    or {}
-    attrition  = chro.get("attrition")    or {}
-    comp       = chro.get("compensation") or {}
+    summary = chro.get("chro_summary") or {}
+    figures = people_figures(chro)
+    cost = figures.replacement_cost_cents
 
     return {
         "section": "CHRO — İnsan Kaynakları",
         "metrics": {
-            "hr_score":         _score(summary.get("overall_hr_score")),
-            "total_headcount":  headcount.get("total_headcount", "—"),
-            "attrition_rate":   _pct(attrition.get("annualized_attrition_rate")),
-            "cost_of_attrition": _fmt_lira(attrition.get("cost_of_attrition", 0)),
-            "avg_salary":       _fmt_lira(comp.get("avg_salary", 0)),
-            "below_market_pct": _pct(comp.get("below_market_pct")),
+            "hr_score":         _score(figures.health_score),
+            "total_headcount":  _said(figures.headcount, "{:.0f}"),
+            # The departures list states no period, so there is no yearly rate to show: the count is what is known.
+            "departures":       _said(figures.departures, "{:.0f}"),
+            "cost_of_attrition": f"{_fmt_tl(cost)} (tahmini, kişi başı sabit varsayım)" if cost else _fmt_tl(cost),
+            "avg_salary":       _fmt_tl(figures.avg_salary_cents),
+            "below_market_pct": _pct(figures.below_market),
         },
         "top_risks":  summary.get("top_risks")  or [],
         "quick_wins": summary.get("quick_wins") or [],
@@ -177,8 +188,8 @@ def _build_risk_section(risk: dict[str, Any]) -> dict[str, Any]:
     return {
         "section": "Risk — Kurumsal Risk Yönetimi",
         "metrics": {
-            "risk_score":  summary.get("overall_risk_score", "—"),
-            "risk_level":  summary.get("overall_risk_level", "—"),
+            "risk_score":  _score(risk_score(risk)),   # 0 good, 10 bad
+            "risk_level":  risk_level(risk) or NO_DATA,
         },
         "top_risks": (summary.get("top_risks") or [])[:5],
     }

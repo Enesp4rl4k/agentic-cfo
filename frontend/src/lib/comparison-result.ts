@@ -34,6 +34,8 @@ export interface MetricChangeView {
 }
 
 export interface ComparisonView {
+  /** The currency the reports state (the server compares one currency only); undefined when the payload does not say. */
+  currency: string | null | undefined;
   periods: PeriodMetrics[];
   changes: MetricChangeView[];
   narrative: string;
@@ -47,7 +49,9 @@ function ratio(percent: unknown): number | null {
 
 export function normalizeComparison(raw: unknown): ComparisonView | null {
   if (!isRecord(raw)) return null;
+  const stated = records(raw.periods).map((p) => p.currency);
   return {
+    currency: stated.every((c) => c === undefined) ? undefined : (stated.map(strOrNull).find(Boolean) ?? null),
     periods: records(raw.periods).map((p) => ({
       job_id: strOrNull(p.job_id) ?? "",
       period: strOrNull(p.label) ?? "—",

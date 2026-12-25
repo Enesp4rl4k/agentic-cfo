@@ -27,6 +27,7 @@ from typing import Any
 
 from app.core.branding import get_brand
 from app.core.currency_totals import fmt_compact
+from app.services.dashboard_contract import period_opex
 from app.services.runway_display import STORED_LABEL, runway_statement, stored_when
 
 logger = logging.getLogger(__name__)
@@ -356,7 +357,7 @@ def build_cfo_summary_context(
         "net_margin_str": fmt_pct(pnl.get("net_margin")),
         "gross_margin_str": fmt_pct(pnl.get("gross_margin")),
         "ebitda":         fmt_money(pnl.get("ebitda")),
-        "cash_flow":      fmt_money(cashflow.get("operating_cash_flow")),
+        "cash_flow":      fmt_money(cashflow.get("operating")),
         "runway":         statement.headline + (f" · {statement.stored_note}" if statement.stored_note else ""),
         "risk_level":     "Kritik" if any(a.get("level") == "critical" for a in alerts) else "Normal",
         "alerts":         alerts,
@@ -365,7 +366,7 @@ def build_cfo_summary_context(
             "narrative":  pnl.get("narrative"),
             "revenue":    fmt_money(pnl.get("revenue")),
             "gross_profit": fmt_money(pnl.get("gross_profit")),
-            "opex":       fmt_money(pnl.get("opex")),
+            "opex":       fmt_money(period_opex(pnl)),
             "net_income": fmt_money(pnl.get("net_income")),
         },
         "forecast":       {"narrative": forecast.get("narrative")},

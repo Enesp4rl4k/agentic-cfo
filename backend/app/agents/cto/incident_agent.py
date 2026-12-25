@@ -152,7 +152,7 @@ def _compute_incident_metrics(incidents: list[dict[str, Any]]) -> dict[str, Any]
 
     mttr = round(statistics.mean(ttr_values), 2) if ttr_values else None
     mttd = round(statistics.mean(ttd_values), 2) if ttd_values else None
-    sla_breach_count = sum(1 for i in incidents if i["sla_breached"])
+    sla_breach_count = sum(1 for i in incidents if i["sla_breached"])   # an incident nobody closed is not known to be in time
 
     # Recurring services
     service_counts: dict[str, int] = defaultdict(int)
@@ -190,7 +190,7 @@ def _compute_incident_metrics(incidents: list[dict[str, Any]]) -> dict[str, Any]
         "mttr_hours": mttr,
         "mttd_hours": mttd,
         "sla_breach_count": sla_breach_count,
-        "sla_breach_pct": round(sla_breach_count / total * 100, 1) if total else 0,
+        "sla_breach_pct": round(sla_breach_count / len(ttr_values) * 100, 1) if ttr_values else None,
         "recurring_services": recurring_services,
         "trend": trend,
         "months_analyzed": len(months),
@@ -207,8 +207,8 @@ def _build_incident_alerts(metrics: dict[str, Any]) -> list[dict[str, str]]:
             "message": f"Mean time to recover is {mttr:.1f}h — target is <4h for production incidents.",
         })
 
-    breach_pct = metrics.get("sla_breach_pct", 0)
-    if breach_pct > 20:
+    breach_pct = metrics.get("sla_breach_pct")   # of the closed incidents; None when none is closed
+    if breach_pct is not None and breach_pct > 20:
         alerts.append({
             "level": "critical" if breach_pct > 40 else "warning",
             "message": f"{breach_pct:.0f}% of incidents breached SLA targets. Reliability at risk.",
@@ -249,6 +249,9 @@ async def _generate_incident_narrative(
         for s in metrics.get("recurring_services", [])[:3]
     ) or "  No data"
 
+    breach_pct = metrics["sla_breach_pct"]
+    breach_said = "oran bilinmiyor" if breach_pct is None else f"kapanan olayların %{breach_pct}'i"
+
     return (await complete_text(
         task="short_narrative",
         system_prompt=(
@@ -265,7 +268,7 @@ async def _generate_incident_narrative(
             f"Önem Dağılımı: kritik={by_sev.get('critical',0)}, yüksek={by_sev.get('high',0)}, "
             f"orta={by_sev.get('medium',0)}, düşük={by_sev.get('low',0)}\n"
             f"MTTR: {metrics.get('mttr_hours', 'N/A')}s | MTTD: {metrics.get('mttd_hours', 'N/A')}s\n"
-            f"SLA İhlali: {metrics['sla_breach_count']} adet ({metrics['sla_breach_pct']}%)\n"
+            f"SLA İhlali: {metrics['sla_breach_count']} adet ({breach_said})\n"
             f"Trend: {metrics['trend']}\n\n"
             f"En Çok Olay Yaşanan Servisler:\n{top_services}\n\n"
             f"Uyarılar:\n{alert_text}"

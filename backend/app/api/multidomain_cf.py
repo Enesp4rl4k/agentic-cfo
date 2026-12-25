@@ -23,6 +23,7 @@ from app.models.user import User
 
 router = APIRouter()
 from app.services.counterfactual_engine import CounterfactualInputsMissing
+from app.services.report_units import StoredCfoReport, stored_report_to_kurus
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,8 @@ async def _load_ctx(
             snap = await get_latest_semantic_snapshot(str(resolved_org), db)
             ctx = await get_company_context(str(resolved_org), db)
             cfo = ctx.last_cfo_result or {}
-            dash = cfo.get("dashboard") or cfo
+            # The engine and the semantic figures below are kuruş; the stored report is lira.
+            dash = stored_report_to_kurus(StoredCfoReport(cfo.get("dashboard") or cfo))
             pnl = dict(dash.get("pnl") or {})
             cashflow = dict(dash.get("cashflow") or {})
             forecast = dict(dash.get("forecast") or {})
@@ -137,6 +139,7 @@ async def _load_ctx(
             try:
                 import json
                 data = json.loads(raw) if isinstance(raw, str) else raw
+                data = stored_report_to_kurus(StoredCfoReport(data))
                 return {
                     "pnl": data.get("pnl") or {},
                     "cashflow": data.get("cashflow") or {},

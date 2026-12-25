@@ -147,7 +147,7 @@ def test_decision_brief_localizes_turkish() -> None:
 
 def test_project_from_cmo() -> None:
     pts = project_from_cmo(
-        {"campaigns": {"overall_roas": 1.2, "blended_cac_cents": 15000, "total_conversions": 40}}
+        {"campaigns": {"overall_roas": 1.2, "overall_cac_cents": 15000, "total_conversions": 40}}
     )
     ids = {p.metric_id for p in pts}
     assert "growth.overall_roas" in ids

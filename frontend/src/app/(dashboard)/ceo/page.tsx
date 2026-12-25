@@ -358,7 +358,7 @@ export default function CEODashboardPage() {
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-500">
               {t.csvInput.sampleData}
             </span>
-          ) : liveLoaded ? (
+          ) : liveLoaded && !result?.not_stored_reason ? (
             <span className="inline-flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
               {t.roleDashboards.ceo.body.currentCompanyContext}
@@ -368,6 +368,12 @@ export default function CEODashboardPage() {
       />
 
       {hydrating && showEmpty && <HydrationHint />}
+
+      {result?.not_stored_reason && (
+        <p role="status" className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
+          {t.roleDashboards.ceo.body.notStored[result.not_stored_reason]}
+        </p>
+      )}
 
       <ActionCenter />
 

@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.agents.orchestrator import run_cfo_pipeline
+from app.agents.risk.gercek_kri import gercek_kri
 from app.agents.state import AgentRunConfig, CFOState
 from app.services.runway_display import runway_for_display
 
@@ -89,14 +90,20 @@ def _board_deck_from(
     runway_view = runway_for_display(forecast)
     runway = runway_view.months
 
-    net_margin = pnl.get("net_margin", 0) or 0
-    health = 50
-    if net_margin > 0.10:
+    net_margin = pnl.get("net_margin")
+    health: int | None = 50
+    if net_margin is None:
+        health = None   # no margin, no health to state
+    elif net_margin > 0.10:
         health = 80
     elif net_margin > 0:
         health = 65
     elif net_margin < -0.10:
         health = 30
+
+    # The indicators the figures themselves give (margin, expenses/revenue, runway). The score used to be the run's own
+    # confidence x 10, and the counts were the anomalies'.
+    _, posture = gercek_kri(pnl, forecast, None)
 
     insights: list[dict[str, Any]] = []
     for a in anomalies[:5]:
@@ -128,7 +135,7 @@ def _board_deck_from(
         "company_name": company_name,
         "period": period,
         "health_score": health,
-        "health_label": "healthy" if health >= 65 else ("watch" if health >= 45 else "at_risk"),
+        "health_label": None if health is None else "healthy" if health >= 65 else "watch" if health >= 45 else "at_risk",
         "executive_summary": (pnl.get("narrative") or "")[:600] or "Dönem finansal özeti.",
         "top_priorities": [
             a.get("action")
@@ -138,15 +145,7 @@ def _board_deck_from(
         "insights": insights,
         "cfo_data": {"pnl": pnl, "runway_months": runway, "runway_basis": runway_view.text(),
                      "runway_class": runway_view.class_name, "runway_stated_on": cfo.get("generated_at")},
-        "kri_posture": {
-            "kri_score": round(cfo.get("min_confidence", 1.0) * 10, 1),
-            "counts": {
-                "red": sum(1 for a in anomalies if a.get("severity") in ("critical", "high")),
-                "amber": sum(1 for a in anomalies if a.get("severity") == "medium"),
-                "green": 0,
-            },
-            "red_kris": [],
-        },
+        "kri_posture": posture if posture["kri_score"] is not None else {},
     }
 
 

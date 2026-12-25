@@ -1293,6 +1293,12 @@ export const tr: MessageTree = {
         emptyState:
           "Henüz canlı CEO sonucu yok. Veri yükleyip bir CFO analizini tamamlayın veya aktif bir CFO işinden özetleyin. Varsayılan yolda örnek CSV yapıştırma kaldırıldı.",
         synthesisFailed: "Özetleme başarısız oldu",
+        notStored: {
+          no_company: "Bu analiz kaydedilmedi: hesabınız bir şirkete bağlı değil. Sayfayı yenilediğinizde kaybolur.",
+          read_only: "Bu analiz kaydedilmedi: rolünüz salt okunur. Sayfayı yenilediğinizde kaybolur.",
+          held_for_review: "Bu analiz inceleme bekliyor. Onaylanınca şirketin özeti olur.",
+          failed: "Bu analiz kaydedilemedi. Sayfayı yenilediğinizde kaybolur.",
+        },
         unknownError: "Bilinmeyen hata",
         downloadBoardDeckPdf: "Board deck PDF indir",
         downloadOnePagerPdf: "One-pager PDF indir",
@@ -1444,7 +1450,8 @@ export const tr: MessageTree = {
         totalAttritions: "Toplam Çalışan Kaybı",
         voluntary: "Gönüllü",
         earlyRate: "Erken Ayrılma (<6 ay)",
-        attritionCost: "Çalışan Kaybı Maliyeti",
+        unknownTenure: "Ayrılanlardan {count} kişinin çalışma süresi bilinmiyor; erken ayrılma oranına katılmadı.",
+        attritionCost: "Çalışan Kaybı Maliyeti (tahmini)",
         topDepartureReasons: "Başlıca Ayrılma Nedenleri",
         totalPayroll: "Toplam Bordro",
         avgSalary: "Ortalama Maaş",

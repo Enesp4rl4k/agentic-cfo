@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from app.services.agent_figures import marketing_figures, risk_score, sla_breach_rate
 from app.services.runway_display import runway_for_display
 from app.services.semantic.types import EvidenceRef, MetricPoint, MetricUnit
 
@@ -123,7 +124,7 @@ def project_from_cmo(
     campaigns = last_cmo.get("campaigns") or {}
     summary = last_cmo.get("cmo_summary") or {}
     refs = [EvidenceRef(source_type="cmo_result", job_id=job_id)]
-    cac = campaigns.get("blended_cac_cents") or campaigns.get("cac") or campaigns.get("overall_cac_cents")
+    cac = marketing_figures(last_cmo).cac_cents
     out: list[MetricPoint] = []
     for p in (
         _point("growth.overall_roas", campaigns.get("overall_roas") or summary.get("overall_roas"), "ratio", source_agent="cmo", source_job_id=job_id, evidence=refs),
@@ -201,10 +202,9 @@ def project_from_coo(
         return []
     summary = last_coo.get("coo_summary") or {}
     bottlenecks = last_coo.get("bottlenecks") or last_coo.get("processes") or []
-    sla = last_coo.get("sla") or {}
     refs = [EvidenceRef(source_type="coo_result", job_id=job_id)]
     bn_count = len(bottlenecks) if isinstance(bottlenecks, list) else summary.get("bottleneck_count")
-    breach = sla.get("breach_rate") or summary.get("sla_breach_rate")
+    breach = sla_breach_rate(last_coo)
     out: list[MetricPoint] = []
     for p in (
         _point("ops.bottleneck_count", bn_count, "count", source_agent="coo", source_job_id=job_id, evidence=refs),
@@ -222,10 +222,9 @@ def project_from_risk(
 ) -> list[MetricPoint]:
     if not last_risk:
         return []
-    summary = last_risk.get("risk_summary") or last_risk.get("summary") or {}
     kris = last_risk.get("kris") or last_risk.get("kri") or []
     refs = [EvidenceRef(source_type="risk_result", job_id=job_id)]
-    score = summary.get("overall_score") or summary.get("risk_score") or last_risk.get("overall_score")
+    score = risk_score(last_risk)
     critical = 0
     if isinstance(kris, list):
         critical = sum(
