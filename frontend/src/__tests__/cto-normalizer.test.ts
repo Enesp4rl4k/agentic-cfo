@@ -94,6 +94,7 @@ describe("normalizeCTOResult", () => {
     expect(v!.cto_summary).toBeNull();
     expect(v!.incidents!.mttr_hours).toBeNull();
     expect(v!.incidents!.sla_breach_count).toBe(0);
+    expect(v!.incidents!.sla_breach_pct).toBeNull(); // no incident is closed: unknown, not 0%
   });
 
   it("returns null for non-objects and empty payloads", () => {

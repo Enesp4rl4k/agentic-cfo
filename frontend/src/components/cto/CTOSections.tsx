@@ -135,7 +135,7 @@ export function IncidentSection({ data }: { data: IncidentData }) {
         {[
           { label: t.roleDashboards.cto.body.total,        value: data.total_incidents.toString() },
           { label: "MTTR",         value: data.mttr_hours !== null ? `${data.mttr_hours.toFixed(1)}h` : "N/A", warning: (data.mttr_hours ?? 0) > 4 },
-          { label: t.roleDashboards.cto.body.slaBreaches, value: `${data.sla_breach_count} (${formatShare(Number(data.sla_breach_pct.toFixed(0)) / 100, locale, 0)})`, warning: data.sla_breach_pct > 20 },
+          { label: t.roleDashboards.cto.body.slaBreaches, value: data.sla_breach_pct === null ? "N/A" : `${data.sla_breach_count} (${formatShare(Number(data.sla_breach_pct.toFixed(0)) / 100, locale, 0)})`, warning: (data.sla_breach_pct ?? 0) > 20 },
           { label: t.roleDashboards.cto.body.trend,        value: data.trend.charAt(0).toUpperCase() + data.trend.slice(1) },
         ].map((m) => (
           <div key={m.label} className="rounded-md bg-muted/40 p-3">

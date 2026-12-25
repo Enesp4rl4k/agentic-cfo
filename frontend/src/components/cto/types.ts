@@ -26,7 +26,8 @@ export interface IncidentData {
   mttr_hours: number | null;
   mttd_hours: number | null;
   sla_breach_count: number;
-  sla_breach_pct: number;
+  /** Share of the closed incidents; null when none is closed. */
+  sla_breach_pct: number | null;
   recurring_services: { service: string; count: number; pct: number }[];
   trend: string;
   alerts: { level: string; message: string }[];

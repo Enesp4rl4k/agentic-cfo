@@ -95,7 +95,7 @@ function normalizeIncidents(raw: unknown): IncidentData | null {
     mttr_hours: num(raw.mttr_hours),
     mttd_hours: num(raw.mttd_hours),
     sla_breach_count: num0(raw.sla_breach_count),
-    sla_breach_pct: num0(raw.sla_breach_pct),
+    sla_breach_pct: num(raw.sla_breach_pct),
     recurring_services: records(raw.recurring_services).map((s) => ({
       service: str(s.service),
       count: num0(s.count),

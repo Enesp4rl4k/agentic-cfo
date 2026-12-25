@@ -615,7 +615,7 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
         "infra_waste_pct":       _share(infra.get("waste_estimate_cents"), infra.get("total_cost_cents")),
         "debt_score":            tech_debt.get("debt_score", 0),
         "mttr_hours":            incidents.get("mttr_hours"),
-        "sla_breach_pct":        incidents.get("sla_breach_pct", 0),
+        "sla_breach_pct":        incidents.get("sla_breach_pct"),
         "avg_velocity":          velocity.get("avg_velocity", 0),
         "sprints_analyzed":      velocity.get("sprints_analyzed"),
         "velocity_trend":        known_trend(velocity),
