@@ -74,3 +74,52 @@ def test_no_total_is_made_of_different_units() -> None:
     for scenario in sim.simulate(TriggerType.CASH_CRISIS, runway_months=1.0).to_dict()["scenarios"]:
         assert scenario["total_financial_impact_try"] is None
         assert "toplanmaz" in scenario["total_financial_impact_reason"]
+
+
+# ── d. the currency is the company's; none known, none written ──────────────────────────────────────────────────
+
+def _texts(sim: CascadeSimulator) -> str:
+    runs = (
+        sim.simulate(TriggerType.CASH_CRISIS, runway_months=2.0),
+        sim.simulate(TriggerType.REVENUE_DROP, drop_pct=0.3),
+        sim.simulate(TriggerType.MARKET_SHOCK, usd_try_increase_pct=30, inflation_pct=50),
+    )
+    return "\n".join(impact(r, "cfo").description for r in runs)
+
+
+def _company(currency: str | None) -> CascadeSimulator:
+    return CascadeSimulator(
+        pnl={"revenue": 1_200_000, "total_opex": 1_800_000, "currency": currency}, cashflow=months(12))
+
+
+def test_amounts_are_written_in_the_companys_currency() -> None:
+    dollars = _texts(_company("USD"))
+    assert "₺" not in dollars and "30.000,00 USD" in dollars               # 100,000 a month × 30%
+    lira = _texts(_company("TRY"))
+    assert "₺30.000,00" in lira
+    unknown = _texts(_company(None))
+    assert "₺" not in unknown and "30.000,00" in unknown and "30.000,00 USD" not in unknown
+
+
+def test_result_names_its_currency() -> None:
+    result = _company("USD").simulate(TriggerType.REVENUE_DROP, drop_pct=0.3).to_dict()
+    assert result["currency"] == "USD"
+    assert _company(None).simulate(TriggerType.REVENUE_DROP, drop_pct=0.3).to_dict()["currency"] is None
+
+
+def test_the_measured_baseline_carries_its_currency() -> None:
+    from app.services.cascade_inputs import baseline_from
+
+    block = {"status": "computed", "opening_cash_cents": 100_00, "runway_months": 2.0,
+             "avg_monthly_net_cents": -50_00, "currency": "EUR"}
+    assert baseline_from(block)[0]["currency"] == "EUR"
+    empty = {"status": "no_data", "opening_cash_cents": None, "currency": "TRY"}
+    assert "currency" not in baseline_from(empty)[0]                       # no figure: nothing to label
+
+
+def test_cash_and_loss_in_two_currencies_make_no_runway() -> None:
+    sim = CascadeSimulator(pnl={"revenue": 1_200_000, "currency": "USD"}, cashflow=months(12),
+                           cash_balance=6_000_000_00, monthly_burn=500_000_00, currency="TRY")
+    cfo = impact(sim.simulate(TriggerType.REVENUE_DROP, drop_pct=0.3), "cfo")
+    assert "new_runway_months" not in cfo.quantified_impact
+    assert "₺500.000,00" in impact(sim.simulate(TriggerType.CASH_CRISIS, runway_months=2.0), "cfo").description
