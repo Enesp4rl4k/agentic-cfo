@@ -142,5 +142,5 @@ def test_a_first_response_nobody_wrote_is_unknown():
     unknown = _compute_sla_metrics(_parse_sla_csv(head + rows))
     assert unknown["avg_response_time_hours"] is None and unknown["sla_compliance"] is not None
     written = _compute_sla_metrics(_parse_sla_csv(
-        head + ",first_response_at\nT1,p1,2026-05-01 09:00:00,2026-05-01 19:00:00,2026-05-01 09:30:00\n"))
+        head + ",response_time_hours\nT1,p1,2026-05-01 09:00:00,2026-05-01 19:00:00,0.5\n"))
     assert written["avg_response_time_hours"] == 0.5

@@ -50,7 +50,7 @@ def _fmt_tl(cents: int | float | None, currency: str | None = None) -> str:
 
 def _fmt_lira(lira: int | float | None, currency: str | None = None) -> str:
     """Already-major-unit input (CFO scalars from Report.data / report_agent._fmt boundary)."""
-    return fmt_compact(lira, currency)  # None (never computed): "—", not 0
+    return NO_DATA if lira is None else fmt_compact(lira, currency)   # None: never computed, not 0
 
 
 def _pct(v: float | None) -> str:

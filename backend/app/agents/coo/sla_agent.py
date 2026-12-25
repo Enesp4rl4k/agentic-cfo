@@ -202,7 +202,6 @@ def _parse_sla_csv(csv_text: str) -> list[dict[str, Any]]:
                           "resolution_date", "closed")
     response_col   = _col("response_time_hours", "response_hrs", "first_response",
                           "response_time", "time_to_first_response")
-    responded_col  = _col("first_response_at", "responded_at", "acknowledged_at")
     resolution_col = _col("resolution_time_hours", "resolution_hrs",
                           "resolution_time", "time_to_resolve", "ttfr")
     nps_col        = _col("nps", "nps_score", "satisfaction", "csat", "rating")
@@ -241,11 +240,7 @@ def _parse_sla_csv(csv_text: str) -> list[dict[str, Any]]:
                 diff_hrs = (resolved_dt - created_dt).total_seconds() / 3600
                 if resolution_hrs is None:
                     resolution_hrs = diff_hrs
-        # The first response, when the file states its time. Unwritten, it stays unknown (it used to be a tenth of the
-        # resolution time).
-        responded_dt = _parse_datetime(row.get(responded_col) or "") if responded_col else None
-        if response_hrs is None and created_dt and responded_dt and responded_dt >= created_dt:
-            response_hrs = (responded_dt - created_dt).total_seconds() / 3600
+        # An unwritten first response time stays unknown (it used to be a tenth of the resolution time).
 
         try:
             nps_raw = float((row.get(nps_col) or "").replace(",", "")) if nps_col else None
