@@ -314,7 +314,6 @@ DEFERRED_A: dict[str, tuple[str, str]] = {
     "app/agents/chro/orchestrator.py::node_chro_summary#1": ("orchestration P3", "pipeline summary/enrichment step swallowed"),
     "app/agents/chro/orchestrator.py::run_chro_pipeline#1": ("orchestration P3", "pipeline summary/enrichment step swallowed"),
     "app/agents/chro/survival.py::SurvivalAnalyzer._compute_comp_gap#1": ("numbers P2", "tenure / compensation gap default (12 months, 0.0) on any error"),
-    "app/agents/chro/survival.py::SurvivalAnalyzer._compute_tenure_months#1": ("numbers P2", "tenure / compensation gap default (12 months, 0.0) on any error"),
     "app/agents/cmo/attribution.py::AttributionEngine._compute_conversion_rate#1": ("numbers P2", "conversion rate fallback on any error"),
     "app/agents/cmo/campaign_agent.py::_generate_campaign_narrative#1": ("narrative-fallback P3", "a bug in the AI-narrative step silently becomes the deterministic text (same shape as the ReasoningLoop incident); the figures themselves are not affected"),
     "app/agents/cmo/campaign_agent.py::run_campaign_agent#3": ("narrative-fallback P3", "a bug in the AI-narrative step silently becomes an empty / default narrative"),

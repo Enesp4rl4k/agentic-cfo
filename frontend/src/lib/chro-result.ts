@@ -49,6 +49,8 @@ export interface CHROAttritionView {
   total_departures: number;
   voluntary: number;
   early_rate: number | null;
+  /** Leavers whose length of service is not written; they are not in early_rate. */
+  unknown_tenure: number;
   /** lira */
   cost: number | null;
   top_reasons: Array<{ reason: string; count: number; pct: number }>;
@@ -182,6 +184,7 @@ function normalizeAttrition(
     total_departures: total,
     voluntary: Math.max(0, total - involuntary),
     early_rate: num(raw.early_departure_rate),
+    unknown_tenure: num(raw.unknown_tenure_count) ?? 0,
     cost: toLira(raw.estimated_replacement_cost ?? raw.cost_of_attrition),
     top_reasons,
     alerts: alertsOf(raw),

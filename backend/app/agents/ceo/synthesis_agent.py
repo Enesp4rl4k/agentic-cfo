@@ -290,7 +290,7 @@ def _detect_cross_risks(
     # Extracted from hr_summary
     if "chro" in locals() or "hr" in locals():
         hr = locals().get("chro") or locals().get("hr") or {}
-        early_departure_rate = hr.get("early_departure_rate", 0.0)
+        early_departure_rate = hr.get("early_departure_rate") or 0.0
         total_departures = hr.get("total_departures", 0)
 
         if early_departure_rate > 0.20 and net_margin is not None and net_margin < 0.05:
@@ -679,7 +679,7 @@ def _condense_hr_summary(chro_state: dict[str, Any]) -> dict[str, Any]:
         "total_headcount": headcount.get("total_headcount", 0),
         "avg_tenure_years": headcount.get("avg_tenure_years", 0.0),
         "total_departures": attrition.get("total_departures", 0),
-        "early_departure_rate": attrition.get("early_departure_rate", 0.0),
+        "early_departure_rate": attrition.get("early_departure_rate"),   # None: nobody's tenure is known
         "replaced_rate": attrition.get("replaced_rate", 0.0),
         "total_annual_comp": compensation.get("total_annual_comp", 0),
         "equity_penetration": compensation.get("equity_penetration", 0.0),

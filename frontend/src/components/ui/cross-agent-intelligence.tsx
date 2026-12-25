@@ -70,9 +70,9 @@ function detectCrossInsights(
   const attrition = chro?.attrition as Record<string, number> | null;
   const attritionRate =
     numMetric(semanticMetrics, "people.attrition_rate") ??
-    // The pipeline reports early-departure rate; older results may carry an
-    // annualized rate. Missing metrics must read as 0, not NaN.
-    (attrition?.annualized_attrition_rate ?? attrition?.early_departure_rate ?? 0);
+    // Only a yearly rate is an attrition rate: the share of leavers who left within 6 months is a different figure.
+    // Missing metrics must read as 0, not NaN.
+    (attrition?.annualized_attrition_rate ?? 0);
   const roas = numMetric(semanticMetrics, "growth.overall_roas");
   const ctoScore = (cto?.cto_summary as Record<string, number> | null)?.overall_health_score ?? 10;
 

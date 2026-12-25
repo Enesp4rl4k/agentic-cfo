@@ -1413,6 +1413,7 @@ export type MessageTree = {
         voluntary: string;
         earlyRate: string;
         attritionCost: string;
+        unknownTenure: string;
         topDepartureReasons: string;
         totalPayroll: string;
         avgSalary: string;
@@ -6384,7 +6385,8 @@ export const en: MessageTree = {
         totalAttritions: "Total Attritions",
         voluntary: "Voluntary",
         earlyRate: "Early Departures (<6 mo)",
-        attritionCost: "Attrition Cost",
+        unknownTenure: "Length of service unknown for {count} of those who left; they are not in the early-departure rate.",
+        attritionCost: "Attrition Cost (estimate)",
         topDepartureReasons: "Top Departure Reasons",
         totalPayroll: "Total Payroll",
         avgSalary: "Avg Salary",

@@ -86,7 +86,9 @@ async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROSta
         chro_score += 1.0
 
     # Early departure penalty
-    early_rate = hc.get("early_departure_rate", 0) if not att else att.get("early_departure_rate", 0)
+    # Unknown (nobody's tenure is written) adds nothing; the component below then has no score.
+    known_early_rate = att.get("early_departure_rate")
+    early_rate = known_early_rate or 0.0
     chro_score += early_rate * 4.0
 
     # Salary compression penalty
@@ -195,7 +197,8 @@ async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROSta
             prompt=(
                 f"Toplam Çalışan: {hc.get('total_headcount', 0)}\n"
                 f"Ortalama Kıdem: {hc.get('avg_tenure_years', 0):.1f} yıl\n"
-                f"Erken Ayrılma Oranı: %{early_rate*100:.0f}\n"
+                f"Erken Ayrılma Oranı: {'bilinmiyor' if known_early_rate is None else f'%{early_rate*100:.0f}'}\n"
+                f"Çalışma süresi bilinmeyen ayrılan: {att.get('unknown_tenure_count') or 0}\n"
                 f"Piyasa Altı Ücret Sayısı: {comp.get('below_market_count', 0)}\n"
                 f"Hisse Katılımı: %{comp.get('equity_penetration', 0)*100:.0f}\n"
                 f"Ücret Sıkışması Riski: {'var' if compression_risks > 0 else 'yok'}\n\n"
@@ -217,7 +220,7 @@ async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROSta
         "narrative": narrative,
         "component_scores": {
             "headcount_org_health": 10.0 - (1.0 if hc.get("org_structure_risk") else 0),
-            "attrition_health": 10.0 - (early_rate * 4.0),
+            "attrition_health": None if known_early_rate is None else 10.0 - (early_rate * 4.0),
             "compensation_market_alignment": 10.0 - ((comp.get("below_market_count", 0) / total_emp) * 2.0 if total_emp > 0 else 0),
         },
     }
