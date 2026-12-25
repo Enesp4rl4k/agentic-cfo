@@ -6,6 +6,7 @@ import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
 import { isReadOnlyViewer } from "@/lib/roles";
 import { Shield, AlertTriangle, Zap, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AssumedTag } from "@/components/ui/assumed-tag";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { KRIGauge, KRIList, RiskPostureBadge } from "@/components/risk/KRIGauge";
@@ -151,7 +152,7 @@ function CascadeLinkCard({ link }: { link: RiskCascadeReport["cascade_links"][0]
             <span className={cn("text-xs font-mono font-semibold",
               riskScore > 70 ? "text-red-400" : riskScore > 45 ? "text-orange-400" : "text-yellow-400"
             )}>
-              {riskScore.toFixed(0)}/100
+              {riskScore.toFixed(0)}/100 <AssumedTag />
             </span>
           )}
           {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}

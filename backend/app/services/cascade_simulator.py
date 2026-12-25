@@ -31,10 +31,12 @@ Her simülasyon şunu döndürür:
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
+from app.core.currency_totals import fmt_money, normalise, same_currency
+from app.services.company_view import months_of
 from app.services.runway import RUNWAY_WARNING_MONTHS
 
 logger = logging.getLogger(__name__)
@@ -88,7 +90,7 @@ class DomainImpact:
     triggered_by: str                    # hangi domain/olay tetikledi
     delay_months: float                  # etki kaç ay sonra hissedilir
     description: str                     # Türkçe açıklama
-    quantified_impact: dict[str, Any]    # sayısal etkiler (₺, %, kişi vb.)
+    quantified_impact: dict[str, Any]    # sayısal etkiler (tutar, %, kişi vb.)
     mitigations: list[str]               # önlem önerileri
     secondary_triggers: list[str]        # bu etki hangi yeni etkileri tetikler
 
@@ -115,6 +117,11 @@ class DomainImpact:
         }
 
 
+# The total once added lira, percent, months and people. The money lines alone do not add up either: a monthly loss,
+# the same loss over a year and a cash shortfall overlap.
+NO_TOTAL_REASON = "Tutar, yüzde, ay ve kişi toplanmaz; aylık ve yıllık tutarlar da aynı kaybı iki kez sayar."
+
+
 @dataclass
 class CascadeScenario:
     """Tek senaryo (iyimser/baz/kötümser) cascade sonucu."""
@@ -122,7 +129,6 @@ class CascadeScenario:
     multiplier: float                    # etki çarpanı
     domain_impacts: list[DomainImpact]
     overall_risk_score: float            # 0-100
-    total_financial_impact_try: float    # toplam finansal etki (₺)
     recovery_months: float               # normale dönüş süresi (ay)
     cascade_chain: list[str]             # yayılım zinciri ["cfo→chro", "chro→cto", ...]
 
@@ -137,10 +143,38 @@ class CascadeScenario:
             "multiplier": self.multiplier,
             "domain_impacts": [i.to_dict() for i in self.domain_impacts],
             "overall_risk_score": round(self.overall_risk_score, 1),
-            "total_financial_impact_try": round(self.total_financial_impact_try, 2),
+            # Always None: see NO_TOTAL_REASON. The key stays so that a reader finds the reason, not a gap.
+            "total_financial_impact_try": None,
+            "total_financial_impact_reason": NO_TOTAL_REASON,
             "recovery_months": round(self.recovery_months, 1),
             "cascade_chain": self.cascade_chain,
         }
+
+
+MONTH_COUNT = "ay sayısı"
+
+# Written beside every figure that comes from a fixed coefficient in this module, not from the company's data.
+ASSUMED = "(tahmini — genel varsayım)"
+
+
+def covered_months(pnl: dict[str, Any], cashflow: dict[str, Any]) -> int | None:
+    """How many months the report's totals cover: the months of its own cash series, never an assumed twelve.
+
+    None when there is no series, or when income and expense start before or end after it (invoices outside the
+    cash months): the series' count is then not theirs.
+    """
+    covered = months_of({"cashflow": cashflow})
+    if not covered:
+        return None
+    first, last = (str(pnl.get(k) or "")[:7] for k in ("period_start", "period_end"))
+    if (first and first < covered[0]) or (last and last > covered[-1]):
+        return None
+    return len(covered)
+
+
+def _money(amount: float, currency: str | None) -> str:
+    """An amount (major units) in the currency it is in; a bare number when none is known."""
+    return fmt_money(round(amount * 100), currency)
 
 
 class CascadeInputsMissing(Exception):
@@ -164,6 +198,8 @@ class CascadeResult:
     immediate_actions: list[str]         # ilk 30 günde yapılması gerekenler
     executive_summary: str               # Türkçe yönetici özeti
     simulation_confidence: float         # 0.0–1.0
+    missing_inputs: list[str] = field(default_factory=list)  # amounts were left out for want of these
+    currency: str | None = None          # the company figures' currency; None = not known
 
     @property
     def domain_impacts(self) -> list[DomainImpact]:
@@ -182,6 +218,8 @@ class CascadeResult:
             "immediate_actions":   self.immediate_actions,
             "executive_summary":   self.executive_summary,
             "simulation_confidence": round(self.simulation_confidence, 2),
+            "missing_inputs":      self.missing_inputs,
+            "currency":            self.currency,
         }
 
 
@@ -243,25 +281,39 @@ class CascadeSimulator:
         # A missing input stays missing (None). No constant stands in for a company fact: a trigger that
         # needs a missing input does not run (`CascadeInputsMissing`), and a part that needs one is left out.
         # Money kwargs are KURUŞ; Report.data scalars are LIRA (report_agent._fmt boundary).
+        # The currency the report states (its income and expense), and the one the measured cash and burn are in. The
+        # caller's `currency` belongs to the measured figures; it names the report's only when the report names none.
+        stated = normalise(self.pnl.get("currency") or self.cashflow.get("currency"))
+        measured = normalise(kwargs.get("currency"))
+        self.currency: str | None = stated or measured or None
+        self.cash_currency: str | None = measured or stated or None
+
+        # A period total becomes a monthly figure only over the months it covers (`covered_months`). Totals without
+        # a month count give no monthly amount: the simulation runs, its amounts are left out and named as missing.
+        months = covered_months(self.pnl, self.cashflow)
+        period_revenue: float | None = None
+        if self.pnl.get("revenue_cents") is not None:
+            period_revenue = float(self.pnl["revenue_cents"]) / 100
+        elif self.pnl.get("revenue") is not None:
+            period_revenue = float(self.pnl["revenue"])
+        period_opex = None if self.pnl.get("total_opex") is None else float(self.pnl["total_opex"])
+
         self.monthly_revenue: float | None
         if "revenue_monthly" in kwargs:
             self.monthly_revenue = float(kwargs["revenue_monthly"]) / 100
         elif "monthly_revenue" in kwargs:
             self.monthly_revenue = float(kwargs["monthly_revenue"]) / 100
-        elif self.pnl.get("revenue_cents") is not None:
-            self.monthly_revenue = float(self.pnl["revenue_cents"]) / 100 / 12
-        elif self.pnl.get("revenue") is not None:
-            self.monthly_revenue = float(self.pnl["revenue"]) / 12
         else:
-            self.monthly_revenue = None
+            self.monthly_revenue = period_revenue / months if period_revenue is not None and months else None
+        # The total is known and only the month count is not.
+        self.revenue_months_unknown = self.monthly_revenue is None and period_revenue is not None
 
         self.monthly_opex: float | None
         if "monthly_opex" in kwargs:
             self.monthly_opex = float(kwargs["monthly_opex"]) / 100
-        elif self.pnl.get("total_opex") is not None:
-            self.monthly_opex = float(self.pnl["total_opex"]) / 12
         else:
-            self.monthly_opex = None
+            self.monthly_opex = period_opex / months if period_opex is not None and months else None
+        self.opex_months_unknown = self.monthly_opex is None and period_opex is not None
 
         margin = kwargs.get("gross_margin", kwargs.get("net_margin", self.pnl.get("net_margin")))
         self.net_margin: float | None = None if margin is None else float(margin)
@@ -271,8 +323,14 @@ class CascadeSimulator:
             self.monthly_burn = float(kwargs["monthly_burn"]) / 100
         elif self.monthly_opex is not None and self.monthly_revenue is not None:
             self.monthly_burn = max(0.0, self.monthly_opex - self.monthly_revenue)
+            self.cash_currency = self.currency  # the burn is the report's own figures here
         else:
             self.monthly_burn = None
+        self.burn_months_unknown = (
+            self.monthly_burn is None
+            and (self.monthly_revenue is not None or self.revenue_months_unknown)
+            and (self.monthly_opex is not None or self.opex_months_unknown)
+        )
 
         # Runway and cash come from the company's one source (`company_runway`: the proven balance and
         # `runway.compute_runway`) through the caller's kwargs or the stored forecast; never derived here.
@@ -301,12 +359,12 @@ class CascadeSimulator:
         if trigger == TriggerType.CASH_CRISIS:
             if params.get("runway_months", self.runway_months) is None:
                 missing.append("nakit ömrü (kanıtlı bakiye ve en az 3 tam ay)")
-            if self.monthly_burn is None:
+            if self.monthly_burn is None and not self.burn_months_unknown:
                 missing.append("aylık gelir ve gider")
         elif trigger == TriggerType.REVENUE_DROP:
             if params.get("drop_pct") is None:
                 missing.append("gelir düşüş oranı (varsayım)")
-            if self.monthly_revenue is None:
+            if self.monthly_revenue is None and not self.revenue_months_unknown:
                 missing.append("aylık gelir")
         elif trigger == TriggerType.KEY_PERSON_LOSS:
             if not params.get("role"):
@@ -316,9 +374,18 @@ class CascadeSimulator:
                 missing.append("kur artışı (varsayım)")
             if params.get("inflation_pct") is None:
                 missing.append("enflasyon (varsayım)")
-            if self.monthly_opex is None:
+            if self.monthly_opex is None and not self.opex_months_unknown:
                 missing.append("aylık gider")
         return missing
+
+    def _left_out_for(self, trigger: TriggerType) -> list[str]:
+        """What the amounts this trigger states are missing, though the trigger itself can run."""
+        unknown = {
+            TriggerType.CASH_CRISIS: self.burn_months_unknown or self.revenue_months_unknown,
+            TriggerType.REVENUE_DROP: self.revenue_months_unknown,
+            TriggerType.MARKET_SHOCK: self.opex_months_unknown,
+        }
+        return [MONTH_COUNT] if unknown.get(trigger) else []
 
     def _impact_level(self, score: float) -> ImpactLevel:
         """0.0–1.0 skordan ImpactLevel enum üret."""
@@ -359,7 +426,7 @@ class CascadeSimulator:
         severity = max(0.0, min(1.0, (RUNWAY_WARNING_MONTHS - runway_months) / RUNWAY_WARNING_MONTHS))  # warning boundary → 0, 0ay → 1
 
         impacts: list[DomainImpact] = []
-        burn = self.monthly_burn or 0.0
+        burn = self.monthly_burn
 
         # CFO etkisi — doğrudan
         impacts.append(DomainImpact(
@@ -371,11 +438,14 @@ class CascadeSimulator:
             description=(
                 f"Nakit ömrü {runway_months:.1f} ay. "
                 f"Acil likidite yönetimi gerekiyor. "
-                f"Aylık burn rate ₺{burn:,.0f}."
+                + (f"Aylık burn rate {_money(burn, self.cash_currency)}." if burn is not None
+                   else f"Aylık burn rate hesaplanmadı (eksik: {MONTH_COUNT}).")
             ),
             quantified_impact={
-                "cash_shortfall_try": round(burn * max(0, RUNWAY_WARNING_MONTHS - runway_months)),
-                "burn_rate_monthly_try": round(burn),
+                **({
+                    "cash_shortfall_try": round(burn * max(0, RUNWAY_WARNING_MONTHS - runway_months)),
+                    "burn_rate_monthly_try": round(burn),
+                } if burn is not None else {}),
                 "runway_months": round(runway_months, 1),
             },
             mitigations=[
@@ -405,7 +475,7 @@ class CascadeSimulator:
             description=(
                 "Nakit krizinde işe alım durdurulur, belirsizlik attrition'ı artırır."
                 + (
-                    f" Tahmini {affected_headcount} çalışan ayrılabilir."
+                    f" Tahmini {affected_headcount} çalışan ayrılabilir {ASSUMED}."
                     if affected_headcount is not None else " Çalışan sayısı bilinmiyor."
                 )
             ),
@@ -434,7 +504,7 @@ class CascadeSimulator:
             triggered_by="cfo",
             delay_months=1.5,
             description=(
-                f"Teknoloji bütçesi %{tech_budget_cut*100:.0f} kesilebilir. "
+                f"Teknoloji bütçesi %{tech_budget_cut*100:.0f} kesilebilir {ASSUMED}. "
                 f"Teknik borç birikir, yeni özellik geliştirme yavaşlar."
             ),
             quantified_impact={
@@ -462,7 +532,7 @@ class CascadeSimulator:
             triggered_by="cfo",
             delay_months=1.0,
             description=(
-                f"Pazarlama bütçesi %{marketing_cut*100:.0f} kesiliyor. "
+                f"Pazarlama bütçesi %{marketing_cut*100:.0f} kesiliyor {ASSUMED}. "
                 f"CAC artacak, büyüme yavaşlayacak."
             ),
             quantified_impact={
@@ -535,8 +605,7 @@ class CascadeSimulator:
         drop_pct: düşüş oranı (0.0–1.0)
         """
         severity = min(1.0, drop_pct)
-        monthly_loss = (self.monthly_revenue or 0.0) * drop_pct
-        annual_loss = monthly_loss * 12
+        monthly_loss = None if self.monthly_revenue is None else self.monthly_revenue * drop_pct
 
         impacts: list[DomainImpact] = []
 
@@ -547,13 +616,15 @@ class CascadeSimulator:
             triggered_by="trigger:revenue_drop",
             delay_months=0.0,
             description=(
-                f"Aylık ₺{monthly_loss:,.0f} gelir kaybı. "
-                f"Yıllık etki ₺{annual_loss:,.0f}. "
-                f"Kârlılık baskı altında."
+                (f"Aylık {_money(monthly_loss, self.currency)} gelir kaybı. Yıllık etki {_money(monthly_loss * 12, self.currency)}. "
+                 if monthly_loss is not None else f"Aylık gelir kaybı hesaplanmadı (eksik: {MONTH_COUNT}). ")
+                + "Kârlılık baskı altında."
             ),
             quantified_impact={
-                "monthly_revenue_loss_try": round(monthly_loss),
-                "annual_revenue_loss_try": round(annual_loss),
+                **({
+                    "monthly_revenue_loss_try": round(monthly_loss),
+                    "annual_revenue_loss_try": round(monthly_loss * 12),
+                } if monthly_loss is not None else {}),
                 **(
                     {"margin_compression_pts": round(drop_pct * self.net_margin * 100, 1)}
                     if self.net_margin is not None else {}
@@ -562,7 +633,9 @@ class CascadeSimulator:
                     {"new_runway_months": round(
                         self.cash_balance / max(1, self.monthly_burn + monthly_loss * 0.5), 1
                     )}
-                    if self.cash_balance is not None and self.monthly_burn is not None else {}
+                    if self.cash_balance is not None and self.monthly_burn is not None and monthly_loss is not None
+                    and same_currency(self.cash_currency, self.currency)
+                    else {}
                 ),
             },
             mitigations=[
@@ -641,7 +714,7 @@ class CascadeSimulator:
             delay_months=0.0,
             description=(
                 f"{role.upper()} kaybı {str(cfg['primary']).upper()} fonksiyonunu "
-                "ciddi biçimde sekteye uğratır. Geçiş süresi 3-6 ay."
+                f"ciddi biçimde sekteye uğratır. Geçiş süresi 3-6 ay {ASSUMED}."
             ),
             quantified_impact={
                 "transition_months": 4,
@@ -690,7 +763,7 @@ class CascadeSimulator:
         currency_severity = min(1.0, usd_try_increase_pct / 100)
         inflation_severity = min(1.0, inflation_pct / 100)
         combined = currency_severity * 0.6 + inflation_severity * 0.4
-        opex_increase = (self.monthly_opex or 0.0) * combined * 0.3
+        opex_increase = None if self.monthly_opex is None else self.monthly_opex * combined * 0.3
         impacts: list[DomainImpact] = []
 
         impacts.append(DomainImpact(
@@ -701,11 +774,14 @@ class CascadeSimulator:
             delay_months=0.0,
             description=(
                 f"Kur %{usd_try_increase_pct:.0f} artışı + %{inflation_pct:.0f} enflasyon. "
-                f"Opex aylık ₺{opex_increase:,.0f} artacak."
+                + (f"Opex aylık {_money(opex_increase, self.currency)} artacak {ASSUMED}." if opex_increase is not None
+                   else f"Aylık opex artışı hesaplanmadı (eksik: {MONTH_COUNT}).")
             ),
             quantified_impact={
-                "monthly_opex_increase_try": round(opex_increase),
-                "annual_cost_increase_try":  round(opex_increase * 12),
+                **({
+                    "monthly_opex_increase_try": round(opex_increase),
+                    "annual_cost_increase_try":  round(opex_increase * 12),
+                } if opex_increase is not None else {}),
                 "fx_exposure_risk": "kritik" if currency_severity > 0.5 else "yüksek",
             },
             mitigations=[
@@ -809,6 +885,8 @@ class CascadeSimulator:
             immediate_actions=immediate,
             executive_summary=summary,
             simulation_confidence=confidence,
+            missing_inputs=self._left_out_for(trigger),
+            currency=self.cash_currency if trigger == TriggerType.CASH_CRISIS else self.currency,
         )
 
     def _build_scenarios(self, base_impacts: list[DomainImpact]) -> list[CascadeScenario]:
@@ -816,13 +894,8 @@ class CascadeSimulator:
         scenarios = []
         for name, mult in configs:
             scaled = self._apply_multiplier(base_impacts, mult)
-            risk_score = min(100.0, (
-                sum(i.impact_score for i in scaled) / max(1, len(scaled)) * 100 * mult
-            ))
-            fin_impact = sum(
-                sum(v for v in i.quantified_impact.values() if isinstance(v, (int, float)))
-                for i in scaled
-            ) * -1
+            # `scaled` already carries the scenario multiplier: it enters the score once.
+            risk_score = min(100.0, sum(i.impact_score for i in scaled) / max(1, len(scaled)) * 100)
             recovery = max(1.0,
                 sum(i.delay_months for i in scaled) / max(1, len(scaled)) * 3 * mult
             )
@@ -836,7 +909,6 @@ class CascadeSimulator:
                 multiplier=mult,
                 domain_impacts=scaled,
                 overall_risk_score=round(risk_score, 1),
-                total_financial_impact_try=round(fin_impact),
                 recovery_months=round(recovery, 1),
                 cascade_chain=chain,
             ))
@@ -862,9 +934,9 @@ class CascadeSimulator:
         chain_str = " → ".join(critical_path[:3]) if critical_path else ""
         return (
             f"Senaryo: {trigger_desc}. "
-            f"Risk seviyesi {risk_label} ({base.overall_risk_score:.0f}/100). "
+            f"Risk seviyesi {risk_label} ({base.overall_risk_score:.0f}/100) {ASSUMED}. "
             f"Etkilenen alanlar: {', '.join(affected_tr)}. "
-            f"Tahmini toparlanma süresi: {base.recovery_months:.0f} ay. "
+            f"Tahmini toparlanma süresi: {base.recovery_months:.0f} ay {ASSUMED}. "
             + (f"Kritik yol: {chain_str}. " if chain_str else "")
             + "Acil önlemler için domain bazlı mitigasyon listesini inceleyin."
         )

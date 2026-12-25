@@ -79,6 +79,10 @@ class CascadeResult(BaseModel):
     estimated_recovery_weeks: int
 
 
+# Written beside a figure this module makes from the chosen severity and its fixed coefficients.
+_ASSUMED = "(tahmini — genel varsayım)"
+
+
 def _severity_multiplier(severity: str) -> float:
     return {"low": 0.3, "medium": 0.6, "high": 0.85, "critical": 1.0}.get(severity, 0.85)
 
@@ -104,10 +108,15 @@ def _simulate_cascade(req: CascadeRequest) -> CascadeResult:
 
     if req.trigger_type == "cash_crisis":
         if req.cash_runway_months is None or req.monthly_burn_rate is None:
-            raise HTTPException(
-                status_code=422,
-                detail="Nakit krizi simülasyonu için nakit ömrü ve aylık burn girilmelidir (varsayım yapılmaz).",
-            )
+            # Named as the form names its fields.
+            missing = [name for name, value in (
+                ("Nakit pisti (ay)", req.cash_runway_months), ("Aylık Burn Rate", req.monthly_burn_rate),
+            ) if value is None]
+            raise HTTPException(status_code=422, detail={
+                "message": f"Nakit krizi simülasyonu hesaplanamadı. Eksik: {', '.join(missing)}. "
+                           "Bu alanları doldurup yeniden deneyin.",
+                "missing": missing,
+            })
         runway = req.cash_runway_months
         burn = req.monthly_burn_rate
         tension = max(0, 1 - (runway / 12))  # More tension as runway shrinks
@@ -239,7 +248,7 @@ def _simulate_cascade(req: CascadeRequest) -> CascadeResult:
                 domain="CFO / Finance",
                 impact_level=_impact_level(int(75 * mult)),
                 impact_score=int(75 * mult),
-                primary_effect=f"Gelirde tahmini %{int(drop_pct*100)} düşüş — nakit akışı bozuluyor",
+                primary_effect=f"Gelirde tahmini %{int(drop_pct*100)} düşüş {_ASSUMED} — nakit akışı bozuluyor",
                 secondary_effects=["Bütçe revizyonu gerekli", "Profitability hedefleri kaçırılabilir"],
                 recommended_actions=["Gelir tahminini revize et", "Gider kısma planı hazırla"],
                 time_to_impact_weeks=2,
@@ -297,7 +306,7 @@ def _simulate_cascade(req: CascadeRequest) -> CascadeResult:
             "COO: Kapasite planı revize gerekiyor → Operasyonel uyarlama",
             "CTO: Yatırım öncelikleri değişiyor → Roadmap revizyonu",
         ]
-        exec_summary = f"Gelir düşüşü senaryosu: %{int(drop_pct*100)} gelir kaybı beklentisiyle CMO ve CFO en hızlı etkileniyor."
+        exec_summary = f"Gelir düşüşü senaryosu: %{int(drop_pct*100)} gelir kaybı {_ASSUMED} ile CMO ve CFO en hızlı etkileniyor."
         recovery_weeks = 12
 
     else:
@@ -358,6 +367,8 @@ async def run_cascade_simulation(body: CascadeRequest, current_user: User = Depe
             "data": result.model_dump(),
             "error": None,
         }
+    except HTTPException:
+        raise  # a refusal (422, the missing field named) is an answer, not a failure
     except Exception:
         logger.exception("Cascade simulation failed")
         raise HTTPException(status_code=500, detail="Zincirleme etki simülasyonu tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")

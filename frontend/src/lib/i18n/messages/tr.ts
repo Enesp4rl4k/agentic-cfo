@@ -2971,6 +2971,9 @@ export const tr: MessageTree = {
         "\"Ne olursa ne olur?\" — Bir tetikleyici olay tüm departmanları nasıl etkiler?",
       disclaimer:
         "Bu ekran bir senaryo aracıdır: zincirleme etkiler, sektörde kabul gören genel kurallarla hesaplanır. Sizin geçmiş verinizden ölçülmüş oranlar değildir; sonuçlar bir tahmin değil, \"böyle bir olay olursa nereye bakmalıyım\" listesidir.",
+      assumptionNote:
+        "Bu ekran bir senaryo aracıdır. Puanlar, süreler ve oranlar genel varsayımdır; şirket verinizden hesaplanmadı. Sonucu, böyle bir olay olursa nereye bakacağınızı görmek için kullanın.",
+      assumed: "tahmini — genel varsayım",
       triggers: {
         heading: "Tetikleyici Senaryo",
         cash_crisis: {
