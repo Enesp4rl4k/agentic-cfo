@@ -135,7 +135,7 @@ async def test_revenue_per_employee_is_the_reports_lira(client, change, chro, ex
 
 @pytest.mark.parametrize("source", ["company", "job"])
 async def test_the_what_if_stands_on_the_reports_revenue(client, source):
-    """10 % of a year's 200 000 lira is 20 000 lira."""
+    """200 000 lira over the report's TWO months is 100 000 a month; 10 % of it over 12 months is 120 000 lira."""
     body: dict[str, Any] = {"one_time_invest_try": 1000, "velocity_gain_pct": 0.1, "horizon_months": 12}
     if source == "company":
         headers, _, _ = await company_with_report(client)
@@ -148,7 +148,7 @@ async def test_the_what_if_stands_on_the_reports_revenue(client, source):
     base = next(s for s in r.json()["scenarios"] if s["multiplier"] == 1.0)
     upside = [e["key_metrics"]["revenue_upside_try"] for e in base["domain_effects"]
               if "revenue_upside_try" in e["key_metrics"]]
-    assert upside == [20_000]
+    assert upside == [120_000]
 
 
 # ── The evidence an agent attaches to its own figures ─────────────────────────

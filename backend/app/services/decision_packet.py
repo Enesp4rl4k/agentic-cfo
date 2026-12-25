@@ -116,6 +116,7 @@ async def build_situation(
     ).scalar_one()
 
     covered = covered_months(cashflow)
+    a_year = len(covered) == FULL_YEAR_MONTHS
     revenue = int(pnl["revenue"]) if pnl.get("revenue") is not None else None
     return {
         # The currency every amount in this block is in (the report's own); never assumed to be the lira.
@@ -127,11 +128,11 @@ async def build_situation(
         "period_from": covered[0] if covered else None,
         "period_to": covered[-1] if covered else None,
         # A figure the report does not hold is None ("bilinmiyor" on screen), never a 0 that reads as "no revenue".
-        # "12 months" is said only when twelve months are in the records; fewer are shown as that period's revenue.
-        "revenue_12m": revenue if len(covered) >= FULL_YEAR_MONTHS else None,
-        "revenue_period": revenue if 0 < len(covered) < FULL_YEAR_MONTHS else None,
+        # "12 months" is said only when the records are twelve months; fewer or more are shown as that period's revenue.
+        "revenue_12m": revenue if a_year else None,
+        "revenue_period": revenue if covered and not a_year else None,
         "net_margin": pnl.get("net_margin"),
-        "net_change_12m": int(cashflow["net_change"]) if cashflow.get("net_change") is not None else None,
+        "net_change_12m": int(cashflow["net_change"]) if a_year and cashflow.get("net_change") is not None else None,
         "top_opex_category": top_cat,
         "top_opex_amount": int(opex.get(top_cat)) if top_cat else None,
         "runway_months": base.get("runway_months"),
@@ -205,7 +206,8 @@ def build_preset_options(
 
     for i, outcome in enumerate(compute_presets(pnl, cashflow, forecast)):
         if outcome.result is None or blocked:
-            reason = outcome.unavailable_reason if outcome.result is None else blocked
+            # What the preset itself lacks; for the one the engine computes from the books, what the books lack.
+            reason = blocked if blocked and (outcome.result is not None or outcome.from_books) else outcome.unavailable_reason
             # A preset the data cannot answer is shown as unavailable with the reason, never as a figure.
             options.append(
                 {

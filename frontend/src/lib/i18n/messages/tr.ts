@@ -3065,6 +3065,11 @@ export const tr: MessageTree = {
         desc: "\"5 mühendis işe alırsam ne olur?\" tarzı soru sor",
       },
     },
+    actionResult: {
+      noAssumption: "varsayım girilmedi",
+      noAssumptionHelp: "İyimser ve kötümser sonuç sizin varsayımınızla hesaplanır; girilmediği için yalnız baz sonuç var.",
+      inFinance: "finans satırında",
+    },
   },
   iliskiliTaraf: {
     title: "İlişkili Taraf Sicili",
