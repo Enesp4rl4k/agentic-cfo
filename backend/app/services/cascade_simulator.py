@@ -867,9 +867,8 @@ class CascadeSimulator:
         scenarios = []
         for name, mult in configs:
             scaled = self._apply_multiplier(base_impacts, mult)
-            risk_score = min(100.0, (
-                sum(i.impact_score for i in scaled) / max(1, len(scaled)) * 100 * mult
-            ))
+            # `scaled` already carries the scenario multiplier: it enters the score once.
+            risk_score = min(100.0, sum(i.impact_score for i in scaled) / max(1, len(scaled)) * 100)
             fin_impact = sum(
                 sum(v for v in i.quantified_impact.values() if isinstance(v, (int, float)))
                 for i in scaled

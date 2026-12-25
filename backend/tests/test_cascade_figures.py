@@ -53,3 +53,14 @@ def test_income_rows_outside_the_cash_months_leave_the_count_unknown() -> None:
     pnl = {"revenue": 900_000, "period_start": "2025-01-04", "period_end": "2025-05-30"}
     cashflow = {"monthly_series": [{"month": f"2025-{m:02d}"} for m in (3, 4, 5)]}
     assert CascadeSimulator(pnl=pnl, cashflow=cashflow).monthly_revenue is None
+
+
+# ── b. the scenario multiplier enters the score once ────────────────────────────────────────────────────────────
+
+def test_the_scenario_multiplier_enters_the_score_once() -> None:
+    sim = CascadeSimulator(pnl={"revenue": 1_200_000}, cashflow=months(12))
+    by_name = {s.name: s for s in sim.simulate(TriggerType.REVENUE_DROP, drop_pct=0.3).scenarios}
+    base = by_name["baz"].overall_risk_score
+    assert base == pytest.approx(23.0)                                    # (0.30 + 0.24 + 0.15) / 3 × 100
+    assert by_name["iyimser"].overall_risk_score == pytest.approx(base * 0.6, abs=0.1)
+    assert by_name["kötümser"].overall_risk_score == pytest.approx(base * 1.4, abs=0.1)
