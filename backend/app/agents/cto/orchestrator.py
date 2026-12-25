@@ -36,6 +36,7 @@ from app.agents.cto.state import (
 )
 from app.agents.cto.tech_debt_agent import run_tech_debt_agent
 from app.agents.cto.velocity_agent import run_velocity_agent
+from app.services.cloud_waste import waste_amount
 from app.services.runway_claims import enforce
 from app.services.runway_display import view_from_fin
 from app.services.velocity_trend import known_trend
@@ -200,9 +201,10 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
     # ── Quick wins (Türkçe) ───────────────────────────────────────────────────
     quick_wins: list[dict[str, str]] = []
     if infra.get("waste_estimate_cents", 0) > 0:
+        waste, waste_is = waste_amount(infra)
         quick_wins.append({
             "action": "Non-production bulut ortamlarını rightsize et",
-            "estimated_impact": f"Tahmini tasarruf {infra['waste_estimate_cents']/100:,.0f} (test/geliştirme ortamı maliyetinin %60'ı varsayımıyla)",
+            "estimated_impact": f"Tasarruf {waste/100:,.0f} ({waste_is}; test/geliştirme ortamı maliyetinin payı)",
             "effort": "düşük",
         })
     if tech_debt.get("refactor_priorities"):

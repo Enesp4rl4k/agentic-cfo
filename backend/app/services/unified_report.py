@@ -33,6 +33,7 @@ from app.services.agent_figures import (
     risk_score,
     sla_breach_rate,
 )
+from app.services.cloud_waste import waste_amount
 from app.services.cross_risk_coverage import assessed_cross_risks
 from app.services.pdf_escape import escape_tree
 from app.services.runway_display import runway_statement
@@ -108,13 +109,14 @@ def _build_cto_section(cto: dict[str, Any]) -> dict[str, Any]:
     debt     = cto.get("tech_debt")  or {}
     velocity = cto.get("velocity")   or {}
     incidents = cto.get("incidents") or {}
+    waste, waste_is = waste_amount(infra)
 
     return {
         "section": "CTO — Teknoloji Sağlığı",
         "metrics": {
             "health_score":    _score(summary.get("overall_health_score")),
             "infra_cost":      _fmt_tl(infra.get("total_cost_cents")),
-            "infra_waste":     _fmt_tl(infra.get("waste_estimate_cents")),
+            "infra_waste":     f"{_fmt_tl(waste)} ({waste_is})" if waste else _fmt_tl(infra.get("waste_estimate_cents")),
             "debt_score":      _score(debt.get("debt_score")),
             "velocity_trend":  trend_text(velocity),
             "incidents_total": incidents.get("total_incidents", NO_DATA),

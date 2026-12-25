@@ -1317,6 +1317,7 @@ export const tr: MessageTree = {
       body: {
         totalSpend: "Toplam harcama",
         estWaste: "Tahmini israf",
+        wasteAssumption: "Tutarlar faturadaki bütün ayların toplamıdır. İsraf tahminidir; varsayım: test ve geliştirme ortamı maliyetinin %60'ı azaltılabilir.",
         momChange: "Aylık değişim",
         drivers: "Sürücüler",
         services: "servis",

@@ -39,6 +39,7 @@ from app.agents.ceo.board_deck_format import (
     FINANCE_NOT_AVAILABLE,
     RISKS_NOT_ASSESSED,
     TECH_NOT_MEASURED,
+    _cloud_cost_text,
     _figure,
     _fmt_currency,
     _fmt_pct,
@@ -56,6 +57,7 @@ from app.agents.ceo.board_deck_format import (
     _score_line,
     _trend_arrow,
     _velocity_value,
+    _waste_text,
 )
 from app.agents.ceo.cross_risk_coverage import assessed_cross_risks
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
@@ -146,15 +148,6 @@ def _build_slides(
         "net_income" not in (fin.get("figures_not_computed") or ()) and fin.get("net_income_cents") is not None
     )
     forecast_12m = fin.get("forecast_base_12m_cents") or 0
-
-    # Runway months an infra saving would buy back. Burn is routinely absent or
-    # zero on a first analysis, which made this a ZeroDivisionError (and, before
-    # that, a None multiplication) that took the whole deck down. No burn means
-    # no claim to make — omit the line rather than invent one.
-    monthly_burn = fin.get("monthly_burn_cents") or 0
-    runway_gain_months = (
-        int((tech.get("infra_waste_cents") or 0) / monthly_burn) if monthly_burn > 0 else 0
-    )
 
     # ── Slide 1: Company Health Dashboard ────────────────────────────────────
     momentum_revenue = _trend_arrow(revenue, fin.get("prev_revenue_cents"))
@@ -266,6 +259,7 @@ def _build_slides(
     # ── Slide 3: Technology Health & Risk Matrix ────────────────────────────
     infra_waste = tech.get("infra_waste_cents") or 0
     infra_cost = tech.get("infra_cost_cents", 0)
+    waste_text = _waste_text(tech)
     waste_opp = _quantify_impact(
         "Cloud Tasarrufu", infra_waste / 100, infra_cost / 100 * 0.05, "", is_cost=True
     )
@@ -283,11 +277,11 @@ def _build_slides(
             },
             {
                 "label": "Cloud Harcaması",
-                "value": _fmt_currency(infra_cost),
+                "value": _cloud_cost_text(tech),
             },
             {
                 "label": "Cloud Israfı",
-                "value": _fmt_currency(infra_waste),
+                "value": waste_text,
                 "sub": waste_opp.get("opportunity", ""),
                 "confidence": waste_opp.get("confidence"),
             },
@@ -396,14 +390,10 @@ def _build_slides(
             },
             {
                 "label": "Cloud Tasarrufu Potansiyeli",
-                "value": _fmt_currency(infra_waste),
-                **({"sub": f"Pisti +{runway_gain_months} ay getirir"} if runway_gain_months else {}),
+                "value": waste_text,
             },
         ],
-        "narrative": (
-            f"{_outlook_sentence(fin, fin_money(forecast_12m), runway_view)} "
-            f"{f'Cloud optimizasyonu pistiye {runway_gain_months} ay ekleyebilir.' if runway_gain_months else ''}"
-        ).strip(),
+        "narrative": _outlook_sentence(fin, fin_money(forecast_12m), runway_view),
     })
 
     return slides
@@ -437,8 +427,8 @@ def _build_one_page_summary(
         "",
         "TEKNOLOJİ VE OPERASYONALLİK",
         "  • Sağlık Skoru:    " + _score_line(tech.get("overall_health_score")),
-        f"  • Cloud Harcaması: {_fmt_currency(tech.get('infra_cost_cents'))}",
-        f"  • Cloud Israfı:    {_fmt_currency(tech.get('infra_waste_cents'))} (tahmini, tasarruf fırsatı)",
+        f"  • Cloud Harcaması: {_cloud_cost_text(tech)}",
+        f"  • Cloud Israfı:    {_waste_text(tech)}",
         f"  • Teknik Borç:     {_or_no_data(_figure(tech, 'debt_score'), '{:.1f}/10')}",
         f"  • MTTR:            {_or_no_data(tech.get('mttr_hours'), '{:.1f} saat')}",
         "",

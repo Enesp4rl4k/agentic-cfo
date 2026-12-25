@@ -21,6 +21,7 @@ import logging
 from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
+from app.services.cloud_waste import tech_waste_amount
 from app.services.job_state import step_failed_message
 from app.services.report_units import KurusCfo
 from app.services.runway_display import runway_for_display, view_from_fin
@@ -104,17 +105,17 @@ def _detect_cross_risks(
     # ── Risk 1: Infra waste while cash is short ────────────────────────────────
     if infra_waste > 0 and runway_view.level:
         severity = runway_view.severity
-        monthly_savings = infra_waste / 100
+        waste, waste_is = tech_waste_amount(tech)
         risks.append({
             "risk_id": "cross-infra-cash-runway",
             "title": "Cloud waste accelerating cash burn",
             "domains": ["cfo", "cto"],
             "severity": severity,
-            "financial_impact_cents": infra_waste,
-            "financial_impact_basis": "fatura döneminin toplam israfı",
+            "financial_impact_cents": waste,
+            "financial_impact_basis": waste_is,
             "tech_impact": "None — pure cost reduction",
             "recommended_action": (
-                f"Eliminate {monthly_savings:,.0f}/month cloud waste immediately."
+                f"Bulut israfını hemen giderin: {waste / 100:,.0f} ({waste_is})."
             ),
             "urgency": "now" if severity == "critical" else "30d",
         })
@@ -626,6 +627,8 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
         "overall_health_score":  summary.get("overall_health_score", 0),
         "infra_cost_cents":      infra.get("total_cost_cents", 0),
         "infra_waste_cents":     infra.get("waste_estimate_cents", 0),
+        "infra_cost_monthly_cents":  infra.get("cost_monthly_cents"),    # None: the bill's months are unknown
+        "infra_waste_monthly_cents": infra.get("waste_monthly_cents"),
         "infra_waste_pct":       _share(infra.get("waste_estimate_cents"), infra.get("total_cost_cents")),
         "debt_score":            tech_debt.get("debt_score", 0),
         "mttr_hours":            incidents.get("mttr_hours"),

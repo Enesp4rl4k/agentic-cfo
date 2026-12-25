@@ -16,6 +16,7 @@ from app.services.agent_figures import (
     risk_score,
     sla_breach_rate,
 )
+from app.services.cloud_waste import waste_amount
 
 _BARE = " (para birimi belirtilmemiş)"
 
@@ -36,12 +37,13 @@ def cto_lines(cto: dict[str, Any]) -> list[str]:
     summary, infra = cto.get("cto_summary") or {}, cto.get("infra") or {}
     if not summary and not infra:
         return []
+    waste, waste_is = waste_amount(infra)
     return [
         "=== CTO — TEKNOLOJİ ===",
         # 0 good, 10 bad: the CTO score counts problems.
         _line("Teknoloji Risk Skoru (0 iyi, 10 kötü)", summary.get("overall_health_score"), "{:.1f}/10"),
-        _money("Bulut Maliyeti", infra.get("total_cost_cents")),
-        _money("Tahmini İsraf", infra.get("waste_estimate_cents")),
+        _money("Bulut Maliyeti (fatura dönemi toplamı)", infra.get("total_cost_cents")),
+        _money(f"İsraf ({waste_is})", waste if infra.get("waste_estimate_cents") is not None else None),
         *(f"  • Hızlı Kazanım: {w.get('action', '')}" for w in (summary.get("quick_wins") or [])[:2]),
         "",
     ]

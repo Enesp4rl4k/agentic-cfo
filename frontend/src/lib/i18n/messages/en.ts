@@ -1285,6 +1285,7 @@ export type MessageTree = {
       body: {
         totalSpend: string;
         estWaste: string;
+        wasteAssumption: string;
         momChange: string;
         drivers: string;
         services: string;
@@ -6259,6 +6260,7 @@ export const en: MessageTree = {
       body: {
         totalSpend: "Total Spend",
         estWaste: "Est. Waste",
+        wasteAssumption: "Amounts are totals over every month in the bill. Waste is an estimate; assumption: 60% of test and development environment costs can be cut.",
         momChange: "MoM Change",
         drivers: "Drivers",
         services: "services",

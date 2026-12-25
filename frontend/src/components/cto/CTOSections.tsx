@@ -45,6 +45,9 @@ export function InfraSection({ data }: { data: InfraData }) {
           </div>
         ))}
       </div>
+      {data.waste_estimate_cents > 0 && (
+        <p className="mb-3 text-xs text-muted-foreground">{t.roleDashboards.cto.body.wasteAssumption}</p>
+      )}
 
       <div className="mb-3">
         <p className="mb-2 text-xs font-medium text-muted-foreground">{t.roleDashboards.cto.body.topCostDrivers}</p>

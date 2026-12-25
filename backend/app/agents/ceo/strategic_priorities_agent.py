@@ -19,6 +19,7 @@ import logging
 from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
+from app.services.cloud_waste import tech_waste_amount
 from app.services.job_state import step_failed_message
 from app.services.runway_display import view_from_fin
 
@@ -116,16 +117,16 @@ def _build_priorities_from_risks(
             "_score":       60,
         })
 
-    waste = tech.get("infra_waste_cents", 0)
+    waste, waste_is = tech_waste_amount(tech)
     if waste > 5_000_00 and not any("cloud waste" in p["title"].lower() for p in priorities):
         priorities.append({
-            "title":        f"Cloud cost optimization — save {waste/100:,.0f}/month",
+            "title":        f"Bulut maliyeti optimizasyonu — {waste/100:,.0f} ({waste_is})",
             "rationale":    "Reduce identified cloud waste with immediate rightsizing and unused resource cleanup.",
             "domains":      ["cto"],
             "urgency":      "30d",
             "severity":     "medium",
             "financial_impact_cents": waste,
-            "financial_impact_basis": "fatura döneminin toplam israfı",
+            "financial_impact_basis": waste_is,
             "owner_role":   "CTO",
             "effort":       "low",
             "impact":       "medium",

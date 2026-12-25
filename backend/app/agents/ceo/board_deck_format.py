@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.core.currency_totals import fmt_compact
+from app.services.cloud_waste import tech_waste_amount
 from app.services.runway_display import RunwayView
 from app.services.velocity_trend import MIN_TREND_SPRINTS
 
@@ -19,6 +20,19 @@ def _impact_text(item: dict[str, Any]) -> str:
     """The amount behind a risk or a priority with what it is: "50K (aylık gider)"."""
     money, basis = _fmt_currency(item.get("financial_impact_cents")), item.get("financial_impact_basis")
     return f"{money} ({basis})" if basis and money != "—" else money
+
+
+def _waste_text(tech: dict[str, Any]) -> str:
+    """The cloud waste with its period and the assumption it rests on."""
+    cents, basis = tech_waste_amount(tech)
+    return _impact_text({"financial_impact_cents": cents, "financial_impact_basis": basis})
+
+
+def _cloud_cost_text(tech: dict[str, Any]) -> str:
+    monthly = tech.get("infra_cost_monthly_cents")
+    return _impact_text(
+        {"financial_impact_cents": tech.get("infra_cost_cents"), "financial_impact_basis": "fatura dönemi toplamı"}
+        if monthly is None else {"financial_impact_cents": monthly, "financial_impact_basis": "aylık"})
 
 
 def _impacts_sentence(priorities: list[dict[str, Any]]) -> str:

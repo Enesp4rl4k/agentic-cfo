@@ -23,6 +23,7 @@ from typing import Any
 
 from app.agents.cto.state import CTORunConfig, CTOSkillResult, CTOState
 from app.agents.narrative_guard import labels_skipped_ai_step, narrative_guard
+from app.services.cloud_waste import REDUCIBLE_SHARE, billed_months, per_month, waste_amount
 from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
@@ -142,14 +143,19 @@ def _compute_infra_metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
         if prev > 0:
             mom_change_pct = round((curr - prev) / prev * 100, 1)
 
-    # Waste detection: services over threshold with "dev/test" in name
+    # Waste detection: services over the monthly threshold with "dev/test" in name. The rows add up every month of the
+    # bill; when its months are unknown the total is all there is to compare, and the texts call it a total.
+    months = billed_months(rows)
     waste_items = []
     for svc, cost in service_totals.items():
-        if cost > WASTE_THRESHOLD_CENTS and _detect_environment(svc) in ("dev", "staging"):
+        monthly_cost = per_month(cost, months)
+        shown = cost if monthly_cost is None else monthly_cost
+        if shown > WASTE_THRESHOLD_CENTS and _detect_environment(svc) in ("dev", "staging"):
+            period = "fatura dönemi toplamı" if monthly_cost is None else "aylık"
             waste_items.append({
                 "service": svc,
-                "reason": f"Non-production environment spending {cost/100:,.0f}/month",
-                "savings_cents": int(cost * 0.6),  # assume 60% reducible
+                "reason": f"Üretim dışı ortam harcaması: {shown/100:,.0f} ({period})",
+                "savings_cents": int(cost * REDUCIBLE_SHARE),
             })
 
     waste_estimate_cents = sum(w["savings_cents"] for w in waste_items)
@@ -163,6 +169,9 @@ def _compute_infra_metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "waste_items": waste_items,
         "mom_change_pct": mom_change_pct,
         "months_analyzed": len(sorted_months),
+        "months_billed": months,
+        "cost_monthly_cents": per_month(total_cost, months),
+        "waste_monthly_cents": per_month(waste_estimate_cents, months),
     }
 
 
@@ -177,14 +186,11 @@ def _build_infra_alerts(metrics: dict[str, Any]) -> list[dict[str, str]]:
     if mom is not None and mom > 50:
         alerts[0]["level"] = "critical"  # type: ignore[index]
 
-    waste = metrics.get("waste_estimate_cents", 0)
-    if waste > 10_000_00:  # > ₺10k/month waste
+    waste, waste_is = waste_amount(metrics)
+    if waste > 10_000_00:  # > 10k a month
         alerts.append({
             "level": "warning",
-            "message": (
-                f"Estimated {waste/100:,.0f}/month cloud waste detected. "
-                "Review non-production environment sizing."
-            ),
+            "message": f"Bulut israfı: {waste/100:,.0f} ({waste_is}). Üretim dışı ortamların boyutunu gözden geçirin.",
         })
 
     top_drivers = metrics.get("top_cost_drivers", [])
@@ -218,8 +224,12 @@ async def _generate_infra_narrative(
         "\n".join(f"- [{a['level'].upper()}] {a['message']}" for a in alerts)
         or "No critical alerts."
     )
-    waste = metrics.get("waste_estimate_cents", 0)
+    waste, waste_is = waste_amount(metrics)
     mom = metrics.get("mom_change_pct")
+    monthly_cost = metrics.get("cost_monthly_cents")
+    total_line = f"Fatura Döneminin Toplam Bulut Harcaması: {metrics.get('total_cost_cents', 0)/100:,.0f}\n"
+    if monthly_cost is not None:
+        total_line += f"Aylık Ortalama ({metrics.get('months_billed')} ay): {monthly_cost/100:,.0f}\n"
 
     return (await complete_text(
         task="short_narrative",
@@ -233,10 +243,10 @@ async def _generate_infra_narrative(
             "FinOps perspektifinden pratik öneriler ekle."
         ),
         prompt=(
-            f"Aylık Toplam Bulut Harcaması: {metrics.get('total_cost_cents', 0)/100:,.0f}\n"
+            f"{total_line}"
             f"Aylık Değişim: {f'{mom:+.1f}%' if mom is not None else 'N/A'}\n"
-            f"Tahmini İsraf: {waste/100:,.0f}/ay\n\n"
-            f"En Yüksek Maliyetli Servisler:\n{top_text}\n\n"
+            f"İsraf: {waste/100:,.0f} ({waste_is})\n\n"
+            f"En Yüksek Maliyetli Servisler (dönem toplamı):\n{top_text}\n\n"
             f"Uyarılar:\n{alert_text}"
         ),
         max_tokens=512,

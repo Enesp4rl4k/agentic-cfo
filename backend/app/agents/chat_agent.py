@@ -31,6 +31,7 @@ from app.agents.chat_money import (
 )
 from app.core.currency_totals import fmt_amount
 from app.core.turkish import fold
+from app.services.cloud_waste import waste_amount
 from app.services.runway_display import PROMPT_RULE, runway_for_display, view_from_fin
 
 logger = logging.getLogger(__name__)
@@ -222,11 +223,12 @@ def _build_executive_context(
         ]
 
         if infra:
+            waste, waste_is = waste_amount(infra)
             lines.append(
                 # The infrastructure figures state no currency (cloud bills often are not in the company's):
                 # written bare, and said so.
-                f"Infrastructure Cost: {fmt_amount(infra.get('total_cost_cents', 0)/100, None)}/month"
-                f" | Waste: {fmt_amount(infra.get('waste_estimate_cents', 0)/100, None)}"
+                f"Infrastructure Cost: {fmt_amount(infra.get('total_cost_cents', 0)/100, None)} (total of the billed period)"
+                f" | Waste: {fmt_amount(waste/100, None)} ({waste_is})"
                 " (currency not stated in the source data)"
             )
 
