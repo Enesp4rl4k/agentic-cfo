@@ -114,8 +114,7 @@ def _detect_cross_risks(
             "financial_impact_basis": "fatura döneminin toplam israfı",
             "tech_impact": "None — pure cost reduction",
             "recommended_action": (
-                f"Eliminate {monthly_savings:,.0f}/month cloud waste immediately. "
-                f"This extends cash runway by ~{infra_waste / max(fin.get('monthly_burn_cents', 1), 1):.1f} months."
+                f"Eliminate {monthly_savings:,.0f}/month cloud waste immediately."
             ),
             "urgency": "now" if severity == "critical" else "30d",
         })
@@ -208,17 +207,23 @@ def _detect_cross_risks(
 
     # ── Risk 7 (CMO): High churn eroding revenue base ─────────────────────────
     if churn_rate > 0.08 and fin.get("revenue_cents", 0) > 0:
-        monthly_churn_rev = int(fin["revenue_cents"] * churn_rate)
+        # The rate is monthly, the revenue is the whole period's: with an unknown number of months there is no amount.
+        months = fin.get("months_observed")
+        monthly_churn_rev = int(fin["revenue_cents"] / months * churn_rate) if months else 0
+        churn_cost = (
+            f" (aylık gelirden yaklaşık {monthly_churn_rev / 100:,.0f}, tahmini)" if months
+            else " (aylık tutar hesaplanmadı: ay sayısı bilinmiyor)"
+        )
         risks.append({
             "risk_id": "cross-cmo-high-churn",
             "title": "High customer churn eroding revenue base",
             "domains": ["cfo", "cmo"],
             "severity": "high" if churn_rate < 0.15 else "critical",
             "financial_impact_cents": monthly_churn_rev,
-            "financial_impact_basis": "dönem toplamı, tahmini gelir kaybı",
+            "financial_impact_basis": "aylık, tahmini gelir kaybı",
             "tech_impact": "Churn may indicate product-market fit or reliability issues",
             "recommended_action": (
-                f"Monthly churn {churn_rate:.0%} costs ~{monthly_churn_rev / 100:,.0f}/month. "
+                f"Monthly churn {churn_rate:.0%}{churn_cost}. "
                 "Launch retention program and investigate exit reasons."
             ),
             "urgency": "30d",
@@ -552,9 +557,9 @@ def _condense_financial_summary(cfo_state: KurusCfo) -> dict[str, Any]:
     view = runway_for_display(forecast)
     runway = view.months
 
-    # Estimate monthly burn: total expenses / months
-    monthly_burn = 0
-    monthly_series = cashflow.get("monthly_series", [])
+    # Monthly expense: the average over the months of the report. None when it carries no months.
+    monthly_burn: int | None = None
+    monthly_series = cashflow.get("monthly_series") or []
     if monthly_series:
         import statistics as stats
         monthly_burn = int(stats.mean(s["out"] for s in monthly_series))
@@ -585,6 +590,7 @@ def _condense_financial_summary(cfo_state: KurusCfo) -> dict[str, Any]:
         "cash_runway_months":    runway,
         **view.fin_fields(),   # basis and sentence travel with the bare number
         "monthly_burn_cents":    monthly_burn,
+        "months_observed":       len(monthly_series) or None,   # what turns a period total into a monthly amount
         "forecast_base_12m_cents": known(base_scenario, "twelve_month_net"),
         # The forecast's own scenarios; None when it has none.
         "forecast_optimistic_12m_cents": (scenarios.get("optimistic") or {}).get("twelve_month_net"),
