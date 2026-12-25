@@ -64,3 +64,13 @@ def test_the_scenario_multiplier_enters_the_score_once() -> None:
     assert base == pytest.approx(23.0)                                    # (0.30 + 0.24 + 0.15) / 3 × 100
     assert by_name["iyimser"].overall_risk_score == pytest.approx(base * 0.6, abs=0.1)
     assert by_name["kötümser"].overall_risk_score == pytest.approx(base * 1.4, abs=0.1)
+
+
+# ── c. lira, percent, months and people are not added together ──────────────────────────────────────────────────
+
+def test_no_total_is_made_of_different_units() -> None:
+    sim = CascadeSimulator(pnl={"revenue": 1_200_000, "total_opex": 1_800_000}, cashflow=months(12),
+                           chro_data={"total_headcount": 100, "avg_monthly_salary_try": 40_000})
+    for scenario in sim.simulate(TriggerType.CASH_CRISIS, runway_months=1.0).to_dict()["scenarios"]:
+        assert scenario["total_financial_impact_try"] is None
+        assert "toplanmaz" in scenario["total_financial_impact_reason"]

@@ -116,6 +116,11 @@ class DomainImpact:
         }
 
 
+# The total once added lira, percent, months and people. The money lines alone do not add up either: a monthly loss,
+# the same loss over a year and a cash shortfall overlap.
+NO_TOTAL_REASON = "Tutar, yüzde, ay ve kişi toplanmaz; aylık ve yıllık tutarlar da aynı kaybı iki kez sayar."
+
+
 @dataclass
 class CascadeScenario:
     """Tek senaryo (iyimser/baz/kötümser) cascade sonucu."""
@@ -123,7 +128,6 @@ class CascadeScenario:
     multiplier: float                    # etki çarpanı
     domain_impacts: list[DomainImpact]
     overall_risk_score: float            # 0-100
-    total_financial_impact_try: float    # toplam finansal etki (₺)
     recovery_months: float               # normale dönüş süresi (ay)
     cascade_chain: list[str]             # yayılım zinciri ["cfo→chro", "chro→cto", ...]
 
@@ -138,7 +142,9 @@ class CascadeScenario:
             "multiplier": self.multiplier,
             "domain_impacts": [i.to_dict() for i in self.domain_impacts],
             "overall_risk_score": round(self.overall_risk_score, 1),
-            "total_financial_impact_try": round(self.total_financial_impact_try, 2),
+            # Always None: see NO_TOTAL_REASON. The key stays so that a reader finds the reason, not a gap.
+            "total_financial_impact_try": None,
+            "total_financial_impact_reason": NO_TOTAL_REASON,
             "recovery_months": round(self.recovery_months, 1),
             "cascade_chain": self.cascade_chain,
         }
@@ -869,10 +875,6 @@ class CascadeSimulator:
             scaled = self._apply_multiplier(base_impacts, mult)
             # `scaled` already carries the scenario multiplier: it enters the score once.
             risk_score = min(100.0, sum(i.impact_score for i in scaled) / max(1, len(scaled)) * 100)
-            fin_impact = sum(
-                sum(v for v in i.quantified_impact.values() if isinstance(v, (int, float)))
-                for i in scaled
-            ) * -1
             recovery = max(1.0,
                 sum(i.delay_months for i in scaled) / max(1, len(scaled)) * 3 * mult
             )
@@ -886,7 +888,6 @@ class CascadeSimulator:
                 multiplier=mult,
                 domain_impacts=scaled,
                 overall_risk_score=round(risk_score, 1),
-                total_financial_impact_try=round(fin_impact),
                 recovery_months=round(recovery, 1),
                 cascade_chain=chain,
             ))
