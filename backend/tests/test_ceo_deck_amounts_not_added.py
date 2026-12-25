@@ -31,7 +31,7 @@ async def test_three_kinds_of_amount_are_listed_and_never_added():
         assert "450" not in text and "toplam tahmini etki" not in text.lower() and "TOPLAM TAHMİNİ" not in text
         assert "(aylık gider)" in text and "(dönem net zararı)" in text and "toplanmaz" in text
     assert [p["financial_impact"] for p in slide["priorities"]] == [
-        "100.0K (aylık gider)", "300.0K (dönem net zararı)", "50.0K (fatura döneminin toplam israfı)"]
+        "100K (aylık gider)", "300K (dönem net zararı)", "50K (fatura döneminin toplam israfı)"]
 
 
 async def test_without_amounts_nothing_is_said_about_them():

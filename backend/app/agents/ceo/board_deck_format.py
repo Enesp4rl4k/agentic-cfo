@@ -16,7 +16,7 @@ def _fmt_currency(cents: int | None, currency: str | None = None) -> str:
 
 
 def _impact_text(item: dict[str, Any]) -> str:
-    """The amount behind a risk or a priority with what it is: "50.0K (aylık gider)"."""
+    """The amount behind a risk or a priority with what it is: "50K (aylık gider)"."""
     money, basis = _fmt_currency(item.get("financial_impact_cents")), item.get("financial_impact_basis")
     return f"{money} ({basis})" if basis and money != "—" else money
 
