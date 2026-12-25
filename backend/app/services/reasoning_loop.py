@@ -63,6 +63,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.currency_totals import fmt_amount
+from app.services.agent_figures import marketing_figures
 from app.services.runway_display import runway_for_display
 
 logger = logging.getLogger(__name__)
@@ -634,7 +635,7 @@ def _extract_relevant_data(context: dict[str, Any], domain: str) -> dict[str, An
 
     if cf:
         result["operating_cashflow"] = cf.get("operating")
-        result["net_cashflow"] = cf.get("net")
+        result["net_cashflow"] = cf.get("net_change")
 
     # Forecast
     scenarios = (forecast.get("scenarios") or {})
@@ -651,13 +652,13 @@ def _extract_relevant_data(context: dict[str, Any], domain: str) -> dict[str, An
         summary = cto.get("cto_summary") or {}
         result["tech_health_score"] = summary.get("overall_health_score")
         infra = cto.get("infra") or {}
-        result["infra_cost"] = infra.get("total_cost_cents", 0)
+        result["infra_cost"] = infra.get("total_cost_cents")
 
     if domain in ("cmo", "all"):
         cmo = context.get("_cmo_result") or {}
         campaigns = cmo.get("campaigns") or {}
         result["roas"] = campaigns.get("overall_roas")
-        result["cac_cents"] = campaigns.get("blended_cac_cents")
+        result["cac_cents"] = marketing_figures(cmo).cac_cents
 
     # Remove None values
     return {k: v for k, v in result.items() if v is not None}

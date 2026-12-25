@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from app.services.agent_figures import marketing_figures
 from app.services.runway_display import runway_for_display
 
 logger = logging.getLogger(__name__)
@@ -128,7 +129,7 @@ async def enrich_state(
             ),
             "cac": semantic_values.get(
                 "growth.blended_cac",
-                (cmo.get("campaigns") or {}).get("cac"),
+                marketing_figures(cmo).cac_cents,
             ),
         }
 
