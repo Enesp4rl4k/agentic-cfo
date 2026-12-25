@@ -563,6 +563,9 @@ def _condense_financial_summary(cfo_state: KurusCfo) -> dict[str, Any]:
         ("gross_margin", pnl, "gross_margin"), ("cash_flow_net", cashflow, "net_change"),
         ("forecast_base_12m", base_scenario, "twelve_month_net"),
     ) if section.get(key) is None]
+    # A margin is a share of the revenue: with none, a running pipeline writes 0.0 (a stored report writes null).
+    if not pnl.get("revenue"):
+        not_computed += [name for name in ("net_margin", "gross_margin") if name not in not_computed]
 
     def known(section: dict[str, Any], key: str) -> Any:
         return section.get(key) or 0

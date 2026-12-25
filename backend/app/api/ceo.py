@@ -150,15 +150,12 @@ async def run_ceo_analysis(
             for lg in (result.get("logs") or [])
         ]
 
-        # Compute overall_health_score: blend financial + tech signals
-        overall_health_score = _compute_overall_health(result)
-
         return {
             "data": {
                 "job_id":               job_id,
                 "awaiting_review":      result.get("awaiting_review", False),
                 "min_confidence":       result.get("min_confidence"),
-                "overall_health_score": overall_health_score,
+                **_health_fields(result),
                 "financial_summary":    result.get("financial_summary"),
                 "tech_summary":         result.get("tech_summary"),
                 "cross_risks":          result.get("cross_risks") or [],
@@ -179,13 +176,33 @@ async def run_ceo_analysis(
         raise HTTPException(status_code=500, detail="CEO analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
 
+def _missing_health_inputs(result: dict[str, Any]) -> list[str]:
+    """What the financial part of the score needs and nobody computed. The condenser stores 0 there and names it."""
+    fin = result.get("financial_summary") or {}
+    if fin and ("net_margin" in (fin.get("figures_not_computed") or ()) or fin.get("net_margin") is None):
+        return ["net kâr marjı"]
+    return []
+
+
+def _health_fields(result: dict[str, Any]) -> dict[str, Any]:
+    """The score of the answer, and why there is none when an input is missing."""
+    missing = _missing_health_inputs(result)
+    return {
+        "overall_health_score": _compute_overall_health(result),
+        "overall_health_note": f"eksik: {', '.join(missing)}" if missing else None,
+    }
+
+
 def _compute_overall_health(result: dict[str, Any]) -> float | None:
     """
     Compute a 0–100 overall health score from financial + tech signals.
     Higher = healthier.
 
-    Returns None if insufficient data.
+    Returns None if insufficient data, or if an input of the score was not computed.
     """
+    if _missing_health_inputs(result):
+        return None
+
     scores: list[float] = []
 
     fin = result.get("financial_summary") or {}
@@ -194,7 +211,7 @@ def _compute_overall_health(result: dict[str, Any]) -> float | None:
     # Financial health component (0–100)
     if fin:
         fin_score = 60.0  # neutral baseline
-        net_margin = fin.get("net_margin", 0) or 0
+        net_margin = fin["net_margin"]
         runway_view = view_from_fin(fin)
 
         # Margin contribution: 0% margin → 0, 20%+ margin → +25 pts
@@ -345,7 +362,7 @@ async def get_ceo_job_status(
     # For completed jobs, compute overall_health_score from nested result
     if status == "completed":
         inner = status_data.get("result") or {}
-        status_data["result"]["overall_health_score"] = _compute_overall_health(inner)
+        status_data["result"].update(_health_fields(inner))
 
     return {"data": status_data, "error": None}
 
@@ -525,7 +542,7 @@ async def run_ceo_from_job(
             "job_id":               job_id,
             "awaiting_review":      ceo_result.get("awaiting_review", False),
             "min_confidence":       ceo_result.get("min_confidence"),
-            "overall_health_score": _compute_overall_health(ceo_result),
+            **_health_fields(ceo_result),
             "financial_summary":    ceo_result.get("financial_summary"),
             "tech_summary":         ceo_result.get("tech_summary"),
             "marketing_summary":    ceo_result.get("marketing_summary"),
@@ -627,7 +644,7 @@ async def synthesize_ceo_from_context(
             "agents_used":          [a for a in agents_used(ctx) if a != "audit"],
             "awaiting_review":      state.get("awaiting_review", False),
             "min_confidence":       state.get("min_confidence"),
-            "overall_health_score": _compute_overall_health(dict(state)),
+            **_health_fields(dict(state)),
             **result,
             "logs":                 logs_serializable,
             "error":                state.get("error"),
