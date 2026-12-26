@@ -50,7 +50,7 @@ class COOState(TypedDict, total=False):
     #   avg_throughput_per_week: float,
     #   avg_wip: float,                     # work in progress (Little's Law)
     #   bottleneck_process: str,
-    #   efficiency_score: float,            # 0-10 (10 = fully efficient)
+    #   efficiency_score: float,            # 0-10 (0 = fully efficient, 10 = worst)
     #   by_process: {name: {cycle_time, throughput, wip, efficiency}},
     #   overloaded_processes: [{name, wip, cycle_time, reason}],
     #   alerts: [{level, message}],

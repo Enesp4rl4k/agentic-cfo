@@ -31,6 +31,7 @@ from app.agents.ceo.swot_stored_rules import (
 )
 from app.services.dashboard_contract import figure
 from app.services.runway_display import runway_for_display, view_from_fin
+from app.services.tech_risk import SCALE_KEY, scale_of, tech_risk
 
 logger = logging.getLogger(__name__)
 
@@ -133,26 +134,25 @@ def _extract_swot(
     # "Component health scores (0-10, higher = worse)"; board deck labels
     # ≤2.5 "Sağlıklı", >7.5 "Kritik"). This read it as higher = better, so a
     # critical 8/10 became a *strength* and a healthy 2/10 a weakness (plan v6
-    # §S0). None = no CTO run — no claim either way, not a made-up 5.
-    tech_risk     = tech.get("overall_health_score")
-    if tech_risk is None:
-        tech_risk = tech.get("health_score")
+    # §S0). None = no CTO run, or a score of unknown scale — no claim either way.
+    technology    = tech_risk(tech)   # 0-1
+    tech_score    = tech.get("overall_health_score")
     debt_score    = tech.get("debt_score", 0) or 0
     infra_waste   = tech.get("infra_waste_pct", 0) or 0
     vel_trend     = tech.get("velocity_trend", "stable") or "stable"
 
-    if tech_risk is not None and tech_risk <= 2.5:
+    if technology is not None and technology <= 0.25:
         strengths.append(_item(
-            f"Dusuk teknoloji riski: {tech_risk}/10",
+            f"Dusuk teknoloji riski: {tech_score}/10",
             "cto", 7,
-            f"Tech risk {tech_risk}/10 -- guclu muhendislik pratikleri",
+            f"Tech risk {tech_score}/10 -- guclu muhendislik pratikleri",
             "Teknik ustunlugu urun farklilasmasi olarak kullan",
         ))
-    elif tech_risk is not None and tech_risk >= 7:
+    elif technology is not None and technology >= 0.7:
         weaknesses.append(_item(
-            f"Yuksek teknoloji riski: {tech_risk}/10",
+            f"Yuksek teknoloji riski: {tech_score}/10",
             "cto", 8,
-            f"Tech risk {tech_risk}/10 -- teknik borc kritik seviyede",
+            f"Tech risk {tech_score}/10 -- teknik borc kritik seviyede",
             "Teknik borc azaltma sprintleri planla",
         ))
 
@@ -307,13 +307,13 @@ def _extract_swot(
         # Low tech *risk* (≤2.5 on the CTO's higher-is-worse scale) + low
         # turnover. This fired on ≥7 — a critical tech score read as strength.
         if (
-            tech_risk is not None and tech_risk <= 2.5
+            technology is not None and technology <= 0.25
             and turnover is not None and turnover < 0.15  # type: ignore[possibly-undefined]
         ):
             opportunities.append(_item(
                 "Guclü teknik ekip + istikrar -- urun gelistirme kapasitesi hazir",
                 "cto+chro", 7,
-                f"Tech risk {tech_risk}/10, turnover %{turnover*100:.0f}",
+                f"Tech risk {tech_score}/10, turnover %{turnover*100:.0f}",
                 "Yeni urun/ozellik roadmap'ini hizlandir",
             ))
 
@@ -341,7 +341,7 @@ def assessed_domains(
     judged = {
         "cfo": (fin.get("net_margin") is not None and "net_margin" not in missing_fin)
         or fin.get("cash_runway_months") is not None,
-        "cto": tech.get("overall_health_score") is not None
+        "cto": tech_risk(tech) is not None
         or (tech.get("debt_score") is not None and "debt_score" not in missing_tech)
         or tech.get("velocity_trend") is not None or tech.get("infra_waste_pct") is not None,
         "cmo": any((mkt.get(k) or 0) > 0 for k in ("overall_roas", "churn_rate", "ltv_cac_ratio")),
@@ -507,6 +507,7 @@ async def run_swot_from_context(
     if cto_data:
         tech.update({
             "overall_health_score": cto_data.get("overall_health_score"),
+            SCALE_KEY:              scale_of(cto_data),
             "debt_score":           cto_data.get("tech_debt_score", 0),
             "infra_waste_pct":      cto_data.get("infra_waste_pct"),
             "velocity_trend":       cto_data.get("velocity_trend"),

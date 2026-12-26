@@ -73,10 +73,11 @@ METRIKLER: dict[str, tuple[str, Callable[[dict[str, Any]], float | None], str]] 
     "uyum_kritik": ("compliance", lambda r: _num(_get(r, "violations", "critical_open")), "Açık kritik uyumsuzluk"),
 }
 
-# Component health scores the orchestrators publish, normalised to 0-100.
+# Component health scores the orchestrators publish, normalised to 0-100, higher = healthier. The marketing, operations
+# and risk scores count problems (0 best, 10 worst), so they are turned round.
 SAGLIK_BILESENLERI: dict[str, tuple[Callable[[dict[str, Any]], float | None], str]] = {
-    "cmo": (lambda r: (v * 10 if (v := _num(_get(r, "cmo_summary", "overall_marketing_score"))) is not None else None), "Pazarlama skoru"),
-    "coo": (lambda r: (v * 10 if (v := _num(_get(r, "coo_summary", "overall_ops_score"))) is not None else None), "Operasyon skoru"),
+    "cmo": (lambda r: (100 - v * 10 if (v := _num(_get(r, "cmo_summary", "overall_marketing_score"))) is not None else None), "Pazarlama skoru"),
+    "coo": (lambda r: (100 - v * 10 if (v := _num(_get(r, "coo_summary", "overall_ops_score"))) is not None else None), "Operasyon skoru"),
     "chro": (lambda r: (v * 10 if (v := _num(_get(r, "chro_summary", "chro_health_score"))) is not None else None), "İK sağlık skoru"),
     "audit": (lambda r: _num(_get(r, "audit_summary", "audit_health_score")), "Denetim sağlık skoru"),
     "compliance": (lambda r: _num(_get(r, "compliance_summary", "overall_health_score")), "Uyum sağlık skoru"),

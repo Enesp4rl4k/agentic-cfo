@@ -51,7 +51,7 @@ def test_a_domain_is_judged_only_on_a_figure_the_rules_read():
     )
     assert nothing == []
     everything = assessed_domains(
-        {"net_margin": 0.0, "cash_runway_months": None}, {"overall_health_score": 0.0},
+        {"net_margin": 0.0, "cash_runway_months": None}, {"overall_health_score": 0.0, "score_scale": "risk_0_10"},
         {"overall_roas": 2.0}, {"annual_turnover_rate": 0.0}, {"sla_compliance": 0.9},
     )
     assert everything == ["cfo", "cto", "cmo", "chro", "coo"]

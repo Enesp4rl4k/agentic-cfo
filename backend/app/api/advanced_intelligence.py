@@ -283,6 +283,7 @@ async def temporal_auto_record(
     """
     from app.services.company_context import get_company_context
     from app.services.runway_display import runway_for_display
+    from app.services.tech_risk import SCALE_KEY, scale_of
     from app.services.temporal_intelligence import get_temporal_engine
 
     org_id = _get_org_id(current_user)
@@ -315,6 +316,9 @@ async def temporal_auto_record(
 
         if not metrics:
             return {"ok": False, "reason": f"{req.agent} icin metrik bulunamadi"}
+        recorded = len(metrics)
+        if req.agent == "cto" and (scale := scale_of(cfo_r.get("cto_summary"))):
+            metrics[SCALE_KEY] = scale   # a score is compared later only when its record says which scale it is on
 
         engine = get_temporal_engine(db=db)
         event  = await engine.record_analysis_async(
@@ -325,7 +329,7 @@ async def temporal_auto_record(
             confidence  = 0.85,
             data_source = req.data_source,
         )
-        return {"ok": True, "event_id": event.event_id, "metrics_recorded": len(metrics)}
+        return {"ok": True, "event_id": event.event_id, "metrics_recorded": recorded}
 
     except Exception:
         logger.exception("Otomatik analiz kaydı başarısız org=%s", org_id)

@@ -117,7 +117,7 @@ async def test_the_chat_prompt_says_what_is_missing():
     }, "A")
     assert f"Risk Skoru (0 iyi, 10 kötü): {NO_DATA}" in prompt
     assert f"SLA İhlal Oranı: {NO_DATA}" in prompt
-    assert "Operasyon Skoru: 0.0/10" in prompt      # a measured zero is a figure
+    assert "Operasyon Skoru (0 iyi, 10 kötü): 0.0/10" in prompt      # a measured zero is a figure
 
 
 async def test_the_semantic_layer_reads_them_too():

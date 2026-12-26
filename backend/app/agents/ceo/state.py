@@ -61,7 +61,7 @@ class CEOState(TypedDict, total=False):
     # ── CMO pipeline output (condensed) ───────────────────────────────────────
     marketing_summary: dict[str, Any] | None
     # {
-    #   overall_marketing_score: float,  # 0-10
+    #   overall_marketing_score: float | None,  # 0-10 (higher = worse); None = not measured
     #   overall_roas: float,
     #   overall_cac_cents: int,
     #   ltv_cac_ratio: float,
