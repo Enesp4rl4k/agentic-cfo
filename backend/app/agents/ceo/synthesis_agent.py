@@ -622,7 +622,7 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
     tech_debt = cto_state.get("tech_debt") or {}
     incidents = cto_state.get("incidents") or {}
     velocity  = cto_state.get("velocity") or {}
-    summary   = cto_state.get("cto_summary") or {"overall_health_score": None}  # 0 is the healthiest score there is
+    summary   = cto_state.get("cto_summary") or {}
 
     # As in the financial summary: the rules compare these with numbers, so an unmeasured one is 0 and named.
     not_computed = [name for name, section in (("debt_score", tech_debt), ("avg_velocity", velocity))
@@ -630,7 +630,7 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "figures_not_computed":  not_computed,
-        "overall_health_score":  summary.get("overall_health_score", 0),
+        "overall_health_score":  summary.get("overall_health_score"),   # None: no score; 0 is the healthiest there is
         SCALE_KEY:               scale_of(summary),   # a score of unknown source enters no other score
         "infra_cost_cents":      infra.get("total_cost_cents", 0),
         "infra_waste_cents":     infra.get("waste_estimate_cents", 0),
