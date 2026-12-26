@@ -16,6 +16,7 @@ from app.core.clock import business_now
 from app.core.currency_totals import AMBIGUOUS, SINGLE_UNCONFIRMED, currency_note, fmt_amount
 from app.core.financial import cents_to_amount
 from app.core.interfaces import IReportExporter
+from app.services.dashboard_contract import period_opex_cents
 from app.services.report_labels import labels, not_computed
 
 
@@ -117,7 +118,7 @@ def _pnl_lines(pnl: dict[str, Any], t: dict[str, str]) -> list[tuple[str, float 
     if pnl.get("computed") is False:      # nothing was added up: every line says so instead of listing zeros
         why = not_computed(t, pnl.get("not_computed_reason") or "why_no_rows")
         return [(t[k], None, k in pct, why) for k in keys]
-    revenue, cogs, opex, net = pnl.get("revenue"), pnl.get("cogs"), pnl.get("total_opex"), pnl.get("net_income")
+    revenue, cogs, opex, net = pnl.get("revenue"), pnl.get("cogs"), period_opex_cents(pnl), pnl.get("net_income")
     cogs_known = bool(cogs)               # no row classified as cost of goods: a zero there is "unknown", not a result
     ratio_ok = bool(revenue)
     gross = pnl.get("gross_profit") if cogs_known else None
@@ -314,7 +315,7 @@ class DashboardExporter(IReportExporter):
                 "revenue": revenue,
                 "cogs": pnl.get("cogs"),
                 "gross_profit": pnl.get("gross_profit"),
-                "operating_expenses": pnl.get("total_opex"),
+                "operating_expenses": period_opex_cents(pnl),
                 "net_income": net_income,
                 "gross_margin_pct": gross_margin,
                 "net_margin_pct": net_margin,

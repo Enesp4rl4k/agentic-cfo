@@ -20,6 +20,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from app.services.dashboard_contract import figure, period_opex, revenue
+
 logger = logging.getLogger(__name__)
 
 # Default axis ranges (percent change)
@@ -38,6 +40,20 @@ VARIABLE_LABELS: dict[str, str] = {
     "cogs_change_pct":        "SMM Değişimi (%)",
     "opex_change_pct":        "Faaliyet Gideri Değişimi (%)",
 }
+
+
+def baseline(pnl: dict[str, Any]) -> dict[str, Any] | None:
+    """The P&L with every figure `_apply_variable` starts from, or None when one of them is unknown.
+
+    The stored report has neither `total_opex` (it keeps the lines) nor `tax` and `loan_payments`. Read as 0, every
+    cell was the gross profit. What lies between EBITDA and net income is tax and loans together, kept under `tax`.
+    """
+    opex, income, net = period_opex(pnl), revenue(pnl), figure(pnl, "net_income")
+    if opex is None or income is None or net is None:
+        return None
+    if "tax" in pnl or "loan_payments" in pnl:
+        return {**pnl, "total_opex": opex}
+    return {**pnl, "total_opex": opex, "tax": income - (pnl.get("cogs") or 0) - opex - net}
 
 
 def _apply_variable(

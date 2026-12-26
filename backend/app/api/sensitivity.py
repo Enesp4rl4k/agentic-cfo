@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.sensitivity_agent import baseline
 from app.api.access import owned_job
 from app.api.auth import get_current_user
 from app.database import get_db
@@ -87,8 +88,14 @@ async def _get_pnl_for_job(job_id: str, db: AsyncSession) -> dict[str, Any]:
             detail="Analiz raporunda kâr/zarar verisi eksik.",
         )
     # A figure the report never computed is null: leave it out, the engine treats an absent key as its own default
-    # instead of doing arithmetic on None.
-    return {k: v for k, v in pnl.items() if v is not None}
+    # instead of doing arithmetic on None. The figures it starts from have no default: without them there is no answer.
+    base = baseline({k: v for k, v in pnl.items() if v is not None})
+    if base is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Analiz raporunda kâr/zarar verisi eksik.",
+        )
+    return base
 
 
 @router.get("/analysis/{job_id}/sensitivity/variables")

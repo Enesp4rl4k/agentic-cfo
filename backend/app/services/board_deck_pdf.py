@@ -35,6 +35,7 @@ from app.core.currency_totals import fmt_amount
 from app.core.financial import cents_to_amount
 from app.core.interfaces import IReportExporter
 from app.services.agent_figures import NO_DATA
+from app.services.dashboard_contract import period_opex_cents
 from app.services.pdf_escape import rl_text
 
 
@@ -184,7 +185,9 @@ class BoardDeckPDFExporter(IReportExporter):
         # ── KPI Summary Cards Table ───────────────────────────────────────────
         rev_cents = pnl.get("revenue")
         net_cents = pnl.get("net_income")
-        opex_cents = pnl.get("operating_expenses", pnl.get("total_opex"))
+        opex_cents = pnl.get("operating_expenses")
+        if opex_cents is None:
+            opex_cents = period_opex_cents(pnl)
         ebitda_cents = _ebitda(pnl, opex_cents)
         margin_pct = pnl.get("gross_margin_pct")
         gross_margin = pnl.get("gross_margin") if margin_pct is None else margin_pct / 100

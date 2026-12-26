@@ -36,6 +36,18 @@ def period_opex(pnl: dict[str, Any] | None) -> float | None:
     return sum(p for p in parts if p is not None)
 
 
+def period_opex_cents(pnl: dict[str, Any] | None) -> int | None:
+    """`period_opex` of a P&L whose amounts are kuruş (the pipeline's own state, or `stored_report_to_kurus`)."""
+    opex = period_opex(pnl)
+    return None if opex is None else round(opex)
+
+
+def opex_to_revenue(pnl: dict[str, Any] | None) -> float | None:
+    """Expenses as a share of the income, or None when either is missing or there is no income to be a share of."""
+    opex, income = period_opex(pnl), revenue(pnl)
+    return opex / income if opex is not None and income is not None and income > 0 else None
+
+
 def revenue(pnl: dict[str, Any] | None) -> float | None:
     """Period revenue in lira."""
     return _num((pnl or {}).get("revenue"))

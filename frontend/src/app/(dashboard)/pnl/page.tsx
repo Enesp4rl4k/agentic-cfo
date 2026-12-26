@@ -550,9 +550,10 @@ export default function PnLPage() {
 
 interface BenchmarkMetric {
   benchmark: { metric: string; sector: string; p25: number; p50: number; p75: number };
-  company_value: number;
-  percentile_position: "bottom_25" | "p25_p50" | "p50_p75" | "top_25";
-  vs_median_pct: number;
+  /** Null with the two below when the report did not compute the figure. */
+  company_value: number | null;
+  percentile_position: "bottom_25" | "p25_p50" | "p50_p75" | "top_25" | null;
+  vs_median_pct: number | null;
   interpretation: string;
   recommendation: string;
 }
@@ -564,8 +565,13 @@ interface BenchmarkData {
   overall_label: string;
 }
 
-function percentileColor(pos: string): { bar: string; badge: string; text: string } {
+/** A high expense ratio is the bad end of the scale; the other compared metrics are margins. */
+const LOWER_IS_BETTER = new Set(["opex_to_revenue"]);
+const MIRRORED: Record<string, string> = { bottom_25: "top_25", p25_p50: "p50_p75", p50_p75: "p25_p50", top_25: "bottom_25" };
+
+function percentileColor(pos: string | null): { bar: string; badge: string; text: string } {
   switch (pos) {
+    case null:       return { bar: "bg-muted", badge: "bg-muted/50 text-muted-foreground border-border", text: "text-muted-foreground" };
     case "top_25":   return { bar: "bg-emerald-500", badge: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30", text: "text-emerald-400" };
     case "p50_p75":  return { bar: "bg-blue-500",    badge: "bg-blue-500/15 text-blue-400 border-blue-500/30",         text: "text-blue-400" };
     case "p25_p50":  return { bar: "bg-amber-500",   badge: "bg-amber-500/15 text-amber-400 border-amber-500/30",     text: "text-amber-400" };
@@ -578,12 +584,15 @@ function BenchmarkMetricRow({ metricKey, data }: { metricKey: string; data: Benc
   const { t, locale } = useI18n();
   const bench = t.pnl.benchmark;
 
-  const colors = percentileColor(data.percentile_position);
+  const lowerIsBetter = LOWER_IS_BETTER.has(metricKey);
+  const position = data.percentile_position;
+  const colors = percentileColor(position && lowerIsBetter ? MIRRORED[position] : position);
   const label = bench.metrics[metricKey] ?? metricKey;
   const percentileText =
-    data.percentile_position === "top_25" ? bench.percentile.top25
-    : data.percentile_position === "p50_p75" ? bench.percentile.p50p75
-    : data.percentile_position === "p25_p50" ? bench.percentile.p25p50
+    position === null ? t.analytics.benchmark.noData
+    : position === "top_25" ? bench.percentile.top25
+    : position === "p50_p75" ? bench.percentile.p50p75
+    : position === "p25_p50" ? bench.percentile.p25p50
     : bench.percentile.bottom25;
   const companyPct = formatShare(data.company_value, locale);
   const medianPct  = formatShare(data.benchmark.p50, locale);
@@ -591,7 +600,7 @@ function BenchmarkMetricRow({ metricKey, data }: { metricKey: string; data: Benc
 
   // Position on the bar: 0..1 where p25=0.25, p75=0.75
   const range = data.benchmark.p75 - data.benchmark.p25;
-  const companyPos = range > 0
+  const companyPos = data.company_value === null ? null : range > 0
     ? Math.min(1, Math.max(0, (data.company_value - data.benchmark.p25) / range))
     : 0.5;
 
@@ -628,20 +637,24 @@ function BenchmarkMetricRow({ metricKey, data }: { metricKey: string; data: Benc
               style={{ left: "50%" }}
             />
             {/* Company marker */}
-            <div
-              className={cn("absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full ring-2 ring-background shadow-sm", colors.bar)}
-              style={{ left: `calc(${companyPos * 100}% - 5px)` }}
-              title={`${label}: ${companyPct}`}
-            />
+            {companyPos !== null && (
+              <div
+                className={cn("absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full ring-2 ring-background shadow-sm", colors.bar)}
+                style={{ left: `calc(${companyPos * 100}% - 5px)` }}
+                title={`${label}: ${companyPct}`}
+              />
+            )}
           </div>
         </div>
 
         {/* Company value */}
         <div className="w-20 text-right shrink-0">
           <p className={cn("text-sm font-bold tabular-nums", colors.text)}>{companyPct}</p>
-          <p className={cn("text-[10px]", delta >= 0 ? "text-emerald-400" : "text-red-400")}>
-            {delta >= 0 ? "+" : ""}{formatShare(delta / 100, locale)} {bench.vsMedian}
-          </p>
+          {delta !== null && (
+            <p className={cn("text-[10px]", (lowerIsBetter ? delta <= 0 : delta >= 0) ? "text-emerald-400" : "text-red-400")}>
+              {delta >= 0 ? "+" : ""}{formatShare(delta / 100, locale)} {bench.vsMedian}
+            </p>
+          )}
         </div>
 
         {/* Badge */}
@@ -649,14 +662,14 @@ function BenchmarkMetricRow({ metricKey, data }: { metricKey: string; data: Benc
           {percentileText}
         </span>
 
-        {/* Expand */}
-        {expanded
+        {/* Expand (a row without a sentence has nothing to open) */}
+        {!data.interpretation ? null : expanded
           ? <ChevronUp className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           : <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         }
       </div>
 
-      {expanded && (
+      {expanded && data.interpretation && (
         <div className="border-t border-border/50 bg-muted/10 px-4 py-3 space-y-1.5 animate-slide-down">
           <p className="text-xs text-foreground">{data.interpretation}</p>
           {data.recommendation && (
