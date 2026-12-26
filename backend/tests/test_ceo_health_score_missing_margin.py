@@ -10,7 +10,7 @@ from app.api.ceo import _compute_overall_health, _health_fields
 from tests.api_helpers import bellek_istemcisi
 from tests.test_ceo_money_units import company_with_report
 
-TECH = {"overall_health_score": 2.0}
+TECH = {"overall_health_score": 2.0, "score_scale": "risk_0_10"}
 
 
 def _fin(pnl: dict[str, Any]) -> dict[str, Any]:

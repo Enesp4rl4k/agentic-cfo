@@ -86,10 +86,11 @@ def _build_priorities_from_risks(
             "_score":       150,
         })
 
-    if fin.get("net_margin", 0) < -0.05:
+    net_margin = fin.get("net_margin")   # None: not computed
+    if net_margin is not None and net_margin < -0.05:
         priorities.append({
             "title":        "Path to profitability — 90-day plan",
-            "rationale":    f"Net margin {fin['net_margin']*100:.1f}%. Define concrete cost reduction or revenue targets.",
+            "rationale":    f"Net margin {net_margin*100:.1f}%. Define concrete cost reduction or revenue targets.",
             "domains":      ["cfo"],
             "urgency":      "30d",
             "severity":     "high",

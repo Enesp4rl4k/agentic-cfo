@@ -25,6 +25,7 @@ from app.services.company_context import get_company_context, save_company_conte
 from app.services.context_persist import write_derived_result
 from app.services.runway_display import runway_for_display
 from app.services.semantic.rebuild import rebuild_semantic_snapshot
+from app.services.tech_risk import tech_risk
 
 logger = logging.getLogger(__name__)
 
@@ -71,8 +72,8 @@ def _cto_has_low_velocity(ctx: Any) -> bool:
     cto = ctx.last_cto_result or {}
     velocity = cto.get("velocity") or {}
     trend = velocity.get("trend", "")
-    score = (cto.get("cto_summary") or {}).get("overall_health_score", 10)
-    return trend == "declining" or score < 5
+    risk = tech_risk(cto.get("cto_summary"))
+    return trend == "declining" or (risk is not None and risk > 0.5)
 
 
 def _cmo_has_high_cac(ctx: Any) -> bool:

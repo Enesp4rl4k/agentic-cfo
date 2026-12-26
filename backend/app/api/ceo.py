@@ -29,6 +29,7 @@ from app.core.http_headers import content_disposition
 from app.database import get_db
 from app.models.user import User
 from app.services.runway_display import view_from_fin
+from app.services.tech_risk import tech_risk
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -177,7 +178,7 @@ async def run_ceo_analysis(
 
 
 def _missing_health_inputs(result: dict[str, Any]) -> list[str]:
-    """What the financial part of the score needs and nobody computed. The condenser stores 0 there and names it."""
+    """What the financial part of the score needs and nobody computed (the condenser leaves it empty and names it)."""
     fin = result.get("financial_summary") or {}
     if fin and ("net_margin" in (fin.get("figures_not_computed") or ()) or fin.get("net_margin") is None):
         return ["net kâr marjı"]
@@ -229,11 +230,10 @@ def _compute_overall_health(result: dict[str, Any]) -> float | None:
         scores.append(max(0.0, min(100.0, fin_score)))
 
     # Tech health component (0–100)
-    # CTO health score is 0–10 where lower = healthier, flip to 0–100
-    tech_health_raw = tech.get("overall_health_score")
-    if tech_health_raw is not None:
-        tech_score = max(0.0, min(100.0, (10.0 - float(tech_health_raw)) * 10))
-        scores.append(tech_score)
+    # The CTO score is a risk (lower = healthier): flip to 0–100. None when unmeasured or of unknown source.
+    technology = tech_risk(tech)
+    if technology is not None:
+        scores.append((1.0 - technology) * 100)
 
     if not scores:
         return None

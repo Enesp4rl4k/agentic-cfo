@@ -37,6 +37,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from app.services.runway_display import runway_for_display
+from app.services.tech_risk import tech_risk
 
 logger = logging.getLogger(__name__)
 
@@ -248,12 +249,12 @@ def _extract_claims(
 
     elif topic == "tech_risk":
         cto = getattr(ctx, "last_cto_result", None) or {}
-        health = _safe(cto, "cto_summary", "overall_health_score")
-        if health is not None:
-            nval = max(0.0, min(1.0, 1.0 - health / 10.0))
+        technology = tech_risk(cto.get("cto_summary"))
+        if technology is not None:
+            nval = technology
             label = "kritik" if nval > 0.7 else "orta" if nval > 0.4 else "iyi"
             claims["cto"] = AgentClaim("cto", topic, nval, label,
-                                       {"health_score": health})
+                                       {"health_score": cto["cto_summary"]["overall_health_score"]})
 
         risk = getattr(ctx, "last_risk_result", None) or {}
         tech_risk_score = _safe(risk, "risk_summary", "tech_risk_score")

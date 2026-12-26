@@ -37,6 +37,7 @@ from typing import Any
 
 from app.core.currency_totals import fmt_money, normalise, same_currency
 from app.services.company_view import months_of
+from app.services.dashboard_contract import figure, period_opex
 from app.services.runway import RUNWAY_WARNING_MONTHS
 
 logger = logging.getLogger(__name__)
@@ -296,7 +297,7 @@ class CascadeSimulator:
             period_revenue = float(self.pnl["revenue_cents"]) / 100
         elif self.pnl.get("revenue") is not None:
             period_revenue = float(self.pnl["revenue"])
-        period_opex = None if self.pnl.get("total_opex") is None else float(self.pnl["total_opex"])
+        expense = period_opex(self.pnl)  # the stored report keeps it line by line
 
         self.monthly_revenue: float | None
         if "revenue_monthly" in kwargs:
@@ -312,8 +313,8 @@ class CascadeSimulator:
         if "monthly_opex" in kwargs:
             self.monthly_opex = float(kwargs["monthly_opex"]) / 100
         else:
-            self.monthly_opex = period_opex / months if period_opex is not None and months else None
-        self.opex_months_unknown = self.monthly_opex is None and period_opex is not None
+            self.monthly_opex = expense / months if expense is not None and months else None
+        self.opex_months_unknown = self.monthly_opex is None and expense is not None
 
         margin = kwargs.get("gross_margin", kwargs.get("net_margin", self.pnl.get("net_margin")))
         self.net_margin: float | None = None if margin is None else float(margin)
@@ -322,7 +323,10 @@ class CascadeSimulator:
         if "monthly_burn" in kwargs:
             self.monthly_burn = float(kwargs["monthly_burn"]) / 100
         elif self.monthly_opex is not None and self.monthly_revenue is not None:
-            self.monthly_burn = max(0.0, self.monthly_opex - self.monthly_revenue)
+            # The report's own result has the cost of goods, tax and loans in it; expense less income does not.
+            net = figure(self.pnl, "net_income")
+            loss = -net / months if net is not None and months else self.monthly_opex - self.monthly_revenue
+            self.monthly_burn = max(0.0, loss)
             self.cash_currency = self.currency  # the burn is the report's own figures here
         else:
             self.monthly_burn = None

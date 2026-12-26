@@ -8,7 +8,7 @@ from app.services.semantic.types import CompanySemanticSnapshot, MetricPoint, Pe
 def _score(tech: float) -> int:
     points = [
         MetricPoint("finance.runway_months", 9.0, "months", confidence=0.95),
-        MetricPoint("tech.health_score", tech, "score", confidence=0.95),
+        MetricPoint("tech.health_score", tech, "score", confidence=0.95, scale="risk_0_10"),
     ]
     snapshot = CompanySemanticSnapshot(
         org_id="o", period=Period(key="2026-03"), currency="TRY", locale="tr-TR", metrics=points)

@@ -12,6 +12,7 @@ from app.services.semantic.types import (
     CompanySemanticSnapshot,
     DecisionBrief,
 )
+from app.services.tech_risk import risk_from
 
 CONFIDENCE_GATE = 0.80
 
@@ -96,6 +97,9 @@ def compute_health_score(snapshot: CompanySemanticSnapshot) -> tuple[int | None,
             continue
         if mid in _MEASURED_FINANCE and not _is_measured(m):
             continue
+        technology = risk_from(m.value, m.scale) if mid == "tech.health_score" else None
+        if mid == "tech.health_score" and technology is None:
+            continue  # no number, or one of unknown source: it enters neither the sum nor the weights
         used += 1
         min_conf = min(min_conf, float(m.confidence))
         val = m.value
@@ -111,15 +115,8 @@ def compute_health_score(snapshot: CompanySemanticSnapshot) -> tuple[int | None,
         elif mid == "growth.overall_roas":
             n = _num(val)
             contrib = 0.0 if n is None else min(max(n / 3.0, 0.0), 1.0)
-        elif mid == "tech.health_score":
-            # The CTO score counts problems: 0 is the healthiest, 10 the worst (`cto/orchestrator`).
-            n = _num(val)
-            if n is None:
-                contrib = 0.5
-            elif n <= 10:
-                contrib = 1.0 - (n / 10.0)
-            else:
-                contrib = 1.0 - min(n / 100.0, 1.0)
+        elif technology is not None:
+            contrib = 1.0 - technology
         elif mid == "people.attrition_rate":
             n = _num(val)
             if n is None:

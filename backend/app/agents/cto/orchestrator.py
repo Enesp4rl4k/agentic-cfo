@@ -39,6 +39,7 @@ from app.agents.cto.velocity_agent import run_velocity_agent
 from app.services.cloud_waste import waste_amount
 from app.services.runway_claims import enforce
 from app.services.runway_display import view_from_fin
+from app.services.tech_risk import CTO_SCALE, SCALE_KEY
 from app.services.velocity_trend import known_trend
 
 logger = logging.getLogger(__name__)
@@ -289,6 +290,7 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
 
     summary = {
         "overall_health_score": overall_health,
+        SCALE_KEY: CTO_SCALE,
         "component_scores": scores,
         "missing_inputs": _missing_inputs(state),
         "top_risks": top_risks[:8],
