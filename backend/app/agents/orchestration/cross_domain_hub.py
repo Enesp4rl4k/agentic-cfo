@@ -31,6 +31,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from app.services.agent_figures import sla_breach_rate
+from app.services.hr_health import hr_health
 from app.services.runway_display import runway_for_display
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,7 @@ METRIKLER: dict[str, tuple[str, Callable[[dict[str, Any]], float | None], str]] 
 SAGLIK_BILESENLERI: dict[str, tuple[Callable[[dict[str, Any]], float | None], str]] = {
     "cmo": (lambda r: (100 - v * 10 if (v := _num(_get(r, "cmo_summary", "overall_marketing_score"))) is not None else None), "Pazarlama skoru"),
     "coo": (lambda r: (100 - v * 10 if (v := _num(_get(r, "coo_summary", "overall_ops_score"))) is not None else None), "Operasyon skoru"),
-    "chro": (lambda r: (v * 10 if (v := _num(_get(r, "chro_summary", "chro_health_score"))) is not None else None), "İK sağlık skoru"),
+    "chro": (lambda r: (v * 10 if (v := hr_health(r)) is not None else None), "İK sağlık skoru"),
     "audit": (lambda r: _num(_get(r, "audit_summary", "audit_health_score")), "Denetim sağlık skoru"),
     "compliance": (lambda r: _num(_get(r, "compliance_summary", "overall_health_score")), "Uyum sağlık skoru"),
     "risk": (lambda r: (100 - v * 10 if (v := _num(_get(r, "risk_summary", "enterprise_risk_score"))) is not None else None), "100 − kurumsal risk skoru×10"),
