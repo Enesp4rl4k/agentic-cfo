@@ -20,7 +20,7 @@ CTO = {
     "tech_debt": {"debt_score": 3.0},
     "incidents": {"mttr_hours": 1.5},
     "velocity": {"avg_velocity": 35, "velocity_trend": "up"},
-    "cto_summary": {"overall_health_score": 4.0},
+    "cto_summary": {"overall_health_score": 4.0, "score_scale": "risk_0_10"},
 }
 NOT_ASSESSED = "Çapraz alan riskleri değerlendirilmedi"
 

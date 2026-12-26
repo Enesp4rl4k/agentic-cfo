@@ -22,6 +22,7 @@ from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
 from app.services.cloud_waste import tech_waste_amount
+from app.services.hr_health import HR_SCALE, hr_health
 from app.services.job_state import step_failed_message
 from app.services.report_units import KurusCfo
 from app.services.runway_display import runway_for_display, view_from_fin
@@ -697,9 +698,11 @@ def _condense_hr_summary(chro_state: dict[str, Any]) -> dict[str, Any]:
     attrition = chro_state.get("attrition") or {}
     compensation = chro_state.get("compensation") or {}
     summary = chro_state.get("chro_summary") or {}
+    health = hr_health(chro_state)   # None: no score, or one of unknown direction; 0 is the worst there is
 
     return {
-        "chro_health_score": summary.get("chro_health_score", 0.0),
+        "chro_health_score": health,
+        SCALE_KEY: HR_SCALE if health is not None else None,
         "total_headcount": headcount.get("total_headcount", 0),
         "avg_tenure_years": headcount.get("avg_tenure_years", 0.0),
         "total_departures": attrition.get("total_departures", 0),
@@ -725,7 +728,7 @@ def _condense_compliance_summary(compliance_state: dict[str, Any]) -> dict[str, 
     coverage    = regulations.get("compliance_coverage_pct") if regulations.get("total_requirements", 1) else None
 
     return {
-        "overall_health_score":       summary.get("overall_health_score", 0.0),
+        "overall_health_score":       summary.get("overall_health_score"),   # None: no score; 0 is the worst there is
         "health_status":              summary.get("health_status", "unknown"),
         "critical_open_violations":   violations.get("critical_open", 0),
         "open_violations":            violations.get("open_violations", 0),

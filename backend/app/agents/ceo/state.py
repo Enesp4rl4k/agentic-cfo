@@ -74,7 +74,7 @@ class CEOState(TypedDict, total=False):
     # ── Compliance pipeline output (condensed) ────────────────────────────────
     compliance_summary: dict[str, Any] | None
     # {
-    #   overall_health_score: float,   # 0-100
+    #   overall_health_score: float | None,   # 0-100 (higher = better); None = not measured
     #   health_status: str,            # excellent|good|fair|poor|critical
     #   critical_open_violations: int,
     #   open_violations: int,

@@ -17,7 +17,7 @@ FIN = {
     "revenue_cents": 1_000_000, "forecast_base_12m_cents": 1_100_000,
 }
 TECH = {
-    "overall_health_score": 4.0, "mttr_hours": 4.0, "debt_score": 5.0, "avg_velocity": 20.0,
+    "overall_health_score": 4.0, "score_scale": "risk_0_10", "mttr_hours": 4.0, "debt_score": 5.0, "avg_velocity": 20.0,
     "infra_waste_cents": 50_000, "infra_cost_cents": 250_000,
 }
 ZERO_RISK = "Sıfır kritik çapraz alan riski"
