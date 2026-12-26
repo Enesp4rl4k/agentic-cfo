@@ -65,6 +65,7 @@ from typing import Any
 from app.core.currency_totals import fmt_amount
 from app.services.agent_figures import marketing_figures
 from app.services.runway_display import runway_for_display
+from app.services.tech_risk import tech_score
 
 logger = logging.getLogger(__name__)
 
@@ -650,7 +651,8 @@ def _extract_relevant_data(context: dict[str, Any], domain: str) -> dict[str, An
     if domain in ("cto", "all"):
         cto = context.get("_cto_result") or {}
         summary = cto.get("cto_summary") or {}
-        result["tech_health_score"] = summary.get("overall_health_score")
+        # The model reads the key: it states the direction.
+        result["tech_risk_score (0 iyi, 10 kötü)"] = tech_score(summary)
         infra = cto.get("infra") or {}
         result["infra_cost"] = infra.get("total_cost_cents")
 
