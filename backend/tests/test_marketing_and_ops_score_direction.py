@@ -55,7 +55,9 @@ def test_a_score_that_counts_problems_lowers_the_company_health(domain, summary,
 
 
 def test_the_people_score_is_already_a_health_score():
-    assert _component("chro", "chro_summary", "chro_health_score", 9.0) == 90.0
+    summary = {"chro_health_score": 9.0, "score_scale": "health_0_10"}
+    [part] = CrossDomainHub(domain_results={"chro": {"chro_summary": summary}}).run().health_components
+    assert part["skor"] == 90.0
 
 
 def test_the_chat_prompt_states_the_direction():

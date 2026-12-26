@@ -7,7 +7,7 @@ import { MissingInputs } from "@/components/cto/MissingInputs";
 import { normalizeCTOResult } from "@/lib/cto-result";
 
 const missing = (summary: object) =>
-  normalizeCTOResult({ cto_summary: { overall_health_score: 1.6, ...summary } })!.cto_summary!.missing_inputs;
+  normalizeCTOResult({ cto_summary: { overall_health_score: 1.6, score_scale: "risk_0_10", ...summary } })!.cto_summary!.missing_inputs;
 
 describe("what the technology score was calculated without", () => {
   it("is said under the score", () => {

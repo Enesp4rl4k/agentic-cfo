@@ -26,6 +26,7 @@
  * DomainPanel) normalizes exactly once.
  */
 
+import { hrHealth } from "@/lib/hr-health";
 import { isRecord, num } from "@/lib/wire";
 
 export interface CHROAlert {
@@ -240,10 +241,9 @@ function normalizeCompensation(
 
 function normalizeSummary(
   raw: Record<string, unknown> | null | undefined,
+  score: number | null,
 ): CHROSummaryView | null {
   if (!isRecord(raw)) return null;
-  const score = num(raw.chro_health_score ?? raw.overall_hr_score);
-
   const top_risks = (Array.isArray(raw.top_risks) ? raw.top_risks : [])
     .filter(isRecord)
     .map((r) => ({
@@ -293,7 +293,7 @@ export function normalizeCHROResult(raw: RawCHROResult | null | undefined): CHRO
     : null;
 
   const compensation = normalizeCompensation(raw.compensation, headcountLevels);
-  const summary = normalizeSummary(raw.chro_summary);
+  const summary = normalizeSummary(raw.chro_summary, hrHealth(raw));
   const error = str(raw.error);
 
   if (headcount) {
