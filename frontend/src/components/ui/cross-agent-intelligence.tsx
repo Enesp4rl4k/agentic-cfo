@@ -18,6 +18,8 @@ import { metricChipLabel } from "@/lib/metric-label";
 import type { ContextSummary } from "@/lib/api/context";
 import type { CompanyContext } from "@/lib/api/context";
 import { formatShare } from "@/lib/format-amount";
+import { periodOpex } from "@/lib/period-opex";
+import { techRisk } from "@/lib/tech-risk";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -74,9 +76,10 @@ function detectCrossInsights(
     // Missing metrics must read as 0, not NaN.
     (attrition?.annualized_attrition_rate ?? 0);
   const roas = numMetric(semanticMetrics, "growth.overall_roas");
-  const ctoScore = (cto?.cto_summary as Record<string, number> | null)?.overall_health_score ?? 10;
+  // The CTO score counts problems (higher = worse). Null (not measured, or of unknown scale) fires nothing.
+  const technologyRisk = techRisk(cto?.cto_summary);
 
-  if (runwayClass && runwayMonths !== null && attritionRate > 0.20 && ctoScore < 6) {
+  if (runwayClass && runwayMonths !== null && attritionRate > 0.20 && technologyRisk !== null && technologyRisk > 0.4) {
     insights.push({
       id: "talent-cash-cascade",
       severity: runwayClass === "critical" ? "critical" : "high",
@@ -174,8 +177,9 @@ function detectCrossInsights(
   }
 
   // ── 6. Low Margin + High Opex ─────────────────────────────────────────────
-  const opexRatio = pnl ? (((pnl.total_opex as number) ?? 0) / ((pnl.revenue as number) ?? 1)) : 0;
-  if (netMargin < 0.02 && opexRatio > 0.40) {
+  const opex = periodOpex(pnl);
+  const opexRatio = opex !== null && pnl && pnl.revenue > 0 ? opex / pnl.revenue : null;
+  if (netMargin < 0.02 && opexRatio !== null && opexRatio > 0.40) {
     insights.push({
       id: "opex-margin-squeeze",
       severity: "high",
