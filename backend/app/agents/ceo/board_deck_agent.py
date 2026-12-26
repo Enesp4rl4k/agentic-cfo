@@ -66,6 +66,7 @@ from app.core.log_safe import exc_summary
 from app.services.cloud_waste import tech_waste_amount
 from app.services.job_state import step_failed_message
 from app.services.runway_display import view_from_fin
+from app.services.tech_risk import SCALE_KEY, tech_score
 
 logger = logging.getLogger(__name__)
 
@@ -139,7 +140,9 @@ def _build_slides(
     # Unknown stays unknown (plan v6 §S0): no CTO run printed a made-up
     # "5.0/10 — Orta" tech score, and an unknown runway (profitable, or not
     # measured) printed "0.0 months" with a critical alert — on a board deck.
-    health_score: float | None = tech.get("overall_health_score")
+    health_score = tech_score(tech)
+    prev_health_score = tech_score(
+        {"overall_health_score": tech.get("prev_health_score"), SCALE_KEY: tech.get("prev_score_scale")})
     runway_view = view_from_fin(fin)
     revenue = fin.get("revenue_cents") or 0
     net_income = fin.get("net_income_cents") or 0
@@ -154,8 +157,8 @@ def _build_slides(
     momentum_revenue = _trend_arrow(revenue, fin.get("prev_revenue_cents"))
     momentum_margin = _trend_arrow(net_margin, fin.get("prev_net_margin"))
     momentum_health = (
-        _trend_arrow(health_score, tech.get("prev_health_score"))
-        if health_score is not None else None
+        _trend_arrow(health_score, prev_health_score)
+        if health_score is not None and prev_health_score is not None else None
     )
     health_value, health_label = _score_cell(health_score)
 
@@ -429,7 +432,7 @@ def _build_one_page_summary(
         f"  • Aylık Kullanım:  {fin_money(fin.get('monthly_burn_cents'))}",
         "",
         "TEKNOLOJİ VE OPERASYONALLİK",
-        "  • Sağlık Skoru:    " + _score_line(tech.get("overall_health_score")),
+        "  • Sağlık Skoru:    " + _score_line(tech_score(tech)),
         f"  • Cloud Harcaması: {_cloud_cost_text(tech)}",
         f"  • Cloud Israfı:    {_waste_text(tech)}",
         f"  • Teknik Borç:     {_or_no_data(_figure(tech, 'debt_score'), '{:.1f}/10')}",

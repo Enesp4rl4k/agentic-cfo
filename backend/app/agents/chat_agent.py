@@ -33,6 +33,7 @@ from app.core.currency_totals import fmt_amount
 from app.core.turkish import fold
 from app.services.cloud_waste import waste_amount
 from app.services.runway_display import PROMPT_RULE, runway_for_display, view_from_fin
+from app.services.tech_risk import tech_score
 
 logger = logging.getLogger(__name__)
 
@@ -200,6 +201,12 @@ def dogrudan_cevap(soru: str, dashboard: dict[str, Any]) -> str | None:
 
 # ── CEO/CTO context builder ───────────────────────────────────────────────────
 
+def _tech_risk_line(summary: dict[str, Any]) -> list[str]:
+    """The score counts problems, so the line says which end is good; no line for a score of unknown scale."""
+    score = tech_score(summary)
+    return [] if score is None else [f"Technology Risk Score (0 iyi, 10 kötü): {score:.1f}/10"]
+
+
 def _build_executive_context(
     ceo_result: dict[str, Any] | None = None,
     cto_result: dict[str, Any] | None = None,
@@ -219,7 +226,7 @@ def _build_executive_context(
 
         lines += [
             "=== TECHNOLOGY HEALTH (CTO VIEW) ===",
-            f"Overall Health Score: {summary.get('overall_health_score', 'N/A')}/10",
+            *_tech_risk_line(summary),
         ]
 
         if infra:
@@ -292,9 +299,7 @@ def _build_executive_context(
             ]
 
         if tech_summary:
-            lines.append(
-                f"Tech Health: {tech_summary.get('overall_health_score', 'N/A')}/10"
-            )
+            lines += _tech_risk_line(tech_summary)
 
         if cross_risks:
             lines += ["", f"Cross-Domain Risks ({len(cross_risks)}):"]

@@ -33,3 +33,8 @@ def risk_from(score: Any, scale: str | None) -> float | None:
 def tech_risk(summary: Mapping[str, Any] | None) -> float | None:
     """`summary` is a `cto_summary`, or a record that carries its score and scale (the CEO's `tech_summary`)."""
     return risk_from((summary or {}).get("overall_health_score"), scale_of(summary))
+
+
+def tech_score(summary: Mapping[str, Any] | None) -> float | None:
+    """The same score as it is shown, 0 (healthiest) to 10 (worst); None when its scale is unknown."""
+    return None if summary is None or tech_risk(summary) is None else float(summary["overall_health_score"])

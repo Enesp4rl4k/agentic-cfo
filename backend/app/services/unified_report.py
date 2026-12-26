@@ -38,6 +38,7 @@ from app.services.cloud_waste import waste_amount
 from app.services.cross_risk_coverage import assessed_cross_risks
 from app.services.pdf_escape import escape_tree
 from app.services.runway_display import runway_statement
+from app.services.tech_risk import tech_score
 from app.services.velocity_trend import trend_text
 
 logger = logging.getLogger(__name__)
@@ -115,7 +116,7 @@ def _build_cto_section(cto: dict[str, Any]) -> dict[str, Any]:
     return {
         "section": "CTO — Teknoloji Sağlığı",
         "metrics": {
-            "health_score":    _score(summary.get("overall_health_score")),
+            "health_score":    _score(tech_score(summary)),
             "infra_cost":      _fmt_tl(infra.get("total_cost_cents")),
             "infra_waste":     f"{_fmt_tl(waste)} ({waste_is})" if waste else _fmt_tl(infra.get("waste_estimate_cents")),
             "debt_score":      _score(debt.get("debt_score")),

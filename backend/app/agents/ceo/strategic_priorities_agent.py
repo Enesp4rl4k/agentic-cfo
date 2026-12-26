@@ -22,6 +22,7 @@ from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
 from app.services.cloud_waste import tech_waste_amount
 from app.services.job_state import step_failed_message
 from app.services.runway_display import view_from_fin
+from app.services.tech_risk import tech_score
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +104,7 @@ def _build_priorities_from_risks(
         })
 
     # ── CTO-only priorities ────────────────────────────────────────────────────
-    health = tech.get("overall_health_score")  # risk scale; None = no CTO run
+    health = tech_score(tech)  # risk scale; None = no CTO run, or a score of unknown scale
     if health is not None and health >= 7.0:
         priorities.append({
             "title":        "Technology health intervention",
