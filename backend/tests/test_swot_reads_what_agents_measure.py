@@ -92,7 +92,8 @@ async def test_customer_churn():
 def context(**results: Any) -> Any:
     names = ("cfo", "cto", "cmo", "coo", "chro", "risk", "compliance")
     stored = {f"last_{n}_result": results.get(n) for n in names}
-    return SimpleNamespace(**{**stored, "last_cto_result": {"cto_summary": {"overall_health_score": 5.0}}}, company_name="Ö")
+    cto = {"cto_summary": {"overall_health_score": 5.0, "score_scale": "risk_0_10"}}
+    return SimpleNamespace(**{**stored, "last_cto_result": cto}, company_name="Ö")
 
 
 async def test_the_risk_register_and_compliance():

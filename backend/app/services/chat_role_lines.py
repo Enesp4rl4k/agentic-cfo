@@ -53,7 +53,7 @@ def cmo_lines(cmo: dict[str, Any]) -> list[str]:
     summary, figures = cmo.get("cmo_summary") or {}, marketing_figures(cmo)
     return [
         "=== CMO — PAZARLAMA ===",
-        _line("Pazarlama Skoru", summary.get("overall_marketing_score"), "{:.1f}/10"),
+        _line("Pazarlama Skoru (0 iyi, 10 kötü)", summary.get("overall_marketing_score"), "{:.1f}/10"),
         _line("ROAS", figures.roas, "{:.2f}x"),
         _money("CAC", figures.cac_cents),
         _line("LTV/CAC", figures.ltv_cac, "{:.2f}x"),
@@ -64,7 +64,7 @@ def cmo_lines(cmo: dict[str, Any]) -> list[str]:
 def coo_lines(coo: dict[str, Any]) -> list[str]:
     return [
         "=== COO — OPERASYON ===",
-        _line("Operasyon Skoru", (coo.get("coo_summary") or {}).get("overall_ops_score"), "{:.1f}/10"),
+        _line("Operasyon Skoru (0 iyi, 10 kötü)", (coo.get("coo_summary") or {}).get("overall_ops_score"), "{:.1f}/10"),
         _percent("SLA İhlal Oranı", sla_breach_rate(coo)),
         "",
     ]

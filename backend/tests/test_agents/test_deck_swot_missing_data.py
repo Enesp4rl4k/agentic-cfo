@@ -157,20 +157,23 @@ async def test_computed_margins_stay_zero_included():
 
 # ── SWOT ─────────────────────────────────────────────────────────────────────
 
+HEALTHY_TECH = {"overall_health_score": 2.0, "score_scale": "risk_0_10"}
+
+
 def texts(swot: dict[str, list[dict[str, Any]]]) -> str:
     return " | ".join(item["text"] for items in swot.values() for item in items)
 
 
 def test_no_turnover_data_is_not_a_low_turnover():
     hr = _condense_hr_summary({"headcount": {"total_headcount": 5}})
-    swot = _extract_swot({}, {"overall_health_score": 2.0}, None, hr, None, None, None)
+    swot = _extract_swot({}, HEALTHY_TECH, None, hr, None, None, None)
     assert "devir hizi" not in texts(swot)
     assert "istikrar" not in texts(swot)  # the opportunity that also stood on it
 
 
 @pytest.mark.parametrize(("rate", "said"), [(0.0, "Dusuk personel"), (0.05, "Dusuk personel"), (0.3, "Yuksek personel")])
 def test_a_measured_turnover_is_still_judged(rate, said):
-    swot = _extract_swot({}, {"overall_health_score": 2.0}, None, {"annual_turnover_rate": rate}, None, None, None)
+    swot = _extract_swot({}, HEALTHY_TECH, None, {"annual_turnover_rate": rate}, None, None, None)
     assert said in texts(swot)
     assert ("istikrar" in texts(swot)) is (rate < 0.15)
 

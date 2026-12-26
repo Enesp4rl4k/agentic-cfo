@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from app.services.tech_risk import scale_of
 from app.services.temporal_intelligence import AnalysisEvent, TemporalIntelligenceEngine
 
 # How many recorded events one comparison reads: re-analyses of a period share it, so more than the periods asked for.
@@ -96,6 +97,23 @@ async def _by_period(
     return [latest[period] for period in sorted(latest)]
 
 
+def _holder(engine: TemporalIntelligenceEngine, metrics: dict[str, Any], key: str) -> dict[str, Any] | None:
+    """The dict `_extract_metric` reads `key` from: the scale is stated beside the figure."""
+    if key in metrics:
+        return metrics
+    nested = (v for v in metrics.values() if isinstance(v, dict) and engine._extract_metric(v, key) is not None)
+    return next((_holder(engine, v, key) for v in nested), None)
+
+
+def _figure(engine: TemporalIntelligenceEngine, agent: str, metrics: dict[str, Any], metric: str) -> float | None:
+    """A recorded figure that can be compared with another period's, or None.
+
+    The technology score was written on two scales: one whose record does not state the CTO's is not comparable."""
+    if agent == "cto" and metric == "overall_health_score" and scale_of(_holder(engine, metrics, metric)) is None:
+        return None
+    return engine._extract_metric(metrics, metric)
+
+
 async def delta_from_history(
     engine: TemporalIntelligenceEngine, org_id: str, agent: str, current_metrics: dict[str, Any],
     current_period: str = "current",
@@ -114,7 +132,7 @@ async def delta_from_history(
     deltas: list[MetricDelta] = []
     flags: list[str] = []
     for metric, is_positive in engine._get_metric_config(agent).items():
-        now, before = engine._extract_metric(current_metrics, metric), engine._extract_metric(previous.metrics, metric)
+        now, before = _figure(engine, agent, current_metrics, metric), _figure(engine, agent, previous.metrics, metric)
         if now is None or before is None:
             continue
         change = now - before
@@ -144,7 +162,7 @@ async def trends_from_history(
     history = (await _by_period(engine, org_id, agent))[-window:]
     results: list[TrendResult] = []
     for metric in metrics or list(engine._get_metric_config(agent)):
-        points = [(e.period, v) for e in history if (v := engine._extract_metric(e.metrics, metric)) is not None]
+        points = [(e.period, v) for e in history if (v := _figure(engine, agent, e.metrics, metric)) is not None]
         if len(points) < 3:
             continue
         values = [v for _, v in points]

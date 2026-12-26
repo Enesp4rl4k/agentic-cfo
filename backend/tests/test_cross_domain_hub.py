@@ -48,7 +48,7 @@ def test_health_lists_its_components_and_needs_two() -> None:
         "coo": {"coo_summary": {"overall_ops_score": 6.0}},
         "audit": {"audit_summary": {"audit_health_score": 80.0}},
     }).run()
-    assert two.overall_health_score == 70.0
+    assert two.overall_health_score == 60.0     # the operations score counts problems: 6 of 10 is a health of 40
     assert {c["alan"] for c in two.health_components} == {"coo", "audit"}
 
 

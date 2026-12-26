@@ -93,7 +93,7 @@ class CMOState(TypedDict, total=False):
     # ── CMO Summary ───────────────────────────────────────────────────────────
     cmo_summary: dict[str, Any] | None
     # {
-    #   overall_marketing_score: float,  # 0-10
+    #   overall_marketing_score: float | None,  # 0-10 (higher = worse); None = not measured
     #   growth_efficiency_score: float,  # 0-10 (LTV:CAC, ROAS)
     #   top_risks: [{domain, severity, message}],
     #   quick_wins: [{action, estimated_impact, effort}],

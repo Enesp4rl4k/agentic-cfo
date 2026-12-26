@@ -20,6 +20,7 @@ import type { CompanyContext } from "@/lib/api/context";
 import { formatShare } from "@/lib/format-amount";
 import { periodOpex } from "@/lib/period-opex";
 import { techRisk } from "@/lib/tech-risk";
+import { isRecord, num } from "@/lib/wire";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -96,12 +97,13 @@ function detectCrossInsights(
 
   // ── 2. Growth Efficiency Crisis ───────────────────────────────────────────
   const grossMargin =
-    numMetric(semanticMetrics, "finance.gross_margin") ?? (pnl?.gross_margin ?? 1);
+    numMetric(semanticMetrics, "finance.gross_margin") ?? pnl?.gross_margin ?? null;   // null: not computed, no card
   const netMargin =
-    numMetric(semanticMetrics, "finance.net_margin") ?? (pnl?.net_margin ?? 1);
-  const cmoScore    = (cmo?.cmo_summary as Record<string, number> | null)?.overall_marketing_score ?? 10;
+    numMetric(semanticMetrics, "finance.net_margin") ?? pnl?.net_margin ?? null;
+  // The marketing score counts problems too: 0 best, 10 worst (`cmo/orchestrator`). Null (not measured) fires nothing.
+  const marketingRisk = isRecord(cmo?.cmo_summary) ? num(cmo.cmo_summary.overall_marketing_score) : null;
 
-  if (roas != null && roas < 1.5 && grossMargin < 0.25) {
+  if (roas != null && roas < 1.5 && grossMargin !== null && grossMargin < 0.25) {
     insights.push({
       id: "semantic-roas-pressure",
       severity: "high",
@@ -114,7 +116,7 @@ function detectCrossInsights(
     });
   }
 
-  if (grossMargin < 0.20 && cmo && cmoScore < 5) {
+  if (grossMargin !== null && grossMargin < 0.20 && marketingRisk !== null && marketingRisk > 5) {
     insights.push({
       id: "growth-efficiency-crisis",
       severity: "high",
@@ -179,7 +181,7 @@ function detectCrossInsights(
   // ── 6. Low Margin + High Opex ─────────────────────────────────────────────
   const opex = periodOpex(pnl);
   const opexRatio = opex !== null && pnl && pnl.revenue > 0 ? opex / pnl.revenue : null;
-  if (netMargin < 0.02 && opexRatio !== null && opexRatio > 0.40) {
+  if (netMargin !== null && netMargin < 0.02 && opexRatio !== null && opexRatio > 0.40) {
     insights.push({
       id: "opex-margin-squeeze",
       severity: "high",
