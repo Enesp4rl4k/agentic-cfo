@@ -28,6 +28,7 @@ from typing import Any
 
 from app.services.agent_bus import QueryType, get_agent_bus
 from app.services.runway import level_for_months
+from app.services.tech_risk import tech_risk
 
 logger = logging.getLogger(__name__)
 
@@ -447,7 +448,7 @@ class CTONegotiationResponder(AgentNegotiator):
         """
         monthly_tech   = cto_data.get("monthly_tech_budget_try")
         infra_waste    = cto_data.get("infra_waste_pct")
-        tech_health    = cto_data.get("overall_health_score")
+        technology     = tech_risk(cto_data)
         # The defaults here were 50 000 TRY a month and 15% infrastructure
         # waste: a company that had connected no technology data was told how
         # much it could safely cut, in liras, from figures that were invented.
@@ -473,8 +474,8 @@ class CTONegotiationResponder(AgentNegotiator):
             "velocity_impact_pct":     round(velocity_loss * 100, 1),
             "cloud_savings_try":       round(cloud_savings),
             "tooling_savings_try":     round(tooling_savings),
-            "tech_health_risk":        (None if tech_health is None
-                                        else "high" if tech_health < 6 else "low"),
+            "tech_health_risk":        (None if technology is None
+                                        else "high" if technology > 0.4 else "low"),
             "durum":                   "hesaplandi",
             # The 0.8 factor below is a rule of thumb, not a measured relation.
             "velocity_olcum":          "kural",

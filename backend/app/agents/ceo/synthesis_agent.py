@@ -25,6 +25,7 @@ from app.services.cloud_waste import tech_waste_amount
 from app.services.job_state import step_failed_message
 from app.services.report_units import KurusCfo
 from app.services.runway_display import runway_for_display, view_from_fin
+from app.services.tech_risk import SCALE_KEY, scale_of
 from app.services.velocity_trend import known_trend
 
 logger = logging.getLogger(__name__)
@@ -630,6 +631,7 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
     return {
         "figures_not_computed":  not_computed,
         "overall_health_score":  summary.get("overall_health_score", 0),
+        SCALE_KEY:               scale_of(summary),   # a score of unknown source enters no other score
         "infra_cost_cents":      infra.get("total_cost_cents", 0),
         "infra_waste_cents":     infra.get("waste_estimate_cents", 0),
         "infra_cost_monthly_cents":  infra.get("cost_monthly_cents"),    # None: the bill's months are unknown

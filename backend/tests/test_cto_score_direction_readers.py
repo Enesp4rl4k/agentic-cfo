@@ -5,14 +5,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.connectors.github_activity import overlay_from_github_data
 from app.services.negotiation.consensus_engine import AgentClaim, ConsensusEngine, _extract_claims
 from app.services.temporal_intelligence import TemporalIntelligenceEngine
 
 
 def _ctx(score: float | None, tech_risk: float | None = None) -> SimpleNamespace:
     return SimpleNamespace(
-        last_cto_result={"cto_summary": {"overall_health_score": score}},
+        last_cto_result={"cto_summary": {"overall_health_score": score, "score_scale": "risk_0_10"}},
         last_risk_result={"risk_summary": {"tech_risk_score": tech_risk}},
     )
 
@@ -36,14 +35,6 @@ async def test_consensus_two_agents_that_agree_are_not_in_conflict() -> None:
 
 def test_consensus_no_score_no_claim() -> None:
     assert _extract_claims("tech_risk", _ctx(None)) == {}
-
-
-def test_consensus_the_github_activity_score_is_not_read_on_the_cto_scale() -> None:
-    """GitHub activity is stored in the same field as 0-100, higher = better: a busy repository is not "kritik"."""
-    data = SimpleNamespace(commits=[{}] * 45, pull_requests=[], open_issues=0, owner="o", repo="r")
-    ctx = SimpleNamespace(last_cto_result=overlay_from_github_data(data), last_risk_result=None)
-    assert ctx.last_cto_result["cto_summary"]["overall_health_score"] == 85
-    assert _extract_claims("tech_risk", ctx) == {}
 
 
 def test_temporal_a_rising_cto_score_is_not_an_improvement() -> None:

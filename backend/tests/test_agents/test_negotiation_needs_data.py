@@ -37,7 +37,8 @@ def test_budget_cut_without_technology_data_declines():
 
 def test_budget_cut_marks_the_velocity_figure_as_a_rule():
     out = CTONegotiationResponder().build_budget_cut_response(
-        {"monthly_tech_budget_try": 100_000, "infra_waste_pct": 0.2, "overall_health_score": 5.0}
+        {"monthly_tech_budget_try": 100_000, "infra_waste_pct": 0.2, "overall_health_score": 5.0,
+         "score_scale": "risk_0_10"}
     )
     assert out["durum"] == "hesaplandi"
     assert out["savings_try"] == round(100_000 * 0.2 + 100_000 * 0.05)

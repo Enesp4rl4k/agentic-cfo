@@ -37,6 +37,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from app.services.runway_display import runway_for_display
+from app.services.tech_risk import tech_risk
 
 logger = logging.getLogger(__name__)
 
@@ -248,14 +249,11 @@ def _extract_claims(
 
     elif topic == "tech_risk":
         cto = getattr(ctx, "last_cto_result", None) or {}
-        health = _safe(cto, "cto_summary", "overall_health_score")
-        # The CTO score counts problems: 0 is the healthiest, 10 the worst (`cto/orchestrator`). A number above 10 is
-        # not that score (GitHub activity stores 0-100, higher = better, in the same field): it makes no claim.
-        if health is not None and health <= 10:
-            nval = max(0.0, health / 10.0)
+        nval = tech_risk(cto.get("cto_summary"))
+        if nval is not None:
             label = "kritik" if nval > 0.7 else "orta" if nval > 0.4 else "iyi"
             claims["cto"] = AgentClaim("cto", topic, nval, label,
-                                       {"health_score": health})
+                                       {"health_score": cto["cto_summary"]["overall_health_score"]})
 
         risk = getattr(ctx, "last_risk_result", None) or {}
         tech_risk_score = _safe(risk, "risk_summary", "tech_risk_score")

@@ -8,6 +8,7 @@ from typing import Any
 from app.services.agent_figures import marketing_figures, risk_score, sla_breach_rate
 from app.services.runway_display import runway_for_display
 from app.services.semantic.types import EvidenceRef, MetricPoint, MetricUnit
+from app.services.tech_risk import scale_of
 
 
 def _now() -> str:
@@ -25,6 +26,7 @@ def _point(
     source_job_id: str | None = None,
     data_source: str = "agent",
     evidence: list[EvidenceRef] | None = None,
+    scale: str | None = None,
 ) -> MetricPoint | None:
     if value is None:
         return None
@@ -39,6 +41,7 @@ def _point(
         source_job_id=source_job_id,
         evidence_refs=evidence or [],
         data_source=data_source,
+        scale=scale,
     )
 
 
@@ -156,7 +159,7 @@ def project_from_cto(
 
     out: list[MetricPoint] = []
     for p in (
-        _point("tech.health_score", summary.get("overall_health_score"), "score", source_agent="cto", source_job_id=job_id, evidence=refs),
+        _point("tech.health_score", summary.get("overall_health_score"), "score", source_agent="cto", source_job_id=job_id, evidence=refs, scale=scale_of(summary)),
         _point("tech.velocity_trend", velocity.get("velocity_trend") or velocity.get("trend"), "string", source_agent="cto", source_job_id=job_id, evidence=refs),
         _point("tech.debt_score", debt.get("debt_score"), "score", source_agent="cto", source_job_id=job_id, evidence=refs),
         _point("tech.infra_waste_pct", waste_pct, "percent", source_agent="cto", source_job_id=job_id, evidence=refs),

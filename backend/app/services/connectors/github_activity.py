@@ -25,10 +25,9 @@ def overlay_from_github_data(data: Any) -> dict[str, Any]:
         trend = "down"
     else:
         trend = "flat"
-    health = max(0, min(100, 55 + min(commit_n, 30) - min(issue_n, 25)))
+    activity = max(0, min(100, 55 + min(commit_n, 30) - min(issue_n, 25)))
     return {
         "cto_summary": {
-            "overall_health_score": health,
             "velocity_trend": trend,
         },
         "velocity": {"velocity_trend": trend, "commits": commit_n, "pull_requests": pr_n},
@@ -37,6 +36,7 @@ def overlay_from_github_data(data: Any) -> dict[str, Any]:
             "commit_count": commit_n,
             "pr_count": pr_n,
             "open_issues": issue_n,
+            "activity_score": activity,   # 0-100, higher = better: not the CTO score, so never in `cto_summary`
             "source": "github",
         },
     }
