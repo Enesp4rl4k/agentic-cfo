@@ -249,8 +249,9 @@ def _extract_claims(
 
     elif topic == "tech_risk":
         cto = getattr(ctx, "last_cto_result", None) or {}
-        nval = tech_risk(cto.get("cto_summary"))
-        if nval is not None:
+        technology = tech_risk(cto.get("cto_summary"))
+        if technology is not None:
+            nval = technology
             label = "kritik" if nval > 0.7 else "orta" if nval > 0.4 else "iyi"
             claims["cto"] = AgentClaim("cto", topic, nval, label,
                                        {"health_score": cto["cto_summary"]["overall_health_score"]})
