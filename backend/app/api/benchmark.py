@@ -24,6 +24,7 @@ from app.database import get_db
 from app.models.analysis_job import AnalysisJob
 from app.models.report import Report, ReportFormat
 from app.services.benchmark import UNVERIFIED_SOURCE, VERIFIED
+from app.services.dashboard_contract import opex_to_revenue
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -146,14 +147,13 @@ async def get_metric_benchmark(
     pnl = await _get_pnl(job_id, db)
 
     # Get metric value from P&L
-    revenue = pnl.get("revenue") or 0
     metric_value_map: dict[str, float | None] = {
         # None: the report did not compute it (a margin has no revenue to be a share of). Compared to a sector
         # median it would read as a 0% margin, so it is refused below instead.
         "gross_margin":      pnl.get("gross_margin"),
         "net_margin":        pnl.get("net_margin"),
         "ebitda_margin":     pnl.get("ebitda_margin"),
-        "opex_to_revenue":   (pnl.get("total_opex", 0) / revenue) if revenue > 0 else None,
+        "opex_to_revenue":   opex_to_revenue(pnl),
         "revenue_growth_yoy": 0,  # Requires multi-period data
     }
     company_value = metric_value_map.get(metric, 0)

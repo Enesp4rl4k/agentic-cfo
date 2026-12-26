@@ -28,10 +28,10 @@ Kullanim:
     await engine.record_analysis(org_id, agent, period, metrics)
 
     # Gecmise gore delta al
-    delta = await engine.compute_delta(org_id, "cfo", current_metrics)
+    delta = await temporal_comparison.delta_from_history(engine, org_id, "cfo", current_metrics)
 
     # Trend analizi
-    trends = await engine.detect_trends(org_id, "cfo", window=6)
+    trends = await temporal_comparison.trends_from_history(engine, org_id, "cfo", window=6)
 """
 from __future__ import annotations
 
@@ -121,68 +121,6 @@ class AnalysisEvent:
 
 
 
-# ── Delta sonucu ──────────────────────────────────────────────────────────────
-
-@dataclass
-class MetricDelta:
-    """Tek bir metrigin iki donem arasındaki degisimi."""
-    metric:       str
-    current:      float
-    previous:     float
-    abs_change:   float
-    pct_change:   float   # yuzde degisim
-    direction:    str     # "up" | "down" | "stable"
-    is_positive:  bool    # bu metrik icin yukselis iyi mi?
-
-
-@dataclass
-class DeltaAnalysis:
-    """Iki analiz arasındaki tam delta raporu."""
-    org_id:         str
-    agent:          str
-    current_period: str
-    previous_period: str
-    deltas:         list[MetricDelta]
-    summary:        str
-    regime_changed: bool   # ani ve buyuk degisim mi?
-    flags:          list[str]   # dikkat gerektiren degisimler
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "org_id":           self.org_id,
-            "agent":            self.agent,
-            "current_period":   self.current_period,
-            "previous_period":  self.previous_period,
-            "regime_changed":   self.regime_changed,
-            "flags":            self.flags,
-            "summary":          self.summary,
-            "deltas": [
-                {
-                    "metric":      d.metric,
-                    "current":     d.current,
-                    "previous":    d.previous,
-                    "abs_change":  round(d.abs_change, 4),
-                    "pct_change":  round(d.pct_change, 2),
-                    "direction":   d.direction,
-                    "is_positive": d.is_positive,
-                }
-                for d in self.deltas
-            ],
-        }
-
-
-@dataclass
-class TrendResult:
-    """Bir metrigin zaman icindeki trendi."""
-    metric:         str
-    values:         list[float]
-    periods:        list[str]
-    trend:          str          # "rising" | "falling" | "stable" | "volatile"
-    slope:          float        # dogrusal regresyon egimi
-    r_squared:      float        # trend ne kadar guclu? (0-1)
-    seasonal_pattern: bool       # mevsimsel tekrar var mi?
-
-
 # ── Temporal Intelligence Engine ─────────────────────────────────────────────
 
 class TemporalIntelligenceEngine:
@@ -196,7 +134,7 @@ class TemporalIntelligenceEngine:
 
     Okuma/yazma ayrimi (CQRS):
       - Yazma:  record_analysis() → sadece INSERT
-      - Okuma:  get_history(), compute_delta() → cache first, DB fallback
+      - Okuma:  get_history() → cache first, DB fallback
     """
 
     def __init__(self, db: Any = None, redis: Any = None) -> None:
@@ -418,10 +356,7 @@ class TemporalIntelligenceEngine:
         previous:        dict[str, Any] | None = None,
         metric_key:      str | None = None,
     ) -> Any:
-        """
-        Delta hesaplama. Hem unit testler için doğrudan dict, hem de DB tabanlı çalışır.
-        """
-        # Doğrudan dict çağrısı (testler için)
+        """The change of one metric between two given dicts. Against the recorded history: `temporal_comparison`."""
         if (current is not None or current_metrics is not None) and previous is not None and metric_key is not None:
             c_dict = current if current is not None else current_metrics
             c_val = c_dict.get(metric_key) if c_dict else None
@@ -429,8 +364,6 @@ class TemporalIntelligenceEngine:
             if c_val is None or p_val is None:
                 return None
             return c_val - p_val
-
-        # Async veya DB tabanlı çağrıda fallback
         return None
 
     def detect_trends(
@@ -440,9 +373,7 @@ class TemporalIntelligenceEngine:
         window:         int = 6,
         metrics:        list[str] | None = None,
     ) -> Any:
-        """
-        Trend çıkarımı. Eğer liste verilirse doğrudan sayısal regresyon yapar.
-        """
+        """The direction of a given series. Over the recorded history: `temporal_comparison`."""
         if isinstance(series_or_org, list):
             series = series_or_org
             if len(series) < 3:
@@ -532,7 +463,7 @@ class TemporalIntelligenceEngine:
             },
             "coo": {
                 "sla_compliance":     True,
-                "overall_ops_score":  True,
+                "overall_ops_score":  False,   # counts problems too: 0 best, 10 worst (`coo/orchestrator`)
                 "resource_utilization": True,
             },
             "risk": {
