@@ -29,6 +29,7 @@ from app.agents.ceo.swot_stored_rules import (
     judged_from_results,
     risk_and_compliance_threats,
 )
+from app.services.dashboard_contract import figure
 from app.services.runway_display import runway_for_display, view_from_fin
 
 logger = logging.getLogger(__name__)
@@ -72,20 +73,20 @@ def _extract_swot(
     threats:       list[dict[str, Any]] = []
 
     # ── CFO / Finansal ────────────────────────────────────────────────────────
-    net_margin    = fin.get("net_margin", 0) or 0
+    net_margin    = fin.get("net_margin")   # None: not computed, and no margin rule may fire on it
     runway        = fin.get("cash_runway_months")
     runway_view   = view_from_fin(fin)
     revenue_trend = fin.get("revenue_trend", 0) or 0
     fin.get("revenue", 0) or 0
 
-    if net_margin > 0.15:
+    if net_margin is not None and net_margin > 0.15:
         strengths.append(_item(
             f"Güçlü net kâr marjı: %{net_margin*100:.1f}",
             "cfo", 8,
             f"Net marj {net_margin*100:.1f}%",
             "Marji korumak icin maliyet disiplinini surdur",
         ))
-    elif net_margin < 0:
+    elif net_margin is not None and net_margin < 0:
         weaknesses.append(_item(
             f"Negatif net marj: %{net_margin*100:.1f}",
             "cfo", 9,
@@ -468,8 +469,9 @@ def financial_from_report(pnl: dict[str, Any] | None, forecast: dict[str, Any] |
         return {}
     view = runway_for_display(forecast)
     return {
-        "revenue":            pnl.get("revenue", 0),
-        "net_margin":         pnl.get("net_margin", 0),
+        "revenue":            pnl.get("revenue"),
+        # A share of the income: with none, a running pipeline writes 0.0 (a stored report writes null).
+        "net_margin":         figure(pnl, "net_margin") if pnl.get("revenue") != 0 else None,
         "revenue_trend":      pnl.get("revenue_growth_pct", 0),
         "cash_runway_months": view.months,
         **view.fin_fields(),
