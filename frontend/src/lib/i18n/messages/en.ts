@@ -1853,6 +1853,7 @@ export type MessageTree = {
           "birden_cok_para_birimi": string;
           "para_birimi_okunamadi": string;
           "birden_cok_sayfa": string;
+          "yanit_bekleyen_satir_var": string;
         };
       };
       "reconTitle": string;
@@ -1863,6 +1864,7 @@ export type MessageTree = {
         "hesaplanamadiSatir": string;
         "hesaplanamadiHareket": string;
         "unknownLines": string;
+        "yanitBekliyor": string;
         "heldIncluded": string;
         "linesMore": string;
       };
@@ -1874,6 +1876,7 @@ export type MessageTree = {
         "birden_cok_para_birimi_bakiye_hangisinde_belli_degil": string;
         "yonu_ya_da_tutari_belirsiz_satir_var": string;
         "okunamayan_hareket": string;
+        "yanit_bekleyen_satir_var": string;
       };
       "possibleDup": {
         "title": string;
@@ -3583,6 +3586,7 @@ export type MessageTree = {
     failed: string;
     actionFailed: string;
     linkWaiting: string;
+    figuresIncomplete: string;
     linkJob: string;
     from: string;
     release: string;
@@ -3590,6 +3594,10 @@ export type MessageTree = {
     openingIsWithdrawal: string;
     openingIsMovement: string;
     openingIsBalance: string;
+    openingLooks: string;
+    summaryLooks: string;
+    summaryIsTotal: string;
+    summaryEvidence: { name: string; adjacent: string; same_direction: string; net: string };
     correct: string;
     reject: string;
     save: string;
@@ -3705,6 +3713,8 @@ export type MessageTree = {
     ingestReadApproval: string;
     ingestWhereApprove: string;
     ingestDuplicatesWaiting: string;
+    ingestEarlierSetAside: string;
+    ingestEarlierKept: string;
     ingestAlready: string;
     ingestCurrencyAssumed: string; // {code} {count}
     ingestTransfers: string;
@@ -6924,6 +6934,7 @@ export const en: MessageTree = {
           "birden_cok_para_birimi": "the rows do not all appear to be in one currency",
           "para_birimi_okunamadi": "the currency of some rows could not be read",
           "birden_cok_sayfa": "the file has several sheets",
+          "yanit_bekleyen_satir_var": "rows that may be totals are waiting for an answer",
         },
       },
       "reconTitle": "Balance check (opening + movements = closing)",
@@ -6934,6 +6945,7 @@ export const en: MessageTree = {
         "hesaplanamadiSatir": "The balance check could not be done: {count} row(s) could not be read{lines}. A row whose amount or direction is unknown can shift the difference by any amount, so we show no partial difference.",
         "hesaplanamadiHareket": "The balance check could not be done: {count} movement(s) could not be read{lines}. An unreadable movement can shift the difference by any amount, so we show no partial difference.",
         "unknownLines": "The position in the file of {count} row(s) is not known.",
+        "yanitBekliyor": "Could not be checked: {count} row(s) are waiting for an answer{lines}. We can say whether it matches once they are answered.",
         "heldIncluded": "{count} held row(s) were added up too{lines}: this check compares the file's own figures with each other, and whether a row is accepted does not change it.",
         "linesMore": " (row {lines} and others)",
       },
@@ -6945,6 +6957,7 @@ export const en: MessageTree = {
         "birden_cok_para_birimi_bakiye_hangisinde_belli_degil": "the file has several currencies and it is unclear which one the balance belongs to",
         "yonu_ya_da_tutari_belirsiz_satir_var": "some rows have an unclear direction or amount",
         "okunamayan_hareket": "some movements could not be read",
+        "yanit_bekleyen_satir_var": "some rows are waiting for an answer",
       },
       "possibleDup": {
         "title": "May be the same transaction — you decide",
@@ -8851,6 +8864,7 @@ export const en: MessageTree = {
     failed: "Waiting rows could not be read.",
     actionFailed: "Your decision could not be saved. Try again.",
     linkWaiting: "{count} rows are waiting for your review",
+    figuresIncomplete: "The figures here are incomplete: the records waiting for your answer are in no total.",
     linkJob: "{count} rows from this upload are waiting for your review",
     from: "Source document",
     release: "Accept as is",
@@ -8858,6 +8872,15 @@ export const en: MessageTree = {
     openingIsWithdrawal: "Real withdrawal",
     openingIsMovement: "Real movement",
     openingIsBalance: "Opening balance (not a movement)",
+    openingLooks: "Looks like a carried-over balance row",
+    summaryLooks: "Looks like a total row",
+    summaryIsTotal: "Total row (not a movement)",
+    summaryEvidence: {
+      name: "Its name is the name of a total or summary row.",
+      adjacent: "Its amount equals the sum of the {count} rows next to it.",
+      same_direction: "Its amount equals the sum of the other {count} rows in the same direction.",
+      net: "Its amount equals the net sum of the other {count} rows.",
+    },
     correct: "Correct and accept",
     reject: "Reject",
     save: "Correct and accept",
@@ -8932,7 +8955,7 @@ export const en: MessageTree = {
       due_date_unreadable: "due date unreadable",
       document_held_together: "another row of the same document is waiting",
       direction_file_unknown: "direction unclear",
-      summary_suspect: "may be a summary line",
+      summary_suspect: "Is this row a total, or a real movement?",
       opening_or_deposit: "Is this row the opening balance carried over, or a real deposit?",
       opening_or_withdrawal: "Is this row the opening balance carried over, or a real payment?",
       opening_or_movement: "Is this row the opening balance carried over, or a real movement?",
@@ -9020,6 +9043,8 @@ export const en: MessageTree = {
     ingestReadApproval: "{read} rows read: {saved} rows wait for your approval and are in no total yet, {held} waiting for your decision, {skipped} summary lines skipped",
     ingestWhereApprove: "They are approved on the Approvals page.",
     ingestDuplicatesWaiting: "{count} rows may have been uploaded before: not in the totals, waiting for your decision on the Approvals page with one question.",
+    ingestEarlierSetAside: "{count} row(s) counted as income or expense by an earlier reading of this file were taken out of the totals: they look like a carried-over balance or a total. The earlier record was not deleted; if you say it is real, it counts again.",
+    ingestEarlierKept: "{count} row(s) counted by an earlier reading look like a carried-over balance or a total but stay in the totals: their month is closed or a decision rests on them. Please check.",
     ingestAlready: "{count} rows were already recorded; they were not counted a second time.",
     ingestCurrencyAssumed: "The file does not state a currency; the company currency {code} was assumed for {count} rows. Those rows are marked as assumed in the transaction list.",
     ingestTransfers: "{count} transfer/closing postings skipped",
@@ -9342,6 +9367,7 @@ export const en: MessageTree = {
       held_run_release: "Held run decision",
       held_row_resolution: "Held row answer",
       balance_reverification: "Balance re-verification",
+      earlier_reading: "Record from an earlier reading",
       account_identity: "Account identity",
       own_transfer: "Own-account transfer",
       base_currency_confirmation: "Company currency",
@@ -9445,6 +9471,8 @@ export const en: MessageTree = {
       sign_inverted: "Sign is inverted",
       verified: "Verified",
       unverified: "Could not be verified",
+      set_aside: "Taken out of the totals",
+      restored: "Counted in the totals again",
       weak: "Verified on assumption only",
       accept_a: "View A accepted",
       accept_b: "View B accepted",

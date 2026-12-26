@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from tests.karne import kosucu, puanlama
-from tests.karne.uretici import Satir, Vaka
+from tests.karne.uretici import AD_TUZAKLARI, Satir, Vaka
 
 VAKALAR = {v.kimlik: v for v in kosucu.tum_vakalar()}
 
@@ -30,6 +30,7 @@ BILINEN: dict[str, dict[str, str]] = {
         "csv_gc_toplam_bakiye_beyansiz": "toplam satırları atlanmıyor, soru olarak bekliyor",
         "csv_gc_toplam_satiri_tarihli": "tanınan toplam satırları atlanmıyor, soru olarak bekliyor",
         "csv_gc_devreden_bakiye": "'Devreden Bakiye' satırı atlanmıyor, soru olarak bekliyor",
+        **{f"csv_ad_{ek}": "devir/kapanış satırı atlanmıyor, soru olarak bekliyor" for ek, _ad, _yer in AD_TUZAKLARI},
         "csv_usd_hic_yazmiyor": "dosya para birimi yazmıyor: şirketin TRY'si varsayılıp etiketleniyor, sorulmuyor",
         "csv_usd_yalniz_hesap_turunde": _KUR,
         "csv_usd_tl_karsiligi_sutunu": _KUR,
@@ -91,6 +92,13 @@ async def test_tam_okunuyor(kimlik: str, tmp_path: Path, monkeypatch: pytest.Mon
 async def test_tutarsiz_dosyayi_bakiye_kontrolu_yakaliyor(kimlik: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     r = await _olc(kimlik, tmp_path, monkeypatch)
     assert r["bakiye_kontrolu"] == "yakaladi", r["ekran"]
+
+
+@pytest.mark.parametrize("kimlik", [k for k in VAKALAR if k not in TUTARSIZ])
+async def test_kendi_icinde_tutan_dosyaya_tutmuyor_denmez(kimlik: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bekleyen devir/toplam satırı kontrolü bozmaz: hüküm verilemiyorsa "tutmuyor" değil, kontrol edilemedi denir."""
+    r = await _olc(kimlik, tmp_path, monkeypatch)
+    assert r["bakiye_kontrolu"] != "yanlis_alarm", r["ekran"]
 
 
 def test_bilinen_hata_listesi_var_olan_vakalari_anlatiyor() -> None:

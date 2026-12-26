@@ -23,6 +23,7 @@ vi.mock("@/hooks/useCFO", () => ({
 }));
 vi.mock("@/lib/api/cfo", () => ({ downloadReport: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ fetchWithAuth: vi.fn() }));
+vi.mock("@/components/held-rows/HeldRowsLink", () => ({ HeldRowsLink: () => null }));
 vi.mock("@/components/radar/ForecastScorecard", () => ({ ForecastScorecard: () => <div>karne</div> }));
 vi.mock("@/components/brand-app/PageHead", () => ({ PageHead: () => null }));
 vi.mock("@/components/brand-app/OodaFooter", () => ({ OodaFooter: () => null }));

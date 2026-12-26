@@ -23,6 +23,10 @@ export function satirEki(o: OnizlemeMetinleri, satirlar: number[] | undefined, t
 /** "Bakiye kontrolü hesaplanamadı: 1 satır okunamadı (satır 10)" when the answer names the rows; else the reason alone. */
 export function hesaplanamadiMetni(m: OnizlemeMutabakat, o: OnizlemeMetinleri): string {
   const r = o.recon;
+  if (m.bekleyen_satir) {
+    const lines = satirEki(o, m.satirlar, m.bekleyen_satir - (m.kalan_satir ?? 0));
+    return doldur(r.yanitBekliyor, { count: m.bekleyen_satir, lines });
+  }
   const sayi = m.belirsiz_satir ?? m.okunamayan ?? 0;
   if (sayi > 0) {
     const bilinen = sayi - (m.kalan_satir ?? 0);
@@ -34,9 +38,8 @@ export function hesaplanamadiMetni(m: OnizlemeMutabakat, o: OnizlemeMetinleri): 
   return doldur(r.hesaplanamadi, { reason: neden });
 }
 
-/** The held rows a computed difference still includes, named; null when none. */
-export function bekleyenDahilMetni(m: OnizlemeMutabakat, o: OnizlemeMetinleri): string | null {
-  const b = m.bekleyen_dahil;
+/** The held rows the running-balance check still includes, named; null when none. */
+export function bekleyenDahilMetni(b: { adet: number; satirlar: number[] } | undefined, o: OnizlemeMetinleri): string | null {
   if (!b || b.adet <= 0) return null;
   return doldur(o.recon.heldIncluded, { count: b.adet, lines: satirEki(o, b.satirlar, b.adet) });
 }

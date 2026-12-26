@@ -3,7 +3,8 @@
 The arithmetic is the pipeline's (`parsers/balance_chain`): the same scan that confirms directions, in the row order the
 dates allow. Nothing is corrected and nothing is blocked; a file whose check cannot be made says why, never a figure built
 on a guess. Rows that wait for another reason but carry an amount and a direction ARE in the sum (the bank's balance
-includes them) and are named in `bekleyen_dahil`. Balances a statement states in its header lines are `mutabakat`'s.
+includes them) and are named in `bekleyen_dahil`; a row that may be a total line is no movement, so while one waits there is
+no verdict. Balances a statement states in its header lines are `mutabakat`'s.
 
 Two things are never assumed. The row ORDER decides which balance is the closing one: when neither the dates nor the
 balances settle it, no figure is stated. A direction read off the balance cannot be checked by that balance: such a step is
@@ -20,7 +21,8 @@ from app.parsers.balance_chain import _scan, date_orders
 from app.parsers.direction import BALANCE_INCONCLUSIVE
 from app.services.ingest.dosya_toplami import _paralar
 from app.services.ingest.hazirla import Hazir
-from app.services.ingest.mutabakat import MAX_SATIR, _dec, beyanlar
+from app.services.ingest.hold import SUMMARY_SUSPECT
+from app.services.ingest.mutabakat import MAX_SATIR, YANIT_BEKLIYOR, _dec, beyanlar
 
 
 def _yok(neden: str) -> dict[str, Any]:
@@ -102,6 +104,8 @@ def bakiye_sutunu(
         return _yok("yon_bakiyeden")          # the balance cannot vouch for directions read off itself
     if any(r.get("amount_cents") is None or r["type"] not in ("income", "expense") for r in rows):
         return _yok("yon_ya_da_tutar_belirsiz")
+    if any(SUMMARY_SUSPECT in (r.get("hold_reasons") or []) for r in rows):
+        return _yok(YANIT_BEKLIYOR)       # counted as a movement, a total line makes a chain that holds look broken
     if sum(r.get("balance_cents") is not None for r in rows) < 2:
         return _yok("bakiye_her_satirda_yok")
     rows = [{**r, "type": None} if b else r for r, b in zip(rows, bakiyeden, strict=True)]      # not independent: not compared

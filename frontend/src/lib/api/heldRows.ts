@@ -34,6 +34,8 @@ export interface HeldRow {
   source: { job_id: string; filename: string | null; document_id: string | null };
   reasons: HeldReason[];
   reason_labels: string[];
+  /** Why the row looks like a total: its name, or the rows its amount adds up. Absent when the reader itself held it. */
+  summary_evidence?: { code: string; count: number } | null;
   /** null = unknown. Never shown as a percentage. */
   confidence: number | null;
   amount_cents: number | null;
