@@ -29,7 +29,7 @@ def test_unknown_runway_is_not_twelve_months() -> None:
 
 def test_real_results_produce_insights_with_named_evidence() -> None:
     chro = {"attrition": {"total_departures": 5}, "headcount": {"total_headcount": 10},
-            "chro_summary": {"chro_health_score": 4.0}}
+            "chro_summary": {"chro_health_score": 4.0, "score_scale": "health_0_10"}}
     r = CrossDomainHub(
         domain_results={"chro": chro},
         forecast={"scenarios": {"base": {"runway_months": 3}}},

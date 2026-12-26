@@ -16,6 +16,8 @@ from app.agents.chro.attrition_agent import run_attrition_agent
 from app.agents.chro.compensation_agent import run_compensation_agent
 from app.agents.chro.headcount_agent import run_headcount_agent
 from app.agents.chro.state import CHROState, CHROStepLog
+from app.services.hr_health import HR_SCALE
+from app.services.tech_risk import SCALE_KEY
 
 
 def _append_log(state: CHROState, log: CHROStepLog) -> dict[str, Any]:
@@ -212,6 +214,7 @@ async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROSta
 
     summary = {
         "chro_health_score": round(10.0 - chro_score, 1),
+        SCALE_KEY: HR_SCALE,   # read back by `services/hr_health`
         "total_headcount": hc.get("total_headcount", 0),
         "total_departures": att.get("total_departures", 0),
         "total_annual_comp": comp.get("total_annual_comp", 0),

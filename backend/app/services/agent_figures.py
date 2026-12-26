@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.core.financial import format_currency_try
+from app.services.hr_health import hr_health
 
 NO_DATA = "Veri yok"
 
@@ -67,7 +68,7 @@ REPLACEMENT_COST_NOTE = f"tahmini — varsayım: kişi başı {format_currency_t
 
 @dataclass(frozen=True)
 class PeopleFigures:
-    health_score: float | None          # 0-10, 10 is healthy
+    health_score: float | None          # 0-10, 10 is healthy; None too when the record may hold a risk
     headcount: float | None
     departures: float | None            # people on the departures list, whatever period it covers
     replacement_cost_cents: float | None  # the role's estimate: a fixed amount per departure
@@ -84,7 +85,7 @@ def people_figures(chro: dict[str, Any] | None) -> PeopleFigures:
         salary = total / employees
     compared, below = _positive(comp.get("market_compared_count")), _num(comp.get("below_market_count"))
     return PeopleFigures(
-        health_score=_num(_section(chro, "chro_summary").get("chro_health_score")),
+        health_score=hr_health(chro),
         headcount=_positive(headcount.get("total_headcount")),
         departures=_num(attrition.get("total_departures")),
         replacement_cost_cents=_num(attrition.get("estimated_replacement_cost")),
