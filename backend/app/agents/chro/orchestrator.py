@@ -60,11 +60,56 @@ async def node_compensation(state: CHROState, config: RunnableConfig) -> CHROSta
     }
 
 
+def _measured_people(state: CHROState) -> bool:
+    """Whether any of the three files named somebody: an active employee, a departure or a paid employee."""
+    return any(
+        ((state.get(section) or {}).get(count) or 0) > 0  # type: ignore[attr-defined]
+        for section, count in (
+            ("headcount", "total_headcount"),
+            ("attrition", "total_departures"),
+            ("compensation", "total_employees"),
+        )
+    )
+
+
+def _summary_without_input(state: CHROState) -> CHROState:
+    """Nobody was measured, so there is no score, risk, advice or narrative to state: the base risk is not a reading."""
+    logs = state.get("logs") or []
+    logs.append(CHROStepLog(
+        node="chro_summary",
+        status="completed",
+        message="CHRO synthesis complete — no health score (no headcount, attrition or compensation input)",
+        metrics={"chro_health_score": None},
+    ))
+    return {
+        **state,
+        "chro_summary": {
+            "chro_health_score": None,
+            SCALE_KEY: HR_SCALE,
+            "total_headcount": 0,
+            "total_departures": 0,
+            "total_annual_comp": 0,
+            "top_risks": [],
+            "quick_wins": [],
+            "narrative": "",
+            "component_scores": {
+                "headcount_org_health": None,
+                "attrition_health": None,
+                "compensation_market_alignment": None,
+            },
+        },
+        "logs": logs,
+    }
+
+
 async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROState:
     """
     Synthesize headcount + attrition + compensation into CHRO summary.
     Pure computation — no LLM.
     """
+
+    if not _measured_people(state):
+        return _summary_without_input(state)
 
     hc = state.get("headcount") or {}
     att = state.get("attrition") or {}
