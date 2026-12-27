@@ -36,17 +36,13 @@ OVERDUE_SLA_DAYS: dict[str, int] = {
 OPEN_STATUSES = {"open", "new", "identified", "in progress", "pending", "investigating"}
 CLOSED_STATUSES = {"closed", "resolved", "remediated", "fixed", "accepted", "mitigated"}
 
-# Column names each field is read from
-COLUMNS: dict[str, tuple[str, ...]] = {
-    "violation": ("violation", "title", "name", "description", "finding"),
-    "policy":    ("policy_id", "policy", "policy_ref", "control"),
-    "severity":  ("severity", "level", "priority", "criticality"),
-    "found":     ("date_found", "found_date", "created_at", "discovered_at", "date"),
-    "due":       ("due_date", "remediation_due", "target_date", "deadline"),
-    "status":    ("remediation_status", "status", "state"),
-    "owner":     ("responsible_party", "owner", "assignee", "responsible"),
-    "framework": ("framework", "regulation", "standard", "source"),
-}
+# Header names the parser looks for (kept in step with the _col calls in _parse_violations_csv;
+# the calls stay literal because tests/test_ingest.py reads them from the source).
+_HEADER_NAMES = frozenset({
+    "violation", "title", "name", "description", "finding", "policy_id", "policy", "policy_ref", "control", "severity", "level", "priority",
+    "criticality", "date_found", "found_date", "created_at", "discovered_at", "date", "due_date", "remediation_due", "target_date", "deadline", "remediation_status", "status",
+    "state", "responsible_party", "owner", "assignee", "responsible", "framework", "regulation", "standard", "source",
+})
 
 
 def _parse_datetime(raw: str) -> datetime | None:
@@ -95,14 +91,14 @@ def _parse_violations_csv(csv_text: str) -> list[dict[str, Any]]:
                 return fields_lower[c.lower()]
         return None
 
-    viol_col      = _col(*COLUMNS["violation"])
-    policy_col    = _col(*COLUMNS["policy"])
-    severity_col  = _col(*COLUMNS["severity"])
-    found_col     = _col(*COLUMNS["found"])
-    due_col       = _col(*COLUMNS["due"])
-    status_col    = _col(*COLUMNS["status"])
-    owner_col     = _col(*COLUMNS["owner"])
-    framework_col = _col(*COLUMNS["framework"])
+    viol_col      = _col("violation", "title", "name", "description", "finding")
+    policy_col    = _col("policy_id", "policy", "policy_ref", "control")
+    severity_col  = _col("severity", "level", "priority", "criticality")
+    found_col     = _col("date_found", "found_date", "created_at", "discovered_at", "date")
+    due_col       = _col("due_date", "remediation_due", "target_date", "deadline")
+    status_col    = _col("remediation_status", "status", "state")
+    owner_col     = _col("responsible_party", "owner", "assignee", "responsible")
+    framework_col = _col("framework", "regulation", "standard", "source")
 
     rows: list[dict[str, Any]] = []
     today = datetime.now()
@@ -161,7 +157,7 @@ def _is_empty_list(csv_text: str) -> bool:
     """A violation list with a header and no rows. Other text, or rows none of which could be read, is not one."""
     reader = csv.DictReader(io.StringIO(csv_text.strip()))
     header = {f.lower().strip() for f in reader.fieldnames or []}
-    return any(header & set(names) for names in COLUMNS.values()) and next(reader, None) is None
+    return bool(header & _HEADER_NAMES) and next(reader, None) is None
 
 
 def _compute_violations_metrics(violations: list[dict[str, Any]]) -> dict[str, Any]:
