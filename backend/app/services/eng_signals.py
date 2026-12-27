@@ -55,8 +55,10 @@ async def summarize_eng_signals(
     midpoint = since + timedelta(days=window_days / 2)
     recent = sum(1 for r in commits if _aware(r.occurred_at) >= midpoint)
     earlier = sum(1 for r in commits if _aware(r.occurred_at) < midpoint)
-    if earlier == 0:
-        trend = "stable" if recent == 0 else "improving"
+    # None = no commit to compare, not "stable".
+    trend: str | None
+    if not commits:
+        trend = None
     elif recent >= earlier * 1.15:
         trend = "improving"
     elif recent <= earlier * 0.85:

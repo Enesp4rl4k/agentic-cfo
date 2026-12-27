@@ -9,6 +9,7 @@ from app.services.agent_figures import marketing_figures, risk_score, sla_breach
 from app.services.runway_display import runway_for_display
 from app.services.semantic.types import EvidenceRef, MetricPoint, MetricUnit
 from app.services.tech_risk import scale_of
+from app.services.velocity_trend import too_few_sprints
 
 
 def _now() -> str:
@@ -151,6 +152,7 @@ def project_from_cto(
     debt = last_cto.get("tech_debt") or {}
     infra = last_cto.get("infra") or {}
     refs = [EvidenceRef(source_type="cto_result", job_id=job_id)]
+    trend = None if too_few_sprints(velocity) else velocity.get("velocity_trend") or velocity.get("trend")
     waste_pct = None
     total = infra.get("total_cost_cents")
     waste = infra.get("waste_estimate_cents")
@@ -160,7 +162,7 @@ def project_from_cto(
     out: list[MetricPoint] = []
     for p in (
         _point("tech.health_score", summary.get("overall_health_score"), "score", source_agent="cto", source_job_id=job_id, evidence=refs, scale=scale_of(summary)),
-        _point("tech.velocity_trend", velocity.get("velocity_trend") or velocity.get("trend"), "string", source_agent="cto", source_job_id=job_id, evidence=refs),
+        _point("tech.velocity_trend", trend, "string", source_agent="cto", source_job_id=job_id, evidence=refs),
         _point("tech.debt_score", debt.get("debt_score"), "score", source_agent="cto", source_job_id=job_id, evidence=refs),
         _point("tech.infra_waste_pct", waste_pct, "percent", source_agent="cto", source_job_id=job_id, evidence=refs),
     ):
