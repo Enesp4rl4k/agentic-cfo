@@ -146,7 +146,9 @@ def _compute_policies_metrics(policies: list[dict[str, Any]]) -> dict[str, Any]:
 
 def _build_policies_alerts(metrics: dict[str, Any]) -> list[dict[str, str]]:
     """Generate alerts based on policy metrics."""
-    alerts = []
+    alerts: list[dict[str, str]] = []
+    if not metrics.get("total_policies"):  # nothing was listed: "no active policies" would be a finding about nothing
+        return alerts
 
     # Policies needing review
     overdue_count = metrics.get("policies_needing_review", 0)

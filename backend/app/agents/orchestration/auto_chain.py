@@ -396,6 +396,13 @@ async def _run_risk_from_context(
             company_name=ctx.company_name,
         )
 
+        # The CFO figures carry no red or amber threshold, so by themselves they are not judged. An unmeasured
+        # posture is not stored: it would replace the analysis of the company's own risk files.
+        summary = result.get("risk_summary")
+        if isinstance(summary, dict) and summary.get("enterprise_risk_score", 0.0) is None:
+            logger.info("Auto-chain risk: nothing was measured for org=%s, no result stored", org_id)
+            return
+
         # Through the same gate as a risk run by hand (plan v10 G1).
         await write_derived_result(
             db, org_id, "risk",
