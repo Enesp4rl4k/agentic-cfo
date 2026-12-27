@@ -25,6 +25,7 @@ import {
   type RawCHROResult,
 } from "@/lib/chro-result";
 import { formatShare } from "@/lib/format-amount";
+import { codeLabel } from "@/lib/i18n/codes";
 
 const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
@@ -111,8 +112,7 @@ function AlertList({ alerts }: { alerts: Array<{ level: string; message: string 
     <ul className="space-y-1.5">
       {alerts.map((a, i) => (
         <li key={i} className={`rounded border px-3 py-2 text-xs ${severityClass(a.level)}`}>
-          {/* JS casing: CSS uppercase follows html lang (tr → "WARNİNG"). */}
-          <span className="mr-1.5 font-semibold">{a.level.toUpperCase()}</span>
+          <span className="mr-1.5 font-semibold">{codeLabel(t, "severity", a.level)}</span>
           {a.message}
         </li>
       ))}
@@ -294,7 +294,7 @@ function CHROSummarySection({ data }: { data: CHROSummaryView }) {
           <ul className="space-y-1">
             {data.top_risks.slice(0, 5).map((r, i) => (
               <li key={i} className={`rounded border px-3 py-1.5 text-xs ${severityClass(r.severity)}`}>
-                <span className="mr-1.5 font-semibold">{r.severity.toUpperCase()}</span>
+                <span className="mr-1.5 font-semibold">{codeLabel(t, "severity", r.severity)}</span>
                 {r.message}
               </li>
             ))}

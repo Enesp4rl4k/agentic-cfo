@@ -4147,6 +4147,7 @@ export type MessageTree = {
       high: string;
       medium: string;
       low: string;
+      warning: string;
       info: string;
     };
     integrationStatus: {
@@ -9607,6 +9608,7 @@ export const en: MessageTree = {
       high: "High",
       medium: "Medium",
       low: "Low",
+      warning: "Warning",
       info: "Info",
     },
     integrationStatus: {
