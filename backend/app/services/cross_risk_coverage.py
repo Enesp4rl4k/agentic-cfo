@@ -4,6 +4,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from app.services.tech_risk import tech_score
+
 
 def assessed_cross_risks(state: Mapping[str, Any]) -> list[dict[str, Any]] | None:
     """
@@ -17,16 +19,15 @@ def assessed_cross_risks(state: Mapping[str, Any]) -> list[dict[str, Any]] | Non
         return risks or None
 
     def measured(summary_key: str, score_key: str) -> bool:
-        summary = state.get(summary_key) or {}
         # A domain that ran and read nothing carries its overall score as null.
-        return bool(summary) and summary.get(score_key, 0) is not None
+        return (state.get(summary_key) or {}).get(score_key) is not None
 
     compliance = measured("compliance_summary", "overall_health_score")
     ops = measured("ops_summary", "overall_ops_score")
     beside_finance = (
         compliance
         or ops
-        or measured("tech_summary", "overall_health_score")
+        or tech_score(state.get("tech_summary")) is not None   # a score of unknown scale measures nothing
         or measured("marketing_summary", "overall_marketing_score")
         or measured("risk_summary", "enterprise_risk_score")
         or measured("audit_summary_condensed", "audit_health_score")
