@@ -34,6 +34,7 @@ from app.core.turkish import fold
 from app.services.cloud_waste import waste_amount
 from app.services.runway_display import PROMPT_RULE, runway_for_display, view_from_fin
 from app.services.tech_risk import tech_score
+from app.services.velocity_trend import known_trend
 
 logger = logging.getLogger(__name__)
 
@@ -255,7 +256,7 @@ def _build_executive_context(
         if velocity:
             lines.append(
                 f"Engineering Velocity: {velocity.get('avg_velocity', 0)} pts/sprint"
-                f" | Trend: {velocity.get('velocity_trend') or 'N/A'}"
+                f" | Trend: {known_trend(velocity) or 'N/A'}"
                 f" | Predictability: {velocity.get('predictability_score', 0)*100:.0f}%"
             )
 
