@@ -4658,6 +4658,7 @@ export const tr: MessageTree = {
       high: "Yüksek",
       medium: "Orta",
       low: "Düşük",
+      warning: "Uyarı",
       info: "Bilgi",
     },
     integrationStatus: {

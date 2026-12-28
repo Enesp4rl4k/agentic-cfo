@@ -56,6 +56,23 @@ describe("the HR score", () => {
   });
 });
 
+describe("the severity of an HR risk or alert", () => {
+  it("is written in Turkish, not as the backend code", async () => {
+    show(CHROPage, { last_chro_result: chro(
+      { total_headcount: 5, alerts: [{ level: "warning", message: "Alarm metni" }, { level: "info", message: "Bilgi metni" }] },
+      { top_risks: [
+        { severity: "critical", description: "Birinci risk" },
+        { severity: "warning", description: "İkinci risk" },
+      ] },
+    ) });
+    const label = async (text: string) => (await screen.findByText(text)).querySelector("span")!.textContent;
+    expect(await label("Birinci risk")).toBe("Kritik");
+    expect(await label("İkinci risk")).toBe("Uyarı");
+    expect(await label("Alarm metni")).toBe("Uyarı");
+    expect(await label("Bilgi metni")).toBe("Bilgi");
+  });
+});
+
 describe("the CTO score", () => {
   const infra = { total_cost_cents: 100, waste_estimate_cents: 0 };
 
