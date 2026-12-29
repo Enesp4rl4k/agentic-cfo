@@ -44,7 +44,7 @@ for _stream in (sys.stdout, sys.stderr):
 console = Console()
 DEMO_DATA_DIR = Path(__file__).parent / "data"
 API_BASE = "http://localhost:8000/api/v1"
-PASSWORD_ENV = "DEMO_SAHIP_PAROLA"   # same variable as backend/scripts/seed_demo_org.py
+PAROLA_ORTAM_ADI = "DEMO_SAHIP_PAROLA"   # same variable as backend/scripts/seed_demo_org.py
 
 
 def wait_for_backend(base_url: str, timeout: int = 60) -> bool:
@@ -65,9 +65,9 @@ def wait_for_backend(base_url: str, timeout: int = 60) -> bool:
 
 def sign_in(client: httpx.Client, email: str) -> str | None:
     """Return an access token for the user, or None with the reason printed."""
-    password = os.environ.get(PASSWORD_ENV)
+    password = os.environ.get(PAROLA_ORTAM_ADI)
     if not password:
-        console.print(f"[red]✗ Set {PASSWORD_ENV} to the password of {email}[/red]")
+        console.print(f"[red]✗ Set {PAROLA_ORTAM_ADI} to the password of {email}[/red]")
         return None
     resp = client.post("/auth/login", json={"email": email, "password": password}, timeout=30)
     if resp.status_code != 200:
@@ -200,7 +200,7 @@ def main() -> None:
     parser.add_argument("--api",             default=API_BASE,    help="Backend API base URL")
     parser.add_argument("--skip-analysis",   action="store_true", help="Upload only, do not wait for the analysis")
     parser.add_argument("--file",            default="logo_tiger_2024.csv", help="CSV file in demo/data/")
-    parser.add_argument("--email",           required=True, help=f"Sign in as this user (password from {PASSWORD_ENV})")
+    parser.add_argument("--email",           required=True, help=f"Sign in as this user (password from {PAROLA_ORTAM_ADI})")
     args = parser.parse_args()
 
     console.print(Panel.fit(
