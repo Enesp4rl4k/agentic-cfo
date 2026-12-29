@@ -2,13 +2,17 @@
 """
 AI CFO Suite — Demo Seed Script
 ================================
-Uploads sample Logo Tiger financial data and triggers analysis.
-Run after `docker-compose up` or against local backend.
+Uploads the sample Logo Tiger CSV (fictional company) and triggers analysis.
+
+The API refuses anonymous uploads (401), so the script signs in as --email first; the password is read from
+DEMO_SAHIP_PAROLA and never printed. Create that user and its company with backend/scripts/seed_demo_org.py
+(README.md "Quick Start", step 3).
 
 Usage:
-    python demo/seed.py                          # uses http://localhost:8000
-    python demo/seed.py --api http://localhost:8000
-    python demo/seed.py --skip-analysis          # upload only, no LLM analysis
+    export DEMO_SAHIP_PAROLA=...
+    python demo/seed.py --email sahip@ornek-ticaret.com                   # http://localhost:8000
+    python demo/seed.py --email ... --api http://localhost:8000/api/v1
+    python demo/seed.py --email ... --skip-analysis                       # do not wait for the result
 
 Requirements:
     pip install httpx rich
@@ -16,6 +20,7 @@ Requirements:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -30,14 +35,21 @@ except ImportError:
     print("Install dependencies: pip install httpx rich")
     sys.exit(1)
 
+# A Windows console or pipe in a legacy code page (cp1254, cp1252) cannot encode the check marks and the lira sign
+# printed below, and the script died with UnicodeEncodeError before uploading anything.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 console = Console()
 DEMO_DATA_DIR = Path(__file__).parent / "data"
 API_BASE = "http://localhost:8000/api/v1"
+PASSWORD_ENV = "DEMO_SAHIP_PAROLA"   # same variable as backend/scripts/seed_demo_org.py
 
 
 def wait_for_backend(base_url: str, timeout: int = 60) -> bool:
     """Poll /health until backend is ready."""
-    health_url = base_url.rstrip("/api/v1").rstrip("/") + "/health"
+    health_url = base_url.rstrip("/").removesuffix("/api/v1") + "/health"
     console.print(f"[dim]Waiting for backend at {health_url}...[/dim]")
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -49,6 +61,19 @@ def wait_for_backend(base_url: str, timeout: int = 60) -> bool:
             pass
         time.sleep(2)
     return False
+
+
+def sign_in(client: httpx.Client, email: str) -> str | None:
+    """Return an access token for the user, or None with the reason printed."""
+    password = os.environ.get(PASSWORD_ENV)
+    if not password:
+        console.print(f"[red]✗ Set {PASSWORD_ENV} to the password of {email}[/red]")
+        return None
+    resp = client.post("/auth/login", json={"email": email, "password": password}, timeout=30)
+    if resp.status_code != 200:
+        console.print(f"[red]✗ Sign-in failed:[/red] {resp.status_code} {resp.text[:200]}")
+        return None
+    return (resp.json().get("data") or {}).get("access_token")
 
 
 def upload_file(client: httpx.Client, filepath: Path) -> str | None:
@@ -71,9 +96,9 @@ def upload_file(client: httpx.Client, filepath: Path) -> str | None:
 
 
 def start_analysis(client: httpx.Client, job_id: str) -> bool:
-    """Trigger analysis for a job."""
-    resp = client.post(f"/analyze/{job_id}", timeout=10)
-    return resp.status_code in (200, 201, 202)
+    """Trigger analysis for a job. 409 = the job is already running or under review, so polling it is still right."""
+    resp = client.post(f"/analyze/{job_id}", timeout=60)
+    return resp.status_code in (200, 201, 202, 409)
 
 
 def poll_job(client: httpx.Client, job_id: str, timeout: int = 120) -> dict | None:
@@ -166,15 +191,16 @@ def print_summary(dashboard: dict, job_id: str) -> None:
             icon = "🔴" if a.get("level") == "critical" else "🟡"
             console.print(f"  {icon} {a.get('message', '')[:100]}")
 
-    console.print(f"\n[bold]→ Open dashboard:[/bold] [link=http://localhost:3000/?job={job_id}]http://localhost:3000/?job={job_id}[/link]")
+    console.print(f"\n[bold]→ Open dashboard:[/bold] [link=http://localhost:3000/pnl?job={job_id}]http://localhost:3000/pnl?job={job_id}[/link]")
     console.print("[bold]→ API docs:[/bold] not served by the demo stack (DEMO_MODE hides /docs)")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="AI CFO Suite demo seeder")
     parser.add_argument("--api",             default=API_BASE,    help="Backend API base URL")
-    parser.add_argument("--skip-analysis",   action="store_true", help="Upload only, skip LLM analysis")
+    parser.add_argument("--skip-analysis",   action="store_true", help="Upload only, do not wait for the analysis")
     parser.add_argument("--file",            default="logo_tiger_2024.csv", help="CSV file in demo/data/")
+    parser.add_argument("--email",           required=True, help=f"Sign in as this user (password from {PASSWORD_ENV})")
     args = parser.parse_args()
 
     console.print(Panel.fit(
@@ -185,7 +211,7 @@ def main() -> None:
 
     # Wait for backend
     if not wait_for_backend(args.api):
-        console.print("[red]✗ Backend not reachable. Run: docker-compose up[/red]")
+        console.print("[red]✗ Backend not reachable. Start it first (README.demo.md)[/red]")
         sys.exit(1)
 
     console.print("[green]✓ Backend is ready[/green]")
@@ -196,6 +222,11 @@ def main() -> None:
         sys.exit(1)
 
     with httpx.Client(base_url=args.api) as client:
+        token = sign_in(client, args.email)
+        if not token:
+            sys.exit(1)
+        client.headers["Authorization"] = f"Bearer {token}"
+
         # Upload
         job_id = upload_file(client, filepath)
         if not job_id:
@@ -210,15 +241,15 @@ def main() -> None:
         console.print("[cyan]⚡[/cyan] Starting AI agent pipeline...")
         ok = start_analysis(client, job_id)
         if not ok:
-            console.print("[yellow]⚠ Could not start analysis (no LLM key?) — job_id saved[/yellow]")
-            console.print(f"[dim]You can still view the uploaded data at /?job={job_id}[/dim]")
+            console.print("[yellow]⚠ Could not start analysis — job_id saved[/yellow]")
+            console.print(f"[dim]You can still view the uploaded data at /pnl?job={job_id}[/dim]")
             return
 
         # Poll until done
         result = poll_job(client, job_id)
         if not result:
-            console.print("[yellow]⚠ Analysis did not complete (no LLM key or timeout)[/yellow]")
-            console.print(f"[dim]Dashboard URL: http://localhost:3000/?job={job_id}[/dim]")
+            console.print("[yellow]⚠ Analysis did not complete (failed or timed out)[/yellow]")
+            console.print(f"[dim]Dashboard URL: http://localhost:3000/pnl?job={job_id}[/dim]")
             return
 
         # Fetch and print summary
@@ -227,7 +258,7 @@ def main() -> None:
             print_summary(dashboard, job_id)
         else:
             console.print(f"[green]✓ Done![/green] job_id: [bold]{job_id}[/bold]")
-            console.print(f"[dim]Dashboard: http://localhost:3000/?job={job_id}[/dim]")
+            console.print(f"[dim]Dashboard: http://localhost:3000/pnl?job={job_id}[/dim]")
 
 
 if __name__ == "__main__":

@@ -68,44 +68,100 @@ locale-agnostic.
 
 ## Quick Start
 
+Runs on one machine with SQLite: no Docker, no Postgres, no Redis, no LLM key. The commands are bash (on
+Windows: Git Bash). Last walked end to end on Windows 11 with Python 3.12 and Node 24.
+
 ### Prerequisites
 
-- Node.js 18+
 - Python 3.11+
-- Docker (optional, for full stack)
+- Node.js 18+
+- Docker only for the [Docker demo](#one-command-demo-docker) below
 
-### 1. Clone & configure
+### 1. Clone
 
 ```bash
 git clone https://github.com/Enesp4rl4k/agentic-cfo.git
 cd agentic-cfo
-cp .env.example .env
-# Edit .env — add your LLM API key and NEXTAUTH_SECRET
 ```
 
-### 2. Backend
+No `.env` file is needed for this path: the defaults are the local ones. (The `.env` in the repository root is
+for `docker-compose.yml`; see [Environment Variables](#environment-variables).)
+
+### 2. Backend (:8000)
 
 ```bash
 cd backend
-pip install -r requirements.txt
-alembic upgrade head          # run migrations
-uvicorn app.main:app --reload  # start API on :8000
+python -m venv .venv
+source .venv/Scripts/activate        # Windows (Git Bash); Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt -c constraints.txt
+uvicorn app.main:app --port 8000
 ```
 
-### 3. Frontend
+SQLite is the default (`USE_SQLITE=true`): the API creates its tables at startup, in `backend/aicfo_dev.db`.
+**Do not run `alembic upgrade head` here.** The migrations are for PostgreSQL; on SQLite the command stops at
+migration 005 with `NotImplementedError` and leaves a half-built `aicfo_dev.db` behind (if that happened, stop
+the API, delete the file and start again).
+
+The startup log prints a list of `preflight` warnings (template secret, no mail sender, no LLM key). They are
+expected on a laptop. Check: `curl http://localhost:8000/health` answers `{"status":"ok"}`.
+
+### 3. First account and sample company
+
+Sign-up is by invitation only by default (`REGISTRATION_MODE=invite_only`): the Register page says so and
+`POST /api/v1/auth/register` answers 403. On your own machine, create the first owner account together with a
+fictional sample company from a second terminal, while the API is running:
+
+```bash
+cd backend
+source .venv/Scripts/activate
+export DEMO_SAHIP_PAROLA='<a password of at least 12 characters>'   # read once, never printed
+python scripts/seed_demo_org.py --sahip sahip@ornek-ticaret.com
+```
+
+It creates "Örnek Ticaret A.Ş." (tr-TR, TRY; every name and number is made up) with two bank statements, eight
+open invoices and three cheques/notes, all through the real upload and calculation path. Running it again adds
+nothing twice. Details: [README.demo.md](README.demo.md).
+
+To start from an empty company of your own through the Register page instead, start the API with
+`REGISTRATION_MODE=open EMAIL_VERIFICATION_REQUIRED=false`. Both are for a local machine only. No mail is sent
+locally, so with verification left on the new account is created but can never sign in.
+
+### 4. Frontend (:3000)
 
 ```bash
 cd frontend
 npm install
-npm run dev   # start on :3000
+export NEXT_PUBLIC_API_URL=http://localhost:8000
+export NEXTAUTH_URL=http://localhost:3000
+export NEXTAUTH_SECRET='<any long random text>'
+npm run dev
 ```
 
-### 4. Open
+`npm run dev` does not read the repository root `.env`. Without `NEXTAUTH_SECRET` every sign-in comes back to
+the login page with `error=Configuration`.
 
-- **Landing page:** http://localhost:3000
-- **Login:** http://localhost:3000/auth/login
-- **Register:** http://localhost:3000/auth/register
+### 5. Open
+
+- **Login:** http://localhost:3000/auth/login, with the `--sahip` address and the password from step 3. It
+  opens `/bu-hafta`; the sample company also fills `/baglan`, `/nakit-radari`, `/cek-senet`, `/takvim` and
+  `/kararlar`.
 - **API docs:** http://localhost:8000/docs (development only; production and the demo stack do not serve it)
+
+### 6. Optional: the Logo Tiger sample through the upload API
+
+```bash
+# from the repository root, with the backend's virtual environment active and DEMO_SAHIP_PAROLA still set
+pip install rich
+python demo/seed.py --email sahip@ornek-ticaret.com
+```
+
+Signs in as that user, uploads `demo/data/logo_tiger_2024.csv` (163 rows), waits for the analysis and prints a
+P&L summary with a link to `/pnl?job=<id>`. It needs no LLM key: with `LLM_DATA_MODE=off` (the default) the
+figures are computed without a model call.
+
+The sample company is on the free plan, which allows 3 uploads a month. Step 3 uses two of them and this
+script the third, so the API refuses a further upload with 402 until the next month. To start over: stop the API, delete `backend/aicfo_dev.db` and `backend/uploads/`, and repeat
+from step 2.
 
 ---
 
@@ -219,6 +275,11 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
 See `.env.example` for all options.
+
+Where a value is read from depends on how the process is started. `docker-compose.yml` reads the `.env` in the
+repository root. An API started from `backend/` (the Quick Start) reads its own environment and
+`backend/.env`, not the root file. `npm run dev` in `frontend/` reads its own environment: export the three
+`NEXT*` values there, as in Quick Start step 4.
 
 ---
 

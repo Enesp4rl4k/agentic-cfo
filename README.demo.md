@@ -21,13 +21,13 @@ cd agentic-cfo
 
 # 2. Demo ortamını başlat (ilk çalıştırmada ~3-5 dakika)
 docker-compose -f docker-compose.demo.yml up --build -d
-
-# 3. Demo verisini yükle ve analiz et
-pip install httpx rich
-python demo/seed.py
 ```
 
-Hepsi bu kadar. Tarayıcıda `http://localhost:3000` adresini açın.
+Tarayıcıda `http://localhost:3000` adresini açın.
+
+`python demo/seed.py` artık tek başına çalışmaz: API oturumsuz yüklemeyi 401 ile reddeder, betik bu yüzden
+`--email` ve `DEMO_SAHIP_PAROLA` ister (aşağıdaki Docker'sız bölümün 4. adımı). Betiğin Docker yığınına karşı
+kullanımı bu belgede denenmiş bir yol değildir.
 
 ---
 
@@ -43,7 +43,7 @@ uydurma). Kurduğu şey, hepsi gerçek yükleme/hesap yolundan geçer (elle yaz�
 | `/cek-senet`, `/bu-hafta` çek satırı | sahibin beyanı olarak girilmiş 3 çek/senet |
 | `/kararlar` | her çek/senet beyanının karar kaydı |
 
-`demo/seed.py` (yukarıdaki Docker yolu) farklı bir iştir: Logo Tiger CSV'sini yükleyip LLM'li analizi başlatır.
+`demo/seed.py` farklı bir iştir: Logo Tiger CSV'sini yükleme API'sinden geçirip analizi başlatır (4. adım).
 `backend/scripts/demo_prefill.py` ise konuk demosunun golden şablonunu doldurur (`docs/ops/demo-modu.md`). Bu bölüm ikisine bağlı değildir.
 
 **1. Backend (8000) — tabloları SQLite'a kendisi kurar**
@@ -83,6 +83,20 @@ npm run dev
 
 `http://localhost:3000` adresinden `--sahip` e-postası ve parolasıyla girin; ekranlar yukarıdaki tablodadır.
 Ekstreler çalıştırma gününe göre üretilir. Demoyu başka bir gün göstermeden önce 2. adımdaki komutu yeniden koşun: betik aynı şirketi bulur, hiçbir kaydı ikilemez ve bayatlamış ekstre bakiyelerini bugüne göre yeniler. Her şeyi sıfırlamak isterseniz backend durdurulup `backend/aicfo_dev.db` ve `backend/uploads/` silinir, adımlar baştan koşulur.
+
+**4. (İsteğe bağlı) Logo Tiger örneğini yükle** (depo kökünden; backend sanal ortamı etkin, `DEMO_SAHIP_PAROLA` hâlâ tanımlı)
+
+```bash
+pip install rich
+python demo/seed.py --email sahip@ornek-ticaret.com
+```
+
+Betik bu kullanıcıyla giriş yapar, `demo/data/logo_tiger_2024.csv` dosyasını (163 satır) yükler, analizi bekler ve K/Z özetiyle
+`/pnl?job=<id>` bağlantısını yazar. LLM anahtarı gerekmez (`LLM_DATA_MODE=off` varsayılanında rakamlar model çağrısı olmadan hesaplanır).
+Dosya kurgusal başka bir şirketin (TechNova) verisidir ve Örnek Ticaret'in analizleri arasına eklenir.
+
+Örnek şirket ücretsiz pakettedir: ayda 3 yükleme. 2. adım ikisini, bu betik üçüncüsünü kullanır; sonraki yüklemeyi API 402 ile
+reddeder (kota ay başında yenilenir ya da veritabanı sıfırlanır).
 
 **Doğrulama:** `cd backend && USE_SQLITE=true python -m pytest tests/test_seed_demo_org.py -q` — şirketin tr-TR/TRY olduğunu ve
 yukarıdaki ekranların API'lerinin dolu döndüğünü denetler. Müşavir aylık paketi (`POST /api/v1/musavir-paketi/indir`) bu şirket için
@@ -163,14 +177,16 @@ demo/
 ### Farklı Senaryo Yüklemek
 
 ```bash
-# Sadece yükleme (analiz yok):
-python demo/seed.py --skip-analysis
+# Her çağrı --email ister; parola DEMO_SAHIP_PAROLA ortam değişkeninden okunur.
 
-# Farklı dosya:
-python demo/seed.py --file logo_tiger_2024.csv
+# Sadece yükleme (analizin bitmesini beklemez):
+python demo/seed.py --email sahip@ornek-ticaret.com --skip-analysis
 
-# Farklı backend:
-python demo/seed.py --api http://staging.example.com/api/v1
+# Farklı dosya (demo/data/ altında):
+python demo/seed.py --email sahip@ornek-ticaret.com --file logo_tiger_2024.csv
+
+# Farklı adres ya da port:
+python demo/seed.py --email sahip@ornek-ticaret.com --api http://localhost:8001/api/v1
 ```
 
 ---
@@ -204,7 +220,7 @@ docker-compose -f docker-compose.demo.yml ps
 ```bash
 # Reponun kökünden çalıştırın
 cd /path/to/agentic-cfo
-python demo/seed.py
+python demo/seed.py --email sahip@ornek-ticaret.com
 ```
 
 **Port çakışması:**
