@@ -53,7 +53,6 @@ ALLOWED: dict[str, dict[str, str]] = {
     "app/agents/orchestration/auto_chain.py": {"default": "default chosen so a missing value never fires the feedback rule"},
     "app/agents/pnl_agent.py": {"default": "confidence of the computation itself, not a company figure"},
     "app/services/cascade_simulator.py": {"default": "confidence label of the simulation, not a company figure"},
-    "app/services/multidomain_counterfactual.py": {"default": "role coefficient table of the model, not company data"},
 }
 
 

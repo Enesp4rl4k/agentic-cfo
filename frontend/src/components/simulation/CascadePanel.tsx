@@ -5,6 +5,7 @@ import { Zap, ChevronDown, ChevronUp, AlertTriangle, Info, Shield } from "lucide
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AssumedTag } from "@/components/ui/assumed-tag";
 import { BaselineSourceBadge } from "@/components/ui/baseline-source-badge";
 import { useCascadeSimulator, impactColor, impactBg, domainLabel } from "@/hooks/useSimulation";
 import type { CascadeSimulateRequest, TriggerType, RoleType } from "@/lib/api/simulation";
@@ -212,6 +213,7 @@ export function CascadePanel({ jobId, orgId, className, baselineSource }: Cascad
                 <div className={cn("text-xs font-mono", s.overall_risk_score > 70 ? "text-red-400" : s.overall_risk_score > 45 ? "text-orange-400" : "text-yellow-400")}>
                   {s.overall_risk_score}/100
                 </div>
+                <AssumedTag />
               </button>
             ))}
           </div>
@@ -232,7 +234,7 @@ export function CascadePanel({ jobId, orgId, className, baselineSource }: Cascad
                         {imp.impact_level.toUpperCase()}
                       </span>
                       {imp.delay_months > 0 && (
-                        <span className="text-xs text-muted-foreground">{imp.delay_months}ay gecikme</span>
+                        <span className="text-xs text-muted-foreground">{imp.delay_months}ay gecikme <AssumedTag /></span>
                       )}
                     </div>
                     {expandedDomain === imp.domain ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}

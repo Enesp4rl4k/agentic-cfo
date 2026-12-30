@@ -20,7 +20,6 @@ ALLOWED: dict[str, str] = {
     "app/services/decision_packet.py": "the situation carries runway_basis and runway_note",
     "app/services/multi_period_comparison.py": "period-over-period arithmetic on stored figures",
     "app/agents/cto/orchestrator.py": "reads the CFO summary's runway_months, which the projector fills only from a KNOWN runway (runway_display)",
-    "app/api/advanced_intelligence.py": "returns the raw scenario value to a caller that also receives the runway block",
     "app/services/runway.py": "the runway block's own field",
     "app/services/monday_briefing.py": "reads the company_runway block, not the scenario",
     "app/services/cascade_inputs.py": "reads the company_runway block and carries its full basis",

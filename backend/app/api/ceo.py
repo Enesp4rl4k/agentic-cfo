@@ -23,11 +23,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import load_owned_job, require_writer
 from app.api.auth import get_current_user
+from app.api.ceo_store import keep_ceo_result
 from app.api.payload_limits import check_budget, check_rows
 from app.core.http_headers import content_disposition
 from app.database import get_db
 from app.models.user import User
 from app.services.runway_display import view_from_fin
+from app.services.tech_risk import tech_risk
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -75,6 +77,7 @@ class CEOAnalyzeRequest(BaseModel):
 async def run_ceo_analysis(
     body: CEOAnalyzeRequest,
     current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """
     Run full CEO analysis pipeline synchronously.
@@ -148,23 +151,23 @@ async def run_ceo_analysis(
             for lg in (result.get("logs") or [])
         ]
 
-        # Compute overall_health_score: blend financial + tech signals
-        overall_health_score = _compute_overall_health(result)
-
         return {
             "data": {
                 "job_id":               job_id,
                 "awaiting_review":      result.get("awaiting_review", False),
                 "min_confidence":       result.get("min_confidence"),
-                "overall_health_score": overall_health_score,
+                **_health_fields(result),
                 "financial_summary":    result.get("financial_summary"),
                 "tech_summary":         result.get("tech_summary"),
                 "cross_risks":          result.get("cross_risks") or [],
                 "strategic_priorities": result.get("strategic_priorities") or [],
                 "board_deck":           result.get("board_deck"),
                 "okr_status":           result.get("okr_status"),
+                "swot":                 result.get("swot_matrix"),
+                "swot_domains":         result.get("swot_domains"),
                 "logs":                 logs_serializable,
                 "error":                result.get("error"),
+                **await keep_ceo_result(db, current_user, result, job_id),
             },
             "error": None,
         }
@@ -174,13 +177,33 @@ async def run_ceo_analysis(
         raise HTTPException(status_code=500, detail="CEO analizi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
 
 
+def _missing_health_inputs(result: dict[str, Any]) -> list[str]:
+    """What the financial part of the score needs and nobody computed (the condenser leaves it empty and names it)."""
+    fin = result.get("financial_summary") or {}
+    if fin and ("net_margin" in (fin.get("figures_not_computed") or ()) or fin.get("net_margin") is None):
+        return ["net kâr marjı"]
+    return []
+
+
+def _health_fields(result: dict[str, Any]) -> dict[str, Any]:
+    """The score of the answer, and why there is none when an input is missing."""
+    missing = _missing_health_inputs(result)
+    return {
+        "overall_health_score": _compute_overall_health(result),
+        "overall_health_note": f"eksik: {', '.join(missing)}" if missing else None,
+    }
+
+
 def _compute_overall_health(result: dict[str, Any]) -> float | None:
     """
     Compute a 0–100 overall health score from financial + tech signals.
     Higher = healthier.
 
-    Returns None if insufficient data.
+    Returns None if insufficient data, or if an input of the score was not computed.
     """
+    if _missing_health_inputs(result):
+        return None
+
     scores: list[float] = []
 
     fin = result.get("financial_summary") or {}
@@ -189,7 +212,7 @@ def _compute_overall_health(result: dict[str, Any]) -> float | None:
     # Financial health component (0–100)
     if fin:
         fin_score = 60.0  # neutral baseline
-        net_margin = fin.get("net_margin", 0) or 0
+        net_margin = fin["net_margin"]
         runway_view = view_from_fin(fin)
 
         # Margin contribution: 0% margin → 0, 20%+ margin → +25 pts
@@ -207,11 +230,10 @@ def _compute_overall_health(result: dict[str, Any]) -> float | None:
         scores.append(max(0.0, min(100.0, fin_score)))
 
     # Tech health component (0–100)
-    # CTO health score is 0–10 where lower = healthier, flip to 0–100
-    tech_health_raw = tech.get("overall_health_score")
-    if tech_health_raw is not None:
-        tech_score = max(0.0, min(100.0, (10.0 - float(tech_health_raw)) * 10))
-        scores.append(tech_score)
+    # The CTO score is a risk (lower = healthier): flip to 0–100. None when unmeasured or of unknown source.
+    technology = tech_risk(tech)
+    if technology is not None:
+        scores.append((1.0 - technology) * 100)
 
     if not scores:
         return None
@@ -340,7 +362,7 @@ async def get_ceo_job_status(
     # For completed jobs, compute overall_health_score from nested result
     if status == "completed":
         inner = status_data.get("result") or {}
-        status_data["result"]["overall_health_score"] = _compute_overall_health(inner)
+        status_data["result"].update(_health_fields(inner))
 
     return {"data": status_data, "error": None}
 
@@ -520,7 +542,7 @@ async def run_ceo_from_job(
             "job_id":               job_id,
             "awaiting_review":      ceo_result.get("awaiting_review", False),
             "min_confidence":       ceo_result.get("min_confidence"),
-            "overall_health_score": _compute_overall_health(ceo_result),
+            **_health_fields(ceo_result),
             "financial_summary":    ceo_result.get("financial_summary"),
             "tech_summary":         ceo_result.get("tech_summary"),
             "marketing_summary":    ceo_result.get("marketing_summary"),
@@ -530,12 +552,15 @@ async def run_ceo_from_job(
             "strategic_priorities": ceo_result.get("strategic_priorities") or [],
             "board_deck":           ceo_result.get("board_deck"),
             "okr_status":           ceo_result.get("okr_status"),
+            "swot":                 ceo_result.get("swot_matrix"),
+            "swot_domains":         ceo_result.get("swot_domains"),
             "sources_used":         [
                 {"domain": s.domain, "source_type": s.source_type, "filename": s.filename}
                 for s in sources
             ],
             "logs":  logs_serializable,
             "error": ceo_result.get("error"),
+            **await keep_ceo_result(db, current_user, ceo_result, job_id),
         },
         "error": None,
     }
@@ -563,13 +588,7 @@ async def synthesize_ceo_from_context(
         raise HTTPException(status_code=400, detail="Hesabınız bir şirkete bağlı değil.")
     org_id = current_user.org_id
 
-    from app.agents.ceo.orchestrator import (
-        DEFAULT_CEO_RUN_CONFIG,
-        node_board_deck,
-        node_condense_summaries,
-        node_strategic_priorities,
-        node_synthesis,
-    )
+    from app.agents.ceo.from_context import agents_used, result_of, synthesize_from_context
     from app.services.company_context import get_company_context
 
     # Load company context
@@ -586,43 +605,13 @@ async def synthesize_ceo_from_context(
 
     job_id = str(uuid.uuid4())
 
-    # Build initial CEOState from CompanyContext results
-    # This bypasses the pipeline fan-out step entirely
-    initial_state: dict[str, Any] = {
-        "job_id": job_id,
-        "company_name": ctx.company_name,
-        "logs": [],
-        "min_confidence": 1.0,
-        "awaiting_review": False,
-        # Inject all available agent results
-        "_cfo_result":        ctx.last_cfo_result  or {},
-        "_cto_result":        ctx.last_cto_result  or {},
-        "_cmo_result":        ctx.last_cmo_result  or {},
-        "_coo_result":        ctx.last_coo_result  or {},
-        "_chro_result":       ctx.last_chro_result or {},
-        "_risk_result":       ctx.last_risk_result or {},
-        "_audit_result":      ctx.last_audit_result or {},
-        "_compliance_result": ctx.last_compliance_result or {},
-    }
-
-    config = {"configurable": {"ceo_run_config": DEFAULT_CEO_RUN_CONFIG}}
-
     try:
-        # Step 1: Condense summaries from all agent results
-        state = await node_condense_summaries(initial_state, config)  # type: ignore[arg-type]
-
-        # Step 2: Cross-domain synthesis (detect cross-risks)
-        state = await node_synthesis(state, config)  # type: ignore[arg-type]
-
-        # Step 3: Strategic priorities
-        state = await node_strategic_priorities(state, config)  # type: ignore[arg-type]
-
-        # Step 4: Board deck
-        state = await node_board_deck(state, config)  # type: ignore[arg-type]
-
+        state = await synthesize_from_context(ctx, job_id=job_id)
     except Exception:
         logger.exception("CEO context synthesis failed for org=%s", org_id)
         raise HTTPException(status_code=500, detail="CEO sentezi tamamlanamadı. Lütfen biraz sonra yeniden deneyin.")
+
+    result = result_of(state)
 
     # Save CEO result back to CompanyContext
     try:
@@ -633,19 +622,9 @@ async def synthesize_ceo_from_context(
         await write_derived_result(
             db, org_id, "ceo",
             {
-                "financial_summary":    state.get("financial_summary"),
-                "tech_summary":         state.get("tech_summary"),
-                "marketing_summary":    state.get("marketing_summary"),
-                "ops_summary":          state.get("ops_summary"),
-                "hr_summary":           state.get("hr_summary"),
-                "cross_risks":          state.get("cross_risks") or [],
-                "strategic_priorities": state.get("strategic_priorities") or [],
-                "board_deck":           state.get("board_deck"),
+                **result,
                 "sources": "company_context",
-                "agents_used": [
-                    a for a in ["cfo", "cto", "cmo", "coo", "chro", "risk", "audit"]
-                    if getattr(ctx, f"last_{a}_result", None) is not None
-                ],
+                "agents_used": agents_used(ctx),
             },
             parent_agent="cfo", job_id=job_id, own_confidence=state.get("min_confidence"),
         )
@@ -658,27 +637,15 @@ async def synthesize_ceo_from_context(
         if hasattr(lg, "step")
     ]
 
-    agents_used = [
-        a for a in ["cfo", "cto", "cmo", "coo", "chro", "risk"]
-        if getattr(ctx, f"last_{a}_result", None) is not None
-    ]
-
     return {
         "data": {
             "job_id":               job_id,
             "org_id":               org_id,
-            "agents_used":          agents_used,
+            "agents_used":          [a for a in agents_used(ctx) if a != "audit"],
             "awaiting_review":      state.get("awaiting_review", False),
             "min_confidence":       state.get("min_confidence"),
-            "overall_health_score": _compute_overall_health(dict(state)),
-            "financial_summary":    state.get("financial_summary"),
-            "tech_summary":         state.get("tech_summary"),
-            "marketing_summary":    state.get("marketing_summary"),
-            "ops_summary":          state.get("ops_summary"),
-            "hr_summary":           state.get("hr_summary"),
-            "cross_risks":          state.get("cross_risks") or [],
-            "strategic_priorities": state.get("strategic_priorities") or [],
-            "board_deck":           state.get("board_deck"),
+            **_health_fields(dict(state)),
+            **result,
             "logs":                 logs_serializable,
             "error":                state.get("error"),
         },

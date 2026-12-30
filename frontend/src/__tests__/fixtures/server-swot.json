@@ -50,7 +50,7 @@
           "text": "Güçlü net kâr marjı: %20.0",
           "domain": "cfo",
           "priority": 8,
-          "evidence": "Net marj 20.0% -- sektor ortalamasinin ustunde",
+          "evidence": "Net marj 20.0%",
           "action": "Marji korumak icin maliyet disiplinini surdur"
         }
       ],
@@ -63,7 +63,7 @@
         "text": "Güçlü net kâr marjı: %20.0",
         "domain": "cfo",
         "priority": 8,
-        "evidence": "Net marj 20.0% -- sektor ortalamasinin ustunde",
+        "evidence": "Net marj 20.0%",
         "action": "Marji korumak icin maliyet disiplinini surdur"
       }
     ],

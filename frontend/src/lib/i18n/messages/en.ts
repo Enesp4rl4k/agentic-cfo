@@ -1234,6 +1234,9 @@ export type MessageTree = {
         noFigures: string;
         noItems: string;
         failed: string;
+        judged: string;
+        notJudged: string;
+        domainNames: { cfo: string; cto: string; cmo: string; chro: string; coo: string; risk: string; compliance: string };
       };
       body: {
         risk: string;
@@ -1263,6 +1266,7 @@ export type MessageTree = {
         okrNoScore: string;
         emptyState: string;
         synthesisFailed: string;
+        notStored: { no_company: string; read_only: string; held_for_review: string; failed: string };
         unknownError: string;
         downloadBoardDeckPdf: string;
         downloadOnePagerPdf: string;
@@ -1281,6 +1285,7 @@ export type MessageTree = {
       body: {
         totalSpend: string;
         estWaste: string;
+        wasteAssumption: string;
         momChange: string;
         drivers: string;
         services: string;
@@ -1298,6 +1303,8 @@ export type MessageTree = {
         trendingUp: string;
         trendingDown: string;
         stable: string;
+        notEnoughSprints: string;
+        trendNoData: string;
         avgVelocity: string;
         predictability: string;
         carryover: string;
@@ -1314,6 +1321,8 @@ export type MessageTree = {
         analyzing: string;
         runAnalysis: string;
         healthScoreHeading: string;
+        missingInputs: string;
+        missingInputNames: { infra: string; infra_mom: string; tech_debt: string; incidents: string; mttr: string; velocity: string; velocity_trend: string; };
         healthLabels: {
           good: string;
           watch: string;
@@ -1405,7 +1414,9 @@ export type MessageTree = {
         totalAttritions: string;
         voluntary: string;
         earlyRate: string;
+        unknownTenure: string;
         attritionCost: string;
+        attritionCostAssumption: string;
         topDepartureReasons: string;
         totalPayroll: string;
         avgSalary: string;
@@ -2833,6 +2844,8 @@ export type MessageTree = {
       title: string;
       subtitle: string;
       disclaimer: string;
+      assumptionNote: string;
+      assumed: string;
       triggers: {
         heading: string;
         cash_crisis: { label: string; desc: string };
@@ -2903,6 +2916,7 @@ export type MessageTree = {
       counterfactual: { label: string; desc: string };
       nl: { label: string; desc: string };
     };
+    actionResult: { noAssumption: string; noAssumptionHelp: string; inFinance: string };
   };
   iliskiliTaraf: {
     title: string;
@@ -4143,6 +4157,7 @@ export type MessageTree = {
       high: string;
       medium: string;
       low: string;
+      warning: string;
       info: string;
     };
     integrationStatus: {
@@ -6201,6 +6216,9 @@ export const en: MessageTree = {
         noFigures: "This analysis has no profit and loss figures to build a SWOT from.",
         noItems: "No SWOT item came out of this analysis's figures.",
         failed: "The SWOT could not be created.",
+        judged: "Assessed in this CEO analysis: {items}.",
+        notJudged: "Not assessed: {items}.",
+        domainNames: { cfo: "Finance", cto: "Technology", cmo: "Marketing", chro: "HR", coo: "Operations", risk: "Risk", compliance: "Compliance" },
       },
       body: {
         risk: "risk",
@@ -6233,6 +6251,12 @@ export const en: MessageTree = {
         emptyState:
           "No live CEO results yet. Upload data and complete a CFO run, or synthesize from an active CFO job. Sample CSV paste has been removed from the default path.",
         synthesisFailed: "Synthesis failed",
+        notStored: {
+          no_company: "This analysis was not saved: your account has no company. It will be gone when you reload the page.",
+          read_only: "This analysis was not saved: your role is read-only. It will be gone when you reload the page.",
+          held_for_review: "This analysis is waiting for review. It becomes the company's summary once it is approved.",
+          failed: "This analysis could not be saved. It will be gone when you reload the page.",
+        },
         unknownError: "Unknown error",
         downloadBoardDeckPdf: "Download board deck PDF",
         downloadOnePagerPdf: "Download one-pager PDF",
@@ -6251,6 +6275,7 @@ export const en: MessageTree = {
       body: {
         totalSpend: "Total Spend",
         estWaste: "Est. Waste",
+        wasteAssumption: "Amounts are totals over every month in the bill. Waste is an estimate; assumption: 60% of test and development environment costs can be cut.",
         momChange: "MoM Change",
         drivers: "Drivers",
         services: "services",
@@ -6268,6 +6293,8 @@ export const en: MessageTree = {
         trendingUp: "Trending up",
         trendingDown: "Trending down",
         stable: "Stable",
+        notEnoughSprints: "Not enough sprints ({count}/{min})",
+        trendNoData: "No data",
         avgVelocity: "Avg Velocity",
         predictability: "Predictability",
         carryover: "Carryover",
@@ -6285,6 +6312,8 @@ export const en: MessageTree = {
         analyzing: "Analyzing…",
         runAnalysis: "Run CTO Analysis",
         healthScoreHeading: "Technology health score",
+        missingInputs: "Calculated with missing data. Not measured: {items}.",
+        missingInputNames: { infra: "cloud cost", infra_mom: "month-over-month cloud cost", tech_debt: "technical debt", incidents: "incidents", mttr: "time to resolve incidents", velocity: "sprint velocity", velocity_trend: "velocity trend" },
         healthLabels: {
           good: "Good",
           watch: "Needs monitoring",
@@ -6380,7 +6409,9 @@ export const en: MessageTree = {
         totalAttritions: "Total Attritions",
         voluntary: "Voluntary",
         earlyRate: "Early Departures (<6 mo)",
-        attritionCost: "Attrition Cost",
+        unknownTenure: "Length of service unknown for {count} of those who left; they are not in the early-departure rate.",
+        attritionCost: "Attrition Cost (estimate)",
+        attritionCostAssumption: "Attrition cost is an estimate — assumption: 75,000 TRY per person.",
         topDepartureReasons: "Top Departure Reasons",
         totalPayroll: "Total Payroll",
         avgSalary: "Avg Salary",
@@ -7901,6 +7932,9 @@ export const en: MessageTree = {
         "\"What happens if…?\" — How does a single triggering event affect every department?",
       disclaimer:
         "This screen is a scenario tool: cascade effects are calculated with generally accepted industry rules. They are not ratios measured from your historical data; the results are not a forecast but a \"where should I look if such an event happens\" checklist.",
+      assumptionNote:
+        "This screen is a scenario tool. The scores, durations and percentages are general assumptions; they were not calculated from your company data. Use the result to see where to look if such an event happens.",
+      assumed: "estimate — general assumption",
       triggers: {
         heading: "Trigger Scenario",
         cash_crisis: {
@@ -7996,6 +8030,11 @@ export const en: MessageTree = {
         label: "Natural Language",
         desc: "Ask a question like \"What happens if I hire 5 engineers?\"",
       },
+    },
+    actionResult: {
+      noAssumption: "no assumption entered",
+      noAssumptionHelp: "The optimistic and pessimistic results are calculated from your own assumption; none was entered, so only the base result exists.",
+      inFinance: "in the finance line",
     },
   },
   iliskiliTaraf: {
@@ -9597,6 +9636,7 @@ export const en: MessageTree = {
       high: "High",
       medium: "Medium",
       low: "Low",
+      warning: "Warning",
       info: "Info",
     },
     integrationStatus: {

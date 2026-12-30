@@ -2,6 +2,8 @@
 Tests for llm_structured.py — template-based fallback functions.
 No LLM key needed — all tests use _is_placeholder_key=True path.
 """
+import pytest
+
 from app.services.llm_structured import (
     ActionItem,
     CashFlowNarrative,
@@ -178,10 +180,17 @@ class TestPnLNarrativeTemplate:
         risk_severities = [r.severity for r in result.risks]
         assert "critical" in risk_severities
 
-    def test_benchmark_note_present(self):
-        result = _pnl_narrative_template(_pnl())
-        assert result.benchmark_note is not None
-        assert "%" in result.benchmark_note
+    @pytest.mark.parametrize("margins", [
+        {"gross_margin": 0.60, "net_margin": 0.60, "ebitda_margin": 0.60, "net_income": 400_000},
+        {"gross_margin": 0.30, "net_margin": 0.04, "ebitda_margin": 0.05, "net_income": 40_000},
+        {"gross_margin": 0.10, "net_margin": -0.20, "ebitda_margin": -0.10, "net_income": -200_000},
+    ])
+    def test_no_comparison_with_a_sector_nobody_measured(self, margins):
+        """A 60 % EBITDA margin was "near the sector average"; no sector figure reaches this function."""
+        result = _pnl_narrative_template(_pnl(**margins))
+        text = result.to_text().casefold()
+        assert not any(word in text for word in ("sektör", "ortalama", "medyan", "median")), text
+        assert result.benchmark_note is None
 
     def test_to_text_returns_string(self):
         result = _pnl_narrative_template(_pnl())

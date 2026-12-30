@@ -35,6 +35,8 @@ export interface CEOSwotView {
   opportunities: string[];
   threats: string[];
   strategic_priorities?: string[];
+  /** The domains the server had a measured figure for; absent = it named none. */
+  domains?: string[];
 }
 
 export interface CEOPriorityView {
@@ -66,7 +68,12 @@ export interface CEOView {
   strategic_priorities: CEOPriorityView[];
   decision_brief: DecisionBrief | null;
   error: string | null;
+  /** Why this run is not in the company record (it is gone after a reload); null when it is kept or not said. */
+  not_stored_reason: CEONotStoredReason | null;
 }
+
+export const CEO_NOT_STORED_REASONS = ["no_company", "read_only", "held_for_review", "failed"] as const;
+export type CEONotStoredReason = (typeof CEO_NOT_STORED_REASONS)[number];
 
 function str(v: unknown, fallback = ""): string {
   return typeof v === "string" ? v : fallback;
@@ -190,14 +197,21 @@ function normalizeCrossRisk(raw: Record<string, unknown>): CEORiskView | null {
   };
 }
 
-function normalizeSwot(raw: unknown): CEOSwotView | null {
+/** The server sends each item as `{text, ...}`; the demo sample and older results send the sentence itself. */
+function swotTexts(v: unknown): string[] {
+  return strList(Array.isArray(v) ? v.map((item) => (isRecord(item) ? item.text : item)) : v);
+}
+
+function normalizeSwot(raw: unknown, domains: unknown): CEOSwotView | null {
   if (!isRecord(raw)) return null;
   const view: CEOSwotView = {
-    strengths: strList(raw.strengths),
-    weaknesses: strList(raw.weaknesses),
-    opportunities: strList(raw.opportunities),
-    threats: strList(raw.threats),
+    strengths: swotTexts(raw.strengths),
+    weaknesses: swotTexts(raw.weaknesses),
+    opportunities: swotTexts(raw.opportunities),
+    threats: swotTexts(raw.threats),
   };
+  const judged = strList(domains);
+  if (judged.length > 0) view.domains = judged;
   const priorities = strList(raw.strategic_priorities);
   if (priorities.length > 0) view.strategic_priorities = priorities;
   const empty =
@@ -233,7 +247,7 @@ export function normalizeCEOResult(raw: unknown): CEOView | null {
   const cross_risks = records(raw.cross_risks)
     .map(normalizeCrossRisk)
     .filter((r): r is CEORiskView => r !== null);
-  const swot = normalizeSwot(raw.swot);
+  const swot = normalizeSwot(raw.swot, raw.swot_domains);
   const strategic_priorities = records(raw.strategic_priorities)
     .map(normalizePriority)
     .filter((p): p is CEOPriorityView => p !== null);
@@ -265,5 +279,6 @@ export function normalizeCEOResult(raw: unknown): CEOView | null {
     strategic_priorities,
     decision_brief,
     error,
+    not_stored_reason: CEO_NOT_STORED_REASONS.find((r) => r === raw.not_stored_reason) ?? null,
   };
 }

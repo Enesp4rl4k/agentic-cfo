@@ -36,14 +36,18 @@ from functools import partial
 from typing import Any
 
 from app.agents.ceo.board_deck_format import (
-    NO_DATA,
+    FINANCE_NOT_AVAILABLE,
     RISKS_NOT_ASSESSED,
     TECH_NOT_MEASURED,
+    _cloud_cost_text,
     _figure,
     _fmt_currency,
     _fmt_pct,
+    _impact_text,
+    _impacts_sentence,
     _margin_text,
     _or_no_data,
+    _outlook_sentence,
     _quantify_impact,
     _result_sentence,
     _runway_alert,
@@ -52,14 +56,17 @@ from app.agents.ceo.board_deck_format import (
     _score_cell,
     _score_line,
     _trend_arrow,
-    _vs_current,
+    _velocity_value,
+    _waste_text,
 )
 from app.agents.ceo.cross_risk_coverage import assessed_cross_risks
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
 from app.core.clock import business_month
 from app.core.log_safe import exc_summary
+from app.services.cloud_waste import tech_waste_amount
 from app.services.job_state import step_failed_message
 from app.services.runway_display import view_from_fin
+from app.services.tech_risk import SCALE_KEY, tech_score
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +140,9 @@ def _build_slides(
     # Unknown stays unknown (plan v6 §S0): no CTO run printed a made-up
     # "5.0/10 — Orta" tech score, and an unknown runway (profitable, or not
     # measured) printed "0.0 months" with a critical alert — on a board deck.
-    health_score: float | None = tech.get("overall_health_score")
+    health_score = tech_score(tech)
+    prev_health_score = tech_score(
+        {"overall_health_score": tech.get("prev_health_score"), SCALE_KEY: tech.get("prev_score_scale")})
     runway_view = view_from_fin(fin)
     revenue = fin.get("revenue_cents") or 0
     net_income = fin.get("net_income_cents") or 0
@@ -144,21 +153,12 @@ def _build_slides(
     )
     forecast_12m = fin.get("forecast_base_12m_cents") or 0
 
-    # Runway months an infra saving would buy back. Burn is routinely absent or
-    # zero on a first analysis, which made this a ZeroDivisionError (and, before
-    # that, a None multiplication) that took the whole deck down. No burn means
-    # no claim to make — omit the line rather than invent one.
-    monthly_burn = fin.get("monthly_burn_cents") or 0
-    runway_gain_months = (
-        int((tech.get("infra_waste_cents") or 0) / monthly_burn) if monthly_burn > 0 else 0
-    )
-
     # ── Slide 1: Company Health Dashboard ────────────────────────────────────
     momentum_revenue = _trend_arrow(revenue, fin.get("prev_revenue_cents"))
     momentum_margin = _trend_arrow(net_margin, fin.get("prev_net_margin"))
     momentum_health = (
-        _trend_arrow(health_score, tech.get("prev_health_score"))
-        if health_score is not None else None
+        _trend_arrow(health_score, prev_health_score)
+        if health_score is not None and prev_health_score is not None else None
     )
     health_value, health_label = _score_cell(health_score)
 
@@ -254,18 +254,20 @@ def _build_slides(
             {
                 "label": "12 Aylık Tahmin",
                 "value": fin_money(forecast_12m),
-                "sub": _vs_current(fin),
             },
         ],
-        "narrative": fin.get("narrative", "Finansal veriler mevcut. Detaylı analiz için CFO raporuna bakınız."),
+        "narrative": fin.get("narrative", "") if fin else FINANCE_NOT_AVAILABLE,
         "top_alerts": fin.get("top_alerts", [])[:2],
     })
 
     # ── Slide 3: Technology Health & Risk Matrix ────────────────────────────
-    infra_waste = tech.get("infra_waste_cents") or 0
-    infra_cost = tech.get("infra_cost_cents", 0)
+    # Both of a month when the bill's months are known, else both of the whole bill.
+    infra_waste = tech_waste_amount(tech)[0]
+    monthly_cost = tech.get("infra_cost_monthly_cents")
+    infra_cost = tech.get("infra_cost_cents", 0) if monthly_cost is None else monthly_cost
+    waste_text = _waste_text(tech)
     waste_opp = _quantify_impact(
-        "Cloud Tasarrufu", infra_waste, infra_cost * 0.05, "", is_cost=True
+        "Cloud Tasarrufu", infra_waste / 100, infra_cost / 100 * 0.05, "", is_cost=True
     )
 
     slides.append({
@@ -281,11 +283,11 @@ def _build_slides(
             },
             {
                 "label": "Cloud Harcaması",
-                "value": _fmt_currency(infra_cost),
+                "value": _cloud_cost_text(tech),
             },
             {
                 "label": "Cloud Israfı",
-                "value": _fmt_currency(infra_waste),
+                "value": waste_text,
                 "sub": waste_opp.get("opportunity", ""),
                 "confidence": waste_opp.get("confidence"),
             },
@@ -299,7 +301,7 @@ def _build_slides(
             },
             {
                 "label": "Hız Trendi",
-                "value": (tech.get("velocity_trend") or NO_DATA).capitalize(),
+                "value": _velocity_value(tech),
             },
         ],
         "narrative": (
@@ -324,9 +326,9 @@ def _build_slides(
                 "severity": r["severity"],
                 "urgency": r.get("urgency", "90 gün"),
                 "domains": r.get("domains", []),
-                "financial_impact": _fmt_currency(r.get("financial_impact_cents", 0)),
+                "financial_impact": _impact_text(r),
                 "action": r.get("recommended_action", "")[:120],
-                "confidence": r.get("confidence", 0.75),
+                "confidence": r.get("confidence"),
             }
             for i, r in enumerate(cross_risks[:6])
         ],
@@ -353,14 +355,14 @@ def _build_slides(
                 "timeline": p.get("urgency", "90 gün"),
                 "effort": p.get("effort", "orta"),
                 "impact": p.get("impact", "orta"),
-                "financial_impact": _fmt_currency(p.get("financial_impact_cents", 0)),
+                "financial_impact": _impact_text(p),
                 "rationale": p.get("rationale", "")[:150],
-                "confidence": p.get("confidence", 0.80),
+                "confidence": p.get("confidence"),
             }
             for i, p in enumerate(priorities[:5])
         ],
-        "narrative": f"İlk {min(5, len(priorities))} öncelik aciliyet ve mali etki ile sıralandı; "
-                     f"toplam tahmini etki: {_fmt_currency(sum(p.get('financial_impact_cents', 0) for p in priorities[:5]))}.",
+        "narrative": f"İlk {min(5, len(priorities))} öncelik aciliyet ve mali etki ile sıralandı."
+                     f"{_impacts_sentence(priorities[:5])}",
     })
 
     # ── Slide 6: 12-Month Outlook (Scenario Bands) ───────────────────────────
@@ -376,13 +378,11 @@ def _build_slides(
             },
             {
                 "label": "Iyimser Senaryo",
-                "value": fin_money(int(forecast_12m * 1.20)),
-                "sub": "(+20% if all priorities succeed)",
+                "value": fin_money(fin.get("forecast_optimistic_12m_cents")),
             },
             {
                 "label": "Kötümser Senaryo",
-                "value": fin_money(int(forecast_12m * 0.80)),
-                "sub": "(-20% if risks materialize)",
+                "value": fin_money(fin.get("forecast_pessimistic_12m_cents")),
             },
             {
                 "label": "Nakit Pisti",
@@ -396,15 +396,10 @@ def _build_slides(
             },
             {
                 "label": "Cloud Tasarrufu Potansiyeli",
-                "value": _fmt_currency(infra_waste),
-                **({"sub": f"Pisti +{runway_gain_months} ay getirir"} if runway_gain_months else {}),
+                "value": waste_text,
             },
         ],
-        "narrative": (
-            f"12 aylık temel tahmin: {fin_money(forecast_12m)}. "
-            f"{'Pisti kısıtı birinci dereceden risk.' if runway_view.level else 'Finansal trajektori stabil.'} "
-            f"{f'Cloud optimizasyonu pistiye {runway_gain_months} ay ekleyebilir.' if runway_gain_months else ''}"
-        ).strip(),
+        "narrative": _outlook_sentence(fin, fin_money(forecast_12m), runway_view),
     })
 
     return slides
@@ -437,9 +432,9 @@ def _build_one_page_summary(
         f"  • Aylık Kullanım:  {fin_money(fin.get('monthly_burn_cents'))}",
         "",
         "TEKNOLOJİ VE OPERASYONALLİK",
-        "  • Sağlık Skoru:    " + _score_line(tech.get("overall_health_score")),
-        f"  • Cloud Harcaması: {_fmt_currency(tech.get('infra_cost_cents'))}",
-        f"  • Cloud Israfı:    {_fmt_currency(tech.get('infra_waste_cents'))} (tasarruf fırsatı)",
+        "  • Sağlık Skoru:    " + _score_line(tech_score(tech)),
+        f"  • Cloud Harcaması: {_cloud_cost_text(tech)}",
+        f"  • Cloud Israfı:    {_waste_text(tech)}",
         f"  • Teknik Borç:     {_or_no_data(_figure(tech, 'debt_score'), '{:.1f}/10')}",
         f"  • MTTR:            {_or_no_data(tech.get('mttr_hours'), '{:.1f} saat')}",
         "",
@@ -448,23 +443,19 @@ def _build_one_page_summary(
 
     if cross_risks:
         for r in cross_risks[:4]:
-            impact = _fmt_currency(r.get("financial_impact_cents", 0))
-            lines.append(f"  • [{r['severity'].upper():^8}] {r['title']} (Mali etki: {impact})")
+            lines.append(f"  • [{r['severity'].upper():^8}] {r['title']} (Mali etki: {_impact_text(r)})")
     elif cross_risks is None:
         lines.append(f"  • {RISKS_NOT_ASSESSED}")
     else:
         lines.append("  • Tespit edilen çapraz alan riski yok.")
 
     lines += ["", "STRATEJİK ÖNCELIKLER (İlk 5)"]
-    total_roi = 0
     for p in priorities[:5]:
-        roi = p.get("financial_impact_cents", 0)
-        total_roi += roi
-        lines.append(f"  {p.get('rank', 0)}. [{p.get('owner_role','CEO'):^6}] {p['title']} → {_fmt_currency(roi)}")
+        lines.append(f"  {p.get('rank', 0)}. [{p.get('owner_role','CEO'):^6}] {p['title']} → {_impact_text(p)}")
+    if any(p.get("financial_impact_cents") for p in priorities[:5]):
+        lines.append("  Tutarların türü ve dönemi farklıdır; toplanmaz.")
 
     lines += [
-        "",
-        f"TOPLAM TAHMİNİ ETKİ (İlk 5 Öncelik): {_fmt_currency(total_roi)}",
         "",
         "─" * 80,
         f"Hazırlanma: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}",

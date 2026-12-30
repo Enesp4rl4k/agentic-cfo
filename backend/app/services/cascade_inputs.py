@@ -84,6 +84,8 @@ def baseline_from(block: dict[str, Any]) -> tuple[dict[str, Any], RunwayBasis]:
         out["runway_months"] = float(block["runway_months"])
     if block["status"] in (COMPUTED, NOT_BURNING) and block.get("avg_monthly_net_cents") is not None:
         out["monthly_burn"] = max(0, -int(block["avg_monthly_net_cents"]))
+    if out and block.get("currency"):
+        out["currency"] = str(block["currency"])  # what the cash and the burn above are in
     return out, basis_of(block)
 
 

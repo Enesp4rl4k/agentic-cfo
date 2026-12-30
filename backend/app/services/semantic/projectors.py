@@ -5,8 +5,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from app.services.agent_figures import marketing_figures, risk_score, sla_breach_rate
 from app.services.runway_display import runway_for_display
 from app.services.semantic.types import EvidenceRef, MetricPoint, MetricUnit
+from app.services.tech_risk import scale_of
+from app.services.velocity_trend import too_few_sprints
 
 
 def _now() -> str:
@@ -24,6 +27,7 @@ def _point(
     source_job_id: str | None = None,
     data_source: str = "agent",
     evidence: list[EvidenceRef] | None = None,
+    scale: str | None = None,
 ) -> MetricPoint | None:
     if value is None:
         return None
@@ -38,6 +42,7 @@ def _point(
         source_job_id=source_job_id,
         evidence_refs=evidence or [],
         data_source=data_source,
+        scale=scale,
     )
 
 
@@ -123,7 +128,7 @@ def project_from_cmo(
     campaigns = last_cmo.get("campaigns") or {}
     summary = last_cmo.get("cmo_summary") or {}
     refs = [EvidenceRef(source_type="cmo_result", job_id=job_id)]
-    cac = campaigns.get("blended_cac_cents") or campaigns.get("cac") or campaigns.get("overall_cac_cents")
+    cac = marketing_figures(last_cmo).cac_cents
     out: list[MetricPoint] = []
     for p in (
         _point("growth.overall_roas", campaigns.get("overall_roas") or summary.get("overall_roas"), "ratio", source_agent="cmo", source_job_id=job_id, evidence=refs),
@@ -147,6 +152,7 @@ def project_from_cto(
     debt = last_cto.get("tech_debt") or {}
     infra = last_cto.get("infra") or {}
     refs = [EvidenceRef(source_type="cto_result", job_id=job_id)]
+    trend = None if too_few_sprints(velocity) else velocity.get("velocity_trend") or velocity.get("trend")
     waste_pct = None
     total = infra.get("total_cost_cents")
     waste = infra.get("waste_estimate_cents")
@@ -155,8 +161,8 @@ def project_from_cto(
 
     out: list[MetricPoint] = []
     for p in (
-        _point("tech.health_score", summary.get("overall_health_score"), "score", source_agent="cto", source_job_id=job_id, evidence=refs),
-        _point("tech.velocity_trend", velocity.get("velocity_trend") or velocity.get("trend"), "string", source_agent="cto", source_job_id=job_id, evidence=refs),
+        _point("tech.health_score", summary.get("overall_health_score"), "score", source_agent="cto", source_job_id=job_id, evidence=refs, scale=scale_of(summary)),
+        _point("tech.velocity_trend", trend, "string", source_agent="cto", source_job_id=job_id, evidence=refs),
         _point("tech.debt_score", debt.get("debt_score"), "score", source_agent="cto", source_job_id=job_id, evidence=refs),
         _point("tech.infra_waste_pct", waste_pct, "percent", source_agent="cto", source_job_id=job_id, evidence=refs),
     ):
@@ -201,10 +207,9 @@ def project_from_coo(
         return []
     summary = last_coo.get("coo_summary") or {}
     bottlenecks = last_coo.get("bottlenecks") or last_coo.get("processes") or []
-    sla = last_coo.get("sla") or {}
     refs = [EvidenceRef(source_type="coo_result", job_id=job_id)]
     bn_count = len(bottlenecks) if isinstance(bottlenecks, list) else summary.get("bottleneck_count")
-    breach = sla.get("breach_rate") or summary.get("sla_breach_rate")
+    breach = sla_breach_rate(last_coo)
     out: list[MetricPoint] = []
     for p in (
         _point("ops.bottleneck_count", bn_count, "count", source_agent="coo", source_job_id=job_id, evidence=refs),
@@ -222,10 +227,9 @@ def project_from_risk(
 ) -> list[MetricPoint]:
     if not last_risk:
         return []
-    summary = last_risk.get("risk_summary") or last_risk.get("summary") or {}
     kris = last_risk.get("kris") or last_risk.get("kri") or []
     refs = [EvidenceRef(source_type="risk_result", job_id=job_id)]
-    score = summary.get("overall_score") or summary.get("risk_score") or last_risk.get("overall_score")
+    score = risk_score(last_risk)
     critical = 0
     if isinstance(kris, list):
         critical = sum(

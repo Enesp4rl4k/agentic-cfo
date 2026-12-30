@@ -51,10 +51,10 @@ interface RegulationsData {
 }
 
 interface ComplianceSummary {
-  overall_health_score: number; health_status: string;
+  overall_health_score: number | null; health_status: string | null; // null: nothing was measured
   component_scores: Record<string, number>;
   top_risks: { domain: string; severity: string; message: string }[];
-  critical_alert_count: number; warning_alert_count: number;
+  critical_alert_count: number | null; warning_alert_count: number | null;
   recommendations: Rec[]; narrative: string;
 }
 
@@ -310,6 +310,8 @@ export default function CompliancePage() {
   const policies   = result?.policies;
   const violations = result?.violations;
   const regulations = result?.regulations;
+  // A list with no rows has no coverage and no remediation rate.
+  const coverage = regulations?.total_requirements ? wholePct(regulations.compliance_coverage_pct) : "—";
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
@@ -392,18 +394,18 @@ export default function CompliancePage() {
           <div className="rounded-lg border border-border bg-card p-5 space-y-4">
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-3">
-                <span className="text-4xl font-bold tabular-nums">{summary.overall_health_score.toFixed(0)}</span>
+                <span className="text-4xl font-bold tabular-nums">{summary.overall_health_score?.toFixed(0) ?? "—"}</span>
                 <div className="flex flex-col gap-1">
                   <span className="text-xs text-muted-foreground">Health Score /100</span>
-                  <HealthBadge status={summary.health_status} />
+                  {summary.health_status && <HealthBadge status={summary.health_status} />}
                 </div>
               </div>
               <div className="flex flex-wrap gap-3 ml-auto text-center">
                 {[
-                  { label: "Critical Alerts",  value: summary.critical_alert_count, color: summary.critical_alert_count > 0 ? "text-red-600" : "text-emerald-600" },
-                  { label: "Warnings",          value: summary.warning_alert_count,  color: "text-amber-600" },
+                  { label: "Critical Alerts",  value: summary.critical_alert_count ?? "—", color: summary.critical_alert_count === null ? "text-foreground" : summary.critical_alert_count > 0 ? "text-red-600" : "text-emerald-600" },
+                  { label: "Warnings",          value: summary.warning_alert_count ?? "—",  color: summary.warning_alert_count === null ? "text-foreground" : "text-amber-600" },
                   { label: "Open Violations",   value: violations?.open_violations ?? "—", color: "text-foreground" },
-                  { label: "Reg. Coverage",     value: regulations ? wholePct(regulations.compliance_coverage_pct) : "—", color: "text-foreground" },
+                  { label: "Reg. Coverage",     value: coverage, color: "text-foreground" },
                 ].map(({ label, value, color }) => (
                   <div key={label} className="rounded-md border border-border px-4 py-2">
                     <p className={cn("text-xl font-bold", color)}>{value}</p>
@@ -452,7 +454,7 @@ export default function CompliancePage() {
                     { label: "Total",            value: violations.total_violations,                 color: "" },
                     { label: "Open",             value: violations.open_violations,                  color: violations.open_violations > 0 ? "text-amber-600" : "" },
                     { label: "Critical Open",    value: violations.critical_open,                    color: violations.critical_open > 0 ? "text-red-600" : "" },
-                    { label: "Remediation Rate", value: wholePct(violations.remediation_rate), color: violations.remediation_rate >= 80 ? "text-emerald-600" : "text-amber-600" },
+                    { label: "Remediation Rate", value: violations.total_violations ? wholePct(violations.remediation_rate) : "—", color: !violations.total_violations ? "" : violations.remediation_rate >= 80 ? "text-emerald-600" : "text-amber-600" },
                   ].map(({ label, value, color }) => (
                     <div key={label} className="rounded-md border border-border p-3 text-center">
                       <p className={cn("text-2xl font-bold", color)}>{value}</p>
@@ -492,7 +494,7 @@ export default function CompliancePage() {
 
           {/* Regulations */}
           {regulations && (
-            <Section title={`Regulations (${wholePct(regulations.compliance_coverage_pct)} coverage)`} icon={Scale}>
+            <Section title={`Regulations (${coverage} coverage)`} icon={Scale}>
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[

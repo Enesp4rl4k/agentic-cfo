@@ -125,4 +125,13 @@ describe("normalizeCHROResult", () => {
     expect(view.error).toBe("boom");
     expect(view.headcount).toBeNull();
   });
+
+  it("states how many leavers have no written length of service, and no early rate when none has", () => {
+    const view = normalizeCHROResult({
+      attrition: { total_departures: 3, early_departure_rate: null, unknown_tenure_count: 3 },
+    })!;
+    expect(view.attrition!.early_rate).toBeNull();
+    expect(view.attrition!.unknown_tenure).toBe(3);
+    expect(normalizeCHROResult(RAW)!.attrition!.unknown_tenure).toBe(0); // stored before the count existed
+  });
 });

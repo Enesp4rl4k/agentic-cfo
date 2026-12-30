@@ -45,6 +45,9 @@ export function InfraSection({ data }: { data: InfraData }) {
           </div>
         ))}
       </div>
+      {data.waste_estimate_cents > 0 && (
+        <p className="mb-3 text-xs text-muted-foreground">{t.roleDashboards.cto.body.wasteAssumption}</p>
+      )}
 
       <div className="mb-3">
         <p className="mb-2 text-xs font-medium text-muted-foreground">{t.roleDashboards.cto.body.topCostDrivers}</p>
@@ -135,7 +138,7 @@ export function IncidentSection({ data }: { data: IncidentData }) {
         {[
           { label: t.roleDashboards.cto.body.total,        value: data.total_incidents.toString() },
           { label: "MTTR",         value: data.mttr_hours !== null ? `${data.mttr_hours.toFixed(1)}h` : "N/A", warning: (data.mttr_hours ?? 0) > 4 },
-          { label: t.roleDashboards.cto.body.slaBreaches, value: `${data.sla_breach_count} (${formatShare(Number(data.sla_breach_pct.toFixed(0)) / 100, locale, 0)})`, warning: data.sla_breach_pct > 20 },
+          { label: t.roleDashboards.cto.body.slaBreaches, value: data.sla_breach_pct === null ? "N/A" : `${data.sla_breach_count} (${formatShare(Number(data.sla_breach_pct.toFixed(0)) / 100, locale, 0)})`, warning: (data.sla_breach_pct ?? 0) > 20 },
           { label: t.roleDashboards.cto.body.trend,        value: data.trend.charAt(0).toUpperCase() + data.trend.slice(1) },
         ].map((m) => (
           <div key={m.label} className="rounded-md bg-muted/40 p-3">
@@ -163,14 +166,27 @@ export function IncidentSection({ data }: { data: IncidentData }) {
 
 // ── Engineering Velocity ───────────────────────────────────────────────────────
 
+/** The fewest sprints a trend is computed from (`velocity_agent.MIN_TREND_SPRINTS`). */
+const MIN_TREND_SPRINTS = 6;
+
 export function VelocitySection({ data }: { data: VelocityData }) {
   const { t, locale } = useI18n();
+  // A report stored before the server stopped answering "flat" for too few sprints is caught by the count.
+  const tooFew = data.sprints_analyzed > 0 && data.sprints_analyzed < MIN_TREND_SPRINTS;
+  const trend = tooFew ? "" : data.velocity_trend;
+  const trendText = tooFew
+    ? t.roleDashboards.cto.body.notEnoughSprints
+        .replace("{count}", String(data.sprints_analyzed))
+        .replace("{min}", String(MIN_TREND_SPRINTS))
+    : trend
+      ? trend.charAt(0).toUpperCase() + trend.slice(1)
+      : t.roleDashboards.cto.body.trendNoData;
   return (
     <SectionCard title={t.roleDashboards.cto.sections.engineeringVelocity} icon={<Zap className="h-4 w-4 text-yellow-400" aria-hidden="true" />}>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: t.roleDashboards.cto.body.avgVelocity,   value: `${data.avg_velocity} ${t.roleDashboards.cto.body.pts}` },
-          { label: t.roleDashboards.cto.body.trend,          value: data.velocity_trend.charAt(0).toUpperCase() + data.velocity_trend.slice(1), icon: <TrendIcon trend={data.velocity_trend} /> },
+          { label: t.roleDashboards.cto.body.trend,          value: trendText, icon: trend ? <TrendIcon trend={trend} /> : null },
           { label: t.roleDashboards.cto.body.predictability, value: formatShare(data.predictability_score, locale, 0), warning: data.predictability_score < 0.70 },
           { label: t.roleDashboards.cto.body.carryover,      value: formatShare(data.carryover_ratio, locale, 0), warning: data.carryover_ratio > 0.20 },
         ].map((m) => (

@@ -75,29 +75,6 @@ async def _load_from_job(job_id: str, db: AsyncSession) -> dict[str, Any]:
     return row.data if row and isinstance(row.data, dict) else {}
 
 
-async def _load_from_org(org_id: str) -> dict[str, Any]:
-    """CompanyContext'ten tum agent sonuclarini yukle."""
-    try:
-        from app.services.company_context import get_company_context
-        ctx = await get_company_context(org_id)
-        if not ctx:
-            return {}
-        results = ctx.get("agent_results") or {}
-        cfo_r = results.get("cfo") or {}
-        return {
-            "pnl":      cfo_r.get("pnl") or {},
-            "cashflow": cfo_r.get("cashflow") or {},
-            "forecast": cfo_r.get("forecast") or {},
-            "chro_data": results.get("chro") or {},
-            "cto_data":  results.get("cto") or {},
-            "cmo_data":  results.get("cmo") or {},
-            "coo_data":  results.get("coo") or {},
-        }
-    except Exception as exc:
-        logger.debug("Org context yuklenemedi: %s", exc)
-        return {}
-
-
 # ── Endpoint'ler ───────────────────────────────────────────────────────────────
 
 @router.post("/swot/analyze")
@@ -185,34 +162,27 @@ async def swot_from_job(
 async def swot_from_org(
     req: SWOTFromOrgRequest,
     current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """
     CompanyContext'teki tum agent sonuclarindan SWOT uret.
     Tum C-Suite verilerini (CFO+CHRO+CTO+CMO+COO) kullanir.
     """
-    from app.agents.ceo.swot_agent import run_swot_from_context
+    from app.agents.ceo.swot_from_results import run_swot_from_results
+    from app.services.company_context import get_company_context
 
     # The organisation came from the request, never compared with the caller's.
     if not current_user_org_matches(current_user, req.org_id):
         raise HTTPException(status_code=404, detail="Kayıt bulunamadı.")
-    ctx = await _load_from_org(req.org_id)
-    if not ctx:
+    ctx = await get_company_context(req.org_id, db)
+    if not ctx.last_cfo_result and not ctx.last_cto_result:
         raise HTTPException(
             status_code=404,
             detail="Bu şirket için veri bulunamadı."
         )
 
     try:
-        result = await run_swot_from_context(
-            pnl=ctx.get("pnl"),
-            cashflow=ctx.get("cashflow"),
-            forecast=ctx.get("forecast"),
-            chro_data=ctx.get("chro_data"),
-            cto_data=ctx.get("cto_data"),
-            cmo_data=ctx.get("cmo_data"),
-            coo_data=ctx.get("coo_data"),
-            use_llm=req.use_llm,
-        )
+        result = await run_swot_from_results(ctx, use_llm=req.use_llm)
     except Exception:
         logger.exception("SWOT analizi (şirket verisinden) başarısız org=%s", current_user.org_id)
         raise HTTPException(

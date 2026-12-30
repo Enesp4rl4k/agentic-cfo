@@ -21,6 +21,8 @@ export interface SWOTData {
   threats:      string[];
   strategic_priorities?: string[];
   summary?: string;
+  /** The domains a carried result judged (`cfo`, `cto`, ...). */
+  domains?: string[];
 }
 
 // ── Quadrant config ───────────────────────────────────────────────────────────
@@ -181,6 +183,16 @@ export function SWOTWidget({ data, jobId, className }: SWOTWidgetProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState<string | null>(null);
 
+  function scopeNote(judged: string[] | undefined): string | null {
+    if (!judged) return null;
+    const names = Object.entries(copy.domainNames);
+    const list = (wanted: boolean) =>
+      names.filter(([key]) => judged.includes(key) === wanted).map(([, name]) => name).join(", ");
+    const rest = list(false);
+    const said = copy.judged.replace("{items}", list(true));
+    return rest ? `${said} ${copy.notJudged.replace("{items}", rest)}` : said;
+  }
+
   async function buildFromJob(id: string) {
     setLoading(true);
     setError(null);
@@ -198,6 +210,7 @@ export function SWOTWidget({ data, jobId, className }: SWOTWidgetProps) {
   const built = loaded !== null && loaded.jobId === jobId ? loaded : null;
   // `data` is read, not copied into state: a real result replaces the demo sample's items at once.
   const display = built ? built.swot : data ?? null;
+  const basis = built ? copy.basis : scopeNote(display?.domains);
   const emptyHint = built ? (built.ok ? copy.noItems : copy.noFigures) : jobId ? copy.readyHint : copy.emptyHint;
 
   return (
@@ -243,7 +256,7 @@ export function SWOTWidget({ data, jobId, className }: SWOTWidgetProps) {
       {/* SWOT grid */}
       {display && (
         <>
-          {built && <p className="text-xs text-muted-foreground">{copy.basis}</p>}
+          {basis && <p className="text-xs text-muted-foreground">{basis}</p>}
           <div className="grid grid-cols-2 gap-3">
             {QUADRANTS.map((q) => (
               <SWOTQuadrant

@@ -26,6 +26,7 @@
  * DomainPanel) normalizes exactly once.
  */
 
+import { hrHealth } from "@/lib/hr-health";
 import { isRecord, num } from "@/lib/wire";
 
 export interface CHROAlert {
@@ -49,6 +50,8 @@ export interface CHROAttritionView {
   total_departures: number;
   voluntary: number;
   early_rate: number | null;
+  /** Leavers whose length of service is not written; they are not in early_rate. */
+  unknown_tenure: number;
   /** lira */
   cost: number | null;
   top_reasons: Array<{ reason: string; count: number; pct: number }>;
@@ -182,6 +185,7 @@ function normalizeAttrition(
     total_departures: total,
     voluntary: Math.max(0, total - involuntary),
     early_rate: num(raw.early_departure_rate),
+    unknown_tenure: num(raw.unknown_tenure_count) ?? 0,
     cost: toLira(raw.estimated_replacement_cost ?? raw.cost_of_attrition),
     top_reasons,
     alerts: alertsOf(raw),
@@ -237,10 +241,9 @@ function normalizeCompensation(
 
 function normalizeSummary(
   raw: Record<string, unknown> | null | undefined,
+  score: number | null,
 ): CHROSummaryView | null {
   if (!isRecord(raw)) return null;
-  const score = num(raw.chro_health_score ?? raw.overall_hr_score);
-
   const top_risks = (Array.isArray(raw.top_risks) ? raw.top_risks : [])
     .filter(isRecord)
     .map((r) => ({
@@ -290,7 +293,7 @@ export function normalizeCHROResult(raw: RawCHROResult | null | undefined): CHRO
     : null;
 
   const compensation = normalizeCompensation(raw.compensation, headcountLevels);
-  const summary = normalizeSummary(raw.chro_summary);
+  const summary = normalizeSummary(raw.chro_summary, hrHealth(raw));
   const error = str(raw.error);
 
   if (headcount) {

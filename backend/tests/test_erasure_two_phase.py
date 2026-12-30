@@ -6,7 +6,6 @@ a request whose org id is gone never runs anything for "None"; Redis sweeps cann
 not released; retries are capped and visible."""
 from __future__ import annotations
 
-import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -21,6 +20,7 @@ from app.models.organization import Organization
 from app.services import org_erasure as svc
 from app.services.privacy import ephemeral, erasure_cleanup, erasure_flow
 from app.services.privacy.ephemeral import AgentMemoryDeleteError
+from tests.stepped_heartbeat import SteppedHeartbeat
 from tests.test_erasure_flow import ORG, _owner_company, _scheduled
 from tests.test_org_erasure import _insert
 
@@ -208,25 +208,32 @@ async def test_the_redis_sweep_deletes_one_tenants_keys_and_no_others(redis_fake
 
 async def test_a_live_erasure_keeps_renewing_its_claim_and_is_not_released(client, tmp_path: Path, monkeypatch) -> None:
     hdr, org, rid, _path = await _company_with_file(client, "tp5@example.com", tmp_path)
-    monkeypatch.setattr(erasure_flow, "STALE_CLAIM", timedelta(seconds=0.6))
-    monkeypatch.setattr(erasure_flow, "HEARTBEAT", timedelta(seconds=0.05))
+    assert erasure_flow.HEARTBEAT * 2 < erasure_flow.STALE_CLAIM  # one missed beat does not release a live run
+    stepped = SteppedHeartbeat()
+    monkeypatch.setattr(erasure_flow, "asyncio", stepped)
     real = erasure_flow.erase_org
+    runs: list[str] = []
     seen: dict[str, Any] = {}
 
-    async def slow(db, org_id, **kw):
-        await asyncio.sleep(1.2)  # twice the stale limit: only the heartbeat keeps the claim fresh
-        async with client._maker() as other:
-            seen["counts"] = await erasure_flow.execute_due(other)  # another executor looks in
-            seen["status"] = (await other.get(OrgErasureRequest, rid)).status
-        r = await client.post(f"{ORG}/{rid}/cancel", headers=hdr)
-        seen["cancel"] = r.status_code
+    async def long_run(db, org_id, **kw):
+        runs.append(org_id)
+        if len(runs) == 1:  # a second run means the claim was released: the assertions below say so
+            async with client._maker() as other:  # as if this run had outlived the stale limit since its claim
+                (await other.get(OrgErasureRequest, rid)).claimed_at = (
+                    datetime.now(UTC) - erasure_flow.STALE_CLAIM - timedelta(minutes=1))
+                await other.commit()
+            await stepped.beat()  # only the heartbeat makes the claim fresh again
+            async with client._maker() as other:
+                seen["counts"] = await erasure_flow.execute_due(other)  # another executor looks in
+                seen["status"] = (await other.get(OrgErasureRequest, rid)).status
+            seen["cancel"] = (await client.post(f"{ORG}/{rid}/cancel", headers=hdr)).status_code
         return await real(db, org_id, **kw)
 
-    monkeypatch.setattr(erasure_flow, "erase_org", slow)
+    monkeypatch.setattr(erasure_flow, "erase_org", long_run)
     async with client._maker() as executor:
         assert (await erasure_flow.execute_due(executor))["executed"] == 1
-    assert seen["status"] == "executing" and seen["counts"]["failed"] == 0  # not released, not re-run
-    assert seen["cancel"] == 409
+    assert seen["status"] == "executing" and not any(seen["counts"].values())  # not released, not re-run
+    assert runs == [org] and seen["cancel"] == 409
     assert await _intact(client, org) == 0 and await _records(client) == 1
 
 

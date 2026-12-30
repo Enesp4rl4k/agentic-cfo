@@ -1258,6 +1258,9 @@ export const tr: MessageTree = {
         noFigures: "Bu analizde SWOT çıkaracak gelir-gider rakamı yok.",
         noItems: "Bu analizin rakamlarından SWOT maddesi çıkmadı.",
         failed: "SWOT oluşturulamadı.",
+        judged: "Bu CEO analizinde değerlendirilen: {items}.",
+        notJudged: "Değerlendirilmeyen: {items}.",
+        domainNames: { cfo: "Finans", cto: "Teknoloji", cmo: "Pazarlama", chro: "İnsan kaynakları", coo: "Operasyon", risk: "Risk", compliance: "Uyumluluk" },
       },
       body: {
         risk: "risk",
@@ -1290,6 +1293,12 @@ export const tr: MessageTree = {
         emptyState:
           "Henüz canlı CEO sonucu yok. Veri yükleyip bir CFO analizini tamamlayın veya aktif bir CFO işinden özetleyin. Varsayılan yolda örnek CSV yapıştırma kaldırıldı.",
         synthesisFailed: "Özetleme başarısız oldu",
+        notStored: {
+          no_company: "Bu analiz kaydedilmedi: hesabınız bir şirkete bağlı değil. Sayfayı yenilediğinizde kaybolur.",
+          read_only: "Bu analiz kaydedilmedi: rolünüz salt okunur. Sayfayı yenilediğinizde kaybolur.",
+          held_for_review: "Bu analiz inceleme bekliyor. Onaylanınca şirketin özeti olur.",
+          failed: "Bu analiz kaydedilemedi. Sayfayı yenilediğinizde kaybolur.",
+        },
         unknownError: "Bilinmeyen hata",
         downloadBoardDeckPdf: "Board deck PDF indir",
         downloadOnePagerPdf: "One-pager PDF indir",
@@ -1308,6 +1317,7 @@ export const tr: MessageTree = {
       body: {
         totalSpend: "Toplam harcama",
         estWaste: "Tahmini israf",
+        wasteAssumption: "Tutarlar faturadaki bütün ayların toplamıdır. İsraf tahminidir; varsayım: test ve geliştirme ortamı maliyetinin %60'ı azaltılabilir.",
         momChange: "Aylık değişim",
         drivers: "Sürücüler",
         services: "servis",
@@ -1325,6 +1335,8 @@ export const tr: MessageTree = {
         trendingUp: "Yükseliyor",
         trendingDown: "Düşüyor",
         stable: "Sabit",
+        notEnoughSprints: "Yeterli sprint yok ({count}/{min})",
+        trendNoData: "Veri yok",
         avgVelocity: "Ortalama tempo",
         predictability: "Öngörülebilirlik",
         carryover: "Devreden iş",
@@ -1342,6 +1354,8 @@ export const tr: MessageTree = {
         analyzing: "Analiz yapılıyor…",
         runAnalysis: "CTO Analizini Başlat",
         healthScoreHeading: "Teknoloji sağlık puanı",
+        missingInputs: "Eksik veriyle hesaplandı. Ölçülmeyen: {items}.",
+        missingInputNames: { infra: "bulut maliyeti", infra_mom: "bulut maliyetinin aylık değişimi", tech_debt: "teknik borç", incidents: "olaylar", mttr: "olay çözüm süresi", velocity: "sprint hızı", velocity_trend: "hız eğilimi" },
         healthLabels: {
           good: "İyi",
           watch: "Takip edilmeli",
@@ -1437,7 +1451,9 @@ export const tr: MessageTree = {
         totalAttritions: "Toplam Çalışan Kaybı",
         voluntary: "Gönüllü",
         earlyRate: "Erken Ayrılma (<6 ay)",
-        attritionCost: "Çalışan Kaybı Maliyeti",
+        unknownTenure: "Ayrılanlardan {count} kişinin çalışma süresi bilinmiyor; erken ayrılma oranına katılmadı.",
+        attritionCost: "Çalışan Kaybı Maliyeti (tahmini)",
+        attritionCostAssumption: "Çalışan kaybı maliyeti tahmini — varsayım: kişi başı 75.000 TL.",
         topDepartureReasons: "Başlıca Ayrılma Nedenleri",
         totalPayroll: "Toplam Bordro",
         avgSalary: "Ortalama Maaş",
@@ -2958,6 +2974,9 @@ export const tr: MessageTree = {
         "\"Ne olursa ne olur?\" — Bir tetikleyici olay tüm departmanları nasıl etkiler?",
       disclaimer:
         "Bu ekran bir senaryo aracıdır: zincirleme etkiler, sektörde kabul gören genel kurallarla hesaplanır. Sizin geçmiş verinizden ölçülmüş oranlar değildir; sonuçlar bir tahmin değil, \"böyle bir olay olursa nereye bakmalıyım\" listesidir.",
+      assumptionNote:
+        "Bu ekran bir senaryo aracıdır. Puanlar, süreler ve oranlar genel varsayımdır; şirket verinizden hesaplanmadı. Sonucu, böyle bir olay olursa nereye bakacağınızı görmek için kullanın.",
+      assumed: "tahmini — genel varsayım",
       triggers: {
         heading: "Tetikleyici Senaryo",
         cash_crisis: {
@@ -3053,6 +3072,11 @@ export const tr: MessageTree = {
         label: "Doğal Dil",
         desc: "\"5 mühendis işe alırsam ne olur?\" tarzı soru sor",
       },
+    },
+    actionResult: {
+      noAssumption: "varsayım girilmedi",
+      noAssumptionHelp: "İyimser ve kötümser sonuç sizin varsayımınızla hesaplanır; girilmediği için yalnız baz sonuç var.",
+      inFinance: "finans satırında",
     },
   },
   iliskiliTaraf: {
@@ -4652,6 +4676,7 @@ export const tr: MessageTree = {
       high: "Yüksek",
       medium: "Orta",
       low: "Düşük",
+      warning: "Uyarı",
       info: "Bilgi",
     },
     integrationStatus: {

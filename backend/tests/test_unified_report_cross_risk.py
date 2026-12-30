@@ -8,7 +8,7 @@ import pytest
 from app.services.unified_report import _build_unified_html, build_unified_report
 
 FIN = {"revenue_cents": 100}
-TECH = {"overall_health_score": 4.0}
+TECH = {"overall_health_score": 4.0, "score_scale": "risk_0_10"}
 RISK = {"title": "Nakit ve altyapı", "severity": "high"}
 
 

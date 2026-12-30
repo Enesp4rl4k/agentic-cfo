@@ -14,6 +14,7 @@ from typing import Any
 from app.agents.chro.state import CHROState, CHROStepLog
 from app.agents.narrative_guard import labels_skipped_ai_step
 from app.core.financial import format_currency_try
+from app.services.agent_figures import ASSUMED_REPLACEMENT_COST_TRY, REPLACEMENT_COST_NOTE
 from app.services.job_state import step_failed_message
 
 logger = logging.getLogger(__name__)
@@ -84,17 +85,17 @@ def _parse_attrition_csv(csv_text: str) -> list[dict[str, Any]]:
             if departure_col and row.get(departure_col):
                 departure_date = _parse_datetime(row.get(departure_col))
 
-            # Tenure
-            tenure_months = 0
+            # Tenure: None when the file does not say. A written 0 is a known 0.
+            tenure_months: int | None = None
             if tenure_col and row.get(tenure_col):
                 try:
                     tenure_str = str(row.get(tenure_col)).replace(",", "").strip()
                     tenure_value = float(tenure_str)
                     if "year" in tenure_col.lower():
                         tenure_value *= 12
-                    tenure_months = int(tenure_value)
-                except (ValueError, TypeError):
-                    tenure_months = 0
+                    tenure_months = int(tenure_value) if tenure_value >= 0 else None
+                except (ValueError, TypeError, OverflowError):
+                    tenure_months = None
 
             # Replaced
             replaced = False
@@ -133,13 +134,14 @@ def _compute_attrition_metrics(departures: list[dict[str, Any]]) -> dict[str, An
     reasons = Counter(d["reason"] for d in departures)
     top_reasons = reasons.most_common(3)
 
-    # Tenure analysis
-    tenures = [d["tenure_months"] for d in departures if d["tenure_months"] > 0]
-    avg_tenure_months = int(sum(tenures) / len(tenures)) if tenures else 0
+    # Tenure analysis, over the departures whose tenure is known. An unwritten one used to count as an early departure.
+    tenures = [d["tenure_months"] for d in departures if d["tenure_months"] is not None]
+    avg_tenure_months = int(sum(tenures) / len(tenures)) if tenures else None
+    unknown_tenure_count = total_departures - len(tenures)
 
-    # Early departures (< 6 months)
-    early_departures = [d for d in departures if d["tenure_months"] < 6]
-    early_departure_rate = len(early_departures) / total_departures if total_departures > 0 else 0
+    # Early departures (< 6 months); no rate when nobody's tenure is known
+    early_count = sum(1 for t in tenures if t < 6)
+    early_departure_rate = round(early_count / len(tenures), 3) if tenures else None
 
     # Replaced rate
     replaced_count = len([d for d in departures if d["replaced"]])
@@ -158,17 +160,17 @@ def _compute_attrition_metrics(departures: list[dict[str, Any]]) -> dict[str, An
     ]
     involuntary_rate = len(involuntary) / total_departures if total_departures > 0 else 0
 
-    # Cost estimation (rough)
-    # Assuming avg replacement cost = 6-9 months salary for mid-level
-    replacement_cost_estimate = total_departures * 75_000 * 100  # ~75k per departure, in cents
+    # Not measured: a fixed amount per departure, said beside every place the total is shown.
+    replacement_cost_estimate = total_departures * ASSUMED_REPLACEMENT_COST_TRY * 100
 
     return {
         "total_departures": total_departures,
         "by_level": dict(by_level),
         "by_department": dict(by_dept),
         "avg_tenure_months": avg_tenure_months,
-        "early_departure_rate": round(early_departure_rate, 3),
-        "early_departures_count": len(early_departures),
+        "early_departure_rate": early_departure_rate,
+        "early_departures_count": early_count,
+        "unknown_tenure_count": unknown_tenure_count,
         "replaced_rate": round(replaced_rate, 3),
         "replaced_count": replaced_count,
         "involuntary_rate": round(involuntary_rate, 3),
@@ -184,10 +186,12 @@ def _build_attrition_alerts(metrics: dict[str, Any]) -> list[dict[str, str]]:
     alerts = []
 
     # High early departure rate
-    if metrics.get("early_departure_rate", 0) > 0.20:
+    if (metrics.get("early_departure_rate") or 0) > 0.20:
+        unknown = metrics.get("unknown_tenure_count") or 0
+        note = f" ({unknown} with unknown tenure not counted)" if unknown else ""
         alerts.append({
             "level": "critical",
-            "message": f"High early departures: {metrics['early_departure_rate']*100:.0f}% leave within 6 months — investigate onboarding"
+            "message": f"High early departures: {metrics['early_departure_rate']*100:.0f}% leave within 6 months{note} — investigate onboarding"
         })
 
     # Unbalanced replacement coverage
@@ -209,7 +213,8 @@ def _build_attrition_alerts(metrics: dict[str, Any]) -> list[dict[str, str]]:
     if cost > 1_000_000 * 100:  # > 1,000,000 lira
         alerts.append({
             "level": "warning",
-            "message": f"Estimated replacement cost: {format_currency_try(cost)} — consider retention programs"
+            "message": f"Ayrılan çalışanların yerini doldurma maliyeti: {format_currency_try(cost)} "
+                       f"({REPLACEMENT_COST_NOTE}). Çalışanı elde tutma programlarını değerlendirin."
         })
 
     return alerts
@@ -224,7 +229,7 @@ async def _generate_attrition_narrative(
     """Türkçe CHRO narrative — survival analysis bağlamıyla."""
     # Survival context
     survival_context = ""
-    if survival_result and survival_result.get("summary"):
+    if survival_result and (survival_result.get("summary") or {}).get("annual_attrition_pct") is not None:
         s = survival_result["summary"]
         survival_context = (
             f"\nSurvival analizi: yıllık ayrılma %{s.get('annual_attrition_pct', 0):.0f}, "
@@ -238,8 +243,11 @@ async def _generate_attrition_narrative(
             )
 
     total       = metrics.get("total_departures", 0)
-    tenure      = metrics.get("avg_tenure_months", 0)
-    early_rate  = metrics.get("early_departure_rate", 0)
+    tenure      = metrics.get("avg_tenure_months")
+    early_rate  = metrics.get("early_departure_rate")
+    unknown     = metrics.get("unknown_tenure_count") or 0
+    unknown_said = f"{unknown} kişinin çalışma süresi bilinmiyor; erken ayrılma hesabına katılmadı." if unknown else ""
+    tenure_said = "bilinmiyor" if tenure is None else f"{tenure:.0f} ay"
     involuntary = metrics.get("involuntary_departures_count", 0)
 
     try:
@@ -257,8 +265,9 @@ async def _generate_attrition_narrative(
                 "Rakamları Türkçe birimlerle kullan."
             ),
             prompt=(
-                f"Toplam ayrılma: {total} | Ort. kıdem: {tenure:.0f} ay | "
-                f"Erken ayrılma: %{early_rate*100:.0f}"
+                f"Toplam ayrılma: {total} | Ort. kıdem: {tenure_said} | "
+                f"Erken ayrılma: {'bilinmiyor' if early_rate is None else f'%{early_rate*100:.0f}'}"
+                + (f" | {unknown_said}" if unknown else "")
                 + survival_context
             ),
             max_tokens=600,
@@ -268,10 +277,13 @@ async def _generate_attrition_narrative(
 
     # Fallback rule-based narrative
     narrative_lines = [
-        f"Toplam {total} işten ayrılma analiz edildi. Ortalama kıdem: {tenure:.0f} ay."
+        f"Toplam {total} işten ayrılma analiz edildi. Ortalama kıdem: {tenure_said}."
     ]
 
-    if early_rate > 0:
+    if unknown:
+        narrative_lines.append(unknown_said)
+
+    if early_rate:
         narrative_lines.append(
             f"Erken ayrılma (<6 ay): ayrılmaların %{early_rate*100:.0f}'i."
         )

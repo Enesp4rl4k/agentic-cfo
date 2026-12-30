@@ -64,11 +64,30 @@ async def _cfo_report(job_id: str, db: AsyncSession) -> dict[str, Any]:
     return row.data if row and isinstance(row.data, dict) else {}
 
 
-async def _org_context(org_id: str, db: AsyncSession) -> tuple[dict[str, Any], dict[str, Any] | None]:
+async def _org_context(org_id: str, db: AsyncSession) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The organisation's last CFO report, and what the bridge takes beside it: the risk and domain results."""
     from app.services.company_context import get_company_context
 
     ctx = await get_company_context(org_id, db)
-    return (getattr(ctx, "last_cfo_result", None) or {}), getattr(ctx, "last_risk_result", None)
+    return (getattr(ctx, "last_cfo_result", None) or {}), {
+        "risk_result": getattr(ctx, "last_risk_result", None),
+        **{f"{d}_data": getattr(ctx, f"last_{d}_result", None) for d in ("chro", "cto", "cmo", "coo")},
+    }
+
+
+async def _analysis(
+    cfo: dict[str, Any], beside: dict[str, Any], org_id: str | None, db: AsyncSession, max_cascades: int, only_red: bool,
+) -> dict[str, Any]:
+    """The bridge over the company's proven cash and burn; the basis they rest on travels with the answer."""
+    from app.agents.orchestration.risk_cascade_bridge import run_risk_cascade_analysis
+    from app.services.cascade_inputs import measured_baseline_with_basis
+
+    measured, basis = await measured_baseline_with_basis(db, org_id) if org_id else ({}, None)
+    report = await run_risk_cascade_analysis(
+        pnl=cfo.get("pnl"), cashflow=cfo.get("cashflow"), forecast=cfo.get("forecast"),
+        measured=measured, max_cascades=max_cascades, only_red=only_red, **beside,
+    )
+    return {**report, "baseline_basis": basis.to_dict() if basis is not None else None}
 
 
 @router.post("/risk-cascade/analyze")
@@ -90,17 +109,13 @@ async def risk_cascade_from_job(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    from app.agents.orchestration.risk_cascade_bridge import run_risk_cascade_analysis
-
     job = await load_owned_job(db, req.job_id, current_user)
     data = await _cfo_report(job.id, db)
     if not data:
         raise HTTPException(status_code=404, detail="Bu analiz için mali analiz raporu yok.")
-    risk_result = (await _org_context(str(job.org_id), db))[1] if job.org_id else None
-    return await run_risk_cascade_analysis(
-        pnl=data.get("pnl"), cashflow=data.get("cashflow"), forecast=data.get("forecast"),
-        risk_result=risk_result, max_cascades=req.max_cascades, only_red=req.only_red,
-    )
+    org_id = str(job.org_id) if job.org_id else None
+    beside = (await _org_context(org_id, db))[1] if org_id else {}
+    return await _analysis(data, beside, org_id, db, req.max_cascades, req.only_red)
 
 
 @router.post("/risk-cascade/from-org")
@@ -109,12 +124,7 @@ async def risk_cascade_from_org(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    from app.agents.orchestration.risk_cascade_bridge import run_risk_cascade_analysis
-
     if not current_user_org_matches(current_user, req.org_id):
         raise HTTPException(status_code=404, detail="Kayıt bulunamadı.")
-    cfo, risk_result = await _org_context(req.org_id, db)
-    return await run_risk_cascade_analysis(
-        pnl=cfo.get("pnl"), cashflow=cfo.get("cashflow"), forecast=cfo.get("forecast"),
-        risk_result=risk_result, max_cascades=req.max_cascades, only_red=req.only_red,
-    )
+    cfo, beside = await _org_context(req.org_id, db)
+    return await _analysis(cfo, beside, req.org_id, db, req.max_cascades, req.only_red)

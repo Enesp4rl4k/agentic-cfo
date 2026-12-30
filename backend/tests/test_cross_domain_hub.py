@@ -29,7 +29,7 @@ def test_unknown_runway_is_not_twelve_months() -> None:
 
 def test_real_results_produce_insights_with_named_evidence() -> None:
     chro = {"attrition": {"total_departures": 5}, "headcount": {"total_headcount": 10},
-            "chro_summary": {"chro_health_score": 4.0}}
+            "chro_summary": {"chro_health_score": 4.0, "score_scale": "health_0_10"}}
     r = CrossDomainHub(
         domain_results={"chro": chro},
         forecast={"scenarios": {"base": {"runway_months": 3}}},
@@ -48,7 +48,7 @@ def test_health_lists_its_components_and_needs_two() -> None:
         "coo": {"coo_summary": {"overall_ops_score": 6.0}},
         "audit": {"audit_summary": {"audit_health_score": 80.0}},
     }).run()
-    assert two.overall_health_score == 70.0
+    assert two.overall_health_score == 60.0     # the operations score counts problems: 6 of 10 is a health of 40
     assert {c["alan"] for c in two.health_components} == {"coo", "audit"}
 
 

@@ -77,8 +77,7 @@
           },
           {
             "label": "12 Aylık Tahmin",
-            "value": "₺5.0M",
-            "sub": "vs. Cari: +3.7%"
+            "value": "₺5.0M"
           }
         ],
         "narrative": "Finansal veriler mevcut. Detaylı analiz için CFO raporuna bakınız.",
@@ -135,7 +134,7 @@
         "subtitle": "Aciliyet ve Mali Etki ile Sıralandı",
         "chart_type": "priority_matrix",
         "priorities": [],
-        "narrative": "İlk 0 öncelik aciliyet ve mali etki ile sıralandı; toplam tahmini etki: —."
+        "narrative": "İlk 0 öncelik aciliyet ve mali etki ile sıralandı."
       },
       {
         "slide_number": 6,

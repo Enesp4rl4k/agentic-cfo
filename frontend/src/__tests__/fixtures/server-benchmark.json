@@ -71,10 +71,10 @@
       "company_value": 0.4,
       "percentile_position": "top_25",
       "vs_median_pct": 60.0,
-      "interpretation": "%40.0 olan gider/ciro oranıınız sektörün en iyi %25'inde. Sektör ortalamasının %60 üstünde.",
-      "recommendation": "Lider konumunuzu koruyun, rakip girişine karşı önlem alın."
+      "interpretation": "",
+      "recommendation": ""
     }
   },
-  "overall_score": 3.0,
-  "overall_label": "Sektörün üstünde"
+  "overall_score": 2.25,
+  "overall_label": "Sektör ortalamasında"
 }
