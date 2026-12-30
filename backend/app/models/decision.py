@@ -41,6 +41,9 @@ class DecisionKind(StrEnum):
     # The system re-read a statement's balance chain after a person answered its held rows: what it
     # now proves (or why not), linking the answers that caused it.
     BALANCE_REVERIFICATION = "balance_reverification"
+    # A line an earlier reading of a document booked as money, which today's reading holds as a possible carried balance or
+    # total: taken out of the totals until it is answered, and counted again when a person says it is a movement.
+    EARLIER_READING = "earlier_reading"
     # A person says whether two bank statements nothing links belong to one account (or not): what the
     # opening cash adds up and what the runway counts from.
     ACCOUNT_IDENTITY = "account_identity"
@@ -136,6 +139,7 @@ DECISION_READ: dict[DecisionKind, ReadClass] = {
     _K.HELD_RUN_RELEASE: _R.MEMBER,
     _K.HELD_ROW_RESOLUTION: _R.MEMBER,
     _K.BALANCE_REVERIFICATION: _R.MEMBER,
+    _K.EARLIER_READING: _R.MEMBER,
     _K.ACCOUNT_IDENTITY: _R.MEMBER,
     _K.OWN_TRANSFER: _R.MEMBER,
     _K.BASE_CURRENCY_CONFIRMATION: _R.MEMBER,

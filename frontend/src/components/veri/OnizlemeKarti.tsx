@@ -270,7 +270,7 @@ export function OnizlemeKarti({
       currency: b.para, opening: para(b.acilis), movements: para(b.hareket_toplami), expected: para(b.beklenen_kapanis),
       closing: para(b.kapanis), difference: para(b.fark), counted: b.adim?.sayilan,
     });
-    const dahil = bekleyenDahilMetni({ bekleyen_dahil: b.bekleyen_dahil } as OnizlemeMutabakat, o);
+    const dahil = bekleyenDahilMetni(b.bekleyen_dahil, o);
     return (
       <li>
         <span className={b.durum === "tutmuyor" ? "font-medium text-warning" : undefined}>
@@ -289,11 +289,9 @@ export function OnizlemeKarti({
     // The server sends plain decimals ("10000.00"): written as amounts in the reader's locale, with the currency.
     const para = (v: string | null | undefined) => formatAmountText(v, m.para, yerel);
     const degerler = { currency: m.para ?? "", opening: para(m.acilis), movements: para(m.hareket_toplami), closing: para(m.kapanis), difference: para(m.fark) };
-    const dahil = bekleyenDahilMetni(m, o);
     return (
       <li>
         <span className={m.durum === "tutmuyor" ? "font-medium text-warning" : undefined}>{satirBasi(doldur(m.para ? r[m.durum] : r[m.durum].replace(/^\{currency\}:\s*/, ""), { ...degerler, expected: para(m.beklenen_kapanis) }), yerel)}</span>
-        {dahil && <span className="mt-0.5 block text-xs text-muted-foreground">{dahil}</span>}
       </li>
     );
   }

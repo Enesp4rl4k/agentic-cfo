@@ -61,7 +61,7 @@ REASON_TEXT: dict[str, str] = {
     "balance_mismatch": "bakiye ile uyuşmuyor",
     "balance_outside_chain": "bakiye zincirinin dışında kalan satır",
     "balance_chain_start": "ekstrenin ilk satırı: öncesinde karşılaştıracak bakiye olmadığı için giriş mi çıkış mı olduğu doğrulanamadı. Siz giriş ya da çıkış seçip kabul edebilir, ya da satırı reddedebilirsiniz.",
-    "summary_suspect": "özet satırı olabilir",
+    "summary_suspect": "toplam satırı gibi görünüyor",
     "opening_or_deposit": "Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir giriş mi?",
     "opening_or_withdrawal": "Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir çıkış mı?",
     "opening_or_movement": "Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir hareket mi?",
@@ -201,6 +201,7 @@ def describe(row: HeldTransaction, filename: str | None = None) -> dict[str, Any
             else REASON_TEXT.get(r, r)
             for r in reasons
         ],
+        "summary_evidence": p.get("summary_evidence"),  # why it looks like a total (`supheli_satir`); None when a reader said so
         "confidence": confidence,                       # None = unknown; never a made-up number
         "confidence_label": label(confidence),
         "amount_cents": p.get("amount_cents"),

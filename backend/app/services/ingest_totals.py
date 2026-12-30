@@ -43,4 +43,6 @@ async def with_totals(db: AsyncSession, job: AnalysisJob, ingest: dict[str, Any]
         "held_duplicates": by_status.get("possible_duplicate", 0),
         "excluded": by_status.get("excluded", 0),
         "already": int((meta.get("ledger") or {}).get("already") or 0),
+        # Lines an earlier reading of this document had booked: taken out while they wait, or left in (`eski_okuma`).
+        **{k: n for k in ("eski_okuma_ayrilan", "eski_okuma_kalan") if (n := int((meta.get("ledger") or {}).get(k) or 0))},
     }}

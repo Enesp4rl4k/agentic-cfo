@@ -226,12 +226,16 @@ async def _olasi_mukerrer(
     return bolum, {i for i in bulunan if i < len(kabul)}, {i - len(kabul) for i in bulunan if i >= len(kabul)}
 
 
-def _mutabakat(hazir: Hazir, kabul: list[dict[str, Any]], bekleyen: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _mutabakat(
+    hazir: Hazir, kabul: list[dict[str, Any]], bekleyen: list[dict[str, Any]], soruda: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
     if hazir.mt940 is not None:
         return [dict(m) for m in hazir.mt940.mutabakat]
     if hazir.tablo is None:
         return []
-    sonuc = kontrol(beyanlar(hazir.tablo), [*kabul, *bekleyen], lambda r: _satir_no(r, hazir))
+    # A row the "same account?" question holds waits like any other: no verdict before its answer.
+    satirlar = [*kabul, *bekleyen, *({**r, "hold_reasons": ["account_question"]} for r in soruda)]
+    sonuc = kontrol(beyanlar(hazir.tablo), satirlar, lambda r: _satir_no(r, hazir))
     return [sonuc] if sonuc is not None else []
 
 
@@ -308,7 +312,7 @@ async def _ekstre_onizle(
         "hesap": {"bilinen": hesap is not None, "ipucu": mask(hesap)},
         "tarih_araligi": {"ilk": gunler[0], "son": gunler[-1]} if gunler else None,
         "bakiye_zinciri": counts.get("balance_check"),
-        "mutabakat": _mutabakat(hazir, kabul, bekleyen),
+        "mutabakat": _mutabakat(hazir, sayilan, bekleyen, soruda),
         "dosya_toplamlari": dosya_toplamlari(sayilan, [*bekleyen, *soruda]),
         "bakiye_sutunu": bakiye_sutunu(hazir, sayilan, [*bekleyen, *soruda], lambda r: _satir_no(r, hazir)) if tanima.tur == S.BANKA_EKSTRESI else None,
         "ornek": [{"tarih": _gun(r) or None, "aciklama": str(r.get("description") or "")[:80], "tutar_kurus": r.get("amount_cents"),

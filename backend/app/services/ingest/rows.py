@@ -375,7 +375,7 @@ def hareket_siniflari(rows: list[dict[str, str]]) -> tuple[list[int], set[int], 
     rows around it, and its date or amount is never evidence for how the file writes dates and numbers.
     A line is a summary line only if it is structurally one: its WHOLE description is a summary phrase and it has no
     date or carries no amount. "Toplam fatura ödemesi" is a payment. A phrase line that has a date AND an amount is a
-    transaction; if it does not fit the balance chain it is held ("özet satırı olabilir"), never skipped. A carry-over whose
+    transaction; if it does not fit the balance chain it is held ("toplam satırı gibi görünüyor"), never skipped. A carry-over whose
     amount is its own balance IS skipped, and a first row that may be one waits for a question (`devir.devir_siniflari`).
     """
     uncoded = [i for i, r in enumerate(rows) if not _kodlu_mu(r)]

@@ -112,9 +112,9 @@ async def test_gercek_tarayici_kosusundaki_dosya_tek_bozuk_tarih() -> None:
     assert (m["durum"], m["satirlar"], m["belirsiz_satir"]) == ("hesaplanamadi", [10], 1)
 
 
-async def test_tarihi_okunamayan_ama_zincire_uyan_satir_yalniz_tarih_nedeniyle_bekler_ve_mutabakata_girer() -> None:
-    """Gerçek bir işlem, tarihi yanlış yazılmış: bakiye zinciri tutar, satır TEK nedenle bekler, fark hesaplanır ve
-    bekleyen satırın toplama girdiği söylenir (satır kabul edilmemiş olsa da dosyanın kendi rakamları birbiriyle karşılaştırılır)."""
+async def test_tarihi_okunamayan_ama_zincire_uyan_satir_yalniz_tarih_nedeniyle_bekler_ve_hukmu_erteler() -> None:
+    """Gerçek bir işlem, tarihi yanlış yazılmış: bakiye zinciri tutar, satır TEK nedenle bekler. Yanıtlanana kadar
+    "tutuyor" da "tutmuyor" da denmez; kaç satırın, hangisinin beklendiği söylenir (inceleme #326, S2)."""
     rows = dosya_satirlari("borc_alacak")
     ilk = next(i for i, r in enumerate(rows) if r and r[0] == "04.02.2026")
     rows[ilk][0] = "31.02.2026"
@@ -122,7 +122,7 @@ async def test_tarihi_okunamayan_ama_zincire_uyan_satir_yalniz_tarih_nedeniyle_b
     assert (p["sayilar"]["kabul"], p["sayilar"]["bekleyen"]) == (len(HAREKETLER) - 1, 1)
     assert [r["nedenler"] for r in p["bekleyen"]["satirlar"]] == [["date_unreadable"]]
     (m,) = p["mutabakat"]
-    assert m["durum"] == "tutuyor" and m["bekleyen_dahil"] == {"adet": 1, "satirlar": [ilk + 1]}
+    assert (m["durum"], m["neden"], m["bekleyen_satir"], m["satirlar"]) == ("hesaplanamadi", "yanit_bekleyen_satir_var", 1, [ilk + 1])
 
 
 # ── MT940: bir :61: satırı bozuksa ekstre kaybolmaz ──────────────────────────────────────────────────────────────

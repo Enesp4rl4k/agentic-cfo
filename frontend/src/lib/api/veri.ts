@@ -151,10 +151,10 @@ export interface OnizlemeMutabakat {
   kalan_satir?: number;
   /** On `hesaplanamadi` (table files): how many rows have an unknown direction or amount. */
   belirsiz_satir?: number;
+  /** On `hesaplanamadi`: how many rows wait for a person's answer (no verdict before they are answered). */
+  bekleyen_satir?: number;
   /** On `hesaplanamadi` (MT940): how many movements could not be read. */
   okunamayan?: number;
-  /** Held rows that were still added up, named: the check compares the file's own figures with each other. */
-  bekleyen_dahil?: { adet: number; satirlar: number[] };
 }
 
 export interface OnizlemeUyari {

@@ -113,19 +113,13 @@
      "metin": "Kapanış Bakiyesi: 18.896,19"
     }
    ],
-   "bekleyen_dahil": {
-    "adet": 1,
-    "satirlar": [
-     9
-    ]
-   },
-   "para": "TRY",
-   "acilis": "10000.00",
-   "hareket_toplami": "8896.19",
-   "kapanis": "18896.19",
-   "fark": "0.00",
-   "beklenen_kapanis": "18896.19",
-   "durum": "tutuyor"
+   "durum": "hesaplanamadi",
+   "neden": "yanit_bekleyen_satir_var",
+   "satirlar": [
+    9
+   ],
+   "kalan_satir": 0,
+   "bekleyen_satir": 1
   }
  ],
  "ornek": [
