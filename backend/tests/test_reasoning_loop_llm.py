@@ -198,7 +198,10 @@ async def test_a_type_error_in_the_call_path_is_not_treated_as_llm_unavailable(m
     assert not any(result.answer.startswith(n) for n in AI_STEP_SKIPPED.values()), "a bug is not 'AI step skipped'"
     assert result.llm["failures"] and all(f.endswith(":TypeError") for f in result.llm["failures"])
     assert result.llm["unavailable"] == []
-    errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    # Only this module's records: `caplog` also sees every other logger in the process, and an ERROR that has nothing
+    # to do with this run (SQLAlchemy's pool reporting, at garbage collection, a connection an earlier test left
+    # open) must not decide this test. An unexpected ERROR from the reasoning loop itself still fails it.
+    errors = [r for r in caplog.records if r.name == rl.logger.name and r.levelno >= logging.ERROR]
     assert errors and all("TypeError" in r.getMessage() for r in errors)
     assert rl.fallback_counts().get("think:failure:TypeError") == 1
     assert rows and {r["error"] for r in rows} == {"TypeError:fallback"}
