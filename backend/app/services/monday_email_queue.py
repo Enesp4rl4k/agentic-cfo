@@ -22,14 +22,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.core import degraded
 from app.core.clock import business_today, business_tz
-from app.core.currency_totals import fmt_money, normalise
+from app.core.currency_totals import fmt_money, normalise, split_by_currency
 from app.core.turkish import long_date
 from app.models.open_item import OpenItem
 from app.models.outbox_message import OutboxMessage
 from app.services import mail_text, outbox
 from app.services.essential_obligations import missing_essentials, missing_phrase_tr
 from app.services.held_rows import REASON_TEXT, pending_rows
+from app.services.ingest.currencies import is_currency_code
 from app.services.monday_email import (
     QUESTIONS_SHOWN,
     Balance,
@@ -52,12 +54,25 @@ def week_key(day: date) -> str:
     return f"{year}-W{week:02d}"
 
 
+def week_start(day: date) -> date:
+    """The Monday of `day`'s week: the day the e-mail is written for."""
+    return day - timedelta(days=day.weekday())
+
+
 async def opted_in(db: AsyncSession, org_id: str, addresses: list[str]) -> list[str]:
     """Of these recipients, those who turned the e-mail on. Nobody can yet: the choice has no column."""
     return []
 
 
 # ── facts ────────────────────────────────────────────────────────────────────
+
+
+def _code(value: Any) -> str:
+    """A currency as the e-mail may print it: a known ISO 4217 code, else "" (written "para birimi bilinmiyor").
+
+    The stored value is whatever a file or a person gave; only a code from the fixed list reaches the text."""
+    code = normalise(value) if isinstance(value, str) else ""
+    return code if is_currency_code(code) else ""
 
 
 def _payment(row: dict[str, Any], currency: str) -> Payment:
@@ -91,22 +106,27 @@ async def _other_currency_payments(db: AsyncSession, org_id: str, cur: str, anch
     items = (await db.execute(
         select(OpenItem).where(OpenItem.org_id == org_id, OpenItem.status == "open", OpenItem.direction == "payable")
     )).scalars().all()
-    for item in items:
-        code, remaining = normalise(item.currency), item.amount_cents - item.paid_cents
-        on = moved.get(item.id) or item.due_date
-        if code in ("", cur) or remaining <= 0 or on is None or on > week_end:
-            continue
-        overdue = on < anchor
-        out.append(Payment(
-            code, remaining, on.isoformat(), _INSTRUMENT_LABELS.get(str(item.instrument), "Fatura ödemesi"),
-            note="vadesi geçmiş" if overdue else "",
-        ))
-    for code in await other_currency_projections(db, org_id, cur, anchor, 1):
-        recurring = project_recurring_obligations(await detect_recurring_obligations(db, org_id, code), anchor, 1)
-        out += [Payment(code, r.amount_cents, r.expected_date.isoformat(), "Düzenli ödeme", estimated=True)
-                for r in recurring if r.expected_date <= week_end]
-        out += [Payment(code, t.amount_cents, t.expected_date.isoformat(), t.title, estimated=True)
-                for t in await project_tax_obligations(db, org_id, anchor, 1, code) if t.expected_date <= week_end]
+    # Each payment stays one line under its own currency: nothing here is added, within a currency or across.
+    _, others = split_by_currency(items, cur)
+    for stored, group in others.items():
+        if not stored:
+            continue  # an item that names no currency
+        for item in group:
+            remaining = item.amount_cents - item.paid_cents
+            on = moved.get(item.id) or item.due_date
+            if remaining <= 0 or on is None or on > week_end:
+                continue
+            out.append(Payment(
+                _code(stored), remaining, on.isoformat(), _INSTRUMENT_LABELS.get(str(item.instrument), "Fatura ödemesi"),
+                note="vadesi geçmiş" if on < anchor else "",
+            ))
+    for stored in await other_currency_projections(db, org_id, cur, anchor, 1):
+        code = _code(stored)
+        recurring = project_recurring_obligations(await detect_recurring_obligations(db, org_id, stored), anchor, 1)
+        out.extend(Payment(code, r.amount_cents, r.expected_date.isoformat(), "Düzenli ödeme", estimated=True)
+                   for r in recurring if r.expected_date <= week_end)
+        out.extend(Payment(code, t.amount_cents, t.expected_date.isoformat(), t.title, estimated=True)
+                   for t in await project_tax_obligations(db, org_id, anchor, 1, stored) if t.expected_date <= week_end)
     return out
 
 
@@ -121,7 +141,7 @@ def held_sentence(payload: dict[str, Any]) -> str:
         when = "tarihi bilinmeyen "
     cents = payload.get("amount_cents")
     if isinstance(cents, int) and cents:
-        code = "" if payload.get("currency_assumed") else normalise(payload.get("currency"))
+        code = "" if payload.get("currency_assumed") else _code(payload.get("currency"))
         amount = f"{fmt_money(abs(cents), code)}{'' if code else ' (para birimi bilinmiyor)'} tutarındaki"
     else:
         amount = "tutarı bilinmeyen"
@@ -140,18 +160,22 @@ async def gather(db: AsyncSession, org_id: str, *, anchor: date) -> EmailData:
     radar = await compute_cash_radar(db, org_id, anchor_date=anchor)
     limit = get_settings().radar_balance_stale_after_days
     opening, cur = radar.opening_cash, radar.currency
+    shown = _code(cur)
 
     balances = [
-        Balance(cur, opening.balance_cents, opening.as_of, opening.stale, opening.basis == "assumed")
-        if opening else Balance(cur, None)
+        Balance(shown, opening.balance_cents, opening.as_of, opening.stale, opening.basis == "assumed")
+        if opening else Balance(shown, None)
     ]
+    held_currencies = {cur}
     for o in radar.other_currency_balances:
         as_of = str(o["as_of"])[:10]
         age = (anchor - date.fromisoformat(as_of)).days
-        balances.append(Balance(str(o["currency"]), int(o["balance_cents"]), as_of, age > limit))
-    held_currencies = {b.currency for b in balances}
-    balances += [Balance(str(t["currency"]), None) for t in radar.other_currency_totals
-                 if t["currency"] not in held_currencies]
+        balances.append(Balance(_code(o["currency"]), int(o["balance_cents"]), as_of, age > limit))
+        held_currencies.add(str(o["currency"]))
+    # No balance is known for these: one line per code, and one for every stored value that is not a code.
+    unheld = dict.fromkeys(_code(t["currency"]) for t in radar.other_currency_totals
+                           if t["currency"] not in held_currencies)
+    balances.extend(Balance(code, None) for code in unheld)
     notes = []
     if radar.base_state == "ambiguous":
         notes.append("Şirketin para birimi henüz seçilmedi.")
@@ -161,7 +185,7 @@ async def gather(db: AsyncSession, org_id: str, *, anchor: date) -> EmailData:
         notes.append(f"{len(radar.unproven_statements)} ekstrenin bakiyesi hesaba katılmadı.")
 
     week = radar.weeks[0] if radar.weeks else None
-    payments = [_payment(p, cur) for p in (week.payables if week else [])]
+    payments = [_payment(p, shown) for p in (week.payables if week else [])]
     payments += await _other_currency_payments(db, org_id, cur, anchor)
 
     rows = await pending_rows(db, org_id)
@@ -273,8 +297,11 @@ async def dispatch() -> int:
             async with factory() as db:
                 if not await _due_recipients(db, org_id, today):
                     continue
-        except Exception:
-            logger.exception("monday e-mail: recipients could not be read (org=%s)", org_id)
+        except Exception as exc:
+            # An outage skips this company for this pass (the next is ten minutes away); a programming error is
+            # re-raised to the scheduler, which logs the failed run.
+            degraded.soft_fail("monday_email.recipients", exc)
+            logger.warning("monday e-mail: recipients could not be read (org=%s)", org_id)
             continue
         count: list[int] = []
 

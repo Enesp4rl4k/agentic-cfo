@@ -19,11 +19,12 @@ from app.core.turkish import long_date
 
 PAYMENTS_SHOWN = 5  # per currency
 QUESTIONS_SHOWN = 3
+_NO_CURRENCY = "para birimi bilinmiyor"  # a currency of "": the stored value was not a known code
 
 
 @dataclass(frozen=True)
 class Balance:
-    currency: str
+    currency: str  # a known ISO 4217 code, or "" (see `monday_email_queue._code`)
     cents: int | None  # None: unknown, never zero
     as_of: str | None = None
     stale: bool = False
@@ -83,18 +84,20 @@ def _stale_block(balances: tuple[Balance, ...]) -> Block | None:
 def _cash_block(data: EmailData) -> Block:
     lines = []
     for b in data.balances:
+        name = b.currency or _NO_CURRENCY.capitalize()
         if b.cents is None:
-            lines.append(f"{b.currency}: bilinmiyor")
+            lines.append(f"{name}: bilinmiyor")
             continue
         notes = [f"{long_date(b.as_of)} ekstresi"] if b.as_of else []
         if b.assumed:
             notes.append("kesin değil")
-        lines.append(f"{b.currency}: {fmt_money(b.cents, b.currency)}" + (f" ({', '.join(notes)})" if notes else ""))
+        lines.append(f"{name}: {fmt_money(b.cents, b.currency)}" + (f" ({', '.join(notes)})" if notes else ""))
     return Block("Kasanız", (*(lines or ["bilinmiyor"]), *data.balance_notes))
 
 
 def _payment_line(p: Payment) -> str:
-    marks = [m for m in ("tahmini, geçmiş ödemelerinizden" if p.estimated else "", p.note) if m]
+    said = ("" if p.currency else _NO_CURRENCY, "tahmini, geçmiş ödemelerinizden" if p.estimated else "", p.note)
+    marks = [m for m in said if m]
     tail = f" ({'; '.join(marks)})" if marks else ""
     return f"{long_date(p.on)}: {p.label}, {fmt_money(p.cents, p.currency)}{tail}"
 
@@ -116,6 +119,10 @@ def _payments_block(data: EmailData) -> Block:
             shown = [p for p in items if p in largest]
             rest = [p for p in items if p not in largest]
         lines += [_payment_line(p) for p in shown]
+        if not currency:  # these may be in different currencies: counted, never added up
+            if rest:
+                lines.append(f"Diğer {len(rest)} ödeme ({_NO_CURRENCY}, toplanmadı)")
+            continue
         if rest:
             lines.append(_total_line(rest, currency, f"Diğer {len(rest)} ödeme"))
         if len(items) > 1:

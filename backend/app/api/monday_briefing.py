@@ -176,8 +176,10 @@ async def preview_monday_email(
     user: User = Depends(require_writer),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """What this week's e-mail would say today. `data.email` is null when there is nothing known to write about."""
-    mail = await monday_email_queue.compose(db, _org(user), anchor=business_today())
+    """This week's e-mail: the week that began on Monday, the one the queued e-mail is about, whatever today is.
+    `data.email` is null when there is nothing known to write about."""
+    anchor = monday_email_queue.week_start(business_today())
+    mail = await monday_email_queue.compose(db, _org(user), anchor=anchor)
     email = None if mail is None else {
         "subject": mail.subject, "text": monday_email.render_text(mail), "html": monday_email.render_html(mail),
     }

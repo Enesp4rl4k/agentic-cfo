@@ -9,9 +9,10 @@ from datetime import UTC, date, datetime
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 
 from app.config import get_settings
-from app.core import clock
+from app.core import clock, degraded
 from app.models.held_transaction import HeldTransaction
 from app.models.open_item import OpenItem
 from app.models.organization import OrgMembership
@@ -50,6 +51,32 @@ def test_each_currency_on_its_own_line_and_never_added() -> None:
     assert "USD: 2.000,00 USD (27 Kasım 2026 ekstresi)" in text
     assert "TRY toplamı: ₺400,00" in text
     assert "3.000,00" not in text and "450,00" not in text
+
+
+def test_payments_without_a_known_currency_are_listed_and_never_added() -> None:
+    text = _text(_data(
+        balances=(Balance("TRY", 1_000_00, "2026-11-27"), Balance("", None)),
+        payments=tuple(Payment("", (i + 1) * 10_00, "2026-12-01", "Fatura ödemesi") for i in range(7)),
+    ))
+    assert "Para birimi bilinmiyor: bilinmiyor" in text
+    assert "Fatura ödemesi, 70,00 (para birimi bilinmiyor)" in text
+    assert "Diğer 2 ödeme (para birimi bilinmiyor, toplanmadı)" in text
+    assert "toplamı" not in text and "280,00" not in text and "30,00\n" not in text  # 280 = all seven, 30 = the two left out
+
+
+def test_a_held_row_whose_currency_is_not_a_code_does_not_print_it() -> None:
+    sentence = queue.held_sentence({
+        "amount_cents": 1_00, "currency": "EURO!", "transaction_date": "2026-11-20", "hold_reasons": ["direction_unknown"],
+    })
+    assert "1,00 (para birimi bilinmiyor) tutarındaki" in sentence
+    assert "EURO" not in sentence
+
+
+def test_the_week_starts_on_its_monday() -> None:
+    assert queue.week_start(date(2026, 11, 30)) == MONDAY
+    assert queue.week_start(date(2026, 12, 2)) == MONDAY
+    assert queue.week_start(date(2026, 12, 6)) == MONDAY
+    assert queue.week_start(date(2026, 12, 7)) == date(2026, 12, 7)
 
 
 def test_an_unknown_balance_says_so_and_is_not_zero() -> None:
@@ -186,6 +213,82 @@ async def test_names_and_iban_never_reach_the_message_but_amounts_do(client) -> 
     assert "20 Kasım 2026 tarihli ₺4.200,00 tutarındaki hareket: yön belirsiz." in email["text"]
     assert response.json()["data"]["enabled"] is False
     assert await _rows(client, None) == []  # a preview queues nothing
+
+
+async def test_payments_in_two_other_currencies_are_never_added(client) -> None:
+    _, org_id, _ = await _company(client, "doviz@eposta-test.com")
+    await _payable(client, org_id, NAMES[0], 100_00, currency="USD")
+    await _payable(client, org_id, NAMES[0], 40_00, currency="USD")
+    await _payable(client, org_id, NAMES[1], 70_00, currency="EUR")
+    async with client._maker() as db:
+        data = await queue.gather(db, org_id, anchor=MONDAY)
+        mail = await queue.compose(db, org_id, anchor=MONDAY)
+    assert sorted((p.currency, p.cents) for p in data.payments) == [("EUR", 70_00), ("USD", 40_00), ("USD", 100_00)]
+    assert mail is not None
+    text = render_text(mail)
+    assert "Fatura ödemesi, 100,00 USD" in text and "Fatura ödemesi, 40,00 USD" in text
+    assert "Fatura ödemesi, 70,00 EUR" in text
+    assert "USD toplamı: 140,00 USD" in text
+    assert "EUR toplamı" not in text  # one payment: nothing to total
+    for crossed in ("210,00", "170,00", "110,00"):  # all three, USD 100 + EUR 70, USD 40 + EUR 70
+        assert crossed not in text
+
+
+async def test_a_stored_currency_that_is_not_a_code_never_reaches_the_message(client) -> None:
+    headers, org_id, _ = await _company(client, "kod@eposta-test.com")
+    await _payable(client, org_id, NAMES[0], 30_00, currency="US$")
+    await _payable(client, org_id, NAMES[1], 20_00, currency="<EU>")
+    await _payable(client, org_id, NAMES[1], 60_00, currency="ABC")  # three capitals, but no such currency
+    email = (await client.get(URL, headers=headers)).json()["data"]["email"]
+    everything = email["subject"] + email["text"] + email["html"]
+    for stored in ("US$", "<EU>", "&lt;EU", "ABC"):
+        assert stored not in everything
+    assert "Fatura ödemesi, 30,00 (para birimi bilinmiyor)" in email["text"]
+    assert "Fatura ödemesi, 20,00 (para birimi bilinmiyor)" in email["text"]
+    assert "Fatura ödemesi, 60,00 (para birimi bilinmiyor)" in email["text"]
+    assert email["text"].count("Para birimi bilinmiyor: bilinmiyor") <= 1
+    for added in ("50,00", "80,00", "90,00", "110,00"):  # no two of them, nor all three, are added up
+        assert added not in email["text"].replace("₺50.000,00", "")
+
+
+async def test_preview_midweek_is_the_week_the_monday_e_mail_is_about(client) -> None:
+    with clock.pinned(datetime(2026, 12, 2, 9, 0, tzinfo=UTC), tick=False):  # Wednesday
+        headers, org_id, _ = await _company(client, "carsamba@eposta-test.com")
+        response = await client.get(URL, headers=headers)
+        async with client._maker() as db:
+            queued = await queue.compose(db, org_id, anchor=MONDAY)
+    email = response.json()["data"]["email"]
+    assert email["text"].startswith("30 Kasım 2026 – 6 Aralık 2026 haftası")
+    assert queued is not None and email["subject"] == queued.subject and email["text"] == render_text(queued)
+
+
+async def _dispatch_with(client, monkeypatch, error: Exception) -> int:
+    import app.database as database
+
+    async def fails(db, org_id, day):
+        raise error
+
+    monkeypatch.setattr(get_settings(), "monday_email_enabled", True)
+    monkeypatch.setattr(database, "engine", lambda: None)
+    monkeypatch.setattr(database, "get_session_factory", lambda eng=None: client._maker)
+    monkeypatch.setattr(queue, "_due_recipients", fails)
+    await _company(client, "pas@eposta-test.com")
+    return await queue.dispatch()
+
+
+async def test_an_outage_while_reading_recipients_is_counted_and_skips_the_company(client, monkeypatch) -> None:
+    degraded.reset()
+    assert await _dispatch_with(client, monkeypatch, OperationalError("select", {}, Exception("down"))) == 0
+    assert degraded.counts().get("monday_email.recipients") == 1
+    assert await _rows(client, None) == []
+    degraded.reset()
+
+
+async def test_a_programming_error_while_reading_recipients_is_not_swallowed(client, monkeypatch) -> None:
+    degraded.reset()
+    with pytest.raises(TypeError):
+        await _dispatch_with(client, monkeypatch, TypeError("wrong argument"))
+    degraded.reset()
 
 
 async def test_preview_of_a_company_without_data_is_empty(client) -> None:
