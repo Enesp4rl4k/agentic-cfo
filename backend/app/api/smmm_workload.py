@@ -1,11 +1,12 @@
-"""The accountant's workload across the companies they serve.
+"""The work list across the companies a person belongs to (an accountant's, above all).
 
-GET /api/v1/smmm/workload     one row per organisation where the caller holds an `smmm` membership
+GET /api/v1/smmm/workload     one row per organisation the caller is a member of, with their role in it
 
 A person may be the accountant of several small companies and act in one at a time; this is the list
 that tells them where something waits (`services/accountant`). It reads memberships, so it answers the
 same whichever organisation the caller is acting in, and it contains nothing of an organisation the
-caller is not an accountant of. Counts only: opening a company's data still means switching into it.
+caller is not a member of. Counts and dates only (also for a read-only `viewer`, which is why the route is in
+`viewer_scope.VIEWER_READ_ROUTES`): opening a company's data still means switching into it.
 """
 from __future__ import annotations
 

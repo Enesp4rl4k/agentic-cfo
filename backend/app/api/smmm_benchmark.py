@@ -444,8 +444,10 @@ async def benchmark_compare(
 async def benchmark_from_org(
     req:          BenchmarkFromOrgRequest,
     current_user: User = Depends(get_current_user),
+    db:           AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """CompanyContext'teki verilerden benchmark raporu üret."""
+    from app.services.agent_figures import marketing_figures, people_figures
     from app.services.benchmark_intelligence import get_benchmark_service
     from app.services.company_context import get_company_context
 
@@ -453,20 +455,21 @@ async def benchmark_from_org(
         # The organisation came from the request, never compared with the caller's.
         if not current_user_org_matches(current_user, req.org_id):
             raise HTTPException(status_code=404, detail="Kayıt bulunamadı.")
-        ctx     = await get_company_context(req.org_id) or {}
-        results = ctx.get("agent_results") or {}
-        cfo_r   = results.get("cfo") or {}
+        ctx   = await get_company_context(req.org_id, db)
+        cfo_r = ctx.last_cfo_result or {}
+        cmo   = marketing_figures(ctx.last_cmo_result)
+        sla   = (ctx.last_coo_result or {}).get("sla") or {}
 
         svc    = get_benchmark_service()
         report = svc.compare_all(
             pnl          = cfo_r.get("pnl"),
             cashflow     = cfo_r.get("cashflow"),
             forecast     = cfo_r.get("forecast"),
-            cmo_data     = results.get("cmo"),
-            chro_data    = results.get("chro"),
-            coo_data     = results.get("coo"),
+            cmo_data     = {"overall_roas": cmo.roas, "ltv_cac_ratio": cmo.ltv_cac},
+            chro_data    = {"total_headcount": people_figures(ctx.last_chro_result).headcount},
+            coo_data     = {"sla_compliance": sla.get("sla_compliance")},
             sector       = req.sector,
-            company_name = req.company_name or ctx.get("company_name", "Şirket"),
+            company_name = req.company_name or ctx.company_name or "Şirket",
         )
         return {"data": {"report": report.to_dict()}, "error": None}
     except HTTPException:

@@ -309,6 +309,7 @@ THE_VIEWERS_READ_ROUTES = [
     f"{P}/pilot/me",
     f"{P}/privacy/my-data",
     f"{P}/privacy/notices",
+    f"{P}/smmm/workload",
 ]
 
 # Authenticated by something other than a bearer token or key: answers 401 to a caller without its own proof,

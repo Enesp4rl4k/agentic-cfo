@@ -31,6 +31,7 @@ import type { MessageTree } from "@/lib/i18n";
 import type { AnomalyItem } from "@/lib/api/cfo";
 import { fetchWithAuth } from "@/lib/api/client";
 import { EvidenceChainPanel, ConfidenceBadge } from "@/components/ui/evidence-chain-panel";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Severity config ───────────────────────────────────────────────────────────
 
@@ -148,7 +149,7 @@ function SummaryStrip({
 // ── Confidence bar ────────────────────────────────────────────────────────────
 
 function ConfidenceBar({ value, barClass }: { value: number; barClass: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const pct = Math.round(value * 100);
   return (
     <div
@@ -161,7 +162,7 @@ function ConfidenceBar({ value, barClass }: { value: number; barClass: string })
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className="text-xs tabular-nums text-muted-foreground">{pct}%</span>
+      <span className="text-xs tabular-nums text-muted-foreground">{formatShare(value, locale, 0)}</span>
     </div>
   );
 }

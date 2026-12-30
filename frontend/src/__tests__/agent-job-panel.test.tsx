@@ -9,7 +9,7 @@ import { render, screen } from "@testing-library/react";
 
 vi.mock("@/components/ui/lottie-player", () => ({ LottiePlayer: () => null }));
 vi.mock("@/hooks/useI18n", () => ({
-  useI18n: () => ({ t: { reviewQueue: { status: "ONAY_BEKLIYOR", heldNotice: "YAZILMADI" } } }),
+  useI18n: () => ({ locale: "tr", t: { reviewQueue: { status: "ONAY_BEKLIYOR", heldNotice: "YAZILMADI" } } }),
 }));
 
 import { AgentJobPanel } from "@/components/ui/agent-job-panel";

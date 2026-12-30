@@ -696,6 +696,7 @@ class ScheduledSyncRunner:
         from app.services.company_context import get_company_context, save_company_context
         from app.services.connectors.github_activity import pull_github_cto_overlay
         from app.services.semantic.rebuild import rebuild_semantic_snapshot
+        from app.services.tech_risk import scale_of
 
         overlay = await pull_github_cto_overlay(schedule.source_config)
         duration = int(__import__("time").time() * 1000) - t0
@@ -711,7 +712,11 @@ class ScheduledSyncRunner:
         try:
             ctx = await get_company_context(schedule.org_id, db)
             cto = dict(ctx.last_cto_result or {})
+            # The CTO's own summary stays under the overlay; one of unknown source (an earlier GitHub score) does not.
+            summary = cto.get("cto_summary") or {}
             cto.update(overlay)
+            if scale_of(summary):
+                cto["cto_summary"] = {**summary, **overlay["cto_summary"]}
             ctx.update_agent_result("cto", cto)
             await save_company_context(ctx, db)
             await rebuild_semantic_snapshot(schedule.org_id, db, include_brief=True)

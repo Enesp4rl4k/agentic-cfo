@@ -37,6 +37,8 @@ import {
   type DecisionRecord,
 } from "@/lib/api/decisions";
 import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format-date";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Formatting ────────────────────────────────────────────────────────────────
 
@@ -108,6 +110,7 @@ function FreshnessStrip({ items }: { items: FreshnessItem[] }) {
 /** P3 — "did your forecasts actually hold?". Honest about thin data:
  *  below three closed windows it reports that, never a metric on noise. */
 function CalibrationLine({ cal }: { cal?: Calibration }) {
+  const { locale } = useI18n();
   const fmtTL = useCentsFormat();
   if (!cal) return null;
   const ok = cal.status === "ok";
@@ -123,10 +126,10 @@ function CalibrationLine({ cal }: { cal?: Calibration }) {
             ortalama hata {fmtTL(cal.mae_kurus)}
           </span>
           <span title="Ortalama simetrik yüzde hata">
-            sMAPE %{cal.smape_pct ?? "—"}
+            sMAPE {cal.smape_pct == null ? "—" : formatShare(cal.smape_pct / 100, locale, Number.isInteger(cal.smape_pct) ? 0 : 1)}
           </span>
           <span title="Gerçekleşenin tahmin bandına düşme oranı">
-            bant kapsama %{cal.coverage_pct ?? "—"}
+            bant kapsama {cal.coverage_pct == null ? "—" : formatShare(cal.coverage_pct / 100, locale, Number.isInteger(cal.coverage_pct) ? 0 : 1)}
           </span>
           <span title="Pozitif = tahmin gerçekleşenden iyimser">
             sapma {cal.bias_kurus != null && cal.bias_kurus > 0 ? "+" : ""}
@@ -299,6 +302,7 @@ function OptionsTable({ options, currency }: { options: PacketOption[]; currency
 }
 
 function PrecedentSection({ packet }: { packet: DecisionPacket }) {
+  const { locale } = useI18n();
   const { decisions, pending_actions } = packet.precedent;
   return (
     <section aria-label="Geçmiş kararlar">
@@ -322,7 +326,7 @@ function PrecedentSection({ packet }: { packet: DecisionPacket }) {
               <span className="flex flex-wrap items-baseline gap-x-2">
                 <span className="font-medium">{d.topic}</span>
                 <span className="text-muted-foreground">
-                  {d.created_at.slice(0, 10)} · {d.resolution_status}
+                  {formatDate(d.created_at, locale)} · {d.resolution_status}
                 </span>
               </span>
               <span className="mt-0.5 block text-muted-foreground">{d.final_decision}</span>
@@ -350,7 +354,7 @@ function DecisionRecorder({
   jobId: string;
   options: PacketOption[];
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const fmtTL = useCentsFormat();
   const can = useCan("edit");
   const [loading, setLoading] = useState(true);
@@ -446,7 +450,7 @@ function DecisionRecorder({
           <span className="flex flex-wrap items-baseline gap-x-2">
             <span className="font-medium">{decision.topic}</span>
             <span className="text-muted-foreground">
-              {decision.created_at.slice(0, 10)}
+              {formatDate(decision.created_at, locale)}
             </span>
           </span>
           <span className="mt-0.5 block text-muted-foreground">

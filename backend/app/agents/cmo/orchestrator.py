@@ -181,7 +181,7 @@ async def node_cmo_summary(state: CMOState, config: RunnableConfig) -> CMOState:
                 "Growth hacker bakış açısıyla pratik öneriler ekle."
             ),
             prompt=(
-                f"Pazarlama Sağlık Skoru: {overall_score}/10\n"
+                f"Pazarlama Risk Skoru (0 iyi, 10 kötü): {overall_score}/10\n"
                 f"ROAS: {roas:.2f}x | Dönüşüm Oranı: %{conv*100:.1f} | "
                 f"LTV:CAC: {ltv_cac:.2f}x | Aylık Churn: %{churn*100:.1f}\n"
                 f"Önemli Risk Sayısı: {len(top_risks)}"

@@ -33,7 +33,8 @@ class TestScoreKr:
         assert _score_kr(actual=0.0, target=15.0) == 0.0
 
     def test_higher_is_better_none_actual(self):
-        assert _score_kr(actual=None, target=15.0) == 0.0
+        # Not measured is not a zero.
+        assert _score_kr(actual=None, target=15.0) is None
 
     def test_lower_is_better_at_target(self):
         assert _score_kr(actual=2.0, target=2.0, higher_is_better=False) == 1.0
@@ -97,10 +98,11 @@ class TestOverallStatus:
         status, _score = _overall_status(self._make_krs([20, 30]))
         assert status == "off_track"
 
-    def test_empty_returns_off_track(self):
+    def test_empty_is_not_measured(self):
+        # No key result says nothing about the objective, so not "off_track" with 0.
         status, score = _overall_status([])
-        assert status == "off_track"
-        assert score == 0.0
+        assert status == "not_measured"
+        assert score is None
 
 
 # ── _infer_okrs ───────────────────────────────────────────────────────────────
@@ -204,12 +206,13 @@ class TestInferOkrs:
         assert zero_risk_kr is not None
         assert zero_risk_kr["status"] == "achieved"
 
-    def test_no_data_returns_zero_progress(self):
+    def test_no_data_returns_no_progress(self):
+        # Was 0, which reads as "nothing achieved" instead of "nobody measured it".
         objs = _infer_okrs(None, None, None, None)
         for obj in objs:
             for kr in obj["key_results"]:
-                if kr["actual"] is None:
-                    assert kr["progress_pct"] == 0
+                assert kr["actual"] is None
+                assert kr["progress_pct"] is None
 
     def test_okr_definitions_override_target(self):
         # Override net margin target to 0.05 (easier to achieve)

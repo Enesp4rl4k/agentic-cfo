@@ -1,5 +1,7 @@
 # TCMB + BDDK Benchmark Integration
 
+> Not (25 Aralık 2026): `app/services/benchmark_utils.py` silindi; üretimde çağıranı yoktu. Aşağıdaki örnekler artık çalışmaz.
+
 **Hedef**: "Bizim net marj %8, sektör ortalaması %12 → -4% gap" şeklinde raporlama
 
 Turkish sector benchmark integration across all C-suite agents, powered by TCMB EVDS API and BDDK static data.

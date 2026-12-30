@@ -30,7 +30,6 @@ from app.services.executive_report_pdf import _scenario_runway
 from app.services.llm_structured import _forecast_narrative_template
 from app.services.macro_stress import _risk_level
 from app.services.negotiation.consensus_engine import _extract_claims
-from app.services.prescriptive_recommender import PrescriptiveRecommender
 from app.services.runway import runway_alert, runway_line
 from app.services.runway_display import PROMPT_RULE, runway_for_display, view_from_fin
 from app.services.semantic.brief import build_from_snapshot
@@ -142,9 +141,6 @@ def test_every_consumer_reports_the_services_class(months: float, proven: bool) 
     sim = CascadeSimulator(pnl={"total_opex": 12_000_00}, forecast=forecast)
     impacts = sim._simulate_cash_crisis(months)
     got["cascade"] = "warning" if impacts[0].impact_score > 0 else None
-    rec = PrescriptiveRecommender.analyze_and_prescribe(int(months * BURN), BURN, 1_000_000, 1_000_000)
-    pay = next(a for a in rec.actions if a.category == "payables")
-    got["prescriptive"] = "warning" if pay.priority == "high" else None
     narrative = _forecast_narrative_template({**forecast, "scenarios": {**forecast["scenarios"],
                                                                         "pessimistic": {"runway_months": None, "twelve_month_net": 0}}})
     base_risk = [r for r in narrative.risks if r.risk.startswith(("KRİTİK", "DİKKAT", "Uyarı", "Nakit pisti"))]
@@ -179,7 +175,7 @@ def test_every_consumer_reports_the_services_class(months: float, proven: bool) 
     }
     binary = {  # these only say "a class is on" or not
         "auto chain": lambda e: bool(cls_only(e)), "cascade": lambda e: bool(cls_only(e)),
-        "prescriptive": lambda e: bool(cls_only(e)), "metric conflicts": lambda e: bool(cls_only(e)) and proven,
+        "metric conflicts": lambda e: bool(cls_only(e)) and proven,
     }
     problems = [f"{n}: got {v!r}, wants {want[n](expect)!r}" for n, v in got.items() if n in want and v != want[n](expect)]
     problems += [f"{n}: got {got[n]!r}, wants {f(expect)!r}" for n, f in binary.items() if bool(got[n]) != f(expect)]

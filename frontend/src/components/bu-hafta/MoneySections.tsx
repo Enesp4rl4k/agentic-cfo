@@ -27,11 +27,20 @@ export function Group({ title, rows, totalCents, fmt, locale, children, showDue,
   extra?: (row: ItemRow) => ReactNode;
   customerLinks?: boolean;
 }>) {
+  const { t } = useI18n();
+  // An estimated amount is said as one in the total too: all of it, or how much of it. An invoice placed by the customer's
+  // average delay has an estimated day, not an estimated amount: its own line says so, the total does not.
+  const estimated = rows.reduce((s, r) => s + (r.item.basis === "estimated" && r.item.basis_reason !== "customer_average_delay" ? r.amountCents : 0), 0);
+  const whole = estimated > 0 && estimated === totalCents;
   return (
     <Card className="space-y-1 p-4">
       <p className="m-0 flex items-baseline justify-between gap-3 text-xs font-medium text-muted-foreground">
         <span>{title}</span>
-        <span className="tc-mono text-sm text-foreground">{fmt(totalCents / 100)}</span>
+        <span className="tc-mono text-sm text-foreground" data-testid="group-total">
+          {whole && `${t.cashRadar.tagEstimated} · `}
+          {fmt(totalCents / 100)}
+          {!whole && estimated > 0 && ` (${t.buHafta.partlyEstimated.replace("{amount}", fmt(estimated / 100))})`}
+        </span>
       </p>
       {children}
       <ItemList rows={rows} fmt={fmt} locale={locale} showDue={showDue} extra={extra} customerLinks={customerLinks} />

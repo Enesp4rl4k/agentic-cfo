@@ -67,6 +67,7 @@ class MetricPoint:
     source_job_id: str | None = None
     evidence_refs: list[EvidenceRef] = field(default_factory=list)
     data_source: str = "agent"  # agent | canonical | kernel | derived
+    scale: str | None = None  # the scale of a score whose sources differ (`services/tech_risk`); None = unknown
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -89,6 +90,7 @@ class MetricPoint:
             source_job_id=raw.get("source_job_id"),
             evidence_refs=refs,
             data_source=str(raw.get("data_source") or "agent"),
+            scale=raw.get("scale"),
         )
 
 

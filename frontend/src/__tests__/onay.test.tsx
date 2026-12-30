@@ -54,7 +54,7 @@ describe("Onay bekleyenler", () => {
     show();
     const card = within((await screen.findByText("Gelen havale 4410")).closest("li") as HTMLElement);
     expect(card.getByText("Yıldız Tekstil")).toBeInTheDocument();
-    expect(card.getByText(/vade 2026-11-10/)).toBeInTheDocument();
+    expect(card.getByText(/vade 10 Kasım 2026/)).toBeInTheDocument();
     expect(card.getAllByText(/42\.800/).length).toBe(2);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Onay bekleyenler");
   });

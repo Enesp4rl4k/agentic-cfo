@@ -1,8 +1,9 @@
 """A timestamp in Redis that says "this loop ran lately", for `/api/v1/ready`.
 
-The scheduler lives in the worker process; the API cannot ask it whether it is alive. The outbox pass
-runs every five minutes from the scheduler (and again whenever a request writes an immediate mail), so
-the age of its last beat answers "is anything delivering the outbox". Never raises: no broker, no beat.
+The scheduler lives in the worker process; the API cannot ask it whether it is alive. Its outbox job
+runs every five minutes and is the only writer of the beat (the delivery a request kicks for an immediate
+mail does not), so the age of the last beat answers "is the scheduler running". Never raises: no broker,
+no beat.
 """
 
 from __future__ import annotations

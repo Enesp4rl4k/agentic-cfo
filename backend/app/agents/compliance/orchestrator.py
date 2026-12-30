@@ -107,6 +107,30 @@ async def node_regulations(state: ComplianceState, config: RunnableConfig) -> Co
     return {**state, **patch}  # type: ignore[return-value]
 
 
+def _summary_without_score(state: ComplianceState) -> ComplianceState:
+    """Nothing was measured, so there is no score, level, risk, advice or narrative to state: it used to read 0/100, critical."""
+    patch = _append_log(state, ComplianceStepLog(
+        node="compliance_summary",
+        status="completed",
+        message="Health: no score (no policy, violation or regulation was read)",
+        metrics={"overall_health_score": None},
+    ))
+    patch["compliance_summary"] = {
+        "overall_health_score":    None,
+        "health_status":           None,
+        "health_status_tr":        None,
+        "component_scores":        {},
+        "top_risks":               [],
+        "critical_alert_count":    None,
+        "warning_alert_count":     None,
+        "all_alerts":              [],
+        "recommendations":         [],
+        "narrative":               "",
+        "turkey_reg_mapping":      None,
+    }
+    return {**state, **patch}  # type: ignore[return-value]
+
+
 async def node_compliance_summary(state: ComplianceState, config: RunnableConfig) -> ComplianceState:
     """
     Synthesize all three skill outputs into a unified compliance health score
@@ -125,16 +149,13 @@ async def node_compliance_summary(state: ComplianceState, config: RunnableConfig
     all_recommendations: list[dict[str, str]] = []
 
     # Policies score (based on active policies, no stale reviews)
-    if policies:
-        total_p  = policies.get("total_policies", 0)
+    total_p = policies.get("total_policies", 0)
+    if total_p > 0:  # an empty list is not a score of 0
         active_p = policies.get("active_policies", 0)
         overdue_p = policies.get("policies_needing_review", 0)
-        if total_p > 0:
-            active_ratio = active_p / total_p
-            overdue_ratio = overdue_p / total_p
-            policy_score = max(0.0, min(100.0, (active_ratio * 60) + ((1 - overdue_ratio) * 40)))
-        else:
-            policy_score = 0.0
+        active_ratio = active_p / total_p
+        overdue_ratio = overdue_p / total_p
+        policy_score = max(0.0, min(100.0, (active_ratio * 60) + ((1 - overdue_ratio) * 40)))
         scores["policies"] = round(policy_score, 1)
         all_alerts.extend(policies.get("alerts", []))
 
@@ -153,13 +174,13 @@ async def node_compliance_summary(state: ComplianceState, config: RunnableConfig
                 - (overdue_v / max(total_v, 1) * 30)
             ))
         else:
-            viol_score = 100.0  # no violations = perfect
+            viol_score = 100.0  # the list was read and names no violation
         scores["violations"] = round(viol_score, 1)
         all_alerts.extend(violations.get("alerts", []))
         all_recommendations.extend(violations.get("recommendations", []))
 
     # Regulations score (compliance coverage)
-    if regulations:
+    if regulations and regulations.get("total_requirements", 1):  # an empty list is not a coverage of 0
         coverage = regulations.get("compliance_coverage_pct", 0.0)
         # Add penalty for critical non-compliant frameworks
         fw_scores = regulations.get("framework_scores", {})
@@ -173,14 +194,17 @@ async def node_compliance_summary(state: ComplianceState, config: RunnableConfig
         all_alerts.extend(regulations.get("alerts", []))
         all_recommendations.extend(regulations.get("recommendations", []))
 
+    # A violation list with no rows beside other lists with no rows is a set of unfilled files, not a clean record.
+    if set(scores) == {"violations"} and not violations.get("total_violations") and (policies or regulations):
+        scores = {}
+    if not scores:
+        return _summary_without_score(state)
+
     # Overall health score: weighted average
     weights = {"policies": 0.25, "violations": 0.40, "regulations": 0.35}
-    if scores:
-        weighted_sum = sum(scores[k] * weights.get(k, 0.33) for k in scores)
-        weight_total = sum(weights.get(k, 0.33) for k in scores)
-        overall_health = round(weighted_sum / weight_total, 1)
-    else:
-        overall_health = 0.0
+    weighted_sum = sum(scores[k] * weights.get(k, 0.33) for k in scores)
+    weight_total = sum(weights.get(k, 0.33) for k in scores)
+    overall_health = round(weighted_sum / weight_total, 1)
 
     # ── Risk classification ───────────────────────────────────────────────────
 
@@ -314,9 +338,13 @@ async def node_compliance_summary(state: ComplianceState, config: RunnableConfig
         "critical":  "KRİTİK",
     }.get(health_status, health_status.upper())
 
+    coverage_text = (
+        f"%{regulations.get('compliance_coverage_pct', 0):.0f}" if regulations.get("total_requirements", len(regulations))
+        else "uyum verisi yüklenmedi"
+    )
     narrative = (
         f"{company} uyum sağlığı: {overall_health:.0f}/100 ({health_tr}). "
-        f"Mevzuat kapsamı: %{regulations.get('compliance_coverage_pct', 0):.0f}. "
+        f"Mevzuat kapsamı: {coverage_text}. "
         f"Açık ihlal: {violations.get('open_violations', 0)} ({violations.get('critical_open', 0)} kritik). "
     )
     if critical_alerts:
@@ -456,8 +484,8 @@ async def run_compliance_pipeline(
     )
 
     logger.info(
-        "Compliance pipeline finished: job=%s health=%.1f",
+        "Compliance pipeline finished: job=%s health=%s",
         job_id,
-        (result.get("compliance_summary") or {}).get("overall_health_score", 0),
+        (result.get("compliance_summary") or {}).get("overall_health_score"),  # None: no score
     )
     return result

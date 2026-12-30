@@ -32,10 +32,20 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.core.currency_totals import DEFAULT_BASE, fmt_money
 from app.core.log_safe import exc_summary
-from app.services.counterfactual_engine import CounterfactualInputsMissing
+from app.services.counterfactual_engine import (
+    TOTAL_OPEX,
+    CounterfactualEngine,
+    CounterfactualInputsMissing,
+    tl,
+)
+from app.services.nl_numbers import fold, read_question
 from app.services.nl_simulation_needs import NeedsInput as _NeedsInput
-from app.services.nl_simulation_needs import missing_assumptions
+from app.services.nl_simulation_needs import missing_assumptions, unclear_answers
+from app.services.report_units import StoredCfoReport, stored_report_to_kurus
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +53,49 @@ SIMULATION_FAILED_MESSAGE = (
     "Simülasyon şu an çalıştırılamadı, bu yüzden bir sonuç hesaplanmadı. Sorunuzu biraz sonra yeniden sorun; "
     "sorun sürerse destek ekibine yazın."
 )
+
+
+# The expense line a cost question names, by the words (folded) people use for it. None named: all operating expense.
+_EXPENSE_WORDS: dict[str, str] = {
+    "rent": r"\b(?:kira|ofis)", "salary": r"\b(?:maas|personel|ucret)", "marketing": r"\b(?:pazarlama|reklam|marketing)",
+    "technology": r"\b(?:teknoloji|yazilim|abonelik)", "utilities": r"\b(?:elektrik|fatura|dogalgaz|yardimci gider)",
+    "other_expense": r"\bdiger gider",
+}
+_CUT_VERB = re.compile(r"\b(?:azal|kes|dusur|kisit|kisar|indir|kapat|iptal|vazgec|tasarruf)")
+_EXPENSE_NOUN = re.compile(r"(?:([a-z]+)\s+)?(?:gider|maliyet|harcama|masraf|cost)")
+_ANY_EXPENSE = frozenset(
+    ["tum", "butun", "toplam", "genel", "faaliyet", "isletme", "operasyonel", "sirket", "sirketin", "mevcut", "aylik",
+     "yillik", "bu", "peki", "eger", "ya", "biz", "simdi", "acaba"]
+)
+
+
+def _expense_line(folded: str) -> tuple[str | None, str | None]:
+    """The expense line a cut is about (None: all of them), or the question to ask when that is not clear.
+
+    Only the words before the verb name the target: "giderleri azaltırsak personel etkilenir mi" cuts every line.
+    """
+    verb = _CUT_VERB.search(folded)
+    target = folded[:verb.start()] if verb else folded
+    named = [key for key, words in _EXPENSE_WORDS.items() if re.search(words, target)]
+    if len(named) > 1:
+        return None, "Birden çok gider kalemi yazdınız. Hangi gider kalemi azaltılacak?"
+    if named:
+        return named[0], None
+    noun = _EXPENSE_NOUN.search(target)
+    if noun and noun.group(1) and noun.group(1) not in _ANY_EXPENSE:
+        return None, (
+            "Hangi gider kaleminin azaltılacağını anlayamadım. Kira, maaş, pazarlama, teknoloji, yardımcı giderler, "
+            "diğer gider ya da toplam gider yazar mısınız?"
+        )
+    return None, None
+
+
+_ROLE_WORDS: tuple[tuple[str, str], ...] = (
+    ("engineer", r"\b(?:muhendis|developer|yazilimci|backend|frontend|fullstack)"),
+    ("sales", r"\b(?:satisci|satis (?:ekib|eleman|temsil|personel|kadro|uzman)|\d+ satis\b|sales|account|bdm)"),
+    ("ops", r"\b(?:operasyon|destek|support|ops\b)"),
+)
+_ROLE_TR = {"engineer": "mühendis", "sales": "satış", "ops": "operasyon", "general": "genel"}
 
 
 class IntentResult(str):
@@ -108,7 +161,7 @@ class NLSimulationBridge:
     ]
 
     _MARKETING_PATTERNS = [
-        r"(?:pazarlama|marketing|reklam|ads).{0,30}(?:artir|artır|yuksel|yüksel|artis|artış|\d+x|katina|katına)",
+        r"(?:pazarlama|marketing|reklam|ads).{0,60}(?:artir|artır|yuksel|yüksel|artis|artış|\d+x|katina|katına)",
         r"(?:butce|bütçe|budget).{0,20}(?:pazarlama|marketing)",
         r"(?:roas|cac|musteri\s*edinme|müşteri\s*edinme).{0,20}(?:iyilestirsek|iyileştirsek|artirsa|artırsa)",
     ]
@@ -170,60 +223,25 @@ class NLSimulationBridge:
     def extract_params(self, query: str, intent: str) -> dict[str, Any]:
         """Sorgudan sayisal parametreler cikar."""
         q      = (query or "").replace("İ", "i").replace("I", "ı").replace("Ş", "ş").replace("Ğ", "ğ").replace("Ü", "ü").replace("Ö", "ö").replace("Ç", "ç").lower()
-        params: dict[str, Any] = {}
+        # Numbers: read by one rule; what can be read in two ways is returned as a question (`_questions`).
+        read = read_question(query, intent)
+        params: dict[str, Any] = dict(read.params)
+        questions = dict(read.questions)
+        folded = fold(query or "")
 
-        # Kisi sayisi
-        m = re.search(r"(\d+)\s*(?:muhendis|mühendis|kisi|kişi|calisan|çalışan|personel|eleman|developer|yazilimci|yazılımcı|satis|satış|hire)", q)
-        if m:
-            params["count"] = int(m.group(1))
-        elif intent == "headcount":
-            m2 = re.search(r"(\d+)", q)
-            if m2:
-                params["count"] = int(m2.group(1))
+        if intent == "cost_cut":
+            line, unclear_line = _expense_line(folded)
+            if unclear_line:
+                questions["category"] = unclear_line
+            elif line:
+                params["category"] = line
 
-
-        # Yuzde
-        m = re.search(r"(%|yuzde)\s*(\d+(?:\.\d+)?)", q)
-        if m:
-            params["pct"] = float(m.group(2)) / 100
-        else:
-            m = re.search(r"(\d+(?:\.\d+)?)\s*(?:%|yuzde|katina|x)", q)
-            if m:
-                val = float(m.group(1))
-                params["pct"] = val / 100 if val > 1 else val
-
-
-        # Ay sayisi
-        m = re.search(r"(\d+(?:\.\d+)?)\s*(?:ay|month)", q)
-        if m:
-            params["months"] = float(m.group(1))
-
-        # TRY tutari
-        m = re.search(r"(\d+(?:\.\d+)?)\s*(?:k|bin|milyon|tl|try|lira)", q)
-        if m:
-            val = float(m.group(1))
-            unit_str = m.group(0).lower()
-            if "milyon" in unit_str:
-                val *= 1_000_000
-            elif "k" in unit_str or "bin" in unit_str:
-                val *= 1_000
-            params["amount_try"] = val
-
-        # ROAS: only when the question states it (it is the user's assumption)
-        m = re.search(r"roas\s*(?:=|:|of|olarak)?\s*(\d+(?:\.\d+)?)", q)
-        if m:
-            params["expected_roas"] = float(m.group(1))
-
-        # Rolu tahmin et
         if intent == "headcount":
-            for role, keywords in [
-                ("engineer", ["muhendis", "developer", "yazilimci", "backend", "frontend", "fullstack"]),
-                ("sales",    ["satis", "sales", "account", "bdm"]),
-                ("ops",      ["operasyon", "destek", "support", "ops"]),
-            ]:
-                if any(kw in q for kw in keywords):
-                    params["role_type"] = role
-                    break
+            role = next((r for r, words in _ROLE_WORDS if re.search(words, folded)), None)
+            if role:
+                params["role_type"] = role
+        if questions:
+            params["_questions"] = questions
 
         # Cascade tetikleyici
         if intent == "cascade":
@@ -247,10 +265,6 @@ class NLSimulationBridge:
     ) -> dict[str, Any]:
         from app.services.multidomain_counterfactual import get_multidomain_cf
 
-        delta    = params["count"]
-        if "azalt" in str(params.get("_raw_query", "")).lower() or delta < 0:
-            delta = -abs(delta)
-
         engine = get_multidomain_cf(
             pnl      = context.get("pnl"),
             cashflow = context.get("cashflow"),
@@ -259,7 +273,7 @@ class NLSimulationBridge:
             cto_data  = context.get("cto"),
         )
         result = engine.analyze_headcount_change(
-            delta        = delta,
+            delta        = params["count"],     # signed: people leaving are negative
             role_type    = params.get("role_type", "general"),
             horizon_months = 12,
         )
@@ -306,14 +320,24 @@ class NLSimulationBridge:
         }
         trigger = trigger_map[params["trigger"]]
 
+        # That engine reads a period total as lira and as twelve months. The context is kuruş and covers the months it
+        # covers, so it is handed the month's own figures (its keyword amounts are kuruş), or nothing.
+        pnl     = context.get("pnl") or {}
+        base    = CounterfactualEngine(pnl=pnl, cashflow=context.get("cashflow"))
+        monthly: dict[str, Any] = {}
+        if not base.basis.missing:
+            if "gelir" not in base.absent:
+                monthly["monthly_revenue"] = base.monthly_revenue * 100
+            if "gider" not in base.absent:
+                monthly["monthly_opex"] = base.monthly_opex * 100
+
         sim = get_cascade_simulator(
-            pnl      = context.get("pnl"),
-            cashflow = context.get("cashflow"),
+            pnl      = {"net_margin": pnl.get("net_margin")},
             forecast = context.get("forecast"),
             chro_data = context.get("chro"),
             cto_data  = context.get("cto"),
             cmo_data  = context.get("cmo"),
-            **(context.get("measured") or {}),
+            **{**monthly, **(context.get("measured") or {})},
         )
 
         # Scenario parameters are the user's assumptions, taken from the question and never defaulted.
@@ -328,7 +352,7 @@ class NLSimulationBridge:
         try:
             result = sim.simulate(trigger, **kwargs)
         except CascadeInputsMissing as exc:
-            raise _NeedsInput(exc.missing) from exc
+            raise _NeedsInput([*exc.missing, *base.basis.missing]) from exc
         return result.to_dict()
 
     async def _run_cost_cut_simulation(
@@ -343,12 +367,9 @@ class NLSimulationBridge:
             cashflow = context.get("cashflow"),
             forecast = context.get("forecast"),
         )
-        # The cut targets the largest real expense line; no category or share is guessed.
-        opex = (context.get("pnl") or {}).get("opex") or {}
-        if not opex:
-            raise _NeedsInput(["gider kalemleri (P&L)"])
+        # The line the question names, or every operating expense line; never one picked for the user.
         result = engine.simulate_cost_reduction(
-            target_category = max(opex, key=lambda k: opex[k]),
+            target_category = params.get("category", TOTAL_OPEX),
             reduction_pct   = params["pct"],
         )
         return result.to_dict()
@@ -374,26 +395,16 @@ class NLSimulationBridge:
 
     def _build_answer(self, intent: str, params: dict[str, Any], result: dict[str, Any]) -> str:
         """Simulasyon sonucundan Turkce yanit uret."""
+        baz: dict[str, Any] = next((x for x in result.get("scenarios", []) if x.get("name") == "baz"), {})
         if intent == "headcount":
-            base = result.get("scenarios", [{}])[1] if result.get("scenarios") else {}
-            net  = base.get("net_financial_impact_try", 0)
-            sign = "+" if net >= 0 else ""
-            count = params.get("count", "?")
-            role  = params.get("role_type", "genel")
             answer = (
-                f"{count:+d} kişi ({role}) değişiminin 12 aylık analizi tamamlandı. "
-                f"Baz senaryoda yıllık net etki: **₺{net:,.0f}** ({sign}{net//1000}K TRY). "
+                f"{params['count']:+d} kişi ({_ROLE_TR[params.get('role_type', 'general')]}) değişiminin 12 aylık "
+                f"net etkisi (tahmini): **{tl(baz['net_financial_impact_try'])}**. {result.get('executive_summary', '')}"
             )
-            domain_effects = base.get("domain_effects", [])
-            for eff in domain_effects[:2]:
-                label   = eff.get("label", "")
-                fin_imp = eff.get("financial_impact_try", 0)
-                answer += f"{label}: ₺{fin_imp:,.0f}. "
 
         elif intent == "cascade":
-            base    = next((s for s in result.get("scenarios", []) if s.get("name") == "baz"), {})
-            score   = base.get("overall_risk_score", 0)
-            recovery = base.get("recovery_months", 0)
+            score    = baz.get("overall_risk_score", 0)
+            recovery = baz.get("recovery_months", 0)
             answer  = (
                 f"Bu risk senaryosunda genel risk skoru **{score:.0f}/100**. "
                 f"Tahmini toparlanma: {recovery:.0f} ay. "
@@ -401,20 +412,17 @@ class NLSimulationBridge:
             )
 
         elif intent == "marketing":
-            base = result.get("scenarios", [{}])[1] if result.get("scenarios") else {}
-            net  = base.get("net_financial_impact_try", 0)
             answer = (
-                f"Pazarlama yatırımı analizi tamamlandı. "
-                f"Baz senaryoda yıllık net etki: **₺{net:,.0f}**. "
+                f"Pazarlama yatırımının 12 aylık net etkisi (tahmini): **{tl(baz['net_financial_impact_try'])}**. "
                 f"{result.get('executive_summary', '')}"
             )
 
         elif intent in ("cost_cut", "price"):
-            net  = result.get("base_net_impact", 0)
+            net  = result["base_net_impact"]     # kuruş (see CounterfactualResult.to_dict)
             be   = result.get("breakeven_months")
             answer = (
                 f"{'Maliyet kesintisi' if intent == 'cost_cut' else 'Fiyat artışı'} analizi tamamlandı. "
-                f"12 aylık net etki: **₺{net:,.0f}**. "
+                f"12 aylık net etki (tahmini): **{fmt_money(net, DEFAULT_BASE)}**. "
                 + (f"Break-even: {be:.1f} ay. " if be else "")
                 + result.get("recommendation", "")
             )
@@ -461,7 +469,8 @@ class NLSimulationBridge:
         """
         NL sorguyu isle, simulasyon calistir, Turkce yanit dondur.
 
-        context: CFO sonuclari (pnl, cashflow, forecast, chro, cto, cmo)
+        context: CFO sonuclari (pnl, cashflow, forecast: KURUS; chro, cto, cmo). Verilmezse sirketin kayitli
+        raporu okunur ve `report_units` ile kurusa cevrilir.
         """
         # 1. Intent sınıflandır
         intent, confidence = self.classify_intent(query)
@@ -487,23 +496,41 @@ class NLSimulationBridge:
 
         # 2. Parametreleri cikar
         params = self.extract_params(query, intent)
-        params["_raw_query"] = query
 
         # 3. Context'i yukle (yoksa CompanyContext'ten)
         if context is None and org_id:
-            context = await self._load_context(org_id)
+            try:
+                context = await self._load_context(org_id)
+            except (SQLAlchemyError, OSError) as exc:
+                # The read failed: that is not "the company has no data", and the answer must not say so.
+                logger.error("NL simülasyon: şirket verisi okunamadı org=%s err=%s", org_id, exc_summary(exc))
+                return SimulationQueryResult(
+                    original_query     = query,
+                    simulation_type    = intent,
+                    intent_confidence  = confidence,
+                    extracted_params   = {k: v for k, v in params.items() if not k.startswith("_")},
+                    simulation_result  = None,
+                    answer             = SIMULATION_FAILED_MESSAGE,
+                    follow_up_questions = [],
+                    error              = SIMULATION_FAILED_MESSAGE,
+                )
         context = context or {}
 
         # 4. Simulasyonu calistir. An assumption the question does not state is asked for, never filled in.
-        needed = missing_assumptions(intent, params)
-        if needed:
+        # A number that can be read in two ways is asked about first, in its own words.
+        unclear = unclear_answers(intent, params)
+        needed  = missing_assumptions(intent, {**params, **dict.fromkeys(unclear)})
+        if needed or unclear:
             return SimulationQueryResult(
                 original_query     = query,
                 simulation_type    = intent,
                 intent_confidence  = confidence,
                 extracted_params   = {k: v for k, v in params.items() if not k.startswith("_")},
                 simulation_result  = None,
-                answer             = "Bu simülasyon için şunları belirtmelisiniz: " + ", ".join(needed) + ".",
+                answer             = " ".join([
+                    *unclear.values(),
+                    *(["Bu simülasyon için şunları belirtmelisiniz: " + ", ".join(needed) + "."] if needed else []),
+                ]),
                 follow_up_questions = [],
             )
         try:
@@ -539,36 +566,22 @@ class NLSimulationBridge:
                 answer             = "Hesaplanamıyor, şirket verisinde eksik: " + ", ".join(exc.missing) + ".",
                 follow_up_questions = [],
             )
-        except Exception as exc:
-            logger.error("NL Simulation Bridge hatasi: intent=%s err=%s", intent, exc_summary(exc))
-            return SimulationQueryResult(
-                original_query     = query,
-                simulation_type    = intent,
-                intent_confidence  = confidence,
-                extracted_params   = params,
-                simulation_result  = None,
-                answer             = SIMULATION_FAILED_MESSAGE,
-                follow_up_questions = [],
-                error              = SIMULATION_FAILED_MESSAGE,
-            )
 
     async def _load_context(self, org_id: str) -> dict[str, Any]:
-        """CompanyContext'ten veri yukle."""
-        try:
-            from app.services.company_context import get_company_context
-            ctx     = await get_company_context(org_id) or {}
-            results = ctx.get("agent_results") or {}
-            cfo_r   = results.get("cfo") or {}
-            return {
-                "pnl":      cfo_r.get("pnl"),
-                "cashflow": cfo_r.get("cashflow"),
-                "forecast": cfo_r.get("forecast"),
-                "chro":     results.get("chro"),
-                "cto":      results.get("cto"),
-                "cmo":      results.get("cmo"),
-            }
-        except Exception:
-            return {}
+        """The company's last results; the stored CFO report (lira) in kuruş, as the engines read it."""
+        from app.services.company_context import get_company_context
+
+        ctx   = await get_company_context(org_id)
+        cfo   = ctx.last_cfo_result or {}
+        kurus = stored_report_to_kurus(StoredCfoReport(cfo.get("dashboard") or cfo))
+        return {
+            "pnl":      kurus.get("pnl"),
+            "cashflow": kurus.get("cashflow"),
+            "forecast": kurus.get("forecast"),
+            "chro":     ctx.last_chro_result,
+            "cto":      ctx.last_cto_result,
+            "cmo":      ctx.last_cmo_result,
+        }
 
 
 # ── Public factory ─────────────────────────────────────────────────────────────

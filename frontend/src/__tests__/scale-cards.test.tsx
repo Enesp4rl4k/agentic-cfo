@@ -136,7 +136,7 @@ describe("MaterialityCard", () => {
     renderWithQuery(<MaterialityCard />);
     expect(await screen.findByText(/Şu an geçerli: .*100\.000/)).toBeInTheDocument();
     expect(screen.getByText(/yalnızca şirketin sahibi değiştirebilir/)).toBeInTheDocument();
-    expect(screen.getByText(/2026-11-20 · Sahip: .*100\.000.* → .*8\.300/)).toBeInTheDocument();
+    expect(screen.getByText(/20 Kasım 2026 · Sahip: .*100\.000.* → .*8\.300/)).toBeInTheDocument();
     expect(screen.getByText(/Neden: büyüdük/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Kendi tutarımı gireyim" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Öneriyi onayla ve uygula" })).toBeNull();
@@ -168,8 +168,14 @@ describe("SmmmWorkload", () => {
   const two = {
     total_waiting: 4,
     organizations: [
-      { org_id: "a", name: "Alfa Gıda", pending_onay: 3, month_to_close: "2026-10", briefings_held: 0, waiting: 4 },
-      { org_id: "b", name: "Beta Tekstil", pending_onay: 0, month_to_close: null, briefings_held: 0, waiting: 0 },
+      { org_id: "a", name: "Alfa Gıda", role: "smmm", read_only: false, open_rows: 0, last_bank_movement_on: "2026-10-28", last_upload_on: "2026-11-02", pending_onay: 3, month_to_close: "2026-10", briefings_held: 0, waiting: 4 },
+      { org_id: "b", name: "Beta Tekstil", role: "smmm", read_only: false, open_rows: 0, last_bank_movement_on: null, last_upload_on: null, pending_onay: 0, month_to_close: null, briefings_held: 0, waiting: 0 },
+    ],
+  };
+  const readOnly = {
+    total_waiting: 0,
+    organizations: [
+      { org_id: "c", name: "Gama Yapı", role: "viewer", read_only: true, open_rows: 5, last_bank_movement_on: null, last_upload_on: null, pending_onay: null, month_to_close: null, briefings_held: null, waiting: 0 },
     ],
   };
 
@@ -195,7 +201,24 @@ describe("SmmmWorkload", () => {
     expect(clearWorkspace).toHaveBeenCalled();
   });
 
-  it("renders nothing for someone who is nobody's accountant", async () => {
+  it("says the role of a read-only row, offers only the way in, and sends it to the week", async () => {
+    api.getSmmmWorkload.mockResolvedValue(readOnly);
+    switchOrg.mockResolvedValue({ org_id: "c" });
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", { value: { ...window.location, assign }, writable: true });
+    renderWithQuery(<SmmmWorkload />);
+    expect(await screen.findByText("İzleyici")).toBeInTheDocument();
+    expect(screen.getByText("Bekleyen satırlar: 5")).toBeInTheDocument();
+    expect(screen.getByText("Banka kaydı: veri yok")).toBeInTheDocument();
+    expect(screen.getByText("Son analiz veri yok")).toBeInTheDocument();
+    expect(screen.queryByText(/mali müşavir olduğunuz/)).toBeNull();
+    expect(screen.queryByText("Bekleyen yok")).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Şirkete geç" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/bu-hafta"));
+  });
+
+  it("renders nothing for someone who is a member of no company", async () => {
     api.getSmmmWorkload.mockResolvedValue({ organizations: [], total_waiting: 0 });
     const { container } = renderWithQuery(<SmmmWorkload />);
     await waitFor(() => expect(api.getSmmmWorkload).toHaveBeenCalled());

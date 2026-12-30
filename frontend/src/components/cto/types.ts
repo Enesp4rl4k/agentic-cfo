@@ -26,7 +26,8 @@ export interface IncidentData {
   mttr_hours: number | null;
   mttd_hours: number | null;
   sla_breach_count: number;
-  sla_breach_pct: number;
+  /** Share of the closed incidents; null when none is closed. */
+  sla_breach_pct: number | null;
   recurring_services: { service: string; count: number; pct: number }[];
   trend: string;
   alerts: { level: string; message: string }[];
@@ -47,6 +48,7 @@ export interface VelocityData {
 export interface CTOSummary {
   overall_health_score: number;
   component_scores: Record<string, number>;
+  missing_inputs: string[];
   top_risks: { domain: string; severity: string; message: string }[];
   quick_wins: { action: string; estimated_impact: string; effort: "low" | "medium" | "high" }[];
   narrative: string;

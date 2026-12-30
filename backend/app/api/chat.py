@@ -20,7 +20,6 @@ from app.api.auth import get_current_user
 from app.api.chat_budget import StreamTurn, with_budget_notice
 from app.api.chat_budget import precheck as budget_precheck
 from app.config import get_settings
-from app.core.currency_totals import fmt_amount
 from app.database import get_db
 from app.models.analysis_job import AnalysisJob, JobStatus
 from app.models.report import Report, ReportFormat
@@ -31,6 +30,7 @@ from app.platform.model_gateway import (
     LLMUnavailable,
     is_placeholder_key,
 )
+from app.services.chat_role_lines import chro_lines, cmo_lines, coo_lines, cto_lines, risk_lines
 from app.services.runway_display import PROMPT_RULE, runway_for_display
 
 router = APIRouter()
@@ -519,82 +519,13 @@ def _build_agent_system_prompt(
                 lines.append(f"  • [{a.get('level','?').upper()}] {a.get('message','')}")
         lines.append("")
 
-    # CTO data
-    cto = ctx_data.get("last_cto_result")
-    if cto and agent_filter in ("all", "cto"):
-        summary = cto.get("cto_summary", {})
-        infra = cto.get("infra", {})
-        if summary or infra:
-            lines += ["=== CTO — TEKNOLOJİ ==="]
-            if summary.get("overall_health_score"):
-                lines.append(f"Teknoloji Sağlık Skoru: {summary['overall_health_score']:.1f}/10")
-            if infra.get("total_cost_cents"):
-                lines.append(f"Bulut Maliyeti: {fmt_amount(infra['total_cost_cents']/100, None)} (para birimi belirtilmemiş)")
-            if infra.get("waste_estimate_cents"):
-                lines.append(f"Tahmini İsraf: {fmt_amount(infra['waste_estimate_cents']/100, None)} (para birimi belirtilmemiş)")
-            if summary.get("quick_wins"):
-                for w in summary["quick_wins"][:2]:
-                    lines.append(f"  • Hızlı Kazanım: {w.get('action','')}")
-            lines.append("")
+    for role, section in (("cto", cto_lines), ("cmo", cmo_lines), ("coo", coo_lines), ("chro", chro_lines),
+                          ("risk", risk_lines)):
+        result = ctx_data.get(f"last_{role}_result")
+        if result and agent_filter in ("all", role):
+            lines += section(result)
 
-    # CMO data
-    cmo = ctx_data.get("last_cmo_result")
-    if cmo and agent_filter in ("all", "cmo"):
-        summary = cmo.get("cmo_summary", {})
-        if summary:
-            lines += ["=== CMO — PAZARLAMA ==="]
-            if summary.get("overall_marketing_score"):
-                lines.append(f"Pazarlama Skoru: {summary['overall_marketing_score']:.1f}/10")
-            campaigns = cmo.get("campaigns", {})
-            if campaigns.get("overall_roas"):
-                lines.append(f"ROAS: {campaigns['overall_roas']:.2f}x")
-            if campaigns.get("blended_cac_cents"):
-                lines.append(f"CAC: {fmt_amount(campaigns['blended_cac_cents']/100, None)} (para birimi belirtilmemiş)")
-            lines.append("")
-
-    # COO data
-    coo = ctx_data.get("last_coo_result")
-    if coo and agent_filter in ("all", "coo"):
-        summary = coo.get("coo_summary", {})
-        if summary:
-            lines += ["=== COO — OPERASYON ==="]
-            if summary.get("overall_ops_score"):
-                lines.append(f"Operasyon Skoru: {summary['overall_ops_score']:.1f}/10")
-            sla = coo.get("sla", {})
-            if sla.get("breach_rate") is not None:
-                lines.append(f"SLA İhlal Oranı: {sla['breach_rate']*100:.1f}%")
-            lines.append("")
-
-    # CHRO data
-    chro = ctx_data.get("last_chro_result")
-    if chro and agent_filter in ("all", "chro"):
-        summary = chro.get("chro_summary", {})
-        if summary:
-            lines += ["=== CHRO — İNSAN KAYNAKLARI ==="]
-            if summary.get("overall_hr_score"):
-                lines.append(f"İK Sağlık Skoru: {summary['overall_hr_score']:.1f}/10")
-            headcount = chro.get("headcount", {})
-            attrition = chro.get("attrition", {})
-            if headcount.get("total_headcount"):
-                lines.append(f"Toplam Çalışan: {headcount['total_headcount']}")
-            if attrition.get("annualized_attrition_rate") is not None:
-                lines.append(f"Yıllık Attrition: {attrition['annualized_attrition_rate']*100:.1f}%")
-            lines.append("")
-
-    # Risk data
-    risk = ctx_data.get("last_risk_result")
-    if risk and agent_filter in ("all", "risk"):
-        summary = risk.get("risk_summary", {})
-        if summary:
-            lines += ["=== RİSK ==="]
-            if summary.get("overall_risk_score"):
-                lines.append(f"Risk Skoru: {summary['overall_risk_score']:.0f}/100")
-            if summary.get("top_risks"):
-                for r in (summary.get("top_risks") or [])[:2]:
-                    lines.append(f"  • [{r.get('severity','?').upper()}] {r.get('message','')}")
-            lines.append("")
-
-    if not any([cfo, cto, cmo, coo, chro, risk]):
+    if not any(ctx_data.get(f"last_{role}_result") for role in ("cfo", "cto", "cmo", "coo", "chro", "risk")):
         lines.append("UYARI: Henüz analiz verisi yok. Kullanıcıya analiz çalıştırmasını öner.")
 
     return "\n".join(lines)

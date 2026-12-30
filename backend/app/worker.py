@@ -196,6 +196,8 @@ async def run_ceo_analysis(
                 "strategic_priorities": result.get("strategic_priorities") or [],
                 "board_deck":           result.get("board_deck"),
                 "okr_status":           result.get("okr_status"),
+                "swot":                 result.get("swot_matrix"),
+                "swot_domains":         result.get("swot_domains"),
                 "awaiting_review":      result.get("awaiting_review", False),
                 "min_confidence":       result.get("min_confidence"),
                 "error":                result.get("error"),
@@ -586,7 +588,8 @@ async def run_cfo_analysis(
                 identity=account_identity(str(result.get("raw_text") or "")) or None,
             )
             if result.get("statement_chain"):
-                meta["statement_chain"] = {**result["statement_chain"], "period": result.get("statement_period")}
+                meta["statement_chain"] = {**result["statement_chain"], "period": result.get("statement_period"),
+                                           "answers": registered["elsewhere"]}
 
             # The days the statement covers (and the balances it opens and closes on): which
             # months of the company's cash are complete is read from these later.

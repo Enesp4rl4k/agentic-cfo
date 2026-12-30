@@ -55,5 +55,7 @@
 
 /* Controls that only act on screen (the 44px touch targets: action links, retry, reminder buttons) are not on the paper, nor in its preview. */
 .print-sheet .min-h-\[44px\], .print-sheet button, .print-sheet [data-screen-only] { display: none !important; }
+/* What only the paper says (the basis of a figure, whose on-screen tag is a button). */
+.print-sheet [data-paper-only] { display: inline !important; }
 .print-sheet h1, .print-sheet h2 { color: #000; }
 .print-sheet [class*="border-destructive"], .print-sheet [class*="border-warning"] { border-color: #000; border-width: 2px; }

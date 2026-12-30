@@ -26,11 +26,13 @@ export function formatAmountText(
   return code ? `${unbreakable(bare)} ${code}` : unbreakable(bare);
 }
 
-/** A ratio (0.6 = 60 %) as the locale writes a percentage with one decimal. null is "—". */
-export function formatShare(ratio: number | null | undefined, locale: string): string {
+/** A ratio (0.6 = 60 %) as the locale writes a percentage, one decimal unless told otherwise. null is "—". */
+export function formatShare(ratio: number | null | undefined, locale: string, digits = 1): string {
   if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return "—";
-  const body = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ratio * 100);
-  return locale.toLowerCase().startsWith("tr") ? `%${body}` : `${body}%`;
+  const body = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(ratio * 100);
+  // Turkish puts the minus before the percent sign: "-%5,6".
+  if (!locale.toLowerCase().startsWith("tr")) return `${body}%`;
+  return body.startsWith("-") ? `-%${body.slice(1)}` : `%${body}`;
 }
 
 /** An axis tick: one compact form for every chart ("₺15 B" in Turkish, "₺15K" in English), not "k" on one page and "B" on another. */

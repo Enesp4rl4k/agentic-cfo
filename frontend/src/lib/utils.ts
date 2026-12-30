@@ -77,7 +77,9 @@ export function formatPercent(value: number | null | undefined): string {
 export function formatPercentLocale(value: number | null | undefined, locale: string): string {
   return orMissing(value, (ratio) => {
     const n = (ratio * 100).toFixed(1);
-    return locale === "tr" || locale.startsWith("tr-") ? `%${n.replace(".", ",")}` : `${n}%`;
+    if (locale !== "tr" && !locale.startsWith("tr-")) return `${n}%`;
+    const body = n.replace(".", ",");
+    return body.startsWith("-") ? `-%${body.slice(1)}` : `%${body}`;
   });
 }
 

@@ -24,6 +24,7 @@ import {
   runTrVertical, downloadTrBoardDeck, hasApprovedJournal,
   type TrVerticalResult,
 } from "@/lib/api/muhasebe";
+import { formatShare } from "@/lib/format-amount";
 
 const STAGES: Array<TrVerticalResult["stage"]> = [
   "cfo", "accounting", "board_deck", "done",
@@ -102,7 +103,7 @@ function ApprovalGate({ result }: { result: TrVerticalResult }) {
 }
 
 function PnlSnapshot({ result }: { result: TrVerticalResult }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const fmt = useCurrencyFormat();
   const pnlSnapshot = t.trVertical.pnl;
   const pnl = result.cfo.pnl;
@@ -148,8 +149,8 @@ function PnlSnapshot({ result }: { result: TrVerticalResult }) {
       {typeof pnl.net_margin === "number" && (
         <div className="mt-2 text-xs text-muted-foreground">
           {pnlSnapshot.marginLine
-            .replace("{margin}", (pnl.net_margin * 100).toFixed(1))
-            .replace("{confidence}", ((result.cfo.min_confidence ?? 0) * 100).toFixed(0))}
+            .replace("{margin}", formatShare(pnl.net_margin, locale))
+            .replace("{confidence}", formatShare(result.cfo.min_confidence ?? 0, locale, 0))}
         </div>
       )}
     </Card>

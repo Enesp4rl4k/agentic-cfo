@@ -434,7 +434,7 @@ phase_backup() {
   dc exec -T backend sh -c 'mkdir -p /app/uploads/ci && echo ci-upload > /app/uploads/ci/hello.txt'
   # Same for the boardroom volume (/app/data).
   dc exec -T backend sh -c 'mkdir -p /app/data/boardroom_memory && echo ci-board > /app/data/boardroom_memory/ci.json'
-  # The scheduler assertion (phase `scheduler`) starts from a missing heartbeat: only the scheduler (or a mail kick)
+  # The scheduler assertion (phase `scheduler`) starts from a missing heartbeat: only the scheduler's outbox job
   # writes it again.
   dc exec -T redis redis-cli DEL ops:heartbeat:outbox_pass >/dev/null
   ./scripts/backup.sh

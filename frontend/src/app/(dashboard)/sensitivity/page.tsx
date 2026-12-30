@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { NoPermissionNotice, RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { isForbidden } from "@/lib/forbidden";
 import { shouldRetryQuery } from "@/lib/query-retry";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -112,7 +113,7 @@ function cellColor(value: number, min: number, max: number, base: number): strin
 function SensitivityHeatmap({ result }: { result: MatrixResult }) {
   const [showMargin, setShowMargin] = useState(false);
   const fmt = useCurrencyFormat();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { heatmap } = t.sensitivity;
   const allVals = result.matrix.flat();
   const minVal = Math.min(...allVals);
@@ -155,7 +156,7 @@ function SensitivityHeatmap({ result }: { result: MatrixResult }) {
                   key={cv}
                   className="px-2 py-1.5 text-center font-semibold text-muted-foreground border-b border-border"
                 >
-                  {cv > 0 ? `+${cv}` : cv}%
+                  {cv > 0 ? "+" : ""}{formatShare(cv / 100, locale, Number.isInteger(cv) ? 0 : 1)}
                 </th>
               ))}
             </tr>
@@ -165,7 +166,7 @@ function SensitivityHeatmap({ result }: { result: MatrixResult }) {
               <tr key={rv} className="hover:bg-muted/10 transition-state">
                 {/* Row header */}
                 <td className="px-2 py-1.5 text-center font-semibold text-muted-foreground border-r border-border whitespace-nowrap">
-                  {rv > 0 ? `+${rv}` : rv}%
+                  {rv > 0 ? "+" : ""}{formatShare(rv / 100, locale, Number.isInteger(rv) ? 0 : 1)}
                 </td>
                 {result.col_values.map((_cv, ci) => {
                   const val = showMargin
@@ -189,12 +190,12 @@ function SensitivityHeatmap({ result }: { result: MatrixResult }) {
                       )}
                       title={
                         showMargin
-                          ? heatmap.marginTooltip.replace("{val}", val.toFixed(1))
+                          ? heatmap.marginTooltip.replace("{val}", val.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
                           : heatmap.netTooltip.replace("{val}", fmt(val))
                       }
                     >
                       {showMargin
-                        ? `${val.toFixed(1)}%`
+                        ? formatShare(val / 100, locale)
                         : val >= 0
                         ? `+${(val / 1_000_000).toFixed(1)}M`
                         : `${(val / 1_000_000).toFixed(1)}M`
@@ -251,11 +252,11 @@ function SensitivityHeatmap({ result }: { result: MatrixResult }) {
 
 function SingleVariableChart({ result }: { result: SingleResult }) {
   const fmt = useCurrencyFormat();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { single } = t.sensitivity;
 
   const chartData = result.outcomes.map((o) => ({
-    change: `${o.change_pct > 0 ? "+" : ""}${o.change_pct}%`,
+    change: `${o.change_pct > 0 ? "+" : ""}${formatShare(o.change_pct / 100, locale, Number.isInteger(o.change_pct) ? 0 : 1)}`,
     net_income: Math.round(o.net_income),
     margin: o.net_margin_pct,
     isBase: o.change_pct === 0,
@@ -276,7 +277,7 @@ function SingleVariableChart({ result }: { result: SingleResult }) {
         <div className="mb-3 flex items-center gap-2 rounded border border-warning/30 bg-warning/5 px-3 py-1.5">
           <AlertTriangle className="h-3.5 w-3.5 text-warning shrink-0" aria-hidden="true" />
           <p className="text-xs text-warning">
-            {single.breakeven.replace("{threshold}", result.breakeven_threshold?.toFixed(1) ?? "")}
+            {single.breakeven.replace("{threshold}", result.breakeven_threshold?.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) ?? "")}
           </p>
         </div>
       )}

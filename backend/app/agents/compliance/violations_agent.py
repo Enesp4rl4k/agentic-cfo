@@ -36,6 +36,14 @@ OVERDUE_SLA_DAYS: dict[str, int] = {
 OPEN_STATUSES = {"open", "new", "identified", "in progress", "pending", "investigating"}
 CLOSED_STATUSES = {"closed", "resolved", "remediated", "fixed", "accepted", "mitigated"}
 
+# Header names the parser looks for (kept in step with the _col calls in _parse_violations_csv;
+# the calls stay literal because tests/test_ingest.py reads them from the source).
+_HEADER_NAMES = frozenset({
+    "violation", "title", "name", "description", "finding", "policy_id", "policy", "policy_ref", "control", "severity", "level", "priority",
+    "criticality", "date_found", "found_date", "created_at", "discovered_at", "date", "due_date", "remediation_due", "target_date", "deadline", "remediation_status", "status",
+    "state", "responsible_party", "owner", "assignee", "responsible", "framework", "regulation", "standard", "source",
+})
+
 
 def _parse_datetime(raw: str) -> datetime | None:
     if not raw or not raw.strip():
@@ -143,6 +151,13 @@ def _parse_violations_csv(csv_text: str) -> list[dict[str, Any]]:
             logger.debug("Skipping violation row %d due to parse error", i)
 
     return rows
+
+
+def _is_empty_list(csv_text: str) -> bool:
+    """A violation list with a header and no rows. Other text, or rows none of which could be read, is not one."""
+    reader = csv.DictReader(io.StringIO(csv_text.strip()))
+    header = {f.lower().strip() for f in reader.fieldnames or []}
+    return bool(header & _HEADER_NAMES) and next(reader, None) is None
 
 
 def _compute_violations_metrics(violations: list[dict[str, Any]]) -> dict[str, Any]:
@@ -325,7 +340,8 @@ def _build_remediation_recommendations(
             "effort": "medium",
         })
 
-    if (metrics.get("remediation_rate") if metrics.get("remediation_rate") is not None else 100) < 60:
+    rate = metrics.get("remediation_rate")
+    if metrics.get("total_violations") and rate is not None and rate < 60:  # no violations: nothing to remediate
         recs.append({
             "priority": "P2",
             "action": "Establish weekly violation review cadence",
@@ -381,6 +397,14 @@ async def run_violations_agent(
     try:
         csv_text = state.get("violations_csv") or ""
         rows     = _parse_violations_csv(csv_text)
+        if not rows and not _is_empty_list(csv_text):
+            # Unread is not "no violations": left as if no file had been given, which scores nothing.
+            result["logs"].append(ComplianceStepLog(
+                node="violations_agent",
+                status="skipped",
+                message="No violation could be read from violations_csv.",
+            ))
+            return result
         metrics  = _compute_violations_metrics(rows)
         alerts   = _build_violations_alerts(metrics)
         recs     = _build_remediation_recommendations(metrics)

@@ -13,6 +13,8 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { analyzeCohorts } from "@/lib/api/analytics";
 import type { CohortResult } from "@/lib/api/analytics";
+import { useI18n } from "@/hooks/useI18n";
+import { formatShare } from "@/lib/format-amount";
 
 const fmtTRY = (v: number) =>
   `₺${v.toLocaleString("tr-TR", { minimumFractionDigits: 0 })}`;
@@ -30,6 +32,7 @@ const SAMPLE_COHORTS: Record<string, string | number>[] = [
 const COLORS = ["#3b82f6","#10b981","#f59e0b","#ef4444","#8b5cf6","#06b6d4","#f97316","#84cc16"];
 
 export default function CohortPage() {
+  const { locale } = useI18n();
   const [cac,     setCac]     = useState("3000");
   const [result,  setResult]  = useState<CohortResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -190,7 +193,7 @@ export default function CohortPage() {
                                     ret >= 0.4 ? "bg-orange-500/15 text-orange-400" :
                                     "bg-red-500/15 text-red-400"
                                   )}>
-                                    {(ret * 100).toFixed(0)}%
+                                    {formatShare(ret, locale, 0)}
                                   </span>
                                 ) : <span className="text-muted-foreground/40">—</span>}
                               </td>

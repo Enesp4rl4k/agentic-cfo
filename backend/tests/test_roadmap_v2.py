@@ -1,6 +1,5 @@
 """
 Master Roadmap 2.0 Feature Tests:
-3. Epic 3: Prescriptive Cashflow Recommender (Dynamic Discounts, Term Extensions)
 4. Epic 4: Multi-Entity & Holding Consolidation Engine (Intercompany Eliminations & Minority Share)
 5. Epic 5: Omnichannel CFO Bot Gateway (WhatsApp & Slack Interactive Approval)
 """
@@ -12,23 +11,6 @@ from app.services.consolidation_engine import (
     EntityFinancialData,
     IntercompanyTransaction,
 )
-from app.services.prescriptive_recommender import PrescriptiveRecommender
-
-# ── Epic 3: Prescriptive Cashflow Recommender Tests ───────────────────────────
-
-def test_prescriptive_cashflow_recommender():
-    report = PrescriptiveRecommender.analyze_and_prescribe(
-        cash_balance_cents=50000000,       # 500,000 TL
-        monthly_burn_cents=20000000,       # 200,000 TL / ay (2.5 ay runway)
-        receivables_cents=60000000,        # 600,000 TL alacak
-        payables_cents=40000000,           # 400,000 TL borç
-        target_runway_months=12.0,
-    )
-    assert report.current_runway_months == 2.5
-    assert len(report.actions) >= 2
-    assert report.total_recoverable_cash_try > 0
-    assert report.projected_runway_after_actions > report.current_runway_months
-
 
 # ── Epic 4: Multi-Entity Consolidation Tests ─────────────────────────────────
 

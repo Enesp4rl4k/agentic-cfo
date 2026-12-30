@@ -58,8 +58,26 @@ jobs:
       - name: "Operator step: scripts/up-prod.sh (build, migrate, up, wait for health)"
         id: up
         run: |
+          # Port 443 is sometimes already taken when Caddy starts and the holder is not known yet: record who is on
+          # it before and during the start, and print that only if the start fails (scripts/ci-port443-diag.sh).
+          echo "::group::port 443 before up-prod"
+          ./scripts/ci-port443-diag.sh snapshot
+          echo "::endgroup::"
+          ./scripts/ci-port443-diag.sh watch "$RUNNER_TEMP/port443.log" &
+          watcher=$!
           started=$(date +%s)
-          ./scripts/up-prod.sh
+          rc=0
+          ./scripts/up-prod.sh || rc=$?
+          kill "$watcher" || true
+          if [[ $rc -ne 0 ]]; then
+            echo "::group::port 443 after the failure"
+            ./scripts/ci-port443-diag.sh snapshot
+            echo "::endgroup::"
+            echo "::group::port 443 sampled every second during up-prod"
+            cat "$RUNNER_TEMP/port443.log" || true
+            echo "::endgroup::"
+            exit "$rc"
+          fi
           echo "up-prod took $(( $(date +%s) - started )) s" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: TLS through Caddy (its internal CA, trusted on the runner)

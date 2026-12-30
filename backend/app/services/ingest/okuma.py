@@ -65,6 +65,9 @@ class ReadLedger:
     outside_chain: int = 0
     # A PDF: "sutun" = read by the positions of its words as a table, "metin" = read as plain text (ingest.pdf_tablo); None otherwise.
     pdf_yolu: str | None = None
+    # The balances of carry-over rows skipped at the start or end of a statement: no money moved, but the balance still
+    # checks the movement next to it (`bank_balance.assess`).
+    opening_balances: list[int] = field(default_factory=list)
 
     def reset(self) -> None:
         """A reader gave up: the next one starts from nothing (the failure itself is remembered)."""
@@ -81,6 +84,7 @@ class ReadLedger:
         self.reader_failed = self.reader_failed or other.reader_failed
         self.balance_check = other.balance_check or self.balance_check
         self.outside_chain += other.outside_chain
+        self.opening_balances = [*self.opening_balances, *other.opening_balances][:MAX_LISTED]
 
     def absorb(self, account: Any) -> None:
         """Add what `parsers.lines.account_for_lines` found: the physical lines read, and where each went."""
@@ -104,7 +108,7 @@ class ReadLedger:
         return {k: getattr(self, k) for k in SUMMED} | {
             "summary_lines": list(self.summary_lines), "notes": list(self.notes), "reader_failed": self.reader_failed,
             "balance_check": self.balance_check, "outside_chain": self.outside_chain, "pdf_yolu": self.pdf_yolu,
-        }
+        } | ({"opening_balances": list(self.opening_balances)} if self.opening_balances else {})
 
 
 def merge_counts(a: dict[str, Any] | None, b: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -120,6 +124,8 @@ def merge_counts(a: dict[str, Any] | None, b: dict[str, Any] | None) -> dict[str
     out["outside_chain"] = int(a.get("outside_chain", 0)) + int(b.get("outside_chain", 0))
     yollar = {y for y in (a.get("pdf_yolu"), b.get("pdf_yolu")) if y}
     out["pdf_yolu"] = next(iter(yollar)) if len(yollar) == 1 else ("karisik" if yollar else None)
+    if opening := [*a.get("opening_balances", []), *b.get("opening_balances", [])][:MAX_LISTED]:
+        out["opening_balances"] = opening
     return out
 
 

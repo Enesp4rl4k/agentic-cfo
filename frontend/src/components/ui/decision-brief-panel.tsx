@@ -7,6 +7,7 @@ import type { DecisionBrief, SemanticPeriodSummary } from "@/lib/api/semantic";
 import { metricSimulationHref } from "@/lib/api/semantic";
 import { metricChipLabel } from "@/lib/metric-label";
 import { useI18n } from "@/hooks/useI18n";
+import { formatShare } from "@/lib/format-amount";
 
 function severityClass(sev: string): string {
   switch (sev) {
@@ -60,7 +61,7 @@ export function DecisionBriefPanel({
   onApprove?: () => void;
   approving?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const d = t.decisionBrief;
   const healthDelta = periodHealthDelta(periodOptions, selectedPeriod ?? brief?.period);
 
@@ -201,7 +202,7 @@ export function DecisionBriefPanel({
               )}
               {!brief.nothing_measured && (
                 <span className="ml-2 text-[10px] opacity-70">
-                  {d.confidence} {Math.round(f.confidence * 100)}%
+                  {d.confidence} {formatShare(f.confidence, locale, 0)}
                 </span>
               )}
             </li>

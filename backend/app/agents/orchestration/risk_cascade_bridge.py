@@ -103,11 +103,21 @@ class RiskCascadeBridge:
         risk_result: dict[str, Any] | None = None,   # the risk orchestrator's own result
         max_cascades: int = 5,
         only_red: bool = False,
+        chro_data:   dict[str, Any] | None = None,
+        cto_data:    dict[str, Any] | None = None,
+        cmo_data:    dict[str, Any] | None = None,
+        coo_data:    dict[str, Any] | None = None,
+        measured:    dict[str, Any] | None = None,   # cascade_inputs.measured_baseline (kuruş)
     ) -> None:
         self.pnl         = pnl or {}
         self.cashflow    = cashflow or {}
         self.forecast    = forecast or {}
         self.risk_result = risk_result or {}
+        self.chro_data   = chro_data or {}
+        self.cto_data    = cto_data or {}
+        self.cmo_data    = cmo_data or {}
+        self.coo_data    = coo_data or {}
+        self.measured    = measured or {}
         self.max_cascades = max_cascades
         self.only_red     = only_red
 
@@ -122,39 +132,46 @@ class RiskCascadeBridge:
         trigger_params: dict[str, Any],
     ) -> KRICascadeLink:
         """Tek bir KRI icin cascade simulasyonu calistir."""
-        from app.services.cascade_simulator import TriggerType, get_cascade_simulator
+        from app.services.cascade_simulator import (
+            CascadeInputsMissing,
+            TriggerType,
+            get_cascade_simulator,
+        )
 
-        try:
-            trigger = TriggerType(trigger_type)
-        except ValueError:
+        def not_run(sentence: str) -> KRICascadeLink:
             return KRICascadeLink(
                 kri_name=kri_name, kri_category=kri_category,
                 kri_status=kri_status, kri_value=kri_value, kri_unit=kri_unit,
                 trigger_type=trigger_type, trigger_params=trigger_params,
-                cascade_result=None, cascade_error=f"Bilinmeyen trigger: {trigger_type}",
+                cascade_result=None, cascade_error=sentence,
             )
+
+        try:
+            trigger = TriggerType(trigger_type)
+        except ValueError:
+            return not_run(f"Bilinmeyen trigger: {trigger_type}")
 
         try:
             sim = get_cascade_simulator(
                 pnl=self.pnl, cashflow=self.cashflow, forecast=self.forecast,
                 chro_data=self.chro_data, cto_data=self.cto_data,
-                cmo_data=self.cmo_data, coo_data=self.coo_data,
+                cmo_data=self.cmo_data, coo_data=self.coo_data, **self.measured,
             )
             result = sim.simulate(trigger, **trigger_params)
+            if not result.domain_impacts:
+                # The simulator has no rule for this trigger: its empty 0/100 is not a measured calm.
+                return not_run("Bu gösterge türü için zincirleme etki hesabı yok.")
             return KRICascadeLink(
                 kri_name=kri_name, kri_category=kri_category,
                 kri_status=kri_status, kri_value=kri_value, kri_unit=kri_unit,
                 trigger_type=trigger_type, trigger_params=trigger_params,
                 cascade_result=result.to_dict(),
             )
+        except CascadeInputsMissing as exc:
+            return not_run("Simülasyon hesaplanamadı, eksik: " + ", ".join(exc.missing) + ".")
         except Exception as exc:
             logger.warning("Cascade simulasyon hatasi KRI=%s: %s", kri_name, exc_summary(exc))
-            return KRICascadeLink(
-                kri_name=kri_name, kri_category=kri_category,
-                kri_status=kri_status, kri_value=kri_value, kri_unit=kri_unit,
-                trigger_type=trigger_type, trigger_params=trigger_params,
-                cascade_result=None, cascade_error="Bu gösterge için simülasyon çalıştırılamadı; yeniden deneyin.",
-            )
+            return not_run("Bu gösterge için simülasyon çalıştırılamadı; yeniden deneyin.")
 
     async def run_full_analysis(self) -> RiskCascadeReport:
         """
@@ -242,12 +259,17 @@ async def run_risk_cascade_analysis(
     risk_result: dict[str, Any] | None = None,
     max_cascades: int = 5,
     only_red:    bool = False,
-    **_ignored: Any,
+    chro_data:   dict[str, Any] | None = None,
+    cto_data:    dict[str, Any] | None = None,
+    cmo_data:    dict[str, Any] | None = None,
+    coo_data:    dict[str, Any] | None = None,
+    measured:    dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """API endpoint icin tek giris noktasi."""
     bridge = RiskCascadeBridge(
         pnl=pnl, cashflow=cashflow, forecast=forecast, risk_result=risk_result,
         max_cascades=max_cascades, only_red=only_red,
+        chro_data=chro_data, cto_data=cto_data, cmo_data=cmo_data, coo_data=coo_data, measured=measured,
     )
     report = await bridge.run_full_analysis()
     return report.to_dict()

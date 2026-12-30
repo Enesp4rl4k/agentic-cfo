@@ -97,6 +97,7 @@ def _parse_kri_csv(csv_text: str) -> list[dict[str, Any]]:
                 "trend":           trend,
                 "owner":           owner,
                 "breach":          breach,
+                "has_threshold":   red != float("inf") or amber != float("inf"),
                 "lower_is_worse":  lower_is_worse,
             })
         except Exception:
@@ -124,7 +125,9 @@ def _compute_kri_metrics(kris: list[dict[str, Any]]) -> dict[str, Any]:
 
     breached_red   = [k for k in kris if k["breach"] == "red"]
     breached_amber = [k for k in kris if k["breach"] == "amber"]
-    green_kris     = [k for k in kris if k["breach"] == "green"]
+    # With no threshold on any indicator nothing was judged: neither green nor a score of 0.
+    judged         = any(k["has_threshold"] for k in kris)
+    green_kris     = [k for k in kris if k["breach"] == "green"] if judged else []
 
     by_category = Counter(k["category"] for k in kris)
 
@@ -139,7 +142,7 @@ def _compute_kri_metrics(kris: list[dict[str, Any]]) -> dict[str, Any]:
     # Weighted: red = 3pts, amber = 1pt, then normalised to 10
     weighted_sum = len(breached_red) * 3 + len(breached_amber) * 1
     max_possible = total * 3  # all red
-    composite = round((weighted_sum / max_possible) * 10.0, 1) if max_possible > 0 else 0.0
+    composite = round((weighted_sum / max_possible) * 10.0, 1) if judged else None
 
     return {
         "total_kris":          total,
@@ -202,8 +205,8 @@ def _build_kri_alerts(metrics: dict[str, Any]) -> list[dict[str, str]]:
             ),
         })
 
-    score = metrics.get("composite_kri_score", 0)
-    if score >= 6.0:
+    score = metrics.get("composite_kri_score")
+    if score is not None and score >= 6.0:
         alerts.append({
             "level": "critical",
             "message": f"Composite KRI score {score}/10 — risk appetite materially exceeded.",
@@ -221,6 +224,8 @@ async def _generate_kri_narrative(metrics: dict[str, Any], settings: Any) -> str
     amber     = len(metrics.get("breached_amber", []))
     score     = metrics.get("composite_kri_score", 0)
     worsening = len(metrics.get("worsening_kris", []))
+    if score is None:
+        return ""
 
     lines = [
         f"Monitoring {total} Key Risk Indicators; composite score {score}/10.",
