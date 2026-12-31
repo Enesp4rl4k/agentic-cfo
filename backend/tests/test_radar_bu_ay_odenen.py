@@ -10,10 +10,11 @@ bir ödemeyi radardan gizlemek, bir ödemeyi iki kez saymaktan kötüdür. Bir d
 ancak şunların hepsi görülürse kapanır:
 
 - düzenli ödeme: düzen aylık (her ödeme ayrı bir ayda), ödeme olağan gününden en
-  çok 7 gün önce, ve ondan önceki ödeme yaklaşık bir ay geride (yani bu ödeme,
-  geç kalmış önceki ay değil);
-- vergi/SGK: ödeme vadeden en çok 7 gün önce, olağan tutarın en az yarısı, taksit /
-  yapılandırma / gecikme / KDV2 / Bağ-Kur değil, ve bir önceki vadenin ödemesi kayıtlı.
+  çok 7 gün önce ve çapa tarihinden sonra değil, ondan önceki ödeme yaklaşık bir ay
+  geride ve o da kendi gününde yapılmış (yani bu ödeme, geç kalmış önceki ay değil);
+- vergi/SGK: ödeme vadeden en çok 3 gün önce ve çapa tarihine kadar, olağan tutarın en
+  az %90'ı, taksit / yapılandırma / gecikme / KDV2 / tecil / Bağ-Kur değil, bu vergi hiçbir
+  ayda iki kez ödenmemiş, ve bir önceki vade de kendi penceresinde ödenmiş.
 
 Aşağıdaki "gizlenmez" testlerinin her biri, daha gevşek bir kuralın gerçek bir
 ödemeyi sildiği bir durumdur.
@@ -191,9 +192,9 @@ async def test_kdv_paid_two_days_before_its_deadline_is_not_projected_again(clie
 
 
 async def test_sgk_paid_just_before_its_deadline_is_not_projected_again(client):
-    anchor = date(2026, 1, 30)
+    anchor = date(2026, 1, 31)   # 31 Ocak Cumartesi: vade 2 Şubat
     unpaid = await _due(client, "sgk-bekliyor", SGK_HISTORY, anchor, "sgk")
-    paid = await _due(client, "sgk-odendi", [*SGK_HISTORY, ((2026, 1, 29), USUAL, SGK)], anchor, "sgk")
+    paid = await _due(client, "sgk-odendi", [*SGK_HISTORY, ((2026, 1, 30), USUAL, SGK)], anchor, "sgk")
     assert paid == unpaid[1:]
 
 
@@ -235,3 +236,80 @@ async def test_an_sgk_deadline_is_not_closed_by_another_kind_of_payment(client, 
     unpaid = await _due(client, f"{org}-kontrol", SGK_HISTORY, anchor, "sgk")
     with_other = await _due(client, org, [*SGK_HISTORY, ((2026, 1, 29), USUAL, desc)], anchor, "sgk")
     assert with_other == unpaid
+
+
+# ── ikinci inceleme turu ──────────────────────────────────────────────────────
+
+def test_a_payment_after_the_anchor_does_not_close_anything():
+    """Çapa 26 Ocak: açılış bakiyesi 28 Ocak ödemesini içermez, 30 Ocak maaşı radarda kalır."""
+    ob = _ob(30, date(2026, 1, 28), date(2025, 12, 30))
+    assert date(2026, 1, 30) in _dates(ob, date(2026, 1, 26))
+    assert date(2026, 1, 30) not in _dates(ob, date(2026, 1, 28))
+
+
+def test_two_late_payments_in_a_row_do_not_close_the_next_month():
+    """Kira günü 5: 5 Kasım, 28 Aralık (geç), 30 Ocak (geç) → 5 Şubat hâlâ beklenir."""
+    ob = _ob(5, date(2026, 1, 30), date(2025, 12, 28))
+    assert date(2026, 2, 5) in _dates(ob, date(2026, 1, 31))
+
+
+def test_the_payment_before_must_itself_be_on_time():
+    on_time = _ob(30, date(2026, 1, 28), date(2025, 12, 29))
+    late_before = _ob(30, date(2026, 1, 28), date(2026, 1, 3))
+    assert date(2026, 1, 30) not in _dates(on_time, date(2026, 1, 29))
+    assert date(2026, 1, 30) in _dates(late_before, date(2026, 1, 29))
+
+
+async def test_kdv_paid_five_days_early_month_after_month_is_not_closed(client):
+    """25 Kasım / 24 Aralık / 23 Ocak: erken ödeme mi, hep bir ay geç ödeme mi bilinemez; vade görünür."""
+    rows = [((2025, 11, 25), USUAL, KDV), ((2025, 12, 24), USUAL, KDV), ((2026, 1, 23), USUAL, KDV)]
+    assert date(2026, 1, 28) in await _due(client, "art-arda", rows, date(2026, 1, 24), "kdv")
+
+
+@pytest.mark.parametrize(
+    ("org", "desc"),
+    [
+        ("2nolu", "VERGI DAIRESI 2 NOLU KDV BEYANNAMESI"),
+        ("sorumlu", "VERGİ DAİRESİ KDV TEVKİFATI SORUMLU SIFATIYLA"),
+        ("ertelenen", "VERGI DAIRESI ERTELENEN KDV"),
+        ("tecil", "VERGİ DAİRESİ KDV 6183 TECİL"),
+        ("tecil-ascii", "VERGI DAIRESI KDV TECIL ODEMESI"),
+    ],
+)
+async def test_another_kind_of_kdv_payment_does_not_close_the_deadline(client, org, desc):
+    rows = [*KDV_HISTORY, ((2026, 1, 26), USUAL, desc)]
+    assert date(2026, 1, 28) in await _due(client, org, rows, date(2026, 1, 27), "kdv")
+
+
+async def test_a_tax_paid_twice_in_some_month_is_never_skipped(client):
+    """İki işyeri: aynı ayda iki olağan SGK ödemesi görülmüş; biri ödendi diye vade kapanmaz."""
+    anchor = date(2026, 1, 31)
+    history = [*SGK_HISTORY, ((2025, 12, 30), USUAL, SGK)]
+    unpaid = await _due(client, "iki-isyeri-kontrol", history, anchor, "sgk")
+    paid_one = await _due(client, "iki-isyeri", [*history, ((2026, 1, 30), USUAL, SGK)], anchor, "sgk")
+    assert paid_one == unpaid
+
+
+@pytest.mark.parametrize(("share", "closes"), [(0.60, False), (0.89, False), (0.95, True)])
+async def test_a_partial_tax_payment_does_not_close_the_deadline(client, share, closes):
+    rows = [*KDV_HISTORY, ((2025, 10, 27), USUAL, KDV), ((2026, 1, 26), int(USUAL * share), KDV)]
+    out = await _due(client, f"kismi-{int(share * 100)}", rows, date(2026, 1, 27), "kdv")
+    assert (date(2026, 1, 28) not in out) is closes
+
+
+async def test_provisional_tax_paid_the_day_before_is_not_projected_again(client):
+    desc = "VERGI DAIRESI GECICI VERGI"
+    history = [((2025, 8, 15), 500_000, desc), ((2025, 11, 15), 500_000, desc)]
+    anchor = date(2026, 2, 16)
+    assert date(2026, 2, 17) in await _due(client, "gecici-bekliyor", history, anchor, "gecici_vergi")
+    paid = await _due(client, "gecici-odendi", [*history, ((2026, 2, 16), 500_000, desc)], anchor, "gecici_vergi")
+    assert date(2026, 2, 17) not in paid
+
+
+async def test_muhtasar_paid_two_days_early_is_not_projected_again(client):
+    desc = "VERGI DAIRESI MUHTASAR ODEMESI"
+    history = [((2025, 11, 25), 700_000, desc), ((2025, 12, 25), 700_000, desc)]
+    anchor = date(2026, 1, 25)
+    assert date(2026, 1, 26) in await _due(client, "muhtasar-bekliyor", history, anchor, "muhtasar")
+    paid = await _due(client, "muhtasar-odendi", [*history, ((2026, 1, 24), 700_000, desc)], anchor, "muhtasar")
+    assert date(2026, 1, 26) not in paid and paid

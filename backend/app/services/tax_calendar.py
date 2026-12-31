@@ -74,16 +74,22 @@ def _classify(counterparty: str | None, description: str | None) -> str | None:
 classify_tax_payment = _classify  # public name: the radar asks it of a detected recurring payment
 
 # When a past payment settles an upcoming deadline (see `_already_paid`).
-PAID_EARLY_DAYS = 7          # paid at most this many days before the due date
-PAID_MIN_SHARE = 0.5         # and at least this share of the usual (median) amount
-# The payment of the deadline before it must be on record this far back (days): otherwise the
-# one near the deadline may be the previous period's, paid late. Provisional tax is quarterly.
-_PREVIOUS_GAP_DAYS = {"gecici_vergi": (75, 110)}
-_MONTHLY_GAP_DAYS = (20, 40)
+# Paid at most this many days before the due date. Kept this short because a company that
+# pays every return about a month late (25 November, 24 December, 23 January for a deadline
+# on the 28th) looks exactly like one that pays five days early: that case stays in the radar.
+PAID_EARLY_DAYS = 3
+# ... and at least this share of the usual (median) amount: a part payment leaves the rest due.
+PAID_MIN_SHARE = 0.9
+# How far back the deadline before this one can lie (provisional tax is quarterly).
+_PREVIOUS_DEADLINE_WITHIN_DAYS = 130
 # A payment that says one of these is not the period's own return: an instalment of a
-# restructured debt, a late-payment charge, a second return (KDV2), a personal premium (Bağ-Kur).
+# restructured or deferred debt (6183, tecil), a late-payment charge, the second return a
+# withholding agent files (KDV2, "2 no'lu", tevkifat, sorumlu sıfatıyla), deferred import VAT
+# (ertelenen), a personal premium (Bağ-Kur). Matched on folded text (no case, no accents).
 _NOT_THE_PERIODS_OWN = (
-    "taksit", "yapilandirma", "gecikme", "faiz", "ceza", "kdv2", "kdv 2", "kdv-2", "bagkur", "bag kur", "bag-kur",
+    "taksit", "yapilandirma", "gecikme", "faiz", "ceza",
+    "kdv2", "kdv 2", "kdv-2", "2 no", "tevkifat", "sorumlu", "tecil", "ertelen", "6183",
+    "bagkur", "bag kur", "bag-kur",
 )
 
 
@@ -95,28 +101,39 @@ class _TaxPayment:
 
 
 def _settles_a_deadline(p: _TaxPayment, kind: str, median: int) -> bool:
-    """Can this payment be the ordinary payment of one deadline of `kind`?"""
+    """Can this payment be the ordinary, whole payment of one deadline of `kind`?"""
     if p.amount_cents < PAID_MIN_SHARE * median or any(w in p.text for w in _NOT_THE_PERIODS_OWN):
         return False
     # "prim hizmet" classifies the withholding-and-premium return as SGK; it is not the SGK premium.
     return not (kind == "sgk" and ("muhtasar" in p.text or "stopaj" in p.text))
 
 
+def _paid_in_window(ordinary: list[_TaxPayment], due: date, latest: date) -> bool:
+    return any(due - timedelta(days=PAID_EARLY_DAYS) <= p.day <= min(latest, due) for p in ordinary)
+
+
 def _already_paid(payments: list[_TaxPayment], kind: str, median: int, due: date, anchor: date) -> bool:
     """True only when the deadline `due` has plainly been paid.
 
-    A payment of the tax's usual size, up to `anchor`, in the `PAID_EARLY_DAYS` before the
-    due date, AND an earlier one about a period before it (the previous deadline was paid
-    separately, so this is not that one paid late). Anything else: the deadline is projected.
+    All of:
+    - this tax has never been paid twice in one calendar month (two workplaces each pay their
+      own SGK: one payment does not settle the deadline);
+    - an ordinary payment (`_settles_a_deadline`) up to `anchor`, in the `PAID_EARLY_DAYS`
+      before the due date;
+    - the deadline before this one was paid the same way, in its own window: so the payment
+      near this deadline is not the previous period's, paid late.
+    Anything else: the deadline is projected.
     """
     ordinary = [p for p in payments if _settles_a_deadline(p, kind, median)]
-    shortest, longest = _PREVIOUS_GAP_DAYS.get(kind, _MONTHLY_GAP_DAYS)
-    for p in ordinary:
-        if not (due - timedelta(days=PAID_EARLY_DAYS) <= p.day <= min(anchor, due)):
-            continue
-        if any(shortest <= (p.day - q.day).days <= longest for q in ordinary):
-            return True
-    return False
+    months = [(p.day.year, p.day.month) for p in ordinary]
+    if len(months) != len(set(months)) or not _paid_in_window(ordinary, due, anchor):
+        return False
+    earlier = [
+        d.due
+        for d in statutory_deadlines(due - timedelta(days=_PREVIOUS_DEADLINE_WITHIN_DAYS), due - timedelta(days=1))
+        if d.kind == kind
+    ]
+    return bool(earlier) and _paid_in_window(ordinary, earlier[-1], earlier[-1])
 
 
 def _last_day_of_month(year: int, month: int) -> int:
