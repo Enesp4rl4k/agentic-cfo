@@ -3,6 +3,10 @@
 # "failed to bind host port 0.0.0.0:443/tcp: address already in use" of the up-prod step. It only reads and prints;
 # it changes nothing on the runner.
 #
+# What it found (run 53040352043): `tcp LISTEN 127.0.0.2:443 users:(("outbound-proxy",pid=1981))`, present before the
+# job's first step on some runner VMs and absent on others. docker-compose.ci.yml now publishes on 127.0.0.1 only.
+# This script stays so that a different holder, should one appear, is named in the log of the failing run.
+#
 #   ci-port443-diag.sh snapshot        every socket whose LOCAL port is 443, plus the facts around it
 #   ci-port443-diag.sh watch FILE      once a second, append the sockets on local port 443 to FILE (run in background)
 set -u

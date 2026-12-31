@@ -38,7 +38,8 @@ jobs:
     env:
       BUILDKIT_PROGRESS: plain
       COMPOSE_PROGRESS: plain
-      # The production file plus the one CI-only override (Caddy's internal CA instead of Let's Encrypt).
+      # The production file plus the one CI-only override (Caddy's internal CA instead of Let's Encrypt, and its
+      # ports published on 127.0.0.1 only).
       COMPOSE_FILE: docker-compose.prod.yml:docker-compose.ci.yml
     steps:
       - name: Checkout
@@ -58,8 +59,17 @@ jobs:
       - name: "Operator step: scripts/up-prod.sh (build, migrate, up, wait for health)"
         id: up
         run: |
-          # Port 443 is sometimes already taken when Caddy starts and the holder is not known yet: record who is on
-          # it before and during the start, and print that only if the start fails (scripts/ci-port443-diag.sh).
+          # Some runner VMs start with their own `outbound-proxy` listening on 127.0.0.2:443, and a wildcard bind of
+          # 443 then fails ("address already in use"); docker-compose.ci.yml therefore publishes Caddy on 127.0.0.1
+          # only. A VM without that proxy would not exercise this, so put the same kind of listener there (it lives
+          # until the job ends): every run then proves that the stack comes up next to it. When the proxy is
+          # already there this bind fails and that is fine. The record of who is on 443 before and during the
+          # start stays, printed only if the start fails (scripts/ci-port443-diag.sh).
+          sudo python3 -c 'import socket, time; s = socket.socket(); s.bind(("127.0.0.2", 443)); s.listen(); time.sleep(1800)' \
+            >/dev/null 2>&1 &
+          sleep 1
+          sudo ss -H -ltn 'sport = :443' | grep -q '127\.0\.0\.2:443' \
+            || { echo "nothing listens on 127.0.0.2:443, the start would not prove the bind"; exit 1; }
           echo "::group::port 443 before up-prod"
           ./scripts/ci-port443-diag.sh snapshot
           echo "::endgroup::"
