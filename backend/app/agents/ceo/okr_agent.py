@@ -29,22 +29,28 @@ OKR schema produced:
             "target": 0.15,
             "actual": 0.08,
             "unit": "ratio",
-            "status": "at_risk",
-            "progress_pct": 53,
+            "status": "at_risk",           # not_measured when actual is null
+            "measured": true,
+            "progress_pct": 53,            # null when not measured
             "momentum": 0.02,              # Change from prior period
             "confidence": 0.85,
             "data_freshness_days": 3,     # measured org age — null = unknown
             "data_freshness_source": "org",  # org | unknown
           }
         ],
-        "overall_status": "at_risk",
-        "score": 0.53,
-        "weighted_score": 0.132,           # score * weight
+        "overall_status": "at_risk",       # not_measured when no key result was
+        "measured": true,
+        "measured_key_results": 1,
+        "total_key_results": 1,
+        "score": 0.53,                     # measured key results only; null = none
+        "weighted_score": 0.132,           # score * weight; null when score is
         "momentum": "accelerating",        # up | flat | decelerating
       }
     ],
     "period": "2024-Q2",
-    "company_weighted_okr_score": 0.68,   # Aggregate across all objectives
+    "company_weighted_okr_score": 0.68,   # Measured objectives only, weights rescaled to them; null = none
+    "measured_objectives": 1,
+    "total_objectives": 1,
     "generated_at": "2024-07-18T...",
     "narrative": "...",
   }
@@ -55,106 +61,22 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
+from app.agents.ceo.cross_risk_coverage import assessed_cross_risks
+from app.agents.ceo.okr_scoring import (
+    NOT_MEASURED,
+    _company_score,
+    _confidence_from_data_freshness,
+    _momentum_score,
+    _overall_status,
+    _score_kr,
+    _score_text,
+    _status_from_score,
+)
 from app.agents.narrative_guard import labels_skipped_ai_step
 from app.services.job_state import step_failed_message
 from app.services.runway_display import view_from_fin
 
 logger = logging.getLogger(__name__)
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Scoring Helpers
-# ─────────────────────────────────────────────────────────────────────────────
-
-def _score_kr(actual: float | None, target: float, higher_is_better: bool = True) -> float:
-    """
-    Return progress as 0.0–1.0.
-    - If actual is None → 0.0 (no data)
-    - Special case: target=0 with lower_is_better means "zero is the goal"
-      → score 1.0 if actual==0, else 0.0
-    - Clamps at 1.0 (can't exceed target)
-    """
-    if actual is None:
-        return 0.0
-    if target == 0:
-        if not higher_is_better:
-            return 1.0 if actual == 0.0 else 0.0
-        return 0.0
-    ratio = actual / target
-    if not higher_is_better:
-        ratio = target / actual if actual > 0 else 1.0
-    return max(0.0, min(1.0, ratio))
-
-
-def _status_from_score(score: float) -> str:
-    """Map 0–1 score to OKR status label (Turkish-ready)."""
-    if score >= 1.0:
-        return "achieved"
-    if score >= 0.7:
-        return "on_track"
-    if score >= 0.4:
-        return "at_risk"
-    return "off_track"
-
-
-def _momentum_score(current: float | None, previous: float | None) -> tuple[float, str]:
-    """
-    Calculate momentum (velocity of change).
-    Returns: (momentum_value, momentum_label)
-
-    momentum_value: -1.0 to +1.0 (negative = decelerating, positive = accelerating)
-    momentum_label: "decelerating" | "flat" | "accelerating"
-    """
-    if current is None or previous is None:
-        return 0.0, "unknown"
-
-    delta = current - previous
-    if abs(delta) < 0.02:
-        return 0.0, "flat"
-    elif delta > 0:
-        return min(1.0, delta * 5), "accelerating"
-    else:
-        return max(-1.0, delta * 5), "decelerating"
-
-
-def _confidence_from_data_freshness(
-    days_since_update: int | None = None,
-    data_quality: str | None = None,
-) -> float:
-    """
-    Estimate confidence based on data recency and quality.
-    - Freshness: 0 days = 1.0, 30 days = 0.8, 90+ days = 0.5
-    - Quality: "high" = +0.1, "low" = -0.15
-    """
-    if days_since_update is None:
-        days_since_update = 0
-
-    if days_since_update <= 0:
-        conf = 1.0
-    elif days_since_update <= 7:
-        conf = 0.95
-    elif days_since_update <= 30:
-        conf = 0.85
-    elif days_since_update <= 60:
-        conf = 0.70
-    else:
-        conf = 0.55
-
-    if data_quality == "high":
-        conf = min(1.0, conf + 0.10)
-    elif data_quality == "low":
-        conf = max(0.0, conf - 0.15)
-
-    return round(conf, 2)
-
-
-def _overall_status(key_results: list[dict[str, Any]]) -> tuple[str, float]:
-    """Compute aggregate status + weighted score from key results."""
-    if not key_results:
-        return "off_track", 0.0
-    scores = [kr["progress_pct"] / 100.0 for kr in key_results]
-    avg = sum(scores) / len(scores)
-    return _status_from_score(avg), round(avg, 3)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -172,13 +94,18 @@ def _infer_okrs(
     """
     Derive standard OKRs from CFO + CTO outputs.
     Now includes strategic weights and momentum tracking.
+
+    `cross_risks`: None = not assessed, [] = assessed and none found.
     """
     fin   = financial_summary or {}
     tech  = tech_summary or {}
-    risks = cross_risks or []
+
+    # The summaries store 0 for a figure nobody computed and name it here.
+    fin_missing  = set(fin.get("figures_not_computed") or ())
+    tech_missing = set(tech.get("figures_not_computed") or ())
 
     # Pull metrics
-    net_margin          = fin.get("net_margin")
+    net_margin          = None if "net_margin" in fin_missing else fin.get("net_margin")
     revenue_cents       = fin.get("revenue_cents")
     cash_runway_months  = fin.get("cash_runway_months")
     forecast_12m_cents  = fin.get("forecast_base_12m_cents")
@@ -186,12 +113,15 @@ def _infer_okrs(
 
     infra_waste_cents   = tech.get("infra_waste_cents")
     infra_cost_cents    = tech.get("infra_cost_cents")
-    debt_score          = tech.get("debt_score")
+    debt_score          = None if "debt_score" in tech_missing else tech.get("debt_score")
     mttr_hours          = tech.get("mttr_hours")
-    avg_velocity        = tech.get("avg_velocity")
+    avg_velocity        = None if "avg_velocity" in tech_missing else tech.get("avg_velocity")
     prev_mttr_hours     = tech.get("prev_mttr_hours")
 
-    critical_risk_count = sum(1 for r in risks if r.get("severity") == "critical")
+    critical_risk_count = (
+        None if cross_risks is None
+        else float(sum(1 for r in cross_risks if r.get("severity") == "critical"))
+    )
 
     # ── Strategic weights (sum = 1.0) ──────────────────────────────────────────
     # Higher weight = more strategic importance for this company
@@ -264,7 +194,7 @@ def _infer_okrs(
                 {
                     "kr":               "Sıfır kritik çapraz alan riski",
                     "target":           0.0,
-                    "actual":           float(critical_risk_count),
+                    "actual":           critical_risk_count,
                     "unit":             "sayı",
                     "higher_is_better": False,
 
@@ -361,7 +291,8 @@ def _infer_okrs(
                 "actual":       kr_def["actual"],
                 "unit":         kr_def["unit"],
                 "status":       _status_from_score(score),
-                "progress_pct": round(score * 100),
+                "measured":     score is not None,
+                "progress_pct": None if score is None else round(score * 100),
                 "momentum":     round(momentum_val, 3),
                 "momentum_label": momentum_label,
                 "confidence":            confidence,
@@ -371,10 +302,10 @@ def _infer_okrs(
 
         overall_status, avg_score = _overall_status(krs_out)
         weight = obj_def.get("weight", 0.20)
-        weighted_score = round(avg_score * weight, 3)
+        weighted_score = None if avg_score is None else round(avg_score * weight, 3)
 
-        # Objective-level momentum
-        obj_momentum_vals = [kr["momentum"] for kr in krs_out if kr.get("momentum") is not None]
+        # Objective-level momentum, from the key results that have a previous value to compare with
+        obj_momentum_vals = [kr["momentum"] for kr in krs_out if kr["momentum_label"] != "unknown"]
         if obj_momentum_vals:
             obj_momentum = sum(obj_momentum_vals) / len(obj_momentum_vals)
             obj_momentum_label = (
@@ -393,6 +324,9 @@ def _infer_okrs(
             "weight":           weight,
             "key_results":      krs_out,
             "overall_status":   overall_status,
+            "measured":         avg_score is not None,
+            "measured_key_results": sum(1 for kr in krs_out if kr["measured"]),
+            "total_key_results":    len(krs_out),
             "score":            avg_score,
             "weighted_score":   weighted_score,
             "momentum":         round(obj_momentum, 3),
@@ -410,10 +344,14 @@ def _infer_okrs(
 async def _generate_okr_narrative(
     objectives: list[dict[str, Any]],
     period: str | None,
-    company_weighted_score: float,
+    company_weighted_score: float | None,
     settings: Any,
 ) -> str:
     """Generate Türkçe OKR summary with weighted scores and momentum."""
+    unmeasured = [o for o in objectives if o["overall_status"] == NOT_MEASURED]
+    if objectives and len(unmeasured) == len(objectives):
+        # Nothing to narrate, so no model is asked to.
+        return f"Veri yok: {len(objectives)} hedefin hiçbiri ölçülmedi."
     try:
         from app.platform.model_gateway import complete_text
 
@@ -428,7 +366,8 @@ async def _generate_okr_narrative(
         summary_lines = []
         for obj in objectives:
             kr_lines = ", ".join(
-                f"{kr['kr']} ({kr['progress_pct']}% — {kr['status']})"
+                f"{kr['kr']} (Veri yok — ölçülmedi)" if kr["progress_pct"] is None
+                else f"{kr['kr']} ({kr['progress_pct']}% — {kr['status']})"
                 for kr in obj["key_results"]
             )
             summary_lines.append(
@@ -438,14 +377,16 @@ async def _generate_okr_narrative(
 
         prompt = (
             f"Dönem: {period or 'mevcut'}\n"
-            f"Ağırlıklandırılmış OKR Skoru: {company_weighted_score:.0%}\n\n"
+            f"Ağırlıklandırılmış OKR Skoru: {_score_text(company_weighted_score)} "
+            f"({len(objectives)} hedeften ölçülen: {len(objectives) - len(unmeasured)})\n\n"
             "OKR Özetleri:\n" + "\n".join(summary_lines) + "\n\n"
             f"İstatistik: {len(achieved)} tamamlandı, {len(on_track)} yolunda, "
-            f"{len(at_risk)} riskli, {len(off_track)} geride.\n"
+            f"{len(at_risk)} riskli, {len(off_track)} geride, {len(unmeasured)} ölçülmedi (veri yok).\n"
             f"Momentum: {accel} hızlanıyor, {decel} yavaşlıyor.\n\n"
             "Türkçe olarak 3-4 cümlelik yönetici OKR güncellemesi yaz. "
             "Nelerin iyi gittiğini, nelerin riskli olduğunu, momentum trendlerini ve "
-            "yapılması gereken tek en önemli eylemi belirt. Sade ve doğrudan yaz."
+            "yapılması gereken tek en önemli eylemi belirt. Sade ve doğrudan yaz. "
+            "Verisi olmayan sonuçları başarı, başarısızlık ya da sıfır sayma; yalnızca ölçülmediklerini söyle."
         )
 
         return (await complete_text(
@@ -473,6 +414,8 @@ async def _generate_okr_narrative(
             parts.append(f"Riskli: {', '.join(at_risk_titles)}.")
         if off_track_titles:
             parts.append(f"Geride: {', '.join(off_track_titles)}.")
+        if unmeasured:
+            parts.append(f"Veri yok (ölçülmedi): {', '.join(o['title'] for o in unmeasured)}.")
         if accel_titles:
             parts.append(f"Hızlanma trendi: {', '.join(accel_titles)}.")
         if not parts:
@@ -536,17 +479,15 @@ async def run_okr_agent(
         objectives = _infer_okrs(
             financial_summary=state.get("financial_summary"),
             tech_summary=state.get("tech_summary"),
-            cross_risks=state.get("cross_risks") or [],
+            cross_risks=assessed_cross_risks(state),
             period=state.get("period"),
             okr_definitions=state.get("okr_definitions"),
             freshness=await _resolve_org_freshness(state.get("job_id")),
         )
 
         # Compute company-level weighted OKR score
-        company_weighted_score = round(
-            sum(obj.get("weighted_score", 0) for obj in objectives),
-            3,
-        )
+        company_weighted_score = _company_score(objectives)
+        measured_objectives = sum(1 for obj in objectives if obj["measured"])
 
         narrative = await _generate_okr_narrative(
             objectives=objectives,
@@ -559,6 +500,8 @@ async def run_okr_agent(
             "objectives":              objectives,
             "period":                  state.get("period"),
             "company_weighted_okr_score": company_weighted_score,
+            "measured_objectives":     measured_objectives,
+            "total_objectives":        len(objectives),
             "generated_at":            datetime.now(UTC).isoformat(),
             "narrative":               narrative,
         }
@@ -566,7 +509,10 @@ async def run_okr_agent(
         log = CEOStepLog(
             step="okr_agent",
             ok=True,
-            detail=f"{len(objectives)} objectives scored; weighted OKR: {company_weighted_score:.0%}",
+            detail=(
+                f"{measured_objectives}/{len(objectives)} objectives measured; "
+                f"weighted OKR: {_score_text(company_weighted_score)}"
+            ),
             confidence=0.95,
         )
 

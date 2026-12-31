@@ -18,6 +18,7 @@ import { codeLabel } from "@/lib/i18n/codes";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
 import { effectiveCurrencyOf } from "@/lib/effective-currency";
 import { formatCurrency, cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format-date";
 
 const PAGE_SIZE = 50;
 
@@ -348,7 +349,7 @@ export default function TransactionsPage() {
                   className="border-b border-border/40 last:border-0 transition-colors hover:bg-muted/20"
                 >
                   <td className="whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-muted-foreground">
-                    {tx.transaction_date?.slice(0, 10) ?? "—"}
+                    {formatDate(tx.transaction_date, locale) || "—"}
                     {/* The source had no readable date; this one is a
                         placeholder and decides nothing until reviewed. */}
                     {tx.date_is_estimated && (

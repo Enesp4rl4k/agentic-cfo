@@ -140,6 +140,13 @@ async def undo_row_answer(db: AsyncSession, org_id: str, user_id: str, decision_
         await _reset_upload_counts(db, row.job_id)
     row.status, row.payload, row.resolved_at, row.resolved_by = PENDING, dict(original), None, None
     await db.flush()
+    if (upload := await db.get(AnalysisJob, row.job_id)) is not None and "ledger" in (upload.result_metadata or {}):
+        from app.services.eski_okuma import uygula
+
+        # A row an earlier upload had booked counts again only while the answer stands.
+        if changed := await uygula(db, upload):
+            meta = dict(upload.result_metadata or {})
+            upload.result_metadata = {**meta, "ledger": {**meta["ledger"], **changed}}
     await _withdraw(db, org_id, user_id, d, "held_transaction")
     from app.services.balance_reverify import reverify
 

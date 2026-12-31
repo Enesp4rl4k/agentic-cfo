@@ -239,7 +239,11 @@ async def enqueue_briefing_emails(
     subject, body = _message(briefing, anchor_date, await compute_weekly_change(db, org_id, today=anchor_date))
     held = HELD_FOR_ACCOUNTANT if await has_accountant(db, org_id) else None
     rows = []
-    for address in await recipients(db, org_id):
+    # One Monday e-mail: who already has the short one for this week (`monday_email_queue`) gets no second one.
+    from app.services.monday_email_queue import addressed_this_week
+
+    short = await addressed_this_week(db, org_id, anchor_date)
+    for address in [a for a in await recipients(db, org_id) if a not in short]:
         rows.append(
             await outbox.enqueue(
                 db,

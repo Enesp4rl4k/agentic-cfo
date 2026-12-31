@@ -1,9 +1,8 @@
-"""Summarise canonical engineering signals into a CTO-kernel-ready shape.
+"""Summarise canonical engineering signals from the Connector Platform.
 
-Bridges the Connector Platform (`canonical_eng_signals`) to the CTO view: when a
-connector has populated real signals, this produces the `existing_cto_data` dict
-the CTO kernel treats as measured data (`data_source="real"`), instead of the
-CFO-financials × benchmark extrapolation.
+Aggregates recent rows in `canonical_eng_signals` (commits, pull requests,
+incidents, issues) into raw engineering activity metrics for the CTO view and
+connector sync responses.
 """
 from __future__ import annotations
 
@@ -55,8 +54,10 @@ async def summarize_eng_signals(
     midpoint = since + timedelta(days=window_days / 2)
     recent = sum(1 for r in commits if _aware(r.occurred_at) >= midpoint)
     earlier = sum(1 for r in commits if _aware(r.occurred_at) < midpoint)
-    if earlier == 0:
-        trend = "stable" if recent == 0 else "improving"
+    # None = no commit to compare, not "stable".
+    trend: str | None
+    if not commits:
+        trend = None
     elif recent >= earlier * 1.15:
         trend = "improving"
     elif recent <= earlier * 0.85:
@@ -77,47 +78,3 @@ async def summarize_eng_signals(
         "issue_count": len(issues),
         "velocity_trend": trend,
     }
-
-
-def to_cto_existing_data(summary: dict[str, Any]) -> dict[str, Any]:
-    """Map the raw summary onto the `existing_cto_data` contract the CTO kernel
-    reads (`velocity_trend`, `overall_health_score`, `tech_debt_score`, …)."""
-    window = summary.get("window_days") or DEFAULT_WINDOW_DAYS
-    incidents = summary.get("incident_count", 0)
-    cycle_h = summary.get("median_pr_cycle_hours")
-    active_days = summary.get("active_dev_days", 0)
-
-    # Health: fewer incidents + faster PR cycle + steady cadence → higher.
-    health = 7.5
-    health -= min(4.0, incidents * 0.6)  # each incident/mo stings
-    if cycle_h is not None:
-        health -= min(2.5, max(0.0, (cycle_h - 24) / 48))  # >1 day cycle time drags
-    health += min(1.5, active_days / window * 3)  # working most days helps
-    health = round(max(1.0, min(10.0, health)), 1)
-
-    # Tech-debt proxy: slow PR cycle + high churn per active day.
-    churn_per_day = (summary.get("code_churn_lines", 0) / active_days) if active_days else 0
-    debt = 3.0
-    if cycle_h is not None:
-        debt += min(3.0, max(0.0, (cycle_h - 24) / 36))
-    debt += min(3.0, churn_per_day / 800)
-    debt = round(max(1.0, min(9.0, debt)), 1)
-
-    return {
-        "_source": summary.get("source", "connector"),
-        "velocity_trend": summary.get("velocity_trend", "stable"),
-        "overall_health_score": health,
-        "tech_debt_score": debt,
-        "commit_count_30d": summary.get("commit_count", 0),
-        "pr_count_30d": summary.get("pr_count", 0),
-        "incident_count_30d": incidents,
-        "median_pr_cycle_hours": cycle_h,
-        "active_dev_days": active_days,
-    }
-
-
-async def cto_existing_data_from_signals(
-    org_id: str, db: AsyncSession, *, window_days: int = DEFAULT_WINDOW_DAYS
-) -> dict[str, Any] | None:
-    summary = await summarize_eng_signals(org_id, db, window_days=window_days)
-    return to_cto_existing_data(summary) if summary else None

@@ -85,7 +85,9 @@ async def record_forecast(
 class Forecast:
     anchor_date: str
     made_at: str
-    end_balance_cents: int
+    # None when the radar had no starting balance that day: its weeks then hold the movement since the anchor,
+    # not a balance, and there is nothing to grade against the bank.
+    end_balance_cents: int | None
 
 
 async def forecast_for_target(
@@ -119,7 +121,9 @@ async def forecast_for_target(
     return Forecast(
         anchor_date=anchor.isoformat(),
         made_at=snap.created_at.isoformat(),
-        end_balance_cents=int(week["end_balance_cents"]),
+        end_balance_cents=(
+            None if snap.snapshot_json.get("starting_cash_cents") is None else int(week["end_balance_cents"])
+        ),
     )
 
 

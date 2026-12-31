@@ -460,7 +460,7 @@ export default function NakitRadariPage() {
         )}
 
         {experimental && viewMode === "consolidated" && consolidatedRadar && (
-          <ConsolidatedRadarView radar={consolidatedRadar} copy={copy} fmt={fmt} />
+          <ConsolidatedRadarView radar={consolidatedRadar} copy={copy} fmt={fmt} locale={locale} />
         )}
 
         {(viewMode === "individual" || !experimental) && radar && !radar.unavailable && (

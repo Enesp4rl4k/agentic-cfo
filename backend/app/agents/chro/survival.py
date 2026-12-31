@@ -32,7 +32,7 @@ from __future__ import annotations
 import logging
 import statistics
 from collections import defaultdict
-from datetime import UTC
+from datetime import UTC, datetime
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -263,6 +263,8 @@ class SurvivalAnalyzer:
         # Current employees → censored observations
         for emp in self.employees:
             tenure = self._compute_tenure_months(emp)
+            if tenure is None:
+                continue
             all_records.append({
                 **emp,
                 "tenure_months": tenure,
@@ -272,11 +274,16 @@ class SurvivalAnalyzer:
         # Departed employees → actual events
         for dep in self.departures:
             tenure = self._compute_tenure_months(dep)
+            if tenure is None:
+                continue
             all_records.append({
                 **dep,
                 "tenure_months": tenure,
                 "departed": True,
             })
+
+        if not all_records:
+            return {"error": "Çalışma süresi bilinen kayıt yok."}
 
         # ── Overall KM curve ──────────────────────────────────────────────────
         durations = [r["tenure_months"] for r in all_records]
@@ -344,8 +351,11 @@ class SurvivalAnalyzer:
         high_risk_cohorts.sort(key=lambda x: -x["avg_risk_score"])
 
         # ── Summary metrics ───────────────────────────────────────────────────
-        overall_survival_12m = overall_km.get("survival_at_12m", 1.0)
-        annual_attrition_est = round(1 - overall_survival_12m, 3)
+        overall_survival_12m = overall_km.get("survival_at_12m")   # None: too few observations for a curve
+        # A yearly rate needs the people who stayed: a curve of leavers alone says everybody leaves.
+        annual_attrition_est = (
+            round(1 - overall_survival_12m, 3) if self.employees and overall_survival_12m is not None else None
+        )
         median_survival      = overall_km.get("median_survival")
         critical_count       = sum(1 for r in risk_scores if r["risk_tier"] == "kritik")
         high_count           = sum(1 for r in risk_scores if r["risk_tier"] == "yüksek")
@@ -354,9 +364,9 @@ class SurvivalAnalyzer:
             "total_analyzed":      len(all_records),
             "current_employees":   len(self.employees),
             "historical_departures": len(self.departures),
-            "annual_attrition_pct": round(annual_attrition_est * 100, 1),
+            "annual_attrition_pct": None if annual_attrition_est is None else round(annual_attrition_est * 100, 1),
             "median_survival_months": median_survival,
-            "survival_at_12m_pct":  round(overall_survival_12m * 100, 1),
+            "survival_at_12m_pct":  None if overall_survival_12m is None else round(overall_survival_12m * 100, 1),
             "critical_risk_count":  critical_count,
             "high_risk_count":      high_count,
             "highest_risk_dept":    high_risk_cohorts[0]["department"] if high_risk_cohorts else None,
@@ -375,29 +385,26 @@ class SurvivalAnalyzer:
             "interpretation":    interp,
         }
 
-    def _compute_tenure_months(self, record: dict[str, Any]) -> float:
-        """Compute tenure in months from hire_date and optional departure_date."""
-        from datetime import datetime
+    def _compute_tenure_months(self, record: dict[str, Any]) -> float | None:
+        """The written tenure, else hire date to departure date (or today); None when neither is known."""
+        months, years = record.get("tenure_months"), record.get("tenure_years")
+        if isinstance(months, (int, float)):
+            return float(months)
+        if isinstance(years, (int, float)):
+            return float(years) * 12
+        hire = self._date(record.get("start_date") or record.get("hire_date") or record.get("joined") or record.get("start"))
+        if hire is None:
+            return None
+        left = record.get("departure_date") or record.get("left_date")
+        end = self._date(left) if left else datetime.now(UTC)
+        return None if end is None or end < hire else max(0.1, round((end - hire).days / 30.44, 1))
+
+    @staticmethod
+    def _date(raw: Any) -> datetime | None:
         try:
-            hire_raw = (
-                record.get("start_date") or record.get("hire_date") or
-                record.get("joined") or record.get("start")
-            )
-            if not hire_raw:
-                return float(record.get("tenure_years", 1)) * 12
-
-            hire_date = datetime.fromisoformat(str(hire_raw)).replace(tzinfo=UTC)
-
-            depart_raw = record.get("departure_date") or record.get("left_date")
-            if depart_raw:
-                end_date = datetime.fromisoformat(str(depart_raw)).replace(tzinfo=UTC)
-            else:
-                end_date = datetime.now(UTC)
-
-            months = (end_date - hire_date).days / 30.44
-            return max(0.1, round(months, 1))
-        except Exception:
-            return float(record.get("tenure_years", 1)) * 12
+            return datetime.fromisoformat(str(raw)).replace(tzinfo=UTC) if raw else None
+        except ValueError:
+            return None
 
     def _compute_comp_gap(self, employee: dict[str, Any]) -> float:
         """Estimate compensation gap (% below market). Returns 0 if data not available."""
@@ -419,6 +426,8 @@ class SurvivalAnalyzer:
     ) -> str:
         """Build Turkish interpretation of survival analysis results."""
         parts: list[str] = []
+        if summary["annual_attrition_pct"] is None:
+            return "Yıllık ayrılma oranı hesaplanamadı: çalışmaya devam edenlerin süresi bilinmiyor."
 
         attrition = summary["annual_attrition_pct"]
         median    = summary["median_survival_months"]

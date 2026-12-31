@@ -5,6 +5,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { cn } from "@/lib/utils";
 import { LottiePlayer } from "./lottie-player";
 import type { AgentJobStatus, AgentJobResult } from "@/hooks/useAgentJob";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -53,7 +54,7 @@ const STATUS_TEXT: Partial<Record<AgentJobStatus, string>> = {
 // ── Progress bar ───────────────────────────────────────────────────────────────
 
 function ProgressBar({ progress, status }: { progress: number; status: AgentJobStatus | null }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const pct = Math.max(0, Math.min(100, progress));
 
   const barColor = (status && BAR_COLOR[status]) || "bg-primary";
@@ -65,7 +66,7 @@ function ProgressBar({ progress, status }: { progress: number; status: AgentJobS
     <div className="w-full">
       <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
         <span className="transition-state">{statusText}</span>
-        <span className="tabular-nums font-medium">{pct}%</span>
+        <span className="tabular-nums font-medium">{formatShare(pct / 100, locale, 0)}</span>
       </div>
       <div
         className="h-1.5 w-full overflow-hidden rounded-full bg-muted"

@@ -19,6 +19,7 @@ import {
   ReferenceLine,
   Cell,
 } from "recharts";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -65,7 +66,7 @@ const axisStyle = {
 
 function BudgetSummary({ budget, prov }: { budget: BudgetData; prov?: ProvenanceBlock }) {
   const fmt = useCurrencyFormat();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { summary, thisPeriod } = t.budget;
   const overBudget = budget.total_variance > 0;
 
@@ -105,7 +106,7 @@ function BudgetSummary({ budget, prov }: { budget: BudgetData; prov?: Provenance
           "mt-1 text-lg font-semibold tabular-nums",
           overBudget ? "text-destructive" : "text-emerald-400"
         )}>
-          {overBudget ? "+" : ""}{budget.total_variance_pct.toFixed(1)}%
+          {overBudget ? "+" : ""}{formatShare(budget.total_variance_pct / 100, locale)}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {summary.categoriesOver.replace("{count}", String(budget.over_budget_categories.length))}
@@ -119,7 +120,7 @@ function BudgetSummary({ budget, prov }: { budget: BudgetData; prov?: Provenance
 // ── Variance bar chart ────────────────────────────────────────────────────────
 
 function VarianceChart({ items }: { items: BudgetItem[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { chart } = t.budget;
 
   const data = items.slice(0, 10).map((item) => ({
@@ -140,12 +141,12 @@ function VarianceChart({ items }: { items: BudgetItem[] }) {
           <XAxis
             type="number"
             {...axisStyle}
-            tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(0)}%`}
+            tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${formatShare(v / 100, locale, 0)}`}
           />
           <YAxis dataKey="name" type="category" {...axisStyle} width={100} />
           <Tooltip
             {...tooltipStyle}
-            formatter={(v: number) => [`${v > 0 ? "+" : ""}${v.toFixed(1)}%`, chart.tooltip]}
+            formatter={(v: number) => [`${v > 0 ? "+" : ""}${formatShare(v / 100, locale)}`, chart.tooltip]}
           />
           <ReferenceLine x={0} stroke="var(--tc-line-strong)" strokeWidth={1} />
           <Bar dataKey="variance_pct" radius={[0, 3, 3, 0]} maxBarSize={18}>
@@ -172,7 +173,7 @@ function VarianceChart({ items }: { items: BudgetItem[] }) {
 
 function BudgetTable({ items }: { items: BudgetItem[] }) {
   const fmt = useCurrencyFormat();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { table } = t.budget;
 
   function StatusIcon({ status }: { status: BudgetItem["status"] }) {
@@ -220,7 +221,7 @@ function BudgetTable({ items }: { items: BudgetItem[] }) {
                   "px-4 py-2.5 text-right tabular-nums text-sm",
                   item.status === "over" ? "text-destructive" : item.status === "under" ? "text-emerald-400" : "text-muted-foreground"
                 )}>
-                  {item.variance_pct > 0 ? "+" : ""}{item.variance_pct.toFixed(1)}%
+                  {item.variance_pct > 0 ? "+" : ""}{formatShare(item.variance_pct / 100, locale)}
                 </td>
                 <td className="px-4 py-2.5 text-center">
                   <StatusIcon status={item.status} />

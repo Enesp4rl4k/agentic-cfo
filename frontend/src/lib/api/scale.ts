@@ -54,9 +54,15 @@ export interface BriefingRecipients {
 export interface WorkloadOrg {
   org_id: string;
   name: string;
-  pending_onay: number;
+  role: string;
+  read_only: boolean;
+  open_rows: number;
+  last_bank_movement_on: string | null;
+  last_upload_on: string | null;
+  /** The accountant's own queues: null on a row whose role is not `smmm`. */
+  pending_onay: number | null;
   month_to_close: string | null;
-  briefings_held: number;
+  briefings_held: number | null;
   waiting: number;
 }
 

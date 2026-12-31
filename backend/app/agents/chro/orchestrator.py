@@ -16,6 +16,8 @@ from app.agents.chro.attrition_agent import run_attrition_agent
 from app.agents.chro.compensation_agent import run_compensation_agent
 from app.agents.chro.headcount_agent import run_headcount_agent
 from app.agents.chro.state import CHROState, CHROStepLog
+from app.services.hr_health import HR_SCALE
+from app.services.tech_risk import SCALE_KEY
 
 
 def _append_log(state: CHROState, log: CHROStepLog) -> dict[str, Any]:
@@ -58,11 +60,56 @@ async def node_compensation(state: CHROState, config: RunnableConfig) -> CHROSta
     }
 
 
+def _measured_people(state: CHROState) -> bool:
+    """Whether any of the three files named somebody: an active employee, a departure or a paid employee."""
+    return any(
+        ((state.get(section) or {}).get(count) or 0) > 0  # type: ignore[attr-defined]
+        for section, count in (
+            ("headcount", "total_headcount"),
+            ("attrition", "total_departures"),
+            ("compensation", "total_employees"),
+        )
+    )
+
+
+def _summary_without_input(state: CHROState) -> CHROState:
+    """Nobody was measured, so there is no score, risk, advice or narrative to state: the base risk is not a reading."""
+    logs = state.get("logs") or []
+    logs.append(CHROStepLog(
+        node="chro_summary",
+        status="completed",
+        message="CHRO synthesis complete — no health score (no headcount, attrition or compensation input)",
+        metrics={"chro_health_score": None},
+    ))
+    return {
+        **state,
+        "chro_summary": {
+            "chro_health_score": None,
+            SCALE_KEY: HR_SCALE,
+            "total_headcount": 0,
+            "total_departures": 0,
+            "total_annual_comp": 0,
+            "top_risks": [],
+            "quick_wins": [],
+            "narrative": "",
+            "component_scores": {
+                "headcount_org_health": None,
+                "attrition_health": None,
+                "compensation_market_alignment": None,
+            },
+        },
+        "logs": logs,
+    }
+
+
 async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROState:
     """
     Synthesize headcount + attrition + compensation into CHRO summary.
     Pure computation — no LLM.
     """
+
+    if not _measured_people(state):
+        return _summary_without_input(state)
 
     hc = state.get("headcount") or {}
     att = state.get("attrition") or {}
@@ -86,7 +133,9 @@ async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROSta
         chro_score += 1.0
 
     # Early departure penalty
-    early_rate = hc.get("early_departure_rate", 0) if not att else att.get("early_departure_rate", 0)
+    # Unknown (nobody's tenure is written) adds nothing; the component below then has no score.
+    known_early_rate = att.get("early_departure_rate")
+    early_rate = known_early_rate or 0.0
     chro_score += early_rate * 4.0
 
     # Salary compression penalty
@@ -139,7 +188,7 @@ async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROSta
         quick_wins.append({
             "action": "Açık pozisyonlar için işe alım sürecini hızlandır",
             "effort": "orta",
-            "impact": f"Yerini doldurmada gecikmeyi {int(att.get('recent_departures_count', 0) * 0.3)} pozisyon azalt",
+            "impact": "Yerini doldurmadaki gecikmeyi azalt",
         })
 
     if comp.get("below_market_count", 0) > 0:
@@ -153,7 +202,7 @@ async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROSta
         quick_wins.append({
             "action": "İşe alış (onboarding) programını geliştir",
             "effort": "düşük",
-            "impact": f"Erken ayrılmaları %30 azalt (~{int(early_rate * hc.get('total_headcount', 0) * 0.3)} FTE tasarruf)",
+            "impact": "Erken ayrılmaları azalt",
         })
 
     if equity_pen < 0.50:
@@ -195,7 +244,8 @@ async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROSta
             prompt=(
                 f"Toplam Çalışan: {hc.get('total_headcount', 0)}\n"
                 f"Ortalama Kıdem: {hc.get('avg_tenure_years', 0):.1f} yıl\n"
-                f"Erken Ayrılma Oranı: %{early_rate*100:.0f}\n"
+                f"Erken Ayrılma Oranı: {'bilinmiyor' if known_early_rate is None else f'%{early_rate*100:.0f}'}\n"
+                f"Çalışma süresi bilinmeyen ayrılan: {att.get('unknown_tenure_count') or 0}\n"
                 f"Piyasa Altı Ücret Sayısı: {comp.get('below_market_count', 0)}\n"
                 f"Hisse Katılımı: %{comp.get('equity_penetration', 0)*100:.0f}\n"
                 f"Ücret Sıkışması Riski: {'var' if compression_risks > 0 else 'yok'}\n\n"
@@ -209,6 +259,7 @@ async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROSta
 
     summary = {
         "chro_health_score": round(10.0 - chro_score, 1),
+        SCALE_KEY: HR_SCALE,   # read back by `services/hr_health`
         "total_headcount": hc.get("total_headcount", 0),
         "total_departures": att.get("total_departures", 0),
         "total_annual_comp": comp.get("total_annual_comp", 0),
@@ -217,7 +268,7 @@ async def node_chro_summary(state: CHROState, config: RunnableConfig) -> CHROSta
         "narrative": narrative,
         "component_scores": {
             "headcount_org_health": 10.0 - (1.0 if hc.get("org_structure_risk") else 0),
-            "attrition_health": 10.0 - (early_rate * 4.0),
+            "attrition_health": None if known_early_rate is None else 10.0 - (early_rate * 4.0),
             "compensation_market_alignment": 10.0 - ((comp.get("below_market_count", 0) / total_emp) * 2.0 if total_emp > 0 else 0),
         },
     }

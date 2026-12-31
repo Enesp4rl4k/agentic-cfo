@@ -1994,8 +1994,15 @@
             "type": "string"
           },
           "end_balance_cents": {
-            "title": "End Balance Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Balance Cents"
           },
           "end_balance_without_late_cents": {
             "anyOf": [

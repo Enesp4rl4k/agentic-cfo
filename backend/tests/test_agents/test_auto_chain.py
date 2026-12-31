@@ -135,15 +135,15 @@ class TestSignalFunctions:
         ctx = _empty_ctx()
         ctx.last_cto_result = {
             "velocity": {"trend": "declining"},
-            "cto_summary": {"overall_health_score": 8},
+            "cto_summary": {"overall_health_score": 2, "score_scale": "risk_0_10"},
         }
         assert _cto_has_low_velocity(ctx) is True
 
-    def test_cto_has_low_velocity_true_when_score_below_5(self):
+    def test_cto_has_low_velocity_true_when_risk_above_5(self):
         ctx = _empty_ctx()
         ctx.last_cto_result = {
             "velocity": {"trend": "stable"},
-            "cto_summary": {"overall_health_score": 3},
+            "cto_summary": {"overall_health_score": 7, "score_scale": "risk_0_10"},
         }
         assert _cto_has_low_velocity(ctx) is True
 
@@ -151,7 +151,7 @@ class TestSignalFunctions:
         ctx = _empty_ctx()
         ctx.last_cto_result = {
             "velocity": {"trend": "improving"},
-            "cto_summary": {"overall_health_score": 7},
+            "cto_summary": {"overall_health_score": 3, "score_scale": "risk_0_10"},
         }
         assert _cto_has_low_velocity(ctx) is False
 
@@ -184,7 +184,7 @@ class TestCSVBuilders:
                 "revenue":    800_000,
             },
             "cashflow": {
-                "operating_cash_flow": 120_000,
+                "operating": 120_000,
             },
             "anomalies": [
                 {"severity": "critical", "description": "Duplicate txn found"},
@@ -203,7 +203,7 @@ class TestCSVBuilders:
     def test_kri_csv_includes_net_margin(self):
         csv = _build_kri_csv_from_cfo(self._cfo_data())
         assert "Net Profit Margin" in csv
-        assert "0.22" in csv or "22" in csv or ".2" in csv  # formatted float
+        assert "Net Profit Margin,22.0,15,%" in csv   # the report holds the ratio 0.22
 
     def test_kri_csv_includes_revenue(self):
         csv = _build_kri_csv_from_cfo(self._cfo_data())

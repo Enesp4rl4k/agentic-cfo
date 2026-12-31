@@ -124,7 +124,7 @@ describe("demo sample wire fixtures", () => {
     expect(view?.decision_brief?.headline).toContain("Nakit disiplini");
     expect(view?.cross_risks).toHaveLength(2);
     expect(view?.board_deck).toHaveLength(3);
-    expect(view?.okr_status?.company_score).toBe(74);
+    expect(view?.okr_status?.company_score).toBe(0.74);
     expect(JSON.stringify(view)).not.toMatch(/undefined|NaN/);
   });
 });

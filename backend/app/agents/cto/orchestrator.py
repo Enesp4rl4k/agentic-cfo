@@ -36,8 +36,11 @@ from app.agents.cto.state import (
 )
 from app.agents.cto.tech_debt_agent import run_tech_debt_agent
 from app.agents.cto.velocity_agent import run_velocity_agent
+from app.services.cloud_waste import waste_amount
 from app.services.runway_claims import enforce
 from app.services.runway_display import view_from_fin
+from app.services.tech_risk import CTO_SCALE, SCALE_KEY
+from app.services.velocity_trend import known_trend
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +117,23 @@ async def node_velocity(state: CTOState, config: RunnableConfig) -> CTOState:
     return {**state, **patch}  # type: ignore[return-value]
 
 
+_TREND_PENALTY = {"down": 3.0, "flat": 1.0, "up": 0.0}
+
+
+def _missing_inputs(state: CTOState) -> list[str]:
+    """The parts of the score nobody measured: a whole component, or one figure of a component that is there."""
+    figures = {"infra": ("mom_change_pct", "infra_mom"), "tech_debt": None,
+               "incidents": ("mttr_hours", "mttr"), "velocity": ("velocity_trend", "velocity_trend")}
+    missing = []
+    for component, figure in figures.items():
+        section: dict[str, Any] = state.get(component) or {}  # type: ignore[assignment]
+        if not section:
+            missing.append(component)
+        elif figure and (known_trend(section) if component == "velocity" else section.get(figure[0])) is None:
+            missing.append(figure[1])
+    return missing
+
+
 async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
     """
     CTO Summary node — synthesizes all available agent outputs into a
@@ -130,12 +150,14 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
     top_risks: list[dict[str, str]] = []
 
     if infra:
-        mom = infra.get("mom_change_pct") or 0
+        mom = infra.get("mom_change_pct")
         waste_pct = (
             infra["waste_estimate_cents"] / infra["total_cost_cents"] * 100
             if infra.get("total_cost_cents") else 0
         )
-        infra_score = min(10.0, (max(0, mom) / 10) + (waste_pct / 5))
+        # The monthly change and the waste each count up to the whole scale. Without a change (one month of bills) the
+        # waste stands for both: it counts double, so the unknown half neither helps nor hurts.
+        infra_score = min(10.0, waste_pct / 5 * 2 if mom is None else max(0, mom) / 10 + waste_pct / 5)
         scores["infra"] = round(infra_score, 1)
         for alert in infra.get("alerts") or []:
             if alert["level"] in ("critical", "warning"):
@@ -151,18 +173,20 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
             })
 
     if incidents:
-        mttr = incidents.get("mttr_hours") or 0
-        breach_pct = incidents.get("sla_breach_pct", 0)
-        incident_score = min(10.0, (mttr / 2) + (breach_pct / 10))
-        scores["incidents"] = round(incident_score, 1)
+        # Recovery time and breaches both come from the closing times. With none known there is nothing to score:
+        # the average is over the other components and the summary names what was missing.
+        mttr = incidents.get("mttr_hours")
+        if mttr is not None:
+            scores["incidents"] = round(min(10.0, mttr / 2 + (incidents.get("sla_breach_pct") or 0) / 10), 1)
         for alert in incidents.get("alerts") or []:
             if alert["level"] in ("critical", "warning"):
                 top_risks.append({"domain": "Reliability", "severity": alert["level"], "message": alert["message"]})
 
     if velocity:
         pred = velocity.get("predictability_score", 1.0)
-        trend_penalty = {"down": 3.0, "flat": 1.0, "up": 0.0}.get(velocity.get("velocity_trend", "flat"), 1.0)
-        velocity_score = min(10.0, (1 - pred) * 5 + trend_penalty)
+        # Predictability gives up to 5 points and the trend up to 3. Without a trend the first part fills the same 8.
+        trend_penalty = _TREND_PENALTY.get(known_trend(velocity) or "")
+        velocity_score = (1 - pred) * 8 if trend_penalty is None else (1 - pred) * 5 + trend_penalty
         scores["velocity"] = round(velocity_score, 1)
         for alert in velocity.get("alerts") or []:
             if alert["level"] in ("critical", "warning"):
@@ -178,9 +202,10 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
     # ── Quick wins (Türkçe) ───────────────────────────────────────────────────
     quick_wins: list[dict[str, str]] = []
     if infra.get("waste_estimate_cents", 0) > 0:
+        waste, waste_is = waste_amount(infra)
         quick_wins.append({
             "action": "Non-production bulut ortamlarını rightsize et",
-            "estimated_impact": f"Aylık {infra['waste_estimate_cents']/100:,.0f} tasarruf",
+            "estimated_impact": f"Tasarruf {waste/100:,.0f} ({waste_is}; test/geliştirme ortamı maliyetinin payı)",
             "effort": "düşük",
         })
     if tech_debt.get("refactor_priorities"):
@@ -193,7 +218,7 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
     if incidents.get("trend") == "degrading":
         quick_wins.append({
             "action": "En sık olay yaşanan 3 servis için post-mortem yap",
-            "estimated_impact": "Olay sıklığını %20-30 azalt",
+            "estimated_impact": "Olay sıklığını azalt",
             "effort": "orta",
         })
 
@@ -265,7 +290,9 @@ async def node_cto_summary(state: CTOState, config: RunnableConfig) -> CTOState:
 
     summary = {
         "overall_health_score": overall_health,
+        SCALE_KEY: CTO_SCALE,
         "component_scores": scores,
+        "missing_inputs": _missing_inputs(state),
         "top_risks": top_risks[:8],
         "quick_wins": quick_wins[:5],
         "narrative": narrative,

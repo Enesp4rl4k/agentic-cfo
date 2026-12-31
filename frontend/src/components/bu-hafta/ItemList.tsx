@@ -35,6 +35,10 @@ export function ItemList({ rows, fmt, locale, showDue, extra, customerLinks }: R
               ) : (
                 <>{copy.dueOn} {formatDay(row.date, locale)}</>
               )}
+              {/* The tag beside the name is a button and buttons are not printed: on paper the word stands by the date. */}
+              {row.item.basis !== "known" && (
+                <span className="hidden" data-paper-only> · {row.item.basis === "assumed" ? t.cashRadar.tagAssumed : t.cashRadar.tagEstimated}</span>
+              )}
               {row.daysLate !== null && <> · {copy.daysLate.replace("{n}", String(row.daysLate))}</>}
               {row.overdue && row.daysLate === null && <> · {copy.overdueTag}</>}
             </span>

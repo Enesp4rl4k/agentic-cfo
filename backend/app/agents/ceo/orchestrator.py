@@ -48,6 +48,8 @@ from app.agents.ceo.synthesis_agent import (
     run_synthesis_agent,
 )
 from app.platform.policies import CONFIDENCE_AUTO_PROCEED_MIN
+from app.services.report_units import KurusCfo
+from app.services.tech_risk import tech_score
 
 logger = logging.getLogger(__name__)
 
@@ -204,7 +206,7 @@ async def node_run_pipelines(state: CEOState, config: RunnableConfig) -> CEOStat
         ),
         confidence=0.95,
     ))
-    patch["_cfo_result"] = cfo_result
+    patch["_cfo_result"] = KurusCfo(cfo_result)
     patch["_cto_result"] = cto_result
     patch["_cmo_result"] = cmo_result
     patch["_coo_result"] = coo_result
@@ -214,7 +216,7 @@ async def node_run_pipelines(state: CEOState, config: RunnableConfig) -> CEOStat
 
 async def node_condense_summaries(state: CEOState, config: RunnableConfig) -> CEOState:
     """Extract CEO-relevant KPIs from raw CFO/CTO/CMO/COO/CHRO pipeline outputs."""
-    cfo_result = state.get("_cfo_result") or {}
+    cfo_result = state.get("_cfo_result") or KurusCfo({})
     cto_result = state.get("_cto_result") or {}
     cmo_result = state.get("_cmo_result") or {}
     coo_result = state.get("_coo_result") or {}
@@ -226,12 +228,13 @@ async def node_condense_summaries(state: CEOState, config: RunnableConfig) -> CE
     ops  = _condense_ops_summary(coo_result)       if coo_result else {}
     hr   = _condense_hr_summary(chro_result)       if chro_result else {}
 
+    tech_health = tech_score(tech)
     patch = _append_log(state, CEOStepLog(
         step="condense_summaries",
         ok=True,
         detail=(
             f"Financial: revenue={fin.get('revenue_cents', 0)/100:,.0f} "
-            f"| Tech health: {tech.get('overall_health_score', 'N/A')}/10 "
+            f"| Tech health: {'N/A' if tech_health is None else f'{tech_health}/10'} "
             f"| Headcount: {hr.get('total_headcount', 0)} "
             f"| Ops score: {ops.get('overall_ops_score', 'N/A')}/10"
         ),

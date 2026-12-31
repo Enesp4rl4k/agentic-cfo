@@ -34,12 +34,17 @@ import redis.asyncio as redis
 
 from app.core.clock import business_today
 from app.core.log_safe import exc_summary
+from app.services.dashboard_contract import opex_to_revenue
 
 logger = logging.getLogger(__name__)
 
 EVDS_BASE_URL = "https://evds2.tcmb.gov.tr/service/evds"
 BENCHMARK_CACHE_TTL = 86400  # 24 hours
 BENCHMARK_CACHE_PREFIX = "benchmark"
+
+# Metrics of `build_full_comparison` where a high value is the bad one: the position stays the value's own quarter,
+# the score counts it the other way round.
+LOWER_IS_BETTER = frozenset({"opex_to_revenue"})
 
 # Statik sektör değerleri. KAYNAĞI DOĞRULANMADI (plan v10 §13.3, E2): bu sayılar bir TCMB
 # ya da BDDK tablosundan alınmış değildir ve hiçbir yerde böyle adlandırılmaz. Bankacılık,
@@ -404,11 +409,11 @@ class BenchmarkEngine:
     def compare_to_benchmark(
         self,
         metric: str,
-        company_value: float,
+        company_value: float | None,
         sector: str = "default",
     ) -> dict[str, Any]:
         """
-        Compare a company metric to sector benchmark.
+        Compare a company metric to sector benchmark. A value the report did not compute (None) has no position.
 
         Returns:
             {
@@ -423,6 +428,10 @@ class BenchmarkEngine:
         bm = self.get_sector_benchmark(metric, sector)
         if "error" in bm:
             return bm
+
+        if company_value is None:
+            return {"benchmark": bm, "company_value": None, "percentile_position": None, "vs_median_pct": None,
+                    "interpretation": "", "recommendation": ""}
 
         p25 = bm["p25"]
         p50 = bm["p50"]
@@ -440,7 +449,8 @@ class BenchmarkEngine:
 
         vs_median = ((company_value - p50) / p50 * 100) if p50 != 0 else 0
 
-        interpretation, recommendation = self._interpret(
+        # The sentences praise a high value; of an expense ratio they would say the opposite of what is true.
+        interpretation, recommendation = ("", "") if metric in LOWER_IS_BETTER else self._interpret(
             metric, position, vs_median, company_value, p50
         )
 
@@ -465,11 +475,10 @@ class BenchmarkEngine:
         results: dict[str, Any] = {"sector": sector, "verified": VERIFIED, "metrics": {}}
 
         metric_map = {
-            "gross_margin":    pnl.get("gross_margin", 0),
-            "net_margin":      pnl.get("net_margin", 0),
-            "ebitda_margin":   pnl.get("ebitda_margin", 0),
-            "opex_to_revenue": (pnl.get("total_opex", 0) / pnl["revenue"])
-                               if pnl.get("revenue", 0) > 0 else 0,
+            "gross_margin":    pnl.get("gross_margin"),
+            "net_margin":      pnl.get("net_margin"),
+            "ebitda_margin":   pnl.get("ebitda_margin"),
+            "opex_to_revenue": opex_to_revenue(pnl),
         }
 
         for metric, value in metric_map.items():
@@ -478,9 +487,9 @@ class BenchmarkEngine:
         # Overall score: weighted average of percentile positions
         pos_scores = {"bottom_25": 1, "p25_p50": 2, "p50_p75": 3, "top_25": 4}
         positions = [
-            pos_scores.get(v.get("percentile_position", "p25_p50"), 2)
-            for v in results["metrics"].values()
-            if "percentile_position" in v
+            5 - pos_scores[v["percentile_position"]] if metric in LOWER_IS_BETTER else pos_scores[v["percentile_position"]]
+            for metric, v in results["metrics"].items()
+            if v.get("percentile_position")
         ]
         if positions:
             avg_score = sum(positions) / len(positions)

@@ -1,0 +1,167 @@
+{
+  "periods": [
+    {
+      "job_id": "job-jan",
+      "label": "Oca 2026",
+      "date_from": "2026-01-01",
+      "date_to": "2026-01-28",
+      "revenue": 1000000.0,
+      "gross_margin": 45.0,
+      "net_income": 100000.0,
+      "net_margin": 10.0,
+      "ebitda": 120000.0,
+      "ebitda_margin": 12.0,
+      "operating_cf": 90000.0,
+      "net_cf": 80000.0,
+      "ending_cash": 0.0,
+      "runway_months": null,
+      "opex_total": 200000.0,
+      "anomaly_count": 2,
+      "transaction_count": 0
+    },
+    {
+      "job_id": "job-feb",
+      "label": "Şub 2026",
+      "date_from": "2026-02-01",
+      "date_to": "2026-02-28",
+      "revenue": 1200000.0,
+      "gross_margin": 45.0,
+      "net_income": 180000.0,
+      "net_margin": 15.0,
+      "ebitda": 216000.0,
+      "ebitda_margin": 18.0,
+      "operating_cf": 162000.0,
+      "net_cf": 144000.0,
+      "ending_cash": 0.0,
+      "runway_months": null,
+      "opex_total": 260000.0,
+      "anomaly_count": 3,
+      "transaction_count": 0
+    }
+  ],
+  "changes": [
+    {
+      "metric": "revenue",
+      "label": "Gelir",
+      "period_a": 1000000.0,
+      "period_b": 1200000.0,
+      "absolute_change": 200000.0,
+      "pct_change": 20.0,
+      "formatted_pct": "+20.0%",
+      "direction": "up",
+      "color_class": "positive"
+    },
+    {
+      "metric": "gross_profit",
+      "label": "Brüt Kâr",
+      "period_a": 450000.0,
+      "period_b": 540000.0,
+      "absolute_change": 90000.0,
+      "pct_change": 20.0,
+      "formatted_pct": "+20.0%",
+      "direction": "up",
+      "color_class": "positive"
+    },
+    {
+      "metric": "gross_margin",
+      "label": "Brüt Marj",
+      "period_a": 0.45,
+      "period_b": 0.45,
+      "absolute_change": 0.0,
+      "pct_change": 0.0,
+      "formatted_pct": "+0.0%",
+      "direction": "flat",
+      "color_class": "neutral"
+    },
+    {
+      "metric": "net_income",
+      "label": "Net Kâr",
+      "period_a": 100000.0,
+      "period_b": 180000.0,
+      "absolute_change": 80000.0,
+      "pct_change": 80.0,
+      "formatted_pct": "+80.0%",
+      "direction": "up",
+      "color_class": "positive"
+    },
+    {
+      "metric": "net_margin",
+      "label": "Net Marj",
+      "period_a": 0.1,
+      "period_b": 0.15,
+      "absolute_change": 0.04999999999999999,
+      "pct_change": 50.0,
+      "formatted_pct": "+50.0%",
+      "direction": "up",
+      "color_class": "positive"
+    },
+    {
+      "metric": "ebitda",
+      "label": "FAVÖK",
+      "period_a": 120000.0,
+      "period_b": 216000.0,
+      "absolute_change": 96000.0,
+      "pct_change": 80.0,
+      "formatted_pct": "+80.0%",
+      "direction": "up",
+      "color_class": "positive"
+    },
+    {
+      "metric": "operating_cf",
+      "label": "İşletme Nakit Akışı",
+      "period_a": 90000.0,
+      "period_b": 162000.0,
+      "absolute_change": 72000.0,
+      "pct_change": 80.0,
+      "formatted_pct": "+80.0%",
+      "direction": "up",
+      "color_class": "positive"
+    },
+    {
+      "metric": "opex_total",
+      "label": "Toplam OpEx",
+      "period_a": 200000.0,
+      "period_b": 260000.0,
+      "absolute_change": 60000.0,
+      "pct_change": 30.0,
+      "formatted_pct": "+30.0%",
+      "direction": "up",
+      "color_class": "negative"
+    },
+    {
+      "metric": "anomaly_count",
+      "label": "Anomali Sayısı",
+      "period_a": 2.0,
+      "period_b": 3.0,
+      "absolute_change": 1.0,
+      "pct_change": 50.0,
+      "formatted_pct": "+50.0%",
+      "direction": "up",
+      "color_class": "negative"
+    }
+  ],
+  "cagr": {},
+  "trends": {
+    "labels": [
+      "Oca 2026",
+      "Şub 2026"
+    ],
+    "revenue": [
+      1000000.0,
+      1200000.0
+    ],
+    "net_income": [
+      100000.0,
+      180000.0
+    ],
+    "operating_cf": [
+      90000.0,
+      162000.0
+    ]
+  },
+  "narrative": "Oca 2026 ile Şub 2026 dönemleri karşılaştırılıyor. Gelir 20.0% artış gösterdi (1,000,000 → 1,200,000). Net kâr %80.0 iyileşti. İşletme nakit akışı güçlendi.",
+  "recommendations": [
+    "OpEx %30 arttı — maliyet kalemlerini gözden geçirin.",
+    "Anomali sayısı arttı — fraud ve hata riskini inceleyin."
+  ]
+}

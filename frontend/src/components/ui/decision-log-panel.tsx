@@ -26,6 +26,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
 import { failureMessage, isForbidden } from "@/lib/forbidden";
 import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format-date";
 
 // ── Formatting ────────────────────────────────────────────────────────────────
 
@@ -40,7 +41,7 @@ const STATUS_LABEL = { open: "açık", closed: "ölçüldü" } as const;
 
 export function DecisionLogPanel({ className }: { className?: string }) {
   const fmtTL = useCentsFormat();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const can = useCan("edit");
   const [rows, setRows] = useState<DecisionRecord[] | null>(null);
   const [measuringId, setMeasuringId] = useState<string | null>(null);
@@ -130,7 +131,7 @@ export function DecisionLogPanel({ className }: { className?: string }) {
                 <span className="flex flex-wrap items-baseline gap-x-2">
                   <span className="font-medium">{r.topic}</span>
                   <span className="text-muted-foreground">
-                    {r.created_at.slice(0, 10)}
+                    {formatDate(r.created_at, locale)}
                   </span>
                   <Badge
                     variant="outline"

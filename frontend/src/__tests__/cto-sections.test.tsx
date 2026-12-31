@@ -89,6 +89,20 @@ function renderSections() {
   );
 }
 
+describe("Tahmini israfın varsayımı", () => {
+  const note = /varsayım: test ve geliştirme ortamı maliyetinin %60'ı/;
+
+  it("israf varken ekranda yazar", () => {
+    render(<InfraSection data={infra} />);
+    expect(screen.getByText(note)).toBeInTheDocument();
+  });
+
+  it("israf yokken yazmaz", () => {
+    render(<InfraSection data={{ ...infra, waste_estimate_cents: 0 }} />);
+    expect(screen.queryByText(note)).toBeNull();
+  });
+});
+
 describe("CTO bölüm başlıkları", () => {
   afterEach(() => {
     orgState.locale = "tr-TR";
@@ -110,5 +124,24 @@ describe("CTO bölüm başlıkları", () => {
     expect(screen.getByRole("button", { name: /Technical Debt/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Incident & Reliability/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Engineering Velocity/ })).toBeInTheDocument();
+  });
+});
+
+describe("hız eğilimi hesaplanmadıysa", () => {
+  it.each([
+    [{ sprints_analyzed: 3, velocity_trend: "" }, "Yeterli sprint yok (3/6)"],
+    [{ sprints_analyzed: 3, velocity_trend: "flat" }, "Yeterli sprint yok (3/6)"],
+    [{ sprints_analyzed: 8, velocity_trend: "" }, "Veri yok"],
+  ])("nedenini söyler: %j", (trend, said) => {
+    render(<VelocitySection data={{ ...velocity, ...trend }} />);
+    expect(screen.getByText(said)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Sabit")).toBeNull();
+  });
+
+  it("İngilizce söyler", () => {
+    orgState.locale = "en-US";
+    render(<VelocitySection data={{ ...velocity, sprints_analyzed: 3, velocity_trend: "" }} />);
+    expect(screen.getByText("Not enough sprints (3/6)")).toBeInTheDocument();
+    orgState.locale = "tr-TR";
   });
 });

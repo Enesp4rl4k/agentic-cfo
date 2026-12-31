@@ -50,8 +50,10 @@ export interface DomainEffect {
   domain: string;
   label: string;
   impact_score: number;
-  financial_impact_try: number;
-  key_metrics: Record<string, number | string>;
+  /** null = this domain describes money the finance line already holds; it is not added a second time. */
+  financial_impact_try: number | null;
+  financial_note?: string | null;
+  key_metrics: Record<string, number | string | null>;
   risks: string[];
   opportunities: string[];
   timeline_months: number;
@@ -59,10 +61,12 @@ export interface DomainEffect {
 
 export interface MultidomainScenario {
   name: string;
-  multiplier: number;
-  net_financial_impact_try: number;
-  overall_score: number;
-  recommendation: string;
+  multiplier: number | null;
+  /** null = not computed (no assumption was entered for this side); `not_computed_reason` says why. */
+  net_financial_impact_try: number | null;
+  overall_score: number | null;
+  recommendation: string | null;
+  not_computed_reason?: string | null;
   domain_effects: DomainEffect[];
 }
 

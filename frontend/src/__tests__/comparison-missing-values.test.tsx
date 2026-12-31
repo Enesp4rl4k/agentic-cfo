@@ -25,8 +25,8 @@ describe("comparison table", () => {
       { job_id: "a", filename: "ocak.csv", status: "completed", created_at: "2026-01-31T00:00:00Z" },
       { job_id: "b", filename: "subat.csv", status: "completed", created_at: "2026-02-28T00:00:00Z" },
     ], total: 2 } } });
-    const period = (name: string, over: Record<string, unknown>) => ({ period: name, job_id: name, revenue: 1000, ...over });
-    api.post.mockResolvedValue({ data: { data: { periods: [period("2026-01", { gross_margin: 0.4 }), period("2026-02", {})], changes: [], narrative: "" } } });
+    const period = (name: string, over: Record<string, unknown>) => ({ label: name, job_id: name, revenue: 1000, ...over });
+    api.post.mockResolvedValue({ data: { data: { periods: [period("2026-01", { gross_margin: 40 }), period("2026-02", {})], changes: [], narrative: "" } } });
     render(<QueryClientProvider client={new QueryClient()}><ComparisonPage /></QueryClientProvider>);
     fireEvent.click(await screen.findByLabelText(/ocak\.csv/));
     fireEvent.click(screen.getByLabelText(/subat\.csv/));

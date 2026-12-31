@@ -442,6 +442,7 @@ export type MessageTree = {
     payablesTitle: string;
     payablesEmpty: string;
     payablesDue: string;
+    partlyEstimated: string;
     payablesLate: string;
     payablesLateNote: string;
     proposeDate: string;
@@ -904,6 +905,20 @@ export type MessageTree = {
       strengths: string;
       improvements: string;
       loadError: string;
+      metricNames: {
+        gross_margin: string;
+        net_margin: string;
+        ebitda_margin: string;
+        opex_to_revenue: string;
+      };
+      positions: {
+        bottom_25: string;
+        p25_p50: string;
+        p50_p75: string;
+        top_25: string;
+      };
+      noData: string;
+      company: string;
     };
     loadError: string;
     title: string;
@@ -1208,6 +1223,21 @@ export type MessageTree = {
       title: string;
       description: string;
       sections: { crossDomainRiskTimeline: string };
+      swot: {
+        title: string;
+        emptyTitle: string;
+        emptyHint: string;
+        readyHint: string;
+        create: string;
+        refresh: string;
+        basis: string;
+        noFigures: string;
+        noItems: string;
+        failed: string;
+        judged: string;
+        notJudged: string;
+        domainNames: { cfo: string; cto: string; cmo: string; chro: string; coo: string; risk: string; compliance: string };
+      };
       body: {
         risk: string;
         currentCompanyContext: string;
@@ -1219,10 +1249,24 @@ export type MessageTree = {
         summarizeFromCfo: string;
         runAnalysis: string;
         noCfoInputHint: string;
+        okrNoData: string;
+        okrScorecard: {
+          title: string;
+          companyScore: string;
+          weight: string;
+          score: string;
+          weightedScore: string;
+          averageScore: string;
+          weightedAverage: string;
+          measuredCount: string;
+        };
         refreshingSummary: string;
         refreshExecutiveSummary: string;
+        okrMeasured: string;
+        okrNoScore: string;
         emptyState: string;
         synthesisFailed: string;
+        notStored: { no_company: string; read_only: string; held_for_review: string; failed: string };
         unknownError: string;
         downloadBoardDeckPdf: string;
         downloadOnePagerPdf: string;
@@ -1241,6 +1285,7 @@ export type MessageTree = {
       body: {
         totalSpend: string;
         estWaste: string;
+        wasteAssumption: string;
         momChange: string;
         drivers: string;
         services: string;
@@ -1258,6 +1303,8 @@ export type MessageTree = {
         trendingUp: string;
         trendingDown: string;
         stable: string;
+        notEnoughSprints: string;
+        trendNoData: string;
         avgVelocity: string;
         predictability: string;
         carryover: string;
@@ -1274,6 +1321,8 @@ export type MessageTree = {
         analyzing: string;
         runAnalysis: string;
         healthScoreHeading: string;
+        missingInputs: string;
+        missingInputNames: { infra: string; infra_mom: string; tech_debt: string; incidents: string; mttr: string; velocity: string; velocity_trend: string; };
         healthLabels: {
           good: string;
           watch: string;
@@ -1365,7 +1414,9 @@ export type MessageTree = {
         totalAttritions: string;
         voluntary: string;
         earlyRate: string;
+        unknownTenure: string;
         attritionCost: string;
+        attritionCostAssumption: string;
         topDepartureReasons: string;
         totalPayroll: string;
         avgSalary: string;
@@ -1776,6 +1827,35 @@ export type MessageTree = {
       "totalsCount": string;
       "totalsUnknownCurrency": string;
       "totalsUnsummed": string;
+      "totalsWaiting": string;
+      "totalsWaitingIn": string;
+      "totalsWaitingOut": string;
+      "totalsWaitingUnknown": string;
+      "columnRecon": {
+        "ok": string;
+        "off": string;
+        "between": string;
+        "openingWaits": string;
+        "openingWaitsOff": string;
+        "openingWaitsBetween": string;
+        "partial": string;
+        "partialOff": string;
+        "partialBetween": string;
+        "skippedSteps": string;
+        "firstLine": string;
+        "cannot": string;
+        "reasons": {
+          "bakiye_sutunu_yok": string;
+          "bakiye_her_satirda_yok": string;
+          "yon_ya_da_tutar_belirsiz": string;
+          "yon_bakiyeden": string;
+          "sira_belirsiz": string;
+          "birden_cok_para_birimi": string;
+          "para_birimi_okunamadi": string;
+          "birden_cok_sayfa": string;
+          "yanit_bekleyen_satir_var": string;
+        };
+      };
       "reconTitle": string;
       "recon": {
         "tutuyor": string;
@@ -1784,6 +1864,7 @@ export type MessageTree = {
         "hesaplanamadiSatir": string;
         "hesaplanamadiHareket": string;
         "unknownLines": string;
+        "yanitBekliyor": string;
         "heldIncluded": string;
         "linesMore": string;
       };
@@ -1795,6 +1876,7 @@ export type MessageTree = {
         "birden_cok_para_birimi_bakiye_hangisinde_belli_degil": string;
         "yonu_ya_da_tutari_belirsiz_satir_var": string;
         "okunamayan_hareket": string;
+        "yanit_bekleyen_satir_var": string;
       };
       "possibleDup": {
         "title": string;
@@ -1894,6 +1976,7 @@ export type MessageTree = {
     resultFailed: string;
     resultNoCounts: string;
     resultHeldLink: string;
+    resultQuestionLink: string;
     columnsRead: string;
     thisFile: string;
     choose: string;
@@ -2761,6 +2844,8 @@ export type MessageTree = {
       title: string;
       subtitle: string;
       disclaimer: string;
+      assumptionNote: string;
+      assumed: string;
       triggers: {
         heading: string;
         cash_crisis: { label: string; desc: string };
@@ -2831,6 +2916,7 @@ export type MessageTree = {
       counterfactual: { label: string; desc: string };
       nl: { label: string; desc: string };
     };
+    actionResult: { noAssumption: string; noAssumptionHelp: string; inFinance: string };
   };
   iliskiliTaraf: {
     title: string;
@@ -3500,6 +3586,7 @@ export type MessageTree = {
     failed: string;
     actionFailed: string;
     linkWaiting: string;
+    figuresIncomplete: string;
     linkJob: string;
     from: string;
     release: string;
@@ -3507,6 +3594,10 @@ export type MessageTree = {
     openingIsWithdrawal: string;
     openingIsMovement: string;
     openingIsBalance: string;
+    openingLooks: string;
+    summaryLooks: string;
+    summaryIsTotal: string;
+    summaryEvidence: { name: string; adjacent: string; same_direction: string; net: string };
     correct: string;
     reject: string;
     save: string;
@@ -3622,6 +3713,8 @@ export type MessageTree = {
     ingestReadApproval: string;
     ingestWhereApprove: string;
     ingestDuplicatesWaiting: string;
+    ingestEarlierSetAside: string;
+    ingestEarlierKept: string;
     ingestAlready: string;
     ingestCurrencyAssumed: string; // {code} {count}
     ingestTransfers: string;
@@ -4064,6 +4157,7 @@ export type MessageTree = {
       high: string;
       medium: string;
       low: string;
+      warning: string;
       info: string;
     };
     integrationStatus: {
@@ -5309,6 +5403,7 @@ export const en: MessageTree = {
     payablesTitle: "Payable this week",
     payablesEmpty: "No payments with a known date.",
     payablesDue: "Falling due this week",
+    partlyEstimated: "{amount} estimated",
     payablesLate: "Past due, unpaid",
     payablesLateNote: "Their day has passed; the document does not say when they will be paid, so the radar puts them all in the first week.",
     proposeDate: "Propose a new date",
@@ -5778,6 +5873,20 @@ export const en: MessageTree = {
       strengths: "Strengths",
       improvements: "Areas for Improvement",
       loadError: "Benchmark data could not be loaded",
+      metricNames: {
+        gross_margin: "Gross margin",
+        net_margin: "Net margin",
+        ebitda_margin: "EBITDA margin",
+        opex_to_revenue: "Opex / revenue",
+      },
+      positions: {
+        bottom_25: "Bottom quartile (below P25)",
+        p25_p50: "Between P25 and P50",
+        p50_p75: "Between P50 and P75",
+        top_25: "Top quartile (P75 and above)",
+      },
+      noData: "No data",
+      company: "Company",
     },
     loadError: "Data could not be loaded",
     title: "Analytics & Benchmark",
@@ -6096,6 +6205,21 @@ export const en: MessageTree = {
       title: "CEO decision board",
       description: "Company priorities, progress against goals, and issues requiring executive decisions.",
       sections: { crossDomainRiskTimeline: "Cross-Domain Risk Timeline" },
+      swot: {
+        title: "SWOT analysis",
+        emptyTitle: "No SWOT analysis yet",
+        emptyHint: "A SWOT is built from the figures of a completed CFO analysis: run the CFO analysis first.",
+        readyHint: "Press “Create SWOT” to build one from the figures of the active CFO analysis.",
+        create: "Create SWOT",
+        refresh: "Refresh",
+        basis: "Built from the CFO analysis figures only; technology, marketing, HR and operations were not assessed.",
+        noFigures: "This analysis has no profit and loss figures to build a SWOT from.",
+        noItems: "No SWOT item came out of this analysis's figures.",
+        failed: "The SWOT could not be created.",
+        judged: "Assessed in this CEO analysis: {items}.",
+        notJudged: "Not assessed: {items}.",
+        domainNames: { cfo: "Finance", cto: "Technology", cmo: "Marketing", chro: "HR", coo: "Operations", risk: "Risk", compliance: "Compliance" },
+      },
       body: {
         risk: "risk",
         currentCompanyContext: "Up-to-date company context",
@@ -6108,11 +6232,31 @@ export const en: MessageTree = {
         runAnalysis: "Start CEO analysis",
         noCfoInputHint:
           "Run the CFO analysis first — the CEO pipeline needs financial or tech data.",
+        okrScorecard: {
+          title: "OKR weighted scorecard",
+          companyScore: "Company score",
+          weight: "Weight",
+          score: "Score",
+          weightedScore: "Weighted score",
+          averageScore: "Average score",
+          weightedAverage: "Weighted average",
+          measuredCount: "{measured} of {total} objectives measured",
+        },
+        okrNoData:
+          "No data: {items}. These results were not measured.",
         refreshingSummary: "Refreshing summary...",
         refreshExecutiveSummary: "Refresh executive summary",
+        okrMeasured: "Objectives measured: {measured}/{total}. No data for: {items}",
+        okrNoScore: "OKR score: No data. No objective was measured.",
         emptyState:
           "No live CEO results yet. Upload data and complete a CFO run, or synthesize from an active CFO job. Sample CSV paste has been removed from the default path.",
         synthesisFailed: "Synthesis failed",
+        notStored: {
+          no_company: "This analysis was not saved: your account has no company. It will be gone when you reload the page.",
+          read_only: "This analysis was not saved: your role is read-only. It will be gone when you reload the page.",
+          held_for_review: "This analysis is waiting for review. It becomes the company's summary once it is approved.",
+          failed: "This analysis could not be saved. It will be gone when you reload the page.",
+        },
         unknownError: "Unknown error",
         downloadBoardDeckPdf: "Download board deck PDF",
         downloadOnePagerPdf: "Download one-pager PDF",
@@ -6131,6 +6275,7 @@ export const en: MessageTree = {
       body: {
         totalSpend: "Total Spend",
         estWaste: "Est. Waste",
+        wasteAssumption: "Amounts are totals over every month in the bill. Waste is an estimate; assumption: 60% of test and development environment costs can be cut.",
         momChange: "MoM Change",
         drivers: "Drivers",
         services: "services",
@@ -6148,6 +6293,8 @@ export const en: MessageTree = {
         trendingUp: "Trending up",
         trendingDown: "Trending down",
         stable: "Stable",
+        notEnoughSprints: "Not enough sprints ({count}/{min})",
+        trendNoData: "No data",
         avgVelocity: "Avg Velocity",
         predictability: "Predictability",
         carryover: "Carryover",
@@ -6165,6 +6312,8 @@ export const en: MessageTree = {
         analyzing: "Analyzing…",
         runAnalysis: "Run CTO Analysis",
         healthScoreHeading: "Technology health score",
+        missingInputs: "Calculated with missing data. Not measured: {items}.",
+        missingInputNames: { infra: "cloud cost", infra_mom: "month-over-month cloud cost", tech_debt: "technical debt", incidents: "incidents", mttr: "time to resolve incidents", velocity: "sprint velocity", velocity_trend: "velocity trend" },
         healthLabels: {
           good: "Good",
           watch: "Needs monitoring",
@@ -6260,7 +6409,9 @@ export const en: MessageTree = {
         totalAttritions: "Total Attritions",
         voluntary: "Voluntary",
         earlyRate: "Early Departures (<6 mo)",
-        attritionCost: "Attrition Cost",
+        unknownTenure: "Length of service unknown for {count} of those who left; they are not in the early-departure rate.",
+        attritionCost: "Attrition Cost (estimate)",
+        attritionCostAssumption: "Attrition cost is an estimate — assumption: 75,000 TRY per person.",
         topDepartureReasons: "Top Departure Reasons",
         totalPayroll: "Total Payroll",
         avgSalary: "Avg Salary",
@@ -6611,6 +6762,7 @@ export const en: MessageTree = {
     resultFailed: "The file could not be processed; no row went into any total. You can see its status in the documents list and upload it again.",
     resultNoCounts: "The file was processed; row counts cannot be shown for this file. Details are in the documents list.",
     resultHeldLink: "Go to the rows waiting for your decision →",
+    resultQuestionLink: "Go to approvals →",
     columnsRead: "Which columns were read",
     thisFile: "This file:",
     choose: "Choose…",
@@ -6751,12 +6903,41 @@ export const en: MessageTree = {
       "currencyAssumed": "In {count} rows the file did not state the currency; the company currency you confirmed ({code}) was used and the rows are marked \"assumed\".",
       "dateRange": "Date range: {first} – {last}",
       "totalsTitle": "Totals of the rows in the file",
-      "totalsNote": "Only the sum of the rows in this file; it is not a balance, and currencies are never added together. You can set it beside the totals on your bank's own screen.",
+      "totalsNote": "Only the sum of the accepted rows in this file; it is not a balance, and currencies are never added together. You can set it beside the totals on your bank's own screen.",
       "totalsIncome": "Total in",
       "totalsExpense": "Total out",
       "totalsCount": "Number of movements",
       "totalsUnknownCurrency": "Currency not stated",
       "totalsUnsummed": "{count} rows are not in these totals because their amount or direction is not known.",
+      "totalsWaiting": "Waiting for your decision: {count} rows{amounts}; not in the totals.",
+      "totalsWaitingIn": "in {amount}",
+      "totalsWaitingOut": "out {amount}",
+      "totalsWaitingUnknown": "{count} rows with an unclear amount or direction",
+      "columnRecon": {
+        "ok": "{currency}: opening {opening} + movements {movements} = {expected}; closing on the statement {closing}. It matches.",
+        "off": "{currency}: opening {opening} + movements {movements} = {expected}; closing on the statement {closing}. It does not match (difference {difference}).",
+        "between": "{currency}: opening {opening} + movements {movements} = {expected}; closing on the statement {closing}. The balances in between do not match.",
+        "openingWaits": "{currency}: closing on the statement {closing}; the row balances match each other. The opening and the movements depend on your answer about the first row.",
+        "openingWaitsOff": "{currency}: closing on the statement {closing}. It does not match (difference {difference}). The opening and the movements depend on your answer about the first row.",
+        "openingWaitsBetween": "{currency}: closing on the statement {closing}; the balances in between do not match. The opening and the movements depend on your answer about the first row.",
+        "partial": "{currency}: closing on the statement {closing}; the balance steps that could be checked ({counted}) match.",
+        "partialOff": "{currency}: closing on the statement {closing}; of the balance steps that could be checked ({counted}), some do not match (difference {difference}).",
+        "partialBetween": "{currency}: closing on the statement {closing}; of the balance steps that could be checked ({counted}), some do not match.",
+        "skippedSteps": "Steps not counted: {count}. Their direction was read off the balance itself.",
+        "firstLine": "First row that does not match: {line}.",
+        "cannot": "The balance could not be checked: {reason}.",
+        "reasons": {
+          "bakiye_sutunu_yok": "there is no balance column",
+          "bakiye_her_satirda_yok": "the first or last rows have no balance, or some rows fall outside the balances",
+          "yon_ya_da_tutar_belirsiz": "some rows have an unclear direction or amount",
+          "yon_bakiyeden": "the direction was read off the balance itself",
+          "sira_belirsiz": "the order of the rows is unclear",
+          "birden_cok_para_birimi": "the rows do not all appear to be in one currency",
+          "para_birimi_okunamadi": "the currency of some rows could not be read",
+          "birden_cok_sayfa": "the file has several sheets",
+          "yanit_bekleyen_satir_var": "rows that may be totals are waiting for an answer",
+        },
+      },
       "reconTitle": "Balance check (opening + movements = closing)",
       "recon": {
         "tutuyor": "{currency}: opening {opening} + movements {movements} = closing {closing}. It matches.",
@@ -6765,6 +6946,7 @@ export const en: MessageTree = {
         "hesaplanamadiSatir": "The balance check could not be done: {count} row(s) could not be read{lines}. A row whose amount or direction is unknown can shift the difference by any amount, so we show no partial difference.",
         "hesaplanamadiHareket": "The balance check could not be done: {count} movement(s) could not be read{lines}. An unreadable movement can shift the difference by any amount, so we show no partial difference.",
         "unknownLines": "The position in the file of {count} row(s) is not known.",
+        "yanitBekliyor": "Could not be checked: {count} row(s) are waiting for an answer{lines}. We can say whether it matches once they are answered.",
         "heldIncluded": "{count} held row(s) were added up too{lines}: this check compares the file's own figures with each other, and whether a row is accepted does not change it.",
         "linesMore": " (row {lines} and others)",
       },
@@ -6776,6 +6958,7 @@ export const en: MessageTree = {
         "birden_cok_para_birimi_bakiye_hangisinde_belli_degil": "the file has several currencies and it is unclear which one the balance belongs to",
         "yonu_ya_da_tutari_belirsiz_satir_var": "some rows have an unclear direction or amount",
         "okunamayan_hareket": "some movements could not be read",
+        "yanit_bekleyen_satir_var": "some rows are waiting for an answer",
       },
       "possibleDup": {
         "title": "May be the same transaction — you decide",
@@ -6985,7 +7168,7 @@ export const en: MessageTree = {
       ssi: "SSI employer",
       ssiSub: "Including total payroll load",
       corporate: "Corporate tax",
-      effectiveRate: "Effective rate: {rate}%",
+      effectiveRate: "Effective rate: {rate}",
       total: "Total tax burden",
       paid: "Paid per the books",
       paidSub: "{n} payments · from the ledger, not an estimate",
@@ -7749,6 +7932,9 @@ export const en: MessageTree = {
         "\"What happens if…?\" — How does a single triggering event affect every department?",
       disclaimer:
         "This screen is a scenario tool: cascade effects are calculated with generally accepted industry rules. They are not ratios measured from your historical data; the results are not a forecast but a \"where should I look if such an event happens\" checklist.",
+      assumptionNote:
+        "This screen is a scenario tool. The scores, durations and percentages are general assumptions; they were not calculated from your company data. Use the result to see where to look if such an event happens.",
+      assumed: "estimate — general assumption",
       triggers: {
         heading: "Trigger Scenario",
         cash_crisis: {
@@ -7844,6 +8030,11 @@ export const en: MessageTree = {
         label: "Natural Language",
         desc: "Ask a question like \"What happens if I hire 5 engineers?\"",
       },
+    },
+    actionResult: {
+      noAssumption: "no assumption entered",
+      noAssumptionHelp: "The optimistic and pessimistic results are calculated from your own assumption; none was entered, so only the base result exists.",
+      inFinance: "in the finance line",
     },
   },
   iliskiliTaraf: {
@@ -7941,7 +8132,7 @@ export const en: MessageTree = {
       ebitda: "EBITDA",
       netProfit: "Net Profit / Loss",
       transactions: "{count} transactions",
-      marginLine: "Net margin: {margin}% · min. confidence: {confidence}%",
+      marginLine: "Net margin: {margin} · min. confidence: {confidence}",
     },
     deck: {
       ready: "Board presentation generated",
@@ -8674,6 +8865,7 @@ export const en: MessageTree = {
     failed: "Waiting rows could not be read.",
     actionFailed: "Your decision could not be saved. Try again.",
     linkWaiting: "{count} rows are waiting for your review",
+    figuresIncomplete: "The figures here are incomplete: the records waiting for your answer are in no total.",
     linkJob: "{count} rows from this upload are waiting for your review",
     from: "Source document",
     release: "Accept as is",
@@ -8681,6 +8873,15 @@ export const en: MessageTree = {
     openingIsWithdrawal: "Real withdrawal",
     openingIsMovement: "Real movement",
     openingIsBalance: "Opening balance (not a movement)",
+    openingLooks: "Looks like a carried-over balance row",
+    summaryLooks: "Looks like a total row",
+    summaryIsTotal: "Total row (not a movement)",
+    summaryEvidence: {
+      name: "Its name is the name of a total or summary row.",
+      adjacent: "Its amount equals the sum of the {count} rows next to it.",
+      same_direction: "Its amount equals the sum of the other {count} rows in the same direction.",
+      net: "Its amount equals the net sum of the other {count} rows.",
+    },
     correct: "Correct and accept",
     reject: "Reject",
     save: "Correct and accept",
@@ -8755,7 +8956,7 @@ export const en: MessageTree = {
       due_date_unreadable: "due date unreadable",
       document_held_together: "another row of the same document is waiting",
       direction_file_unknown: "direction unclear",
-      summary_suspect: "may be a summary line",
+      summary_suspect: "Is this row a total, or a real movement?",
       opening_or_deposit: "Is this row the opening balance carried over, or a real deposit?",
       opening_or_withdrawal: "Is this row the opening balance carried over, or a real payment?",
       opening_or_movement: "Is this row the opening balance carried over, or a real movement?",
@@ -8843,6 +9044,8 @@ export const en: MessageTree = {
     ingestReadApproval: "{read} rows read: {saved} rows wait for your approval and are in no total yet, {held} waiting for your decision, {skipped} summary lines skipped",
     ingestWhereApprove: "They are approved on the Approvals page.",
     ingestDuplicatesWaiting: "{count} rows may have been uploaded before: not in the totals, waiting for your decision on the Approvals page with one question.",
+    ingestEarlierSetAside: "{count} row(s) counted as income or expense by an earlier reading of this file were taken out of the totals: they look like a carried-over balance or a total. The earlier record was not deleted; if you say it is real, it counts again.",
+    ingestEarlierKept: "{count} row(s) counted by an earlier reading look like a carried-over balance or a total but stay in the totals: their month is closed or a decision rests on them. Please check.",
     ingestAlready: "{count} rows were already recorded; they were not counted a second time.",
     ingestCurrencyAssumed: "The file does not state a currency; the company currency {code} was assumed for {count} rows. Those rows are marked as assumed in the transaction list.",
     ingestTransfers: "{count} transfer/closing postings skipped",
@@ -9165,6 +9368,7 @@ export const en: MessageTree = {
       held_run_release: "Held run decision",
       held_row_resolution: "Held row answer",
       balance_reverification: "Balance re-verification",
+      earlier_reading: "Record from an earlier reading",
       account_identity: "Account identity",
       own_transfer: "Own-account transfer",
       base_currency_confirmation: "Company currency",
@@ -9268,6 +9472,8 @@ export const en: MessageTree = {
       sign_inverted: "Sign is inverted",
       verified: "Verified",
       unverified: "Could not be verified",
+      set_aside: "Taken out of the totals",
+      restored: "Counted in the totals again",
       weak: "Verified on assumption only",
       accept_a: "View A accepted",
       accept_b: "View B accepted",
@@ -9430,6 +9636,7 @@ export const en: MessageTree = {
       high: "High",
       medium: "Medium",
       low: "Low",
+      warning: "Warning",
       info: "Info",
     },
     integrationStatus: {

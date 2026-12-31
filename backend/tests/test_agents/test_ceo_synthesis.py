@@ -252,7 +252,7 @@ class TestBuildPrioritiesFromRisks:
     def test_high_tech_health_score_adds_cto_priority(self):
         """overall_health_score >= 7 → tech health priority added."""
         tech = _tech()
-        tech["overall_health_score"] = 8.0
+        tech.update({"overall_health_score": 8.0, "score_scale": "risk_0_10"})
         result = _build_priorities_from_risks([], _fin(), tech)
         titles = [p["title"] for p in result]
         assert any("tech" in t.lower() or "technology" in t.lower()

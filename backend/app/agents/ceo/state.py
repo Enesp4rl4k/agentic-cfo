@@ -22,6 +22,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, TypedDict
 
+from app.services.report_units import KurusCfo
+
 
 @dataclass
 class CEOStepLog:
@@ -59,7 +61,7 @@ class CEOState(TypedDict, total=False):
     # ── CMO pipeline output (condensed) ───────────────────────────────────────
     marketing_summary: dict[str, Any] | None
     # {
-    #   overall_marketing_score: float,  # 0-10
+    #   overall_marketing_score: float | None,  # 0-10 (higher = worse); None = not measured
     #   overall_roas: float,
     #   overall_cac_cents: int,
     #   ltv_cac_ratio: float,
@@ -72,7 +74,7 @@ class CEOState(TypedDict, total=False):
     # ── Compliance pipeline output (condensed) ────────────────────────────────
     compliance_summary: dict[str, Any] | None
     # {
-    #   overall_health_score: float,   # 0-100
+    #   overall_health_score: float | None,   # 0-100 (higher = better); None = not measured
     #   health_status: str,            # excellent|good|fair|poor|critical
     #   critical_open_violations: int,
     #   open_violations: int,
@@ -88,6 +90,7 @@ class CEOState(TypedDict, total=False):
 
     # ── COO pipeline output (condensed) ───────────────────────────────────────
     ops_summary: dict[str, Any] | None
+    hr_summary: dict[str, Any] | None     # undeclared, the graph dropped it before the SWOT and the page
     # {
     #   overall_ops_score: float | None,   # 0-10 (higher = worse); None = not measured
     #   operational_efficiency_score: float,  # 0-10 (higher = better)
@@ -103,6 +106,7 @@ class CEOState(TypedDict, total=False):
     # [{
     #   risk_id, title, domains: [cfo|cto],
     #   severity, financial_impact_cents,
+    #   financial_impact_basis: str  (what kind of amount and over which period; amounts of different kinds are never added)
     #   tech_impact, recommended_action, urgency: now|30d|90d
     # }]
 
@@ -126,10 +130,17 @@ class CEOState(TypedDict, total=False):
     #   one_page_summary: str  (plain text, printable)
     # }
 
+    # ── SWOT ─────────────────────────────────────────────────────────────────
+    swot_matrix: dict[str, list[dict[str, Any]]]
+    swot_summary: str
+    swot_domains: list[str]      # the domains a rule had a measured figure for
+
     # ── OKR tracking ─────────────────────────────────────────────────────────
     okr_status: dict[str, Any] | None
     # {
-    #   objectives: [{title, key_results: [{kr, target, actual, status}]}]
+    #   objectives: [{title, score, measured, key_results: [{kr, target, actual, status, measured}]}],
+    #   company_weighted_okr_score, measured_objectives, total_objectives
+    #   (no data: score / progress_pct are null and status is "not_measured" — never 0)
     # }
 
     # Run control
@@ -151,11 +162,14 @@ class CEOState(TypedDict, total=False):
     _cmo_input: dict[str, Any]
     _coo_input: dict[str, Any]
     _chro_input: dict[str, Any]
-    _cfo_result: dict[str, Any]
+    _cfo_result: KurusCfo        # kuruş: a stored report (lira) goes through `report_units` first
     _cto_result: dict[str, Any]
     _cmo_result: dict[str, Any]
     _coo_result: dict[str, Any]
     _chro_result: dict[str, Any]
+    _risk_result: dict[str, Any]
+    _audit_result: dict[str, Any]
+    _compliance_result: dict[str, Any]
 
 
 @dataclass

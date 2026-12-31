@@ -69,14 +69,15 @@ async def node_risk_summary(state: RiskState, config: RunnableConfig) -> RiskSta
     # risks, a loss log with no events or a KRI file with no indicators is
     # *unknown*, not *safe*. It used to score 0 — and a run with no inputs at
     # all reported "acceptable (0.0/10)", a calm green nobody had earned
-    # (plan v6 §S0). Weights renormalise over what was measured.
+    # (plan v6 §S0). Indicators with no threshold are not measured either: their
+    # composite is None. Weights renormalise over what was measured.
     measured: dict[str, tuple[float, float]] = {}
     if reg.get("total_risks", 0):
         measured["register"] = (float(reg.get("enterprise_risk_score", 0.0)), 0.35)
     if loss.get("total_events", 0):
         net_loss = float(loss.get("total_net_loss", 0))
         measured["losses"] = (min(10.0, (net_loss / (1_000_000 * 100)) * 10.0), 0.35)  # ₺1M ceiling
-    if kri.get("total_kris", 0):
+    if kri.get("total_kris", 0) and kri.get("composite_kri_score", 0.0) is not None:
         measured["kri"] = (float(kri.get("composite_kri_score", 0.0)), 0.30)
 
     enterprise_score: float | None

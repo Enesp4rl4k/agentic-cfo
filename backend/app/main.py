@@ -113,6 +113,7 @@ async def lifespan(app: FastAPI):
     import app.models.user  # noqa: F401
     from app.database import Base, engine
     from app.scheduler import start_scheduler, stop_scheduler
+    from app.services import monday_email_queue
 
     if not (settings.whatsapp_verify_token and settings.whatsapp_app_secret):
         logger.warning(
@@ -142,6 +143,7 @@ async def lifespan(app: FastAPI):
     await asyncio.to_thread(verify_checkpointer)
 
     start_scheduler("api")
+    monday_email_queue.register("api")  # nothing while MONDAY_EMAIL_ENABLED is off
     yield
     stop_scheduler()
     await engine().dispose()

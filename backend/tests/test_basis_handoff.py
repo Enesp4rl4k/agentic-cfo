@@ -202,6 +202,7 @@ def test_the_hire_what_if_labels_its_role_coefficient_as_an_assumption():
 
     engine = MultidomainCounterfactual(
         pnl={"revenue": 12_000_000_00, "total_opex": 8_000_000_00},
+        cashflow={"monthly_series": [{"month": f"2026-{m:02d}"} for m in range(1, 13)]},
         chro_data={"total_headcount": 20, "avg_monthly_salary_try": 60_000},
     )
     result = engine.analyze_headcount_change(delta=2, role_type="sales")

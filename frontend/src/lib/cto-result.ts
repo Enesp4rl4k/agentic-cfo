@@ -19,6 +19,7 @@ import type {
   TechDebtData,
   VelocityData,
 } from "@/components/cto/types";
+import { techRisk } from "@/lib/tech-risk";
 import { isRecord, num, num0, strOrNull, records } from "@/lib/wire";
 
 function str(v: unknown, fallback = ""): string {
@@ -95,7 +96,7 @@ function normalizeIncidents(raw: unknown): IncidentData | null {
     mttr_hours: num(raw.mttr_hours),
     mttd_hours: num(raw.mttd_hours),
     sla_breach_count: num0(raw.sla_breach_count),
-    sla_breach_pct: num0(raw.sla_breach_pct),
+    sla_breach_pct: num(raw.sla_breach_pct),
     recurring_services: records(raw.recurring_services).map((s) => ({
       service: str(s.service),
       count: num0(s.count),
@@ -141,11 +142,12 @@ function normalizeEffort(raw: unknown): "low" | "medium" | "high" {
 
 function normalizeSummary(raw: unknown): CTOSummary | null {
   if (!isRecord(raw)) return null;
-  const score = num(raw.overall_health_score);
-  if (score === null) return null;
+  const risk = techRisk(raw);
+  if (risk === null) return null; // no score, or one of unknown scale
   return {
-    overall_health_score: score,
+    overall_health_score: Number((risk * 10).toFixed(2)), // 0-10 again, without the division's rounding noise
     component_scores: numMap(raw.component_scores),
+    missing_inputs: Array.isArray(raw.missing_inputs) ? raw.missing_inputs.map((v) => str(v)).filter(Boolean) : [],
     top_risks: records(raw.top_risks)
       .map((r) => ({
         domain: str(r.domain),

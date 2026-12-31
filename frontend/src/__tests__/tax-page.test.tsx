@@ -30,7 +30,7 @@ describe("tax page", () => {
     expect(screen.getByText(tr.tax.notComputed.heading)).toBeInTheDocument();
     expect(screen.getAllByText(tr.tax.calendar.amountNotComputed)).toHaveLength(2);
     expect(screen.getByText(new RegExp(tr.tax.calendar.unverified))).toBeInTheDocument();
-    expect(screen.getAllByText(/GİB beyanname verme ve ödeme süreleri tablosu, kontrol tarihi 2026-12-14/)).toHaveLength(2);
+    expect(screen.getAllByText(/GİB beyanname verme ve ödeme süreleri tablosu, kontrol tarihi 14 Aralık 2026/)).toHaveLength(2);
     expect(screen.queryByText(tr.tax.legacy.banner)).not.toBeInTheDocument();
   });
 

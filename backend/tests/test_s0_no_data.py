@@ -97,11 +97,11 @@ def _swot(tech: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
 
 
 def test_swot_reads_the_cto_risk_scale_correctly():
-    critical = _swot({"overall_health_score": 8.5})
+    critical = _swot({"overall_health_score": 8.5, "score_scale": "risk_0_10"})
     assert not any("teknoloji" in i["text"].lower() for i in critical["strengths"])
     assert any("Yuksek teknoloji riski" in i["text"] for i in critical["weaknesses"])
 
-    healthy = _swot({"overall_health_score": 2.0})
+    healthy = _swot({"overall_health_score": 2.0, "score_scale": "risk_0_10"})
     assert any("Dusuk teknoloji riski" in i["text"] for i in healthy["strengths"])
     assert not any("teknoloji" in i["text"].lower() for i in healthy["weaknesses"])
 

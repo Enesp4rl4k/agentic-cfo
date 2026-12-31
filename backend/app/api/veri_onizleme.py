@@ -26,9 +26,10 @@ from app.agents.data_ingestion import _belgeyi_al, _uncertain_rows_wait
 from app.agents.state import AgentRunConfig, CFOState, SkillResult
 from app.config import get_settings
 from app.core.clock import business_today
-from app.services.account_question import new_rows, rows_to_wait
+from app.services.account_question import new_rows, waiting_rows
 from app.services.account_scope import scope_of_result
 from app.services.ingest import schemas as S
+from app.services.ingest.bakiye_sutunu import bakiye_sutunu
 from app.services.ingest.dosya_toplami import dosya_toplamlari
 from app.services.ingest.ekle import (
     MUKERRER,
@@ -225,12 +226,16 @@ async def _olasi_mukerrer(
     return bolum, {i for i in bulunan if i < len(kabul)}, {i - len(kabul) for i in bulunan if i >= len(kabul)}
 
 
-def _mutabakat(hazir: Hazir, kabul: list[dict[str, Any]], bekleyen: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _mutabakat(
+    hazir: Hazir, kabul: list[dict[str, Any]], bekleyen: list[dict[str, Any]], soruda: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
     if hazir.mt940 is not None:
         return [dict(m) for m in hazir.mt940.mutabakat]
     if hazir.tablo is None:
         return []
-    sonuc = kontrol(beyanlar(hazir.tablo), [*kabul, *bekleyen], lambda r: _satir_no(r, hazir))
+    # A row the "same account?" question holds waits like any other: no verdict before its answer.
+    satirlar = [*kabul, *bekleyen, *({**r, "hold_reasons": ["account_question"]} for r in soruda)]
+    sonuc = kontrol(beyanlar(hazir.tablo), satirlar, lambda r: _satir_no(r, hazir))
     return [sonuc] if sonuc is not None else []
 
 
@@ -283,7 +288,10 @@ async def _ekstre_onizle(
     gunler = sorted(g for g in (_gun(r) for r in [*kabul, *bekleyen]) if g)
     hesap = scope_of_result(patch)
     tekrar = await _tekrarlar(db, sahip.org_id, kabul, hesap)
-    bekleyecek = await rows_to_wait(db, sahip.org_id, kabul, hesap)
+    # One source for every figure of the preview: a row the account question will hold is a waiting row, not an accepted one.
+    soru = await waiting_rows(db, sahip.org_id, kabul, hesap)
+    sayilan = [r for i, r in enumerate(kabul) if i not in soru]
+    soruda = [r for i, r in enumerate(kabul) if i in soru]
     olasi, olasi_kabul, olasi_bekleyen = await _olasi_mukerrer(db, sahip, kabul, bekleyen, hazir)
     ileri = ileri_tarihli([*kabul, *bekleyen])
     taban = await confirmed_base_of(db, sahip.org_id) if db is not None and sahip.org_id else None
@@ -292,9 +300,9 @@ async def _ekstre_onizle(
         "bicim": _bicim(ad, veri, hazir, tanima),
         "eslesme": _eslesme(hazir),
         "sayilar": {
-            "okunan": int(counts.get("read", 0)) or len(kabul) + len(bekleyen), "kabul": len(kabul), "bekleyen": len(bekleyen),
-            "tekrar": tekrar, "yeni": new_rows(len(kabul), tekrar, bekleyecek), "hesaplanamayan": int(counts.get("unaccounted", 0)),
-            "olasi_mukerrer": olasi["adet"], "ileri_tarihli": ileri["adet"], "hesap_sorusu": bekleyecek,
+            "okunan": int(counts.get("read", 0)) or len(kabul) + len(bekleyen), "kabul": len(sayilan), "bekleyen": len(bekleyen) + len(soru),
+            "tekrar": tekrar, "yeni": new_rows(len(kabul), tekrar, len(soru)), "hesaplanamayan": int(counts.get("unaccounted", 0)),
+            "olasi_mukerrer": olasi["adet"], "ileri_tarihli": ileri["adet"], "hesap_sorusu": len(soru),
         },
         "olasi_mukerrer": olasi,
         "sutun_kararlari": sutun_kararlari(hazir.karar_tablosu or hazir.tablo) if hazir.tablo is not None else [],
@@ -304,8 +312,9 @@ async def _ekstre_onizle(
         "hesap": {"bilinen": hesap is not None, "ipucu": mask(hesap)},
         "tarih_araligi": {"ilk": gunler[0], "son": gunler[-1]} if gunler else None,
         "bakiye_zinciri": counts.get("balance_check"),
-        "mutabakat": _mutabakat(hazir, kabul, bekleyen),
-        "dosya_toplamlari": dosya_toplamlari([*kabul, *bekleyen]),
+        "mutabakat": _mutabakat(hazir, sayilan, bekleyen, soruda),
+        "dosya_toplamlari": dosya_toplamlari(sayilan, [*bekleyen, *soruda]),
+        "bakiye_sutunu": bakiye_sutunu(hazir, sayilan, [*bekleyen, *soruda], lambda r: _satir_no(r, hazir)) if tanima.tur == S.BANKA_EKSTRESI else None,
         "ornek": [{"tarih": _gun(r) or None, "aciklama": str(r.get("description") or "")[:80], "tutar_kurus": r.get("amount_cents"),
                    "yon": r.get("type"), "para": r.get("currency"), "olasi_mukerrer": i in olasi_kabul}
                   for i, r in enumerate(kabul[:_ORNEK])],

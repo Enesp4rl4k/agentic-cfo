@@ -28,14 +28,14 @@ async def _statement(client, org_id: str, closing: int = 100_000_00) -> None:
                  meta=statement_meta("2026-01-01", "2026-03-31", closing + 90_000_00, closing))
 
 
-async def _snapshot(client, org_id: str, end_balance: int) -> None:
+async def _snapshot(client, org_id: str, end_balance: int, starting_cash: int | None = 90_000_00) -> None:
     from datetime import timedelta
 
     weeks = [{"end_date": (DAY - timedelta(days=7 * (3 - i))).isoformat(), "end_balance_cents": 0} for i in range(4)]
     weeks[3] = {"end_date": DAY.isoformat(), "end_balance_cents": end_balance}
     async with client._maker() as db:
         db.add(CashRadarSnapshot(org_id=org_id, anchor_date=DAY - timedelta(days=27),
-                                 snapshot_hash="h", snapshot_json={"weeks": weeks}))
+                                 snapshot_hash="h", snapshot_json={"weeks": weeks, "starting_cash_cents": starting_cash}))
         await db.commit()
 
 
@@ -63,6 +63,24 @@ async def test_a_saved_forecast_is_graded_against_the_proven_balance(client):
     data = (await client.get(URL, headers=headers)).json()["data"]
     assert data["projected_end_balance_cents"] == 95_000_00 and data["variance_cents"] == 5_000_00
     assert data["variance_pct"] == 5.0 and data["accuracy_tier"] == "HIGH"
+
+
+async def test_a_forecast_made_without_a_starting_balance_is_not_graded_as_a_balance(client):
+    headers, org_id, _ = await kullanici(client, "b6@example.com")
+    await _statement(client, org_id)
+    await _snapshot(client, org_id, -12_000_00, starting_cash=None)  # the week holds movement, not a balance
+    data = (await client.get(URL, headers=headers)).json()["data"]
+    assert data["projected_end_balance_cents"] is None and data["variance_cents"] is None
+    assert data["variance_pct"] is None and data["accuracy_tier"] == "NO_FORECAST_SNAPSHOT"
+    assert data["actual_proven_balance_cents"] == 100_000_00 and "başlangıç bakiyesi" in data["summary"]
+
+
+async def test_a_real_zero_forecast_is_still_a_number(client):
+    headers, org_id, _ = await kullanici(client, "b7@example.com")
+    await _statement(client, org_id)
+    await _snapshot(client, org_id, 0, starting_cash=0)
+    data = (await client.get(URL, headers=headers)).json()["data"]
+    assert data["projected_end_balance_cents"] == 0 and data["variance_cents"] == 100_000_00
 
 
 async def test_a_large_gap_is_graded_low_and_a_zero_balance_has_no_percentage(client):

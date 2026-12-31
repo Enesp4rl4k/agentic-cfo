@@ -17,6 +17,10 @@ import { useI18n } from "@/hooks/useI18n";
 import { metricChipLabel } from "@/lib/metric-label";
 import type { ContextSummary } from "@/lib/api/context";
 import type { CompanyContext } from "@/lib/api/context";
+import { formatShare } from "@/lib/format-amount";
+import { periodOpex } from "@/lib/period-opex";
+import { techRisk } from "@/lib/tech-risk";
+import { isRecord, num } from "@/lib/wire";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -69,18 +73,19 @@ function detectCrossInsights(
   const attrition = chro?.attrition as Record<string, number> | null;
   const attritionRate =
     numMetric(semanticMetrics, "people.attrition_rate") ??
-    // The pipeline reports early-departure rate; older results may carry an
-    // annualized rate. Missing metrics must read as 0, not NaN.
-    (attrition?.annualized_attrition_rate ?? attrition?.early_departure_rate ?? 0);
+    // Only a yearly rate is an attrition rate: the share of leavers who left within 6 months is a different figure.
+    // Missing metrics must read as 0, not NaN.
+    (attrition?.annualized_attrition_rate ?? 0);
   const roas = numMetric(semanticMetrics, "growth.overall_roas");
-  const ctoScore = (cto?.cto_summary as Record<string, number> | null)?.overall_health_score ?? 10;
+  // The CTO score counts problems (higher = worse). Null (not measured, or of unknown scale) fires nothing.
+  const technologyRisk = techRisk(cto?.cto_summary);
 
-  if (runwayClass && runwayMonths !== null && attritionRate > 0.20 && ctoScore < 6) {
+  if (runwayClass && runwayMonths !== null && attritionRate > 0.20 && technologyRisk !== null && technologyRisk > 0.4) {
     insights.push({
       id: "talent-cash-cascade",
       severity: runwayClass === "critical" ? "critical" : "high",
       title: "Yetenek-Nakit Kaskadı",
-      description: `Nakit ${runwayMonths.toFixed(1)} aylık runway, %${(attritionRate*100).toFixed(0)} attrition ve düşük mühendislik hızı aynı anda gerçekleşiyor. Üçünün bir arada olması öncelikli ele alınması gereken bir durum.`,
+      description: `Nakit ${runwayMonths.toFixed(1)} aylık runway, ${formatShare(attritionRate, "tr-TR", 0)} attrition ve düşük mühendislik hızı aynı anda gerçekleşiyor. Üçünün bir arada olması öncelikli ele alınması gereken bir durum.`,
       domains: ["CFO", "CHRO", "CTO"],
       recommendation: "Üç sinyal aynı anda var: nakit baskısı, kilit çalışan kaybı riski ve teslim hızında düşüş. Maliyet, çalışanı elde tutma ve hız alanları ayrı ayrı karara bağlanabilir; sırayı siz belirlersiniz.",
       chatPrompt: "Nakit sıkışması, yüksek attrition ve düşük mühendislik hızı aynı anda yaşanıyor. Hangi önlemi önce almalıyım?",
@@ -92,12 +97,13 @@ function detectCrossInsights(
 
   // ── 2. Growth Efficiency Crisis ───────────────────────────────────────────
   const grossMargin =
-    numMetric(semanticMetrics, "finance.gross_margin") ?? (pnl?.gross_margin ?? 1);
+    numMetric(semanticMetrics, "finance.gross_margin") ?? pnl?.gross_margin ?? null;   // null: not computed, no card
   const netMargin =
-    numMetric(semanticMetrics, "finance.net_margin") ?? (pnl?.net_margin ?? 1);
-  const cmoScore    = (cmo?.cmo_summary as Record<string, number> | null)?.overall_marketing_score ?? 10;
+    numMetric(semanticMetrics, "finance.net_margin") ?? pnl?.net_margin ?? null;
+  // The marketing score counts problems too: 0 best, 10 worst (`cmo/orchestrator`). Null (not measured) fires nothing.
+  const marketingRisk = isRecord(cmo?.cmo_summary) ? num(cmo.cmo_summary.overall_marketing_score) : null;
 
-  if (roas != null && roas < 1.5 && grossMargin < 0.25) {
+  if (roas != null && roas < 1.5 && grossMargin !== null && grossMargin < 0.25) {
     insights.push({
       id: "semantic-roas-pressure",
       severity: "high",
@@ -110,12 +116,12 @@ function detectCrossInsights(
     });
   }
 
-  if (grossMargin < 0.20 && cmo && cmoScore < 5) {
+  if (grossMargin !== null && grossMargin < 0.20 && marketingRisk !== null && marketingRisk > 5) {
     insights.push({
       id: "growth-efficiency-crisis",
       severity: "high",
       title: "Büyüme Verimliliği Krizi",
-      description: `Brüt marj %${(grossMargin*100).toFixed(1)} ile düşük seyrederken pazarlama verimliliği de kritik seviyede. Müşteri kazanımı pahalılaşıyor, marjlar eriyiyor.`,
+      description: `Brüt marj ${formatShare(grossMargin, "tr-TR")} ile düşük seyrederken pazarlama verimliliği de kritik seviyede. Müşteri kazanımı pahalılaşıyor, marjlar eriyiyor.`,
       domains: ["CFO", "CMO"],
       recommendation: "Pazarlama getirisi kanallar arasında farklı; en yüksek getirili kanalla diğerleri arasındaki fark bütçe dağılımı kararının dayanağıdır.",
       chatPrompt: "Düşük brüt marj ve zayıf pazarlama verimliliği aynı anda var. Büyümeyi nasıl kârlı hale getirebilirim?",
@@ -173,13 +179,14 @@ function detectCrossInsights(
   }
 
   // ── 6. Low Margin + High Opex ─────────────────────────────────────────────
-  const opexRatio = pnl ? (((pnl.total_opex as number) ?? 0) / ((pnl.revenue as number) ?? 1)) : 0;
-  if (netMargin < 0.02 && opexRatio > 0.40) {
+  const opex = periodOpex(pnl);
+  const opexRatio = opex !== null && pnl && pnl.revenue > 0 ? opex / pnl.revenue : null;
+  if (netMargin !== null && netMargin < 0.02 && opexRatio !== null && opexRatio > 0.40) {
     insights.push({
       id: "opex-margin-squeeze",
       severity: "high",
       title: "Faaliyet Gideri Baskısı",
-      description: `Net marj %${(netMargin*100).toFixed(1)} iken faaliyet giderleri cironun %${(opexRatio*100).toFixed(0)}'unu oluşturuyor. Kârlılık tehdit altında.`,
+      description: `Net marj ${formatShare(netMargin, "tr-TR")} iken faaliyet giderleri cironun ${formatShare(opexRatio, "tr-TR", 0)}'unu oluşturuyor. Kârlılık tehdit altında.`,
       domains: ["CFO"],
       recommendation: "Net marj, en büyük 3 gider kalemindeki değişime duyarlıdır; bu kalemlerin her biri faaliyet giderlerinin belirleyicisidir.",
       chatPrompt: "Net marjım çok düşük, faaliyet giderlerim yüksek. Hangi gider kalemini önce kısmalıyım?",

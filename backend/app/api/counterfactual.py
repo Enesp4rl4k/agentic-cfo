@@ -92,7 +92,7 @@ async def simulate_headcount(
     Verilen iş analizi sonuçlarını kullanarak:
     - Net gelir etkisi (12 ay)
     - Break-even süresi
-    - 3 senaryo (iyimser/baz/kötümser)
+    - Tek (baz) sonuç; iyimser/kötümser taraf varsayım girilmedikçe boş
     - Cashflow risk değerlendirmesi
     """
     # A job id from the request body, loaded without asking whose it was.

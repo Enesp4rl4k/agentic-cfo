@@ -24,6 +24,8 @@ import {
   type CHROView,
   type RawCHROResult,
 } from "@/lib/chro-result";
+import { formatShare } from "@/lib/format-amount";
+import { codeLabel } from "@/lib/i18n/codes";
 
 const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
@@ -63,10 +65,10 @@ function fmt(n: unknown, decimals = 1): string {
   return v.toFixed(decimals);
 }
 
-function pct(n: unknown): string {
+function pct(n: unknown, locale: string): string {
   if (n === null || n === undefined) return "—";
   const v = Number(n);
-  return isNaN(v) ? "—" : (v * 100).toFixed(1) + "%";
+  return isNaN(v) ? "—" : formatShare(v, locale);
 }
 
 function severityClass(level: string): string {
@@ -110,8 +112,7 @@ function AlertList({ alerts }: { alerts: Array<{ level: string; message: string 
     <ul className="space-y-1.5">
       {alerts.map((a, i) => (
         <li key={i} className={`rounded border px-3 py-2 text-xs ${severityClass(a.level)}`}>
-          {/* JS casing: CSS uppercase follows html lang (tr → "WARNİNG"). */}
-          <span className="mr-1.5 font-semibold">{a.level.toUpperCase()}</span>
+          <span className="mr-1.5 font-semibold">{codeLabel(t, "severity", a.level)}</span>
           {a.message}
         </li>
       ))}
@@ -174,16 +175,24 @@ function HeadcountSection({ data }: { data: CHROHeadcountView }) {
 }
 
 function AttritionSection({ data }: { data: CHROAttritionView }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const body = t.roleDashboards.chro.body;
   return (
     <SectionCard title={t.roleDashboards.chro.sections.attritionAnalysis} icon={<UserMinus className="h-4 w-4 text-red-400" />}>
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <StatBlock label={body.totalAttritions} value={String(data.total_departures)} />
         <StatBlock label={body.voluntary} value={String(data.voluntary)} />
-        <StatBlock label={body.earlyRate} value={pct(data.early_rate)} />
+        <StatBlock label={body.earlyRate} value={pct(data.early_rate, locale)} />
         <StatBlock label={body.attritionCost} value={fmt(data.cost)} />
       </div>
+      {data.cost !== null && data.cost > 0 && (
+        <p className="mb-3 text-xs text-muted-foreground">{body.attritionCostAssumption}</p>
+      )}
+      {data.unknown_tenure > 0 && (
+        <p className="mb-3 text-xs text-muted-foreground">
+          {body.unknownTenure.replace("{count}", String(data.unknown_tenure))}
+        </p>
+      )}
 
       {data.top_reasons.length > 0 && (
         <div className="mb-3">
@@ -192,7 +201,7 @@ function AttritionSection({ data }: { data: CHROAttritionView }) {
             <div key={i} className="mb-1 flex items-center gap-2 text-xs">
               <div className="h-1.5 rounded-full bg-red-400/40" style={{ width: `${Math.max(8, r.pct)}%` }} aria-hidden="true" />
               <span className="capitalize">{r.reason.replace(/_/g, " ")}</span>
-              <span className="ml-auto text-muted-foreground">{r.count}× ({r.pct.toFixed(0)}%)</span>
+              <span className="ml-auto text-muted-foreground">{r.count}× ({formatShare(r.pct / 100, locale, 0)})</span>
             </div>
           ))}
         </div>
@@ -205,7 +214,7 @@ function AttritionSection({ data }: { data: CHROAttritionView }) {
 }
 
 function CompensationSection({ data }: { data: CHROCompensationView }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const body = t.roleDashboards.chro.body;
   return (
     <SectionCard title={t.roleDashboards.chro.sections.compensationAnalysis} icon={<DollarSign className="h-4 w-4 text-emerald-400" />}>
@@ -220,12 +229,12 @@ function CompensationSection({ data }: { data: CHROCompensationView }) {
         <div className="rounded bg-muted/30 p-2 text-xs">
           <span className="text-muted-foreground">{body.belowMarket} </span>
           <span className={data.below_market_pct !== null && data.below_market_pct > 0.2 ? "text-red-400 font-semibold" : "text-emerald-400 font-semibold"}>
-            {pct(data.below_market_pct)}
+            {pct(data.below_market_pct, locale)}
           </span>
         </div>
         <div className="rounded bg-muted/30 p-2 text-xs">
           <span className="text-muted-foreground">{body.aboveMarket} </span>
-          <span className="font-semibold">{pct(data.above_market_pct)}</span>
+          <span className="font-semibold">{pct(data.above_market_pct, locale)}</span>
         </div>
       </div>
 
@@ -285,7 +294,7 @@ function CHROSummarySection({ data }: { data: CHROSummaryView }) {
           <ul className="space-y-1">
             {data.top_risks.slice(0, 5).map((r, i) => (
               <li key={i} className={`rounded border px-3 py-1.5 text-xs ${severityClass(r.severity)}`}>
-                <span className="mr-1.5 font-semibold">{r.severity.toUpperCase()}</span>
+                <span className="mr-1.5 font-semibold">{codeLabel(t, "severity", r.severity)}</span>
                 {r.message}
               </li>
             ))}

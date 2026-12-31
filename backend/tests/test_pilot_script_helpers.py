@@ -114,3 +114,11 @@ $c = & cmd /c set
     assert all(v == "False" for k, v in got.items() if k.startswith("var_")), out
     assert got["cocuk_gorur"] == "False", out
     assert int(got["silinen"]) >= len(secrets)
+
+
+def test_the_api_accepts_both_names_of_this_computer_for_the_screen(work):
+    # The screen's sign-in redirect names `localhost` while the start script opens 127.0.0.1: an API that allows only
+    # the latter leaves a signed-in owner with a blank app (CORS).
+    out = run_ps(work, "Get-EkranKokenleri 3005\n")
+    assert out.stdout.strip() == "http://127.0.0.1:3005,http://localhost:3005", out.stdout + out.stderr
+    assert "$env:BACKEND_CORS_ORIGINS = Get-EkranKokenleri $onKapi" in SCRIPT.read_text(encoding="utf-8-sig")

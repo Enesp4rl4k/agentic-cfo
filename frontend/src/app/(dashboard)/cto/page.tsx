@@ -16,6 +16,7 @@ import { useCompanyContextStore } from "@/store/companyContext";
 import { RoleDashboardHeader } from "@/components/ui/role-dashboard-header";
 import { HydrationHint } from "@/components/ui/hydration-hint";
 import { useI18n } from "@/hooks/useI18n";
+import { MissingInputs } from "@/components/cto/MissingInputs";
 import { normalizeCTOResult } from "@/lib/cto-result";
 import {
   InfraSection,
@@ -348,6 +349,8 @@ export default function CTODashboardPage() {
               </div>
             ))}
           </div>
+
+          <MissingInputs keys={ctoResult.cto_summary.missing_inputs} />
 
           <p className="mt-3 text-xs italic text-muted-foreground">
             {ctoResult.cto_summary.narrative}

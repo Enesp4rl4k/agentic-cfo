@@ -151,13 +151,15 @@ async def compute_delta(
     Mevcut metrikler ile son kayitli analiz arasindaki delta hesapla.
     Hangi metrikler iyilesti, hangileri geriledi?
     """
+    from app.services.temporal_comparison import delta_from_history
     from app.services.temporal_intelligence import get_temporal_engine
 
     org_id = _get_org_id(current_user)
     engine = get_temporal_engine(db=db)
 
     try:
-        delta = await engine.compute_delta(
+        delta = await delta_from_history(
+            engine,
             org_id          = org_id,
             agent           = req.agent,
             current_metrics = req.current_metrics,
@@ -184,13 +186,15 @@ async def detect_trends(
     Son N analizden trend cikar. Her metrik icin:
     rising | falling | stable | volatile + regresyon gucü (R²)
     """
+    from app.services.temporal_comparison import trends_from_history
     from app.services.temporal_intelligence import get_temporal_engine
 
     org_id = _get_org_id(current_user)
     engine = get_temporal_engine(db=db)
 
     try:
-        trends = await engine.detect_trends(
+        trends = await trends_from_history(
+            engine,
             org_id  = org_id,
             agent   = req.agent,
             window  = req.window,

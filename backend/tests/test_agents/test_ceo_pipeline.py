@@ -52,7 +52,7 @@ STRESSED_FIN = {
 }
 
 HEALTHY_TECH = {
-    "overall_health_score": 2.0,
+    "overall_health_score": 2.0, "score_scale": "risk_0_10",
     "infra_cost_cents": 200_000,
     "infra_waste_cents": 0,
     "debt_score": 1.5,
@@ -65,7 +65,7 @@ HEALTHY_TECH = {
 }
 
 AT_RISK_TECH = {
-    "overall_health_score": 7.5,
+    "overall_health_score": 7.5, "score_scale": "risk_0_10",
     "infra_cost_cents": 800_000,
     "infra_waste_cents": 250_000,
     "debt_score": 8.0,

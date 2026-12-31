@@ -73,6 +73,12 @@ export function UploadResult({ jobId, onSettled }: Readonly<{ jobId: string; onS
           {copy.resultHeldLink}
         </Link>
       )}
+      {/* The account question is answered on the approvals screen, not among the pending rows. */}
+      {(ingest?.totals?.held_duplicates ?? 0) > 0 && (
+        <Link href="/onay" className="inline-flex min-h-[44px] items-center text-xs font-medium text-primary underline-offset-4 hover:underline">
+          {copy.resultQuestionLink}
+        </Link>
+      )}
     </div>
   );
 }

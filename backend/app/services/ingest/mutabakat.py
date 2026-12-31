@@ -5,7 +5,8 @@ are read only where a line names them with a label of its own (a prefix of a tra
 with the file's own decimal sign (`dosya_sinyalleri`), and compared with the movements the pipeline read. The check is
 shown to the person with the difference; nothing is corrected, and a statement whose rows cannot all be summed (an
 unknown direction, an unreadable amount, several currencies with no stated currency) is "hesaplanamadı" with the reason,
-never "tutuyor".
+never "tutuyor". Nor is there a verdict while a row waits for an answer: whether a carried balance or a total line is a
+movement is what is being asked, so "tutuyor" and "tutmuyor" are said only of rows that are all settled.
 
 (A running-balance COLUMN is checked elsewhere, row by row, by the pipeline: `balance_check` in the ingest counts.)
 """
@@ -22,6 +23,7 @@ from app.services.ingest.table import Tablo, anahtar, bos
 
 ACILIS = "acilis"
 KAPANIS = "kapanis"
+YANIT_BEKLIYOR = "yanit_bekleyen_satir_var"   # a row waits for a person: no verdict until it is answered
 _ETIKETLER = {
     ACILIS: frozenset({"acilis bakiyesi", "acilis bakiye", "devreden bakiye", "devir bakiye", "onceki bakiye", "donem basi bakiye",
                        "opening balance", "beginning balance", "previous balance", "balance brought forward"}),
@@ -146,10 +148,10 @@ def kontrol(
 
     One rule for rows that cannot be summed: if ANY row of the check's currency has an unreadable amount or an unknown
     direction, the result is "hesaplanamadı" (never a difference that silently leaves it out), with how many and WHICH
-    lines (`satirlar`, from `satir_no`; "kalan_satir" counts those whose line is not known). A row that is held for
-    another reason (a date nobody could read, a balance step that does not fit) but has its amount and direction IS
-    summed: the check compares the file's own figures with each other, whether or not the row is booked. They are
-    named in `bekleyen_dahil`, so a difference that one of them causes can be traced to it."""
+    lines (`satirlar`, from `satir_no`; "kalan_satir" counts those whose line is not known). The same holds for a row that
+    waits for a person for any other reason (`hold_reasons`): summed or left out, it would answer the question for them (a
+    total line counted as a movement made a statement that holds look wrong). A reason the answers cannot remove (no
+    opening balance, two currencies) is said first."""
     acilis = [b for b in stated if b.tur == ACILIS]
     kapanis = [b for b in stated if b.tur == KAPANIS]
     if not acilis and not kapanis:
@@ -167,17 +169,16 @@ def kontrol(
         return _hesaplanamadi(base, neden)
     secili = [r for r in rows if para is None or str(r.get("currency") or "").strip() in ("", para)]
     sorunlu = [r for r in secili if r.get("amount_cents") is None or r.get("type") not in ("income", "expense")]
-    if sorunlu:
-        yerler = [n for r in sorunlu if (n := satir_no(r)) is not None]
+    bekleyen = [r for r in secili if r.get("hold_reasons")]
+    if sorunlu or bekleyen:
+        neden, sayac, ilgili = (
+            ("yonu_ya_da_tutari_belirsiz_satir_var", "belirsiz_satir", sorunlu) if sorunlu else (YANIT_BEKLIYOR, "bekleyen_satir", bekleyen))
+        yerler = [n for r in ilgili if (n := satir_no(r)) is not None]
         return _hesaplanamadi(
-            base, "yonu_ya_da_tutari_belirsiz_satir_var", belirsiz_satir=len(sorunlu),
-            satirlar=sorted(set(yerler))[:MAX_SATIR], kalan_satir=len(sorunlu) - len(yerler),
-        )
+            base, neden, satirlar=sorted(set(yerler))[:MAX_SATIR], kalan_satir=len(ilgili) - len(yerler), **{sayac: len(ilgili)})
     hareket = sum((r["amount_cents"] if r["type"] == "income" else -r["amount_cents"]) for r in secili)
     fark = kapanis_kurus - (acilis_kurus + hareket)
-    tutulanlar = [r for r in secili if r.get("hold_reasons")]
     return {
-        **base, "bekleyen_dahil": {"adet": len(tutulanlar), "satirlar": sorted({n for r in tutulanlar if (n := satir_no(r)) is not None})[:MAX_SATIR]},
-        "para": para, "acilis": _dec(acilis_kurus), "hareket_toplami": _dec(hareket), "kapanis": _dec(kapanis_kurus),
+        **base, "para": para, "acilis": _dec(acilis_kurus), "hareket_toplami": _dec(hareket), "kapanis": _dec(kapanis_kurus),
         "fark": _dec(fark), "beklenen_kapanis": _dec(acilis_kurus + hareket), "durum": "tutuyor" if fark == 0 else "tutmuyor",
     }

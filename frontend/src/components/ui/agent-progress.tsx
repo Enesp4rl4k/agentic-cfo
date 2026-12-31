@@ -22,6 +22,7 @@ import {
   type AgentStepEvent,
   type StreamStatus,
 } from "@/hooks/useAgentStream";
+import { formatShare } from "@/lib/format-amount";
 
 // ── Agent display metadata ─────────────────────────────────────────────────
 
@@ -73,6 +74,7 @@ function StatusBadge({ status }: { status: StreamStatus }) {
 // ── Step row ──────────────────────────────────────────────────────────────
 
 function StepRow({ step }: { step: AgentStepEvent }) {
+  const { locale } = useI18n();
   const meta = getAgentMeta(step.step);
   return (
     <div className={cn(
@@ -88,7 +90,7 @@ function StepRow({ step }: { step: AgentStepEvent }) {
           <span className="font-medium">{meta.label}</span>
           {step.confidence != null && (
             <span className="text-xs text-muted-foreground tabular-nums">
-              {(step.confidence * 100).toFixed(0)}% güven
+              {formatShare(step.confidence, locale, 0)} güven
             </span>
           )}
         </div>
@@ -124,6 +126,7 @@ function ActiveAgentRow({ agentName }: { agentName: string }) {
 // ── Progress bar ──────────────────────────────────────────────────────────
 
 function ProgressBar({ pct, status }: { pct: number; status: StreamStatus }) {
+  const { locale } = useI18n();
   const isActive = status === "streaming" || status === "connecting";
   const isFailed = status === "failed" || status === "error";
 
@@ -135,7 +138,7 @@ function ProgressBar({ pct, status }: { pct: number; status: StreamStatus }) {
           "tabular-nums font-medium",
           isFailed ? "text-destructive" : "text-foreground"
         )}>
-          {pct}%
+          {formatShare(pct / 100, locale, 0)}
         </span>
       </div>
       <div className="h-2 w-full overflow-hidden rounded-full bg-muted">

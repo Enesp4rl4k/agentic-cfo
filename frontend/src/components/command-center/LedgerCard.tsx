@@ -36,6 +36,7 @@ import { FigureSplit } from "@/components/ledger/FigureParts";
 
 import { LedgerUpdateNotice } from "@/components/ledger/LedgerUpdateNotice";
 import { refetchWhilePending, useRefreshWhenLedgerDone } from "@/hooks/useLedgerRefresh";
+import { formatDate } from "@/lib/format-date";
 
 const SUMMARY_KEY = ["ledger-summary"];
 const DUPLICATES_KEY = ["ledger-duplicates"];
@@ -317,7 +318,7 @@ export function LedgerCard() {
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
                 <div className="min-w-0 text-xs">
                   <p className="font-medium tabular-nums">
-                    {s.row.transaction_date} · {fmtIn(s.amount_cents / 100, s.row.currency)}
+                    {formatDate(s.row.transaction_date, locale)} · {fmtIn(s.amount_cents / 100, s.row.currency)}
                   </p>
                   <p>{s.row.description}</p>
                   {(s.items?.length ? s.items : [s.item]).map((it, k) => (
@@ -351,7 +352,7 @@ export function LedgerCard() {
               <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
                 <div className="min-w-0 text-xs">
                   <p className="font-medium tabular-nums">
-                    {row.transaction_date} · {fmtIn(row.amount_cents / 100, row.currency)}
+                    {formatDate(row.transaction_date, locale)} · {fmtIn(row.amount_cents / 100, row.currency)}
                   </p>
                   <p>{row.description}</p>
                   {row.matches?.map((match) => (

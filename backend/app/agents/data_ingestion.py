@@ -60,6 +60,7 @@ from app.services.ingest.rows import (
     _try_parse_csv,
     belge_metni,
 )
+from app.services.ingest.supheli_satir import supheli_satirlari_sor
 from app.services.ingest.tablo_kontrol import NO_TRANSACTIONS_READ, Okunamayan, okunamayan
 from app.services.pdf_isolation import apply_pdf_notes, ingest_hata_metni
 
@@ -370,9 +371,8 @@ async def _belgeyi_al(
     if sonuc.ok and any(not str(r.get("currency") or "").strip() for r in rows):
         from app.services.org_identity import own_base_currency
 
-        resolve_currency(rows, kaynak_metni(file_path, str((sonuc.patch or {}).get("raw_text") or "")),
-                         await own_base_currency(state.get("org_id")))
-    return sonuc
+        resolve_currency(rows, kaynak_metni(file_path, str((sonuc.patch or {}).get("raw_text") or "")), await own_base_currency(state.get("org_id")))
+    return supheli_satirlari_sor(sonuc)     # a carried balance or a total among the movements waits for a person
 
 
 async def _belgeyi_oku(

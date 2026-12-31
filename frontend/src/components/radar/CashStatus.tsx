@@ -37,7 +37,7 @@ export function StartingCash({ radar, copy, fmt, locale }: { radar: CashRadar; c
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">{copy.asOf}</dt>
-            <dd className="font-medium">{opening ? statementLabel(opening, stale, copy, locale) : radar.starting_cash_as_of}</dd>
+            <dd className="font-medium">{opening ? statementLabel(opening, stale, copy, locale) : formatDayYear(radar.starting_cash_as_of ?? "", locale)}</dd>
           </div>
         </dl>
       </Card>

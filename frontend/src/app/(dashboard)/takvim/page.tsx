@@ -269,7 +269,7 @@ export default function TakvimPage() {
                       <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3">
                         <span className="text-sm">
                           <span className="font-medium">{name}</span>{" "}
-                          <span className="tc-mono text-muted-foreground">{fmt(i.amountCents / 100)} · {copy.toDate.replace("{date}", toDate)}</span>
+                          <span className="tc-mono text-muted-foreground">{fmt(i.amountCents / 100)} · {copy.toDate.replace("{date}", formatDate(toDate, locale))}</span>
                         </span>
                         <CanButton
                           action="propose"

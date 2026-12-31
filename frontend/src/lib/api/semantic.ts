@@ -3,6 +3,7 @@
  */
 import { formatCurrency } from "@/lib/utils";
 import { apiClient } from "./client";
+import { formatShare } from "@/lib/format-amount";
 
 export interface MetricPoint {
   metric_id: string;
@@ -173,7 +174,7 @@ export function metricSimulationHref(metricId: string): string {
   return "/command-center";
 }
 
-export function formatMetricValue(m: MetricPoint, words: { yes: string; no: string } = { yes: "Evet", no: "Hayır" }): string {
+export function formatMetricValue(m: MetricPoint, words: { yes: string; no: string } = { yes: "Evet", no: "Hayır" }, locale = "tr-TR"): string {
   const v = m.value;
   if (v == null) return "—";
   if (typeof v === "boolean") return v ? words.yes : words.no;
@@ -185,7 +186,7 @@ export function formatMetricValue(m: MetricPoint, words: { yes: string; no: stri
     return formatCurrency(n / 100, m.currency?.trim() || "?", "tr-TR");
   }
   if (m.unit === "ratio" || m.unit === "percent") {
-    return `${(n * 100).toFixed(1)}%`;
+    return formatShare(n, locale);
   }
   if (m.unit === "months") return `${n.toFixed(1)} ay`;
   if (m.unit === "score") return n.toFixed(1);

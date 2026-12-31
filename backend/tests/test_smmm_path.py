@@ -142,26 +142,27 @@ async def test_the_accountant_does_not_decide_the_companys_commercial_matters(cl
 
 # ── the workload across organisations ────────────────────────────────────────
 
-async def test_the_workload_lists_only_the_organisations_the_caller_is_an_accountant_of(client):
+async def test_the_workload_lists_only_the_organisations_the_caller_is_a_member_of(client):
     a, b, c, d = [await company(client, n) for n in ("alfa", "beta", "gama", "delta")]
     smmm, smmm_id = await person(client, "musavir@x.com", {a: "smmm", b: "smmm", d: "analyst"}, acting=a)
     other, other_id = await person(client, "baska@x.com", {c: "smmm"}, acting=c)
     await queue_entry(client, a, smmm_id, 2)
     await queue_entry(client, b, smmm_id, 3)
     await queue_entry(client, c, other_id, 7)  # another accountant's company
-    await queue_entry(client, d, smmm_id, 5)  # a company where the caller is only an analyst
+    await queue_entry(client, d, smmm_id, 5)  # a company where the caller is only an analyst: not their queue
 
     got = (await client.get("/api/v1/smmm/workload", headers=smmm)).json()["data"]
     rows = {r["name"]: r for r in got["organizations"]}
-    assert set(rows) == {"alfa", "beta"}
+    assert set(rows) == {"alfa", "beta", "delta"}
+    assert rows["delta"]["role"] == "analyst" and rows["delta"]["pending_onay"] is None and rows["delta"]["waiting"] == 0
     assert rows["alfa"]["pending_onay"] == 2 and rows["beta"]["pending_onay"] == 3
     assert got["total_waiting"] == 5
-    assert "gama" not in str(got) and "delta" not in str(got) and c not in str(got) and d not in str(got)
+    assert "gama" not in str(got) and c not in str(got)
 
     # the same answer whichever company the accountant is acting in
     await switch(client, smmm, b)
     again = (await client.get("/api/v1/smmm/workload", headers=smmm)).json()["data"]
-    assert {r["name"]: r["pending_onay"] for r in again["organizations"]} == {"alfa": 2, "beta": 3}
+    assert {r["name"]: r["pending_onay"] for r in again["organizations"]} == {"alfa": 2, "beta": 3, "delta": None}
 
     # and the acting company's queue is that company's alone
     queue = (await client.get("/api/v1/smmm/onay/queue", headers=smmm)).json()["data"]
@@ -172,10 +173,12 @@ async def test_the_workload_lists_only_the_organisations_the_caller_is_an_accoun
     assert [r["name"] for r in theirs["organizations"]] == ["gama"] and theirs["organizations"][0]["pending_onay"] == 7
 
 
-async def test_a_user_who_is_nobodys_accountant_has_an_empty_workload(client):
+async def test_an_owners_own_company_is_listed_with_no_accountants_queue(client):
     org = await company(client, "sade")
-    owner, _ = await person(client, "sahip@sade.com", {org: "owner"}, acting=org)
-    assert (await client.get("/api/v1/smmm/workload", headers=owner)).json()["data"] == {"organizations": [], "total_waiting": 0}
+    owner, owner_id = await person(client, "sahip@sade.com", {org: "owner"}, acting=org)
+    await queue_entry(client, org, owner_id, 2)
+    [row] = (await client.get("/api/v1/smmm/workload", headers=owner)).json()["data"]["organizations"]
+    assert (row["role"], row["pending_onay"], row["briefings_held"], row["waiting"]) == ("owner", None, None, 0)
 
 
 async def test_the_workload_counts_the_months_to_close_and_the_briefings_held(client):

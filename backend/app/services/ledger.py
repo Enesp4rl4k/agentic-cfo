@@ -129,7 +129,6 @@ SOURCE_FINGERPRINT = "fingerprint"
 SOURCE_CORRECTION = "correction"
 
 
-
 _CHUNK = 500
 
 
@@ -172,10 +171,6 @@ def _words(text: str | None) -> str:
     return re.sub(r"[^a-z0-9]+", " ", fold(text)).strip()
 
 
-
-
-
-
 def _fingerprint(org_id: str, tx: Transaction) -> str:
     account = getattr(tx, "account_scope", "")      # the statement's stated account; "" keeps the key as it always was
     material = "|".join((
@@ -189,16 +184,6 @@ def _fingerprint(org_id: str, tx: Transaction) -> str:
     return hashlib.sha256(material.encode()).hexdigest()
 
 
-
-
-
-
-
-
-
-
-
-
 async def _insert_ignoring_races(db: AsyncSession, values: dict[str, Any]) -> int:
     """Insert one row; a concurrent append of the same identity is not an error."""
     insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
@@ -208,8 +193,6 @@ async def _insert_ignoring_races(db: AsyncSession, values: dict[str, Any]) -> in
         )
     )
     return int(result.rowcount or 0)
-
-
 
 
 def record_ids(
@@ -243,18 +226,6 @@ def record_ids(
     return usable, no_date
 
 
-
-
-
-
-
-
-
-
-
-
-
-
 async def append_job(db: AsyncSession, job_id: str) -> dict[str, int]:
     """Append a completed analysis to its company's ledger. Idempotent; commits."""
     counts = {
@@ -267,15 +238,19 @@ async def append_job(db: AsyncSession, job_id: str) -> dict[str, int]:
     org_id = str(job.org_id)
 
     first_time = "ledger" not in (job.result_metadata or {})
+    # Org row first, as corrections and month closes do: a close racing this append is
+    # serial, so the closed months read below are the ones at commit.
+    await lock_org(db, org_id)
+    # A line an earlier reading of this document booked, and this one asks about, is not counted while it waits.
+    from app.services.eski_okuma import uygula
+
+    counts |= await uygula(db, job)
     aliases = await load_aliases(db, org_id)
     usable, counts["no_date"] = record_ids(org_id, await job_transactions(db, job_id), aliases)
     if not usable:
         await _record(db, job, counts)
         return counts
 
-    # Org row first, as corrections and month closes do: a close racing this append is
-    # serial, so the closed months read below are the ones at commit.
-    await lock_org(db, org_id)
     # An invoice number with no counterparty cannot be told from another supplier's: counted
     # under its old key, and said so, so that a person can supply the counterparty.
     counts["no_counterparty"] = sum(1 for rid, _ in usable if lacks_counterparty(rid))
@@ -368,16 +343,6 @@ async def append_job(db: AsyncSession, job_id: str) -> dict[str, int]:
     return counts
 
 
-
-
-
-
-
-
-
-
-
-
 async def _open_items_summary(db: AsyncSession, org_id: str, currency: str = DEFAULT_BASE) -> dict[str, int]:
     """What is outstanding, in `currency` (the effective base). Other currencies are counted, never converted."""
     totals = {"receivable_cents": 0, "payable_cents": 0, "no_due_date": 0, "other_currency": 0}
@@ -452,7 +417,6 @@ def month_of(when: datetime) -> str:
     construction (`core.dates.parse_transaction_date`: the only ingest path), so the UTC
     month is the calendar month, and it is the same month a period lock closes."""
     return day_of(when).strftime("%Y-%m")
-
 
 
 async def company_rows(db: AsyncSession, org_id: str, period: Period | None = None) -> CompanyRows:

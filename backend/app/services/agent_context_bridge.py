@@ -9,7 +9,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from app.services.agent_figures import marketing_figures
 from app.services.runway_display import runway_for_display
+from app.services.velocity_trend import known_trend, too_few_sprints
 
 logger = logging.getLogger(__name__)
 
@@ -99,14 +101,16 @@ async def enrich_state(
     # ── Inject CTO results (for CEO, CHRO cross-domain) ──────────────────────
     if ctx.last_cto_result and agent in ("ceo", "chro"):
         cto = ctx.last_cto_result
+        velocity = cto.get("velocity") or {}
         enriched["__cto_summary"] = {
             "health_score": semantic_values.get(
                 "tech.health_score",
                 (cto.get("cto_summary") or {}).get("overall_health_score"),
             ),
-            "velocity_trend": semantic_values.get(
+            # A snapshot projected from an old result may still hold "flat" for too few sprints.
+            "velocity_trend": None if too_few_sprints(velocity) else semantic_values.get(
                 "tech.velocity_trend",
-                (cto.get("velocity") or {}).get("velocity_trend"),
+                known_trend(velocity),
             ),
             "debt_score": semantic_values.get(
                 "tech.debt_score",
@@ -128,7 +132,7 @@ async def enrich_state(
             ),
             "cac": semantic_values.get(
                 "growth.blended_cac",
-                (cmo.get("campaigns") or {}).get("cac"),
+                marketing_figures(cmo).cac_cents,
             ),
         }
 

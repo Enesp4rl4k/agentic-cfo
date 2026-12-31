@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BaselineSourceBadge } from "@/components/ui/baseline-source-badge";
+import { useI18n } from "@/hooks/useI18n";
 import {
   useHeadcountCF,
   useMarketingCF,
@@ -33,8 +34,19 @@ const ACTION_TABS = [
 
 // ── Result card ────────────────────────────────────────────────────────────────
 
+/** The sign is written, not only coloured: "−₺530.000" is a loss in black and white too. */
+function signedLira(value: number): string {
+  return `${value > 0 ? "+" : value < 0 ? "−" : ""}₺${Math.abs(value).toLocaleString("tr-TR")}`;
+}
+
 function ScenarioCard({ scenario }: { scenario: MultidomainScenario }) {
+  const { t } = useI18n();
+  const copy = t.simulation.actionResult;
   const [expanded, setExpanded] = useState<string | null>(null);
+
+  if (scenario.net_financial_impact_try === null || scenario.overall_score === null) {
+    return <p className="text-sm text-muted-foreground">{copy.noAssumptionHelp}</p>;
+  }
 
   return (
     <div className="space-y-2">
@@ -46,8 +58,7 @@ function ScenarioCard({ scenario }: { scenario: MultidomainScenario }) {
           "font-mono font-semibold",
           scenario.net_financial_impact_try >= 0 ? "text-emerald-400" : "text-red-400"
         )}>
-          {scenario.net_financial_impact_try >= 0 ? "+" : ""}
-          ₺{Math.abs(scenario.net_financial_impact_try).toLocaleString("tr-TR")}
+          {signedLira(scenario.net_financial_impact_try)}
         </span>
       </div>
       <p className="text-sm text-muted-foreground">{scenario.recommendation}</p>
@@ -71,11 +82,11 @@ function ScenarioCard({ scenario }: { scenario: MultidomainScenario }) {
             </div>
             <div className="flex items-center gap-2">
               <span className={cn(
-                "text-xs font-mono",
-                eff.financial_impact_try >= 0 ? "text-emerald-400" : "text-red-400"
+                "text-xs",
+                eff.financial_impact_try === null ? "text-muted-foreground" :
+                eff.financial_impact_try >= 0 ? "font-mono text-emerald-400" : "font-mono text-red-400"
               )}>
-                {eff.financial_impact_try >= 0 ? "+" : ""}
-                ₺{Math.abs(eff.financial_impact_try).toLocaleString("tr-TR")}
+                {eff.financial_impact_try === null ? copy.inFinance : signedLira(eff.financial_impact_try)}
               </span>
               {expanded === eff.domain
                 ? <ChevronUp   className="h-3 w-3 text-muted-foreground" />
@@ -117,6 +128,7 @@ function ScenarioCard({ scenario }: { scenario: MultidomainScenario }) {
 }
 
 function ResultView({ result }: { result: MultidomainCFResult }) {
+  const { t } = useI18n();
   const [scenario, setScenario] = useState(1); // baz=1
   const active = result.scenarios[scenario];
 
@@ -145,9 +157,13 @@ function ResultView({ result }: { result: MultidomainCFResult }) {
             )}
           >
             <div>{s.name}</div>
-            <div className={cn("text-xs font-mono", scoreColor(s.overall_score))}>
-              {s.overall_score > 0 ? "+" : ""}{s.overall_score.toFixed(1)}
-            </div>
+            {s.overall_score === null ? (
+              <div className="text-xs">{t.simulation.actionResult.noAssumption}</div>
+            ) : (
+              <div className={cn("text-xs font-mono", scoreColor(s.overall_score))}>
+                {s.overall_score > 0 ? "+" : ""}{s.overall_score.toFixed(1)}
+              </div>
+            )}
           </button>
         ))}
       </div>

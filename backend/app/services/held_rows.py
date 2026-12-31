@@ -61,7 +61,7 @@ REASON_TEXT: dict[str, str] = {
     "balance_mismatch": "bakiye ile uyuşmuyor",
     "balance_outside_chain": "bakiye zincirinin dışında kalan satır",
     "balance_chain_start": "ekstrenin ilk satırı: öncesinde karşılaştıracak bakiye olmadığı için giriş mi çıkış mı olduğu doğrulanamadı. Siz giriş ya da çıkış seçip kabul edebilir, ya da satırı reddedebilirsiniz.",
-    "summary_suspect": "özet satırı olabilir",
+    "summary_suspect": "toplam satırı gibi görünüyor",
     "opening_or_deposit": "Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir giriş mi?",
     "opening_or_withdrawal": "Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir çıkış mı?",
     "opening_or_movement": "Bu satır dönem başı devir bakiyesi mi, yoksa gerçek bir hareket mi?",
@@ -114,6 +114,7 @@ async def register_held(
 
     `released_again` are rows a person already released: the caller keeps them in
     this job's transactions (the answer stands); rejected ones are not re-asked.
+    `elsewhere` names, per place in this file, the other upload's row that asked (`balance_reverify`).
     """
     seen: Counter[str] = Counter()
     keyed: list[tuple[str, dict[str, Any]]] = []
@@ -132,10 +133,12 @@ async def register_held(
         for h in found:
             known[h.row_key] = h   # the latest answer for a key
     out: dict[str, Any] = {
-        "new": 0, "already_waiting": 0, "already_rejected": 0, "released_again": [], "currency_unknown": 0,
+        "new": 0, "already_waiting": 0, "already_rejected": 0, "released_again": [], "currency_unknown": 0, "elsewhere": [],
     }
     for key, row in keyed:
         prior = known.get(key)
+        if prior is not None and prior.job_id != job_id and row.get("file_pos") is not None:
+            out["elsewhere"].append({"pos": row["file_pos"], "held_id": prior.id, "job_id": prior.job_id})
         if prior is None:
             db.add(HeldTransaction(job_id=job_id, org_id=org_id, row_key=key, payload=row))
             out["new"] += 1
@@ -198,6 +201,7 @@ def describe(row: HeldTransaction, filename: str | None = None) -> dict[str, Any
             else REASON_TEXT.get(r, r)
             for r in reasons
         ],
+        "summary_evidence": p.get("summary_evidence"),  # why it looks like a total (`supheli_satir`); None when a reader said so
         "confidence": confidence,                       # None = unknown; never a made-up number
         "confidence_label": label(confidence),
         "amount_cents": p.get("amount_cents"),
@@ -283,6 +287,8 @@ def apply_corrections(payload: dict[str, Any], corrections: dict[str, Any] | Non
     if "type" in fixed:
         out.pop("direction_file", None)
         out.pop("direction_question", None)
+        for mark in ("direction_derived", "direction_from_balance"):   # a person said it: no longer read off the balance
+            out.pop(mark, None)
         out.pop("balance_mismatch", None)
         out.pop("outside_chain", None)
         if out.get("category") is None:        # chosen now that the direction is known

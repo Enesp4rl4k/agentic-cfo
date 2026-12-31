@@ -19,8 +19,10 @@ import logging
 from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
+from app.services.cloud_waste import tech_waste_amount
 from app.services.job_state import step_failed_message
 from app.services.runway_display import view_from_fin
+from app.services.tech_risk import tech_score
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +61,7 @@ def _build_priorities_from_risks(
             "urgency":          risk.get("urgency", "90d"),
             "severity":         risk.get("severity", "medium"),
             "financial_impact_cents": risk.get("financial_impact_cents", 0),
+            "financial_impact_basis": risk.get("financial_impact_basis"),
             "owner_role":       "CEO",
             "effort":           effort,
             "impact":           risk.get("severity", "medium"),
@@ -76,21 +79,24 @@ def _build_priorities_from_risks(
             "domains":      ["cfo"],
             "urgency":      "now",
             "severity":     view_from_fin(fin).cap("critical"),
-            "financial_impact_cents": fin.get("monthly_burn_cents", 0),
+            "financial_impact_cents": fin.get("monthly_burn_cents") or 0,
+            "financial_impact_basis": "aylık gider",
             "owner_role":   "CFO",
             "effort":       "medium",
             "impact":       "critical",
             "_score":       150,
         })
 
-    if fin.get("net_margin", 0) < -0.05:
+    net_margin = fin.get("net_margin")   # None: not computed
+    if net_margin is not None and net_margin < -0.05:
         priorities.append({
             "title":        "Path to profitability — 90-day plan",
-            "rationale":    f"Net margin {fin['net_margin']*100:.1f}%. Define concrete cost reduction or revenue targets.",
+            "rationale":    f"Net margin {net_margin*100:.1f}%. Define concrete cost reduction or revenue targets.",
             "domains":      ["cfo"],
             "urgency":      "30d",
             "severity":     "high",
             "financial_impact_cents": abs(fin.get("net_income_cents", 0)),
+            "financial_impact_basis": "dönem net zararı",
             "owner_role":   "CFO",
             "effort":       "medium",
             "impact":       "high",
@@ -98,7 +104,7 @@ def _build_priorities_from_risks(
         })
 
     # ── CTO-only priorities ────────────────────────────────────────────────────
-    health = tech.get("overall_health_score")  # risk scale; None = no CTO run
+    health = tech_score(tech)  # risk scale; None = no CTO run, or a score of unknown scale
     if health is not None and health >= 7.0:
         priorities.append({
             "title":        "Technology health intervention",
@@ -113,15 +119,16 @@ def _build_priorities_from_risks(
             "_score":       60,
         })
 
-    waste = tech.get("infra_waste_cents", 0)
+    waste, waste_is = tech_waste_amount(tech)
     if waste > 5_000_00 and not any("cloud waste" in p["title"].lower() for p in priorities):
         priorities.append({
-            "title":        f"Cloud cost optimization — save {waste/100:,.0f}/month",
+            "title":        f"Bulut maliyeti optimizasyonu — {waste/100:,.0f} ({waste_is})",
             "rationale":    "Reduce identified cloud waste with immediate rightsizing and unused resource cleanup.",
             "domains":      ["cto"],
             "urgency":      "30d",
             "severity":     "medium",
             "financial_impact_cents": waste,
+            "financial_impact_basis": waste_is,
             "owner_role":   "CTO",
             "effort":       "low",
             "impact":       "medium",

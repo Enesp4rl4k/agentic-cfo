@@ -25,6 +25,7 @@ from app.services.company_context import get_company_context, save_company_conte
 from app.services.context_persist import write_derived_result
 from app.services.runway_display import runway_for_display
 from app.services.semantic.rebuild import rebuild_semantic_snapshot
+from app.services.tech_risk import tech_risk
 
 logger = logging.getLogger(__name__)
 
@@ -71,8 +72,8 @@ def _cto_has_low_velocity(ctx: Any) -> bool:
     cto = ctx.last_cto_result or {}
     velocity = cto.get("velocity") or {}
     trend = velocity.get("trend", "")
-    score = (cto.get("cto_summary") or {}).get("overall_health_score", 10)
-    return trend == "declining" or score < 5
+    risk = tech_risk(cto.get("cto_summary"))
+    return trend == "declining" or (risk is not None and risk > 0.5)
 
 
 def _cmo_has_high_cac(ctx: Any) -> bool:
@@ -395,6 +396,13 @@ async def _run_risk_from_context(
             company_name=ctx.company_name,
         )
 
+        # The CFO figures carry no red or amber threshold, so by themselves they are not judged. An unmeasured
+        # posture is not stored: it would replace the analysis of the company's own risk files.
+        summary = result.get("risk_summary")
+        if isinstance(summary, dict) and summary.get("enterprise_risk_score", 0.0) is None:
+            logger.info("Auto-chain risk: nothing was measured for org=%s, no result stored", org_id)
+            return
+
         # Through the same gate as a risk run by hand (plan v10 G1).
         await write_derived_result(
             db, org_id, "risk",
@@ -435,11 +443,11 @@ async def _run_auto_consensus(*, org_id: str, ctx: Any, db: Any) -> None:
                 )
                 conflict_n = len(getattr(result, "conflicts", None) or [])
                 logger.info(
-                    "Auto-consensus topic=%s org=%s conflicts=%d agreement=%.2f",
+                    "Auto-consensus topic=%s org=%s conflicts=%d agreement=%s",
                     topic,
                     org_id,
                     conflict_n,
-                    float(getattr(result, "agreement_score", 0) or 0),
+                    result.agreement_score,  # None: too few claims to compare
                 )
             except Exception as topic_exc:
                 logger.debug("Auto-consensus topic=%s failed: %s", topic, topic_exc)
@@ -536,62 +544,24 @@ async def _run_ceo_synthesis(org_id: str, ctx: Any, db: Any) -> None:
 
         import uuid
 
-        from app.agents.ceo.orchestrator import (
-            DEFAULT_CEO_RUN_CONFIG,
-            node_board_deck,
-            node_condense_summaries,
-            node_strategic_priorities,
-            node_synthesis,
-        )
+        from app.agents.ceo.from_context import agents_used, result_of, synthesize_from_context
 
         job_id = f"auto-ceo-{uuid.uuid4().hex[:8]}"
-
-        # Build CEOState from ALL available CompanyContext results
-        initial_state = {
-            "job_id": job_id,
-            "company_name": ctx.company_name,
-            "logs": [],
+        state = await synthesize_from_context(
+            ctx, job_id=job_id,
             # A synthesis is no surer than what it read (plan v9 §K0).
-            "min_confidence": inherited_confidence([
+            min_confidence=inherited_confidence([
                 ctx.last_cfo_result, ctx.last_cto_result, ctx.last_cmo_result, ctx.last_coo_result,
                 ctx.last_chro_result, ctx.last_risk_result, ctx.last_audit_result,
             ]),
-            "awaiting_review": False,
-            "_cfo_result":        ctx.last_cfo_result        or {},
-            "_cto_result":        ctx.last_cto_result        or {},
-            "_cmo_result":        ctx.last_cmo_result        or {},
-            "_coo_result":        ctx.last_coo_result        or {},
-            "_chro_result":       ctx.last_chro_result       or {},
-            "_risk_result":       ctx.last_risk_result       or {},
-            "_audit_result":      ctx.last_audit_result      or {},
-            "_compliance_result": ctx.last_compliance_result or {},
-        }
-
-        config = {"configurable": {"ceo_run_config": DEFAULT_CEO_RUN_CONFIG}}
-
-        # Run synthesis chain (skip pipeline fan-out — use cached results)
-        state = await node_condense_summaries(initial_state, config)  # type: ignore[arg-type]
-        state = await node_synthesis(state, config)                    # type: ignore[arg-type]
-        state = await node_strategic_priorities(state, config)         # type: ignore[arg-type]
-        state = await node_board_deck(state, config)                   # type: ignore[arg-type]
+        )
 
         # Save enriched CEO result to CompanyContext
-        agents_used = [
-            a for a in ["cfo", "cto", "cmo", "coo", "chro", "risk", "audit"]
-            if getattr(ctx, f"last_{a}_result", None) is not None
-        ]
         await write_derived_result(
             db, org_id, "ceo",
             {
-                "financial_summary":    state.get("financial_summary"),
-                "tech_summary":         state.get("tech_summary"),
-                "marketing_summary":    state.get("marketing_summary"),
-                "ops_summary":          state.get("ops_summary"),
-                "hr_summary":           state.get("hr_summary"),
-                "cross_risks":          state.get("cross_risks") or [],
-                "strategic_priorities": state.get("strategic_priorities") or [],
-                "board_deck":           state.get("board_deck"),
-                "agents_used":          agents_used,
+                **result_of(state),
+                "agents_used":          agents_used(ctx),
                 "auto_generated":       True,
                 "source_job":           job_id,
             },
@@ -599,7 +569,7 @@ async def _run_ceo_synthesis(org_id: str, ctx: Any, db: Any) -> None:
         )
         logger.info(
             "Auto-chain CEO synthesis completed for org=%s using agents=%s",
-            org_id, agents_used,
+            org_id, agents_used(ctx),
         )
 
     except Exception as exc:
@@ -615,11 +585,11 @@ def _build_kri_csv_from_cfo(cfo: dict[str, Any]) -> str:
     cashflow = cfo.get("cashflow") or {}
 
     if pnl.get("net_margin") is not None:
-        rows.append(f"Net Profit Margin,{pnl['net_margin']:.1f},15,%,stable")
+        rows.append(f"Net Profit Margin,{pnl['net_margin'] * 100:.1f},15,%,stable")
     if pnl.get("revenue") is not None:
         rows.append(f"Revenue,{pnl['revenue']:.0f},0,{pnl.get('currency') or ''},stable")
-    if cashflow.get("operating_cash_flow") is not None:
-        ocf = cashflow["operating_cash_flow"]
+    if cashflow.get("operating") is not None:
+        ocf = cashflow["operating"]
         rows.append(f"Operating Cash Flow,{ocf:.0f},0,{cashflow.get('currency') or ''},stable")
 
     return "\n".join(rows) if len(rows) > 1 else ""

@@ -21,8 +21,13 @@ import logging
 from typing import Any
 
 from app.agents.ceo.state import CEORunConfig, CEOSkillResult, CEOState
+from app.services.cloud_waste import tech_waste_amount
+from app.services.hr_health import HR_SCALE, hr_health
 from app.services.job_state import step_failed_message
+from app.services.report_units import KurusCfo
 from app.services.runway_display import runway_for_display, view_from_fin
+from app.services.tech_risk import SCALE_KEY, scale_of
+from app.services.velocity_trend import known_trend
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +57,7 @@ def _detect_cross_risks(
     debt_score  = tech.get("debt_score", 0)
     mttr        = tech.get("mttr_hours")
     velocity_trend = tech.get("velocity_trend")
-    net_margin  = fin.get("net_margin", 0)
+    net_margin  = fin.get("net_margin")   # None: not computed, and no thin-margin rule may fire on it
     net_income  = fin.get("net_income_cents", 0)
     top_fin_alerts = fin.get("top_alerts", [])
     top_tech_risks = tech.get("top_risks", [])
@@ -78,7 +83,8 @@ def _detect_cross_risks(
     compliance_score     = compliance.get("overall_health_score")
     critical_violations  = compliance.get("critical_open_violations", 0)
     non_compliant_reqs   = compliance.get("non_compliant_requirements", 0)
-    compliance_coverage  = compliance.get("compliance_coverage_pct", 100.0)
+    # None = no regulation list was uploaded: nothing is covered or uncovered.
+    compliance_coverage  = compliance.get("compliance_coverage_pct")
 
     # Risk Agent inputs (optional)
     risk                    = risk or {}
@@ -102,17 +108,17 @@ def _detect_cross_risks(
     # ── Risk 1: Infra waste while cash is short ────────────────────────────────
     if infra_waste > 0 and runway_view.level:
         severity = runway_view.severity
-        monthly_savings = infra_waste / 100
+        waste, waste_is = tech_waste_amount(tech)
         risks.append({
             "risk_id": "cross-infra-cash-runway",
             "title": "Cloud waste accelerating cash burn",
             "domains": ["cfo", "cto"],
             "severity": severity,
-            "financial_impact_cents": infra_waste,
+            "financial_impact_cents": waste,
+            "financial_impact_basis": waste_is,
             "tech_impact": "None — pure cost reduction",
             "recommended_action": (
-                f"Eliminate {monthly_savings:,.0f}/month cloud waste immediately. "
-                f"This extends cash runway by ~{infra_waste / max(fin.get('monthly_burn_cents', 1), 1):.1f} months."
+                f"Bulut israfını hemen giderin: {waste / 100:,.0f} ({waste_is})."
             ),
             "urgency": "now" if severity == "critical" else "30d",
         })
@@ -125,6 +131,7 @@ def _detect_cross_risks(
             "domains": ["cfo", "cto"],
             "severity": "high",
             "financial_impact_cents": abs(net_income),
+            "financial_impact_basis": "dönem net zararı",
             "tech_impact": f"Debt score {debt_score:.1f}/10 increases change failure rate",
             "recommended_action": (
                 "Allocate 20% of engineering capacity to debt reduction. "
@@ -135,15 +142,13 @@ def _detect_cross_risks(
 
     # ── Risk 3: High MTTR + SaaS model (revenue risk) ─────────────────────────
     if mttr is not None and mttr > 4 and fin.get("revenue_cents", 0) > 0:
-        # Estimate: 1h downtime = 0.5% of monthly revenue (rough SaaS benchmark)
-        est_impact = int(fin["revenue_cents"] * 0.005 * (mttr / 4))
         severity = "critical" if mttr > 8 else "medium"
         risks.append({
             "risk_id": "cross-mttr-revenue",
             "title": "Slow incident recovery creating customer churn risk",
             "domains": ["cfo", "cto"],
             "severity": severity,
-            "financial_impact_cents": est_impact,
+            "financial_impact_cents": 0,  # not quantified: no source for what an hour of downtime costs this company
             "tech_impact": f"MTTR {mttr:.1f}h — customer SLA likely breached during outages",
             "recommended_action": (
                 "Implement on-call runbooks and automated rollback. "
@@ -195,6 +200,7 @@ def _detect_cross_risks(
             "domains": ["cfo", "cmo"],
             "severity": "critical",
             "financial_impact_cents": cac_cents,
+            "financial_impact_basis": "müşteri başına edinme maliyeti",
             "tech_impact": "None — pure go-to-market issue",
             "recommended_action": (
                 f"LTV:CAC ratio is {ltv_cac:.2f}x — pause paid acquisition. "
@@ -205,16 +211,23 @@ def _detect_cross_risks(
 
     # ── Risk 7 (CMO): High churn eroding revenue base ─────────────────────────
     if churn_rate > 0.08 and fin.get("revenue_cents", 0) > 0:
-        monthly_churn_rev = int(fin["revenue_cents"] * churn_rate)
+        # The rate is monthly, the revenue is the whole period's: with an unknown number of months there is no amount.
+        months = fin.get("months_observed")
+        monthly_churn_rev = int(fin["revenue_cents"] / months * churn_rate) if months else 0
+        churn_cost = (
+            f" (aylık gelirden yaklaşık {monthly_churn_rev / 100:,.0f}, tahmini)" if months
+            else " (aylık tutar hesaplanmadı: ay sayısı bilinmiyor)"
+        )
         risks.append({
             "risk_id": "cross-cmo-high-churn",
             "title": "High customer churn eroding revenue base",
             "domains": ["cfo", "cmo"],
             "severity": "high" if churn_rate < 0.15 else "critical",
             "financial_impact_cents": monthly_churn_rev,
+            "financial_impact_basis": "aylık, tahmini gelir kaybı",
             "tech_impact": "Churn may indicate product-market fit or reliability issues",
             "recommended_action": (
-                f"Monthly churn {churn_rate:.0%} costs ~{monthly_churn_rev / 100:,.0f}/month. "
+                f"Monthly churn {churn_rate:.0%}{churn_cost}. "
                 "Launch retention program and investigate exit reasons."
             ),
             "urgency": "30d",
@@ -229,6 +242,7 @@ def _detect_cross_risks(
             "domains": ["cfo", "cmo"],
             "severity": "high",
             "financial_impact_cents": ad_spend,
+            "financial_impact_basis": "dönem reklam harcaması",
             "tech_impact": "None",
             "recommended_action": (
                 f"ROAS {roas:.2f}x with {runway:.1f} months cash runway. "
@@ -239,17 +253,16 @@ def _detect_cross_risks(
 
     # ── Risk 9 (COO): SLA breaches + revenue at risk ──────────────────────────
     if sla_breach_rate > 0.20 and fin.get("revenue_cents", 0) > 0:
-        est_churn_rev = int(fin["revenue_cents"] * sla_breach_rate * 0.1)
         severity = "critical" if sla_breach_rate > 0.40 else "high"
         risks.append({
             "risk_id": "cross-coo-sla-revenue",
             "title": "High SLA breach rate threatening customer retention",
             "domains": ["cfo", "coo"],
             "severity": severity,
-            "financial_impact_cents": est_churn_rev,
+            "financial_impact_cents": 0,  # not quantified: no source for the churn a breach causes
             "tech_impact": f"SLA breach rate {sla_breach_rate:.0%} — customers experiencing poor service",
             "recommended_action": (
-                f"SLA breach rate {sla_breach_rate:.0%} risks ~{est_churn_rev / 100:,.0f}/month in churn. "
+                f"SLA breach rate {sla_breach_rate:.0%} puts customer retention at risk. "
                 "Investigate root-cause ticket categories and implement escalation playbooks."
             ),
             "urgency": "now" if severity == "critical" else "30d",
@@ -291,7 +304,7 @@ def _detect_cross_risks(
     # Extracted from hr_summary
     if "chro" in locals() or "hr" in locals():
         hr = locals().get("chro") or locals().get("hr") or {}
-        early_departure_rate = hr.get("early_departure_rate", 0.0)
+        early_departure_rate = hr.get("early_departure_rate") or 0.0
         total_departures = hr.get("total_departures", 0)
 
         if early_departure_rate > 0.20 and net_margin is not None and net_margin < 0.05:
@@ -349,7 +362,7 @@ def _detect_cross_risks(
         })
 
     # ── Risk 15 (Compliance): Low coverage + revenue growth plans ─────────────
-    if compliance_coverage < 70 and fin.get("revenue_cents", 0) > 0:
+    if compliance_coverage is not None and compliance_coverage < 70 and fin.get("revenue_cents", 0) > 0:
         risks.append({
             "risk_id": "cross-compliance-coverage-revenue",
             "title": "Low regulatory compliance coverage blocking enterprise sales",
@@ -432,7 +445,7 @@ def _detect_cross_risks(
             "title": "Multiple unmitigated critical risks threatening revenue continuity",
             "domains": ["risk", "cfo"],
             "severity": "high",
-            "financial_impact_cents": int(fin.get("revenue_cents", 0) * 0.05),
+            "financial_impact_cents": 0,  # not quantified: the register states no amount
             "tech_impact": f"{unmitigated_critical} critical risks with no mitigation controls",
             "recommended_action": (
                 f"{unmitigated_critical} critical risks unmitigated. "
@@ -532,8 +545,8 @@ _RUNWAY_RISKS = frozenset({
 })
 
 
-def _condense_financial_summary(cfo_state: dict[str, Any]) -> dict[str, Any]:
-    """Extract CEO-relevant financial KPIs from CFO pipeline output."""
+def _condense_financial_summary(cfo_state: KurusCfo) -> dict[str, Any]:
+    """Extract CEO-relevant financial KPIs from CFO figures in kuruş (`report_units` converts a stored report)."""
     pnl      = cfo_state.get("pnl") or {}
     cashflow = cfo_state.get("cashflow") or {}
     forecast = cfo_state.get("forecast") or {}
@@ -543,40 +556,53 @@ def _condense_financial_summary(cfo_state: dict[str, Any]) -> dict[str, Any]:
     for src in [cashflow.get("alerts", []), forecast.get("alerts", [])]:
         alerts.extend(src or [])
 
-    base_scenario = (forecast.get("scenarios") or {}).get("base", {})
+    scenarios = forecast.get("scenarios") or {}
+    base_scenario = scenarios.get("base") or {}
     view = runway_for_display(forecast)
     runway = view.months
 
-    # Estimate monthly burn: total expenses / months
-    monthly_burn = 0
-    monthly_series = cashflow.get("monthly_series", [])
+    # Monthly expense: the average over the months of the report. None when it carries no months.
+    monthly_burn: int | None = None
+    monthly_series = cashflow.get("monthly_series") or []
     if monthly_series:
         import statistics as stats
         monthly_burn = int(stats.mean(s["out"] for s in monthly_series))
 
-    # A stored dashboard carries null for a figure nobody computed. The cross-domain rules below compare these
-    # numbers (`fin["revenue_cents"] > 0`), so the summary gives them 0 to compare with and NAMES what was null in
-    # `figures_not_computed`: a reader of this summary must not present those zeros as results.
+    # A stored dashboard carries null for a figure nobody computed, or lacks its section altogether. The
+    # cross-domain rules below compare these numbers (`fin["revenue_cents"] > 0`), so the summary gives them 0 to
+    # compare with and NAMES what was missing in `figures_not_computed`: a reader of this summary must not
+    # present those zeros as results. The margins are the exception: a missing one is None, because 0 is a thin
+    # margin to those rules.
     not_computed = [name for name, section, key in (
         ("revenue", pnl, "revenue"), ("net_income", pnl, "net_income"), ("net_margin", pnl, "net_margin"),
         ("gross_margin", pnl, "gross_margin"), ("cash_flow_net", cashflow, "net_change"),
         ("forecast_base_12m", base_scenario, "twelve_month_net"),
-    ) if section.get(key, 0) is None]
+    ) if section.get(key) is None]
+    # A margin is a share of the revenue: with none, a running pipeline writes 0.0 (a stored report writes null).
+    if not pnl.get("revenue"):
+        not_computed += [name for name in ("net_margin", "gross_margin") if name not in not_computed]
 
     def known(section: dict[str, Any], key: str) -> Any:
         return section.get(key) or 0
+
+    def margin(key: str) -> float | None:
+        return None if key in not_computed else pnl.get(key)
 
     return {
         "figures_not_computed":  not_computed,
         "revenue_cents":         known(pnl, "revenue"),
         "net_income_cents":      known(pnl, "net_income"),
-        "net_margin":            known(pnl, "net_margin"),
-        "gross_margin":          known(pnl, "gross_margin"),
+        "net_margin":            margin("net_margin"),
+        "gross_margin":          margin("gross_margin"),
         "cash_flow_net_cents":   known(cashflow, "net_change"),
         "cash_runway_months":    runway,
         **view.fin_fields(),   # basis and sentence travel with the bare number
         "monthly_burn_cents":    monthly_burn,
+        "months_observed":       len(monthly_series) or None,   # what turns a period total into a monthly amount
         "forecast_base_12m_cents": known(base_scenario, "twelve_month_net"),
+        # The forecast's own scenarios; None when it has none.
+        "forecast_optimistic_12m_cents": (scenarios.get("optimistic") or {}).get("twelve_month_net"),
+        "forecast_pessimistic_12m_cents": (scenarios.get("pessimistic") or {}).get("twelve_month_net"),
         "top_alerts":            alerts[:5],
         "narrative":             pnl.get("narrative", ""),
         # What currency the figures above are in, how that was decided, and what was left out of them
@@ -587,6 +613,10 @@ def _condense_financial_summary(cfo_state: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _share(part: float | None, whole: float | None) -> float | None:
+    return part / whole if part is not None and whole else None
+
+
 def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
     """Extract CEO-relevant tech KPIs from CTO pipeline output."""
     infra     = cto_state.get("infra") or {}
@@ -595,15 +625,25 @@ def _condense_tech_summary(cto_state: dict[str, Any]) -> dict[str, Any]:
     velocity  = cto_state.get("velocity") or {}
     summary   = cto_state.get("cto_summary") or {}
 
+    # As in the financial summary: the rules compare these with numbers, so an unmeasured one is 0 and named.
+    not_computed = [name for name, section in (("debt_score", tech_debt), ("avg_velocity", velocity))
+                    if section.get(name) is None]
+
     return {
-        "overall_health_score":  summary.get("overall_health_score", 0),
+        "figures_not_computed":  not_computed,
+        "overall_health_score":  summary.get("overall_health_score"),   # None: no score; 0 is the healthiest there is
+        SCALE_KEY:               scale_of(summary),   # a score of unknown source enters no other score
         "infra_cost_cents":      infra.get("total_cost_cents", 0),
         "infra_waste_cents":     infra.get("waste_estimate_cents", 0),
+        "infra_cost_monthly_cents":  infra.get("cost_monthly_cents"),    # None: the bill's months are unknown
+        "infra_waste_monthly_cents": infra.get("waste_monthly_cents"),
+        "infra_waste_pct":       _share(infra.get("waste_estimate_cents"), infra.get("total_cost_cents")),
         "debt_score":            tech_debt.get("debt_score", 0),
         "mttr_hours":            incidents.get("mttr_hours"),
-        "sla_breach_pct":        incidents.get("sla_breach_pct", 0),
+        "sla_breach_pct":        incidents.get("sla_breach_pct"),
         "avg_velocity":          velocity.get("avg_velocity", 0),
-        "velocity_trend":        velocity.get("velocity_trend", "flat"),
+        "sprints_analyzed":      velocity.get("sprints_analyzed"),
+        "velocity_trend":        known_trend(velocity),
         "top_risks":             summary.get("top_risks", [])[:5],
         "narrative":             summary.get("narrative", ""),
     }
@@ -643,6 +683,7 @@ def _condense_ops_summary(coo_state: dict[str, Any]) -> dict[str, Any]:
         "process_efficiency_score":    processes.get("efficiency_score", 0.0),
         "avg_utilization_rate":        resources.get("avg_utilization_rate", 0.0),
         "sla_breach_rate":             sla.get("sla_breach_rate", 0.0),
+        "sla_compliance":              sla.get("sla_compliance"),
         "avg_nps_score":               sla.get("avg_nps_score", 0.0),
         "bottleneck_process":          processes.get("bottleneck_process"),
         "overutilized_teams":          resources.get("overutilized_teams", []),
@@ -657,16 +698,19 @@ def _condense_hr_summary(chro_state: dict[str, Any]) -> dict[str, Any]:
     attrition = chro_state.get("attrition") or {}
     compensation = chro_state.get("compensation") or {}
     summary = chro_state.get("chro_summary") or {}
+    health = hr_health(chro_state)   # None: no score, or one of unknown direction; 0 is the worst there is
 
     return {
-        "chro_health_score": summary.get("chro_health_score", 0.0),
+        "chro_health_score": health,
+        SCALE_KEY: HR_SCALE if health is not None else None,
         "total_headcount": headcount.get("total_headcount", 0),
         "avg_tenure_years": headcount.get("avg_tenure_years", 0.0),
         "total_departures": attrition.get("total_departures", 0),
-        "early_departure_rate": attrition.get("early_departure_rate", 0.0),
+        "early_departure_rate": attrition.get("early_departure_rate"),   # None: nobody's tenure is known
         "replaced_rate": attrition.get("replaced_rate", 0.0),
         "total_annual_comp": compensation.get("total_annual_comp", 0),
         "equity_penetration": compensation.get("equity_penetration", 0.0),
+        "market_compared_count": compensation.get("market_compared_count"),
         "below_market_count": compensation.get("below_market_count", 0),
         "above_market_count": compensation.get("above_market_count", 0),
         "top_risks": summary.get("top_risks", [])[:5],
@@ -680,15 +724,18 @@ def _condense_compliance_summary(compliance_state: dict[str, Any]) -> dict[str, 
     violations  = compliance_state.get("violations") or {}
     regulations = compliance_state.get("regulations") or {}
     policies    = compliance_state.get("policies") or {}
+    # An empty list is stored with a coverage of 0.0 beside a count of 0 requirements.
+    coverage    = regulations.get("compliance_coverage_pct") if regulations.get("total_requirements", 1) else None
 
     return {
-        "overall_health_score":       summary.get("overall_health_score", 0.0),
+        "overall_health_score":       summary.get("overall_health_score"),   # None: no score; 0 is the worst there is
         "health_status":              summary.get("health_status", "unknown"),
         "critical_open_violations":   violations.get("critical_open", 0),
         "open_violations":            violations.get("open_violations", 0),
         "overdue_violations":         violations.get("overdue_violations", 0),
         "remediation_rate":           violations.get("remediation_rate", 0.0),
-        "compliance_coverage_pct":    regulations.get("compliance_coverage_pct", 0.0),
+        "compliance_coverage_pct":    coverage,
+        "compliance_coverage_note":   "uyum verisi yüklenmedi" if coverage is None else None,
         "non_compliant_requirements": regulations.get("non_compliant_count", 0),
         "frameworks":                 regulations.get("frameworks", []),
         "active_policies":            policies.get("active_policies", 0),
