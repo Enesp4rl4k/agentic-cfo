@@ -7,7 +7,7 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { heldNoCurrencyFixture, heldRowsSpies, renderWithQuery } from "./dashboard-mocks";
+import { clientError, heldNoCurrencyFixture, heldRowsSpies, renderWithQuery } from "./dashboard-mocks";
 
 vi.mock("@/lib/api/heldRows", async () => (await import("./dashboard-mocks")).heldRowsModule);
 vi.mock("@/hooks/useOrgSettings", async () => (await import("./dashboard-mocks")).orgSettingsModule);
@@ -97,7 +97,7 @@ describe("Hesap bölümü başına para birimi seçimi", () => {
   });
 
   it("shows the server's plain refusal when the answer is refused, and nothing is reported as done", async () => {
-    answerCurrencyGroup.mockRejectedValue({ response: { data: { error: "Bu bölümdeki bakiyeler birbirini tutmuyor." } } });
+    answerCurrencyGroup.mockRejectedValue(clientError(409, "Bu bölümdeki bakiyeler birbirini tutmuyor.")); // as the shared client throws it
     listCurrencyGroups.mockResolvedValue([file()]);
     const user = userEvent.setup();
     renderWithQuery(<BekleyenKayitlarPage />);

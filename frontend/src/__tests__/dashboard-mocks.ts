@@ -9,6 +9,21 @@ import React from "react";
 import { vi } from "vitest";
 import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { serverSentence } from "@/lib/api/errors";
+
+/**
+ * A failed request exactly as the shared API client rejects with it (`lib/api/client.ts`, response interceptor):
+ * an Error whose message is the server's sentence, carrying the HTTP status. There is NO `.response` on it, so a
+ * test that rejects with `{ response: { status } }` exercises a path production never takes. With no sentence the
+ * message is the client's own fallback. `api-errors.test.ts` pins this helper to what the real interceptor throws.
+ */
+export const clientError = (status: number, sentence?: string) =>
+  Object.assign(new Error(sentence ?? "Beklenmeyen bir sorun oluştu. Lütfen yeniden deneyin."), {
+    status,
+    code: undefined,
+    timedOut: false,
+    serverSaid: sentence !== undefined,
+  });
 
 export const orgSettingsModule = {
   useOrgSettings: () => ({
@@ -47,7 +62,7 @@ export const planChangesModule = {
   decidePlanChange: (...a: unknown[]) => planChangeSpies.decidePlanChange(...a),
   withdrawPlanChange: (...a: unknown[]) => planChangeSpies.withdrawPlanChange(...a),
   proposePlanChange: (...a: unknown[]) => planChangeSpies.proposePlanChange(...a),
-  planChangeError: (e: unknown) => (e as { detail?: string })?.detail ?? null,
+  planChangeError: (e: unknown) => serverSentence(e), // the real reading: the API module itself is mocked here
 };
 
 /**

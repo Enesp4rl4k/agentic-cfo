@@ -13,6 +13,8 @@ import { invalidateLedgerReaders } from "@/hooks/useLedgerRefresh";
 import { useI18n } from "@/hooks/useI18n";
 import { formatCurrencyExact } from "@/lib/utils";
 import { formatDate } from "@/lib/format-date";
+import { parseAmountToCents } from "@/lib/cek-senet";
+import { serverSentence } from "@/lib/api/errors";
 import { getJobStatus } from "@/lib/api/cfo";
 import { IngestCounts } from "@/components/held-rows/IngestCounts";
 import { DirectionMappings } from "@/components/held-rows/DirectionMappings";
@@ -70,6 +72,15 @@ export default function BekleyenKayitlarPage() {
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<HeldCorrection>({});
+  // The amount is typed the way it is written (lira, "1.500,50"), never in minor units: it is converted on save.
+  const [amountText, setAmountText] = useState("");
+  const [amountBad, setAmountBad] = useState(false);
+  const startEditing = (id: string | null) => {
+    setEditing(id);
+    setDraft({});
+    setAmountText("");
+    setAmountBad(false);
+  };
 
   const rows = useQuery({ queryKey: [...HELD_KEY, jobId ?? "all"], queryFn: () => listHeldRows(jobId) });
   const upload = useQuery({
@@ -91,8 +102,7 @@ export default function BekleyenKayitlarPage() {
 
   const refreshed = () => {
     setFailed(false);
-    setEditing(null);
-    setDraft({});
+    startEditing(null);
     for (const key of [HELD_KEY, ["base-currency"]]) queryClient.invalidateQueries({ queryKey: key });
     void invalidateLedgerReaders(queryClient);
   };
@@ -125,8 +135,27 @@ export default function BekleyenKayitlarPage() {
     },
     onError: () => setFailed(true),
   });
-  const serverWords = (e: unknown, fallback: string) =>
-    (e as { response?: { data?: { error?: unknown } } })?.response?.data?.error?.toString() || fallback;
+  // The shared client rejects with an Error whose message is the server's sentence (no `.response` on it).
+  const serverWords = (e: unknown, fallback: string) => serverSentence(e) ?? fallback;
+  // The unit beside the amount box: the row's own currency ("TL" for lira), or the one being typed for it.
+  const unitOf = (row: HeldRow) => {
+    const code = (row.currency ?? draft.currency ?? "").trim().toUpperCase();
+    return code === "TRY" ? "TL" : /^[A-Z]{3}$/.test(code) ? code : "";
+  };
+  const saveCorrection = (row: HeldRow, needsAmount: boolean) => {
+    let corrected = draft;
+    if (needsAmount) {
+      const cents = parseAmountToCents(amountText);
+      // An amount that cannot be read as written is not guessed at and not sent: "1500.50" would otherwise book another figure.
+      if (cents === null) {
+        setAmountBad(true);
+        return;
+      }
+      corrected = { ...draft, amount_cents: cents };
+    }
+    setAmountBad(false);
+    answer.mutate({ release: true, action: { ids: [row.id], corrections: { [row.id]: corrected } } });
+  };
   const groupAnswer = useMutation({
     mutationFn: (v: { jobId: string; groupNo: number; currency: string }) => answerCurrencyGroup(v.jobId, v.groupNo, v.currency),
     onSuccess: (res) => {
@@ -310,15 +339,18 @@ export default function BekleyenKayitlarPage() {
                         onChange={(e) => setDraft({ ...draft, transaction_date: e.target.value })} />
                     )}
                     {missing.includes("amount_cents") && (
-                      <Input aria-label={copy.amount} type="number" className="w-36"
-                        onChange={(e) => setDraft({ ...draft, amount_cents: e.target.value ? Number(e.target.value) : undefined })} />
+                      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                        <span>{unitOf(row) ? `${copy.amount} (${unitOf(row)})` : copy.amount}</span>
+                        <Input type="text" inputMode="decimal" className="w-36" placeholder={copy.amountExample}
+                          value={amountText} aria-invalid={amountBad}
+                          onChange={(e) => { setAmountText(e.target.value); setAmountBad(false); }} />
+                      </label>
                     )}
-                    <Button
-                      onClick={() => answer.mutate({ release: true, action: { ids: [row.id], corrections: { [row.id]: draft } } })}
-                    >
+                    <Button onClick={() => saveCorrection(row, missing.includes("amount_cents"))}>
                       {copy.save}
                     </Button>
-                    <Button variant="ghost" onClick={() => setEditing(null)}>{copy.cancel}</Button>
+                    <Button variant="ghost" onClick={() => startEditing(null)}>{copy.cancel}</Button>
+                    {amountBad && <p role="alert" className="w-full text-sm text-destructive">{copy.amountInvalid}</p>}
                   </div>
                 )}
 
@@ -331,7 +363,7 @@ export default function BekleyenKayitlarPage() {
                     {releaseLabel(row.reasons)}
                   </Button>
                   {missing.length > 0 && (
-                    <Button variant="outline" onClick={() => { setEditing(row.id); setDraft({}); }}>
+                    <Button variant="outline" onClick={() => startEditing(row.id)}>
                       {copy.correct}
                     </Button>
                   )}

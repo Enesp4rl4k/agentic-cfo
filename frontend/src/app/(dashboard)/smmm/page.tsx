@@ -18,6 +18,7 @@ import { NoPermissionNotice } from "@/components/ui/no-permission-notice";
 import { BeyondViewerOnly } from "@/components/ui/beyond-viewer-only";
 import { SmmmTakvim } from "@/components/smmm/SmmmTakvim";
 import { SmmmWorkload } from "@/components/smmm/SmmmWorkload";
+import { serverSentence } from "@/lib/api/errors";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -129,7 +130,7 @@ function RegisterModal({ onClose, onSuccess }: { onClose: () => void; onSuccess:
       await apiClient.post("/smmm/register", form);
       onSuccess();
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+      const msg = serverSentence(err);
       setError(msg ?? r.saveError);
     } finally {
       setLoading(false);
@@ -198,7 +199,7 @@ function AddClientModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
       await apiClient.post("/smmm/clients", form);
       onSuccess();
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+      const msg = serverSentence(err);
       setError(msg ?? a.addError);
     } finally {
       setLoading(false);

@@ -59,6 +59,21 @@ describe("Onay bekleyenler", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Onay bekleyenler");
   });
 
+  it("writes a foreign-currency row in its own currency, never under the company's mark", async () => {
+    // The server states each row's currency; an invoice is only proposed against a movement in its own currency.
+    getProposedSettlements.mockResolvedValue([
+      { ...settlement, amount_cents: 4_200_00, row: { ...settlement.row, amount_cents: 4_200_00, currency: "USD" }, item: { ...settlement.item, amount_cents: 4_200_00 } },
+    ]);
+    getPossibleDuplicates.mockResolvedValue([{ ...duplicate, currency: "EUR" }]);
+    show();
+    const card = within((await screen.findByText("Gelen havale 4410")).closest("li") as HTMLElement);
+    expect(card.getAllByText(/\$\s?4\.200/).length).toBe(2); // the movement and the invoice it may close
+    expect(card.queryByText(/₺/)).toBeNull();
+    const dup = within((await screen.findByText("Kira Kasım")).closest("li") as HTMLElement);
+    expect(dup.getByText(/€\s?18\.600/)).toBeInTheDocument();
+    expect(dup.queryByText(/₺/)).toBeNull();
+  });
+
   it("sends the person's choice and nothing else", async () => {
     getProposedSettlements.mockResolvedValue([settlement]);
     getPossibleDuplicates.mockResolvedValue([]);

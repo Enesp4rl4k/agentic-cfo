@@ -37,6 +37,10 @@ async def bellek_istemcisi() -> AsyncIterator[AsyncClient]:
                 c._test_sessionmaker = maker  # type: ignore[attr-defined]
                 yield c
         finally:
+            # What the requests spawned (the audit row, an auto-chain) ends here, before the database and the test's
+            # event loop go: a task still inside `AsyncSession.close()` when the loop closed was cancelled there, and
+            # the pool logged "Exception during reset or similar" and left the connection to the garbage collector.
+            await arka_plan_bitsin()
             app.dependency_overrides.clear()
 
 

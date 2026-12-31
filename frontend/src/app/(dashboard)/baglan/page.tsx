@@ -27,6 +27,7 @@ import { OodaFooter } from "@/components/brand-app/OodaFooter";
 import { isLinkOffered } from "@/lib/nav-focus";
 import { QuickDemoBanner } from "@/components/demo/QuickDemoBanner";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { errorStatus } from "@/lib/api/errors";
 
 // What the server reads: Excel (.xlsx and the legacy .xls), CSV/text, MT940 statements, PDF, e-Fatura XML and
 // the GİB batch zip.
@@ -139,7 +140,7 @@ export default function BaglanPage() {
       }
       setOnizlemeler((prev) => omit(prev, dosya));
     } catch (e) {
-      const durum = (e as { response?: { status?: number } }).response?.status;
+      const durum = errorStatus(e);
       const mesaj = durum === 409 ? baglan.onizleme.stale : e instanceof Error ? e.message : baglan.uploadFailed;
       setOnayHatasi((h) => ({ ...h, [dosya]: mesaj }));
     } finally {

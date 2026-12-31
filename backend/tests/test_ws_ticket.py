@@ -293,6 +293,15 @@ async def test_the_alerts_feed_stays_open_just_before_expiry(monkeypatch) -> Non
     assert any('"heartbeat"' in m for m in sock.sent)
 
 
+@pytest.mark.asyncio
+async def test_the_heartbeat_has_stopped_when_the_alerts_feed_returns(monkeypatch) -> None:
+    """The handler cancels its heartbeat and waits for it: a heartbeat cut in the middle of its database question and
+    left behind was cancelled a second time when the loop closed, while it was still giving the connection back."""
+    await _run_feed(monkeypatch, lifetime=60, jump=50)
+    left = [t for t in asyncio.all_tasks() if getattr(t.get_coro(), "__name__", "") == "_heartbeat" and not t.done()]
+    assert left == []
+
+
 def test_a_missing_expiry_counts_as_ended() -> None:
     assert ws_auth.expired(None) and ws_auth.expired(0)
     assert ws_auth.expired(ws_auth.now_epoch() - 1) and not ws_auth.expired(ws_auth.now_epoch() + 30)
