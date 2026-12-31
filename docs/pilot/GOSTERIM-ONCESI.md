@@ -1,0 +1,15 @@
+# Gösterimden bir gün önce
+
+Hepsi uydurma veriyle yapılır. Gerçek dosya kullanmayın. Aşağıda `2026-12-28` yazan yere **gösterim gününün tarihini** yazın (yıl-ay-gün).
+
+1. **Tiphys klasörünün güncel olduğundan emin olun.** İçinde `Tiphys-Baslat` dosyası ve `scripts\pilot\demo_ekstre_uret.py` olmalı. Yoksa durun, teknik yardımcınızdan güncel bir kopya isteyin. İlk kurulum hiç yapılmadıysa önce `docs\ops\PILOT-BASLATMA.md` ("Pilottan bir gün önce") adımlarını yapın.
+2. **Demo dosyalarını üretin.** Tiphys klasörünü açın, üstteki adres çubuğuna `powershell` yazıp Enter'a basın, sonra: `py -3.12 scripts\pilot\demo_ekstre_uret.py --referans 2026-12-28` (`py` tanınmıyor derse `py -3.12` yerine `python` yazın)
+   Görmeniz gereken: dört satır; `kuzey-ekstre-3ay.csv: 93 satır ... kapanış 610.490,35 TL`, son tarih gösterimden bir gün önce. Dosyalar `pilot-demo-ekstre` klasöründedir. Hata görürseniz ekran görüntüsünü teknik yardımcıya gönderin.
+3. **Uygulamayı başlatın:** `Tiphys-Baslat` dosyasına çift tıklayın, hesap açın, şirket adı olarak "Deneme Defter Ltd." yazın. Açılmazsa penceredeki kırmızı "HATA" satırının görüntüsünü gönderin.
+4. **Belgeler** → `kuzey-ekstre-3ay.csv` dosyasını sürükleyin → **Onayla ve yükle**. Önizlemede 93 satır okunmalı, 93 kabul, bekleyen 0. Sayı farklıysa onaylamayın; not alıp gönderin.
+5. **Bu hafta:** başlangıç nakdi **₺610.490** (610.490,35) olmalı, ekstre tarihi gösterimden bir gün önce olmalı, "güncel değil" uyarısı olmamalı. Uyarı varsa 2. adımdaki tarih yanlıştır: 9. adımdaki gibi silip 2. adımdan yeniden başlayın. (Vergi ve SGK satırları ekstredeki geçmiş ödemelerden **tahmindir**; tutar ve gün tarihe göre değişir.)
+6. **Nakit rotası:** 13 hafta görünmeli, "Nakit pisti" **hesaplanmadı / bilinmiyor** olmalı. En düşük kasa 23 Aralık denemesinde ₺469.910 çıktı; başka tarihte farklı olabilir, gördüğünüzü not edin ve gösterimde onu söyleyin. (Gösterim ayın ilk günlerindeyse nakit pisti rakam verebilir; o zaman "3 tam ay yok" demeyin.)
+7. **Belgeler** → `d8a-ilk-yatirma-devir-de.csv` yükleyip onaylayın → **Bekleyen kayıtlar**: **₺48.296** için "dönem başı devir mi, gerçek giriş mi?" sorusu ve **Devir bakiyesi (hareket değil)** seçeneği görünmeli. Görünmüyorsa gösterimde bu bölümü atlayın.
+8. **Belgeler** → önce `e4-iban-yok.csv`, sonra `e5-iban-var-ayni-satirlar.csv` yükleyip onaylayın → **Onay bekleyenler**: **Aynı hesap: 5 satır eklenmez** görünmeli. Ona basın → **Karar geçmişi**'nde kararınız ve **Yanıtı geri al** görünmeli. Görünmüyorsa gösterimde bu bölümü atlayın.
+9. **Prova verisini temizleyin** (yarın aynı dosyalar "daha önce yüklendi" sayılmasın): `Tiphys-Pilot-Verisini-Sil` dosyasına çift tıklayıp **SIL** yazın. Bu, Tiphys'teki **bütün** pilot verisini geri dönüşsüz siler: içinde gerçek bir veri varsa yapmayın, teknik yardımcıya sorun. `pilot-demo-ekstre` klasörü silinmez.
+10. **Gösterim sabahı:** `Tiphys-Baslat`, hesabı yeniden açın, dosya yüklemeden bekleyin. Ekranda beklemediğiniz bir şey görürseniz "Bu yanlış, not alıyorum" deyin.
