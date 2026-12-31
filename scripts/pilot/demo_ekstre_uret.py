@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -73,10 +74,10 @@ def uret(referans: date) -> dict[str, str]:
 
 
 def guvenli_klasor(yol: Path) -> Path:
-    """Çıktı klasörünün tam yolu; depo ya da kullanıcının ev klasörü dışındaysa hata verir."""
+    """Çıktı klasörünün tam yolu; depo, ev ya da geçici klasör dışındaysa hata verir."""
     tam = yol.expanduser().resolve()
-    if not any(tam.is_relative_to(kok) for kok in (DEPO, Path.home().resolve())):
-        raise ValueError(f"çıktı klasörü depo ya da ev klasörünün altında olmalı: {tam}")
+    if not any(tam.is_relative_to(kok) for kok in (DEPO, Path.home().resolve(), Path(tempfile.gettempdir()).resolve())):
+        raise ValueError(f"çıktı klasörü depo, ev ya da geçici klasörün altında olmalı: {tam}")
     return tam
 
 

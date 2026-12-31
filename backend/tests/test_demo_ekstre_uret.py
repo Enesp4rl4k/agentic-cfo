@@ -92,6 +92,7 @@ async def test_the_saved_main_statement_is_the_one_on_the_page(tmp_path, monkeyp
 
 def test_output_folder_must_stay_under_repo_or_home(tmp_path, monkeypatch):
     monkeypatch.setattr(uretec.Path, "home", classmethod(lambda cls: tmp_path))
+    monkeypatch.setattr(uretec.tempfile, "gettempdir", lambda: str(tmp_path))
     yollar = uretec.yaz(tmp_path / "cikti", REFERANS)
     assert sorted(y.name for y in yollar) == sorted(BEKLENEN)
     disari = tmp_path.parent / (tmp_path.name + "-disari")
