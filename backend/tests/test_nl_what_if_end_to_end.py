@@ -1,10 +1,12 @@
 """A question typed by the user → the company's own stored report → the amount on the screen, to the kuruş."""
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import pytest
 
+from app.services import nl_simulation_bridge as bridge
 from app.services.company_context import CompanyContext
 from app.services.nl_simulation_bridge import SIMULATION_FAILED_MESSAGE, NLSimulationBridge
 from app.services.report_units import StoredCfoReport, stored_report_to_kurus
@@ -104,7 +106,10 @@ async def test_a_failed_read_is_a_failure_not_missing_data(monkeypatch, caplog):
     monkeypatch.setattr("app.services.company_context.get_company_context", down)
     result = await NLSimulationBridge().process("Giderleri %20 azaltırsak?", "org-1")
     assert result.error == SIMULATION_FAILED_MESSAGE == result.answer
-    assert any(r.levelname == "ERROR" for r in caplog.records)
+    # Only the bridge's own records: `caplog` sees every logger in the process, and an ERROR from elsewhere (SQLAlchemy's
+    # pool reporting a connection an earlier test left open) would pass this check without the bridge having logged.
+    errors = [r for r in caplog.records if r.name == bridge.logger.name and r.levelno >= logging.ERROR]
+    assert errors
 
 
 async def test_a_programming_error_is_not_swallowed(monkeypatch):
