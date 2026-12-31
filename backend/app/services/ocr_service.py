@@ -47,7 +47,7 @@ from pathlib import Path
 from typing import Any
 
 from app.services import page_gap, pdf_isolation
-from app.services.invoice_total import AMOUNT, invoice_total, parse_amount
+from app.services.invoice_total import AMOUNT, document_currency, invoice_total, parse_amount
 
 logger = logging.getLogger(__name__)
 
@@ -521,10 +521,10 @@ def extract_invoice_fields(text: str) -> dict[str, Any]:
 
     # ── Amounts: the total by its label (app.services.invoice_total), then VAT and subtotal ──
     _AMT, _parse_tr_amount = AMOUNT, parse_amount
-    total, ambiguous = invoice_total(text)
+    total, doubtful = invoice_total(text, document_currency(text))
     if total is not None:
         fields["total_amount"] = total
-        fields["total_ambiguous"] = ambiguous
+        fields["total_ambiguous"] = doubtful
 
     # VAT amount — labeled KDV amounts
     vat_patterns = [
@@ -556,12 +556,7 @@ def extract_invoice_fields(text: str) -> dict[str, Any]:
                 break
 
     # ── Currency ───────────────────────────────────────────────────────────────
-    if re.search(r"\bUSD\b|\$", text):
-        fields["currency"] = "USD"
-    elif re.search(r"\bEUR\b|€", text):
-        fields["currency"] = "EUR"
-    elif re.search(r"₺|\bTL\b|\bTRY\b", text):
-        fields["currency"] = "TRY"
-    # else: not stated; the caller assumes the organisation's, marked, or holds the row
+    fields["currency"] = document_currency(text)
+    # None: not stated; the caller assumes the organisation's, marked, or holds the row
 
     return fields

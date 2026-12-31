@@ -37,7 +37,7 @@ from typing import Any
 
 from app.core.log_safe import exc_summary, file_tag
 from app.parsers.base import BankParser, ParsedStatement, ParsedTransaction
-from app.parsers.direction import parse_money
+from app.services.invoice_total import guessed_amount_candidates
 from app.services.ocr_service import extract_invoice_fields, extract_text_from_pdf
 
 logger = logging.getLogger(__name__)
@@ -269,9 +269,7 @@ class TurkishInvoiceParser(BankParser):
         if fields.get("total_amount"):
             amount_cents = round(fields["total_amount"] * 100)
             if fields.get("total_ambiguous"):
-                amount_basis = (
-                    "aynı toplam etiketi altında farklı tutarlar var — son yazılan alındı"
-                )
+                amount_basis = "fatura toplamı kesin okunamadı — tutarı bir kişi onaylamalı"
         elif fields.get("subtotal"):
             amount_cents = round(fields["subtotal"] * 100)
             amount_basis = (
@@ -279,8 +277,7 @@ class TurkishInvoiceParser(BankParser):
             )
         else:
             # Try to find any large number as amount
-            amounts = re.findall(r"[\d]{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})", text)
-            parsed = [m[0] for m in (parse_money(a) for a in amounts) if m and m[0] > 0]
+            parsed = guessed_amount_candidates(text)
             if parsed:
                 amount_cents = max(parsed)
                 amount_basis = (
