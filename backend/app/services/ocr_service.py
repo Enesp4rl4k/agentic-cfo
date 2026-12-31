@@ -533,32 +533,50 @@ def extract_invoice_fields(text: str) -> dict[str, Any]:
     # Turkish amount pattern: matches 7.800,00 or 15.600,00 or 5000,00 or 1300.00
     # Must start with a digit and have at least 4 characters to avoid %20 matches
     # The English form (12,300.00) is tried first: without it the Turkish branch
-    # stops at "12,30".
-    _AMT = r"(\d{1,3}(?:,\d{3})+\.\d{2}|\d{1,3}(?:[.]\d{3})*(?:[,]\d{2})|\d+[.,]\d{2})"
+    # stops at "12,30". A total written without kuruş ("15.600 TL") is taken whole,
+    # and the closing guard refuses to cut any number short: "15.600" is not 15,60.
+    _AMT = (
+        r"(\d{1,3}(?:,\d{3})+\.\d{2}"
+        r"|\d{1,3}(?:[.]\d{3})*(?:[,]\d{2})"
+        r"|\d+[.,]\d{2}"
+        r"|\d{1,3}(?:[.]\d{3})+)(?![.,]?\d)"
+    )
+    _CUR = r"(?:TL|TRY|₺)?"
 
-    # Total amount (most important) — labeled totals
-    # Note: "Genel Toplam" > "Toplam" > standalone "TOPLAM"
-    # We search for all candidates and pick the largest (most complete total)
-    total_patterns = [
-        rf"(?:Genel\s*Toplam)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
-        rf"(?:Ödenecek\s*Tutar|Amount\s*Due)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
-        # The GİB e-Fatura view's own label for the tax-inclusive total.
-        rf"(?:Vergiler|KDV)\s*Dahil\s*Toplam\s*Tutar[ıi]?[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
-        rf"(?:Total\s*Amount)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
-        # Standalone TOPLAM at line start (not "Ara Toplam" or "KDV Toplam")
-        rf"^TOPLAM[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
-        # "TOPLAM:" anywhere but not preceded by "ARA" or "KDV"
-        rf"(?<!ARA\s)(?<!KDV\s)TOPLAM[:\s]+(?:TL|TRY|₺)?[\s]*{_AMT}",
+    # Total amount (most important). The LABEL decides, in this order; the size of
+    # the number never does. On an invoice with withholding (tevkifat) the amount
+    # payable is smaller than the tax-inclusive total and it is the one owed, which
+    # is also what the UBL path books (payable amount, else tax-inclusive total).
+    total_labels = [
+        r"Ödenecek\s*Tutar[ıi]?|Amount\s*Due",
+        r"(?:Vergiler|KDV)\s*Dahil\s*Toplam(?:\s*Tutar[ıi]?)?|Genel\s*Toplam|Total\s*Amount",
+        # A bare "TOPLAM": only when its line names nothing else (see _NOT_A_TOTAL).
+        r"(?<![^\W\d_])TOPLAM",
     ]
-    _total_candidates: list[float] = []
-    for pat in total_patterns:
-        for m in re.finditer(pat, text, re.IGNORECASE | re.MULTILINE):
+    # A "toplam" on a line that also says one of these is a discount, a tax, a base
+    # or a subtotal: "İskonto Toplam: 50.000,00" is not what the invoice comes to.
+    _NOT_A_TOTAL = ("iskonto", "indirim", "kdv", "matrah", "tevkifat", "vergi", "ara toplam", "haric", "stopaj")
+
+    def _names_something_else(m: re.Match[str]) -> bool:
+        from app.core.turkish import fold
+
+        start = text.rfind("\n", 0, m.start()) + 1
+        return any(word in fold(text[start:m.start(1)]) for word in _NOT_A_TOTAL)
+
+    for tier, label in enumerate(total_labels):
+        found: list[float] = []
+        for m in re.finditer(rf"(?:{label})[:\s]*{_CUR}[\s]*{_AMT}", text, re.IGNORECASE | re.MULTILINE):
+            if tier == 2 and _names_something_else(m):
+                continue
             val = _parse_tr_amount(m.group(1))
             if val and val > 10:
-                _total_candidates.append(val)
-    if _total_candidates:
-        # The largest labeled amount is most likely the grand total
-        fields["total_amount"] = max(_total_candidates)
+                found.append(val)
+        if found:
+            # Printed again on a later page it is the same total; two different
+            # figures under one label are not a total anyone can pick between.
+            fields["total_amount"] = found[-1]
+            fields["total_ambiguous"] = len(set(found)) > 1
+            break
 
     # VAT amount — labeled KDV amounts
     vat_patterns = [

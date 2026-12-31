@@ -268,6 +268,10 @@ class TurkishInvoiceParser(BankParser):
         amount_basis = ""
         if fields.get("total_amount"):
             amount_cents = round(fields["total_amount"] * 100)
+            if fields.get("total_ambiguous"):
+                amount_basis = (
+                    "aynı toplam etiketi altında farklı tutarlar var — son yazılan alındı"
+                )
         elif fields.get("subtotal"):
             amount_cents = round(fields["subtotal"] * 100)
             amount_basis = (
@@ -331,12 +335,13 @@ class TurkishInvoiceParser(BankParser):
             statement.parse_warnings.append(
                 f"Fatura yönü kesin değil: {direction_basis}"
             )
-        notes = [direction_basis] if not direction_certain else []
+        # Each reason under its own label: a held row says WHAT a person is asked.
+        notes = [f"[yön] {direction_basis}"] if not direction_certain else []
         if amount_basis:
             # A wrong amount with every other field right reconciles nowhere and
             # is believed anyway: it waits for a person like a guessed direction.
             confidence = min(confidence, HELD_CONFIDENCE)
-            notes.append(amount_basis)
+            notes.append(f"[tutar] {amount_basis}")
             statement.parse_warnings.append(f"Fatura tutarı kesin değil: {amount_basis}")
         if invoice_type == "iade":
             # A return undoes an earlier sale or purchase; a matching VKN says
@@ -344,7 +349,7 @@ class TurkishInvoiceParser(BankParser):
             # path holds every return for the same reason (ingest.ebelge).
             confidence = min(confidence, HELD_CONFIDENCE)
             iade_note = "iade faturası — neyi geri aldığını bir kişi onaylamalı"
-            notes.append(iade_note)
+            notes.append(f"[iade] {iade_note}")
             statement.parse_warnings.append(f"İade faturası bekletildi: {iade_note}")
 
         tx = ParsedTransaction(
@@ -358,7 +363,8 @@ class TurkishInvoiceParser(BankParser):
             reference=fields.get("invoice_no"),
             raw_row=text[:500],  # first 500 chars for audit
             confidence=confidence,
-            confidence_note="; ".join(notes),
+            confidence_note="\n".join(notes),
+            amount_uncertain=bool(amount_basis),
         )
         statement.transactions.append(tx)
 
