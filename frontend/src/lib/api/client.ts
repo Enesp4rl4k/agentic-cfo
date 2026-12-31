@@ -68,6 +68,11 @@ export function apiErrorMessage(error: unknown): string {
   return API_MESSAGES.unknown;
 }
 
+/** What `apiErrorMessage` answers when the server gave no readable sentence of its own. */
+const CLIENT_FALLBACKS: readonly string[] = [
+  API_MESSAGES.network, API_MESSAGES.timeout, API_MESSAGES.invalidInput, API_MESSAGES.unknown,
+];
+
 /** A timed-out upload becomes the sentence that points at the recent-analyses list; any other error is passed on as it is. */
 export function uploadTimeoutError(e: unknown): unknown {
   if ((e as { timedOut?: boolean } | null)?.timedOut) {
@@ -132,7 +137,10 @@ apiClient.interceptors.response.use(
     // `code`: the server's machine-readable reason (`error_code`), for a caller that must branch on it.
     const code = typeof error.response?.data?.error_code === "string" ? error.response.data.error_code : undefined;
     const timedOut = error.code === "ECONNABORTED" || error.code === "ETIMEDOUT";
-    return Promise.reject(Object.assign(new Error(message), { status, code, timedOut }));
+    // `serverSaid`: the message is the server's own sentence, not one of this client's fallbacks. A caller that has
+    // a better sentence of its own for "the server gave no reason" can tell the two apart (`lib/api/errors.ts`).
+    const serverSaid = !CLIENT_FALLBACKS.includes(message);
+    return Promise.reject(Object.assign(new Error(message), { status, code, timedOut, serverSaid }));
   }
 );
 

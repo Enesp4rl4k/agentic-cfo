@@ -12,7 +12,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { useSession } from "next-auth/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { openingCashFixture, planChangeSpies } from "./dashboard-mocks";
+import { clientError, openingCashFixture, planChangeSpies } from "./dashboard-mocks";
 import { clampWeek, payables, runScenario } from "@/components/calendar/scenario";
 import type { CashRadar } from "@/lib/api/ledger";
 
@@ -315,7 +315,7 @@ describe("Ödeme takvimi: from scenario to a proposal", () => {
 
   it("shows the server's own sentence when it refuses", async () => {
     getCashRadar.mockResolvedValue(radar());
-    proposePlanChange.mockRejectedValue({ detail: "Bu ödeme için karar bekleyen bir öneri zaten var." });
+    proposePlanChange.mockRejectedValue(clientError(409, "Bu ödeme için karar bekleyen bir öneri zaten var."));
     const user = userEvent.setup();
     show();
     await moveAndSend(user, "Onaya gönder");

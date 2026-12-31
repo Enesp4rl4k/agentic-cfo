@@ -5,6 +5,7 @@ import { AlertTriangle, Activity, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { errorStatus, serverSentence } from "@/lib/api/errors";
 import {
   fetchRunsSLO, listRuns, resumeRun,
   type AgentRun, type RunsSLO, type RunStatus,
@@ -57,10 +58,9 @@ export function AgentRunLedger() {
       setErr(null);
       setUnavailable(null);
     } catch (e) {
-      const res = (e as { response?: { status?: number; data?: { error?: string } } })
-        .response;
-      if (res?.status === 400 && res.data?.error) {
-        setUnavailable(res.data.error);
+      const said = errorStatus(e) === 400 ? serverSentence(e) : null;
+      if (said) {
+        setUnavailable(said);
         setErr(null);
       } else {
         setErr("koşu kayıtları okunamadı");
@@ -82,11 +82,7 @@ export function AgentRunLedger() {
         await resumeRun(id);
         await load();
       } catch (e) {
-        const detail =
-          e && typeof e === "object" && "response" in e
-            ? (e as { response?: { data?: { detail?: string } } }).response?.data?.detail
-            : undefined;
-        setErr(detail ?? "koşu devam ettirilemedi");
+        setErr(serverSentence(e) ?? "koşu devam ettirilemedi");
       } finally {
         setResuming(null);
       }

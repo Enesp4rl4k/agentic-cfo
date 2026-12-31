@@ -24,6 +24,7 @@ import { OneTapQueue, type OneTapDecision } from "@/components/approvals/OneTapQ
 import { useCurrencyFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
 import { useOrgSettings } from "@/hooks/useOrgSettings";
+import { formatCurrency } from "@/lib/utils";
 import {
   getPossibleDuplicates,
   getProposedSettlements,
@@ -70,7 +71,11 @@ function OnayContent() {
   const copy = t.onay;
   const ledger = t.ledger;
   const fmt = useCurrencyFormat();
-  const { profileDefaults } = useOrgSettings();
+  const { profileDefaults, org } = useOrgSettings();
+  // A row is written in its OWN currency (the server sends it), never under the company currency's mark: 4.200 USD is
+  // not "₺4.200". A payload that does not state one keeps the company format.
+  const fmtIn = (value: number, currency?: string | null) =>
+    currency ? formatCurrency(value, currency, org?.locale || "tr-TR", t.otherCurrency.unknown) : fmt(value);
   const queryClient = useQueryClient();
   const [actionFailed, setActionFailed] = useState(false);
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -154,7 +159,7 @@ function OnayContent() {
       key: `s-${s.id}`,
       kind: copy.kindSettlement,
       title: `${s.row.description ?? copy.noCounterparty} → ${s.item.counterparty ?? s.item.description ?? copy.noCounterparty}`,
-      amount: fmt(s.row.amount_cents / 100),
+      amount: fmtIn(s.row.amount_cents / 100, s.row.currency),
       meta: `${formatDate(s.row.transaction_date, locale)}${s.item.due_date ? ` · ${copy.dueOn.replace("{date}", formatDate(s.item.due_date, locale))}` : ""}`,
       options: [
         { label: ledger.settleYes, run: () => resolveSettlement(s.id, "confirm").then(refreshed) },
@@ -176,7 +181,7 @@ function OnayContent() {
       key: `d-${row.id}`,
       kind: copy.kindDuplicate,
       title: row.description ?? copy.noCounterparty,
-      amount: fmt(row.amount_cents / 100),
+      amount: fmtIn(row.amount_cents / 100, row.currency),
       meta: formatDate(row.transaction_date, locale),
       options: [
         { label: ledger.exclude, run: () => resolveDuplicate(row.id, "exclude").then(refreshed) },
@@ -292,14 +297,15 @@ function OnayContent() {
                     <p className="tc-eyebrow text-[11px] text-muted-foreground">{copy.movement}</p>
                     <p className="text-sm font-medium">{s.row.description ?? copy.noCounterparty}</p>
                     <p className="tc-mono text-sm text-muted-foreground">
-                      {formatDate(s.row.transaction_date, locale)} · {fmt(s.row.amount_cents / 100)}
+                      {formatDate(s.row.transaction_date, locale)} · {fmtIn(s.row.amount_cents / 100, s.row.currency)}
                     </p>
                   </div>
                   <div className="space-y-1 rounded-lg border border-border p-3">
                     <p className="tc-eyebrow text-[11px] text-muted-foreground">{copy.candidate}</p>
                     <p className="text-sm font-medium">{s.item.counterparty ?? s.item.description ?? copy.noCounterparty}</p>
                     <p className="tc-mono text-sm text-muted-foreground">
-                      {fmt(s.item.amount_cents / 100)}
+                      {/* An invoice is only ever proposed against a movement in its own currency (reconciliation), so the row's currency is the item's. */}
+                      {fmtIn(s.item.amount_cents / 100, s.row.currency)}
                       {s.item.due_date ? ` · ${copy.dueOn.replace("{date}", formatDate(s.item.due_date, locale))}` : ""}
                     </p>
                   </div>
@@ -355,7 +361,7 @@ function OnayContent() {
                   <div>
                     <p className="text-sm font-medium">{row.description ?? copy.noCounterparty}</p>
                     <p className="tc-mono text-sm text-muted-foreground">
-                      {formatDate(row.transaction_date, locale)} · {fmt(row.amount_cents / 100)}
+                      {formatDate(row.transaction_date, locale)} · {fmtIn(row.amount_cents / 100, row.currency)}
                     </p>
                     {row.matches?.map((m) => (
                       <p key={m.id} className="mt-1 text-xs text-muted-foreground">
