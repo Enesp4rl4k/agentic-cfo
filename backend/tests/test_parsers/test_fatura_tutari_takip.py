@@ -313,7 +313,6 @@ def test_when_the_line_below_is_not_plainly_the_amount_the_row_is_held(body):
         ("Genel Toplam TL 1.180,00", 1180.00),
         ("Ödenecek Net Tutar: 11.000,00 TL", 11000.00),
         ("Genel Toplam | 15.600,00 TL", 15600.00),
-        ("Genel Toplam - 15.600,00 TL", 15600.00),
         ("Ödenecek Tutar | 11.000,00", 11000.00),
     ],
 )
@@ -337,3 +336,93 @@ def test_a_zero_payment_does_not_hold_the_invoice():
     tx = _tx("Genel Toplam: 12.000,00 TL\nÖdenen Tutar: 0,00 TL\nÖdenecek Tutar: 12.000,00 TL\n")
     assert tx.amount_cents == 1_200_000 and not needs_review(tx.confidence)
     assert _held("Genel Toplam: 12.000,00 TL\nÖdenen Tutar: 0,01 TL\nÖdenecek Tutar: 11.999,99 TL\n")
+
+
+# ── üçüncü tur ────────────────────────────────────────────────────────────────
+# 1. Yalın "Toplam" matrah olabilir: ardından daha büyük bir tutar ya da KDV satırı geliyorsa bekler.
+
+@pytest.mark.parametrize(
+    ("body", "cents"),
+    [
+        ("Toplam Tutar: 10.000,00\nKDV: 2.000,00\nKDV Dahil Tutar: 12.000,00\n", 1_200_000),
+        ("TOPLAM TUTAR 10.000,00\nKDV 2.000,00\nÖDENECEK 12.000,00\n", 1_200_000),
+        ("Toplam: 10.000,00\nKDV (%20): 2.000,00\nVergiler Dahil Tutar: 12.000,00 TL\n", 1_200_000),
+    ],
+)
+def test_the_tax_inclusive_figure_is_read_from_its_own_label(body, cents):
+    tx = _tx(body)
+    assert tx.amount_cents == cents and not needs_review(tx.confidence)
+
+
+@pytest.mark.parametrize(
+    ("body", "guess"),
+    [
+        # sonra daha büyük bir tutar var: tahmin o
+        ("Toplam Tutar: 10.000,00\nKDV: 2.000,00\nFatura Bedeli: 12.000,00\n", 1_200_000),
+        ("TOPLAM 10.000,00\nYekün 12.000,00\n", 1_200_000),
+        # ardından bir KDV satırı geliyor: toplam matrah olabilir
+        ("TOPLAM TUTAR 10.000,00\nKDV 2.000,00\n", 1_000_000),
+        ("Toplam: 10.000,00\nHesaplanan KDV (%20): 2.000,00\n", 1_000_000),
+    ],
+)
+def test_a_bare_total_followed_by_tax_or_a_larger_amount_is_held(body, guess):
+    tx = _tx(body)
+    assert tx.amount_cents == guess
+    assert needs_review(tx.confidence) and tx.amount_uncertain
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Toplam Tutar: 15.600 TL\n",
+        "Ara Toplam: 13.000,00 TL\nKDV (%20): 2.600,00 TL\nTOPLAM: 15.600,00 TL\n",
+        "TOPLAM: 15.600,00 TL\nYalnız onbeşbinaltıyüz TL\nBanka: 1.250,00 TL komisyon\n",
+    ],
+)
+def test_a_bare_total_that_closes_the_invoice_is_still_read(body):
+    tx = _tx(body)
+    assert tx.amount_cents == 1_560_000 and not needs_review(tx.confidence)
+
+
+# 2. Etiketin altındaki tutar: kırık bloklarda başka etiketin tutarı alınmaz.
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Hesaplanan KDV\nÖdenecek Tutar\n2.000,00\n",
+        "Mal Hizmet Toplam Tutarı\nÖdenecek Tutar\n10.000,00\nNot: teşekkür ederiz\n",
+        "Ödenecek Tutar\n10.000,00\nSayfa 1/2\n2.000,00\n12.000,00\n",
+        "Hesaplanan KDV\nÖdenecek Tutar\n2.000,00\n%20 12.000,00\n",
+        "Hesaplanan KDV(%20)\nGenel Toplam\n2.000,00 TL\n",
+        "Genel Toplam\n10.000,00 TL\n\nSayfa 1/2\n\n12.000,00 TL\n",
+    ],
+)
+def test_a_broken_block_is_held_not_read_from_the_line_below(body):
+    assert _total(body) is None
+    assert _held(body)
+
+
+def test_stacked_label_amount_pairs_are_still_read():
+    body = (
+        "Mal Hizmet Toplam Tutarı\n10.000,00 TL\nHesaplanan KDV\n2.000,00 TL\n"
+        "Vergiler Dahil Toplam Tutar\n12.000,00 TL\nÖdenecek Tutar\n12.000,00 TL\n"
+    )
+    tx = _tx(body)
+    assert tx.amount_cents == 1_200_000 and not needs_review(tx.confidence)
+
+
+# 3. " - " ayraç da olabilir eksi de: okunur ama bekler.
+
+@pytest.mark.parametrize(
+    ("line", "cents"),
+    [("Toplam - 500,00", 50_000), ("Genel Toplam - 1.180,00 TL", 118_000), ("Ödenecek Tutar – 1.180,00 TL", 118_000)],
+)
+def test_an_amount_after_a_dash_is_read_but_held(line, cents):
+    tx = _tx(line + "\n")
+    assert tx.amount_cents == cents and needs_review(tx.confidence) and tx.amount_uncertain
+
+
+@pytest.mark.parametrize("line", ["Genel Toplam | 1.180,00 TL", "Genel Toplam: 1.180,00 TL", "Genel Toplam 1.180,00 TL"])
+def test_other_separators_are_not_affected(line):
+    tx = _tx(line + "\n")
+    assert tx.amount_cents == 118_000 and not needs_review(tx.confidence)

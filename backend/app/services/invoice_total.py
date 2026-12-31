@@ -12,6 +12,7 @@ only answers "which figure is the invoice total, and is that reading certain".
 from __future__ import annotations
 
 import re
+from itertools import pairwise
 
 from app.core.turkish import fold
 from app.parsers.direction import parse_money
@@ -44,8 +45,9 @@ def parse_amount(raw: str) -> float | None:
 # else tax-inclusive total). "Amount Due" is what is LEFT to pay: it comes after the
 # total, so a part-paid invoice is not booked at its balance.
 _TOTAL_LABELS = (
-    r"Ödenecek\s*(?:Net\s*)?Tutar[ıi]?",
-    r"(?:(?:Vergiler|KDV)\s*Dahil\s*Toplam|Genel\s*Toplam)(?:\s*Tutar[ıi]?)?|Total\s*Amount",
+    r"Ödenecek(?:\s*(?:Net\s*)?Tutar[ıi]?)?(?![^\W\d_])",
+    r"(?:(?:Vergiler|KDV)\s*Dahil\s*Toplam|Genel\s*Toplam)(?:\s*Tutar[ıi]?)?|(?:Vergiler|KDV)\s*Dahil\s*Tutar[ıi]?"
+    r"|Total\s*Amount",
     r"Amount\s*Due|Balance\s*Due",
     # A bare "TOPLAM" / "Toplam Tutar": only when nothing around it names something else (_NOT_A_TOTAL).
     r"(?<![^\W\d_])TOPLAM(?:\s*Tutar[ıi]?)?(?![^\W\d_])",
@@ -141,7 +143,9 @@ def _amount_after_label(rest: str) -> tuple[float | None, str | None, bool]:
     money = parse_money(chosen.group(0))
     if money is None:
         return None, None, True
-    return money[0] / 100, _CURRENCY_CODE.get(token.lower()) if token else None, several_amounts
+    # " - " may be a separator or a minus sign ("Toplam - 500,00"): read, never trusted.
+    dashed = bool(lead and re.search(r"\s[-–]\s", lead.group(0)))
+    return money[0] / 100, _CURRENCY_CODE.get(token.lower()) if token else None, several_amounts or dashed
 
 
 def _shows_a_payment(text: str) -> bool:
@@ -153,19 +157,50 @@ def _shows_a_payment(text: str) -> bool:
     return False
 
 
+_LABEL_WORDS = ("toplam", "tutar", "kdv", "matrah", "iskonto", "vergi", "odenecek", "total", "amount")
+_LOOK_BELOW = 4   # lines after a figure in which a stray bare amount means "this is a block"
+
+
+def _is_label_line(line: str) -> bool:
+    """A line that names a figure and carries none: "Hesaplanan KDV(%20)", "Ödenecek Tutar"."""
+    return not _NUMBER.search(line) and any(word in _folded(line) for word in _LABEL_WORDS)
+
+
+def _heading_without_value(line: str) -> bool:
+    """Text with no amount and no "name: value" on it: in a totals box, another label of the block."""
+    return bool(re.search(r"[^\W\d_]", line)) and not _NUMBER.search(line) and not re.search(r":\s*\S", line)
+
+
 def _amount_below(lines: list[str], i: int) -> tuple[float | None, str | None, bool]:
     """The amount of a label that stands alone on line `i`, from the line right below it.
 
-    Only when that line is nothing but one amount of money AND the line after it is not
-    another bare amount: "label / amount / label / amount" is read, a block of labels
-    followed by a block of amounts is not (nobody can say which figure is whose).
+    Read only for "label / amount / label / amount". A block of labels followed by a block
+    of amounts is not read (nobody can say which figure is whose), and it shows as any of:
+    the line above the label is itself a label with no figure; the line after the amount is
+    another bare amount; a bare amount within the next few lines stands under something that
+    is not a label ("Sayfa 1/2"). Each of those returns doubtful.
     """
-    below = [line for line in lines[i + 1:] if line.strip()][:2]
+    below = [line for line in lines[i + 1:] if line.strip()][: _LOOK_BELOW + 1]
     if not below or not _LONE_AMOUNT.match(below[0]):
         return None, None, False
-    if len(below) > 1 and _LONE_AMOUNT.match(below[1]):
+    above = next((line for line in reversed(lines[:i]) if line.strip()), "")
+    if _heading_without_value(above):
         return None, None, True
+    for previous, line in pairwise(below):
+        if _LONE_AMOUNT.match(line) and not _is_label_line(previous):
+            return None, None, True
     return _amount_after_label(below[0])
+
+
+def _bare_total_checked(lines: list[str], at: int, amount: float) -> tuple[float, bool]:
+    """A bare "Toplam" may be the tax base. (amount to show, doubtful) given what FOLLOWS it:
+    a larger amount later in the document (that one becomes the guess), or a VAT line."""
+    after = lines[at + 1:]
+    larger = [c for c in guessed_amount_candidates("\n".join(after)) if c > round(amount * 100)]
+    if larger:
+        return max(larger) / 100, True
+    vat_follows = any(_NUMBER.search(line) and re.search(r"kdv|katma deger|vat", _folded(line)) for line in after)
+    return amount, vat_follows
 
 
 def invoice_total(text: str, currency: str | None) -> tuple[float | None, bool]:
@@ -173,7 +208,7 @@ def invoice_total(text: str, currency: str | None) -> tuple[float | None, bool]:
     lines = text.splitlines()
     doubtful = _shows_a_payment(text)
     for tier, label in enumerate(_TOTAL_LABELS):
-        found: list[tuple[float, str | None]] = []
+        found: list[tuple[float, str | None, int]] = []
         for i, line in enumerate(lines):
             for m in re.finditer(label, line, re.IGNORECASE):
                 rest = line[m.end():]
@@ -195,10 +230,10 @@ def invoice_total(text: str, currency: str | None) -> tuple[float | None, bool]:
                     amount, cur, unsure = _amount_below(lines, i)
                 doubtful = doubtful or unsure
                 if amount is not None and amount > 10:
-                    found.append((amount, cur))
+                    found.append((amount, cur, i))
         if not found:
             continue
-        stated = {cur for _, cur in found if cur}
+        stated = {cur for _, cur, _ in found if cur}
         if stated and currency and stated != {currency}:
             # The same label in two currencies: the one in the invoice's own currency is the total.
             own = [f for f in found if f[1] == currency]
@@ -206,7 +241,12 @@ def invoice_total(text: str, currency: str | None) -> tuple[float | None, bool]:
             found = own or found
         # Printed again on a later page it is the same total; two different figures under
         # one label are not a total anyone can pick between.
-        return found[-1][0], doubtful or len({amount for amount, _ in found}) > 1
+        total, _, at = found[-1]
+        doubtful = doubtful or len({amount for amount, _, _ in found}) > 1
+        if tier == _BARE_TOTAL:
+            total, base_suspected = _bare_total_checked(lines, at, total)
+            doubtful = doubtful or base_suspected
+        return total, doubtful
     return None, doubtful
 
 
