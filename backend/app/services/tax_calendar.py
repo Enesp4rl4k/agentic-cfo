@@ -100,12 +100,17 @@ class _TaxPayment:
     text: str   # folded counterparty + description
 
 
-def _settles_a_deadline(p: _TaxPayment, kind: str, median: int) -> bool:
-    """Can this payment be the ordinary, whole payment of one deadline of `kind`?"""
-    if p.amount_cents < PAID_MIN_SHARE * median or any(w in p.text for w in _NOT_THE_PERIODS_OWN):
+def _periods_own(p: _TaxPayment, kind: str) -> bool:
+    """A payment of the period's own return of `kind`, whatever its size."""
+    if any(w in p.text for w in _NOT_THE_PERIODS_OWN):
         return False
     # "prim hizmet" classifies the withholding-and-premium return as SGK; it is not the SGK premium.
     return not (kind == "sgk" and ("muhtasar" in p.text or "stopaj" in p.text))
+
+
+def _settles_a_deadline(p: _TaxPayment, kind: str, median: int) -> bool:
+    """Can this payment be the ordinary, whole payment of one deadline of `kind`?"""
+    return p.amount_cents >= PAID_MIN_SHARE * median and _periods_own(p, kind)
 
 
 def _paid_in_window(ordinary: list[_TaxPayment], due: date, latest: date) -> bool:
@@ -117,16 +122,20 @@ def _already_paid(payments: list[_TaxPayment], kind: str, median: int, due: date
 
     All of:
     - this tax has never been paid twice in one calendar month (two workplaces each pay their
-      own SGK: one payment does not settle the deadline);
+      own SGK: one payment does not settle the deadline). Counted over every payment of the
+      period's own return, large or small: a head office paying 18.000 and a branch 10.000
+      are two payments, though the smaller is under the "usual size" bar;
     - an ordinary payment (`_settles_a_deadline`) up to `anchor`, in the `PAID_EARLY_DAYS`
       before the due date;
     - the deadline before this one was paid the same way, in its own window: so the payment
       near this deadline is not the previous period's, paid late.
     Anything else: the deadline is projected.
     """
+    months = [(p.day.year, p.day.month) for p in payments if _periods_own(p, kind)]
+    if len(months) != len(set(months)):
+        return False
     ordinary = [p for p in payments if _settles_a_deadline(p, kind, median)]
-    months = [(p.day.year, p.day.month) for p in ordinary]
-    if len(months) != len(set(months)) or not _paid_in_window(ordinary, due, anchor):
+    if not _paid_in_window(ordinary, due, anchor):
         return False
     earlier = [
         d.due

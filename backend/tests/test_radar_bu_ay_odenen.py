@@ -313,3 +313,21 @@ async def test_muhtasar_paid_two_days_early_is_not_projected_again(client):
     assert date(2026, 1, 26) in await _due(client, "muhtasar-bekliyor", history, anchor, "muhtasar")
     paid = await _due(client, "muhtasar-odendi", [*history, ((2026, 1, 24), 700_000, desc)], anchor, "muhtasar")
     assert date(2026, 1, 26) not in paid and paid
+
+
+# ── üçüncü inceleme turu: farklı boyda iki işyeri ─────────────────────────────
+
+MERKEZ, SUBE = 1_800_000, 1_000_000
+IKI_ISYERI = [
+    ((2025, 11, 28), MERKEZ, SGK), ((2025, 11, 28), SUBE, SGK),
+    ((2025, 12, 29), MERKEZ, SGK), ((2025, 12, 29), SUBE, SGK),
+]
+
+
+@pytest.mark.parametrize(("org", "first_paid"), [("merkez-once", MERKEZ), ("sube-once", SUBE)])
+async def test_two_workplaces_of_different_size_one_paid_does_not_close_the_deadline(client, org, first_paid):
+    """SGK merkez 18.000 + şube 10.000: biri 30 Ocak'ta ödendi, diğeri hâlâ gelecek; 2 Şubat vadesi görünür."""
+    anchor = date(2026, 1, 31)
+    unpaid = await _due(client, f"{org}-kontrol", IKI_ISYERI, anchor, "sgk")
+    one_paid = await _due(client, org, [*IKI_ISYERI, ((2026, 1, 30), first_paid, SGK)], anchor, "sgk")
+    assert unpaid and one_paid == unpaid
