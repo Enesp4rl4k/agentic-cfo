@@ -47,6 +47,7 @@ from pathlib import Path
 from typing import Any
 
 from app.services import page_gap, pdf_isolation
+from app.services.invoice_total import AMOUNT, invoice_total, parse_amount
 
 logger = logging.getLogger(__name__)
 
@@ -518,42 +519,12 @@ def extract_invoice_fields(text: str) -> dict[str, Any]:
     if len(all_vkn) > 1:
         fields["buyer_tax_id"] = all_vkn[1]
 
-    # ── Amounts (Turkish format: 1.234,56 or 1234.56) ──────────────────────────
-    def _parse_tr_amount(raw: str) -> float | None:
-        if not raw:
-            return None
-        # Remove dots used as thousands separators, replace comma decimal
-        cleaned = raw.replace(".", "").replace(",", ".")
-        try:
-            return float(cleaned)
-        except ValueError:
-            return None
-
-    # Turkish amount pattern: matches 7.800,00 or 15.600,00 or 5000,00 or 1300.00
-    # Must start with a digit and have at least 4 characters to avoid %20 matches
-    _AMT = r"(\d{1,3}(?:[.]\d{3})*(?:[,]\d{2})|\d+[.,]\d{2})"
-
-    # Total amount (most important) — labeled totals
-    # Note: "Genel Toplam" > "Toplam" > standalone "TOPLAM"
-    # We search for all candidates and pick the largest (most complete total)
-    total_patterns = [
-        rf"(?:Genel\s*Toplam)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
-        rf"(?:Ödenecek\s*Tutar|Amount\s*Due)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
-        rf"(?:Total\s*Amount)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
-        # Standalone TOPLAM at line start (not "Ara Toplam" or "KDV Toplam")
-        rf"^TOPLAM[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
-        # "TOPLAM:" anywhere but not preceded by "ARA" or "KDV"
-        rf"(?<!ARA\s)(?<!KDV\s)TOPLAM[:\s]+(?:TL|TRY|₺)?[\s]*{_AMT}",
-    ]
-    _total_candidates: list[float] = []
-    for pat in total_patterns:
-        for m in re.finditer(pat, text, re.IGNORECASE | re.MULTILINE):
-            val = _parse_tr_amount(m.group(1))
-            if val and val > 10:
-                _total_candidates.append(val)
-    if _total_candidates:
-        # The largest labeled amount is most likely the grand total
-        fields["total_amount"] = max(_total_candidates)
+    # ── Amounts: the total by its label (app.services.invoice_total), then VAT and subtotal ──
+    _AMT, _parse_tr_amount = AMOUNT, parse_amount
+    total, ambiguous = invoice_total(text)
+    if total is not None:
+        fields["total_amount"] = total
+        fields["total_ambiguous"] = ambiguous
 
     # VAT amount — labeled KDV amounts
     vat_patterns = [
@@ -572,7 +543,7 @@ def extract_invoice_fields(text: str) -> dict[str, Any]:
 
     # Subtotal (KDV hariç)
     sub_patterns = [
-        rf"(?:Mal\s*Hizmet\s*Tutarı|KDV\s*Hariç\s*Toplam)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
+        rf"(?:Mal\s*Hizmet\s*(?:Toplam\s*)?Tutarı|KDV\s*Hariç\s*Toplam)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
         rf"(?:Ara\s*Toplam)[:\s]*{_AMT}",
         rf"(?:Subtotal)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
     ]

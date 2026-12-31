@@ -31,6 +31,7 @@ ALLOWED: dict[str, str] = {
     "app/parsers/": "document parsers recognise a stated currency and default per source format on ingest",
     "app/services/ingest/": "the upload path: currency markers read from cells, rows and e-belge fields",
     "app/services/ocr_service.py": "OCR text patterns that detect a currency marker in a scanned document",
+    "app/services/invoice_total.py": "OCR text patterns that skip a currency marker between a total's label and its figure (moved out of ocr_service)",
     "app/services/csv_validator.py": "strips currency symbols from a pasted amount before parsing it",
     "app/services/rag/grounding_validator.py": "recognises currency tokens in model output to check them against the data",
     "app/services/reflection_agent.py": "recognises currency tokens in model output to check them",

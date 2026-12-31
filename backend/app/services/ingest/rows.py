@@ -88,8 +88,11 @@ def _statement_to_transactions(statement: ParsedStatement) -> list[dict[str, Any
                 tx.date.isoformat() if tx.date and not tx.date_estimated else None
             ),
             "raw_text": (
-                f"{tx.raw_row}\n[yön] {tx.confidence_note}"
-                if tx.confidence_note else tx.raw_row
+                # A note that names its own subject ("[tutar] ...", "[iade] ...") is written as it is;
+                # an unlabelled one is, as it always was, about the direction.
+                f"{tx.raw_row}\n{tx.confidence_note}" if tx.confidence_note.startswith("[")
+                else f"{tx.raw_row}\n[yön] {tx.confidence_note}" if tx.confidence_note
+                else tx.raw_row
             ),
             # Structured parsers are high-confidence about the *rows*; they are
             # not automatically right about which way the money went. A parser
