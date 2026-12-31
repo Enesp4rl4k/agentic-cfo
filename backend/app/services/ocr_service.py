@@ -522,16 +522,19 @@ def extract_invoice_fields(text: str) -> dict[str, Any]:
     def _parse_tr_amount(raw: str) -> float | None:
         if not raw:
             return None
-        # Remove dots used as thousands separators, replace comma decimal
-        cleaned = raw.replace(".", "").replace(",", ".")
-        try:
-            return float(cleaned)
-        except ValueError:
-            return None
+        # One reader of money for the whole product. Stripping every dot read
+        # "1300.00" as 130.000,00 and "12,300.00" as 12,30; `parse_money` decides
+        # which mark is the decimal one from the number itself.
+        from app.parsers.direction import parse_money
+
+        money = parse_money(raw)
+        return None if money is None else money[0] / 100
 
     # Turkish amount pattern: matches 7.800,00 or 15.600,00 or 5000,00 or 1300.00
     # Must start with a digit and have at least 4 characters to avoid %20 matches
-    _AMT = r"(\d{1,3}(?:[.]\d{3})*(?:[,]\d{2})|\d+[.,]\d{2})"
+    # The English form (12,300.00) is tried first: without it the Turkish branch
+    # stops at "12,30".
+    _AMT = r"(\d{1,3}(?:,\d{3})+\.\d{2}|\d{1,3}(?:[.]\d{3})*(?:[,]\d{2})|\d+[.,]\d{2})"
 
     # Total amount (most important) — labeled totals
     # Note: "Genel Toplam" > "Toplam" > standalone "TOPLAM"
@@ -539,6 +542,8 @@ def extract_invoice_fields(text: str) -> dict[str, Any]:
     total_patterns = [
         rf"(?:Genel\s*Toplam)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
         rf"(?:Ödenecek\s*Tutar|Amount\s*Due)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
+        # The GİB e-Fatura view's own label for the tax-inclusive total.
+        rf"(?:Vergiler|KDV)\s*Dahil\s*Toplam\s*Tutar[ıi]?[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
         rf"(?:Total\s*Amount)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
         # Standalone TOPLAM at line start (not "Ara Toplam" or "KDV Toplam")
         rf"^TOPLAM[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
@@ -572,7 +577,7 @@ def extract_invoice_fields(text: str) -> dict[str, Any]:
 
     # Subtotal (KDV hariç)
     sub_patterns = [
-        rf"(?:Mal\s*Hizmet\s*Tutarı|KDV\s*Hariç\s*Toplam)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
+        rf"(?:Mal\s*Hizmet\s*(?:Toplam\s*)?Tutarı|KDV\s*Hariç\s*Toplam)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
         rf"(?:Ara\s*Toplam)[:\s]*{_AMT}",
         rf"(?:Subtotal)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
     ]

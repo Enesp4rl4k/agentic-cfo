@@ -37,9 +37,14 @@ from typing import Any
 
 from app.core.log_safe import exc_summary, file_tag
 from app.parsers.base import BankParser, ParsedStatement, ParsedTransaction
+from app.parsers.direction import parse_money
 from app.services.ocr_service import extract_invoice_fields, extract_text_from_pdf
 
 logger = logging.getLogger(__name__)
+
+# Below the review gate (app.core.row_confidence.REVIEW_BELOW, 0.80): the row
+# waits in "bekleyen kayıtlar" instead of being posted.
+HELD_CONFIDENCE = 0.60
 
 
 # ── GİB e-Fatura marker'ları ───────────────────────────────────────────────────
@@ -256,28 +261,33 @@ class TurkishInvoiceParser(BankParser):
             fields, invoice_type, own_vkn
         )
 
-        # Amount: prefer total_amount, fall back to subtotal
-        amount_float = fields.get("total_amount") or fields.get("subtotal")
-        if not amount_float:
+        # Amount: the labelled total. Anything else is a stand-in, and says so:
+        # a subtotal is the invoice without its VAT, and the largest number on the
+        # page is a guess. `amount_basis` stays "" only for a labelled total.
+        amount_cents: int | None = None
+        amount_basis = ""
+        if fields.get("total_amount"):
+            amount_cents = round(fields["total_amount"] * 100)
+        elif fields.get("subtotal"):
+            amount_cents = round(fields["subtotal"] * 100)
+            amount_basis = (
+                "fatura toplamı okunamadı — tutar KDV hariç ara toplamdan alındı"
+            )
+        else:
             # Try to find any large number as amount
             amounts = re.findall(r"[\d]{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})", text)
-            parsed = []
-            for a in amounts:
-                try:
-                    v = float(a.replace(".", "").replace(",", "."))
-                    if v > 0:
-                        parsed.append(v)
-                except ValueError:
-                    continue
-            amount_float = max(parsed) if parsed else None
+            parsed = [m[0] for m in (parse_money(a) for a in amounts) if m and m[0] > 0]
+            if parsed:
+                amount_cents = max(parsed)
+                amount_basis = (
+                    "fatura toplamı okunamadı — tutar belgedeki en büyük sayıdan tahmin edildi"
+                )
 
-        if amount_float is None:
+        if amount_cents is None:
             statement.parse_warnings.append(
                 "Could not extract amount from invoice — transaction skipped"
             )
             return statement
-
-        amount_cents = int(amount_float * 100)
 
         # Parse date
         parsed_date = None
@@ -317,10 +327,25 @@ class TurkishInvoiceParser(BankParser):
         if not direction_certain:
             # Every other field can be right and the entry still lands on the
             # wrong side of the ledger, where it will reconcile perfectly.
-            confidence = min(confidence, 0.60)
+            confidence = min(confidence, HELD_CONFIDENCE)
             statement.parse_warnings.append(
                 f"Fatura yönü kesin değil: {direction_basis}"
             )
+        notes = [direction_basis] if not direction_certain else []
+        if amount_basis:
+            # A wrong amount with every other field right reconciles nowhere and
+            # is believed anyway: it waits for a person like a guessed direction.
+            confidence = min(confidence, HELD_CONFIDENCE)
+            notes.append(amount_basis)
+            statement.parse_warnings.append(f"Fatura tutarı kesin değil: {amount_basis}")
+        if invoice_type == "iade":
+            # A return undoes an earlier sale or purchase; a matching VKN says
+            # whose document it is, not which of the two it reverses. The UBL
+            # path holds every return for the same reason (ingest.ebelge).
+            confidence = min(confidence, HELD_CONFIDENCE)
+            iade_note = "iade faturası — neyi geri aldığını bir kişi onaylamalı"
+            notes.append(iade_note)
+            statement.parse_warnings.append(f"İade faturası bekletildi: {iade_note}")
 
         tx = ParsedTransaction(
             date=parsed_date or datetime.now(UTC),
@@ -333,7 +358,7 @@ class TurkishInvoiceParser(BankParser):
             reference=fields.get("invoice_no"),
             raw_row=text[:500],  # first 500 chars for audit
             confidence=confidence,
-            confidence_note=direction_basis if not direction_certain else "",
+            confidence_note="; ".join(notes),
         )
         statement.transactions.append(tx)
 
