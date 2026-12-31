@@ -36,6 +36,16 @@ async def _upload_batch(
     return await ingest_rows(client, org_id, rows, filename=filename)
 
 
+async def _summary(client, org_id: str) -> dict[str, Any]:
+    """The ledger summary, read through a session that is closed again.
+
+    `await client._maker().__aenter__()` opened a session nobody exited: its connection stayed checked out until the
+    garbage collector found it, and SQLAlchemy's pool then logged an ERROR in whichever test happened to be running.
+    """
+    async with client._maker() as db:
+        return await ledger_summary(db, org_id)
+
+
 async def _get_open_items_total(client, org_id: str) -> tuple[int, int]:
     """Return (receivable_cents, payable_cents)."""
     async with client._maker() as db:
@@ -59,7 +69,7 @@ async def test_metamorphic_idempotency_double_upload_changes_nothing(client):
     # First upload
     first_counts = await _upload_batch(client, org_id, bundle.all_rows, filename="first.csv")
     assert first_counts["new"] > 0
-    first_summary = await ledger_summary(await client._maker().__aenter__(), org_id)
+    first_summary = await _summary(client, org_id)
     first_open_rec, first_open_pay = await _get_open_items_total(client, org_id)
 
     # Second upload of identical transactions
@@ -69,7 +79,7 @@ async def test_metamorphic_idempotency_double_upload_changes_nothing(client):
     assert second_counts["new"] == 0
     assert second_counts["already"] == len(bundle.all_rows)
 
-    second_summary = await ledger_summary(await client._maker().__aenter__(), org_id)
+    second_summary = await _summary(client, org_id)
     second_open_rec, second_open_pay = await _get_open_items_total(client, org_id)
 
     assert second_summary["revenue_cents"] == first_summary["revenue_cents"]
@@ -92,12 +102,12 @@ async def test_metamorphic_permutation_invariance_order_does_not_matter(client):
 
     # Ingest original order into Org A
     await _upload_batch(client, org_a, original_rows, filename="ordered.csv")
-    summary_a = await ledger_summary(await client._maker().__aenter__(), org_a)
+    summary_a = await _summary(client, org_a)
     open_rec_a, open_pay_a = await _get_open_items_total(client, org_a)
 
     # Ingest shuffled order into Org B
     await _upload_batch(client, org_b, shuffled_rows, filename="shuffled.csv")
-    summary_b = await ledger_summary(await client._maker().__aenter__(), org_b)
+    summary_b = await _summary(client, org_b)
     open_rec_b, open_pay_b = await _get_open_items_total(client, org_b)
 
     assert summary_a["revenue_cents"] == summary_b["revenue_cents"]
@@ -115,13 +125,13 @@ async def test_metamorphic_partition_invariance_chunking(client):
 
     # Org Single: All at once
     await _upload_batch(client, org_single, bundle.all_rows, filename="all_at_once.csv")
-    summary_single = await ledger_summary(await client._maker().__aenter__(), org_single)
+    summary_single = await _summary(client, org_single)
     open_rec_single, open_pay_single = await _get_open_items_total(client, org_single)
 
     # Org Split: Invoices first, bank lines second
     await _upload_batch(client, org_split, bundle.invoices, filename="invoices_part1.csv")
     await _upload_batch(client, org_split, bundle.bank_lines, filename="bank_part2.csv")
-    summary_split = await ledger_summary(await client._maker().__aenter__(), org_split)
+    summary_split = await _summary(client, org_split)
     open_rec_split, open_pay_split = await _get_open_items_total(client, org_split)
 
     assert summary_single["revenue_cents"] == summary_split["revenue_cents"]
