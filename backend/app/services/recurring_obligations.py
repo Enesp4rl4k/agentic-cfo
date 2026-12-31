@@ -9,7 +9,10 @@ Strict rules (a wrong obligation is a false "you will run short"):
   a supplier's name are not obligations;
 - payments that settled an open invoice are left out: the invoice is already an
   open item, so projecting its payments again would count it twice;
-- an obligation not seen for `STALE_AFTER_MONTHS` is treated as ended.
+- an obligation not seen for `STALE_AFTER_MONTHS` is treated as ended;
+- an occurrence that has plainly been paid already is not projected again
+  (`_already_paid`). The rule is narrow on purpose: hiding a payment that is
+  still to come is worse than counting one twice, so every doubtful case is projected.
 Every projection cites its source rows; none invents obligations.
 """
 
@@ -31,6 +34,10 @@ RECURRING_MIN_MONTHS = 3
 AMOUNT_TOLERANCE = 0.15
 STABLE_WINDOW = 6          # most recent payments judged for stability
 STALE_AFTER_MONTHS = 2     # missed this many months in a row: assumed ended
+PAID_EARLY_DAYS = 7        # a payment this close before its usual day is that occurrence's payment
+# The payment before it must sit about a month earlier: nearer, and the pattern is not
+# monthly; further, and a month was skipped, so the last payment may be the late one.
+PREVIOUS_GAP_DAYS = (20, 40)
 
 _AY_ADLARI = frozenset(
     {
@@ -119,6 +126,10 @@ class RecurringObligation:
     observed_months_count: int
     source_row_ids: list[str]
     last_seen: date | None = None
+    previous_seen: date | None = None   # the stable payment before `last_seen`
+    # Every stable payment fell in a calendar month of its own. False (also "not known")
+    # for a weekly or twice-a-month pattern: `_already_paid` then never skips anything.
+    monthly: bool = False
 
 
 @dataclass(frozen=True)
@@ -197,6 +208,8 @@ async def detect_recurring_obligations(
                 observed_months_count=len(months),
                 source_row_ids=[r.id for r in stable[-5:]],
                 last_seen=_date_of(representative),
+                previous_seen=_date_of(stable[-2]) if len(stable) > 1 else None,
+                monthly=len(stable) == len(months),
             )
         )
 
@@ -205,6 +218,23 @@ async def detect_recurring_obligations(
 
 def _months_between(earlier: date, later: date) -> int:
     return (later.year - earlier.year) * 12 + later.month - earlier.month
+
+
+def _already_paid(ob: RecurringObligation, due: date) -> bool:
+    """True only when the last payment seen is plainly the one this occurrence stands for.
+
+    All of: the pattern is monthly; the payment was made on the usual day or at most
+    `PAID_EARLY_DAYS` before it; and the payment before it sits about a month earlier
+    (so the last one is not the previous month's, paid late). A salary usually paid
+    on the 30th and paid on the 28th has paid the 30th. A rent due on the 5th and
+    paid on the 25th is January's, late: 5 February is still expected.
+    """
+    if not ob.monthly or ob.last_seen is None or ob.previous_seen is None:
+        return False
+    if not 0 <= (due - ob.last_seen).days <= PAID_EARLY_DAYS:
+        return False
+    shortest, longest = PREVIOUS_GAP_DAYS
+    return shortest <= (ob.last_seen - ob.previous_seen).days <= longest
 
 
 def project_recurring_obligations(
@@ -236,6 +266,8 @@ def project_recurring_obligations(
             target_day = min(ob.day_of_month, last_day)
 
             projected_date = date(year, month, target_day)
+            if _already_paid(ob, projected_date):
+                continue
             if anchor <= projected_date <= horizon_end:
                 projections.append(
                     RecurringProjection(
