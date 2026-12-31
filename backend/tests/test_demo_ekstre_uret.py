@@ -18,7 +18,8 @@ from tests.ekstre_yol import yukleme
 
 _YOL = Path(__file__).resolve().parents[2] / "scripts" / "pilot" / "demo_ekstre_uret.py"
 _spec = importlib.util.spec_from_file_location("demo_ekstre_uret", _YOL)
-assert _spec and _spec.loader
+assert _spec is not None
+assert _spec.loader is not None
 uretec = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(uretec)
 
@@ -36,7 +37,7 @@ BEKLENEN = {
 def test_dates_follow_the_reference_day_and_figures_do_not(referans):
     dosyalar = uretec.uret(referans)
     assert sorted(dosyalar) == sorted(BEKLENEN)
-    assert dosyalar == uretec.uret(referans)
+    assert uretec.uret(referans) == dosyalar
     for ad, metin in dosyalar.items():
         o = uretec.ozet(metin)  # bakiye zinciri tutmazsa hata verir
         assert (o["satir"], o["acilis"], o["kapanis"]) == BEKLENEN[ad], ad
@@ -87,3 +88,13 @@ async def test_the_saved_main_statement_is_the_one_on_the_page(tmp_path, monkeyp
     assert (len(kabul), len(bekleyen)) == (93, 0)
     assert max(str(r["transaction_date"])[:10] for r in kabul) == "2026-12-27"
     assert sum(r["amount_cents"] * (1 if r["type"] == "income" else -1) for r in kabul) == 61_049_035 - 24_530_000
+
+
+def test_output_folder_must_stay_under_repo_or_home(tmp_path, monkeypatch):
+    monkeypatch.setattr(uretec.Path, "home", classmethod(lambda cls: tmp_path))
+    yollar = uretec.yaz(tmp_path / "cikti", REFERANS)
+    assert sorted(y.name for y in yollar) == sorted(BEKLENEN)
+    disari = tmp_path.parent / (tmp_path.name + "-disari")
+    with pytest.raises(ValueError):
+        uretec.yaz(disari, REFERANS)
+    assert not disari.exists()

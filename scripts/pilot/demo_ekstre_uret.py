@@ -19,7 +19,8 @@ from datetime import date, timedelta
 from pathlib import Path
 
 SABLON = Path(__file__).resolve().parent / "demo_sablon"
-VARSAYILAN_CIKTI = Path(__file__).resolve().parents[2] / "pilot-demo-ekstre"
+DEPO = Path(__file__).resolve().parents[2]
+VARSAYILAN_CIKTI = DEPO / "pilot-demo-ekstre"
 
 _TARIH = re.compile(r"\d{2}\.\d{2}\.\d{4}")
 
@@ -71,11 +72,20 @@ def uret(referans: date) -> dict[str, str]:
     return {y.name: _kaydir(y.read_bytes().decode("utf-8"), referans) for y in sorted(SABLON.glob("*.csv"))}
 
 
+def guvenli_klasor(yol: Path) -> Path:
+    """Çıktı klasörünün tam yolu; depo ya da kullanıcının ev klasörü dışındaysa hata verir."""
+    tam = yol.expanduser().resolve()
+    if not any(tam.is_relative_to(kok) for kok in (DEPO, Path.home().resolve())):
+        raise ValueError(f"çıktı klasörü depo ya da ev klasörünün altında olmalı: {tam}")
+    return tam
+
+
 def yaz(klasor: Path, referans: date) -> list[Path]:
+    klasor = guvenli_klasor(klasor)
     klasor.mkdir(parents=True, exist_ok=True)
     yollar = []
     for ad, icerik in uret(referans).items():
-        yol = klasor / ad
+        yol = klasor / Path(ad).name
         yol.write_bytes(icerik.encode("utf-8"))
         yollar.append(yol)
     return yollar
@@ -88,10 +98,14 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    yollar = yaz(args.cikti, args.referans)
-    if args.cikti == VARSAYILAN_CIKTI:  # üretilen dosyalar depoya girmesin
-        (args.cikti / ".gitignore").write_bytes(b"*\n")
-    print(f"Klasör: {args.cikti.resolve()}")
+    try:
+        cikti = guvenli_klasor(args.cikti)
+    except ValueError as hata:
+        ap.error(str(hata))
+    yollar = yaz(cikti, args.referans)
+    if cikti == VARSAYILAN_CIKTI:  # üretilen dosyalar depoya girmesin
+        (cikti / ".gitignore").write_bytes(b"*\n")
+    print(f"Klasör: {cikti}")
     for yol in yollar:
         o = ozet(yol.read_bytes().decode("utf-8"))
         print(
