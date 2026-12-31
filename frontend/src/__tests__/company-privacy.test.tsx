@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CompanyPrivacy } from "@/components/privacy/CompanyPrivacy";
 import { en } from "@/lib/i18n/messages/en";
 import { tr } from "@/lib/i18n/messages/tr";
+import { clientError } from "./dashboard-mocks";
 
 const { client } = vi.hoisted(() => ({ client: { get: vi.fn(), post: vi.fn() } }));
 vi.mock("@/lib/api/client", () => ({ apiClient: client }));
@@ -24,7 +25,7 @@ function show() {
 
 describe("Şirket verisi: silme talebi reddedilince", () => {
   it("shows the owner the server's own 409 sentence, and the control it names exists on the billing page", async () => {
-    client.post.mockRejectedValue({ response: { status: 409, data: { error: REFUSAL } } });
+    client.post.mockRejectedValue(clientError(409, REFUSAL)); // as the shared client throws it: no `.response`
     show();
     fireEvent.click(await screen.findByRole("button", { name: tr.settingsPrivacy.company.eraseRequest }));
     expect(await screen.findByText(REFUSAL)).toBeTruthy();
@@ -36,7 +37,7 @@ describe("Şirket verisi: silme talebi reddedilince", () => {
   });
 
   it("falls back to the generic failure text when the 409 carries no sentence", async () => {
-    client.post.mockRejectedValue({ response: { status: 409, data: {} } });
+    client.post.mockRejectedValue(clientError(409));
     show();
     fireEvent.click(await screen.findByRole("button", { name: tr.settingsPrivacy.company.eraseRequest }));
     await waitFor(() => expect(screen.getByText(tr.settingsPrivacy.company.eraseFailed)).toBeTruthy());

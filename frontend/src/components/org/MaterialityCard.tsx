@@ -9,6 +9,8 @@ import { useCentsFormat } from "@/hooks/useCurrencyFormat";
 import { useI18n } from "@/hooks/useI18n";
 import { acknowledgeMateriality, getMateriality, setMateriality, type Materiality } from "@/lib/api/scale";
 import { formatDate } from "@/lib/format-date";
+import { errorStatus } from "@/lib/api/errors";
+import { parseAmountToCents } from "@/lib/cek-senet";
 
 const KEY = ["materiality"] as const;
 
@@ -52,15 +54,17 @@ export function MaterialityCard() {
       setReason("");
       setNotice("saved");
     } catch (e) {
-      const status = (e as { response?: { status?: number } })?.response?.status;
+      const status = errorStatus(e); // the shared client rejects with an Error that carries `status`, not `.response`
       setNotice(status === 409 ? "stale" : "error");
       if (status === 409) await qc.invalidateQueries({ queryKey: KEY });
     }
   }
 
-  const amount = Math.round(Number(lira.replace(",", ".")) * 100);
+  // Written the Turkish way ("50.000", "50.000,50"): `Number` read "50.000" as fifty and Kaydet stayed off for no stated reason.
+  const amount = parseAmountToCents(lira);
+  const unreadable = lira.trim() !== "" && amount === null;
   const ownValid =
-    Number.isFinite(amount) && amount >= rule.floor_cents && amount <= rule.ceiling_cents && reason.trim().length >= 3;
+    amount !== null && amount >= rule.floor_cents && amount <= rule.ceiling_cents && reason.trim().length >= 3;
 
   return (
     <Card className="space-y-3 p-4">
@@ -108,6 +112,7 @@ export function MaterialityCard() {
                   inputMode="decimal"
                   value={lira}
                   onChange={(e) => setLira(e.target.value)}
+                  aria-invalid={unreadable}
                   className="min-h-[44px] w-40 rounded-md border border-border bg-card px-3 text-sm"
                 />
               </label>
@@ -119,12 +124,13 @@ export function MaterialityCard() {
                   className="min-h-[44px] rounded-md border border-border bg-card px-3 text-sm"
                 />
               </label>
-              <Button className="min-h-[44px]" disabled={!ownValid} onClick={() => void run(() => setMateriality(amount, reason))}>
+              <Button className="min-h-[44px]" disabled={!ownValid} onClick={() => { if (amount !== null) void run(() => setMateriality(amount, reason)); }}>
                 {m.save}
               </Button>
               <Button variant="outline" className="min-h-[44px]" onClick={() => setOwn(false)}>
                 {m.cancel}
               </Button>
+              {unreadable && <p role="alert" className="m-0 w-full text-xs text-destructive">{m.amountFormat}</p>}
             </div>
           )}
         </div>

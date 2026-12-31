@@ -3058,6 +3058,7 @@ export type MessageTree = {
       acknowledge: string;
       own: string;
       ownLabel: string;
+      amountFormat: string;
       reasonLabel: string;
       loading: string;
       loadFailed: string;
@@ -3610,6 +3611,8 @@ export type MessageTree = {
     currency: string;
     date: string;
     amount: string;
+    amountExample: string;
+    amountInvalid: string;
     unknownAmount: string;
     unknownDate: string;
     unknownDirection: string;
@@ -8193,6 +8196,7 @@ export const en: MessageTree = {
       acknowledge: "Confirm and apply the proposal",
       own: "Enter my own amount",
       ownLabel: "Amount",
+      amountFormat: "Write the amount like 50.000 or 50.000,50: a dot groups thousands, a comma starts the decimals.",
       reasonLabel: "Why (required)",
       loading: "Loading",
       loadFailed: "The approval threshold could not be read.",
@@ -8893,7 +8897,9 @@ export const en: MessageTree = {
     expense: "Expense",
     currency: "Currency",
     date: "Date",
-    amount: "Amount (minor units)",
+    amount: "Amount",
+    amountExample: "E.g. 1.500,50",
+    amountInvalid: "Write the amount like 1.500,50: a dot groups thousands, a comma starts the decimals. Nothing was sent.",
     unknownAmount: "no amount",
     unknownDate: "no date",
     unknownDirection: "no direction",

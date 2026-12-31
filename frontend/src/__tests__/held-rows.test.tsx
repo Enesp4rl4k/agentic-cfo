@@ -73,6 +73,58 @@ describe("İncelemenizi bekleyen kayıtlar", () => {
     );
   });
 
+  it("takes a missing amount in lira as it is written, says so beside the box, and sends kuruş", async () => {
+    const user = userEvent.setup();
+    listHeldRows.mockResolvedValue([{ ...heldRowFixture, id: "a1", amount_cents: null, description: "Tutarsız satır", reasons: ["amount_missing"] }]);
+    renderWithQuery(<BekleyenKayitlarPage />);
+    await screen.findByText("Tutarsız satır");
+    await user.click(screen.getByRole("button", { name: "Düzelt ve kabul et" }));
+    // a visible label with the unit: nobody is asked for kuruş in a box that does not say so
+    const box = screen.getByLabelText("Tutar (TL)");
+    expect(screen.getByText("Tutar (TL)")).toBeVisible();
+    expect(box).toHaveAttribute("type", "text");
+    expect(document.body.textContent).not.toMatch(/kuruş\)/);
+    await user.type(box, "1.500,50");
+    await user.click(screen.getAllByRole("button", { name: "Düzelt ve kabul et" })[0]);
+    await waitFor(() =>
+      expect(releaseHeldRows).toHaveBeenCalledWith({ ids: ["a1"], corrections: { a1: { amount_cents: 150_050 } } }),
+    );
+  });
+
+  it("books 1.500 TL as 1.500 TL: a whole-lira amount typed plainly is not read as kuruş", async () => {
+    const user = userEvent.setup();
+    listHeldRows.mockResolvedValue([{ ...heldRowFixture, id: "a1", amount_cents: null, description: "Tutarsız satır", reasons: ["amount_missing"] }]);
+    renderWithQuery(<BekleyenKayitlarPage />);
+    await screen.findByText("Tutarsız satır");
+    await user.click(screen.getByRole("button", { name: "Düzelt ve kabul et" }));
+    await user.type(screen.getByLabelText("Tutar (TL)"), "1500");
+    await user.click(screen.getAllByRole("button", { name: "Düzelt ve kabul et" })[0]);
+    await waitFor(() =>
+      expect(releaseHeldRows).toHaveBeenCalledWith({ ids: ["a1"], corrections: { a1: { amount_cents: 150_000 } } }),
+    );
+  });
+
+  it("does not send an amount it cannot read as written, and says how to write it", async () => {
+    const user = userEvent.setup();
+    listHeldRows.mockResolvedValue([{ ...heldRowFixture, id: "a1", amount_cents: null, currency: "USD", description: "Tutarsız satır", reasons: ["amount_missing"] }]);
+    renderWithQuery(<BekleyenKayitlarPage />);
+    await screen.findByText("Tutarsız satır");
+    await user.click(screen.getByRole("button", { name: "Düzelt ve kabul et" }));
+    const box = screen.getByLabelText("Tutar (USD)"); // the row's own currency, never "TL" on a dollar row
+    for (const bad of ["1500.50", "abc"]) {
+      await user.clear(box);
+      await user.type(box, bad);
+      await user.click(screen.getAllByRole("button", { name: "Düzelt ve kabul et" })[0]);
+      expect(await screen.findByText(/Tutarı 1\.500,50 biçiminde yazın/)).toHaveAttribute("role", "alert");
+      expect(box).toHaveAttribute("aria-invalid", "true");
+    }
+    // left empty is not an amount either
+    await user.clear(box);
+    await user.click(screen.getAllByRole("button", { name: "Düzelt ve kabul et" })[0]);
+    expect(await screen.findByText(/Kayıt gönderilmedi\./)).toBeInTheDocument();
+    expect(releaseHeldRows).not.toHaveBeenCalled();
+  });
+
   it("answers the opening-balance question in its own words, with the same effect as before", async () => {
     const user = userEvent.setup();
     listHeldRows.mockResolvedValue([

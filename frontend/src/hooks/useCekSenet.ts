@@ -2,13 +2,14 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCekSenet } from "@/lib/api/cek-senet";
+import { errorStatus } from "@/lib/api/errors";
 
 /** One query serves the page and the line on /bu-hafta. */
 export const CEK_KEY = ["cek-senet"];
 
 /** The server's HTTP status of a failed request, when it has one. */
 export function statusOf(error: unknown): number | undefined {
-  return (error as { response?: { status?: number } } | null)?.response?.status;
+  return errorStatus(error);
 }
 
 /** `enabled: false` asks nothing (a read-only member is not admitted to this list). A refusal (401/403/404) is not retried. */

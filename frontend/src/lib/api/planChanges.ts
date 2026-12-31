@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api/client";
+import { serverSentence } from "@/lib/api/errors";
 
 // Payment plan changes (backend app/api/plan_changes.py): a member proposes a new date for a payable,
 // an owner or an admin decides. Nothing here edits a date directly.
@@ -78,6 +79,5 @@ export async function withdrawPlanChange(id: string): Promise<PlanChange> {
 
 /** The sentence the server gave for a refusal, or null when the error is not one of its answers. */
 export function planChangeError(error: unknown): string | null {
-  const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
-  return typeof detail === "string" ? detail : null;
+  return serverSentence(error);
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
+import { errorStatus, serverSentence } from "@/lib/api/errors";
 import { useI18n } from "@/hooks/useI18n";
 import { RequestFailureNotice } from "@/components/ui/no-permission-notice";
 import { ErasureStates } from "./ErasureStates";
@@ -9,8 +10,7 @@ import { downloadBlob, type ErasureRequestRow, type ExportState } from "./types"
 
 /** The server's own sentence when it refuses the erasure with a 409 (an active paid subscription must be cancelled first). */
 function refusalDetail(err: unknown): string | null {
-  const r = (err as { response?: { status?: number; data?: { error?: unknown } } } | null)?.response;
-  return r?.status === 409 && typeof r.data?.error === "string" ? r.data.error : null;
+  return errorStatus(err) === 409 ? serverSentence(err) : null;
 }
 
 type Props = { isOwner: boolean; initialExport: ExportState | null; coolingOffDays: number; supportContact: string | null };

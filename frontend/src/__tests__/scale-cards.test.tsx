@@ -27,7 +27,7 @@ vi.mock("@/store/companyContext", () => ({ useCompanyContextStore: () => ({ clea
 import { BriefingRecipientsCard } from "@/components/org/BriefingRecipientsCard";
 import { MaterialityCard } from "@/components/org/MaterialityCard";
 import { SmmmWorkload } from "@/components/smmm/SmmmWorkload";
-import { renderWithQuery } from "./dashboard-mocks";
+import { clientError, renderWithQuery } from "./dashboard-mocks";
 
 const current = {
   threshold_cents: 100_000_00, currency: "TRY", source: "legacy", acknowledged: false,
@@ -94,7 +94,7 @@ describe("MaterialityCard", () => {
 
   it("says so when the proposal moved while the person was reading", async () => {
     api.getMateriality.mockResolvedValue(materiality());
-    api.acknowledgeMateriality.mockRejectedValue({ response: { status: 409 } });
+    api.acknowledgeMateriality.mockRejectedValue(clientError(409)); // as the shared client throws it: a status, no `.response`
     renderWithQuery(<MaterialityCard />);
     fireEvent.click(await screen.findByRole("button", { name: "Öneriyi onayla ve uygula" }));
     expect(await screen.findByText(/Öneri siz bakarken değişti/)).toBeInTheDocument();
@@ -118,6 +118,32 @@ describe("MaterialityCard", () => {
     fireEvent.change(screen.getByLabelText("Neden (zorunlu)"), { target: { value: "ortakla konuştuk" } });
     fireEvent.click(save);
     await waitFor(() => expect(api.setMateriality).toHaveBeenCalledWith(30_000_00, "ortakla konuştuk"));
+  });
+
+  it("reads an amount written the Turkish way: 50.000 is fifty thousand lira, not fifty", async () => {
+    api.getMateriality.mockResolvedValue(materiality());
+    api.setMateriality.mockResolvedValue(materiality({ proposal: null }));
+    renderWithQuery(<MaterialityCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Kendi tutarımı gireyim" }));
+    const save = screen.getByRole("button", { name: "Kaydet" });
+    fireEvent.change(screen.getByLabelText("Neden (zorunlu)"), { target: { value: "ortakla konuştuk" } });
+    fireEvent.change(screen.getByLabelText("Tutar"), { target: { value: "50.000" } });
+    expect(save).toBeEnabled(); // within 5.000 - 1.000.000: it used to be read as 50 and stay off, with no reason given
+    expect(screen.queryByText(/biçiminde yazın/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Tutar"), { target: { value: "50.000,50" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(api.setMateriality).toHaveBeenCalledWith(50_000_50, "ortakla konuştuk"));
+  });
+
+  it("says how to write the amount when it cannot be read, instead of a button that is off for no stated reason", async () => {
+    api.getMateriality.mockResolvedValue(materiality());
+    renderWithQuery(<MaterialityCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Kendi tutarımı gireyim" }));
+    fireEvent.change(screen.getByLabelText("Neden (zorunlu)"), { target: { value: "ortakla konuştuk" } });
+    fireEvent.change(screen.getByLabelText("Tutar"), { target: { value: "50000.50" } });
+    expect(screen.getByRole("button", { name: "Kaydet" })).toBeDisabled();
+    expect(screen.getByText(/Tutarı 50\.000 ya da 50\.000,50 biçiminde yazın/)).toBeInTheDocument();
+    expect(api.setMateriality).not.toHaveBeenCalled();
   });
 
   it("says that integrity questions never look at the amount", async () => {

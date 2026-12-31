@@ -34,7 +34,7 @@ import { CekSenetLine } from "@/components/bu-hafta/CekSenetLine";
 import CekSenetPage from "@/app/(dashboard)/cek-senet/page";
 import { groupItems, notInRadar, parseAmountToCents, weekFacts } from "@/lib/cek-senet";
 import type { CekItem } from "@/lib/api/cek-senet";
-import { noBasis, openingCashFixture } from "./dashboard-mocks";
+import { clientError, noBasis, openingCashFixture } from "./dashboard-mocks";
 import { tr } from "@/lib/i18n/messages/tr";
 
 const item = (over: Partial<CekItem> = {}): CekItem => ({
@@ -344,7 +344,7 @@ describe("the line on /bu-hafta", () => {
   });
 
   it("draws nothing, not an error, when the server refuses with 403, and does not retry", async () => {
-    getCekSenet.mockRejectedValue({ response: { status: 403 } });
+    getCekSenet.mockRejectedValue(clientError(403)); // as the shared client throws it: a status, no `.response`
     const { container } = showLine();
     await waitFor(() => expect(getCekSenet).toHaveBeenCalledTimes(1));
     await new Promise((r) => setTimeout(r, 50));

@@ -60,6 +60,7 @@ vi.mock("next/link", () => ({
 }));
 
 import BaglanPage from "@/app/(dashboard)/baglan/page";
+import { clientError } from "./dashboard-mocks";
 
 const tanima = (over: Record<string, unknown>) => ({
   durum: "kesin", tur: null, alan: null, etiket: null, adaylar: [], satir_sayisi: 0,
@@ -312,7 +313,7 @@ describe("Verilerimi Bağla", () => {
 
     it("says the file changed when the server refuses the signature", async () => {
       veriOnizle.mockResolvedValue({ dosyalar: [sonuc()] });
-      veriEkle.mockRejectedValue({ response: { status: 409 }, message: "Request failed" });
+      veriEkle.mockRejectedValue(clientError(409)); // as the shared client throws it: a status, no `.response`
       render(<BaglanPage />);
       drop([new File(["x"], "ekstre.csv")]);
       fireEvent.click(await screen.findByRole("button", { name: "Onayla ve yükle" }));
