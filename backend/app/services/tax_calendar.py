@@ -12,13 +12,15 @@ What is projected, and from what:
   basis, source URL and check date, and each marked verified or not. A due day on a
   Sunday or an official holiday (2026 and 2027 are recorded) moves to the next
   working day; a Saturday is moved too but that shift is marked unverified.
+- A deadline this company has **already paid** is not projected: a payment of the
+  same tax in the `PAID_WINDOW_DAYS` before the due date settles it.
   Per-period deadline extensions announced by GİB circular are not known here.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -70,6 +72,11 @@ def _classify(counterparty: str | None, description: str | None) -> str | None:
 
 classify_tax_payment = _classify  # public name: the radar asks it of a detected recurring payment
 
+# A payment of a tax this many days or fewer before its deadline is the payment OF that
+# deadline. Kept under half a month on purpose: last month's tax paid late (2 January for
+# the 28 December KDV) is nearer to the deadline it missed and must not close the next one.
+PAID_WINDOW_DAYS = 14
+
 
 def _last_day_of_month(year: int, month: int) -> int:
     next_m = month + 1 if month < 12 else 1
@@ -82,12 +89,8 @@ async def get_historical_tax_averages(db: AsyncSession, org_id: str, currency: s
     return {kind: median for kind, (median, _) in (await get_historical_tax_stats(db, org_id, currency)).items()}
 
 
-async def get_historical_tax_stats(
-    db: AsyncSession, org_id: str, currency: str = "TRY"
-) -> dict[str, tuple[int, int]]:
-    """Per kind of tax: (median of past cash payments, how many payments it is taken over).
-
-    Only payments in `currency`: a median over lira and dollars is a number in neither."""
+async def _tax_payments(db: AsyncSession, org_id: str, currency: str) -> dict[str, list[tuple[int, date]]]:
+    """Past cash payments to the tax office / SGK per kind of tax: (amount, UTC day), in `currency` only."""
     rows = (
         (
             await db.execute(
@@ -106,18 +109,37 @@ async def get_historical_tax_stats(
         .all()
     )
 
-    buckets: dict[str, list[int]] = {"kdv": [], "sgk": [], "muhtasar": [], "gecici_vergi": []}
+    buckets: dict[str, list[tuple[int, date]]] = {"kdv": [], "sgk": [], "muhtasar": [], "gecici_vergi": []}
     for r in rows:
         kind = _classify(r.counterparty, r.description)
         if kind:
-            buckets[kind].append(r.amount_cents)
+            when = r.transaction_date
+            buckets[kind].append((r.amount_cents, (when.astimezone(UTC) if when.tzinfo else when).date()))
+    return buckets
 
+
+def _medians(payments: dict[str, list[tuple[int, date]]]) -> dict[str, tuple[int, int]]:
     medians: dict[str, tuple[int, int]] = {}
-    for kind, amounts in buckets.items():
-        if amounts:
-            s = sorted(amounts)
+    for kind, paid in payments.items():
+        if paid:
+            s = sorted(amount for amount, _ in paid)
             medians[kind] = (s[len(s) // 2], len(s))
     return medians
+
+
+async def get_historical_tax_stats(
+    db: AsyncSession, org_id: str, currency: str = "TRY"
+) -> dict[str, tuple[int, int]]:
+    """Per kind of tax: (median of past cash payments, how many payments it is taken over).
+
+    Only payments in `currency`: a median over lira and dollars is a number in neither."""
+    return _medians(await _tax_payments(db, org_id, currency))
+
+
+def _already_paid(paid_on: list[date], due: date, anchor: date) -> bool:
+    """True when a payment of this tax up to `anchor` falls in the `PAID_WINDOW_DAYS` before `due`."""
+    earliest = due - timedelta(days=PAID_WINDOW_DAYS)
+    return any(earliest <= day <= anchor for day in paid_on)
 
 
 @dataclass(frozen=True)
@@ -243,9 +265,13 @@ async def project_tax_obligations(
     horizon_weeks: int = 13,
     currency: str = "TRY",
 ) -> list[TaxObligationProjection]:
-    """Statutory deadlines inside the horizon, with amounts from past payments."""
+    """Statutory deadlines inside the horizon, with amounts from past payments.
+
+    A deadline already paid (see `_already_paid`) is left out: its money has left the account."""
     horizon_end = anchor + timedelta(days=7 * horizon_weeks - 1)
-    historical = await get_historical_tax_stats(db, org_id, currency)
+    payments = await _tax_payments(db, org_id, currency)
+    historical = _medians(payments)
+    paid_on = {kind: [day for _, day in paid] for kind, paid in payments.items()}
     return [
         TaxObligationProjection(
             id=f"tax_{d.kind}_{d.due.isoformat()}",
@@ -263,5 +289,5 @@ async def project_tax_obligations(
             rule_checked_on=d.rule.checked_on.isoformat(),
         )
         for d in statutory_deadlines(anchor, horizon_end)
-        if d.kind in historical
+        if d.kind in historical and not _already_paid(paid_on[d.kind], d.due, anchor)
     ]

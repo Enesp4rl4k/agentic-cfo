@@ -9,7 +9,9 @@ Strict rules (a wrong obligation is a false "you will run short"):
   a supplier's name are not obligations;
 - payments that settled an open invoice are left out: the invoice is already an
   open item, so projecting its payments again would count it twice;
-- an obligation not seen for `STALE_AFTER_MONTHS` is treated as ended.
+- an obligation not seen for `STALE_AFTER_MONTHS` is treated as ended;
+- an occurrence already paid is not projected again: the money has left the
+  account and the closing balance already shows it (`_already_paid`).
 Every projection cites its source rows; none invents obligations.
 """
 
@@ -207,6 +209,28 @@ def _months_between(earlier: date, later: date) -> int:
     return (later.year - earlier.year) * 12 + later.month - earlier.month
 
 
+def _day_in_month(year: int, month: int, day: int) -> date:
+    """`day` of that month, or the month's last day when it has no such day (30 February)."""
+    nxt = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+    return date(year, month, min(day, (nxt - timedelta(days=1)).day))
+
+
+def _already_paid(last_seen: date | None, due: date, day_of_month: int) -> bool:
+    """True when the last payment seen is the one this occurrence stands for.
+
+    A payment belongs to the occurrence it is nearest to. A salary usually paid
+    on the 30th and paid on the 28th this month has paid the 30th; one paid on
+    the 2nd is last month's, late, and leaves this month's 30th expected.
+    """
+    if last_seen is None:
+        return False
+    if last_seen >= due:
+        return True
+    prev_year, prev_month = (due.year - 1, 12) if due.month == 1 else (due.year, due.month - 1)
+    previous = _day_in_month(prev_year, prev_month, day_of_month)
+    return (due - last_seen) < abs(last_seen - previous)
+
+
 def project_recurring_obligations(
     obligations: list[RecurringObligation],
     anchor: date,
@@ -228,14 +252,10 @@ def project_recurring_obligations(
             year = cur_year + (cur_month - 1 + m_offset) // 12
             month = ((cur_month - 1 + m_offset) % 12) + 1
 
-            # Determine actual valid day for this month (e.g. handle Feb 28/29 or day 31)
-            # Find last day of month:
-            next_m = month + 1 if month < 12 else 1
-            next_m_y = year if month < 12 else year + 1
-            last_day = (date(next_m_y, next_m, 1) - timedelta(days=1)).day
-            target_day = min(ob.day_of_month, last_day)
-
-            projected_date = date(year, month, target_day)
+            # The actual valid day for this month (Feb 28/29, day 31)
+            projected_date = _day_in_month(year, month, ob.day_of_month)
+            if _already_paid(ob.last_seen, projected_date, ob.day_of_month):
+                continue
             if anchor <= projected_date <= horizon_end:
                 projections.append(
                     RecurringProjection(
