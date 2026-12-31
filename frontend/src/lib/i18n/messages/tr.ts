@@ -4323,6 +4323,8 @@ export const tr: MessageTree = {
     title: "İşlemler",
     count: "{count} işlem",
     countFiltered: "{total} işlemden {shown} tanesi",
+    partialList: "Bu analizde {total} işlem var; listede en yeni {shown} tanesi gösteriliyor. Üstteki toplamlar tüm işlemleri kapsar; arama, sıralama ve CSV yalnızca listelenenleri.",
+    partialListOldTotals: "Bu analizde {total} işlem var; listede en yeni {shown} tanesi gösteriliyor. Üstteki toplamlar da yalnızca listelenen işlemleri kapsar.",
     editHint: "kategoriyi düzeltmek için etikete tıklayın",
     totalIn: "Toplam giriş",
     totalOut: "Toplam çıkış",

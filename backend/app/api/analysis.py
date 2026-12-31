@@ -546,6 +546,7 @@ async def list_transactions(
     # job (not the page). The list itself holds every row, each in its own currency, nothing left out.
     from app.core.currency_totals import effective_base
     from app.services.ledger import confirmed_base_of
+    from app.services.transaction_totals import job_currency_totals
 
     job_counts = {
         str(c): int(n) for c, n in (await db.execute(
@@ -561,6 +562,8 @@ async def list_transactions(
             "limit": limit,
             "offset": offset,
             "base": base.as_dict(),
+            "totals": await job_currency_totals(db, job_id),  # every row of the job, never just this page
+            "truncated": offset > 0 or len(txs) < total,      # the page is not the whole list: the screen says so
             "transactions": [
                 {
                     "id": tx.id,

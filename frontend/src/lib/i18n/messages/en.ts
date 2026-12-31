@@ -3939,6 +3939,8 @@ export type MessageTree = {
     title: string;
     count: string;
     countFiltered: string;
+    partialList: string;
+    partialListOldTotals: string;
     editHint: string;
     totalIn: string;
     totalOut: string;
@@ -9286,6 +9288,8 @@ export const en: MessageTree = {
     title: "Transactions",
     count: "{count} transactions",
     countFiltered: "{shown} of {total} transactions",
+    partialList: "This analysis has {total} transactions; the list shows the newest {shown}. The totals above cover all of them; search, sorting and the CSV cover the listed rows only.",
+    partialListOldTotals: "This analysis has {total} transactions; the list shows the newest {shown}. The totals above cover only the listed rows.",
     editHint: "click a category badge to correct it",
     totalIn: "Total In",
     totalOut: "Total Out",

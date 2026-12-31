@@ -94,6 +94,15 @@ class LLMBudgetExceeded(LLMUnavailable):
 
 # ── Result type ──────────────────────────────────────────────────────────────
 
+class LLMProviderBusy(RuntimeError):
+    """The provider kept failing after the retries: rate limited (429), a 5xx or a timeout. Not an `LLMUnavailable`:
+    callers that catch `Exception` for their fallback are unchanged; the API answers a retryable 503 (main.py)."""
+
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
 @dataclass
 class GatewayResult:
     text: str
@@ -415,7 +424,7 @@ async def complete(
                 except Exception:
                     pass
                 failed: Exception = (LLMUnavailable(f"LLM provider rejected model {cfg.model_id}: {exc}") if rejected
-                                     else RuntimeError(f"LLM call failed after {attempts} attempts: {exc}"))
+                                     else LLMProviderBusy(f"LLM call failed after {attempts} attempts: {exc}", http_status(exc)))
                 failed.llm_audited = True  # type: ignore[attr-defined]  # its row is written: callers write none
                 raise failed from exc
 

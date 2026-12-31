@@ -146,6 +146,9 @@ async def lifespan(app: FastAPI):
     monday_email_queue.register("api")  # nothing while MONDAY_EMAIL_ENABLED is off
     yield
     stop_scheduler()
+    from app.core.background import drain
+
+    await drain()  # the audit rows of the last requests are still being written: before the engine goes, not after
     await engine().dispose()
     logger.info("Database engine disposed.")
 
@@ -245,6 +248,7 @@ from app.platform.model_gateway import (
     LLMBudgetExceeded,
     LLMDisabled,
     LLMEgressRefused,
+    LLMProviderBusy,
     LLMUnavailable,
 )
 from app.services.pdf import PDFRenderError
@@ -323,6 +327,25 @@ async def llm_unavailable_handler(request: Request, exc: LLMUnavailable):
         "Sayısal analizler etkilenmez; sohbet ve anlatı özellikleri geçici olarak kapalı.",
         "llm_unavailable",
     )
+
+
+LLM_BUSY_RETRY_AFTER_SECONDS = 60  # a per-minute provider limit resets within it
+
+
+# The provider is rate limiting us (429) or kept failing after the retries: the same request works a little later.
+# It was a bare RuntimeError, so the user got the generic 500. The provider's own text is logged by type only.
+@app.exception_handler(LLMProviderBusy)
+async def llm_provider_busy_handler(request: Request, exc: LLMProviderBusy):
+    logger.warning("LLM provider busy on %s %s: status=%s %s", request.method, request.url.path, exc.status_code, exc_summary(exc))
+    limited = exc.status_code == 429
+    response = _service_unavailable(
+        ("Yapay zekâ sağlayıcısı şu an çok yoğun (istek sınırına ulaşıldı)." if limited
+         else "Yapay zekâ sağlayıcısı şu an yanıt vermiyor.")
+        + " Bir dakika kadar bekleyip yeniden deneyin. Sayısal analizler etkilenmez.",
+        "llm_rate_limited" if limited else "llm_provider_busy",
+    )
+    response.headers["Retry-After"] = str(LLM_BUSY_RETRY_AFTER_SECONDS)
+    return response
 
 
 @app.exception_handler(PDFRenderError)

@@ -1232,9 +1232,11 @@ async def _start_crons(ctx: dict[str, Any]) -> None:
 
 
 async def _stop_crons(ctx: dict[str, Any]) -> None:
+    from app.core.background import drain
     from app.scheduler import stop_scheduler
 
     stop_scheduler()
+    await drain()  # the model-call ledger rows of the last job are written in background tasks
 
 
 class WorkerSettings:
