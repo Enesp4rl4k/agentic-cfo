@@ -7,7 +7,21 @@
 # Encrypt for the two public hostnames, and a made-up hostname (`app.ci.internal`) can never get one. With
 # `local_certs` (via the CADDY_EXTRA_GLOBAL hook in deploy/Caddyfile) Caddy signs them with its own internal CA, which
 # the job then trusts. Nothing here touches the application's configuration or the preflight.
+#
+# The second CI-only change is WHERE Caddy's ports are published on the runner: 127.0.0.1 instead of every address.
+# Some GitHub-hosted runner VMs start with their own `outbound-proxy` listening on 127.0.0.2:443 (seen in run
+# 53040352043 with scripts/ci-port443-diag.sh). Linux refuses a wildcard bind (0.0.0.0:443, what "443:443" asks for)
+# while any single address holds that port, so `docker compose up` failed with "failed to bind host port
+# 0.0.0.0:443/tcp: address already in use" on those VMs and passed on the others. A bind to 127.0.0.1 alone does not
+# collide with 127.0.0.2, and the job only ever reaches Caddy through 127.0.0.1 (scripts/stack-ci.sh writes the two
+# hostnames into /etc/hosts with that address). The ports stay 80 and 443, so the redirect and TLS checks are unchanged.
+# `!override` replaces the list of docker-compose.prod.yml instead of appending to it (Compose 2.24+); production
+# never reads this file and keeps "80:80", "443:443", "443:443/udp".
 services:
   caddy:
     environment:
       CADDY_EXTRA_GLOBAL: local_certs
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+      - "127.0.0.1:443:443/udp"   # HTTP/3
