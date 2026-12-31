@@ -105,8 +105,16 @@ Vergiler Dahil Toplam Tutar
 
 def test_a_label_does_not_take_a_number_from_another_line():
     assert _total(COLUMNS) is None
-    assert _total("Genel Toplam\n10.000,00\n") is None
+    assert _total("Genel Toplam\nAçıklama\n10.000,00\n") is None
     assert _held(COLUMNS)
+
+
+def test_the_guess_for_a_block_layout_is_not_the_subtotal():
+    """Etiket bloğu + tutar bloğu: bekleyen satırın tahmini 10.000 (ara toplam) değil."""
+    tx = _tx(COLUMNS)
+    assert tx.amount_cents == 1_200_000 and needs_review(tx.confidence)
+    fields = extract_invoice_fields("Ara Toplam\nKDV\n10.000,00\n2.000,00\n")
+    assert fields["subtotal"] is None and fields["vat_amount"] is None
 
 
 # ── 3. para birimi tutarın önünde ─────────────────────────────────────────────
@@ -205,6 +213,127 @@ def test_the_guessed_amount_is_never_a_date():
 
 
 def test_an_invoice_with_only_dates_has_no_amount_to_guess():
-    stmt = _parse("Vade: 30.04.2024\n")
+    tx = _tx("Vade: 30.04.2024\n")
+    assert tx.amount_cents == 0
+
+
+# ── ikinci tur ────────────────────────────────────────────────────────────────
+# 1. Tutarı okunamayan fatura kaybolmaz: 0 tutarla, bekleyen kayıt olarak çıkar.
+
+UNREADABLE = [
+    "GENEL TOPLAM 15600 TL\n",
+    "GENEL TOPLAM 1180 TL\n",
+    "Hizmet 3 adet 5.200\nKDV 2.600\n",
+    "Genel Toplam: 1.180,5\n",
+    "Vade: 30.04.2024\n",
+    "",
+]
+
+
+@pytest.mark.parametrize("body", UNREADABLE)
+def test_an_invoice_whose_amount_cannot_be_read_is_still_a_row(body):
+    stmt = _parse(body)
+    assert len(stmt.transactions) == 1
+    tx = stmt.transactions[0]
+    assert tx.amount_cents == 0 and tx.amount_uncertain and needs_review(tx.confidence)
+    assert "[tutar]" in tx.confidence_note and "okunamadı" in tx.confidence_note
+    assert any("tutar" in w.lower() for w in stmt.parse_warnings)
+
+
+def test_the_unreadable_invoice_waits_and_is_never_booked_at_zero():
+    from app.services.ingest.hold import row_reasons, split_uncertain
+    from app.services.ingest.rows import _statement_to_transactions as to_rows
+
+    rows = to_rows(_parse("GENEL TOPLAM 15600 TL\n"))
+    assert len(rows) == 1 and rows[0]["zero_amount"] is True
+    assert {"amount_zero", "amount_uncertain"} <= set(row_reasons(rows[0]))
+    accepted, held = split_uncertain(rows)
+    assert accepted == [] and len(held) == 1
+
+
+def test_no_invoice_is_lost_from_a_multi_invoice_pdf():
+    from app.parsers.invoice import InvoiceBatchParser
+
+    text = (
+        "--- Page 1 ---\nSATIŞ FATURASI\nFatura No: FTR-001\nFatura Tarihi: 10.01.2024\nGenel Toplam: 5.000,00 TL\n"
+        "--- Page 2 ---\nSATIŞ FATURASI\nFatura No: FTR-002\nFatura Tarihi: 15.01.2024\nGENEL TOPLAM 15600 TL\n"
+        "--- Page 3 ---\nSATIŞ FATURASI\nFatura No: FTR-003\nFatura Tarihi: 20.01.2024\nGenel Toplam: 3.200,00 TL\n"
+    )
+    stmt = InvoiceBatchParser(own_vkn=SELLER).parse(text)
+    assert [(t.reference, t.amount_cents) for t in stmt.transactions] == [
+        ("FTR-001", 500_000), ("FTR-002", 0), ("FTR-003", 320_000),
+    ]
+    assert stmt.transactions[1].amount_uncertain
+
+
+def test_text_that_is_not_an_invoice_still_yields_nothing():
+    stmt = TurkishInvoiceParser(own_vkn=SELLER).parse("Sayın yetkili, ekte belgeleri bulabilirsiniz. Saygılarımızla.")
     assert stmt.transactions == []
-    assert any("amount" in w.lower() for w in stmt.parse_warnings)
+
+
+# 2. Etiketin hemen altındaki satır yalnız kendi tutarıysa güvenle okunur.
+
+@pytest.mark.parametrize(
+    ("body", "cents"),
+    [
+        ("Vergiler Dahil Toplam Tutar\n12.000,00 TL\nÖdenecek Tutar\n12.000,00 TL\n", 1_200_000),
+        ("Ödenecek Tutar :\n12.000,00 TL\n", 1_200_000),
+        ("Genel Toplam\n15.600 TL\n", 1_560_000),
+        ("Genel Toplam\n\n₺ 15.600,00\n", 1_560_000),
+        ("Mal Hizmet Toplam Tutarı\n10.000,00 TL\nVergiler Dahil Toplam Tutar\n12.000,00 TL\n", 1_200_000),
+    ],
+)
+def test_a_label_directly_above_its_own_amount_is_read(body, cents):
+    tx = _tx(body)
+    assert tx.amount_cents == cents and not needs_review(tx.confidence)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Genel Toplam\n15.600\nHizmet 1 adet 15.600,00\n",       # para birimi yok: miktar olabilir
+        "Genel Toplam\n3 adet 15.600,00 TL\n",                    # satır yalnız tutar değil
+        "Genel Toplam\nÖdenecek Tutar\n15.600,00 TL\n12.000,00 TL\n",   # etiket bloğu
+    ],
+)
+def test_when_the_line_below_is_not_plainly_the_amount_the_row_is_held(body):
+    assert _held(body)
+
+
+# 3. Yaygın etiketler ve ayraçlar.
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("Toplam Tutar: 15.600,00 TL", 15600.00),
+        ("Toplam Tutar: 15.600 TL", 15600.00),
+        ("Genel Toplam Tutar: 15.600,00 TL", 15600.00),
+        ("Genel Toplam Tutarı 15.600,00", 15600.00),
+        ("Genel Toplam TL: 1.180,00", 1180.00),
+        ("Genel Toplam TL 1.180,00", 1180.00),
+        ("Ödenecek Net Tutar: 11.000,00 TL", 11000.00),
+        ("Genel Toplam | 15.600,00 TL", 15600.00),
+        ("Genel Toplam - 15.600,00 TL", 15600.00),
+        ("Ödenecek Tutar | 11.000,00", 11000.00),
+    ],
+)
+def test_common_labels_and_separators_are_recognised(line, expected):
+    assert _total(line + "\n") == pytest.approx(expected)
+    tx = _tx(line + "\n")
+    assert not needs_review(tx.confidence)
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Mal Hizmet Toplam Tutarı: 10.000,00", "İskonto Toplam Tutarı: 500,00", "Hesaplanan KDV Toplam Tutarı: 2.000,00"],
+)
+def test_toplam_tutar_of_something_else_is_still_not_the_total(line):
+    assert _total(line + "\n") is None
+
+
+# 4. Sıfır ödeme bekletme nedeni değil.
+
+def test_a_zero_payment_does_not_hold_the_invoice():
+    tx = _tx("Genel Toplam: 12.000,00 TL\nÖdenen Tutar: 0,00 TL\nÖdenecek Tutar: 12.000,00 TL\n")
+    assert tx.amount_cents == 1_200_000 and not needs_review(tx.confidence)
+    assert _held("Genel Toplam: 12.000,00 TL\nÖdenen Tutar: 0,01 TL\nÖdenecek Tutar: 11.999,99 TL\n")

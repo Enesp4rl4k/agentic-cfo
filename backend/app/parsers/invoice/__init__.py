@@ -285,10 +285,16 @@ class TurkishInvoiceParser(BankParser):
                 )
 
         if amount_cents is None:
-            statement.parse_warnings.append(
-                "Could not extract amount from invoice — transaction skipped"
-            )
-            return statement
+            if not (fields.get("invoice_no") or TurkishInvoiceParser.can_parse(text)):
+                statement.parse_warnings.append(
+                    "Could not extract amount from invoice — transaction skipped"
+                )
+                return statement
+            # An invoice whose amount cannot be read is still an invoice: it leaves the
+            # parser as a row at 0, which is held (never booked at 0) until a person types
+            # the amount. Dropping it lost the document without a trace.
+            amount_cents = 0
+            amount_basis = "fatura tutarı okunamadı — tutarı bir kişi girmeli"
 
         # Parse date
         parsed_date = None

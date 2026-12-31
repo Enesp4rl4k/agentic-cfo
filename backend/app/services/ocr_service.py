@@ -526,12 +526,13 @@ def extract_invoice_fields(text: str) -> dict[str, Any]:
         fields["total_amount"] = total
         fields["total_ambiguous"] = doubtful
 
-    # VAT amount — labeled KDV amounts
+    # VAT amount — labeled KDV amounts. Label and figure on ONE line: a label never takes the
+    # number of another line (a block of labels above a block of amounts).
     vat_patterns = [
-        rf"(?:Toplam\s*KDV|KDV\s*Tutarı|VAT\s*Amount)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
-        rf"(?:Katma\s*Değer\s*Vergisi)[:\s]*{_AMT}",
+        rf"(?:Toplam\s*KDV|KDV\s*Tutarı|VAT\s*Amount)[: \t]*(?:TL|TRY|₺)?[ \t]*{_AMT}",
+        rf"(?:Katma\s*Değer\s*Vergisi)[: \t]*{_AMT}",
         # "KDV (%20):   1.300,00" pattern
-        rf"KDV\s*\(%\d+\)\s*[:\s]*{_AMT}",
+        rf"KDV\s*\(%\d+\)[: \t]*{_AMT}",
     ]
     for pat in vat_patterns:
         m = re.search(pat, text, re.IGNORECASE)
@@ -543,9 +544,9 @@ def extract_invoice_fields(text: str) -> dict[str, Any]:
 
     # Subtotal (KDV hariç)
     sub_patterns = [
-        rf"(?:Mal\s*Hizmet\s*(?:Toplam\s*)?Tutarı|KDV\s*Hariç\s*Toplam)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
-        rf"(?:Ara\s*Toplam)[:\s]*{_AMT}",
-        rf"(?:Subtotal)[:\s]*(?:TL|TRY|₺)?[\s]*{_AMT}",
+        rf"(?:Mal\s*Hizmet\s*(?:Toplam\s*)?Tutarı|KDV\s*Hariç\s*Toplam)[: \t]*(?:TL|TRY|₺)?[ \t]*{_AMT}",
+        rf"(?:Ara\s*Toplam)[: \t]*{_AMT}",
+        rf"(?:Subtotal)[: \t]*(?:TL|TRY|₺)?[ \t]*{_AMT}",
     ]
     for pat in sub_patterns:
         m = re.search(pat, text, re.IGNORECASE)

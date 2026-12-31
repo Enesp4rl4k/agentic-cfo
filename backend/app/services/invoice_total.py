@@ -44,21 +44,21 @@ def parse_amount(raw: str) -> float | None:
 # else tax-inclusive total). "Amount Due" is what is LEFT to pay: it comes after the
 # total, so a part-paid invoice is not booked at its balance.
 _TOTAL_LABELS = (
-    r"Ödenecek\s*Tutar[ıi]?",
-    r"(?:Vergiler|KDV)\s*Dahil\s*Toplam(?:\s*Tutar[ıi]?)?|Genel\s*Toplam|Total\s*Amount",
+    r"Ödenecek\s*(?:Net\s*)?Tutar[ıi]?",
+    r"(?:(?:Vergiler|KDV)\s*Dahil\s*Toplam|Genel\s*Toplam)(?:\s*Tutar[ıi]?)?|Total\s*Amount",
     r"Amount\s*Due|Balance\s*Due",
-    # A bare "TOPLAM": only when nothing around it names something else (_NOT_A_TOTAL).
-    r"(?<![^\W\d_])TOPLAM(?![^\W\d_])",
+    # A bare "TOPLAM" / "Toplam Tutar": only when nothing around it names something else (_NOT_A_TOTAL).
+    r"(?<![^\W\d_])TOPLAM(?:\s*Tutar[ıi]?)?(?![^\W\d_])",
 )
 _BARE_TOTAL = len(_TOTAL_LABELS) - 1
 # A "toplam" that also says one of these is a discount, a tax, a base, a subtotal or a
 # balance carried over: "İskonto Toplam: 50.000,00" is not what the invoice comes to.
 _NOT_A_TOTAL = (
     "iskonto", "indirim", "kdv", "matrah", "tevkifat", "vergi", "ara toplam", "haric", "stopaj",
-    "devreden", "bakiye", "sayfa toplam",
+    "devreden", "bakiye", "sayfa toplam", "mal hizmet",
 )
-# The invoice shows a payment already made: which figure is "the" amount is a person's call.
-_SHOWS_A_PAYMENT = re.compile(r"Amount\s*Paid|Ödenen\s*Tutar|Ödenen\s*:|Tahsil\s*Edilen", re.IGNORECASE)
+# The invoice shows a payment already made (more than zero): which figure is "the" amount is a person's call.
+_PAYMENT_MADE = re.compile(r"(?:Amount\s*Paid|Ödenen\s*Tutar[ıi]?|Ödenen|Tahsil\s*Edilen)(?P<rest>[^\n]*)", re.IGNORECASE)
 _CURRENCY_CODE = {"tl": "TRY", "try": "TRY", "₺": "TRY", "usd": "USD", "$": "USD", "eur": "EUR", "€": "EUR",
                   "gbp": "GBP", "£": "GBP"}
 _CUR_TOKEN = r"(?:TL|TRY|USD|EUR|GBP)(?![^\W\d_])|[₺$€£]"
@@ -66,9 +66,17 @@ _CUR_TOKEN = r"(?:TL|TRY|USD|EUR|GBP)(?![^\W\d_])|[₺$€£]"
 _WITH_KURUS = r"\d{1,3}(?:,\d{3})+\.\d{2}|\d{1,3}(?:\.\d{3})*,\d{2}|\d+[.,]\d{2}"
 _WHOLE_LIRA = r"\d{1,3}(?:\.\d{3})+"
 _NUMBER = re.compile(rf"(?<![\d.,])(?:(?P<kurus>{_WITH_KURUS})|(?P<whole>{_WHOLE_LIRA}))(?![.,]?\d)")
-# Between the label and its figure: punctuation, a bracketed note ("(TL)", "(KDV Dahil)"), a currency.
+# Between the label and its figure: punctuation ("|" and " - " too), a bracketed note
+# ("(TL)", "(KDV Dahil)"), a currency.
+_SEP = r"(?:\s[-–]\s|[\s:.=|])*"
 _AFTER_LABEL = re.compile(
-    rf"[\s:.=]*(?:\((?P<note>[^)\d]*)\))?[\s:.=]*(?P<before>{_CUR_TOKEN})?\s*", re.IGNORECASE
+    rf"{_SEP}(?:\((?P<note>[^)\d]*)\))?{_SEP}(?P<before>{_CUR_TOKEN})?{_SEP}", re.IGNORECASE
+)
+# A line that is nothing but one amount of money: "12.000,00 TL", "₺ 15.600,00", "15.600 TL".
+_LONE_AMOUNT = re.compile(
+    rf"\s*(?:(?:{_CUR_TOKEN})\s*(?:{_WITH_KURUS}|{_WHOLE_LIRA})|(?:{_WITH_KURUS}|{_WHOLE_LIRA})\s*(?:{_CUR_TOKEN})"
+    rf"|(?:{_WITH_KURUS}))\s*$",
+    re.IGNORECASE,
 )
 _CUR_IN_NOTE = re.compile(rf"(?<![^\W\d_])(?:{_CUR_TOKEN})", re.IGNORECASE)
 _CUR_AFTER = re.compile(rf"\s*(?P<after>{_CUR_TOKEN})", re.IGNORECASE)
@@ -136,10 +144,34 @@ def _amount_after_label(rest: str) -> tuple[float | None, str | None, bool]:
     return money[0] / 100, _CURRENCY_CODE.get(token.lower()) if token else None, several_amounts
 
 
+def _shows_a_payment(text: str) -> bool:
+    """A payment of more than zero is printed on the invoice ("Ödenen Tutar: 0,00" is none)."""
+    for m in _PAYMENT_MADE.finditer(text):
+        amount, _, _ = _amount_after_label(m.group("rest"))
+        if amount:
+            return True
+    return False
+
+
+def _amount_below(lines: list[str], i: int) -> tuple[float | None, str | None, bool]:
+    """The amount of a label that stands alone on line `i`, from the line right below it.
+
+    Only when that line is nothing but one amount of money AND the line after it is not
+    another bare amount: "label / amount / label / amount" is read, a block of labels
+    followed by a block of amounts is not (nobody can say which figure is whose).
+    """
+    below = [line for line in lines[i + 1:] if line.strip()][:2]
+    if not below or not _LONE_AMOUNT.match(below[0]):
+        return None, None, False
+    if len(below) > 1 and _LONE_AMOUNT.match(below[1]):
+        return None, None, True
+    return _amount_after_label(below[0])
+
+
 def invoice_total(text: str, currency: str | None) -> tuple[float | None, bool]:
     """(the invoice total or None, doubtful). Doubtful = a person must confirm the amount."""
     lines = text.splitlines()
-    doubtful = bool(_SHOWS_A_PAYMENT.search(text))
+    doubtful = _shows_a_payment(text)
     for tier, label in enumerate(_TOTAL_LABELS):
         found: list[tuple[float, str | None]] = []
         for i, line in enumerate(lines):
@@ -158,6 +190,9 @@ def invoice_total(text: str, currency: str | None) -> tuple[float | None, bool]:
                 elif "haric" in _folded(rest):
                     continue
                 amount, cur, unsure = _amount_after_label(rest)
+                label_alone = not line[:m.start()].strip() or tier != _BARE_TOTAL
+                if amount is None and not unsure and label_alone and not _AFTER_LABEL.sub("", rest, count=1).strip():
+                    amount, cur, unsure = _amount_below(lines, i)
                 doubtful = doubtful or unsure
                 if amount is not None and amount > 10:
                     found.append((amount, cur))
