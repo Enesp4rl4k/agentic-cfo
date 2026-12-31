@@ -165,7 +165,15 @@ async def ws_alerts(
     finally:
         if heartbeat_task:
             heartbeat_task.cancel()
-        await manager.disconnect(org_id, ws)
+        try:
+            await manager.disconnect(org_id, ws)
+        finally:
+            if heartbeat_task:
+                # Wait for the cancelled heartbeat: it may be in the middle of its database question, and giving that
+                # connection back takes a few turns of the loop. Left behind, it was cancelled a second time when
+                # the loop closed, while still handing the connection back (the pool's "Exception terminating
+                # connection" / "during reset" ERROR). Its own cancellation is the expected result, not an error.
+                await asyncio.gather(heartbeat_task, return_exceptions=True)
         logger.debug("WSAlerts: disconnected user=%s org=%s", user_id, org_id)
 
 
