@@ -11,6 +11,7 @@ the API, the process that should answer users, did the nightly batch work.
 """
 from __future__ import annotations
 
+import inspect
 from pathlib import Path
 from typing import Any
 
@@ -109,7 +110,12 @@ def test_maintenance_worker_never_runs_crons() -> None:
     from app.worker import MaintenanceWorkerSettings, _start_maintenance
 
     assert getattr(MaintenanceWorkerSettings, "on_startup", None) is _start_maintenance
-    assert getattr(MaintenanceWorkerSettings, "on_shutdown", None) is None
+    # Its shutdown only waits for the record rows still being written (run_cfo_pipeline's llm-call-log): this was
+    # pinned to None, which said "no scheduler to stop" and also meant those rows were dropped on a deploy.
+    from app.worker import _drain_records
+
+    assert getattr(MaintenanceWorkerSettings, "on_shutdown", None) is _drain_records
+    assert "scheduler" not in inspect.getsource(_drain_records)
 
 
 def test_main_lifespan_starts_scheduler_as_api() -> None:

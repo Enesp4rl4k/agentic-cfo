@@ -84,3 +84,14 @@ async def test_an_empty_job_has_no_totals(client):
     job = await _job(client, org, uid, [])
     data = (await client.get(f"/api/v1/analysis/{job}/transactions", headers=h)).json()["data"]
     assert (data["total"], data["totals"], data["truncated"]) == (0, [], False)
+
+
+@pytest.mark.asyncio
+async def test_one_currency_written_in_two_cases_is_one_currency_for_the_headline(client):
+    """`TRY` x2 + `try` x3 against `USD` x4: counted apart, the lower-case rows replaced the others and USD led."""
+    h, org, uid = await _org(client, "tx-case@x.com")
+    rows = [*[(d, "income", 100_00, "TRY") for d in range(2)], *[(d, "income", 100_00, "try") for d in range(2, 5)],
+            *[(d, "income", 100_00, "USD") for d in range(5, 9)]]
+    job = await _job(client, org, uid, rows)
+    base = (await client.get(f"/api/v1/analysis/{job}/transactions", headers=h)).json()["data"]["base"]
+    assert (base["state"], base["dominant"], base["present"]) == ("ambiguous", "TRY", {"TRY": 5, "USD": 4})

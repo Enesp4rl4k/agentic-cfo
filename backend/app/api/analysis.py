@@ -548,12 +548,9 @@ async def list_transactions(
     from app.services.ledger import confirmed_base_of
     from app.services.transaction_totals import job_currency_totals
 
-    job_counts = {
-        str(c): int(n) for c, n in (await db.execute(
-            select(Transaction.currency, func.count()).where(Transaction.job_id == job_id)
-            .group_by(Transaction.currency)
-        )).all()
-    }
+    totals = await job_currency_totals(db, job_id)  # every row of the job, never just this page
+    # One currency is one vote however it was written: "TRY" and "try" counted apart replaced each other.
+    job_counts = {line["currency"]: line["rows"] for line in totals}
     base = effective_base(await confirmed_base_of(db, str(job.org_id)) if job.org_id else None, job_counts)
 
     return {
@@ -562,7 +559,7 @@ async def list_transactions(
             "limit": limit,
             "offset": offset,
             "base": base.as_dict(),
-            "totals": await job_currency_totals(db, job_id),  # every row of the job, never just this page
+            "totals": totals,
             "truncated": offset > 0 or len(txs) < total,      # the page is not the whole list: the screen says so
             "transactions": [
                 {

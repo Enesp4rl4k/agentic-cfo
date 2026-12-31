@@ -96,9 +96,10 @@ async def test_drain_waits_only_for_record_tasks_and_never_past_its_limit(caplog
     assert await background.drain(timeout=0.05) == 0                   # nothing in flight: returns at once
 
 
-async def test_the_worker_shutdown_drains_too(monkeypatch) -> None:
+@pytest.mark.parametrize("worker", ["WorkerSettings", "MaintenanceWorkerSettings"])
+async def test_the_worker_shutdown_drains_too(monkeypatch, worker) -> None:
     import app.scheduler as scheduler
-    from app.worker import WorkerSettings
+    import app.worker as worker_module
 
     monkeypatch.setattr(scheduler, "stop_scheduler", lambda: None)
     written: list[str] = []
@@ -108,7 +109,7 @@ async def test_the_worker_shutdown_drains_too(monkeypatch) -> None:
         written.append("llm")
 
     background.spawn(write(), name="llm-call-log")
-    await WorkerSettings.on_shutdown({})
+    await getattr(worker_module, worker).on_shutdown({})
     assert written == ["llm"]
 
 

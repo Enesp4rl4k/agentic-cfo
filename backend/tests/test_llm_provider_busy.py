@@ -32,10 +32,18 @@ class _Boom:
         raise self.exc
 
 
+class APIConnectionError(Exception):
+    """Named like the SDK's own: no HTTP status, the provider was never reached."""
+
+
 @pytest.mark.parametrize(("exc", "status", "busy"), [
     (_HTTPError(PROVIDER_TEXT, 429), 429, True),
+    (_HTTPError(PROVIDER_TEXT, 408), 408, True),
+    (_HTTPError(PROVIDER_TEXT, 500), 500, True),
     (_HTTPError(PROVIDER_TEXT, 503), 503, True),
     (TimeoutError(), None, True),
+    (ConnectionError(PROVIDER_TEXT), None, True),
+    (APIConnectionError(PROVIDER_TEXT), None, True),
     (_HTTPError(PROVIDER_TEXT, 400), 400, False),   # refused, not busy: stays LLMUnavailable, as before
 ])
 async def test_the_gateway_names_a_busy_provider(monkeypatch, exc, status, busy) -> None:
@@ -81,6 +89,46 @@ async def test_chat_with_a_busy_provider_is_a_retryable_503(monkeypatch, exc, co
     assert "yeniden deneyin" in body["error"] and "Sayısal analizler etkilenmez" in body["error"]
     for leak in ("SECRET123", "CANARY", "Rate limit", "attempts"):
         assert leak not in res.text
+
+
+@pytest.mark.parametrize("exc", [ValueError(PROVIDER_TEXT), TypeError(PROVIDER_TEXT), KeyError("choices")])
+async def test_our_own_defect_is_not_called_a_busy_provider(monkeypatch, exc) -> None:
+    """A reply we could not parse or a bug of ours is not "wait a minute": the plain RuntimeError as before."""
+    from app.platform import model_gateway as mg
+
+    async with open_world(monkeypatch, Recorder(), tenant=True):
+        monkeypatch.setattr(mg, "_build_client", lambda cfg, temperature, max_tokens: _Boom(exc))
+        monkeypatch.setattr(mg, "_persist_call_log", lambda **kw: None)
+        with pytest.raises(RuntimeError) as caught:
+            await mg.complete(task="deep_analysis", prompt="özet", max_attempts=1)
+    assert type(caught.value) is RuntimeError and caught.value.llm_audited is True  # type: ignore[attr-defined]
+
+
+async def test_our_own_defect_in_chat_stays_a_500_logged_as_an_error(monkeypatch, caplog) -> None:
+    import logging
+
+    from httpx import ASGITransport, AsyncClient
+
+    from app import database
+    from app.config import get_settings
+    from app.main import app
+    from app.platform import model_gateway as mg
+
+    monkeypatch.setattr(get_settings(), "openai_api_key", "sk-test-not-a-placeholder-0123456789")
+    monkeypatch.setattr(mg, "LLM_CALL_BACKOFF_BASE_SECONDS", 0)
+    monkeypatch.setattr(mg, "_build_client", lambda cfg, temperature, max_tokens: _Boom(ValueError(PROVIDER_TEXT)))
+    monkeypatch.setattr(mg, "_persist_call_log", lambda **kw: None)
+    async with bellek_istemcisi() as client:
+        monkeypatch.setattr(database, "session_factory", lambda: client._maker)
+        headers, org_id, _ = await kullanici(client, "kusur@example.com")
+        job_id = await _job_with_dashboard(client, org_id)
+        transport = ASGITransport(app=app, raise_app_exceptions=False)   # what a real server answers
+        with caplog.at_level(logging.ERROR, logger="app.main"):
+            async with AsyncClient(transport=transport, base_url="http://test") as real:
+                res = await real.post(f"/api/v1/chat/job/{job_id}", headers=headers, json=QUESTION)
+    assert res.status_code == 500 and "Retry-After" not in res.headers
+    assert any("UNHANDLED" in r.getMessage() for r in caplog.records)
+    assert "SECRET123" not in res.text
 
 
 def test_the_handler_is_registered() -> None:

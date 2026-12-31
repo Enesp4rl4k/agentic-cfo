@@ -44,6 +44,7 @@ from app.platform.model_catalog import (
     config_for_tier,
     cost_usd,
     http_status,
+    is_provider_busy,
     is_provider_rejection,
     llm_config_report,
     select_model,
@@ -95,7 +96,8 @@ class LLMBudgetExceeded(LLMUnavailable):
 # ── Result type ──────────────────────────────────────────────────────────────
 
 class LLMProviderBusy(RuntimeError):
-    """The provider kept failing after the retries: rate limited (429), a 5xx or a timeout. Not an `LLMUnavailable`:
+    """The provider kept failing after the retries: 408, 429, a 5xx, a timeout or no connection (`is_provider_busy`;
+    any other failure stays the plain RuntimeError it was, a 500 logged at ERROR). Not an `LLMUnavailable`:
     callers that catch `Exception` for their fallback are unchanged; the API answers a retryable 503 (main.py)."""
 
     def __init__(self, message: str, status_code: int | None = None) -> None:
@@ -423,8 +425,10 @@ async def complete(
                     span.set_attribute("llm.ok", False)
                 except Exception:
                     pass
+                text = f"LLM call failed after {attempts} attempts: {exc}"
                 failed: Exception = (LLMUnavailable(f"LLM provider rejected model {cfg.model_id}: {exc}") if rejected
-                                     else LLMProviderBusy(f"LLM call failed after {attempts} attempts: {exc}", http_status(exc)))
+                                     else LLMProviderBusy(text, http_status(exc)) if is_provider_busy(exc)
+                                     else RuntimeError(text))  # ours, or an unreadable reply: a 500 somebody sees
                 failed.llm_audited = True  # type: ignore[attr-defined]  # its row is written: callers write none
                 raise failed from exc
 

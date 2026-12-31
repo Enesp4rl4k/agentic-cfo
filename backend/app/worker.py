@@ -1231,12 +1231,18 @@ async def _start_crons(ctx: dict[str, Any]) -> None:
     monday_email_queue.register("worker")  # nothing while MONDAY_EMAIL_ENABLED is off
 
 
-async def _stop_crons(ctx: dict[str, Any]) -> None:
+async def _drain_records(ctx: dict[str, Any]) -> None:
+    """The model-call ledger rows of the last job are written in background tasks: wait for them before the loop goes."""
     from app.core.background import drain
+
+    await drain()
+
+
+async def _stop_crons(ctx: dict[str, Any]) -> None:
     from app.scheduler import stop_scheduler
 
     stop_scheduler()
-    await drain()  # the model-call ledger rows of the last job are written in background tasks
+    await _drain_records(ctx)
 
 
 class WorkerSettings:
@@ -1287,6 +1293,7 @@ class MaintenanceWorkerSettings:
     # run_review_continuation reaches run_cfo_pipeline (post_completion): build the saver at startup, off the event
     # loop, so production stops here and not inside a job (no crons in this worker type).
     on_startup = _start_maintenance
+    on_shutdown = _drain_records     # no scheduler here; run_cfo_pipeline's llm-call-log rows are still being written
 
     # A plain attribute: arq reads the settings class's `__dict__`, so a classmethod here is handed over as the raw
     # descriptor and `create_pool` fails with "'classmethod' object has no attribute 'host'" (the worker never started).

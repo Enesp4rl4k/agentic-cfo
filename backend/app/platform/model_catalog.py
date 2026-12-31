@@ -219,3 +219,17 @@ def is_provider_rejection(exc: BaseException) -> bool:
     cannot help. 408 and 429 are transient and stay retryable."""
     status = http_status(exc)
     return status is not None and 400 <= status < 500 and status not in (408, 429)
+
+
+_UNREACHABLE = frozenset({"TimeoutException", "TransportError", "ConnectionError", "TimeoutError",
+                          "APIConnectionError", "APITimeoutError"})
+
+
+def is_provider_busy(exc: BaseException) -> bool:
+    """The provider could not answer right now and the same request may work later: 408, 429, a 5xx, a timeout or
+    a connection that failed (named by class, so no SDK is imported). Anything else that is not a 4xx (a reply we
+    could not parse, a defect of ours) is NOT this: it must stay an error somebody sees."""
+    status = http_status(exc)
+    if status is not None:
+        return status in (408, 429) or status >= 500
+    return isinstance(exc, TimeoutError | ConnectionError) or bool(_UNREACHABLE & {c.__name__ for c in type(exc).__mro__})
