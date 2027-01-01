@@ -13,6 +13,7 @@ import time
 
 import pytest
 
+from app.agents import anomaly_agent
 from app.agents.anomaly_agent import (
     DUPLICATE_WINDOW_DAYS,
     IQR_MULTIPLIER,
@@ -21,6 +22,11 @@ from app.agents.anomaly_agent import (
     detect_duplicates,
     detect_unusual_amounts,
 )
+
+SCALING_ROWS = 1500
+# 4x the rows: ~4 when linear, ~16 when quadratic. 6 sits far from both.
+MAX_GROWTH_FOR_4X_ROWS = 6.0
+HANG_SECONDS = 20.0
 
 
 def _percentile(xs: list[float], q: float) -> float:
@@ -98,13 +104,67 @@ def test_identical_amounts_are_not_outliers():
     assert detect_unusual_amounts(txs) == []
 
 
-def test_a_real_sized_statement_is_fast():
+class _CountedRow(dict):
+    """A statement row that counts how often a detector reads a field."""
+
+    reads = 0
+
+    def get(self, key, default=None):
+        _CountedRow.reads += 1
+        return super().get(key, default)
+
+    def __getitem__(self, key):
+        _CountedRow.reads += 1
+        return super().__getitem__(key)
+
+
+def _work(n: int, monkeypatch) -> int:
+    """Units of work both detectors do on an n-row statement.
+
+    Counted, not timed: every field read of a row, every value handed to the
+    category statistics, every date comparison. A runner that is five times
+    slower does exactly the same number of them.
+    """
+    work = 0
+    scores, days = anomaly_agent._category_scores, anomaly_agent._days_between
+
+    def counted_scores(values):
+        nonlocal work
+        work += len(values)
+        return scores(values)
+
+    def counted_days(a, b):
+        nonlocal work
+        work += 1
+        return days(a, b)
+
+    monkeypatch.setattr(anomaly_agent, "_category_scores", counted_scores)
+    monkeypatch.setattr(anomaly_agent, "_days_between", counted_days)
+    txs = [_CountedRow(t, type="expense") for t in _statement(n, 1)]
+    _CountedRow.reads = 0
+    detect_unusual_amounts(txs)
+    detect_duplicates(txs)
+    monkeypatch.undo()
+    return work + _CountedRow.reads
+
+
+def test_work_grows_with_the_rows_not_their_square(monkeypatch):
+    # Recomputing a category for each of its rows, or comparing each payment
+    # with every earlier one, was over a minute on 6,000 rows. Four times the
+    # rows is four times the work when linear and sixteen times when n².
+    small, large = _work(SCALING_ROWS, monkeypatch), _work(4 * SCALING_ROWS, monkeypatch)
+    assert small > SCALING_ROWS, "the counters saw no work — the hooks no longer reach the detectors"
+    assert large / small < MAX_GROWTH_FOR_4X_ROWS, (small, large)
+
+
+def test_a_real_sized_statement_does_not_hang():
     txs = _statement(6000, 1)
     for t in txs:
         t["type"] = "expense"
     started = time.perf_counter()
     detect_unusual_amounts(txs)
     detect_duplicates(txs)
-    # Was over a minute. Linear work on 6,000 rows is milliseconds; the bound
-    # leaves room for a slow CI machine and none for n².
-    assert time.perf_counter() - started < 1.0
+    # A safety net, not the measurement: the work count above proves the
+    # growth. Linear is milliseconds, the n² version was over a minute; a
+    # loaded CI runner took 1.24 s against the old 1.0 s bound.
+    assert time.perf_counter() - started < HANG_SECONDS
