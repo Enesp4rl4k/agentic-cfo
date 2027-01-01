@@ -93,6 +93,10 @@ export interface TransactionsPage {
   offset: number;
   /** The effective base for this job's currencies (backend `effective_base`). */
   base?: { state: string; currency: string | null; confirmed: boolean; dominant: string | null; present: Record<string, number>; confirm_path: string };
+  /** Every row of the job per currency (kuruş), whatever the page holds; missing on an older backend. */
+  totals?: { currency: string; cash_in_cents: number; cash_out_cents: number; rows: number }[];
+  /** The page is not the whole list (`total` says how many rows the job has). */
+  truncated?: boolean;
   transactions: (Transaction & { id: string })[];
 }
 

@@ -143,16 +143,24 @@ export default function TransactionsPage() {
   const locale = org?.locale || "tr-TR";
   const sumOf = (rows: typeof allTransactions, type: string) =>
     rows.filter((t) => t.type === type).reduce((s, t) => s + t.amount_cents, 0);
-  const inBase = headline ? allTransactions.filter((t) => currencyOf(t) === headline) : [];
+  // The totals of EVERY row of the job come from the backend (`totals`, one grouped query). The page holds at most
+  // one page of rows: adding those up gave the total of the page under a heading that read as the job's. Only an
+  // older backend without `totals` falls back to the rows that arrived, and the notice below then says so.
+  const fromRows: OtherCurrency[] = [...new Set(allTransactions.map(currencyOf).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b))
+    .map((currency) => {
+      const rows = allTransactions.filter((t) => currencyOf(t) === currency);
+      return { currency, cash_in_cents: sumOf(rows, "income"), cash_out_cents: sumOf(rows, "expense"), rows: rows.length };
+    });
+  const perCurrency: OtherCurrency[] = data!.totals ? data!.totals.filter((line) => line.currency) : fromRows;
+  const baseLine = headline ? perCurrency.find((line) => line.currency === headline) : undefined;
   // No row in the headline currency is "nothing to add up", which is not a total of zero: the strip says so with a dash.
-  const hasBaseRows = inBase.length > 0;
-  const totalIn = sumOf(inBase, "income") / 100;
-  const totalOut = sumOf(inBase, "expense") / 100;
-  const currenciesPresent = [...new Set(allTransactions.map(currencyOf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const perCurrency: OtherCurrency[] = currenciesPresent.map((currency) => {
-    const rows = allTransactions.filter((t) => currencyOf(t) === currency);
-    return { currency, cash_in_cents: sumOf(rows, "income"), cash_out_cents: sumOf(rows, "expense"), rows: rows.length };
-  });
+  const hasBaseRows = (baseLine?.rows ?? 0) > 0;
+  const totalIn = (baseLine?.cash_in_cents ?? 0) / 100;
+  const totalOut = (baseLine?.cash_out_cents ?? 0) / 100;
+  // The job has more rows than this list: said in words, never left to be noticed.
+  const jobRows = Math.max(data!.total ?? 0, allTransactions.length);
+  const listIsPartial = jobRows > allTransactions.length;
   const otherCurrencies = perCurrency.filter((c) => c.currency !== headline);
   const money = (value: number, currency: string | null = headline) => formatCurrency(value, currency || null, locale);
   const rowMoney = (cents: number, tx: { currency?: string | null }) => money(cents / 100, currencyOf(tx) || null);
@@ -168,7 +176,7 @@ export default function TransactionsPage() {
           <p className="mt-0.5 text-sm text-muted-foreground">
             {hasFilter
               ? tp.countFiltered.replace("{shown}", String(filtered.length)).replace("{total}", String(allTransactions.length))
-              : tp.count.replace("{count}", String(allTransactions.length))}
+              : tp.count.replace("{count}", String(jobRows))}
             {!hasFilter && ` · ${tp.editHint}`}
           </p>
         </div>
@@ -221,6 +229,13 @@ export default function TransactionsPage() {
           </button>
         </div>
       </div>
+      {listIsPartial && (
+        <p className="text-xs text-amber-400" role="status" data-testid="transactions-truncated">
+          {(data!.totals ? tp.partialList : tp.partialListOldTotals)
+            .replace("{total}", String(jobRows))
+            .replace("{shown}", String(allTransactions.length))}
+        </p>
+      )}
       <BaseCurrencyNotice state={base?.state} base={headline} confirmPath={base?.confirm_path} />
       {headline ? (
         <OtherCurrencyLines items={otherCurrencies} base={headline} kind="cash" ratios />
