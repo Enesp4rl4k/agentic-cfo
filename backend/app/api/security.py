@@ -5,6 +5,7 @@ SEC-4 Endpoint'ler:
   GET /security/audit-report         → Audit log özeti (zaman aralığı, kullanıcı bazlı)
   GET /security/audit-export         → CSV export (SOC2 kanıtı için)
   GET /security/audit-events         → Filtrelenmiş audit log listesi
+  Üçü de yalnız platform operatörüne açıktır: audit_logs şirket ayırmaz.
 
 SEC-5 Endpoint'ler:
   GET  /security/ip-whitelist        → Org'un IP whitelist'ini oku
@@ -49,16 +50,16 @@ async def list_audit_events(
     action:     str | None = None,
     from_date:  str | None = None,
     to_date:    str | None = None,
-    current_user: User = Depends(get_current_user),
+    _operator:    User = Depends(require_platform_operator),
     db:           AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """
     SOC2 CC7.2: Audit log listesi.
-    Admin/Owner rolü gerektirir.
-    """
-    if await acting_role(db, current_user) not in ("owner", "admin"):
-        raise HTTPException(status_code=403, detail="Sadece admin ve owner erişebilir")
 
+    Yalnız platform operatörü. `audit_logs` satırlarında şirket yoktur: liste
+    bütün şirketlerin kullanıcı e-postası, IP ve istek yolunu içerir; bir
+    şirketin sahibi ya da yöneticisi operatör değildir.
+    """
 
     from app.models.audit_log import AuditLog
 
@@ -113,14 +114,13 @@ async def list_audit_events(
 @router.get("/security/audit-export")
 async def export_audit_csv(
     days:         int   = Query(30, le=365, description="Son kaç günü export et"),
-    current_user: User  = Depends(get_current_user),
+    _operator:    User  = Depends(require_platform_operator),
     db:           AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     """
     SOC2 kanıtı için audit log CSV export.
+    Yalnız platform operatörü (bütün şirketlerin satırları).
     """
-    if await acting_role(db, current_user) not in ("owner", "admin"):
-        raise HTTPException(status_code=403, detail="Sadece admin ve owner erişebilir")
 
     from app.models.audit_log import AuditLog
 
@@ -169,15 +169,14 @@ async def export_audit_csv(
 @router.get("/security/audit-report")
 async def audit_summary_report(
     days:         int  = Query(7, le=90),
-    current_user: User = Depends(get_current_user),
+    _operator:    User = Depends(require_platform_operator),
     db:           AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """
     SOC2 güvenlik özet raporu.
     Son N günün aktivite özeti.
+    Yalnız platform operatörü (sayılar platformun tamamına aittir).
     """
-    if await acting_role(db, current_user) not in ("owner", "admin"):
-        raise HTTPException(status_code=403, detail="Sadece admin ve owner erişebilir")
 
     from app.models.audit_log import AuditLog
 
